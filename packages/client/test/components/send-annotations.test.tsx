@@ -51,7 +51,8 @@ async function started(host: Host = {}) {
   });
   await screen.findByRole("region", { name: "Work list" });
   await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-  await app.user.click(screen.getByRole("button", { name: "Delegation" }));
+  // The list shows while the project's cards load; the feature's row comes with them.
+  await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
   await app.user.click(await screen.findByRole("button", { name: `Start ${STORY}` }));
   await within(rowOf()).findByRole("button", { name: `Open the session of ${STORY}` });
   return app;
@@ -62,7 +63,7 @@ async function annotatedFromCard(host: Host = {}) {
   const app = await started(host);
   await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
   const card = await screen.findByRole("complementary", { name: `${STORY} card` });
-  await app.user.click(within(card).getByRole("button", { name: BROWSER_COPY.open }));
+  await app.user.click(await within(card).findByRole("button", { name: BROWSER_COPY.open }));
   const pane = await browserPane();
   await app.browser.annotations(two());
   return { ...app, pane };
@@ -103,10 +104,10 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
   it("asks for a chat when none is tied yet", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: projectCards() }, cardProof: { [STORY]: { browser: true } } });
     await screen.findByRole("region", { name: "Work list" });
-    await app.user.click(screen.getByRole("button", { name: "Delegation" }));
+    await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: "Spawn five" }));
     const card = await screen.findByRole("complementary", { name: `${STORY} card` });
-    await app.user.click(within(card).getByRole("button", { name: BROWSER_COPY.open }));
+    await app.user.click(await within(card).findByRole("button", { name: BROWSER_COPY.open }));
     const pane = await browserPane();
     await app.browser.annotations(two());
     expect(target(pane).value).toBe("");
