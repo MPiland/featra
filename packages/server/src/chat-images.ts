@@ -4,14 +4,14 @@
  * takes images and the image is within its limits; any other is listed in the message by its file's path instead, so
  * the agent can still open it, and the user sees in the transcript what the agent was given.
  */
-import { open, realpath } from "node:fs/promises";
+import { open, realpath, type FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, isAbsolute, join, relative } from "node:path";
 import { ATTACHMENTS_DIR } from "@featra/work-format/attachments";
 import { ChatError } from "./chat-error.ts";
-import type { ImageAttachment, ProviderSession } from "./provider.ts";
+import type { ImageAttachment, ImageLimits } from "./provider.ts";
 
-/** The largest image read to send: anything larger is only listed by its path. */
+/** The largest image read to send, whatever an agent takes: anything larger is only listed by its path. */
 export const IMAGE_READ_BYTES = 20_000_000;
 
 export const IMAGE_MESSAGES = {
@@ -23,8 +23,17 @@ export const IMAGE_MESSAGES = {
 /** The attachments folder the desktop writes into: in the data folder, or the temp folder without one. */
 export const attachmentsDir = (dataDir: string | undefined) => join(dataDir ?? tmpdir(), ATTACHMENTS_DIR);
 
-/** One image path from the window, read if it is a PNG file inside `base`; refused otherwise. */
-async function readOne(base: string, path: string): Promise<ImageAttachment> {
+/** A PNG's signature, then its IHDR chunk's length and type: its width and height follow, at bytes 16 and 20. */
+const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+
+/** A file opened to send: what it is, and the handle its bytes are read through if it goes to the agent. */
+interface Opened {
+  image: ImageAttachment;
+  file: FileHandle;
+}
+
+/** One image path from the window, opened and its size read if it is a PNG file inside `base`; refused otherwise. */
+async function openOne(base: string, path: string): Promise<Opened> {
   if (!isAbsolute(path) || extname(path).toLowerCase() !== ".png") throw new ChatError(IMAGE_MESSAGES.outside);
   let real: string;
   try {
@@ -40,17 +49,64 @@ async function readOne(base: string, path: string): Promise<ImageAttachment> {
   try {
     const stats = await file.stat();
     if (!stats.isFile()) throw new ChatError(IMAGE_MESSAGES.outside);
-    const data = stats.size <= IMAGE_READ_BYTES ? (await file.readFile()).toString("base64") : null;
-    return { name: basename(real), path: real, mime: "image/png", bytes: stats.size, data };
-  } finally {
+    const head = Buffer.alloc(24);
+    const { bytesRead } = await file.read(head, 0, head.length, 0);
+    const sized = bytesRead === head.length && head.subarray(0, PNG_HEAD.length).equals(PNG_HEAD);
+    const image: ImageAttachment = {
+      name: basename(real),
+      path: real,
+      mime: "image/png",
+      bytes: stats.size,
+      width: sized ? head.readUInt32BE(16) : null,
+      height: sized ? head.readUInt32BE(20) : null,
+      data: null,
+    };
+    return { image, file };
+  } catch (err) {
     await file.close();
+    throw err;
   }
 }
 
-/** Reads the images the window sent with a message, in order; refuses the message if any isn't one Featra saved. */
+/**
+ * Whether each image, in order, goes to an agent that `takes` them: one within its bytes and sides (an image whose size
+ * isn't known is not), while the count and the total bytes of those before it allow. Without the capability, none.
+ * One that isn't `ready` is passed over without counting.
+ */
+export function pickImages<T extends Pick<ImageAttachment, "bytes" | "width" | "height">>(
+  images: readonly T[],
+  takes: ImageLimits | undefined,
+  ready: (image: T) => boolean = () => true,
+): boolean[] {
+  let count = 0;
+  let total = 0;
+  return images.map((image) => {
+    const { bytes, width, height } = image;
+    const fits =
+      takes !== undefined &&
+      ready(image) &&
+      width !== null &&
+      height !== null &&
+      Math.max(width, height) <= takes.maxSide &&
+      bytes <= Math.min(takes.maxBytes, IMAGE_READ_BYTES) &&
+      count < takes.maxCount &&
+      total + bytes <= takes.maxTotalBytes;
+    if (fits) {
+      count += 1;
+      total += bytes;
+    }
+    return fits;
+  });
+}
+
+/**
+ * Reads the images the window sent with a message, in order; refuses the message if any isn't one Featra saved. Only
+ * the bytes of those an agent that `takes` them will be given are read; the rest are listed by path.
+ */
 export async function readAttachments(
   dataDir: string | undefined,
   paths: readonly string[],
+  takes?: ImageLimits,
 ): Promise<ImageAttachment[]> {
   if (!paths.length) return [];
   let base: string;
@@ -59,27 +115,36 @@ export async function readAttachments(
   } catch {
     throw new ChatError(IMAGE_MESSAGES.outside);
   }
-  const images: ImageAttachment[] = [];
-  for (const path of paths) images.push(await readOne(base, path));
-  return images;
+  const opened: Opened[] = [];
+  try {
+    for (const path of paths) opened.push(await openOne(base, path));
+    const picked = pickImages(
+      opened.map((o) => o.image),
+      takes,
+    );
+    return await Promise.all(
+      opened.map(async ({ image, file }, i) =>
+        picked[i] ? { ...image, data: (await file.readFile()).toString("base64") } : image,
+      ),
+    );
+  } finally {
+    await Promise.all(opened.map((o) => o.file.close()));
+  }
 }
 
 /**
  * Which images go to the agent and which are listed by path, and the text that says so after the user's own. The agent
- * takes up to its `maxCount`, each read and within its `maxBytes`; without the capability it takes none.
+ * takes those `pickImages` picks for it among those read; without the capability it takes none.
  */
 export function imageMessage(
   text: string,
   images: readonly ImageAttachment[],
-  takes: ProviderSession["images"],
+  takes: ImageLimits | undefined,
 ): { text: string; attached: ImageAttachment[] } {
   if (!images.length) return { text, attached: [] };
-  const attached: ImageAttachment[] = [];
-  const listed: ImageAttachment[] = [];
-  for (const image of images) {
-    const fits = takes && image.data !== null && image.bytes <= takes.maxBytes && attached.length < takes.maxCount;
-    (fits ? attached : listed).push(image);
-  }
+  const picked = pickImages(images, takes, (image) => image.data !== null);
+  const attached = images.filter((_, i) => picked[i]);
+  const listed = images.filter((image) => !attached.includes(image));
   const notes = [
     attached.length ? IMAGE_MESSAGES.attached(attached.map((i) => i.name)) : null,
     listed.length ? [IMAGE_MESSAGES.listed, ...listed.map((i) => `- ${i.name}: ${i.path}`)].join("\n") : null,

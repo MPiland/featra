@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FULL_ACCESS_WARNING } from "@featra/work-format/modes";
-import type { ComposerDraft, DraftImage } from "../../annotation-draft.ts";
+import { removeImage, type DraftImage } from "../../annotation-draft.ts";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { CHAT_COPY } from "../../chats.ts";
-import { joinDrafts, useDraftInbox } from "./composer-drafts.ts";
+import { EMPTY_DRAFT, useComposerDraft } from "./composer-drafts.ts";
 
 interface ComposerProps {
-  /** The chat it writes to: a draft Send put for it (STORY-76) lands in the box. */
+  /**
+   * The chat it writes to: its unsent draft is kept in the window's drafts until sent or discarded, and a draft Send put
+   * for it (STORY-76) lands in the box.
+   */
   chatId?: string;
   running: boolean;
   /** A mode that lets the agent do anything without asking: marked beside the box, not only named in the header. */
@@ -47,22 +50,18 @@ function ComposerImages({ images, onRemove }: { images: DraftImage[]; onRemove: 
 
 /** Enter sends, Shift+Enter adds a line; while a turn runs, Stop interrupts it. */
 export function Composer({ chatId, running, fullAccess, onSend, onStop, above, draftOnly }: ComposerProps) {
-  const [draft, setDraft] = useState<ComposerDraft>({ text: "", images: [] });
+  const { draft, setDraft, landed, seen } = useComposerDraft(chatId);
   const [error, setError] = useState<string | null>(null);
   // A sent draft waits for the server's answer: a draft-only composer stays, to take it back if refused.
   const [sending, setSending] = useState(false);
-  // Counts the drafts that landed: each one brings the box into view and focus.
-  const [landed, setLanded] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
-  useDraftInbox(chatId, (d) => {
-    setDraft((now) => joinDrafts(now, d));
-    setLanded((n) => n + 1);
-  });
+  // A draft that landed brings the box into view and focus.
   useEffect(() => {
     if (!landed) return;
     field.current?.focus();
     field.current?.scrollIntoView?.({ block: "nearest" });
-  }, [landed]);
+    seen();
+  }, [landed, seen]);
   const { text, images } = draft;
   const blank = !text.trim();
   const empty = blank && images.length === 0;
@@ -70,7 +69,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
   async function send() {
     if (running || blank) return;
     const sent = draft;
-    setDraft({ text: "", images: [] });
+    setDraft(EMPTY_DRAFT);
     setSending(true);
     const why = await onSend(
       sent.text,
@@ -99,10 +98,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
     >
       {above && <div className="composer-above">{above}</div>}
       {images.length > 0 && (
-        <ComposerImages
-          images={images}
-          onRemove={(at) => setDraft((now) => ({ ...now, images: now.images.filter((_, i) => i !== at) }))}
-        />
+        <ComposerImages images={images} onRemove={(at) => setDraft((now) => removeImage(now, at))} />
       )}
       <textarea
         ref={field}
@@ -128,7 +124,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
           type="button"
           className="btn"
           onClick={() => {
-            setDraft({ text: "", images: [] });
+            setDraft(EMPTY_DRAFT);
             setError(null);
           }}
         >

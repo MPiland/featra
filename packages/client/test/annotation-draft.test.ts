@@ -3,7 +3,7 @@
  * asked. The page's text is untrusted, so it only ever appears inside a fence nothing in it can close.
  */
 import { describe, expect, it } from "vitest";
-import { DRAFT_COPY, annotationDraft, fenced } from "../src/annotation-draft.ts";
+import { DRAFT_COPY, annotationDraft, fenced, removeImage } from "../src/annotation-draft.ts";
 import type { Annotation } from "../src/annotations.ts";
 
 const SHOT = "data:image/png;base64,iVBORw0KGgo=";
@@ -141,6 +141,50 @@ describe("the draft of a Send", () => {
 
   it("is only the header for an empty Send", () => {
     expect(annotationDraft({ list: [], files: [] })).toEqual({ text: DRAFT_COPY.header, images: [] });
+  });
+});
+
+describe("a Send into a draft that already holds annotations", () => {
+  it("numbers on from those before it, under the one header the draft already has", () => {
+    const draft = annotationDraft(
+      {
+        list: [annotation({ id: "a1" }), annotation({ id: "a2" })],
+        files: ["/data/attachments/t/annotation-3.png", null],
+      },
+      3,
+    );
+    expect(draft.text.startsWith(`${DRAFT_COPY.title(3)}\n\n`)).toBe(true);
+    expect(draft.text.match(/^## Annotation \d$/gm)).toEqual(["## Annotation 3", "## Annotation 4"]);
+    expect(draft.text).not.toContain(DRAFT_COPY.header);
+    expect(draft.annotations).toBe(2);
+  });
+
+  it("counts the annotations of a first Send", () => {
+    expect(annotationDraft({ list: [annotation()], files: [FILE] }).annotations).toBe(1);
+  });
+});
+
+describe("removing a screenshot from the draft", () => {
+  it("drops the image, and its annotation's screenshot line says it was removed", () => {
+    const second = "/data/attachments/s/annotation-2.png";
+    const draft = annotationDraft({
+      list: [annotation({ id: "a1" }), annotation({ id: "a2" })],
+      files: [FILE, second],
+    });
+    const after = removeImage(draft, 0);
+    expect(after.images.map((i) => i.path)).toEqual([second]);
+    expect(after.text.match(/^Screenshot: .*$/gm)).toEqual([
+      `${DRAFT_COPY.screenshot}: ${DRAFT_COPY.removed}`,
+      "Screenshot: annotation-2.png",
+    ]);
+    expect(after.annotations).toBe(2);
+  });
+
+  it("changes only the screenshot line, not text the user wrote that names the file", () => {
+    const draft = annotationDraft({ list: [annotation()], files: [FILE] });
+    const after = removeImage({ ...draft, text: `${draft.text}\n\nSee annotation-1.png.` }, 0);
+    expect(after.text).toContain(`${DRAFT_COPY.screenshot}: ${DRAFT_COPY.removed}`);
+    expect(after.text.endsWith("See annotation-1.png.")).toBe(true);
   });
 });
 

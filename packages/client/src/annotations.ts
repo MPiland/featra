@@ -210,8 +210,11 @@ export function normalizeTaken(raw: unknown): TakenAnnotations {
 
 /** The annotation half of the Browser pane's host contract (STORY-75). Each call names the pane by its key. */
 export interface AnnotateBridge {
-  /** Takes the pane's annotations for Send (STORY-76): the list is cleared as it is read, and each screenshot saved. */
-  takeAnnotations: (key: string) => Promise<TakenAnnotations>;
+  /**
+   * Takes the pane's annotations for Send (STORY-76): the list is cleared as it is read, and each screenshot saved,
+   * named on from `first`, the number the draft gives the first of them.
+   */
+  takeAnnotations: (key: string, first: number) => Promise<TakenAnnotations>;
   /** Turns Annotate on or off in the pane's page. */
   annotate: (key: string, on: boolean) => void;
   /** Opens annotation `id` to edit, or none. */

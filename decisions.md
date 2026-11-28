@@ -3538,3 +3538,13 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **AC3**: the list clears when Send takes it (`take()`), so the page's markers go as the draft is made, not when the message is sent. The draft is the message; Discard drops it.
 - **The pane** closes when Send opens the chat (STORY-74's rule); a pane that follows the chat is on the roadmap.
 - Recorded in ADR 0049.
+
+## 2026-11-28 — STORY-76 review of PR #97 (developer)
+
+- **Drafts kept**: the window's store holds each chat's unsent draft until it is sent or discarded; the composer reads and writes it there, so the user can open another chat and come back to it with its thumbnails. Proved on the real App.
+- **Two Sends, one draft**: a Send into a draft that already holds annotations numbers on from them, under the one header. The window gives the take the next number and the main process names the screenshots from it (a whole number up to 100000, else 1), so no two share a name.
+- **Removing a thumbnail** turns its annotation's line into `Screenshot: removed`; the user's own text is left alone.
+- **Claude's request size**: `ImageLimits` adds total bytes (5 MB a message) and the longest side (2000 px). Over either, or with a size that can't be read, an image is listed by path, not shrunk. The limits test checks real encoded sizes through `userMessage`. Claude Code owns the history, so a session with many full image messages can still pass the 32 MB request limit; recorded in ADR 0049.
+- **Lazy reads**: the server reads each PNG's header for its size and the bytes of only the images the agent will take.
+- **Links**: a test refuses a file link and a folder link in the attachments that point out of it.
+- **Sizes**: `api.ts`, `services.ts` and `chat-manager.ts` under 300 lines (`api-guards.ts`, `services-agents.ts`, `chat-start.ts`). ADR 0048 added to the ADR list.

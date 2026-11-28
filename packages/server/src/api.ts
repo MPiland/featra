@@ -1,8 +1,6 @@
 import {
   assertNever,
-  cardParams,
   cardUpdateParams,
-  dirParams,
   sendBackParams,
   storySendBackParams,
   checksSetParams,
@@ -15,6 +13,7 @@ import {
 import type { AllowedProjects } from "./allowed-projects.ts";
 import type { AgentBridge } from "./agent-bridge.ts";
 import { ApiError } from "./api-error.ts";
+import { apiGuards } from "./api-guards.ts";
 import { createChatApi, type ChatApiDeps } from "./api-chat.ts";
 import { createBugApi } from "./api-bugs.ts";
 import { createEvidenceApi, type EvidenceApiDeps } from "./api-evidence.ts";
@@ -145,21 +144,7 @@ export function createApi({
   proof,
   images,
 }: ApiDeps): Api {
-  const allow = (dir: string) => {
-    if (!allowed.has(dir)) throw new ApiError("Not an open project.");
-    return dir;
-  };
-  const project = (params: unknown): string => {
-    const p = dirParams(params);
-    if (!p) throw new ApiError("Expected { dir }.");
-    return allow(p.dir);
-  };
-  /** A card's folder, an open project, and its id. */
-  const card = (params: unknown): [dir: string, id: string] => {
-    const p = cardParams(params);
-    if (!p) throw new ApiError("Expected { dir, id }.");
-    return [allow(p.dir), p.id];
-  };
+  const { allow, project, card } = apiGuards(allowed);
   const workApi = createWorkApi({ watches, allowed, copies, prs, allow, project });
   const projectApi = createProjectApi({ git, allow, project });
   const roleApi = createRoleApi({ roles, roleWatches, allowed, allow, project });

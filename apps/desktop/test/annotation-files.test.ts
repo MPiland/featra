@@ -60,6 +60,11 @@ describe("Send's screenshots", () => {
     expect(files[2]?.split(/[\\/]/).pop()).toBe(screenshotName(3));
   });
 
+  it("are numbered on from `first`, for a Send into a draft that already holds annotations", async () => {
+    const files = await saveScreenshots(dataDir, [annotation(png("three")), annotation(png("four"))], NOW, () => {}, 3);
+    expect(files.map((f) => f?.split(/[\\/]/).pop())).toEqual([screenshotName(3), screenshotName(4)]);
+  });
+
   it("make no folder when no annotation has a screenshot", async () => {
     expect(await saveScreenshots(dataDir, [annotation(null)], NOW, () => {})).toEqual([null]);
     expect(await readdir(join(dataDir, "attachments")).catch(() => [])).toEqual([]);

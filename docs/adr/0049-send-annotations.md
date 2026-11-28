@@ -30,9 +30,13 @@ the folders older than seven days.
 not instructions; then per annotation `## Annotation N`, the comment quoted with `> `, the captured details in a
 ` ```text ` fence one backtick longer than any run inside it (so nothing the page wrote can close it), and a
 `Screenshot:` line naming the file or why there is none. The draft goes into the target chat's composer through a
-window-wide store (`composer-drafts.ts`), with the screenshots as removable thumbnails, and the chat opens. A story
-session's composer is draft-only: it shows only while it holds a draft, with Discard and no Stop. Nothing is sent until
-the user sends it; a refused send keeps the draft.
+window-wide store (`composer-drafts.ts`), with the screenshots as removable thumbnails, and the chat opens. The store
+holds every chat's unsent draft, typed or sent there, until it is sent or discarded, so the user can open another chat
+and come back to it. A Send into a draft that already holds annotations numbers on from them, under the draft's one
+header: the window gives the take the next number, and the main process names the screenshots from it (an integer up
+to 100000, else 1), so no two in a draft share a name. Removing a thumbnail turns its `Screenshot:` line into
+`Screenshot: removed`. A story session's composer is draft-only: it shows only while it holds a draft, with Discard
+and no Stop. Nothing is sent until the user sends it; a refused send keeps the draft.
 
 **Target.** `sendTarget` ties a story's preview to its latest session (from its card, else the chat list) and a
 feature's to the Dev Lead chat that drafted it, else the one its stories' sessions nest under. The picker
@@ -41,10 +45,17 @@ list drawn in the window's DOM.
 
 **Send.** `chat.send` takes optional `images`, a list of absolute paths (`chatSendParams`, `ATTACHMENT_LIMITS`). The
 server reads each one only when its real path is a PNG inside `<dataDir>/attachments` (`readAttachments`), else the send
-is refused. A provider declares `images` (`ImageLimits`: count and bytes) when its agent takes images; `imageMessage`
-attaches those that fit and lists the rest by path, after the user's text, so an agent that takes none still gets the
-screenshots as files (AC4). Claude takes up to 20, each within 3.75 MB, as base64 image blocks after the text
-(`claude-input.ts`). The transcript shows the text as sent, images left out.
+is refused. A provider declares `images` (`ImageLimits`: count, bytes each, total bytes and longest side) when its
+agent takes images. The server reads each PNG's size from its header, picks in order those that fit (`pickImages`) and
+reads the bytes of only those; `imageMessage` attaches them and lists the rest by path, after the user's text, so an
+agent that takes none still gets the screenshots as files (AC4). An image whose size can't be read is listed, not sent.
+Claude takes up to 20, each within 3.75 MB and 2000 px on its longest side, 5 MB in all, as base64 image blocks after
+the text (`claude-input.ts`). The transcript shows the text as sent, images left out.
+
+The Claude API takes 5 MB per image as base64, 32 MB per request, and at most 2000 px a side once a request holds more
+than 20 images. Over those, we list rather than shrink: Featra doesn't re-encode the user's screenshots, and a listed
+file is still there for the agent to read. 2000 px holds however many images the history gathers. 5 MB in all is about
+6.7 MB as base64, so the three fullest messages fit in one request with room for text.
 
 ## Consequences
 
@@ -54,4 +65,7 @@ screenshots as files (AC4). Claude takes up to 20, each within 3.75 MB, as base6
   impossible to ignore.
 - A provider that adds image support declares `images` and builds its own content; nothing else changes.
 - The screenshot files outlive the message by up to a week, so an agent can still read a path it was given.
+- Claude Code owns the conversation's history, and Featra caps only each message. A session that gathers more than
+  about four of the fullest image messages can pass the API's 32 MB request limit; Claude Code then reports the error
+  in the chat. Screenshots of the pane are well under the caps, so this needs many large ones.
 - The pane closes when Send opens the chat (STORY-74's rule); a pane that follows the chat is on the roadmap.

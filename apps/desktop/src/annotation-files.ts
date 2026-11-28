@@ -7,15 +7,14 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Annotation, TakenAnnotations } from "@featra/client/annotate";
-import { ATTACHMENTS_DIR } from "@featra/work-format/attachments";
+import { ATTACHMENTS_DIR, screenshotName } from "@featra/work-format/attachments";
 import type { Annotations } from "./annotations.ts";
+
+export { screenshotName };
 
 const PNG = "data:image/png;base64,";
 /** How long a Send's screenshots are kept: long enough for the draft to be sent and the agent to open them. */
 export const ATTACHMENTS_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** The file a draft names annotation `n`'s screenshot by. */
-export const screenshotName = (n: number) => `annotation-${n}.png`;
 
 /** Removes the Send folders in `base` last changed before `now - ATTACHMENTS_KEEP_MS`; a folder it can't read stays. */
 export async function sweepAttachments(base: string, now: number): Promise<void> {
@@ -31,14 +30,16 @@ export async function sweepAttachments(base: string, now: number): Promise<void>
 }
 
 /**
- * Saves each annotation's screenshot into a new folder under `dataDir`'s attachments, in order: its path, or null for
- * an annotation without one or one that couldn't be saved.
+ * Saves each annotation's screenshot into a new folder under `dataDir`'s attachments, in order, named on from `first`
+ * (the draft's number for the first of them): its path, or null for an annotation without one or one that couldn't be
+ * saved.
  */
 export async function saveScreenshots(
   dataDir: string,
   annotations: readonly Annotation[],
   now: number,
   log: (message: string) => void,
+  first = 1,
 ): Promise<(string | null)[]> {
   const base = join(dataDir, ATTACHMENTS_DIR);
   await sweepAttachments(base, now);
@@ -53,7 +54,7 @@ export async function saveScreenshots(
   return Promise.all(
     annotations.map(async (a, i): Promise<string | null> => {
       if (!a.screenshot?.startsWith(PNG)) return null;
-      const file = join(folder, screenshotName(i + 1));
+      const file = join(folder, screenshotName(first + i));
       try {
         await writeFile(file, Buffer.from(a.screenshot.slice(PNG.length), "base64"));
         return file;
@@ -67,14 +68,16 @@ export async function saveScreenshots(
 
 /**
  * Takes a pane's annotations for Send: the list, cleared as it is read (`Annotations.take`) so nothing added meanwhile
- * is lost, with each screenshot saved for the message to send by path. A pane that is gone gives nothing.
+ * is lost, with each screenshot saved for the message to send by path, named on from `first`. A pane that is gone gives
+ * nothing.
  */
 export async function takeAnnotations(
   annotations: Pick<Annotations, "take"> | null,
   dataDir: string,
   now: number,
   log: (message: string) => void,
+  first = 1,
 ): Promise<TakenAnnotations> {
   const list = annotations?.take() ?? [];
-  return { list, files: list.length ? await saveScreenshots(dataDir, list, now, log) : [] };
+  return { list, files: list.length ? await saveScreenshots(dataDir, list, now, log, first) : [] };
 }

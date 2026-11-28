@@ -22,6 +22,8 @@ export interface DraftImage {
 export interface ComposerDraft {
   text: string;
   images: DraftImage[];
+  /** How many annotations Send has put in it: the next Send numbers on from them. Absent for none. */
+  annotations?: number;
 }
 
 export const DRAFT_COPY = {
@@ -40,6 +42,7 @@ export const DRAFT_COPY = {
   none: "none",
   screenshot: "Screenshot",
   notSaved: "couldn't be saved",
+  removed: "removed",
   notInView: "none, nothing was in view",
 } as const;
 
@@ -100,14 +103,34 @@ function screenshotLine(a: Annotation, file: string | null): string {
   return `${DRAFT_COPY.screenshot}: ${said}`;
 }
 
-/** The draft of a Send: every annotation taken, numbered in order, and its screenshots as images to send. */
-export function annotationDraft({ list, files }: TakenAnnotations): ComposerDraft {
+/**
+ * The draft of a Send: every annotation taken, numbered in order from `first`, and its screenshots as images to send.
+ * The header leads a draft's first Send only; a later Send into the same draft numbers on under it.
+ */
+export function annotationDraft({ list, files }: TakenAnnotations, first = 1): ComposerDraft {
   const parts = list.map((a, i) =>
-    [DRAFT_COPY.title(i + 1), quoted(a.comment), fenced(captured(a)), screenshotLine(a, files[i] ?? null)].join("\n\n"),
+    [DRAFT_COPY.title(first + i), quoted(a.comment), fenced(captured(a)), screenshotLine(a, files[i] ?? null)].join(
+      "\n\n",
+    ),
   );
   const images = list.flatMap((a, i) => {
     const path = files[i];
     return path ? [{ path, name: fileName(path), preview: a.screenshot }] : [];
   });
-  return { text: [DRAFT_COPY.header, ...parts].join("\n\n"), images };
+  const text = [...(first === 1 ? [DRAFT_COPY.header] : []), ...parts].join("\n\n");
+  return { text, images, ...(list.length ? { annotations: list.length } : {}) };
+}
+
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The draft without its image at `index`: the screenshot line that named it says it was removed. */
+export function removeImage(draft: ComposerDraft, index: number): ComposerDraft {
+  const image = draft.images[index];
+  if (!image) return draft;
+  const line = new RegExp(`^${escaped(`${DRAFT_COPY.screenshot}: ${image.name}`)}$`, "m");
+  return {
+    ...draft,
+    text: draft.text.replace(line, `${DRAFT_COPY.screenshot}: ${DRAFT_COPY.removed}`),
+    images: draft.images.filter((_, i) => i !== index),
+  };
 }

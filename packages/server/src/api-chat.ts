@@ -21,7 +21,7 @@ import type { AgentBridge } from "./agent-bridge.ts";
 import { ApiError } from "./api-error.ts";
 import { readAttachments } from "./chat-images.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import type { ImageAttachment } from "./provider.ts";
+import type { ImageAttachment, ImageLimits } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 import type { Connection } from "./api.ts";
 
@@ -48,7 +48,7 @@ export interface ChatApiDeps {
   /** Watches what every open project needs (STORY-66). Without it `needs.watch` is refused. */
   needs?: (listener: (needs: NeedsList) => void) => Promise<{ needs: NeedsList; stop: () => void }>;
   /** Reads the images a message is sent with (STORY-76), from the attachments folder; by default the temp folder's. */
-  images?: (paths: readonly string[]) => Promise<ImageAttachment[]>;
+  images?: (paths: readonly string[], takes: ImageLimits | undefined) => Promise<ImageAttachment[]>;
 }
 
 export function createChatApi({
@@ -60,7 +60,7 @@ export function createChatApi({
   project,
   busy = () => null,
   needs,
-  images = (paths) => readAttachments(undefined, paths),
+  images = (paths, takes) => readAttachments(undefined, paths, takes),
 }: ChatApiDeps) {
   /** A chat in an open project, by the `{ id }` its method was sent. */
   const chat = (params: unknown): string => {
@@ -112,7 +112,7 @@ export function createChatApi({
         const story = chats.info(chatId)?.storyId;
         const ending = story ? busy(chats.dirOf(chatId) ?? "", story) : null;
         if (ending !== null) throw new ApiError(ending);
-        chats.send(chatId, p.text, await images(p.images ?? []));
+        chats.send(chatId, p.text, await images(p.images ?? [], chats.imageLimits(chatId)));
         return null;
       }
       case "chat.stop":

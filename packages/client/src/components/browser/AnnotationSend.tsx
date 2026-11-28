@@ -1,10 +1,9 @@
 import { useContext, useId, useState } from "react";
 import type { ChatSummary } from "@featra/work-format/chat-list";
 import type { WorkList } from "@featra/work-format/work-list";
-import { annotationDraft } from "../../annotation-draft.ts";
 import { SEND_COPY, sendChoices, sendTarget } from "../../annotation-send.ts";
 import type { AnnotateBridge } from "../../annotations.ts";
-import { ComposerDraftsContext } from "../chat/composer-drafts.ts";
+import { ComposerDraftsContext, draftSend } from "../chat/composer-drafts.ts";
 
 /** What Send needs from the pane's host: the project's Work list and chats, and a way to open a chat. */
 export interface SendTo {
@@ -42,10 +41,7 @@ export function AnnotationSend(props: {
     setSending(true);
     setError(null);
     try {
-      const taken = await host.takeAnnotations(pageKey);
-      if (!taken.list.length) return;
-      drafts.put(chosen, annotationDraft(taken));
-      sendTo.openChat(chosen);
+      if (await draftSend(drafts, chosen, (first) => host.takeAnnotations(pageKey, first))) sendTo.openChat(chosen);
     } catch {
       setError(SEND_COPY.failed);
     } finally {

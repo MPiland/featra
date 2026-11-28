@@ -166,8 +166,25 @@ export interface ImageAttachment {
   mime: "image/png";
   /** Its size in bytes. */
   bytes: number;
-  /** Base64; null when it is too large to read. */
+  /** Its size in pixels, from its PNG header; null when the header isn't a PNG's. */
+  width: number | null;
+  height: number | null;
+  /** Base64; null when it wasn't read, being over the agent's limits (ADR 0049), so it is listed by path instead. */
   data: string | null;
+}
+
+/**
+ * The images one message may carry to an agent (STORY-76, ADR 0049). An image over `maxBytes` or `maxSide`, or past
+ * `maxCount` or `maxTotalBytes` once the images before it are counted, is listed by its path instead.
+ */
+export interface ImageLimits {
+  maxCount: number;
+  /** The largest one image, in bytes as saved. */
+  maxBytes: number;
+  /** All the images of one message together, in bytes as saved. */
+  maxTotalBytes: number;
+  /** The longest side, in pixels. */
+  maxSide: number;
 }
 
 /** One agent conversation. The agent starts with the first message. */
@@ -181,7 +198,7 @@ export interface ProviderSession {
    * The images a message may carry (STORY-76, ADR 0049): an optional capability. Absent, the agent takes no images, and
    * the session manager lists their files' paths in the message instead.
    */
-  images?: { maxCount: number; maxBytes: number };
+  images?: ImageLimits;
   /**
    * Resolves once the agent the last `send` asked for is running, or has failed to start (BUG-15). A story is "started"
    * only then. Absent, the adapter's agent starts at once.

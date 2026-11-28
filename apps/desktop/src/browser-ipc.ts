@@ -20,13 +20,16 @@ export function targetOf(raw: unknown): BrowserTarget | null {
     : null;
 }
 
+/** The number the draft gives a Send's first annotation, from the page: a whole number up to 100000, else 1. */
+const firstNumber = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 100_000 ? v : 1);
+
 /** An annotation's id from the page; null when malformed. */
 const annotationId = (v: unknown) => (typeof v === "string" && v.length <= 100 ? v : null);
 
 export function registerBrowserIpc(dataDir: string, log: (message: string) => void): void {
   // Send (STORY-76): the pane's annotations, taken and their screenshots saved for the message.
-  ipcMain.handle(IPC.browserAnnotationsTake, (e, key: unknown) =>
-    takeAnnotations(pane(e, key)?.annotations ?? null, dataDir, Date.now(), log),
+  ipcMain.handle(IPC.browserAnnotationsTake, (e, key: unknown, first: unknown) =>
+    takeAnnotations(pane(e, key)?.annotations ?? null, dataDir, Date.now(), log, firstNumber(first)),
   );
   ipcMain.on(IPC.browserOpen, (e, key: unknown, target: unknown) => {
     const w = win(e);

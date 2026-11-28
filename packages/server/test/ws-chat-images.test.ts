@@ -14,6 +14,7 @@ import { fakeClaude } from "./fake-query.ts";
 import { tempFolder } from "./temp-folder.ts";
 import { until } from "./until.ts";
 import { openFrames } from "./ws-frames.ts";
+import { pngFile } from "./png-file.ts";
 
 const TOKEN = "test-token-0123456789";
 const allowed = createAllowedProjects();
@@ -23,6 +24,7 @@ let server: RunningServer;
 let project: Awaited<ReturnType<typeof tempFolder>>;
 let data: Awaited<ReturnType<typeof tempFolder>>;
 let shot: string;
+const shotFile = pngFile(800, 600, "png");
 const open = () => openFrames<ChatEvent>(`${server.url}?token=${TOKEN}`);
 
 beforeAll(async () => {
@@ -31,7 +33,7 @@ beforeAll(async () => {
   const folder = join(attachmentsDir(data.dir), "send-1");
   await mkdir(folder, { recursive: true });
   shot = join(folder, "annotation-1.png");
-  await writeFile(shot, "png");
+  await writeFile(shot, shotFile);
   allowed.set([project.dir]);
   services = createServices({ allowed, log: () => {}, claude: claude.deps, dataDir: data.dir });
   server = await startServer({ token: TOKEN, api: services.api, log: () => {} });
@@ -65,7 +67,7 @@ describe("chat.send with images", () => {
         { type: "text", text: `Look.\n\n${IMAGE_MESSAGES.attached(["annotation-1.png"])}` },
         {
           type: "image",
-          source: { type: "base64", media_type: "image/png", data: Buffer.from("png").toString("base64") },
+          source: { type: "base64", media_type: "image/png", data: shotFile.toString("base64") },
         },
       ]);
     } finally {

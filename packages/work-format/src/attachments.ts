@@ -9,5 +9,8 @@ export const ATTACHMENTS_DIR = "attachments";
 /** How many images one message takes, and how long a path may be: the window's paths are checked as anything it sends. */
 export const ATTACHMENT_LIMITS = { count: 50, path: 1000 } as const;
 
+/** The file annotation `n`'s screenshot is saved as, and the draft names it by: unique across the Sends of one draft. */
+export const screenshotName = (n: number): string => `annotation-${n}.png`;
+
 /** A path's file name, whichever separator it uses. */
 export const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path;

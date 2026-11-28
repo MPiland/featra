@@ -18,7 +18,7 @@ import type {
 import type { StoryStartOpts } from "./chat-stories.ts";
 import type { ChatStore } from "./chat-store.ts";
 import type { Timers } from "./inbox.ts";
-import type { ApprovalHandler, ImageAttachment, McpServerSpec, ProviderAdapter } from "./provider.ts";
+import type { ApprovalHandler, ImageAttachment, ImageLimits, McpServerSpec, ProviderAdapter } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 
 /** What gives a chat's agent the Featra MCP, and takes it back when the agent ends (STORY-47). */
@@ -129,6 +129,8 @@ export interface ChatManager {
   approve: (id: string, tool: string, answer: ApprovalAnswer) => void;
   /** The user's answers to a question the chat waits on (STORY-46); refused when it isn't waiting or isn't answered. */
   answer: (id: string, tool: string, answers: Answers) => void;
+  /** The images a message to the chat may carry to its agent (STORY-76); undefined when it takes none, or has none. */
+  imageLimits: (id: string) => ImageLimits | undefined;
   /** The chat's project folder, or null when there is no such chat. */
   dirOf: (id: string) => string | null;
   /** An open chat's working folder and how its entries name it as their session, or null when it isn't open. */

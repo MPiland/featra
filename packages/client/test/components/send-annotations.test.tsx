@@ -71,6 +71,11 @@ async function annotatedFromCard(host: Host = {}) {
 const target = (pane: HTMLElement) => within(pane).getByRole<HTMLSelectElement>("combobox", { name: SEND_COPY.sendTo });
 const sendButton = (pane: HTMLElement) => within(pane).getByRole<HTMLButtonElement>("button", { name: SEND_COPY.send });
 const draftForm = () => screen.findByRole("form", { name: SEND_COPY.draft });
+/** A chat's row in the sidebar's list, by its title. */
+const chatRow = (title: string) =>
+  [...screen.getByRole("region", { name: CHAT_COPY.chats }).querySelectorAll<HTMLElement>(".chat-row")].find(
+    (r) => r.querySelector(".chat-row-title")?.textContent === title,
+  )!;
 const box = (scope: HTMLElement) =>
   within(scope).getByRole<HTMLTextAreaElement>("textbox", { name: CHAT_COPY.composer });
 
@@ -152,6 +157,10 @@ describe("AC2: Send drafts every annotation into the chat's composer, and nothin
     const form = await draftForm();
     await app.user.click(within(form).getByRole("button", { name: SEND_COPY.remove("annotation-1.png") }));
     expect(within(form).getAllByRole("img")).toHaveLength(1);
+    expect(box(form).value.match(/^Screenshot: .*$/gm)).toEqual([
+      `${DRAFT_COPY.screenshot}: ${DRAFT_COPY.removed}`,
+      "Screenshot: annotation-2.png",
+    ]);
     await app.user.click(within(form).getByRole("button", { name: CHAT_COPY.send }));
     expect(app.calls).toContain(`chat.send.images:${SESSION}:${SAVED[1]}`);
   });
@@ -173,6 +182,53 @@ describe("AC2: Send drafts every annotation into the chat's composer, and nothin
     expect(await within(form).findByRole("alert")).toHaveProperty("textContent", "The agent is busy.");
     expect(box(form).value).toContain(DRAFT_COPY.title(1));
     expect(within(form).getAllByRole("img")).toHaveLength(2);
+  });
+});
+
+describe("AC2: the draft waits in the chat until it is sent or discarded", () => {
+  it("is still there, with its screenshots, after the user opens another chat and comes back", async () => {
+    const app = await annotatedFromCard();
+    await app.user.click(sendButton(app.pane));
+    const form = await draftForm();
+    await app.user.type(box(form), "{End} Please fix both.");
+    await app.user.click(chatRow("Dev Lead"));
+    await screen.findByRole("region", { name: "Dev Lead" });
+    expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
+    await app.user.click(chatRow(`${STORY} Spawn five`));
+    const back = await draftForm();
+    expect(box(back).value.startsWith(DRAFT_COPY.header)).toBe(true);
+    expect(box(back).value.endsWith(" Please fix both.")).toBe(true);
+    expect(
+      within(back)
+        .getAllByRole("img")
+        .map((i) => i.getAttribute("alt")),
+    ).toEqual([SEND_COPY.preview("annotation-1.png"), SEND_COPY.preview("annotation-2.png")]);
+    expect(app.calls.some((c) => c.startsWith("chat.send"))).toBe(false);
+  });
+
+  it("takes a second Send after the first: numbered on, under one header, each screenshot named apart", async () => {
+    // The pane beside the session it sends to stays open, so the user can annotate and Send again.
+    const app = await started();
+    await app.user.click(within(rowOf()).getByRole("button", { name: `Open the session of ${STORY}` }));
+    const chat = await screen.findByRole("region", { name: "Developer" });
+    await app.user.click(await within(chat).findByRole("button", { name: BROWSER_COPY.open }));
+    const pane = await browserPane();
+    await app.browser.annotations(two());
+    await app.user.click(sendButton(pane));
+    await draftForm();
+    await app.browser.annotations(two());
+    await app.user.click(sendButton(pane));
+    await waitFor(async () => expect(box(await draftForm()).value).toContain(DRAFT_COPY.title(4)));
+    const form = await draftForm();
+    const text = box(form).value;
+    expect(text.split(DRAFT_COPY.header)).toHaveLength(2);
+    expect(text.match(/^## Annotation \d+$/gm)).toEqual([1, 2, 3, 4].map(DRAFT_COPY.title));
+    expect(text.match(/^Screenshot: .*$/gm)).toEqual([1, 2, 3, 4].map((n) => `Screenshot: annotation-${n}.png`));
+    expect(
+      within(form)
+        .getAllByRole("img")
+        .map((i) => i.getAttribute("alt")),
+    ).toEqual([1, 2, 3, 4].map((n) => SEND_COPY.preview(`annotation-${n}.png`)));
   });
 });
 

@@ -1,4 +1,3 @@
-import { createAgentBridge } from "./agent-bridge.ts";
 import { createApi } from "./api.ts";
 import { createCardActions } from "./card-actions.ts";
 import { createCardReport } from "./card-report.ts";
@@ -16,29 +15,23 @@ import { createClaudeProvider } from "./claude-provider.ts";
 import { loadAgentQuery } from "./claude-sdk.ts";
 import { createDraftActions } from "./draft-actions.ts";
 import { createDraftReview } from "./draft-review.ts";
-import { createDraftWriter } from "./draft-writer.ts";
 import { createFeatureStart } from "./feature-start.ts";
 import { createFeatureChanges } from "./feature-changes.ts";
-import { createFeatureSummary } from "./feature-summary.ts";
 import { createReviewDiffs } from "./review-diffs.ts";
-import { createStoryMessage } from "./story-message.ts";
 import { createStorySpawn } from "./story-spawn.ts";
 import { createStoryAcceptance } from "./story-acceptance.ts";
 import { createProofServices } from "./proof-services.ts";
 import { createStoryEndServices } from "./story-end-services.ts";
-import { createMergeRequest } from "./merge-request.ts";
 import { createBugFiling } from "./bug-filing.ts";
-import { createActionRequest } from "./action-request.ts";
-import { createBugRequest } from "./bug-request.ts";
 import { createStoryStop } from "./story-stop.ts";
 import { createCopyActions } from "./copy-actions.ts";
 import { createEvidenceFiles } from "./evidence-files.ts";
 import { readAttachments } from "./chat-images.ts";
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
-import { createLogWriter } from "./log-writer.ts";
 import { createStoryHold } from "./story-hold.ts";
-import { readAppAutoMerge, readKnowledge, readMcpEnabled, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
 import { createClaudeReader } from "./claude-reader.ts";
 import { createCodexReader } from "./codex-reader.ts";
@@ -197,25 +190,25 @@ export function createServices({
     proof: proof.capture,
     review: design,
   });
-  const agents = createAgentBridge({
-    entry: mcpEntry ?? null,
-    execPath: mcpExecPath,
-    enabled: readMcpEnabled(dataDir),
-    knowledge: readKnowledge(dataDir),
+  const agents = createServiceAgents({
+    scan: watches.scan,
+    lane,
+    now,
     log,
     chats,
-    writer: createLogWriter({ now, ...logs }),
-    drafts: createDraftWriter({ scan: watches.scan, now, lane }),
+    gitCommand,
+    dataDir,
+    mcpEntry,
+    mcpExecPath,
+    logs,
     starts,
     spawns,
     reports,
-    messages: createStoryMessage({ scan: watches.scan, chats, busy }),
     checkSettings,
-    merges: createMergeRequest({ scan: watches.scan, chats, merge: merges.merge, log }),
-    bugs: createBugRequest({ chats, bugs, log }),
-    summaries: createFeatureSummary({ scan: watches.scan, lane, now, chats, gitCommand }),
     changes,
-    actions: createActionRequest({ chats }),
+    busy,
+    bugs,
+    merge: merges.merge,
     proofQuestion: proof.question,
   });
   // A project the user closed takes its chats with it.
@@ -258,7 +251,7 @@ export function createServices({
     roleWatches,
     agents,
     needs: async (listener) => needs.watch(listener),
-    images: (paths) => readAttachments(dataDir, paths),
+    images: (paths, takes) => readAttachments(dataDir, paths, takes),
     diffs,
     evidence: createEvidenceFiles({ scan: watches.shown, gitCommand, dataDir, log }),
     proof: { settings: proof.settings, capture: proof.capture, design, browser: proof.browser },

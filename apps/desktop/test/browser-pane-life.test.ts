@@ -8,6 +8,8 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi, type Mock } from "vitest";
+import type { Annotation, TakenAnnotations } from "@featra/client/annotate";
+import { screenshotName } from "@featra/work-format/attachments";
 import { fakeWindow, platform, type FakeContents } from "./browser-fakes.ts";
 
 vi.mock("electron", async () => (await import("./browser-fakes.ts")).fakeElectron());
@@ -177,6 +179,38 @@ describe("Send's take (STORY-76)", () => {
       expect(await take({ sender: {} }, "browser-take-1")).toEqual({ list: [], files: [] });
       expect(taking).toHaveBeenCalledTimes(1);
       expect(await readdir(dataDir)).toEqual([]);
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("names the screenshots on from the number the window gives, and from 1 for anything else", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "featra-take-"));
+    try {
+      const w = fakeWindow();
+      const { pane } = open(w, "browser-take-2");
+      Object.assign(BrowserWindow, { fromWebContents: () => w.win });
+      ipc.handle.mockClear();
+      registerBrowserIpc(dataDir, () => {});
+      const take = new Map(ipc.handle.mock.calls).get("browser:annotations-take")!;
+      const shot: Annotation = {
+        id: "a1",
+        comment: "",
+        kind: "region",
+        elements: [],
+        region: { x: 0, y: 0, width: 1, height: 1 },
+        url: "http://localhost:5173/",
+        viewport: { width: 800, height: 600, dpr: 1, device: null },
+        screenshot: `data:image/png;base64,${Buffer.from("png").toString("base64")}`,
+        consoleErrors: [],
+        source: null,
+      };
+      vi.spyOn(pane.annotations, "take").mockReturnValue([shot]);
+      const named = async (first: unknown) =>
+        ((await take({ sender: {} }, "browser-take-2", first)) as TakenAnnotations).files[0]?.split(/[\\/]/).pop();
+      expect(await named(3)).toBe(screenshotName(3));
+      for (const bad of [undefined, 0, -2, 1.5, "3", Number.NaN, 100_001])
+        expect(await named(bad)).toBe(screenshotName(1));
     } finally {
       await rm(dataDir, { recursive: true, force: true });
     }
