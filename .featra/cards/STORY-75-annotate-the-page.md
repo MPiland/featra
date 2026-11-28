@@ -2,7 +2,7 @@
 id: STORY-75
 type: story
 title: Annotate the page
-status: In Progress
+status: In Review
 parent: FEAT-10
 order: 2
 origin: planned
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/story-75-annotate
-pr: null
+pr: 96
 created: 2026-11-27T12:00:00Z
 history:
   - at: 2026-11-27T12:00:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-11-28T15:09:57Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: developer
 ---
 
 ## Description
