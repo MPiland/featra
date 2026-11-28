@@ -3,6 +3,7 @@ import type { AnnotationSummary } from "@featra/work-format/annotations";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { AnnotationChip } from "./AnnotationChip.tsx";
 import type { LoadImage } from "./sent-images.ts";
+import { Thumb } from "./Thumb.tsx";
 
 export type { LoadImage };
 
@@ -18,7 +19,7 @@ function SentShot({ n, path, load }: { n: number; path: string; load: LoadImage 
       live = false;
     };
   }, [path, load]);
-  return src ? <img src={src} alt={SEND_COPY.shot(n)} /> : null;
+  return src ? <Thumb src={src} alt={SEND_COPY.shot(n)} /> : null;
 }
 
 /**

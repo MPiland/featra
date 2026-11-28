@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { CloseIcon } from "../icons.tsx";
-import { cardPlace, visibleSpan, type CardPlace } from "./chip-place.ts";
+import { cardPlace, revealBelow, visibleSpan, type CardPlace } from "./chip-place.ts";
+import { Thumb } from "./Thumb.tsx";
 
 /** An annotation as its card shows it: its number, comment, the element's kind and text, and its screenshot. */
 export interface ChipRow {
@@ -39,7 +40,7 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
       <span className="annotation-n" aria-hidden="true">
         {n}
       </span>
-      {edits && row.preview && <img className="annotation-chip-shot" src={row.preview} alt={SEND_COPY.shot(n)} />}
+      {edits && row.preview && <Thumb className="annotation-chip-shot" src={row.preview} alt={SEND_COPY.shot(n)} />}
       <div className="annotation-chip-body">
         <span className="annotation-chip-what">
           <span className="annotation-kind">{row.kind}</span>
@@ -98,18 +99,40 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
  */
 export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edits?: ChipEdits }) {
   const [open, setOpen] = useState(false);
-  // The composer's card opens above its chip, the thread's below; either flips when the whole card won't fit there.
-  const prefer: CardPlace = edits ? "above" : "below";
-  const [place, setPlace] = useState<CardPlace>(prefer);
+  // The composer's card opens above its chip, and below it where it won't fit above. The thread's always opens below,
+  // never over the message it describes, and the thread scrolls to show it whole.
+  const editable = edits !== undefined;
+  const [place, setPlace] = useState<CardPlace>("above");
   const wrap = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLSpanElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const card = useId();
   useLayoutEffect(() => {
-    if (!open || !chipRef.current || !cardRef.current) return;
-    const height = cardRef.current.getBoundingClientRect().height;
-    setPlace(cardPlace(chipRef.current.getBoundingClientRect(), height, visibleSpan(chipRef.current), prefer));
-  }, [open, prefer]);
+    if (!open) return () => {};
+    const measure = (reveal: boolean) => {
+      const at = chipRef.current;
+      if (!at || !cardRef.current) return;
+      const height = cardRef.current.getBoundingClientRect().height;
+      const view = visibleSpan(at);
+      if (editable) {
+        setPlace(cardPlace(at.getBoundingClientRect(), height, view, "above"));
+        return;
+      }
+      const log = at.closest('[role="log"]');
+      const by = reveal ? revealBelow(at.getBoundingClientRect(), height, view) : 0;
+      if (log && by > 0) log.scrollTop += by;
+    };
+    measure(true);
+    // Placed again while it is open: the card moves with what scrolls, and a resize can leave it no room.
+    const onScroll = () => measure(false);
+    const onResize = () => measure(true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open, editable]);
   if (!rows.length) return null;
   const leave = (e: FocusEvent) => {
     if (!wrap.current?.contains(e.relatedTarget)) setOpen(false);
@@ -155,7 +178,7 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
         className="annotation-chip-card"
         role="group"
         aria-label={SEND_COPY.annotations}
-        data-place={place}
+        data-place={editable ? place : "below"}
         hidden={!open}
       >
         <ol>

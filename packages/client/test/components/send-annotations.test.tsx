@@ -11,6 +11,7 @@ import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
 import { BROWSER_COPY } from "../../src/browser.ts";
+import { stubLayout } from "./chip-layout.ts";
 import {
   LEAD,
   SAVED,
@@ -100,6 +101,26 @@ describe("AC2: Send puts the annotations in the chat's composer as one chip, and
     expect(chip(form, 2).getAttribute("aria-expanded")).toBe("true");
     await app.user.keyboard("{Escape}");
     expect(within(form).queryByRole("group", { name: SEND_COPY.annotations })).toBeNull();
+  });
+
+  it("places the open card again as the window is resized or the chat scrolls, above the chip where it fits", async () => {
+    const app = await annotatedFromCard();
+    await app.user.click(sendButton(app.pane));
+    const form = await draftForm();
+    // Near the window's top there is no room above the chip for the card.
+    const stub = stubLayout({ log: [0, 600], chipTop: 100, cardHeight: 200 });
+    try {
+      await app.user.hover(chip(form, 2));
+      expect(openCard(form).dataset.place).toBe("below");
+      stub.layout.chipTop = 500;
+      act(() => void window.dispatchEvent(new Event("resize")));
+      expect(openCard(form).dataset.place).toBe("above");
+      stub.layout.chipTop = 100;
+      act(() => void form.dispatchEvent(new Event("scroll")));
+      expect(openCard(form).dataset.place).toBe("below");
+    } finally {
+      stub.restore();
+    }
   });
 
   it("edits a comment and deletes an annotation from the card, by keyboard, and sends what is left", async () => {

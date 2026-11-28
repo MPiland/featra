@@ -4,8 +4,9 @@
  * comment, no screenshots and no Edit or Delete. The details the agent was given are never shown as text. The same
  * from a message sent now and from the chat's history, which the server reads back into the same summaries.
  */
-import { act, cleanup, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { stubLayout } from "./chip-layout.ts";
 import { forAgent } from "@featra/work-format/annotation-details";
 import { summaryOf, type SentAnnotation } from "@featra/work-format/annotations";
 import { SEND_COPY } from "../../src/annotation-send.ts";
@@ -31,8 +32,12 @@ afterEach(cleanup);
 
 const IMAGES = { [SAVED[0]!]: SHOT, [SAVED[1]!]: SHOT };
 const log = () => screen.getByRole("log", { name: CHAT_COPY.transcript });
-/** A laid-out box, as far as where a chip's card opens reads one. */
-const rect = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
+/** A thread thumbnail loaded with a screenshot `width` px wide and 40 tall, in its 120 x 80 box: jsdom sizes none. */
+function loaded(img: HTMLElement, width: number) {
+  const sizes = { naturalWidth: width, naturalHeight: 40, clientWidth: 120, clientHeight: 80 };
+  for (const [k, v] of Object.entries(sizes)) Object.defineProperty(img, k, { value: v, configurable: true });
+  fireEvent.load(img);
+}
 
 /** Sends the pane's two annotations to the story's session with `text`, and returns its transcript. */
 async function sent(text: string) {
@@ -88,29 +93,38 @@ describe("AC2: a message sent with annotations, in the thread", () => {
     for (const path of SAVED) expect(app.calls.filter((c) => c === `chat.image:${path}`)).toHaveLength(1);
   });
 
-  it("opens the card above the chip when below it would run past the bottom of the thread", async () => {
+  it("opens the card below the chip, never over the message, and scrolls the thread to show it whole", async () => {
     const app = await sent("Please fix both.");
-    // jsdom lays nothing out: the thread is 600 px tall, the chip sits near its bottom, and the card is 200 px.
-    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      if (this.getAttribute("role") === "log") return rect(0, 600);
-      if (this.classList.contains("annotation-chip-card")) return rect(0, 200);
-      if (this.classList.contains("annotation-chip")) return rect(560, 24);
-      return rect(0, 0);
-    });
+    // The thread is 600 px tall, the chip sits near its bottom, and the card is 200 px: 188 px of it would be hidden.
+    const stub = stubLayout({ log: [0, 600], chipTop: 560, cardHeight: 200 });
     try {
       await app.user.hover(chip(app.log, 2));
-      expect(openCard(app.log).dataset.place).toBe("above");
+      expect(openCard(app.log).dataset.place).toBe("below");
+      expect(stub.scrolled).toEqual([188]);
     } finally {
-      spy.mockRestore();
+      stub.restore();
     }
   });
 
-  it("opens the card below the chip in the thread while it fits there", async () => {
+  it("opens the card below the chip in the thread, and scrolls nothing, while it fits there", async () => {
     const app = await sent("Please fix both.");
-    await app.user.hover(chip(app.log, 2));
-    expect(openCard(app.log).dataset.place).toBe("below");
+    const stub = stubLayout({ log: [0, 600], chipTop: 100, cardHeight: 200 });
+    try {
+      await app.user.hover(chip(app.log, 2));
+      expect(openCard(app.log).dataset.place).toBe("below");
+      expect(stub.scrolled).toEqual([]);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it("fills each thumbnail from its top left, and shows a screenshot smaller than the box whole", async () => {
+    const app = await sent("Please fix both.");
+    const [wide, small] = await within(app.log).findAllByRole("img", { name: /^Screenshot of annotation/ });
+    // In a 120 x 80 box: one screenshot 900 px wide, one 100 px.
+    loaded(wide!, 900);
+    loaded(small!, 100);
+    expect([wide?.dataset.fit, small?.dataset.fit]).toEqual(["cover", "contain"]);
   });
 
   it("shows no empty message when the user sent the annotations alone", async () => {

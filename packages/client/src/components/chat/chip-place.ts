@@ -4,7 +4,7 @@ export type CardPlace = "above" | "below";
 /** The gap between the chip and its card, as annotation-chip.css draws it. */
 const GAP = 4;
 
-interface Span {
+export interface Span {
   top: number;
   bottom: number;
 }
@@ -19,6 +19,15 @@ export function cardPlace(chip: Span, height: number, bounds: Span, prefer: Card
   if (height <= room[prefer]) return prefer;
   if (height <= room[other]) return other;
   return room[prefer] >= room[other] ? prefer : other;
+}
+
+/**
+ * How far to scroll the thread so a card opened below its chip shows whole (STORY-76): the card never covers the
+ * message it describes, which sits above the chip, and the scroll stops before the chip itself leaves the view.
+ */
+export function revealBelow(chip: Span, height: number, view: Span): number {
+  const over = chip.bottom + GAP + height - view.bottom;
+  return Math.max(0, Math.min(over, chip.top - view.top));
 }
 
 /** What the user can see of the chat around `el`: the window, cut to the transcript or other log it scrolls in. */

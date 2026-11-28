@@ -3571,3 +3571,10 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Composer**: the 50-annotation limit holds Send back with a notice; a refused send joins with anything that landed while it was on its way; numbers are never given twice, even after deleting the highest or clearing the chip.
 - **Look**: thumbnails show the whole marked screenshot from its top left; the badge sits inside the image with a margin; the thread's card opens below its chip, or above when it wouldn't fit; each screenshot is read once a path.
 - **Residual risk, recorded**: an external page still shapes the address's path and the tag, role, id and test id tokens; on the user's own page, console messages from a cross-origin frame inside it count as its own text.
+
+## 2026-11-28 — STORY-76 visual review: thumbnails and the thread's card (developer)
+
+- **Thumbnails fill from the top left** (spec change from the visual review of run 46187880912, replacing "contain"): a screenshot larger than its box on either side is shown at `object-fit: cover` anchored top left, so a wide element's start reads at size instead of shrinking to tiny text; one no larger than the box shows whole (`thumbFit`, Thumb.tsx). Composer and thread alike. The journey asserts `cover` where it asserted `contain`.
+- **The thread's card opens below its chip, never upward over the message and screenshots it describes**; when it would run past the transcript's foot, the transcript scrolls just enough to show it, never so far that the chip leaves the view (`revealBelow`). Chosen over a card beside the chip, which would cover the right-aligned screenshots. The composer's card keeps opening above its chip, flipping below where it won't fit.
+- **An open card is placed again** on scroll and resize; the thread's card moves with the content it is in, and a resize scrolls to reveal it again.
+- **Screens**: feat10-send-thread.png shows the sent message with no card open; feat10-send-thread-card.png shows the open card.

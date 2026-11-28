@@ -84,6 +84,12 @@
   top: calc(100% + 4px);
 }
 
+/* A screenshot no larger than its box shows whole (Thumb.tsx). */
+.annotation-chip-shot[data-fit="contain"],
+.chat-user-shots img[data-fit="contain"] {
+  object-fit: contain;
+}
+
 .annotation-chip-card[hidden] {
   display: none;
 }
@@ -115,7 +121,7 @@
   height: 44px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  object-fit: contain;
+  object-fit: cover;
   object-position: left top;
   background: var(--bg);
 }
@@ -209,7 +215,7 @@
   height: 80px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  object-fit: contain;
+  object-fit: cover;
   object-position: left top;
   background: var(--bg);
 }
