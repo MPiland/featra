@@ -3,6 +3,7 @@
  * element under the pointer is highlighted; a click picks it, Shift-click adds it to the annotation open on this page,
  * a drag draws a region. Fakes only what jsdom can't do (annotate-overlay-fakes.ts).
  */
+import { MEASURED_CSS } from "@featra/work-format/annotation-sources";
 import { describe, expect, it, vi } from "vitest";
 import { describeElement } from "../src/annotate/describe.ts";
 import { overlaySource } from "../src/annotate/overlay.ts";
@@ -110,7 +111,7 @@ describe("AC1: in Annotate mode", () => {
         type: "pick",
         ref: 1,
         add: false,
-        element: describeElement(document.getElementById("buy")!),
+        element: describeElement(document.getElementById("buy")!, MEASURED_CSS),
         rect: { x: 10, y: 100, width: 80, height: 30 },
         viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
       },

@@ -1,5 +1,5 @@
 /**
- * STORY-76 AC2: chat.send with the paths of images over the real socket and the real services, with a real data
+ * STORY-76: chat.send with annotations and their screenshots' paths, and chat.image, over the real socket and the real services, with a real data
  * folder. Only the Agent SDK's `query` and the PATH lookup are faked.
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ChatEvent } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
+import { DETAILS_COPY } from "@featra/work-format/annotation-details";
 import { IMAGE_MESSAGES, attachmentsDir } from "../src/chat-images.ts";
 import { createServices } from "../src/services.ts";
 import { startServer, type RunningServer } from "../src/ws-server.ts";
@@ -46,30 +47,49 @@ afterAll(async () => {
   await data.dispose();
 });
 
-describe("chat.send with images", () => {
-  it("sends the text with each image read from the data folder, and refuses one from anywhere else", async () => {
+const annotation = (screenshot: string) => ({
+  number: 1,
+  comment: "Bigger",
+  screenshot,
+  page: { kind: "elements", url: "http://localhost:5173/", elements: [] },
+});
+
+describe("chat.send with annotations", () => {
+  it("sends the text, each screenshot read from the data folder, and the details, and refuses one from elsewhere", async () => {
     const socket = await open();
     try {
       socket.send({ id: 1, method: "chat.start", params: { dir: project.dir, role: "developer" } });
       const { id } = (await socket.next((f) => f.id === 1)).result as { id: string };
       const outside = join(project.dir, "annotation-1.png");
       await writeFile(outside, "png");
-      socket.send({ id: 2, method: "chat.send", params: { id, text: "Look.", images: [outside] } });
+      socket.send({ id: 2, method: "chat.send", params: { id, text: "Look.", annotations: [annotation(outside)] } });
       expect(await socket.next((f) => f.id === 2)).toMatchObject({ id: 2, ok: false, error: IMAGE_MESSAGES.outside });
-      socket.send({ id: 3, method: "chat.send", params: { id, text: "Look.", images: "not a list" } });
+      socket.send({ id: 3, method: "chat.send", params: { id, text: "Look.", annotations: "not a list" } });
       expect(await socket.next((f) => f.id === 3)).toMatchObject({ id: 3, ok: false });
       expect(claude.runs).toHaveLength(0);
 
-      socket.send({ id: 4, method: "chat.send", params: { id, text: "Look.", images: [shot] } });
+      socket.send({ id: 4, method: "chat.send", params: { id, text: "Look.", annotations: [annotation(shot)] } });
       expect(await socket.next((f) => f.id === 4)).toEqual({ id: 4, ok: true, result: null });
       await until(() => claude.runs[0]?.heard.length === 1);
-      expect(JSON.parse(claude.runs[0]!.heard[0]!)).toEqual([
-        { type: "text", text: `Look.\n\n${IMAGE_MESSAGES.attached(["annotation-1.png"])}` },
+      const blocks = JSON.parse(claude.runs[0]!.heard[0]!) as { type: string; text?: string }[];
+      expect(blocks.slice(0, 2)).toEqual([
+        { type: "text", text: "Look." },
         {
           type: "image",
           source: { type: "base64", media_type: "image/png", data: shotFile.toString("base64") },
         },
       ]);
+      expect(blocks[2]?.text?.startsWith(DETAILS_COPY.header)).toBe(true);
+      expect(blocks).toHaveLength(3);
+
+      socket.send({ id: 5, method: "chat.image", params: { path: shot } });
+      expect(await socket.next((f) => f.id === 5)).toEqual({
+        id: 5,
+        ok: true,
+        result: `data:image/png;base64,${shotFile.toString("base64")}`,
+      });
+      socket.send({ id: 6, method: "chat.image", params: { path: outside } });
+      expect(await socket.next((f) => f.id === 6)).toEqual({ id: 6, ok: true, result: null });
     } finally {
       socket.close();
     }

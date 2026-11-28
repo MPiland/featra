@@ -41,7 +41,10 @@
     "./review": "./src/review-types.ts",
     "./changes": "./src/changes-types.ts",
     "./evidence-link": "./src/evidence-link.ts",
-    "./attachments": "./src/attachments.ts"
+    "./attachments": "./src/attachments.ts",
+    "./annotations": "./src/annotation-page.ts",
+    "./annotation-details": "./src/annotation-details.ts",
+    "./annotation-sources": "./src/annotation-sources.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

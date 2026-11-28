@@ -26,7 +26,7 @@ import { createBugFiling } from "./bug-filing.ts";
 import { createStoryStop } from "./story-stop.ts";
 import { createCopyActions } from "./copy-actions.ts";
 import { createEvidenceFiles } from "./evidence-files.ts";
-import { readAttachments } from "./chat-images.ts";
+import { readAttachments, readImage } from "./chat-images.ts";
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
@@ -252,6 +252,7 @@ export function createServices({
     agents,
     needs: async (listener) => needs.watch(listener),
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
+    image: (path) => readImage(dataDir, path),
     diffs,
     evidence: createEvidenceFiles({ scan: watches.shown, gitCommand, dataDir, log }),
     proof: { settings: proof.settings, capture: proof.capture, design, browser: proof.browser },

@@ -190,10 +190,12 @@ export interface ImageLimits {
 /** One agent conversation. The agent starts with the first message. */
 export interface ProviderSession {
   /**
-   * Sends the user's message, starting the agent first if it isn't running. `images` go with it, in order: only ever
-   * what `images` below allows, so an adapter without that capability is never given any.
+   * Sends the user's message, starting the agent first if it isn't running. `text` is what the user typed, and may be
+   * blank when annotations go with it (STORY-76). `images` go with it, in order: only ever what `images` below allows,
+   * so an adapter without that capability is never given any. `details`, the annotations' details block, goes after
+   * them, apart from the user's text; an adapter that can't carry parts apart appends it to the text.
    */
-  send: (text: string, images?: readonly ImageAttachment[]) => void;
+  send: (text: string, images?: readonly ImageAttachment[], details?: string) => void;
   /**
    * The images a message may carry (STORY-76, ADR 0049): an optional capability. Absent, the agent takes no images, and
    * the session manager lists their files' paths in the message instead.

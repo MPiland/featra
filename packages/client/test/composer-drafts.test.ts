@@ -1,11 +1,11 @@
 /**
  * STORY-76: the window's drafts (composer-drafts.ts, ADR 0049). A chat's unsent draft is kept here until it is sent or
- * discarded, so it outlives its composer; and two Sends into one chat read as one draft, numbered on under one header,
- * each screenshot named apart. The take is the main process's (its naming is proved in apps/desktop), given here.
+ * discarded, so it outlives its composer; and two Sends into one chat join one set of annotations, numbered on, each
+ * screenshot named apart. The take is the main process's (its naming is proved in apps/desktop), given here.
  */
 import { describe, expect, it, vi } from "vitest";
 import { screenshotName } from "@featra/work-format/attachments";
-import { DRAFT_COPY } from "../src/annotation-draft.ts";
+import { withoutAnnotation } from "../src/annotation-draft.ts";
 import type { Annotation, TakenAnnotations } from "../src/annotations.ts";
 import { EMPTY_DRAFT, createComposerDrafts, draftSend } from "../src/components/chat/composer-drafts.ts";
 
@@ -13,7 +13,7 @@ const annotation = (id: string): Annotation => ({
   id,
   comment: `Comment ${id}`,
   kind: "elements",
-  elements: [{ selector: "#save", tag: "button", snippet: "", styles: {} }],
+  elements: [{ selector: "#save", tag: "button", role: null, box: null, snippet: "", styles: {} }],
   region: null,
   url: "http://localhost:5173/",
   viewport: { width: 800, height: 600, dpr: 1, device: null },
@@ -29,19 +29,33 @@ const take =
     list: ids.map(annotation),
     files: ids.map((_, i) => `/data/attachments/${folder}/${screenshotName(first + i)}`),
   });
+const numbers = (drafts: ReturnType<typeof createComposerDrafts>, chat = "chat") =>
+  drafts.get(chat).annotations.map((a) => a.number);
 
 describe("two Sends into one chat", () => {
-  it("read as one draft: one header, numbered on, every screenshot named apart", async () => {
+  it("join one set of annotations: numbered on, every screenshot named apart, the box left empty", async () => {
     const drafts = createComposerDrafts();
     expect(await draftSend(drafts, "chat", take("one", "a1", "a2"))).toBe(true);
     expect(await draftSend(drafts, "chat", take("two", "a3", "a4"))).toBe(true);
-    const { text, images, annotations } = drafts.get("chat");
-    expect(text.split(DRAFT_COPY.header)).toHaveLength(2);
-    expect(text.startsWith(DRAFT_COPY.header)).toBe(true);
-    expect(text.match(/^## Annotation \d+$/gm)).toEqual([1, 2, 3, 4].map(DRAFT_COPY.title));
-    expect(text.match(/^> .*$/gm)).toEqual(["> Comment a1", "> Comment a2", "> Comment a3", "> Comment a4"]);
-    expect(images.map((i) => i.name)).toEqual([1, 2, 3, 4].map(screenshotName));
-    expect(annotations).toBe(4);
+    const { text, annotations } = drafts.get("chat");
+    expect(text).toBe("");
+    expect(annotations.map((a) => [a.number, a.comment])).toEqual([
+      [1, "Comment a1"],
+      [2, "Comment a2"],
+      [3, "Comment a3"],
+      [4, "Comment a4"],
+    ]);
+    expect(annotations.map((a) => a.screenshot?.path.split("/").at(-1))).toEqual([1, 2, 3, 4].map(screenshotName));
+  });
+
+  it("numbers on from the highest left after one is deleted, never giving a number twice", async () => {
+    const drafts = createComposerDrafts();
+    await draftSend(drafts, "chat", take("one", "a1", "a2"));
+    drafts.set("chat", withoutAnnotation(drafts.get("chat"), 1));
+    const first = vi.fn<(n: number) => Promise<TakenAnnotations>>(take("two", "a3"));
+    await draftSend(drafts, "chat", first);
+    expect(first).toHaveBeenCalledWith(3);
+    expect(numbers(drafts)).toEqual([2, 3]);
   });
 
   it("numbers from 1 again once the draft is sent or discarded", async () => {
@@ -49,9 +63,7 @@ describe("two Sends into one chat", () => {
     await draftSend(drafts, "chat", take("one", "a1", "a2"));
     drafts.set("chat", EMPTY_DRAFT);
     await draftSend(drafts, "chat", take("two", "a3"));
-    expect(drafts.get("chat").text.startsWith(`${DRAFT_COPY.header}\n\n${DRAFT_COPY.title(1)}\n\n> Comment a3`)).toBe(
-      true,
-    );
+    expect(numbers(drafts)).toEqual([1]);
   });
 
   it("puts nothing when the pane had nothing to take", async () => {
@@ -65,31 +77,32 @@ describe("two Sends into one chat", () => {
 describe("a chat's unsent draft", () => {
   it("is kept until it is emptied, and each chat has its own", () => {
     const drafts = createComposerDrafts();
-    const typed = { text: "Half a thought", images: [] };
+    const typed = { text: "Half a thought", annotations: [] };
     drafts.set("a", typed);
     expect(drafts.get("a")).toBe(typed);
     expect(drafts.get("b")).toBe(EMPTY_DRAFT);
-    drafts.set("a", { text: "", images: [] });
+    drafts.set("a", { text: "", annotations: [] });
     expect(drafts.get("a")).toBe(EMPTY_DRAFT);
   });
 
-  it("takes a Send after what the user already typed, and marks it landed until its composer has shown it", async () => {
+  it("keeps what the user already typed when a Send lands, and marks it landed until its composer has shown it", async () => {
     const drafts = createComposerDrafts();
-    drafts.set("chat", { text: "First, mine.", images: [] });
+    drafts.set("chat", { text: "First, mine.", annotations: [] });
     await draftSend(drafts, "chat", take("one", "a1"));
-    expect(drafts.get("chat").text.startsWith(`First, mine.\n\n${DRAFT_COPY.header}`)).toBe(true);
+    expect(drafts.get("chat").text).toBe("First, mine.");
+    expect(numbers(drafts)).toEqual([1]);
     expect(drafts.landed("chat")).toBe(true);
     drafts.seen("chat");
     expect(drafts.landed("chat")).toBe(false);
   });
 
-  it("tells the chat's watchers of each change, and stops when they unsubscribe", () => {
+  it("tells the chat's watchers of each change, and stops when they unsubscribe", async () => {
     const drafts = createComposerDrafts();
     const heard = vi.fn<() => void>();
     const stop = drafts.watch("chat", heard);
-    drafts.set("chat", { text: "a", images: [] });
-    drafts.put("chat", { text: "b", images: [] });
-    drafts.set("other", { text: "c", images: [] });
+    drafts.set("chat", { text: "a", annotations: [] });
+    await draftSend(drafts, "chat", take("one", "a1"));
+    drafts.set("other", { text: "c", annotations: [] });
     expect(heard).toHaveBeenCalledTimes(2);
     stop();
     drafts.set("chat", EMPTY_DRAFT);

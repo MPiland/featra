@@ -1,6 +1,6 @@
 /**
  * A user message as the Claude adapter hands it to the Agent SDK (ADR 0018): its text, and from STORY-76 (ADR 0049) the
- * images sent with it, as the Messages API takes them.
+ * screenshots and details block of the annotations sent with it, as the Messages API takes them.
  */
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { ImageAttachment, ImageLimits } from "./provider.ts";
@@ -18,25 +18,31 @@ export const CLAUDE_IMAGES: ImageLimits = {
   maxSide: 2000,
 };
 
-/** The user's message as Claude takes it: its text alone, or its text then its images in order, each as base64. */
+/**
+ * The user's message as Claude takes it: its text alone; or, with annotations (STORY-76), its text when there is any,
+ * then its images in order, each as base64, then the details block as a text block of its own.
+ */
 export const userMessage = (
   text: string,
   session: string | null,
   images: readonly ImageAttachment[] = [],
+  details?: string,
 ): SDKUserMessage => ({
   type: "user",
   message: {
     role: "user",
-    content: images.length
-      ? [
-          { type: "text", text },
-          ...images.flatMap((i) =>
-            i.data
-              ? [{ type: "image" as const, source: { type: "base64" as const, media_type: i.mime, data: i.data } }]
-              : [],
-          ),
-        ]
-      : text,
+    content:
+      images.length || details !== undefined
+        ? [
+            ...(text.trim() ? [{ type: "text" as const, text }] : []),
+            ...images.flatMap((i) =>
+              i.data
+                ? [{ type: "image" as const, source: { type: "base64" as const, media_type: i.mime, data: i.data } }]
+                : [],
+            ),
+            ...(details === undefined ? [] : [{ type: "text" as const, text: details }]),
+          ]
+        : text,
   },
   parent_tool_use_id: null,
   session_id: session ?? "",

@@ -238,7 +238,7 @@ function startSession(
 
   return {
     images: CLAUDE_IMAGES,
-    send(text, images) {
+    send(text, images, details) {
       if (closed) return;
       turn = new AbortController();
       open = true;
@@ -251,7 +251,7 @@ function startSession(
         subagents.endAll("stopped");
       }
       const queue = input ?? createInputQueue<SDKUserMessage>();
-      queue.push(userMessage(text, translator.sessionId(), images));
+      queue.push(userMessage(text, translator.sessionId(), images, details));
       if (input) return;
       input = queue;
       started = new Promise<void>((began) => {

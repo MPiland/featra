@@ -84,6 +84,8 @@ export interface ApiDeps {
   needs?: ChatApiDeps["needs"];
   /** Reads the images a message is sent with (STORY-76). */
   images?: ChatApiDeps["images"];
+  /** Reads a sent screenshot for the thread (STORY-76). */
+  image?: ChatApiDeps["image"];
   /** What each story of a feature changed, for its review screen (STORY-69). */
   diffs?: WatchApiDeps["diffs"];
   /** Evidence files read back to show next to their criteria (STORY-72). */
@@ -143,6 +145,7 @@ export function createApi({
   evidence,
   proof,
   images,
+  image,
 }: ApiDeps): Api {
   const { allow, project, card } = apiGuards(allowed);
   const workApi = createWorkApi({ watches, allowed, copies, prs, allow, project });
@@ -174,6 +177,7 @@ export function createApi({
     needs,
     ...(busy ? { busy } : {}),
     ...(images ? { images } : {}),
+    ...(image ? { image } : {}),
   });
 
   const answer: Api = async (method, params, id, connection) => {
@@ -269,6 +273,7 @@ export function createApi({
       case "chat.controls":
       case "chat.configure":
       case "chat.send":
+      case "chat.image":
       case "chat.stop":
       case "chat.archive":
       case "chat.approve":

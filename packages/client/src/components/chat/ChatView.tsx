@@ -117,6 +117,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           onAnswer: (tool, answer) => chats.approve(chat.id, tool, answer),
           onAnswerQuestion: (tool, answers) => chats.answer(chat.id, tool, answers),
           onUndoLog: (entry) => chats.undoLog(chat.id, entry),
+          loadImage: chats.image,
         }}
       />
       {chat.story && story && (
@@ -146,7 +147,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
               </>
             )
           }
-          onSend={(text, images) => chats.send(chat.id, text, images)}
+          onSend={(text, annotations) => chats.send(chat.id, text, annotations)}
           onStop={() => {
             setActionError(null);
             void chats.stop(chat.id).then(setActionError);

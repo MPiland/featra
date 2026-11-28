@@ -6,8 +6,32 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadSessionReader } from "../src/claude-sdk.ts";
 import { claudeHistory, transcriptEvents, type SessionReader } from "../src/claude-transcript.ts";
+import { annotationMessage } from "../src/chat-images.ts";
+import { CLAUDE_IMAGES, userMessage } from "../src/claude-input.ts";
+import type { ImageAttachment } from "../src/provider.ts";
 import { claudeHome, projectFolder, sessionLines } from "./claude-sessions.ts";
 import { sdk } from "./fake-query.ts";
+
+/** A page annotated for STORY-76's prompts, at `url`. */
+const page = (url: string) => ({
+  kind: "elements" as const,
+  url,
+  viewport: { width: 800, height: 600, dpr: 1, device: null },
+  elements: [{ selector: "h1", tag: "h1", role: null, box: null, snippet: "<h1>Plans</h1>", styles: {} }],
+  region: null,
+  consoleErrors: [],
+  source: null,
+});
+/** Annotation `n`'s saved screenshot. */
+const shot = (n: number): ImageAttachment => ({
+  name: `annotation-${n}.png`,
+  path: `/data/attachments/u/annotation-${n}.png`,
+  mime: "image/png",
+  bytes: 10,
+  width: 10,
+  height: 10,
+  data: "AAAA",
+});
 
 let home: Awaited<ReturnType<typeof claudeHome>>;
 let project: Awaited<ReturnType<typeof projectFolder>>;
@@ -76,6 +100,27 @@ describe("claudeHistory: a session file read back as chat events", () => {
     ]);
   });
 
+  it("gives a prompt sent with annotations as its text and their summaries, never the details as text (STORY-76)", async () => {
+    const sent = [
+      { number: 1, comment: "Bigger", screenshot: shot(1).path, page: page("http://localhost:5173/") },
+      { number: 2, comment: "Bolder", screenshot: shot(2).path, page: page("https://example.com/") },
+    ];
+    const message = annotationMessage(sent, [shot(1), shot(2)], CLAUDE_IMAGES);
+    const content = (text: string) =>
+      userMessage(text, null, message.attached, message.details ?? "").message.content as unknown[];
+    const session = await sessionLines(project.dir)
+      .prompt(content("Fix these."))
+      .reply("m1", [sdk.text("Fixed.")])
+      .prompt(content(""))
+      .reply("m2", [sdk.text("Again.")])
+      .write();
+    const events = await claudeHistory(reader, session, project.dir);
+    expect(events?.filter((e) => e.type === "user")).toEqual([
+      { type: "user", text: "Fix these.", annotations: message.summaries },
+      { type: "user", text: "", annotations: message.summaries },
+    ]);
+    expect(message.summaries.map((s) => s.text)).toEqual(["Plans", ""]);
+  });
   it("is null when Claude no longer has the session, or its project", async () => {
     expect(await claudeHistory(reader, randomUUID(), project.dir)).toBeNull();
     expect(await claudeHistory(reader, randomUUID(), `${project.dir}-gone`)).toBeNull();

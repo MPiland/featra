@@ -5,19 +5,24 @@
 /* oxlint-disable unicorn/consistent-function-scoping -- The function runs in the page, so its helpers must be inside it rather than at module scope. */
 import type { Rect } from "../rect.ts";
 
-/** The badge's size, and its gap from the box it numbers, in CSS px. */
-const BADGE = 22;
+/**
+ * A marker's look, in CSS px: the outline's width and colour, and the numbered badge's height, padding and white
+ * border. The page's overlay draws it, and a sent screenshot has it drawn in (STORY-76), so the two match.
+ */
+export const MARKER_LOOK = { blue: "#3b5fcc", outline: 2, badge: 22, padding: 6, border: 2 } as const;
+const BADGE = MARKER_LOOK.badge;
+const BLUE = MARKER_LOOK.blue;
 
 export const OVERLAY_CSS = [
   ".glass{position:fixed;inset:0;cursor:crosshair;pointer-events:auto;display:none}",
   ".on .glass{display:block}",
   ".hover,.drag,.outline{position:fixed;box-sizing:border-box;pointer-events:none;display:none;border-radius:3px}",
-  ".hover{border:2px solid #3b5fcc;background:rgba(59,95,204,.14)}",
-  ".drag{border:2px dashed #3b5fcc;background:rgba(59,95,204,.1)}",
+  `.hover{border:2px solid ${BLUE};background:rgba(59,95,204,.14)}`,
+  `.drag{border:2px dashed ${BLUE};background:rgba(59,95,204,.1)}`,
   ".outline{border:2px dashed rgba(59,95,204,.8)}",
-  ".outline.active{border:2px solid #3b5fcc;background:rgba(59,95,204,.08)}",
-  `.mark{position:fixed;display:none;box-sizing:border-box;min-width:${BADGE}px;height:${BADGE}px;padding:0 6px;`,
-  "border:2px solid #fff;border-radius:11px;background:#3b5fcc;color:#fff;font:600 12px/18px system-ui,sans-serif;",
+  `.outline.active{border:${MARKER_LOOK.outline}px solid ${BLUE};background:rgba(59,95,204,.08)}`,
+  `.mark{position:fixed;display:none;box-sizing:border-box;min-width:${BADGE}px;height:${BADGE}px;padding:0 ${MARKER_LOOK.padding}px;`,
+  `border:${MARKER_LOOK.border}px solid #fff;border-radius:11px;background:${BLUE};color:#fff;font:600 12px/18px system-ui,sans-serif;`,
   "text-align:center;cursor:pointer;pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.35)}",
   ".mark.active{background:#1f3fa0}",
   ".hidden .hover,.hidden .drag,.hidden .outline,.hidden .mark{visibility:hidden}",

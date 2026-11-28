@@ -4,6 +4,7 @@
  * calls the server.
  */
 import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-request";
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import type { Answers } from "@featra/work-format/questions";
 import {
@@ -52,8 +53,13 @@ export interface ChatBridge {
   start: (dir: string, role: string, card?: string) => Promise<ChatStart>;
   /** Calls back with the chat now and on every change; returns the stop. */
   watch: (id: string, listener: (update: ChatUpdate) => void) => () => void;
-  /** Sends a message, with the paths of images attached to it (STORY-76); resolves with why it wasn't sent, or null. */
-  send: (id: string, text: string, images?: readonly string[]) => Promise<string | null>;
+  /**
+   * Sends a message, with the annotations going with it (STORY-76): each one's comment, screenshot path and page.
+   * Resolves with why it wasn't sent, or null.
+   */
+  send: (id: string, text: string, annotations?: readonly SentAnnotation[]) => Promise<string | null>;
+  /** A screenshot sent with a message, as a picture to show in the thread (STORY-76); null when it can't be read. */
+  image: (path: string) => Promise<string | null>;
   /** Interrupts the running turn; resolves with why it couldn't, or null. */
   stop: (id: string) => Promise<string | null>;
   /** Removes an ended subagent from the sidebar (STORY-55); resolves with why it couldn't, or null. */
@@ -230,10 +236,15 @@ export function serverChats(server: ServerClient): ChatBridge {
         },
       );
     },
-    send: (id, text, images = []) =>
+    send: (id, text, annotations = []) =>
       server
-        .call("chat.send", { id, text, ...(images.length ? { images: [...images] } : {}) })
+        .call("chat.send", { id, text, ...(annotations.length ? { annotations: [...annotations] } : {}) })
         .then(() => null, errorMessage),
+    image: (path) =>
+      server.call("chat.image", { path }).then(
+        (url) => (typeof url === "string" && url.startsWith("data:image/") ? url : null),
+        () => null,
+      ),
     stop: (id) => server.call("chat.stop", { id }).then(() => null, errorMessage),
     archive: (id) => server.call("chat.archive", { id }).then(() => null, errorMessage),
     approve: (id, tool, answer) => server.call("chat.approve", { id, tool, ...answer }).then(() => null, errorMessage),
@@ -268,6 +279,7 @@ export function noChats(error: string): ChatBridge {
       return () => {};
     },
     send: async () => error,
+    image: async () => null,
     stop: async () => error,
     archive: async () => error,
     approve: async () => error,

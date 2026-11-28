@@ -1,11 +1,11 @@
 /**
  * The window's unsent drafts (STORY-76, ADR 0049), one a chat: what its composer holds, kept here rather than in the
  * composer so it outlives it. The user can go to another chat and come back to it, until it is sent or discarded. Send
- * adds a draft of its annotations after what the chat's draft holds and opens the chat; nothing is sent until the user
+ * adds its annotations after those the chat's draft holds and opens the chat; nothing is sent until the user
  * sends it from the composer. One store for the window, so the Browser pane of one view reaches the composer of another.
  */
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
-import { annotationDraft, type ComposerDraft } from "../../annotation-draft.ts";
+import { draftAnnotations, nextNumber, type ComposerDraft } from "../../annotation-draft.ts";
 import type { TakenAnnotations } from "../../annotations.ts";
 
 export interface ComposerDrafts {
@@ -13,8 +13,8 @@ export interface ComposerDrafts {
   get: (chat: string) => ComposerDraft;
   /** Keeps `draft` as the chat's draft, as the user writes it; an empty one forgets it (sent, or discarded). */
   set: (chat: string, draft: ComposerDraft) => void;
-  /** Adds a Send's draft after the chat's own, and marks it landed for the chat's composer to bring into view. */
-  put: (chat: string, draft: ComposerDraft) => void;
+  /** Adds a Send's annotations after the chat's own, and marks it landed for the chat's composer to bring into view. */
+  put: (chat: string, annotations: ComposerDraft["annotations"]) => void;
   /** Whether a draft was put for the chat since its composer last showed one. */
   landed: (chat: string) => boolean;
   /** The chat's composer has shown what landed. */
@@ -23,19 +23,15 @@ export interface ComposerDrafts {
   watch: (chat: string, listener: () => void) => () => void;
 }
 
-export const EMPTY_DRAFT: ComposerDraft = { text: "", images: [] };
+export const EMPTY_DRAFT: ComposerDraft = { text: "", annotations: [] };
 
-const isEmpty = (d: ComposerDraft) => !d.text && d.images.length === 0;
+const isEmpty = (d: ComposerDraft) => !d.text && d.annotations.length === 0;
 
-/** Two drafts as one: their texts a paragraph apart, their images in order, their annotations counted together. */
-export const joinDrafts = (a: ComposerDraft, b: ComposerDraft): ComposerDraft => {
-  const annotations = (a.annotations ?? 0) + (b.annotations ?? 0);
-  return {
-    text: [a.text, b.text].filter((t) => t.trim()).join("\n\n"),
-    images: [...a.images, ...b.images],
-    ...(annotations ? { annotations } : {}),
-  };
-};
+/** Two drafts as one: their texts a paragraph apart, and their annotations in order. */
+export const joinDrafts = (a: ComposerDraft, b: ComposerDraft): ComposerDraft => ({
+  text: [a.text, b.text].filter((t) => t.trim()).join("\n\n"),
+  annotations: [...a.annotations, ...b.annotations],
+});
 
 export function createComposerDrafts(): ComposerDrafts {
   const drafts = new Map<string, ComposerDraft>();
@@ -51,9 +47,9 @@ export function createComposerDrafts(): ComposerDrafts {
       else drafts.set(chat, draft);
       tell(chat);
     },
-    put(chat, draft) {
+    put(chat, annotations) {
       landed.add(chat);
-      store.set(chat, joinDrafts(store.get(chat), draft));
+      store.set(chat, joinDrafts(store.get(chat), { text: "", annotations }));
     },
     landed: (chat) => landed.has(chat),
     seen(chat) {
@@ -70,19 +66,19 @@ export function createComposerDrafts(): ComposerDrafts {
 }
 
 /**
- * Send's draft into `chat`: the pane's annotations taken (`take` is given the number its first one gets, so the
- * screenshots are named on from those already in the draft) and put after what the chat's draft holds. False when the
- * pane had none.
+ * Send into `chat`: the pane's annotations taken (`take` is given the number its first one gets, one past the
+ * highest in the draft, so the screenshots are numbered and named on from those already there) and put after the
+ * draft's own. False when the pane had none.
  */
 export async function draftSend(
   drafts: ComposerDrafts,
   chat: string,
   take: (first: number) => Promise<TakenAnnotations>,
 ): Promise<boolean> {
-  const first = (drafts.get(chat).annotations ?? 0) + 1;
+  const first = nextNumber(drafts.get(chat));
   const taken = await take(first);
   if (!taken.list.length) return false;
-  drafts.put(chat, annotationDraft(taken, first));
+  drafts.put(chat, draftAnnotations(taken, first));
   return true;
 }
 

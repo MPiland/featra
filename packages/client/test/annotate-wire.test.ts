@@ -10,7 +10,7 @@ const annotation = (id: string, over: Partial<Annotation> = {}): Annotation => (
   id,
   comment: "",
   kind: "elements",
-  elements: [{ selector: "#save", tag: "button", snippet: "<button>", styles: {} }],
+  elements: [{ selector: "#save", tag: "button", role: null, box: null, snippet: "<button>", styles: {} }],
   region: null,
   url: "http://localhost:5173/",
   viewport: { width: 800, height: 600, dpr: 1, device: null },

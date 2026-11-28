@@ -1,84 +1,42 @@
 /**
  * STORY-76 (the user's side): Send in the Browser pane. It is tied to the story's session (or picks another chat), puts
- * one draft with every annotation and its screenshot in that chat's composer and opens the chat, and nothing is sent
- * until the user sends it. The real App over a fake host: the main process's take (which empties its list and saves the
- * screenshots) is the desktop's to prove; the fake hands over what it last said and then says the pane has none.
+ * every annotation in that chat's composer as one chip, never as text in the box, and opens the chat; nothing is sent
+ * until the user sends it. The chip's card edits and deletes them; its ✕ removes them all.
  */
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { DRAFT_COPY } from "../../src/annotation-draft.ts";
 import { SEND_COPY } from "../../src/annotation-send.ts";
-import { ANNOTATE_COPY, type Annotation, type AnnotationsState } from "../../src/annotations.ts";
-import { BROWSER_COPY } from "../../src/browser.ts";
+import { ANNOTATE_COPY } from "../../src/annotations.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
+import { BROWSER_COPY } from "../../src/browser.ts";
+import {
+  LEAD,
+  SAVED,
+  SESSION,
+  annotatedBesideSession,
+  annotatedFromCard,
+  box,
+  chip,
+  draftForm,
+  openCard,
+  pictures,
+  rows,
+  sendButton,
+  sentWith,
+  target,
+  two,
+} from "./send-steps.tsx";
 
 afterEach(cleanup);
 
-const SHOT = "data:image/png;base64,iVBORw0KGgo=";
-const annotation = (id: string, comment: string, over: Partial<Annotation> = {}): Annotation => ({
-  id,
-  comment,
-  kind: "elements",
-  elements: [{ selector: "#save", tag: "button", snippet: '<button id="save">Save</button>', styles: {} }],
-  region: null,
-  url: "http://localhost:5173/settings",
-  viewport: { width: 800, height: 600, dpr: 1, device: null },
-  screenshot: SHOT,
-  consoleErrors: [],
-  source: null,
-  ...over,
-});
-const two = (): AnnotationsState => ({
-  annotating: false,
-  list: [annotation("a1", "Make it bigger"), annotation("a2", "Wrong colour")],
-  editing: null,
-  capturing: false,
-});
-const SAVED = ["/data/attachments/take/annotation-1.png", "/data/attachments/take/annotation-2.png"];
-const LEAD = "chat-1";
-const SESSION = "story-chat-2";
-
-type Host = Parameters<typeof renderApp>[0];
-
-/** A Dev Lead chat, and STORY-5 started under it: the story's session is listed. */
-async function started(host: Host = {}) {
-  const app = renderApp({
-    cards: { [PROJECT.dir]: projectCards("New") },
-    cardProof: { [STORY]: { browser: true } },
-    ...host,
-  });
-  await screen.findByRole("region", { name: "Work list" });
-  await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-  // The list shows while the project's cards load; the feature's row comes with them.
-  await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
-  await app.user.click(await screen.findByRole("button", { name: `Start ${STORY}` }));
-  await within(rowOf()).findByRole("button", { name: `Open the session of ${STORY}` });
-  return app;
-}
-
-/** The Browser pane opened from the story's card in Work, with two annotations made. */
-async function annotatedFromCard(host: Host = {}) {
-  const app = await started(host);
-  await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
-  const card = await screen.findByRole("complementary", { name: `${STORY} card` });
-  await app.user.click(await within(card).findByRole("button", { name: BROWSER_COPY.open }));
-  const pane = await browserPane();
-  await app.browser.annotations(two());
-  return { ...app, pane };
-}
-
-const target = (pane: HTMLElement) => within(pane).getByRole<HTMLSelectElement>("combobox", { name: SEND_COPY.sendTo });
-const sendButton = (pane: HTMLElement) => within(pane).getByRole<HTMLButtonElement>("button", { name: SEND_COPY.send });
-const draftForm = () => screen.findByRole("form", { name: SEND_COPY.draft });
 /** A chat's row in the sidebar's list, by its title. */
 const chatRow = (title: string) =>
   [...screen.getByRole("region", { name: CHAT_COPY.chats }).querySelectorAll<HTMLElement>(".chat-row")].find(
     (r) => r.querySelector(".chat-row-title")?.textContent === title,
   )!;
-const box = (scope: HTMLElement) =>
-  within(scope).getByRole<HTMLTextAreaElement>("textbox", { name: CHAT_COPY.composer });
+const noSend = (calls: string[]) => expect(calls.some((c) => c.startsWith("chat.send"))).toBe(false);
 
 describe("AC1: Send goes to the session tied to the preview, and a picker changes it", () => {
   it("is tied to the story's session, and offers every other chat in the project", async () => {
@@ -91,14 +49,14 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
     ]);
   });
 
-  it("goes to the chat picked instead, which opens with the draft in its composer", async () => {
+  it("goes to the chat picked instead, which opens with the annotations in its composer", async () => {
     const app = await annotatedFromCard();
     await app.user.selectOptions(target(app.pane), LEAD);
     await app.user.click(sendButton(app.pane));
     const chat = await screen.findByRole("region", { name: "Dev Lead" });
-    await waitFor(() => expect(box(chat).value).toContain(DRAFT_COPY.title(1)));
+    await waitFor(() => expect(chip(chat, 2)).toBeTruthy());
     expect(within(chat).queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
-    expect(app.calls.some((c) => c.startsWith("chat.send"))).toBe(false);
+    noSend(app.calls);
   });
 
   it("asks for a chat when none is tied yet", async () => {
@@ -116,54 +74,96 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
   });
 });
 
-describe("AC2: Send drafts every annotation into the chat's composer, and nothing is sent until the user sends it", () => {
-  it("opens the story's session with one draft: each annotation numbered, its comment and details, its screenshot", async () => {
+describe("AC2: Send puts the annotations in the chat's composer as one chip, and nothing is sent until the user sends it", () => {
+  it("opens the story's session with one chip of every annotation, and leaves the box empty", async () => {
     const app = await annotatedFromCard();
     await app.user.click(sendButton(app.pane));
     await screen.findByRole("region", { name: "Developer" });
     const form = await draftForm();
-    const text = box(form).value;
-    expect(text.startsWith(DRAFT_COPY.header)).toBe(true);
-    expect(text).toContain(`${DRAFT_COPY.title(1)}\n\n> Make it bigger`);
-    expect(text).toContain(`${DRAFT_COPY.title(2)}\n\n> Wrong colour`);
-    expect(text).toContain("Address: http://localhost:5173/settings");
-    expect(text).toContain("Screenshot: annotation-2.png");
-    const shots = within(form).getByRole("list", { name: SEND_COPY.screenshots });
-    expect(
-      within(shots)
-        .getAllByRole("img")
-        .map((i) => i.getAttribute("alt")),
-    ).toEqual([SEND_COPY.preview("annotation-1.png"), SEND_COPY.preview("annotation-2.png")]);
+    expect(box(form).value).toBe("");
+    expect(chip(form, 2).getAttribute("aria-expanded")).toBe("false");
+    expect(within(form).queryByRole("group", { name: SEND_COPY.annotations })).toBeNull();
     expect(document.activeElement).toBe(box(form));
-    expect(app.calls.some((c) => c.startsWith("chat.send"))).toBe(false);
+    noSend(app.calls);
   });
 
-  it("sends the draft as the user leaves it, with its screenshots, when they send it", async () => {
+  it("opens the chip's card on hover and on focus: each annotation's screenshot, kind, text and comment", async () => {
     const app = await annotatedFromCard();
     await app.user.click(sendButton(app.pane));
     const form = await draftForm();
-    await app.user.type(box(form), "{End} Please fix both.");
+    await app.user.hover(chip(form, 2));
+    expect(rows(form)).toEqual([
+      `1buttonSaveMake it bigger${SEND_COPY.editShort}${SEND_COPY.deleteShort}`,
+      `2buttonSaveWrong colour${SEND_COPY.editShort}${SEND_COPY.deleteShort}`,
+    ]);
+    // The page's markup is shown as text: the image tag in it is not an image.
+    expect(pictures(openCard(form))).toEqual([SEND_COPY.shot(1), SEND_COPY.shot(2)]);
+    await app.user.unhover(chip(form, 2));
+    expect(within(form).queryByRole("group", { name: SEND_COPY.annotations })).toBeNull();
+    act(() => chip(form, 2).focus());
+    expect(chip(form, 2).getAttribute("aria-expanded")).toBe("true");
+    await app.user.keyboard("{Escape}");
+    expect(within(form).queryByRole("group", { name: SEND_COPY.annotations })).toBeNull();
+  });
+
+  it("edits a comment and deletes an annotation from the card, by keyboard, and sends what is left", async () => {
+    const app = await annotatedFromCard();
+    await app.user.click(sendButton(app.pane));
+    const form = await draftForm();
+    const button = (name: string) => within(form).getByRole("button", { name });
+    act(() => chip(form, 2).focus());
+    // The chip, its ✕, then the card's rows.
+    await app.user.tab();
+    await app.user.tab();
+    expect(document.activeElement).toBe(button(SEND_COPY.edit(1)));
+    await app.user.keyboard("{Enter}");
+    const comment = within(form).getByRole("textbox", { name: SEND_COPY.comment(1) });
+    expect(document.activeElement).toBe(comment);
+    await app.user.clear(comment);
+    await app.user.type(comment, "Twice as big");
+    await app.user.tab();
+    await app.user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(button(SEND_COPY.edit(1)));
+    await app.user.tab();
+    await app.user.tab();
+    await app.user.tab();
+    expect(document.activeElement).toBe(button(SEND_COPY.remove(2)));
+    await app.user.keyboard("{Enter}");
+    expect(chip(form, 1)).toBeTruthy();
+    expect(rows(form)).toEqual([`1buttonSaveTwice as big${SEND_COPY.editShort}${SEND_COPY.deleteShort}`]);
     await app.user.click(within(form).getByRole("button", { name: CHAT_COPY.send }));
-    const sent = app.calls.find((c) => c.startsWith(`chat.send:${SESSION}:`));
-    expect(sent?.endsWith(" Please fix both.")).toBe(true);
-    expect(sent).toContain(DRAFT_COPY.title(2));
-    expect(app.calls).toContain(`chat.send.images:${SESSION}:${SAVED.join(",")}`);
+    expect(app.calls).toContain(`chat.send:${SESSION}:`);
+    expect(sentWith(app.calls, SESSION)).toEqual([
+      expect.objectContaining({ number: 1, comment: "Twice as big", screenshot: SAVED[0] }),
+    ]);
+  });
+
+  it("removes every annotation with the chip's ✕, and sends nothing", async () => {
+    const app = await annotatedFromCard();
+    await app.user.click(sendButton(app.pane));
+    const form = await draftForm();
+    await app.user.click(within(form).getByRole("button", { name: SEND_COPY.clear }));
+    // A story session's composer shows only while it holds a draft.
+    expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
+    expect(screen.queryByRole("button", { name: SEND_COPY.chip(2) })).toBeNull();
+    noSend(app.calls);
+  });
+
+  it("sends the text as typed and each annotation as an attachment: its number, comment, screenshot and page", async () => {
+    const app = await annotatedFromCard();
+    await app.user.click(sendButton(app.pane));
+    const form = await draftForm();
+    await app.user.type(box(form), "Please fix both.");
+    await app.user.click(within(form).getByRole("button", { name: CHAT_COPY.send }));
+    expect(app.calls).toContain(`chat.send:${SESSION}:Please fix both.`);
+    const sent = sentWith(app.calls, SESSION);
+    expect(sent).toEqual([
+      expect.objectContaining({ number: 1, comment: "Make it bigger", screenshot: SAVED[0] }),
+      expect.objectContaining({ number: 2, comment: "Wrong colour", screenshot: SAVED[1] }),
+    ]);
+    expect(JSON.stringify(sent)).not.toContain("data:image");
     // The story session's composer goes once its draft is sent.
     await waitFor(() => expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull());
-  });
-
-  it("sends without a screenshot the user removed", async () => {
-    const app = await annotatedFromCard();
-    await app.user.click(sendButton(app.pane));
-    const form = await draftForm();
-    await app.user.click(within(form).getByRole("button", { name: SEND_COPY.remove("annotation-1.png") }));
-    expect(within(form).getAllByRole("img")).toHaveLength(1);
-    expect(box(form).value.match(/^Screenshot: .*$/gm)).toEqual([
-      `${DRAFT_COPY.screenshot}: ${DRAFT_COPY.removed}`,
-      "Screenshot: annotation-2.png",
-    ]);
-    await app.user.click(within(form).getByRole("button", { name: CHAT_COPY.send }));
-    expect(app.calls).toContain(`chat.send.images:${SESSION}:${SAVED[1]}`);
   });
 
   it("drops the draft on Discard, and sends nothing", async () => {
@@ -172,7 +172,7 @@ describe("AC2: Send drafts every annotation into the chat's composer, and nothin
     const form = await draftForm();
     await app.user.click(within(form).getByRole("button", { name: SEND_COPY.discard }));
     expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
-    expect(app.calls.some((c) => c.startsWith("chat.send"))).toBe(false);
+    noSend(app.calls);
   });
 
   it("keeps the draft in the composer when the server refuses it, with why", async () => {
@@ -181,69 +181,47 @@ describe("AC2: Send drafts every annotation into the chat's composer, and nothin
     const form = await draftForm();
     await app.user.click(within(form).getByRole("button", { name: CHAT_COPY.send }));
     expect(await within(form).findByRole("alert")).toHaveProperty("textContent", "The agent is busy.");
-    expect(box(form).value).toContain(DRAFT_COPY.title(1));
-    expect(within(form).getAllByRole("img")).toHaveLength(2);
+    expect(chip(form, 2)).toBeTruthy();
   });
 });
 
 describe("AC2: the draft waits in the chat until it is sent or discarded", () => {
-  it("is still there, with its screenshots, after the user opens another chat and comes back", async () => {
+  it("is still there, chip and text, after the user opens another chat and comes back", async () => {
     const app = await annotatedFromCard();
     await app.user.click(sendButton(app.pane));
     const form = await draftForm();
-    await app.user.type(box(form), "{End} Please fix both.");
+    await app.user.type(box(form), "Please fix both.");
     await app.user.click(chatRow("Dev Lead"));
     await screen.findByRole("region", { name: "Dev Lead" });
     expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
     await app.user.click(chatRow(`${STORY} Spawn five`));
     const back = await draftForm();
-    expect(box(back).value.startsWith(DRAFT_COPY.header)).toBe(true);
-    expect(box(back).value.endsWith(" Please fix both.")).toBe(true);
-    expect(
-      within(back)
-        .getAllByRole("img")
-        .map((i) => i.getAttribute("alt")),
-    ).toEqual([SEND_COPY.preview("annotation-1.png"), SEND_COPY.preview("annotation-2.png")]);
-    expect(app.calls.some((c) => c.startsWith("chat.send"))).toBe(false);
+    expect(box(back).value).toBe("Please fix both.");
+    expect(chip(back, 2)).toBeTruthy();
+    noSend(app.calls);
   });
 
-  it("takes a second Send after the first: numbered on, under one header, each screenshot named apart", async () => {
+  it("joins a second Send to the same chip, numbered on, each screenshot its own", async () => {
     // The pane beside the session it sends to stays open, so the user can annotate and Send again.
-    const app = await started();
-    await app.user.click(within(rowOf()).getByRole("button", { name: `Open the session of ${STORY}` }));
-    const chat = await screen.findByRole("region", { name: "Developer" });
-    await app.user.click(await within(chat).findByRole("button", { name: BROWSER_COPY.open }));
-    const pane = await browserPane();
-    await app.browser.annotations(two());
-    await app.user.click(sendButton(pane));
+    const app = await annotatedBesideSession();
+    await app.user.click(sendButton(app.pane));
     await draftForm();
     await app.browser.annotations(two());
-    await app.user.click(sendButton(pane));
-    await waitFor(async () => expect(box(await draftForm()).value).toContain(DRAFT_COPY.title(4)));
+    await app.user.click(sendButton(app.pane));
     const form = await draftForm();
-    const text = box(form).value;
-    expect(text.split(DRAFT_COPY.header)).toHaveLength(2);
-    expect(text.match(/^## Annotation \d+$/gm)).toEqual([1, 2, 3, 4].map(DRAFT_COPY.title));
-    expect(text.match(/^Screenshot: .*$/gm)).toEqual([1, 2, 3, 4].map((n) => `Screenshot: annotation-${n}.png`));
-    expect(
-      within(form)
-        .getAllByRole("img")
-        .map((i) => i.getAttribute("alt")),
-    ).toEqual([1, 2, 3, 4].map((n) => SEND_COPY.preview(`annotation-${n}.png`)));
+    await waitFor(() => expect(chip(form, 4)).toBeTruthy());
+    await app.user.hover(chip(form, 4));
+    expect(pictures(openCard(form))).toEqual([1, 2, 3, 4].map(SEND_COPY.shot));
+    expect(within(form).queryAllByRole("button", { name: /^Annotations/ })).toHaveLength(1);
   });
 });
 
 describe("AC3: the annotations sent clear from the page", () => {
-  it("takes them from the pane as Send drafts them: a pane beside the session it sends to shows none left", async () => {
-    const app = await started();
-    await app.user.click(within(rowOf()).getByRole("button", { name: `Open the session of ${STORY}` }));
-    const chat = await screen.findByRole("region", { name: "Developer" });
-    await app.user.click(await within(chat).findByRole("button", { name: BROWSER_COPY.open }));
-    const pane = await browserPane();
-    await app.browser.annotations(two());
-    await app.user.click(sendButton(pane));
+  it("takes them from the pane as Send puts them in the composer: a pane beside the session shows none left", async () => {
+    const app = await annotatedBesideSession();
+    await app.user.click(sendButton(app.pane));
     expect(app.browser.log).toContain(`take:${app.browser.current()}`);
-    await waitFor(() => expect(within(pane).queryByRole("region", { name: ANNOTATE_COPY.list })).toBeNull());
-    expect(box(await draftForm()).value).toContain(DRAFT_COPY.title(2));
+    await waitFor(() => expect(within(app.pane).queryByRole("region", { name: ANNOTATE_COPY.list })).toBeNull());
+    expect(chip(await draftForm(), 2)).toBeTruthy();
   });
 });

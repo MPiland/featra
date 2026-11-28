@@ -84,6 +84,7 @@ export const SERVER_METHODS: readonly ServerMethod[] = [
   "chat.controls",
   "chat.configure",
   "chat.send",
+  "chat.image",
   "chat.stop",
   "chat.archive",
   "chat.approve",

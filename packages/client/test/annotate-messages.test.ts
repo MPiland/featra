@@ -8,7 +8,14 @@ import { describe, expect, it } from "vitest";
 import { ANNOTATION_LIMITS, normalizeAnnotations } from "../src/annotations.ts";
 import { MAX_MESSAGE, readOverlayMessage } from "../src/annotate/messages.ts";
 
-const element = { selector: "#buy", tag: "button", snippet: "<button>", styles: { color: "red" } };
+const element = {
+  selector: "#buy",
+  tag: "button",
+  role: "button",
+  box: { x: 1, y: 2, width: 3, height: 4 },
+  snippet: "<button>",
+  styles: { color: "red" },
+};
 const viewport = { width: 800, height: 600, dpr: 2 };
 const rect = { x: 1, y: 2, width: 3, height: 4 };
 const json = (v: unknown) => JSON.stringify(v);
@@ -76,6 +83,8 @@ describe("an overlay report", () => {
     expect(r?.type === "pick" && r.element).toEqual({
       selector: "s".repeat(ANNOTATION_LIMITS.selector),
       tag: "t".repeat(ANNOTATION_LIMITS.tag),
+      role: null,
+      box: null,
       snippet: "x".repeat(ANNOTATION_LIMITS.snippet),
       styles: { color: "red" },
     });

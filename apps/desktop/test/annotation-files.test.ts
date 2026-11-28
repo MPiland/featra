@@ -19,7 +19,7 @@ import { createAnnotations, type Captured } from "../src/annotations.ts";
 const png = (text: string) => `data:image/png;base64,${Buffer.from(text).toString("base64")}`;
 const captured = (screenshot: string | null): Captured => ({
   kind: "elements",
-  elements: [{ selector: "#save", tag: "button", snippet: "<button>", styles: {} }],
+  elements: [{ selector: "#save", tag: "button", role: null, box: null, snippet: "<button>", styles: {} }],
   region: null,
   url: "http://localhost:5173/",
   viewport: { width: 800, height: 600, dpr: 1, device: null },
@@ -125,5 +125,26 @@ describe("taking a pane's annotations", () => {
     ).toEqual({ list: [], files: [] });
     expect(await takeAnnotations(null, dataDir, NOW, () => {})).toEqual({ list: [], files: [] });
     expect(await readdir(dataDir)).toEqual([]);
+  });
+});
+
+/** Stands in for the PNG codec: the marked shot names what it was given. */
+const mark = (shot: Buffer, n: number, dpr: number) => Buffer.from(`${shot.toString()}+marker ${n} at ${dpr}x`);
+
+describe("each screenshot's marker", () => {
+  it("is drawn in as it is saved, numbered as the draft numbers it, at the page's pixel ratio", async () => {
+    const two = { ...annotation(png("two")), viewport: { width: 800, height: 600, dpr: 2, device: null } };
+    const files = await saveScreenshots(dataDir, [annotation(png("one")), two], NOW, () => {}, 4, mark);
+    expect(await readFile(files[0]!, "utf8")).toBe("one+marker 4 at 1x");
+    expect(await readFile(files[1]!, "utf8")).toBe("two+marker 5 at 2x");
+  });
+
+  it("is in the screenshot the window is handed back, the same as the file", async () => {
+    const annotations = createAnnotations(() => {});
+    annotations.add(captured(png("shot")), []);
+    annotations.add(captured(null), []);
+    const taken = await takeAnnotations(annotations, dataDir, NOW, () => {}, 2, mark);
+    expect(taken.list.map((a) => a.screenshot)).toEqual([png("shot+marker 2 at 1x"), null]);
+    expect(await readFile(taken.files[0]!, "utf8")).toBe("shot+marker 2 at 1x");
   });
 });

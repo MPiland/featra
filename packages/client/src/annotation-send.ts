@@ -15,9 +15,19 @@ export const SEND_COPY = {
   /** The composer of a story session, which only takes a draft (its agent is otherwise only watched). */
   draft: "Draft",
   discard: "Discard",
+  /** The annotations going with a message (in the composer) or sent with it (in the thread): a chip, and its card. */
+  annotations: "Annotations",
+  chip: (n: number) => `Annotations · ${n}`,
+  clear: "Remove all annotations",
+  edit: (n: number) => `Edit annotation ${n}`,
+  remove: (n: number) => `Delete annotation ${n}`,
+  comment: (n: number) => `Comment for annotation ${n}`,
+  done: "Done",
+  editShort: "Edit",
+  deleteShort: "Delete",
   screenshots: "Screenshots",
-  remove: (name: string) => `Remove ${name}`,
-  preview: (name: string) => `Screenshot ${name}`,
+  shot: (n: number) => `Screenshot of annotation ${n}`,
+  noComment: "No comment",
   failed: "Couldn't send the annotations. Try again.",
 } as const;
 

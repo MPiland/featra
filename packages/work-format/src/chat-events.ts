@@ -4,7 +4,7 @@
  * neutral, so a Codex or ACP adapter (M2) feeds the same view.
  */
 import type { AllowScope } from "./approvals.ts";
-import { ATTACHMENT_LIMITS } from "./attachments.ts";
+import { readSentAnnotations, readSummaries, type AnnotationSummary, type SentAnnotation } from "./annotation-page.ts";
 import { normalizeUsage } from "./chat-controls.ts";
 import { LOG_FILES, type LogFile } from "./log-files.ts";
 import { normalizeMode, type ModeInfo } from "./modes.ts";
@@ -28,8 +28,8 @@ const SCOPES: readonly AllowScope[] = ["once", "chat"];
 const LOGGED_FILES: readonly LogFile[] = Object.values(LOG_FILES);
 
 export type ChatEvent =
-  /** The user sent a message: a turn starts. */
-  | { type: "user"; text: string }
+  /** The user sent a message: a turn starts. `annotations` went with it (STORY-76), apart from what they typed. */
+  | { type: "user"; text: string; annotations?: AnnotationSummary[] }
   /** The agent's session is up, on this model. */
   | { type: "started"; model: string }
   /** More of the agent's reply. `block` names the reply block it belongs to, so a block's deltas join up. */
@@ -126,8 +126,11 @@ function normalizeAnswers(raw: Record<string, unknown>): Answers | null {
 export function normalizeChatEvent(raw: unknown): ChatEvent | null {
   if (!isRecord(raw)) return null;
   switch (raw.type) {
-    case "user":
-      return str(raw.text) ? { type: "user", text: raw.text } : null;
+    case "user": {
+      if (!str(raw.text)) return null;
+      const annotations = raw.annotations === undefined ? null : readSummaries(raw.annotations);
+      return annotations?.length ? { type: "user", text: raw.text, annotations } : { type: "user", text: raw.text };
+    }
     case "started":
       return str(raw.model) ? { type: "started", model: raw.model } : null;
     case "text":
@@ -232,24 +235,18 @@ export function chatStartParams(params: unknown): { dir: string; role: string; c
     : null;
 }
 
-const imagePaths = (v: unknown): string[] | null => {
-  if (v === undefined) return [];
-  if (!Array.isArray(v) || v.length > ATTACHMENT_LIMITS.count) return null;
-  const paths = v.filter((p): p is string => nonEmpty(p) && p.length <= ATTACHMENT_LIMITS.path);
-  return paths.length === v.length ? paths : null;
-};
 /**
- * The `{ id, text, images? }` params of `chat.send`, or null. Blank text is not a message. `images` are the paths of
- * images sent with it (STORY-76): the server takes only those in its attachments folder.
+ * The `{ id, text, annotations? }` params of `chat.send`, or null. `annotations` (STORY-76) go with the message, apart
+ * from its text, which may then be blank; without them, blank text is not a message. Each names its screenshot's path:
+ * the server takes only those in its attachments folder.
  */
-export function chatSendParams(params: unknown): { id: string; text: string; images?: string[] } | null {
+export function chatSendParams(params: unknown): { id: string; text: string; annotations?: SentAnnotation[] } | null {
   const chat = chatParams(params);
-  if (!chat || !isRecord(params) || !str(params.text) || !params.text.trim()) return null;
-  const images = imagePaths(params.images);
-  if (!images) return null;
-  return images.length ? { ...chat, text: params.text, images } : { ...chat, text: params.text };
+  if (!chat || !isRecord(params) || !str(params.text)) return null;
+  const annotations = params.annotations === undefined ? [] : readSentAnnotations(params.annotations);
+  if (!annotations || (!params.text.trim() && annotations.length === 0)) return null;
+  return annotations.length ? { ...chat, text: params.text, annotations } : { ...chat, text: params.text };
 }
-
 /** The `{ id, entry }` params of `chat.undoLog`, or null. */
 export function chatUndoParams(params: unknown): { id: string; entry: string } | null {
   const chat = chatParams(params);

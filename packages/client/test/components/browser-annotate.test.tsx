@@ -24,6 +24,8 @@ const annotation = (over: Partial<Annotation> = {}): Annotation => ({
     {
       selector: "#save",
       tag: "button",
+      role: null,
+      box: null,
       snippet: '<button id="save" onclick="steal()">Save</button>',
       styles: { color: "rgb(255, 0, 0)", "font-size": "14px" },
     },

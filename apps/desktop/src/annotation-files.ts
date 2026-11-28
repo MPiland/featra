@@ -1,6 +1,7 @@
 /**
  * Annotation screenshots saved for Send (STORY-76, ADR 0049): each Send's screenshots go into a folder of their own in
- * the data folder's attachments, as `annotation-N.png`, numbered as the draft numbers them. The message sends them by
+ * the data folder's attachments, as `annotation-N.png`, numbered as the draft numbers them, with that number's marker
+ * drawn in. The message sends them by
  * path; the server reads only files in that folder. Folders older than a week are swept when the next Send saves.
  */
 import { randomUUID } from "node:crypto";
@@ -29,18 +30,29 @@ export async function sweepAttachments(base: string, now: number): Promise<void>
   );
 }
 
+/** Draws annotation `n`'s marker into its screenshot, at the page's pixel ratio: `screenshot-marker.ts` in the app. */
+export type MarkShot = (png: Buffer, n: number, dpr: number) => Buffer;
+const unmarked: MarkShot = (png) => png;
+
+/** A screenshot saved: its path, and the PNG as saved, with its marker drawn in. */
+interface Saved {
+  file: string;
+  png: Buffer;
+}
+
 /**
- * Saves each annotation's screenshot into a new folder under `dataDir`'s attachments, in order, named on from `first`
- * (the draft's number for the first of them): its path, or null for an annotation without one or one that couldn't be
- * saved.
+ * Saves each annotation's screenshot, its marker drawn in, into a new folder under `dataDir`'s attachments, in order,
+ * named and numbered on from `first` (the draft's number for the first of them): what was saved, or null for an
+ * annotation without one or one that couldn't be saved.
  */
-export async function saveScreenshots(
+async function save(
   dataDir: string,
   annotations: readonly Annotation[],
   now: number,
   log: (message: string) => void,
-  first = 1,
-): Promise<(string | null)[]> {
+  first: number,
+  mark: MarkShot,
+): Promise<(Saved | null)[]> {
   const base = join(dataDir, ATTACHMENTS_DIR);
   await sweepAttachments(base, now);
   if (!annotations.some((a) => a.screenshot)) return annotations.map(() => null);
@@ -52,12 +64,13 @@ export async function saveScreenshots(
     return annotations.map(() => null);
   }
   return Promise.all(
-    annotations.map(async (a, i): Promise<string | null> => {
+    annotations.map(async (a, i): Promise<Saved | null> => {
       if (!a.screenshot?.startsWith(PNG)) return null;
       const file = join(folder, screenshotName(first + i));
       try {
-        await writeFile(file, Buffer.from(a.screenshot.slice(PNG.length), "base64"));
-        return file;
+        const png = mark(Buffer.from(a.screenshot.slice(PNG.length), "base64"), first + i, a.viewport.dpr);
+        await writeFile(file, png);
+        return { file, png };
       } catch (err) {
         log(`Can't save an annotation screenshot: ${String(err)}`);
         return null;
@@ -66,10 +79,22 @@ export async function saveScreenshots(
   );
 }
 
+/** The paths `save` saved to, in order; null where it saved none. */
+export async function saveScreenshots(
+  dataDir: string,
+  annotations: readonly Annotation[],
+  now: number,
+  log: (message: string) => void,
+  first = 1,
+  mark: MarkShot = unmarked,
+): Promise<(string | null)[]> {
+  return (await save(dataDir, annotations, now, log, first, mark)).map((s) => s?.file ?? null);
+}
+
 /**
  * Takes a pane's annotations for Send: the list, cleared as it is read (`Annotations.take`) so nothing added meanwhile
- * is lost, with each screenshot saved for the message to send by path, named on from `first`. A pane that is gone gives
- * nothing.
+ * is lost, with each screenshot saved, its marker drawn in, for the message to send by path, named on from `first`.
+ * Each screenshot in the list given back is the marked one, as saved. A pane that is gone gives nothing.
  */
 export async function takeAnnotations(
   annotations: Pick<Annotations, "take"> | null,
@@ -77,7 +102,14 @@ export async function takeAnnotations(
   now: number,
   log: (message: string) => void,
   first = 1,
+  mark: MarkShot = unmarked,
 ): Promise<TakenAnnotations> {
-  const list = annotations?.take() ?? [];
-  return { list, files: list.length ? await saveScreenshots(dataDir, list, now, log, first) : [] };
+  const taken = annotations?.take() ?? [];
+  if (!taken.length) return { list: [], files: [] };
+  const saved = await save(dataDir, taken, now, log, first, mark);
+  const list = taken.map((a, i) => {
+    const s = saved[i];
+    return s ? Object.assign({}, a, { screenshot: `${PNG}${s.png.toString("base64")}` }) : a;
+  });
+  return { list, files: saved.map((s) => s?.file ?? null) };
 }

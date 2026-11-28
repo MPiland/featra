@@ -7,7 +7,14 @@ import type { AnnotationsState } from "@featra/client/annotate";
 import { ANNOTATION_LIMITS } from "@featra/client/annotate";
 import { createAnnotations, type Captured } from "../src/annotations.ts";
 
-const element = (selector: string) => ({ selector, tag: "button", snippet: `<button>`, styles: {} });
+const element = (selector: string) => ({
+  selector,
+  tag: "button",
+  role: null,
+  box: null,
+  snippet: `<button>`,
+  styles: {},
+});
 const captured = (over: Partial<Captured> = {}): Captured => ({
   kind: "elements",
   elements: [element("#save")],

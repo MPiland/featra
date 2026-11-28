@@ -36,6 +36,8 @@
  * - with FEATRA_E2E_STORY_TURN=slow, a story session's first message ("You are working on ...") is a slow turn that
  *   thinks first (STORY-53): it shows its thinking, then its reply, and waits for interrupt().
  * - a message with images (STORY-76: content blocks, text then base64 images): "Got N images.", whatever its text.
+ *   With FEATRA_E2E_PROMPT_LOG set, each message's text blocks, joined, and its image count are appended to that file,
+ *   one JSON line a message, so a journey can read what the agent was given.
  * - anything else: streams "You said: <text>".
  *
  * Every assistant message reports its token use as the SDK does, growing by a thousand per user message (the first turn
@@ -168,6 +170,8 @@ export function query({ prompt, options }) {
   async function* run() {
     for await (const message of prompt) {
       const { text, images } = userContent(message.message.content);
+      const prompts = process.env.FEATRA_E2E_PROMPT_LOG;
+      if (prompts) appendFileSync(prompts, `${JSON.stringify({ text, images })}\n`);
       turns += 1;
       sessionModel = String(options.model);
       yield { ...MAIN, type: "system", subtype: "init", session_id: session.id, model: options.model };

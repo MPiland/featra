@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FULL_ACCESS_WARNING } from "@featra/work-format/modes";
-import { removeImage, type DraftImage } from "../../annotation-draft.ts";
+import { elementKind, elementText, type SentAnnotation } from "@featra/work-format/annotations";
+import { sentAnnotations, withComment, withoutAnnotation, type ComposerDraft } from "../../annotation-draft.ts";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { CHAT_COPY } from "../../chats.ts";
+import { AnnotationChip, type ChipRow } from "./AnnotationChip.tsx";
 import { EMPTY_DRAFT, useComposerDraft } from "./composer-drafts.ts";
 
 interface ComposerProps {
   /**
-   * The chat it writes to: its unsent draft is kept in the window's drafts until sent or discarded, and a draft Send put
-   * for it (STORY-76) lands in the box.
+   * The chat it writes to: its unsent draft is kept in the window's drafts until sent or discarded, and the annotations
+   * Send puts for it (STORY-76) land beside the box, as one chip.
    */
   chatId?: string;
   running: boolean;
   /** A mode that lets the agent do anything without asking: marked beside the box, not only named in the header. */
   fullAccess?: boolean;
-  /** Sends the message and the paths of its images; resolves with why it wasn't sent, or null. */
-  onSend: (text: string, images: string[]) => Promise<string | null>;
+  /** Sends the message and the annotations going with it; resolves with why it wasn't sent, or null. */
+  onSend: (text: string, annotations: SentAnnotation[]) => Promise<string | null>;
   onStop: () => void;
   /** The controls and the context meter, over the box (STORY-22). */
   above?: ReactNode;
@@ -26,27 +28,15 @@ interface ComposerProps {
   draftOnly?: boolean;
 }
 
-/** The images going with the message: each screenshot, its name, and Remove. */
-function ComposerImages({ images, onRemove }: { images: DraftImage[]; onRemove: (index: number) => void }) {
-  return (
-    <ul className="composer-images" aria-label={SEND_COPY.screenshots}>
-      {images.map((image, i) => (
-        <li key={image.path} className="composer-image">
-          {image.preview && <img src={image.preview} alt={SEND_COPY.preview(image.name)} />}
-          <span className="composer-image-name">{image.name}</span>
-          <button
-            type="button"
-            className="composer-image-remove"
-            aria-label={SEND_COPY.remove(image.name)}
-            onClick={() => onRemove(i)}
-          >
-            ×
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** The draft's annotations as the chip's card lists them: the element named by its kind and text, never its markup. */
+const chipRows = (draft: ComposerDraft): ChipRow[] =>
+  draft.annotations.map((a) => ({
+    number: a.number,
+    comment: a.comment,
+    kind: elementKind(a.page),
+    text: elementText(a.page),
+    preview: a.screenshot?.preview ?? null,
+  }));
 
 /** Enter sends, Shift+Enter adds a line; while a turn runs, Stop interrupts it. */
 export function Composer({ chatId, running, fullAccess, onSend, onStop, above, draftOnly }: ComposerProps) {
@@ -62,19 +52,16 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
     field.current?.scrollIntoView?.({ block: "nearest" });
     seen();
   }, [landed, seen]);
-  const { text, images } = draft;
-  const blank = !text.trim();
-  const empty = blank && images.length === 0;
+  const { text, annotations } = draft;
+  // Annotations go on their own: the box may be left empty.
+  const empty = !text.trim() && annotations.length === 0;
 
   async function send() {
-    if (running || blank) return;
+    if (running || empty) return;
     const sent = draft;
     setDraft(EMPTY_DRAFT);
     setSending(true);
-    const why = await onSend(
-      sent.text,
-      sent.images.map((i) => i.path),
-    );
+    const why = await onSend(sent.text, sentAnnotations(sent));
     setSending(false);
     setError(why);
     if (why) setDraft(sent);
@@ -97,9 +84,14 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
       }}
     >
       {above && <div className="composer-above">{above}</div>}
-      {images.length > 0 && (
-        <ComposerImages images={images} onRemove={(at) => setDraft((now) => removeImage(now, at))} />
-      )}
+      <AnnotationChip
+        rows={chipRows(draft)}
+        edits={{
+          onComment: (n, comment) => setDraft((now) => withComment(now, n, comment)),
+          onDelete: (n) => setDraft((now) => withoutAnnotation(now, n)),
+          onClear: () => setDraft((now) => ({ ...now, annotations: [] })),
+        }}
+      />
       <textarea
         ref={field}
         aria-label={CHAT_COPY.composer}
@@ -136,7 +128,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
           {CHAT_COPY.stop}
         </button>
       ) : (
-        <button type="submit" className="btn primary" disabled={blank || running}>
+        <button type="submit" className="btn primary" disabled={empty || running}>
           {CHAT_COPY.send}
         </button>
       )}

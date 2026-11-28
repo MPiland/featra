@@ -12,6 +12,7 @@
  */
 /* oxlint-disable unicorn/consistent-function-scoping -- The function runs in the page, so its helpers must be inside it rather than at module scope. */
 import type { Rect } from "../rect.ts";
+import { MEASURED_CSS } from "@featra/work-format/annotation-sources";
 import { describeElement, type Described } from "./describe.ts";
 import { OVERLAY_CSS, overlayKit, type OverlayKit } from "./overlay-kit.ts";
 
@@ -297,4 +298,4 @@ export function installOverlay(
 
 /** The script the main process injects in the overlay's world: the overlay, with what it needs, reporting by binding. */
 export const overlaySource = (): string =>
-  `(${installOverlay.toString()})(${describeElement.toString()}, (m) => globalThis[${JSON.stringify(OVERLAY_BINDING)}](m), undefined, ${JSON.stringify(OVERLAY_CSS)}, (${overlayKit.toString()})());`;
+  `(${installOverlay.toString()})((el) => (${describeElement.toString()})(el, ${JSON.stringify(MEASURED_CSS)}), (m) => globalThis[${JSON.stringify(OVERLAY_BINDING)}](m), undefined, ${JSON.stringify(OVERLAY_CSS)}, (${overlayKit.toString()})());`;

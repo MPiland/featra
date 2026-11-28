@@ -1,4 +1,5 @@
 /** The session manager's interface and its dependencies (ADR 0018); `chat-manager.ts` builds it. */
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import type {
   ActionOutcome,
   Answers,
@@ -119,8 +120,16 @@ export interface ChatManager {
    * user's own name replaces anything. Pushes the list and saves.
    */
   retitle: (id: string, title: string, by: TitleBy) => void;
-  /** Sends the user's message, with the images attached to it (STORY-76): those the agent can't take are listed by path. */
-  send: (id: string, text: string, images?: readonly ImageAttachment[]) => void;
+  /**
+   * Sends the user's message, with the annotations sent with it (STORY-76) and their screenshots as read, in order:
+   * those the agent can't take are named by path in the details block.
+   */
+  send: (
+    id: string,
+    text: string,
+    images?: readonly ImageAttachment[],
+    annotations?: readonly SentAnnotation[],
+  ) => void;
   /** Interrupts the running turn, if any. */
   stop: (id: string) => Promise<void>;
   /** Removes an ended subagent from its session's nest (STORY-55); refused for any other chat, or one still running. */

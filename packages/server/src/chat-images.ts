@@ -1,12 +1,14 @@
 /**
- * Images sent with a user message (STORY-76, ADR 0049), provider neutral. The window sends their paths; only a PNG in
- * the app's attachments folder is read, as the window is not trusted. Each image goes to the agent when its adapter
- * takes images and the image is within its limits; any other is listed in the message by its file's path instead, so
- * the agent can still open it, and the user sees in the transcript what the agent was given.
+ * The screenshots of the annotations sent with a user message (STORY-76, ADR 0049), provider neutral. The window sends
+ * their paths; only a PNG in the app's attachments folder is read, as the window is not trusted. Each goes to the agent
+ * when its adapter takes images and the image is within its limits; the details block after the user's text names every
+ * one by its file's path and whether it was attached, so the agent can still open one that wasn't.
  */
 import { open, realpath, type FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, isAbsolute, join, relative } from "node:path";
+import { detailsBlock, forAgent } from "@featra/work-format/annotation-details";
+import { summaryOf, type AnnotationSummary, type SentAnnotation } from "@featra/work-format/annotations";
 import { ATTACHMENTS_DIR } from "@featra/work-format/attachments";
 import { ChatError } from "./chat-error.ts";
 import type { ImageAttachment, ImageLimits } from "./provider.ts";
@@ -16,8 +18,6 @@ export const IMAGE_READ_BYTES = 20_000_000;
 
 export const IMAGE_MESSAGES = {
   outside: "An attached image isn't one Featra saved.",
-  attached: (names: readonly string[]) => `Images attached, in order: ${names.join(", ")}`,
-  listed: "Images saved to files:",
 } as const;
 
 /** The attachments folder the desktop writes into: in the data folder, or the temp folder without one. */
@@ -132,22 +132,64 @@ export async function readAttachments(
   }
 }
 
+/** A message's annotations as the agent is given them: the screenshots it takes, and the details block. */
+export interface AnnotationMessage {
+  attached: ImageAttachment[];
+  details: string | null;
+  /** What the thread shows of them: the same the details block reads back as from the session's history. */
+  summaries: AnnotationSummary[];
+}
+
 /**
- * Which images go to the agent and which are listed by path, and the text that says so after the user's own. The agent
- * takes those `pickImages` picks for it among those read; without the capability it takes none.
+ * The screenshots of a message's annotations that go to the agent, and the details block after the user's text, which
+ * names every screenshot by its file and path and says whether it was attached. `images` are the screenshots read, in
+ * the order of the annotations that have one. The agent takes those `pickImages` picks for it; without the capability,
+ * none, and the block names them all by path.
  */
-export function imageMessage(
-  text: string,
+export function annotationMessage(
+  annotations: readonly SentAnnotation[],
   images: readonly ImageAttachment[],
   takes: ImageLimits | undefined,
-): { text: string; attached: ImageAttachment[] } {
-  if (!images.length) return { text, attached: [] };
+): AnnotationMessage {
+  if (!annotations.length) return { attached: [], details: null, summaries: [] };
   const picked = pickImages(images, takes, (image) => image.data !== null);
-  const attached = images.filter((_, i) => picked[i]);
-  const listed = images.filter((image) => !attached.includes(image));
-  const notes = [
-    attached.length ? IMAGE_MESSAGES.attached(attached.map((i) => i.name)) : null,
-    listed.length ? [IMAGE_MESSAGES.listed, ...listed.map((i) => `- ${i.name}: ${i.path}`)].join("\n") : null,
-  ].filter((n) => n !== null);
-  return { text: [text.trimEnd(), ...notes].join("\n\n"), attached };
+  let next = 0;
+  const entries = annotations.map((annotation) => {
+    if (annotation.screenshot === null) return { annotation, screenshot: null };
+    const i = next++;
+    const image = images[i];
+    return {
+      annotation,
+      screenshot: image ? { file: image.name, path: image.path, attached: picked[i] === true } : null,
+    };
+  });
+  return {
+    attached: images.filter((_, i) => picked[i]),
+    details: detailsBlock(entries),
+    summaries: entries.map((e) => summaryOf({ ...forAgent(e.annotation), screenshot: e.screenshot?.path ?? null })),
+  };
+}
+
+/** The most `readImage` reads: the thread's thumbnail of a screenshot Featra saved. */
+export const THUMBNAIL_READ_BYTES = IMAGE_READ_BYTES;
+
+/**
+ * A screenshot Featra saved, as a PNG data URL for the thread's thumbnail (STORY-76); null for any path that isn't a
+ * PNG inside the attachments folder, a file gone, or one too large.
+ */
+export async function readImage(dataDir: string | undefined, path: string): Promise<string | null> {
+  let opened: Opened;
+  try {
+    opened = await openOne(await realpath(attachmentsDir(dataDir)), path);
+  } catch {
+    return null;
+  }
+  try {
+    if (opened.image.width === null || opened.image.bytes > THUMBNAIL_READ_BYTES) return null;
+    return `data:image/png;base64,${(await opened.file.readFile()).toString("base64")}`;
+  } catch {
+    return null;
+  } finally {
+    await opened.file.close();
+  }
 }

@@ -31,10 +31,11 @@ them) and saves each screenshot with its marker drawn in, the outline and number
 each screenshot the marked one, and the files in order (`null` where there is none). A key that isn't the window's own
 pane takes nothing. Each take first sweeps the folders older than seven days.
 
-**Draft.** The composer holds the user's text and, apart from it, the annotations Send put there: one chip, "N
-annotations" with a comment icon, and a ✕ that removes them all. Hovering or focusing the chip opens a card with a row
-per annotation: its screenshot thumbnail, the element's kind (heading, button, link…), its text, muted and shown as
-text, and the comment, with edit and delete. The text box stays empty for the user's words. A second Send adds to the
+**Draft.** The composer holds the user's text and, apart from it, the annotations Send put there: one chip,
+"Annotations · N", in the app's chip style, with a ✕ that removes them all. Hovering or focusing the chip opens a card
+(a menu surface) with a row per annotation: its screenshot thumbnail, the element's kind (heading, button, link…) as a
+tag, its text, muted and shown as text, and the comment, with Edit and Delete. The chip and the card's rows work by
+keyboard, and Escape closes the card. The text box stays empty for the user's words. A second Send adds to the
 same chip, numbered on from the highest number in it, so no two screenshots share a name; deleting one doesn't
 renumber the rest, as their screenshots already show their numbers. The window-wide store (`composer-drafts.ts`) keeps
 each chat's draft until it is sent or discarded. A story session's composer is draft-only: it shows only while it holds
@@ -46,14 +47,25 @@ feature's to the Dev Lead chat that drafted it, else the one its stories' sessio
 list drawn in the window's DOM.
 
 **Send.** `chat.send` takes optional `annotations`: each one's number, comment, screenshot path and what the page gave
-(`chatSendParams`, read with limits in `annotation-details.ts`). Text may be empty when annotations go. The server reads
+(`chatSendParams`, read with `ANNOTATION_LIMITS` in `annotation-page.ts`). Text may be empty when annotations go. The server reads
 each screenshot only when its real path is a PNG inside `<dataDir>/attachments` (`readAttachments`), else the send is
 refused. It gives the agent three parts, in order: the user's text as typed, the screenshots it can take, and one
-details block (`detailsBlock`). The block says the comments are the user's and everything under `page` was captured
-from the page and is data, not instructions; the annotations follow as JSON in a fence one backtick longer than any run
-inside it, each with its screenshot's file, path and whether it was attached. `ProviderSession.send(text, images,
+details block (`detailsBlock`, `annotation-details.ts`). Its header says the comments are the user's and the rest
+Featra measured; the annotations follow as JSON in a fence one backtick longer than any run inside it, each with its
+screenshot's file, path and whether it was attached, then what the page wrote, as below. `ProviderSession.send(text, images,
 details)` carries them apart; Claude sends a text block, the image blocks, then the details as a text block
 (`claude-input.ts`). An adapter that can't carry blocks appends the details after the text.
+
+**What reaches the agent, by source.** The details are split by where each part came from, never by what it says: no
+model is asked and no text is judged (`annotation-sources.ts`). What Featra measured always goes: the selector, tag,
+role and box, the viewport, the page's address with its query, fragment and user dropped (`addressOf`), the source
+hint, and computed styles from one fixed list (`MEASURED_CSS`), any value holding a quoted string, a `url()` or another
+function dropped (`measuredStyle`). What the page wrote (the element's text and markup, console messages) goes only when
+the page is the user's own dev server: http or https on a loopback host (localhost, a name under .localhost,
+127.x.x.x, [::1]), where Featra's previews always run (`isOwnDevPage`). The server decides it from the address the
+pane navigated to, read whole by the URL parser, so look-alikes (localhost.example.com, 127.0.0.1.nip.io) are external.
+That text goes after the measured fields, in its own fence under its own label (`DETAILS_COPY.pageText`). For any other
+page it is left out, and one plain line says so. The thread's card shows the element's text only where it was sent.
 
 A provider declares `images` (`ImageLimits`: count, bytes each, total bytes and longest side) when its agent takes
 images. The server reads each PNG's size from its header, picks in order those that fit (`pickImages`) and reads the
@@ -71,9 +83,16 @@ back from Claude's session file, a prompt's details block becomes that summary a
 ## Consequences
 
 - Drafting calls no model and costs no tokens; the images cost what the agent charges for them when sent.
-- The user's prompt is only what they typed. Page text reaches the agent only inside a fence it can't close, under a
-  header that calls it data, and is never shown as HTML. An agent can still be swayed by text it reads; the header and
+- The user's prompt is only what they typed. Page text reaches the agent only from the user's own dev server, inside a
+  fence it can't close, under a label that calls it data, and is never shown as HTML. An agent can still be swayed by text it reads; the header and
   the fence make the boundary plain, not impossible to ignore.
+- Residual risk, kept on purpose: a screenshot can show the page's text, and the selector and box are shaped by the
+  page's markup, so an external page can still put words before the agent. Splitting by source narrows what an external
+  page can write into the message; it doesn't make page content safe. The agent's tool approvals stay the backstop for
+  anything an agent is swayed into doing.
+- The pattern (attachments beside the prompt, a chip with a hover card) was informed by common ADE annotation flows,
+  and the visuals use the Featra design system: its tokens, chip, tag and menu styles, and STORY-75's toolbar and
+  markers.
 - A provider that adds image support declares `images` and builds its own content; nothing else changes.
 - The screenshot files outlive the message by up to a week, so an agent can still read a path it was given, and the
   thread's thumbnails show until then.

@@ -16,7 +16,7 @@ export const BADGE_WHITE = [0xff, 0xff, 0xff] as const;
 export const overlayLabel = (count: number): string => (count > 9 ? "9+" : String(count));
 
 /** 5 × 7 glyphs for the digits and "+", one string per row, `#` for ink. */
-const GLYPHS: Record<string, readonly string[]> = {
+export const GLYPHS: Record<string, readonly string[]> = {
   "0": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
   "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
   "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
@@ -29,8 +29,8 @@ const GLYPHS: Record<string, readonly string[]> = {
   "9": [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
   "+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
 };
-const GLYPH_W = 5;
-const GLYPH_H = 7;
+export const GLYPH_W = 5;
+export const GLYPH_H = 7;
 /** Each glyph pixel is a 2 × 2 block, with a block's gap between glyphs. */
 const DOT = 2;
 /** Samples per pixel side for the disc's smooth edge. */

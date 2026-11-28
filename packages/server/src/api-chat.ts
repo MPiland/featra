@@ -16,10 +16,12 @@ import {
   type ServerMethod,
   type ServerMethods,
 } from "@featra/work-format";
+import { ATTACHMENT_LIMITS } from "@featra/work-format/attachments";
+import { isRecord } from "@featra/work-format/guards";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import type { AgentBridge } from "./agent-bridge.ts";
 import { ApiError } from "./api-error.ts";
-import { readAttachments } from "./chat-images.ts";
+import { readAttachments, readImage } from "./chat-images.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { ImageAttachment, ImageLimits } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
@@ -49,6 +51,8 @@ export interface ChatApiDeps {
   needs?: (listener: (needs: NeedsList) => void) => Promise<{ needs: NeedsList; stop: () => void }>;
   /** Reads the images a message is sent with (STORY-76), from the attachments folder; by default the temp folder's. */
   images?: (paths: readonly string[], takes: ImageLimits | undefined) => Promise<ImageAttachment[]>;
+  /** A sent screenshot as a data URL for the thread (STORY-76), from the attachments folder; by default the temp folder's. */
+  image?: (path: string) => Promise<string | null>;
 }
 
 export function createChatApi({
@@ -61,6 +65,7 @@ export function createChatApi({
   busy = () => null,
   needs,
   images = (paths, takes) => readAttachments(undefined, paths, takes),
+  image = (path) => readImage(undefined, path),
 }: ChatApiDeps) {
   /** A chat in an open project, by the `{ id }` its method was sent. */
   const chat = (params: unknown): string => {
@@ -106,14 +111,22 @@ export function createChatApi({
       }
       case "chat.send": {
         const p = chatSendParams(params);
-        if (!p) throw new ApiError("Expected { id, text, images? }.");
+        if (!p) throw new ApiError("Expected { id, text, annotations? }.");
         const chatId = chat(params);
         await chats.open(chatId);
         const story = chats.info(chatId)?.storyId;
         const ending = story ? busy(chats.dirOf(chatId) ?? "", story) : null;
         if (ending !== null) throw new ApiError(ending);
-        chats.send(chatId, p.text, await images(p.images ?? [], chats.imageLimits(chatId)));
+        const sent = p.annotations ?? [];
+        const shots = sent.flatMap((a) => (a.screenshot === null ? [] : [a.screenshot]));
+        chats.send(chatId, p.text, await images(shots, chats.imageLimits(chatId)), sent);
         return null;
+      }
+      case "chat.image": {
+        const path = isRecord(params) ? params.path : undefined;
+        if (typeof path !== "string" || !path || path.length > ATTACHMENT_LIMITS.path)
+          throw new ApiError("Expected { path }.");
+        return image(path);
       }
       case "chat.stop":
         await chats.stop(chat(params));

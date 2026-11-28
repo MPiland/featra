@@ -1,5 +1,5 @@
 /**
- * STORY-76 AC2 and AC4: images sent with a message (chat-images.ts, ADR 0049). Files are read from a real temp data
+ * STORY-76: annotations sent with a message, their screenshots and details block (chat-images.ts, ADR 0049). Files are read from a real temp data
  * folder; the chat runs through the real session manager and Claude adapter, with only the Agent SDK's `query` fake.
  * An adapter that takes no images is the Claude adapter without that capability, as a provider without it would be.
  */
@@ -8,7 +8,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ChatError } from "../src/chat-error.ts";
-import { IMAGE_MESSAGES, IMAGE_READ_BYTES, attachmentsDir, imageMessage, readAttachments } from "../src/chat-images.ts";
+import { DETAILS_COPY } from "@featra/work-format/annotation-details";
+import type { SentAnnotation } from "@featra/work-format/annotations";
+import {
+  IMAGE_MESSAGES,
+  IMAGE_READ_BYTES,
+  annotationMessage,
+  attachmentsDir,
+  readAttachments,
+} from "../src/chat-images.ts";
 import { CLAUDE_IMAGES, userMessage } from "../src/claude-input.ts";
 import { createClaudeProvider } from "../src/claude-provider.ts";
 import type { ImageAttachment, ProviderAdapter } from "../src/provider.ts";
@@ -113,28 +121,54 @@ describe("reading the images the window sent", () => {
   });
 });
 
-describe("which images go to the agent", () => {
-  it("attaches every image an agent that takes images can take, and says so after the text", () => {
-    const { text, attached } = imageMessage("Look.\n", [image("a.png"), image("b.png")], CLAUDE_IMAGES);
-    expect(attached.map((i) => i.name)).toEqual(["a.png", "b.png"]);
-    expect(text).toBe(`Look.\n\n${IMAGE_MESSAGES.attached(["a.png", "b.png"])}`);
+const sentOn = (number: number, url: string, screenshot: string | null): SentAnnotation => ({
+  number,
+  comment: `Fix ${number}`,
+  screenshot,
+  page: {
+    kind: "elements",
+    url,
+    viewport: { width: 800, height: 600, dpr: 1, device: null },
+    elements: [{ selector: "#buy", tag: "h2", role: null, box: null, snippet: "<h2>Plans</h2>", styles: {} }],
+    region: null,
+    consoleErrors: ["Boom"],
+    source: null,
+  },
+});
+const local = (n: number, shot: string | null = `/data/attachments/s/${n}.png`) =>
+  sentOn(n, "http://localhost:5173/?q=1", shot);
+const named = (m: ReturnType<typeof annotationMessage>) => fences(m.details ?? "")[0];
+/** The JSON of each fenced block in `text`, in order. */
+const fences = (text: string) =>
+  [...text.matchAll(/^(`{3,})json\n([\s\S]*?)\n\1$/gm)].map(
+    (m) => JSON.parse(m[2] ?? "") as { annotations: { number: number; screenshot: unknown }[] },
+  );
+const shots = (m: ReturnType<typeof annotationMessage>) => named(m)?.annotations.map((a) => a.screenshot);
+
+describe("which screenshots go to the agent", () => {
+  it("attaches every screenshot an agent that takes images can take, and names each in the details block", () => {
+    const m = annotationMessage([local(1), local(2)], [image("a.png"), image("b.png")], CLAUDE_IMAGES);
+    expect(m.attached.map((i) => i.name)).toEqual(["a.png", "b.png"]);
+    expect(shots(m)).toEqual([
+      { file: "a.png", path: "/data/attachments/s/a.png", attached: true },
+      { file: "b.png", path: "/data/attachments/s/b.png", attached: true },
+    ]);
   });
 
-  it("lists each image's file when the agent takes no images (AC4)", () => {
-    const { text, attached } = imageMessage("Look.", [image("a.png"), image("b.png")], undefined);
-    expect(attached).toEqual([]);
-    expect(text).toBe(
-      [
-        "Look.",
-        `${IMAGE_MESSAGES.listed}\n- a.png: /data/attachments/s/a.png\n- b.png: /data/attachments/s/b.png`,
-      ].join("\n\n"),
-    );
+  it("names each screenshot by its path, unattached, when the agent takes no images (AC4)", () => {
+    const m = annotationMessage([local(1), local(2)], [image("a.png"), image("b.png")], undefined);
+    expect(m.attached).toEqual([]);
+    expect(shots(m)).toEqual([
+      { file: "a.png", path: "/data/attachments/s/a.png", attached: false },
+      { file: "b.png", path: "/data/attachments/s/b.png", attached: false },
+    ]);
   });
 
-  it("lists an image over the agent's count or size, or too large to read, and attaches the rest", () => {
+  it("names one over the agent's count or size, or too large to read, unattached, and attaches the rest", () => {
     const takes = { maxCount: 2, maxBytes: 100, maxTotalBytes: 1000, maxSide: 2000 };
-    const { text, attached } = imageMessage(
-      "Look.",
+    const names = ["a.png", "big.png", "unread.png", "b.png", "c.png"];
+    const m = annotationMessage(
+      names.map((_, i) => local(i + 1)),
       [
         image("a.png"),
         image("big.png", { bytes: 101 }),
@@ -144,36 +178,54 @@ describe("which images go to the agent", () => {
       ],
       takes,
     );
-    expect(attached.map((i) => i.name)).toEqual(["a.png", "b.png"]);
-    expect(text).toContain(IMAGE_MESSAGES.attached(["a.png", "b.png"]));
-    expect(text).toContain(
-      `${IMAGE_MESSAGES.listed}\n- big.png: /data/attachments/s/big.png\n- unread.png: /data/attachments/s/unread.png\n- c.png: /data/attachments/s/c.png`,
-    );
+    expect(m.attached.map((i) => i.name)).toEqual(["a.png", "b.png"]);
+    expect(shots(m)?.map((s) => (s as { attached: boolean }).attached)).toEqual([true, false, false, true, false]);
   });
 
-  it("lists an image over the agent's sides, without a size, or past its total bytes, and attaches the rest", () => {
+  it("names one over the agent's sides, without a size, or past its total bytes, unattached, and attaches the rest", () => {
     const takes = { maxCount: 10, maxBytes: 100, maxTotalBytes: 150, maxSide: 2000 };
-    const { text, attached } = imageMessage(
-      "Look.",
-      [
-        image("a.png", { bytes: 60 }),
-        image("wide.png", { width: 2001 }),
-        image("tall.png", { height: 2001 }),
-        image("unsized.png", { width: null, height: null }),
-        image("b.png", { bytes: 60 }),
-        image("over.png", { bytes: 60 }),
-        image("c.png", { bytes: 30 }),
-      ],
+    const list = [
+      image("a.png", { bytes: 60 }),
+      image("wide.png", { width: 2001 }),
+      image("tall.png", { height: 2001 }),
+      image("unsized.png", { width: null, height: null }),
+      image("b.png", { bytes: 60 }),
+      image("over.png", { bytes: 60 }),
+      image("c.png", { bytes: 30 }),
+    ];
+    const m = annotationMessage(
+      list.map((_, i) => local(i + 1)),
+      list,
       takes,
     );
-    expect(attached.map((i) => i.name)).toEqual(["a.png", "b.png", "c.png"]);
-    expect(text).toContain(
-      `${IMAGE_MESSAGES.listed}\n- wide.png: /data/attachments/s/wide.png\n- tall.png: /data/attachments/s/tall.png\n- unsized.png: /data/attachments/s/unsized.png\n- over.png: /data/attachments/s/over.png`,
-    );
+    expect(m.attached.map((i) => i.name)).toEqual(["a.png", "b.png", "c.png"]);
+    expect(shots(m)?.map((s) => (s as { attached: boolean }).attached)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+    ]);
   });
 
-  it("leaves a message without images as it is", () => {
-    expect(imageMessage("Look.\n", [], CLAUDE_IMAGES)).toEqual({ text: "Look.\n", attached: [] });
+  it("pairs the screenshots read with the annotations that have one, in order", () => {
+    const m = annotationMessage([local(1), local(2, null), local(3)], [image("a.png"), image("c.png")], CLAUDE_IMAGES);
+    expect(shots(m)).toEqual([
+      { file: "a.png", path: "/data/attachments/s/a.png", attached: true },
+      null,
+      { file: "c.png", path: "/data/attachments/s/c.png", attached: true },
+    ]);
+    expect(m.summaries.map((s) => [s.number, s.screenshot])).toEqual([
+      [1, "/data/attachments/s/a.png"],
+      [2, null],
+      [3, "/data/attachments/s/c.png"],
+    ]);
+  });
+
+  it("gives nothing for a message without annotations", () => {
+    expect(annotationMessage([], [], CLAUDE_IMAGES)).toEqual({ attached: [], details: null, summaries: [] });
   });
 
   it("keeps Claude's limits within what its API takes", () => {
@@ -187,44 +239,66 @@ describe("which images go to the agent", () => {
     const fullest = Array.from({ length: CLAUDE_IMAGES.maxCount + 1 }, (_, i) =>
       image(`${i}.png`, { bytes: CLAUDE_IMAGES.maxBytes, width: CLAUDE_IMAGES.maxSide, data }),
     );
-    const { text, attached } = imageMessage("Look.", fullest, CLAUDE_IMAGES);
+    const { attached, details } = annotationMessage(
+      fullest.map((_, i) => local(i + 1)),
+      fullest,
+      CLAUDE_IMAGES,
+    );
     expect(attached.length).toBeGreaterThan(0);
     // The fullest message, as Claude is sent it, is within a third of a request: three of them in the history fit.
-    const sent = JSON.stringify(userMessage(text, null, attached));
+    const sent = JSON.stringify(userMessage("Look.", null, attached, details ?? undefined));
     expect(Buffer.byteLength(sent)).toBeLessThanOrEqual((32 * 1024 * 1024) / 3);
   });
 });
 
-describe("a message sent with images", () => {
-  it("gives Claude the text, then each image as a base64 PNG, and the transcript shows what was sent (AC2)", async () => {
+describe("a message sent with annotations", () => {
+  it("gives Claude the typed text, then each screenshot as a base64 PNG, then the details block (AC4)", async () => {
     const c = await chat();
-    const images = await readAttachments(dataDir, [png("annotation-1.png"), png("annotation-2.png")], CLAUDE_IMAGES);
-    c.manager.send(c.id, "## Annotation 1", images);
+    const paths = [png("annotation-1.png"), png("annotation-2.png")];
+    const images = await readAttachments(dataDir, paths, CLAUDE_IMAGES);
+    c.manager.send(c.id, "Make these match.", images, [local(1, paths[0]), local(2, paths[1])]);
     const run = await c.run();
-    const said = `## Annotation 1\n\n${IMAGE_MESSAGES.attached(["annotation-1.png", "annotation-2.png"])}`;
-    expect(JSON.parse(run.heard[0]!)).toEqual([
-      { type: "text", text: said },
-      {
-        type: "image",
-        source: { type: "base64", media_type: "image/png", data: one.toString("base64") },
-      },
-      {
-        type: "image",
-        source: { type: "base64", media_type: "image/png", data: two.toString("base64") },
-      },
+    const blocks = JSON.parse(run.heard[0]!) as { type: string; text?: string }[];
+    expect(blocks.slice(0, 3)).toEqual([
+      { type: "text", text: "Make these match." },
+      { type: "image", source: { type: "base64", media_type: "image/png", data: one.toString("base64") } },
+      { type: "image", source: { type: "base64", media_type: "image/png", data: two.toString("base64") } },
     ]);
-    expect(c.view().items[0]).toMatchObject({ kind: "user", text: said });
+    expect(blocks).toHaveLength(4);
+    expect(blocks[3]?.type).toBe("text");
+    expect(blocks[3]?.text?.startsWith(`${DETAILS_COPY.header}\n\n`)).toBe(true);
+    expect(blocks[3]?.text).toContain(DETAILS_COPY.pageText);
+    expect(c.view().items[0]).toEqual({
+      kind: "user",
+      key: expect.any(String) as string,
+      text: "Make these match.",
+      annotations: [
+        { number: 1, comment: "Fix 1", kind: "heading", text: "Plans", screenshot: images[0]!.path },
+        { number: 2, comment: "Fix 2", kind: "heading", text: "Plans", screenshot: images[1]!.path },
+      ],
+    });
     run.say(sdk.init(), sdk.success("ok"));
     await until(() => !c.view().running);
   });
 
-  it("sends a message without images as plain text, as before", async () => {
+  it("sends annotations without typed text as screenshots and details alone", async () => {
+    const c = await chat();
+    const images = await readAttachments(dataDir, [png("annotation-1.png")], CLAUDE_IMAGES);
+    c.manager.send(c.id, "", images, [sentOn(1, "https://example.com/", png("annotation-1.png"))]);
+    const blocks = JSON.parse((await c.run()).heard[0]!) as { type: string; text?: string }[];
+    expect(blocks.map((b) => b.type)).toEqual(["image", "text"]);
+    expect(blocks[1]?.text).toContain(DETAILS_COPY.external([1]));
+    expect(blocks[1]?.text).not.toContain("Plans");
+    expect(c.view().items[0]).toMatchObject({ kind: "user", text: "" });
+  });
+
+  it("sends a message without annotations as plain text, as before", async () => {
     const c = await chat();
     c.send("hello");
     expect((await c.run()).heard).toEqual(["hello"]);
   });
 
-  it("lists the images' files in the text for an agent that takes no images (AC4)", async () => {
+  it("names the screenshots' files in the details block for an agent that takes no images (AC4)", async () => {
     const claude = fakeClaude();
     const real = createClaudeProvider(claude.deps);
     const noImages: ProviderAdapter = {
@@ -233,8 +307,14 @@ describe("a message sent with images", () => {
     };
     const c = await chat("developer", claude, { providers: [noImages] });
     const images = await readAttachments(dataDir, [png("annotation-1.png")], undefined);
-    c.manager.send(c.id, "## Annotation 1", images);
-    const run = await c.run();
-    expect(run.heard).toEqual([`## Annotation 1\n\n${IMAGE_MESSAGES.listed}\n- annotation-1.png: ${images[0]!.path}`]);
+    c.manager.send(c.id, "Look.", images, [local(1, png("annotation-1.png"))]);
+    const blocks = JSON.parse((await c.run()).heard[0]!) as { type: string; text?: string }[];
+    expect(blocks.map((b) => b.type)).toEqual(["text", "text"]);
+    expect(blocks[0]?.text).toBe("Look.");
+    expect(fences(blocks[1]?.text ?? "")[0]?.annotations[0]?.screenshot).toEqual({
+      file: "annotation-1.png",
+      path: images[0]!.path,
+      attached: false,
+    });
   });
 });
