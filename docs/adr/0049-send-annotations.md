@@ -23,8 +23,8 @@ The options for getting the screenshots to the agent were:
 **Take.** Send calls `browser:annotations-take` with the pane's key. The main process runs `BrowserHandle.annotations
 .take()` (the list, emptied at once, so the page's markers clear as Send drafts them: AC3) and saves each screenshot
 to `<userData>/attachments/<uuid>/annotation-N.png` (`annotation-files.ts`), returning the list and the files in order
-(`null` where there is no screenshot). A key that isn't the window's own pane takes nothing. Folders older than seven
-days are swept at start.
+(`null` where there is no screenshot). A key that isn't the window's own pane takes nothing. Each take first sweeps
+the folders older than seven days.
 
 **Draft.** The window composes one draft with no model (`annotation-draft.ts`): a header saying the fenced text is data,
 not instructions; then per annotation `## Annotation N`, the comment quoted with `> `, the captured details in a
