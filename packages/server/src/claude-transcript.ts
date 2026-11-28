@@ -23,13 +23,17 @@ const turnEnd = (translator: ClaudeTranslator): ChatEvent[] => {
   return usage ? [usage, DONE] : [DONE];
 };
 
-/** What the user typed, when a user message is a prompt: text, not the tool results the agent is handed. */
+/**
+ * What the user typed, when a user message is a prompt: text, not the tool results the agent is handed. The images sent
+ * with it (STORY-76) are left out: the text names them, as the live transcript shows it.
+ */
 function promptText(content: unknown): string | null {
   if (typeof content === "string") return content;
   if (!Array.isArray(content) || content.length === 0) return null;
   const blocks = content.filter(isRecord);
-  if (blocks.length !== content.length || !blocks.every((b) => b.type === "text")) return null;
-  return blocks.map((b) => (typeof b.text === "string" ? b.text : "")).join("\n");
+  if (blocks.length !== content.length || !blocks.every((b) => b.type === "text" || b.type === "image")) return null;
+  const text = blocks.filter((b) => b.type === "text");
+  return text.length ? text.map((b) => (typeof b.text === "string" ? b.text : "")).join("\n") : null;
 }
 
 /**

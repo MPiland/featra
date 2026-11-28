@@ -183,7 +183,7 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
     else void clipboard.writeText(copied);
   });
   // The Browser pane's page (STORY-74).
-  registerBrowserIpc((m) => log.info(m));
+  registerBrowserIpc(app.getPath("userData"), (m) => log.info(m));
   ipcMain.on(IPC.appClearCacheAndRestart, () => void clearCacheAndRestart(troubleshoot));
   ipcMain.on(IPC.appResetAppData, () => void resetAppData(troubleshoot));
   ipcMain.on(IPC.appQuit, () => lifecycle.quit());

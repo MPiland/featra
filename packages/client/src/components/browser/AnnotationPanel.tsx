@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ANNOTATE_COPY, type AnnotateBridge, type Annotation, type AnnotationsState } from "../../annotations.ts";
 import { AnnotationDetails } from "./AnnotationDetails.tsx";
+import { AnnotationSend, type SendTo } from "./AnnotationSend.tsx";
 
 type Host = Pick<AnnotateBridge, "editAnnotation" | "comment" | "removeAnnotation">;
 
@@ -53,8 +54,14 @@ function AnnotationEditor(props: { host: Host; pageKey: string; annotation: Anno
  * The pane's annotations (STORY-75), numbered as their markers on the page. Each opens to edit; the main process owns
  * the list, so every change is asked of it and shows when it says.
  */
-export function AnnotationPanel(props: { host: Host; pageKey: string; state: AnnotationsState }) {
-  const { host, pageKey, state } = props;
+export function AnnotationPanel(props: {
+  host: Host & Pick<AnnotateBridge, "takeAnnotations">;
+  pageKey: string;
+  state: AnnotationsState;
+  /** The story or feature the pane previews, and where Send goes (STORY-76); without it there is no Send. */
+  send?: { id: string; to: SendTo };
+}) {
+  const { host, pageKey, state, send } = props;
   if (!state.list.length) return null;
   return (
     <section className="annotations" aria-label={ANNOTATE_COPY.list}>
@@ -85,6 +92,7 @@ export function AnnotationPanel(props: { host: Host; pageKey: string; state: Ann
           );
         })}
       </ol>
+      {send && <AnnotationSend host={host} pageKey={pageKey} id={send.id} sendTo={send.to} ready={!state.capturing} />}
     </section>
   );
 }

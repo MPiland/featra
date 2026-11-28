@@ -60,6 +60,22 @@ describe("claudeHistory: a session file read back as chat events", () => {
     ]);
   });
 
+  it("gives a prompt sent with images as its text, the images left out (STORY-76)", async () => {
+    const image = { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } };
+    const session = await sessionLines(project.dir)
+      .prompt([{ type: "text", text: "See annotation 1." }, image, image])
+      .reply("m1", [sdk.text("Seen.")])
+      .prompt([image])
+      .reply("m2", [sdk.text("Only a picture.")])
+      .write();
+    const events = await claudeHistory(reader, session, project.dir);
+    expect(events?.filter((e) => e.type === "user")).toEqual([{ type: "user", text: "See annotation 1." }]);
+    expect(events?.filter((e) => e.type === "text").map((e) => e.type === "text" && e.delta)).toEqual([
+      "Seen.",
+      "Only a picture.",
+    ]);
+  });
+
   it("is null when Claude no longer has the session, or its project", async () => {
     expect(await claudeHistory(reader, randomUUID(), project.dir)).toBeNull();
     expect(await claudeHistory(reader, randomUUID(), `${project.dir}-gone`)).toBeNull();

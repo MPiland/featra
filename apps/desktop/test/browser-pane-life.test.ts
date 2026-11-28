@@ -4,6 +4,9 @@
  * closes the pane as Escape in the other panes does, and focusing the pane's place gives it the keyboard. Fakes only
  * Electron (browser-fakes.ts).
  */
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { fakeWindow, platform, type FakeContents } from "./browser-fakes.ts";
 
@@ -120,7 +123,7 @@ describe("the page's Annotate calls (STORY-75)", () => {
   const ipc = ipcMain as unknown as { on: Mock<(channel: string, h: Handler) => void> };
   const handlers = () => {
     ipc.on.mockClear();
-    registerBrowserIpc(() => {});
+    registerBrowserIpc(tmpdir(), () => {});
     return new Map(ipc.on.mock.calls);
   };
 
@@ -150,5 +153,32 @@ describe("the page's Annotate calls (STORY-75)", () => {
     expect(edit.mock.calls).toEqual([["a1"], [null]]);
     expect(comment.mock.calls).toEqual([["a1", "Bigger"]]);
     expect(remove.mock.calls).toEqual([["a1"]]);
+  });
+});
+
+describe("Send's take (STORY-76)", () => {
+  type Handler = (e: unknown, ...args: unknown[]) => unknown;
+  const ipc = ipcMain as unknown as { handle: Mock<(channel: string, h: Handler) => void> };
+
+  // What the take does with a list (empties it, saves its screenshots) is annotation-files.test.ts's; this is the wiring.
+  it("takes from the window's own pane by key, and from no other", async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), "featra-take-"));
+    try {
+      const w = fakeWindow();
+      const { pane } = open(w, "browser-take-1");
+      Object.assign(BrowserWindow, { fromWebContents: () => w.win });
+      ipc.handle.mockClear();
+      registerBrowserIpc(dataDir, () => {});
+      const take = new Map(ipc.handle.mock.calls).get("browser:annotations-take")!;
+      const taking = vi.spyOn(pane.annotations, "take");
+      expect(await take({ sender: {} }, "browser-other")).toEqual({ list: [], files: [] });
+      expect(await take({ sender: {} }, 7)).toEqual({ list: [], files: [] });
+      expect(taking).not.toHaveBeenCalled();
+      expect(await take({ sender: {} }, "browser-take-1")).toEqual({ list: [], files: [] });
+      expect(taking).toHaveBeenCalledTimes(1);
+      expect(await readdir(dataDir)).toEqual([]);
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+    }
   });
 });

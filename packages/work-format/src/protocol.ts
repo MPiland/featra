@@ -208,7 +208,7 @@ export interface ServerMethods extends SettingsMethods {
   /** Changes the chat's role, model, effort or permission mode from its next turn; answers with the new state. */
   "chat.configure": { params: { id: string; change: SettingsChange }; result: ChatControlState };
   /** Sends the user's message: starts a turn. */
-  "chat.send": { params: { id: string; text: string }; result: null };
+  "chat.send": { params: { id: string; text: string; images?: string[] }; result: null };
   /** Interrupts the running turn. */
   "chat.stop": { params: { id: string }; result: null };
   /** Removes an ended subagent from its session's nest (STORY-55); refused for any other chat, or one still running. */

@@ -1,7 +1,7 @@
 // The fake Browser pane host (STORY-74): the server's dev server start and stop, and the host's view. Both are the
 // platform's to prove (a process, a port, Chromium); the fake records each call and lets a test push the page's state.
 import { act } from "@testing-library/react";
-import type { AnnotationsState } from "../src/annotations.ts";
+import { NO_ANNOTATIONS, type AnnotationsState, type TakenAnnotations } from "../src/annotations.ts";
 import type { BrowserBridge, BrowserLayout, BrowserState, BrowserTarget } from "../src/browser.ts";
 import { BLANK_STATE } from "../src/browser.ts";
 
@@ -18,6 +18,14 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
   /** Each pane's last layout, by key. */
   const layouts = new Map<string, BrowserLayout>();
   const open = new Set<string>();
+  /** Each pane's annotations as the main process last said them, by key. */
+  const lists = new Map<string, AnnotationsState>();
+  /** Where the main process saved each taken screenshot: the folder Send's files go in. */
+  const saved = "/data/attachments/take";
+  const tell = (key: string, state: AnnotationsState) => {
+    lists.set(key, state);
+    for (const l of annotated) l(key, state);
+  };
   const bridge: BrowserBridge = {
     start: async (dir, id, key) => {
       calls.push(`browserStart:${dir}:${id}`);
@@ -56,6 +64,17 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
     editAnnotation: (key, id) => void log.push(`edit:${key}:${id}`),
     comment: (key, id, text) => void log.push(`comment:${key}:${id}:${text}`),
     removeAnnotation: (key, id) => void log.push(`remove:${key}:${id}`),
+    // Send (STORY-76): the main process hands over the list, with its screenshots saved, and says the pane has none.
+    takeAnnotations: async (key) => {
+      log.push(`take:${key}`);
+      const list = lists.get(key)?.list ?? [];
+      const taken: TakenAnnotations = {
+        list,
+        files: list.map((a, i) => (a.screenshot ? `${saved}/annotation-${i + 1}.png` : null)),
+      };
+      if (list.length) tell(key, NO_ANNOTATIONS);
+      return taken;
+    },
     onAnnotations: (listener) => {
       annotated.add(listener);
       return () => void annotated.delete(listener);
@@ -85,8 +104,7 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
     /** The main process says the open pane's annotations now. */
     annotations: (state: AnnotationsState) =>
       act(async () => {
-        const key = current();
-        for (const l of annotated) l(key, state);
+        tell(current(), state);
       }),
     /** Escape is pressed in the open pane's page. */
     escape: () =>

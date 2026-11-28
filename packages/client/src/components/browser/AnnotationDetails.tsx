@@ -1,18 +1,5 @@
+import { regionText, sourceText, viewportText } from "../../annotation-draft.ts";
 import { ANNOTATE_COPY, type Annotation } from "../../annotations.ts";
-
-const px = (n: number) => String(Math.round(n));
-
-/** The viewport an annotation was made in: its size, the device shown, and its pixel ratio when not 1. */
-export function viewportText(a: Annotation): string {
-  const { width, height, dpr, device } = a.viewport;
-  return [`${px(width)} × ${px(height)}`, device, dpr !== 1 ? `${dpr}x` : null].filter(Boolean).join(" · ");
-}
-
-export function sourceText(a: Annotation): string | null {
-  const s = a.source;
-  if (!s) return null;
-  return [s.file, s.line, s.column].filter((v) => v !== null).join(":");
-}
 
 /**
  * What an annotation captured (STORY-75), as the page gave it: shown as text only, as anything from the page is. The
@@ -26,7 +13,7 @@ export function AnnotationDetails({ annotation: a }: { annotation: Annotation })
       {r && (
         <>
           <dt>{ANNOTATE_COPY.region}</dt>
-          <dd>{`${px(r.x)}, ${px(r.y)} · ${px(r.width)} × ${px(r.height)}`}</dd>
+          <dd>{regionText(r)}</dd>
         </>
       )}
       {a.elements.map((e, i) => (

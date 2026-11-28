@@ -185,8 +185,33 @@ export function normalizeAnnotations(raw: unknown): AnnotationsState {
   return { annotating: r.annotating === true, list, editing, capturing: r.capturing === true };
 }
 
+/**
+ * A pane's annotations taken for Send (STORY-76): the list, cleared in the main process as it was read, and where each
+ * one's screenshot was saved (null for none), in the same order.
+ */
+export interface TakenAnnotations {
+  list: Annotation[];
+  files: (string | null)[];
+}
+
+/** What the host gave back for a Send, read defensively: each file a path or null, one per annotation. */
+export function normalizeTaken(raw: unknown): TakenAnnotations {
+  const r = isRecord(raw) ? raw : {};
+  const list = normalizeAnnotations({ list: r.list }).list;
+  const files = Array.isArray(r.files) ? r.files : [];
+  return {
+    list,
+    files: list.map((_, i) => {
+      const f: unknown = files[i];
+      return typeof f === "string" && f && f.length <= 1000 ? f : null;
+    }),
+  };
+}
+
 /** The annotation half of the Browser pane's host contract (STORY-75). Each call names the pane by its key. */
 export interface AnnotateBridge {
+  /** Takes the pane's annotations for Send (STORY-76): the list is cleared as it is read, and each screenshot saved. */
+  takeAnnotations: (key: string) => Promise<TakenAnnotations>;
   /** Turns Annotate on or off in the pane's page. */
   annotate: (key: string, on: boolean) => void;
   /** Opens annotation `id` to edit, or none. */
@@ -203,10 +228,12 @@ export const ANNOTATE_IPC = {
   browserAnnotationComment: "browser:annotation-comment",
   browserAnnotationRemove: "browser:annotation-remove",
   browserAnnotations: "browser:annotations",
+  browserAnnotationsTake: "browser:annotations-take",
 } as const;
 
 /** A browser tab has no page to annotate. */
 export const noAnnotate = (): AnnotateBridge => ({
+  takeAnnotations: async () => ({ list: [], files: [] }),
   annotate() {},
   editAnnotation() {},
   comment() {},

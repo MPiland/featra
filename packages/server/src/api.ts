@@ -83,6 +83,8 @@ export interface ApiDeps {
   /** Takes back what an agent logged; without it there is nothing to take back. */
   agents?: Pick<AgentBridge, "undo">;
   needs?: ChatApiDeps["needs"];
+  /** Reads the images a message is sent with (STORY-76). */
+  images?: ChatApiDeps["images"];
   /** What each story of a feature changed, for its review screen (STORY-69). */
   diffs?: WatchApiDeps["diffs"];
   /** Evidence files read back to show next to their criteria (STORY-72). */
@@ -141,6 +143,7 @@ export function createApi({
   diffs,
   evidence,
   proof,
+  images,
 }: ApiDeps): Api {
   const allow = (dir: string) => {
     if (!allowed.has(dir)) throw new ApiError("Not an open project.");
@@ -176,7 +179,17 @@ export function createApi({
     proof: proof?.capture,
     design: proof?.design,
   });
-  const chatApi = createChatApi({ chats, roles, allowed, agents, allow, project, needs, ...(busy ? { busy } : {}) });
+  const chatApi = createChatApi({
+    chats,
+    roles,
+    allowed,
+    agents,
+    allow,
+    project,
+    needs,
+    ...(busy ? { busy } : {}),
+    ...(images ? { images } : {}),
+  });
 
   const answer: Api = async (method, params, id, connection) => {
     switch (method) {

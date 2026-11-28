@@ -4,6 +4,7 @@
  * neutral, so a Codex or ACP adapter (M2) feeds the same view.
  */
 import type { AllowScope } from "./approvals.ts";
+import { ATTACHMENT_LIMITS } from "./attachments.ts";
 import { normalizeUsage } from "./chat-controls.ts";
 import { LOG_FILES, type LogFile } from "./log-files.ts";
 import { normalizeMode, type ModeInfo } from "./modes.ts";
@@ -231,10 +232,22 @@ export function chatStartParams(params: unknown): { dir: string; role: string; c
     : null;
 }
 
-/** The `{ id, text }` params of `chat.send`, or null. Blank text is not a message. */
-export function chatSendParams(params: unknown): { id: string; text: string } | null {
+const imagePaths = (v: unknown): string[] | null => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > ATTACHMENT_LIMITS.count) return null;
+  const paths = v.filter((p): p is string => nonEmpty(p) && p.length <= ATTACHMENT_LIMITS.path);
+  return paths.length === v.length ? paths : null;
+};
+/**
+ * The `{ id, text, images? }` params of `chat.send`, or null. Blank text is not a message. `images` are the paths of
+ * images sent with it (STORY-76): the server takes only those in its attachments folder.
+ */
+export function chatSendParams(params: unknown): { id: string; text: string; images?: string[] } | null {
   const chat = chatParams(params);
-  return chat && isRecord(params) && str(params.text) && params.text.trim() ? { ...chat, text: params.text } : null;
+  if (!chat || !isRecord(params) || !str(params.text) || !params.text.trim()) return null;
+  const images = imagePaths(params.images);
+  if (!images) return null;
+  return images.length ? { ...chat, text: params.text, images } : { ...chat, text: params.text };
 }
 
 /** The `{ id, entry }` params of `chat.undoLog`, or null. */

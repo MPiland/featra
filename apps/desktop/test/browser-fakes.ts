@@ -110,7 +110,7 @@ export class FakeView {
 export const fakeElectron = () => ({
   WebContentsView: FakeView,
   BrowserWindow: vi.fn<() => void>(),
-  ipcMain: { on: vi.fn<() => void>() },
+  ipcMain: { on: vi.fn<() => void>(), handle: vi.fn<() => void>() },
   session: {
     fromPartition(name: string) {
       platform.partitions.push(name);

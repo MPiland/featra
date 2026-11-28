@@ -32,6 +32,7 @@ import { chatLookups } from "./chat-lookups.ts";
 import { storyControl } from "./chat-story-control.ts";
 import { createInbox } from "./inbox.ts";
 import { createSend } from "./chat-send.ts";
+import type { ImageAttachment } from "./provider.ts";
 import { createStoryNotices } from "./story-notices.ts";
 import { createStoryMirror } from "./story-mirror.ts";
 import { createSubagents } from "./chat-subagents.ts";
@@ -224,7 +225,7 @@ export function createChatManager({
   });
 
   const sender = createSend({ chat, record: (c, e) => record(c, e), stories, log });
-  const send = (id: string, text: string) => sender.send(id, text);
+  const send = (id: string, text: string, images?: readonly ImageAttachment[]) => sender.send(id, text, images);
   const claim = (c: Chat) => sender.claim(c);
 
   const control = storyControl({ chat, open, provider, record, stories, notices, claim, listChanged, end, log });

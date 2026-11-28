@@ -93,7 +93,7 @@ export function WorkList(props: {
     reviewed.current = null;
   }, [reviewing]);
   // The Browser pane (STORY-74), at the right of the card pane when both are open.
-  const browser = useBrowserDock(project.dir, docked !== null);
+  const browser = useBrowserDock(project.dir, docked !== null, { list: update?.list, chats, openChat: onOpenChat });
   const { splitRef, split, cardSplit, width, onMove, choose } = useDockedPane(paneWidth, browser.reserve);
   // The list's columns (STORY-62): fewer with the pane open, and only those that fit, so no cell wraps or clips.
   const listWidth = useMeasuredWidth(listRef);

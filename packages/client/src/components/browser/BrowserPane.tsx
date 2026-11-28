@@ -5,6 +5,7 @@ import { ConfirmAsk } from "../work/ConfirmAsk.tsx";
 import { DockedAside } from "../work/DockedAside.tsx";
 import { AddressBar } from "./AddressBar.tsx";
 import { AnnotationPanel } from "./AnnotationPanel.tsx";
+import type { SendTo } from "./AnnotationSend.tsx";
 import type { BrowserHostValue } from "./browser-context.tsx";
 import { BrowserViewport } from "./BrowserViewport.tsx";
 import { DeviceToolbar } from "./DeviceToolbar.tsx";
@@ -102,6 +103,8 @@ export interface BrowserPaneProps {
   onUnsent: (n: number) => void;
   /** Asks before closing, while its host waits for an answer; null otherwise. */
   closeAsk: CloseAsk | null;
+  /** Where Send puts the annotations (STORY-76); without it the pane has no Send. */
+  sendTo?: SendTo;
 }
 
 /**
@@ -109,7 +112,7 @@ export interface BrowserPaneProps {
  * is the host's own view over the pane's viewport; the pane holds the address bar and the device toolbar.
  */
 export function BrowserPane(props: BrowserPaneProps) {
-  const { browser, dir, id, paneId, width, onClose, onUnsent, closeAsk } = props;
+  const { browser, dir, id, paneId, width, onClose, onUnsent, closeAsk, sendTo } = props;
   const { host } = browser;
   const { key, state, serving, navigated, pageHost } = useBrowserPage(host, dir, id);
   const annotations = useAnnotations(host, key, onUnsent);
@@ -178,7 +181,7 @@ export function BrowserPane(props: BrowserPaneProps) {
         onChange={setDevices}
         onScale={setScale}
       />
-      <AnnotationPanel host={host} pageKey={key} state={annotations} />
+      <AnnotationPanel host={host} pageKey={key} state={annotations} send={sendTo ? { id, to: sendTo } : undefined} />
     </DockedAside>
   );
 }

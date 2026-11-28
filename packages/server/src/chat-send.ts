@@ -5,6 +5,8 @@
  */
 import { CHAT_MESSAGES, errorMessage, type ChatEvent } from "@featra/work-format";
 import { ChatError } from "./chat-error.ts";
+import { imageMessage } from "./chat-images.ts";
+import type { ImageAttachment } from "./provider.ts";
 import type { StoryRunner } from "./chat-stories.ts";
 import type { Chat } from "./chat-state.ts";
 
@@ -28,8 +30,11 @@ export function createSend({ chat, record, stories, log }: SendHost) {
       turning.add(c.id);
       return () => void turning.delete(c.id);
     },
-    /** Sends the user's message, starting the agent first if it isn't running. */
-    send(id: string, text: string) {
+    /**
+     * Sends the user's message, starting the agent first if it isn't running. Its images (STORY-76) go to the agent
+     * if it takes them; the rest are listed in the message by path. The transcript shows the message as sent.
+     */
+    send(id: string, typed: string, images: readonly ImageAttachment[] = []) {
       const c = chat(id);
       // A subagent's transcript is read-only (STORY-55).
       if (c.summary.subagent) throw new ChatError(CHAT_MESSAGES.subagent);
@@ -37,18 +42,18 @@ export function createSend({ chat, record, stories, log }: SendHost) {
       if (c.events === null) throw new Error("Open the chat before sending to it.");
       const agent = c.agent;
       if (!agent) throw new ChatError(c.refusal ?? CHAT_MESSAGES.noProvider);
+      const { text, attached } = imageMessage(typed, images, agent.images);
+      const go = () => (attached.length ? agent.send(text, attached) : agent.send(text));
       record(c, { type: "user", text });
       // A story session's turn, any turn, holds one of the project's story slots, or waits for one (STORY-9 AC5).
       if (c.summary.story) {
-        stories
-          .turn(c, () => agent.send(text))
-          .catch((err: unknown) => {
-            log(`A story session's turn couldn't wait for a slot: ${errorMessage(err)}`);
-            agent.send(text);
-          });
+        stories.turn(c, go).catch((err: unknown) => {
+          log(`A story session's turn couldn't wait for a slot: ${errorMessage(err)}`);
+          go();
+        });
         return;
       }
-      agent.send(text);
+      go();
     },
   };
 }

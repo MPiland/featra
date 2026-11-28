@@ -35,6 +35,7 @@
  * - "slow": starts a reply and waits for interrupt().
  * - with FEATRA_E2E_STORY_TURN=slow, a story session's first message ("You are working on ...") is a slow turn that
  *   thinks first (STORY-53): it shows its thinking, then its reply, and waits for interrupt().
+ * - a message with images (STORY-76: content blocks, text then base64 images): "Got N images.", whatever its text.
  * - anything else: streams "You said: <text>".
  *
  * Every assistant message reports its token use as the SDK does, growing by a thousand per user message (the first turn
@@ -127,6 +128,13 @@ async function* toolTurn(options, signal, twice) {
 }
 
 const nothing = () => {};
+
+/** A user message's text, and how many images it holds: a string, or content blocks as a message with images is sent. */
+function userContent(content) {
+  if (!Array.isArray(content)) return { text: String(content), images: 0 };
+  const text = content.filter((b) => b.type === "text").map((b) => b.text);
+  return { text: text.join("\n"), images: content.filter((b) => b.type === "image").length };
+}
 const helpers = { MAIN, assistant, toolResult, say, success, next: () => ++seq, seq: () => seq };
 
 export function query({ prompt, options }) {
@@ -159,7 +167,7 @@ export function query({ prompt, options }) {
 
   async function* run() {
     for await (const message of prompt) {
-      const text = String(message.message.content);
+      const { text, images } = userContent(message.message.content);
       turns += 1;
       sessionModel = String(options.model);
       yield { ...MAIN, type: "system", subtype: "init", session_id: session.id, model: options.model };
@@ -167,7 +175,10 @@ export function query({ prompt, options }) {
       // A story session's first message is the card, which holds any word: only its marker routes it, never a keyword.
       const brief = text.startsWith("You are working on");
       const said = brief ? "" : text;
-      if (brief && process.env.FEATRA_E2E_REPORT === "evidence") {
+      if (images > 0) {
+        yield* say(`Got ${images} images.`);
+        yield success(`Got ${images} images.`);
+      } else if (brief && process.env.FEATRA_E2E_REPORT === "evidence") {
         yield* evidenceTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_REPORT === "proof") {
         yield* proofTurn(helpers, options, text);

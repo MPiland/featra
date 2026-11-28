@@ -1,14 +1,15 @@
-import { BrowserWindow, ipcMain, type IpcMainEvent } from "electron";
+import { BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { IPC, normalizeBrowserLayout } from "@featra/client/bridge";
 import { isRecord } from "@featra/work-format/guards";
+import { takeAnnotations } from "./annotation-files.ts";
 import { closePane, openPane, paneOf, type BrowserTarget } from "./browser-pane.ts";
 
 /**
  * The page's calls for its Browser pane (STORY-74, ADR 0047). Each names the pane by its key, so only the window's open
  * pane is driven; every payload is checked, as the page is not trusted, and the URL again where it is loaded.
  */
-const win = (e: IpcMainEvent) => BrowserWindow.fromWebContents(e.sender);
-const pane = (e: IpcMainEvent, key: unknown) => paneOf(win(e), key);
+const win = (e: IpcMainEvent | IpcMainInvokeEvent) => BrowserWindow.fromWebContents(e.sender);
+const pane = (e: IpcMainEvent | IpcMainInvokeEvent, key: unknown) => paneOf(win(e), key);
 
 /** What the pane shows, read from the page: its project and story or feature; null when malformed. */
 export function targetOf(raw: unknown): BrowserTarget | null {
@@ -22,7 +23,11 @@ export function targetOf(raw: unknown): BrowserTarget | null {
 /** An annotation's id from the page; null when malformed. */
 const annotationId = (v: unknown) => (typeof v === "string" && v.length <= 100 ? v : null);
 
-export function registerBrowserIpc(log: (message: string) => void): void {
+export function registerBrowserIpc(dataDir: string, log: (message: string) => void): void {
+  // Send (STORY-76): the pane's annotations, taken and their screenshots saved for the message.
+  ipcMain.handle(IPC.browserAnnotationsTake, (e, key: unknown) =>
+    takeAnnotations(pane(e, key)?.annotations ?? null, dataDir, Date.now(), log),
+  );
   ipcMain.on(IPC.browserOpen, (e, key: unknown, target: unknown) => {
     const w = win(e);
     const shows = targetOf(target);

@@ -148,8 +148,10 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       return () => void set.delete(listener);
     },
     // What the server does with a message: records it, and the agent's turn starts.
-    send: async (id, text) => {
+    send: async (id, text, images = []) => {
       calls.push(`chat.send:${id}:${text}`);
+      // The paths of the images it went with (STORY-76), when it had any.
+      if (images.length) calls.push(`chat.send.images:${id}:${images.join(",")}`);
       if (host.sendError) return host.sendError;
       record(id, { type: "user", text });
       return null;

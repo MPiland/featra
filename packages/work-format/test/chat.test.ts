@@ -1,5 +1,6 @@
 /** STORY-5: roles, chat events on the wire, the chat view's fold, and tool summaries. */
 import { describe, expect, it } from "vitest";
+import { ATTACHMENT_LIMITS } from "../src/attachments.ts";
 import {
   BUILT_IN_ROLES,
   chatSendParams,
@@ -49,6 +50,25 @@ describe("the chat protocol (ADR 0015, ADR 0018)", () => {
     expect(chatStartParams({ dir: "/p" })).toBeNull();
     expect(chatSendParams({ id: "c1", text: "line one\nline two" })).toEqual({ id: "c1", text: "line one\nline two" });
     expect(chatSendParams({ id: "c1", text: " \n " })).toBeNull();
+  });
+
+  it("checks the paths of the images a message is sent with (STORY-76)", () => {
+    const paths = ["/data/attachments/s/annotation-1.png", "/data/attachments/s/annotation-2.png"];
+    expect(chatSendParams({ id: "c1", text: "Look.", images: paths })).toEqual({
+      id: "c1",
+      text: "Look.",
+      images: paths,
+    });
+    expect(chatSendParams({ id: "c1", text: "Look.", images: [] })).toEqual({ id: "c1", text: "Look." });
+    expect(chatSendParams({ id: "c1", text: "Look.", images: "/a.png" })).toBeNull();
+    expect(chatSendParams({ id: "c1", text: "Look.", images: ["/a.png", ""] })).toBeNull();
+    expect(chatSendParams({ id: "c1", text: "Look.", images: [7] })).toBeNull();
+    expect(chatSendParams({ id: "c1", text: "Look.", images: ["/" + "a".repeat(ATTACHMENT_LIMITS.path)] })).toBeNull();
+    const many = Array.from({ length: ATTACHMENT_LIMITS.count + 1 }, (_, i) => `/a${i}.png`);
+    expect(chatSendParams({ id: "c1", text: "Look.", images: many })).toBeNull();
+    expect(chatSendParams({ id: "c1", text: "Look.", images: many.slice(1) })?.images).toHaveLength(
+      ATTACHMENT_LIMITS.count,
+    );
   });
 
   it("reads each event, and drops a malformed one", () => {

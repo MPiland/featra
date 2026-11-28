@@ -157,10 +157,31 @@ export interface WorktreeSpot {
   ignore: string | null;
 }
 
+/** An image sent with a user message (STORY-76): a PNG the user attached, read from the app's attachments folder. */
+export interface ImageAttachment {
+  /** Its file name, which the message's text uses for it. */
+  name: string;
+  /** Where it is: the message lists this when the image isn't sent itself. */
+  path: string;
+  mime: "image/png";
+  /** Its size in bytes. */
+  bytes: number;
+  /** Base64; null when it is too large to read. */
+  data: string | null;
+}
+
 /** One agent conversation. The agent starts with the first message. */
 export interface ProviderSession {
-  /** Sends the user's message, starting the agent first if it isn't running. */
-  send: (text: string) => void;
+  /**
+   * Sends the user's message, starting the agent first if it isn't running. `images` go with it, in order: only ever
+   * what `images` below allows, so an adapter without that capability is never given any.
+   */
+  send: (text: string, images?: readonly ImageAttachment[]) => void;
+  /**
+   * The images a message may carry (STORY-76, ADR 0049): an optional capability. Absent, the agent takes no images, and
+   * the session manager lists their files' paths in the message instead.
+   */
+  images?: { maxCount: number; maxBytes: number };
   /**
    * Resolves once the agent the last `send` asked for is running, or has failed to start (BUG-15). A story is "started"
    * only then. Absent, the adapter's agent starts at once.

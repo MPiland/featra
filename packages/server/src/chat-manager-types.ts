@@ -18,7 +18,7 @@ import type {
 import type { StoryStartOpts } from "./chat-stories.ts";
 import type { ChatStore } from "./chat-store.ts";
 import type { Timers } from "./inbox.ts";
-import type { ApprovalHandler, McpServerSpec, ProviderAdapter } from "./provider.ts";
+import type { ApprovalHandler, ImageAttachment, McpServerSpec, ProviderAdapter } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 
 /** What gives a chat's agent the Featra MCP, and takes it back when the agent ends (STORY-47). */
@@ -119,7 +119,8 @@ export interface ChatManager {
    * user's own name replaces anything. Pushes the list and saves.
    */
   retitle: (id: string, title: string, by: TitleBy) => void;
-  send: (id: string, text: string) => void;
+  /** Sends the user's message, with the images attached to it (STORY-76): those the agent can't take are listed by path. */
+  send: (id: string, text: string, images?: readonly ImageAttachment[]) => void;
   /** Interrupts the running turn, if any. */
   stop: (id: string) => Promise<void>;
   /** Removes an ended subagent from its session's nest (STORY-55); refused for any other chat, or one still running. */

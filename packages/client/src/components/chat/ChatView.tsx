@@ -131,17 +131,22 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           {chat.subagent ? CHAT_COPY.watchingSubagent : CHAT_COPY.watching}
         </p>
       )}
-      {!gone && !readOnly && (
+      {!gone && !chat.subagent && (
         <Composer
+          chatId={chat.id}
           running={running}
           fullAccess={fullAccess}
+          // A story session's agent is watched; its composer shows only with a draft Send put there (STORY-76).
+          draftOnly={readOnly}
           above={
-            <>
-              <ComposerControls model={controls} onError={setActionError} />
-              <ContextMeter usage={usage} />
-            </>
+            readOnly ? undefined : (
+              <>
+                <ComposerControls model={controls} onError={setActionError} />
+                <ContextMeter usage={usage} />
+              </>
+            )
           }
-          onSend={(text) => chats.send(chat.id, text)}
+          onSend={(text, images) => chats.send(chat.id, text, images)}
           onStop={() => {
             setActionError(null);
             void chats.stop(chat.id).then(setActionError);

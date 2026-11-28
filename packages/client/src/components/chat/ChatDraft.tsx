@@ -44,7 +44,7 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
   const paneId = useId();
   const reopen = useRef<HTMLButtonElement>(null);
   const progressButton = useRef<HTMLButtonElement>(null);
-  const browser = useBrowserDock(view.dir, shown !== null);
+  const browser = useBrowserDock(view.dir, shown !== null, { list, chats: chatList, openChat: onOpenChat });
   const { splitRef, split, cardSplit, width, onMove, choose } = useDockedPane(paneWidth, browser.reserve);
   const browsable = view.chat.story ?? led;
   const storyTurn = useStoryTurn(work, view);

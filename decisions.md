@@ -3527,3 +3527,14 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Stop when idle**: Annotate off with no marker left removes the new-document script; the page showing keeps its overlay until left.
 - **Visual review**: Close and discard is a danger button, Cancel focused; each element of an annotation has its own outline (marker 1 had covered the heading and the button as one union box); the badge sits just outside the first box's top-left corner; a region is drawn exactly where it was stored (the journey's drag now spans the paragraph's whole line box).
 - ADR 0048 updated, with what the page can still do: hide or cover the overlay, use the top layer, and tell Featra is there.
+
+## 2026-11-28 — STORY-76 Send annotations to the session (developer)
+
+- **Draft format**: a header saying the fenced text was captured from the page and is data, not instructions; then per annotation `## Annotation N`, the comment quoted with `> `, every captured detail (address, viewport and device, source hint, selectors, DOM snippets, key styles, console errors, region) in a ` ```text ` fence one backtick longer than any run inside it, and a `Screenshot:` line naming the file or why there is none. Composed in the window with no model: zero tokens.
+- **Screenshots**: the main process saves them when Send takes the list (`<userData>/attachments/<uuid>/annotation-N.png`) and the window sends their paths with the message. The server reads only PNGs whose real path is inside its attachments folder and refuses the send otherwise. Folders older than seven days are swept at start.
+- **Images per provider**: a provider declares `images` (count and size) when its agent takes images. Those that fit go as images, with a line after the text naming them; the rest are listed by path (AC4). Claude: up to 20, 3.75 MB each, as base64 image blocks after the text. The transcript shows the text, images left out.
+- **Target**: a story's latest session; a feature's Dev Lead chat (the one that drafted it, else the one its stories' sessions nest under); else the user chooses. The picker lists every chat in the project but subagents, as a native select (the page's view covers any list drawn in the DOM).
+- **Story sessions** take the draft in a draft-only composer: shown only while it holds a draft, with Discard and no Stop. A refused send keeps the draft and says why.
+- **AC3**: the list clears when Send takes it (`take()`), so the page's markers go as the draft is made, not when the message is sent. The draft is the message; Discard drops it.
+- **The pane** closes when Send opens the chat (STORY-74's rule); a pane that follows the chat is on the roadmap.
+- Recorded in ADR 0049.

@@ -52,8 +52,8 @@ export interface ChatBridge {
   start: (dir: string, role: string, card?: string) => Promise<ChatStart>;
   /** Calls back with the chat now and on every change; returns the stop. */
   watch: (id: string, listener: (update: ChatUpdate) => void) => () => void;
-  /** Sends a message; resolves with why it wasn't sent, or null. */
-  send: (id: string, text: string) => Promise<string | null>;
+  /** Sends a message, with the paths of images attached to it (STORY-76); resolves with why it wasn't sent, or null. */
+  send: (id: string, text: string, images?: readonly string[]) => Promise<string | null>;
   /** Interrupts the running turn; resolves with why it couldn't, or null. */
   stop: (id: string) => Promise<string | null>;
   /** Removes an ended subagent from the sidebar (STORY-55); resolves with why it couldn't, or null. */
@@ -230,7 +230,10 @@ export function serverChats(server: ServerClient): ChatBridge {
         },
       );
     },
-    send: (id, text) => server.call("chat.send", { id, text }).then(() => null, errorMessage),
+    send: (id, text, images = []) =>
+      server
+        .call("chat.send", { id, text, ...(images.length ? { images: [...images] } : {}) })
+        .then(() => null, errorMessage),
     stop: (id) => server.call("chat.stop", { id }).then(() => null, errorMessage),
     archive: (id) => server.call("chat.archive", { id }).then(() => null, errorMessage),
     approve: (id, tool, answer) => server.call("chat.approve", { id, tool, ...answer }).then(() => null, errorMessage),
