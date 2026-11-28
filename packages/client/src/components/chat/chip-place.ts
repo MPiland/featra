@@ -26,8 +26,9 @@ export function cardPlace(chip: Span, height: number, bounds: Span, prefer: Card
  * message it describes, which sits above the chip, and the scroll stops before the chip itself leaves the view.
  */
 export function revealBelow(chip: Span, height: number, view: Span): number {
-  const over = chip.bottom + GAP + height - view.bottom;
-  return Math.max(0, Math.min(over, chip.top - view.top));
+  // Whole pixels, rounded up: a scroll position is kept in whole pixels, and a fraction short would cut the card.
+  const over = Math.ceil(chip.bottom + GAP + height - view.bottom);
+  return Math.max(0, Math.min(over, Math.floor(chip.top - view.top)));
 }
 
 /** What the user can see of the chat around `el`: the window, cut to the transcript or other log it scrolls in. */

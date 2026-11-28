@@ -1,7 +1,8 @@
 /*
  * STORY-76 (ADR 0049): the annotations going with a message, and sent with it. One chip in the app's chip style
  * (.fchip), whose card is a menu surface listing each annotation by the numbered badge its marker has on the page
- * (STORY-75's .annotation-n). In the composer the card opens above the chip; in the thread, below it.
+ * (STORY-75's .annotation-n). In the composer the card floats above the chip, or below it where it won't fit; in the
+ * thread it opens below the chip, in the transcript's flow.
  */
 .annotation-chip-wrap {
   position: relative;
@@ -190,13 +191,17 @@
 
 .chat-user .annotation-chip-wrap {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
 
+/* In the thread the card takes its room in the transcript, under the chip, rather than floating over what follows:
+   the transcript's scroll then reaches past the card's foot, padding included, so scrolling it into view shows it
+   whole. A card floated out of the flow ends the scroll at its own edge, rounded, and can be cut by a fraction. */
 .chat-user .annotation-chip-card {
+  position: static;
   width: min(420px, 80vw);
-  right: 0;
-  left: auto;
 }
 
 .chat-user-shots {

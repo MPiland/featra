@@ -171,11 +171,12 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     await expect
       .poll(async () => {
         const [shown, seen, shots] = await Promise.all([sentCard, log, sentShots].map((l) => l.boundingBox()));
-        return Boolean(
-          shown && seen && shots && shown.y >= shots.y + shots.height && shown.y + shown.height <= seen.y + seen.height,
-        );
+        const clear = shown && seen && shots && shown.y >= shots.y + shots.height;
+        const whole = shown && seen && shown.y + shown.height <= seen.y + seen.height;
+        // Where each box was, when it isn't so: the card, the transcript and the screenshots.
+        return clear && whole ? "below the screenshots, whole" : JSON.stringify({ shown, seen, shots });
       })
-      .toBe(true);
+      .toBe("below the screenshots, whole");
     await expect(log).not.toContainText(DETAILS_COPY.header);
     await uxShot(page, "feat10-send-thread-card");
 

@@ -49,6 +49,10 @@ describe("revealBelow, the thread's card", () => {
     expect(revealBelow(chip(100), 200, bounds)).toBe(0);
   });
 
+  it("scrolls whole pixels, rounded up, so a fraction short never cuts the card", () => {
+    expect(revealBelow({ top: 556.5, bottom: 580.5 }, 200, bounds)).toBe(185);
+  });
+
   it("never scrolls the chip itself out of view", () => {
     expect(revealBelow(chip(556), 900, bounds)).toBe(556);
   });
