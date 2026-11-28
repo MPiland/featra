@@ -80,4 +80,4 @@ What becomes easier or harder, and what we must now do.
 | [0046](0046-the-windows-session-in-memory-and-direct.md)         | The window's session: in memory and direct                                                               | proposed |
 | [0047](0047-the-browser-pane.md)                                 | The Browser pane: a view in the main window, its session and devices                                     | proposed |
 | [0048](0048-annotate-the-page.md)                                | Annotate: an overlay in an isolated world, reports read as untrusted, the list owned by the main process | proposed |
-| [0049](0049-send-annotations.md)                                 | Send annotations: a draft in the chat's composer, images per provider                                    | proposed |
+| [0049](0049-send-annotations.md)                                 | Send annotations: attachments on the message, images per provider                                        | proposed |

@@ -3548,3 +3548,12 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Lazy reads**: the server reads each PNG's header for its size and the bytes of only the images the agent will take.
 - **Links**: a test refuses a file link and a folder link in the attachments that point out of it.
 - **Sizes**: `api.ts`, `services.ts` and `chat-manager.ts` under 300 lines (`api-guards.ts`, `services-agents.ts`, `chat-start.ts`). ADR 0048 added to the ADR list.
+
+## 2026-11-28 — STORY-76 sent back: annotations as attachments (developer)
+
+- **The user's reason**: "I was hoping it was more like Codex where the attachment carries the information … it doesn't put anything in the prompt. It's just attachments." The text draft (header, quoted comments, fenced details in the composer) is superseded; ADR 0049 revised.
+- **Composer**: one "N annotations" chip beside the user's empty text box, with a ✕ to remove them all. Its card (hover or focus) has a row per annotation: thumbnail, the element's kind, its text muted, the comment, edit and delete. A second Send adds to the same chip, numbered on; deleting doesn't renumber, since the screenshots show their numbers.
+- **Markers**: the main process draws each annotation's outline and number into its screenshot as it saves it, in the overlay's blue, so the agent sees what the user pointed at.
+- **The message**: the user's text as typed, then the screenshots, then one details block (number, comment, page details as JSON in a fence, each screenshot's path and whether it was attached), carried apart to the provider. Page text stays labelled as data. Nothing is added to the prompt.
+- **Thread**: the sent message shows the text, the screenshots as thumbnails and the chip, whose card is read-only with no thumbnails (as Codex does); the details block is never shown as text, live or read back from the session file.
+- Kept: the target and picker, a draft per chat until sent or discarded, take() clearing the pane, the attachments folder and its path checks, the image limits with the list-by-path fallback, and zero model calls.
