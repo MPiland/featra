@@ -82,7 +82,8 @@ describe("an overlay report", () => {
     const r = readOverlayMessage(json({ type: "pick", ref: 1, element: long, rect, viewport }));
     expect(r?.type === "pick" && r.element).toEqual({
       selector: "s".repeat(ANNOTATION_LIMITS.selector),
-      tag: "t".repeat(ANNOTATION_LIMITS.tag),
+      // A tag is a token: one longer than a tag can be is dropped, not cut to a word the page chose (ADR 0049).
+      tag: "",
       role: null,
       box: null,
       snippet: "x".repeat(ANNOTATION_LIMITS.snippet),

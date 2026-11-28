@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type { AnnotationSummary } from "@featra/work-format/annotations";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { AnnotationChip } from "./AnnotationChip.tsx";
+import type { LoadImage } from "./sent-images.ts";
 
-/** Reads a sent screenshot as a picture to show; null when it can't be. */
-export type LoadImage = (path: string) => Promise<string | null>;
+export type { LoadImage };
 
 /** A screenshot sent with the message, read from the app's attachments when it shows; nothing while it can't be. */
 function SentShot({ n, path, load }: { n: number; path: string; load: LoadImage }) {

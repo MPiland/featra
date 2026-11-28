@@ -109,6 +109,11 @@ export function readRect(raw: unknown): PageRect | null {
   return { x, y, width, height };
 }
 
+/** A tag: a letter, then letters and digits in parts joined by single hyphens (a custom element's). */
+const TAG_FORM = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/i;
+/** An ARIA role: one short word. */
+const ROLE_FORM = /^[a-z]{1,20}$/;
+
 export function readElement(raw: unknown): PageElement | null {
   if (!isRecord(raw)) return null;
   const selector = text(raw.selector, ANNOTATION_LIMITS.selector);
@@ -120,11 +125,12 @@ export function readElement(raw: unknown): PageElement | null {
       if (kept !== null) styles[k] = kept;
     }
   }
-  const tag = text(raw.tag, ANNOTATION_LIMITS.tag);
+  // A tag and a role are page-shaped tokens: kept whole and short, never cut to fit.
+  const tag = typeof raw.tag === "string" && raw.tag.length <= ANNOTATION_LIMITS.tag ? raw.tag : "";
   return {
     selector,
-    tag: /^[a-z][a-z0-9-]*$/i.test(tag) ? tag.toLowerCase() : "",
-    role: typeof raw.role === "string" && /^[a-z]{1,40}$/.test(raw.role) ? raw.role : null,
+    tag: TAG_FORM.test(tag) ? tag.toLowerCase() : "",
+    role: typeof raw.role === "string" && ROLE_FORM.test(raw.role) ? raw.role : null,
     box: readRect(raw.box),
     snippet: text(raw.snippet, ANNOTATION_LIMITS.snippet),
     styles,

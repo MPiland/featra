@@ -70,7 +70,7 @@ describe("a draft's annotations, as the user changes them", () => {
   it("number the next Send on from the highest, so a deleted number is never given again", () => {
     expect(nextNumber({ text: "", annotations: [] })).toBe(1);
     expect(nextNumber(draft(1, 2, 3))).toBe(4);
-    expect(nextNumber(withoutAnnotation(draft(1, 2, 3), 3))).toBe(3);
+    expect(nextNumber(withoutAnnotation(draft(1, 2, 3), 3))).toBe(4);
     expect(nextNumber(withoutAnnotation(draft(1, 2, 3), 1))).toBe(4);
   });
 

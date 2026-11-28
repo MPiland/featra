@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { CloseIcon } from "../icons.tsx";
+import { cardPlace, visibleSpan, type CardPlace } from "./chip-place.ts";
 
 /** An annotation as its card shows it: its number, comment, the element's kind and text, and its screenshot. */
 export interface ChipRow {
@@ -97,8 +98,18 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
  */
 export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edits?: ChipEdits }) {
   const [open, setOpen] = useState(false);
+  // The composer's card opens above its chip, the thread's below; either flips when the whole card won't fit there.
+  const prefer: CardPlace = edits ? "above" : "below";
+  const [place, setPlace] = useState<CardPlace>(prefer);
   const wrap = useRef<HTMLDivElement>(null);
+  const chipRef = useRef<HTMLSpanElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const card = useId();
+  useLayoutEffect(() => {
+    if (!open || !chipRef.current || !cardRef.current) return;
+    const height = cardRef.current.getBoundingClientRect().height;
+    setPlace(cardPlace(chipRef.current.getBoundingClientRect(), height, visibleSpan(chipRef.current), prefer));
+  }, [open, prefer]);
   if (!rows.length) return null;
   const leave = (e: FocusEvent) => {
     if (!wrap.current?.contains(e.relatedTarget)) setOpen(false);
@@ -122,7 +133,7 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
         setOpen(false);
       }}
     >
-      <span className="annotation-chip">
+      <span ref={chipRef} className="annotation-chip">
         <button
           type="button"
           className="annotation-chip-open"
@@ -138,7 +149,15 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
           </button>
         )}
       </span>
-      <div id={card} className="annotation-chip-card" role="group" aria-label={SEND_COPY.annotations} hidden={!open}>
+      <div
+        ref={cardRef}
+        id={card}
+        className="annotation-chip-card"
+        role="group"
+        aria-label={SEND_COPY.annotations}
+        data-place={place}
+        hidden={!open}
+      >
         <ol>
           {rows.map((row) => (
             <Row key={row.number} row={row} edits={edits} />

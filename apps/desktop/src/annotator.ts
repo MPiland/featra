@@ -58,6 +58,18 @@ function consoleError(args: unknown[]): string | null {
 
 const withoutHash = (url: string) => url.split("#")[0] ?? url;
 
+type Pick = Extract<OverlayReport, { type: "pick" | "region" }>;
+/** The page a pick was made on, read when its report arrived. */
+interface PickedOn {
+  url: string;
+  /** The document the page had loaded (counted on each navigation). */
+  generation: number;
+  /** The overlay's world that reported it. */
+  context: number;
+  /** The console errors since that document loaded. */
+  errors: string[];
+}
+
 /** How long a comment rests before the window is told it: the window has it already, as typed. */
 export const TYPED_MS = 300;
 
@@ -76,9 +88,12 @@ export function createAnnotator(deps: AnnotatorDeps) {
     const error = consoleError(args);
     if (error !== null) errors = [...errors, error].slice(-ANNOTATION_LIMITS.errors);
   });
+  // Each document the page loads, counted: a pick is kept only if it was captured on the one it was made on.
+  let generation = 0;
   // A new document: its console starts again.
   page.onNavigate(() => {
     errors = [];
+    generation++;
   });
 
   const markers = (): Marker[] =>
@@ -131,11 +146,17 @@ export function createAnnotator(deps: AnnotatorDeps) {
   const sourceOf = async (ref: number) =>
     parseSourceHint(await world.callOnNode(`${OVERLAY_GLOBAL}.node(${ref})`, readSourceHintOnThis()));
 
-  async function capture(report: Extract<OverlayReport, { type: "pick" | "region" }>) {
+  async function capture(report: Pick, at: PickedOn) {
     const screenshot = await shot(report.rect, report.viewport);
+    const source = report.ref ? await sourceOf(report.ref) : null;
+    // The page navigated while it was captured: what was read may be another document's, under this one's address.
+    if (at.generation !== generation || at.context !== world.current) {
+      log("Annotate dropped a pick: the page changed while it was captured.");
+      return;
+    }
     const open = store.editing ? store.list().find((a) => a.id === store.editing) : undefined;
     // Shift adds to the annotation open when it is of elements on this page; on another page it is one of its own.
-    const here = open !== undefined && withoutHash(open.url) === withoutHash(page.getURL());
+    const here = open !== undefined && withoutHash(open.url) === withoutHash(at.url);
     if (report.type === "pick" && report.add && open?.kind === "elements" && here) {
       store.addElement(open.id, report.element, report.ref, screenshot);
       return;
@@ -150,22 +171,22 @@ export function createAnnotator(deps: AnnotatorDeps) {
         kind: region ? "region" : "elements",
         elements: element ? [element] : [],
         region,
-        url: page.getURL().slice(0, ANNOTATION_LIMITS.url),
+        url: at.url.slice(0, ANNOTATION_LIMITS.url),
         viewport: { ...report.viewport, device: deps.device() },
         screenshot,
-        consoleErrors: errors,
-        source: ref ? await sourceOf(ref) : null,
+        consoleErrors: at.errors,
+        source,
       },
       ref ? [ref] : [],
     );
     if (added === null) log(`Annotate keeps ${ANNOTATION_LIMITS.annotations} annotations at most.`);
   }
 
-  async function picked(report: Extract<OverlayReport, { type: "pick" | "region" }>) {
+  async function picked(report: Pick, at: PickedOn) {
     pending++;
     store.setCapturing(true);
     try {
-      await capture(report);
+      await capture(report, at);
     } finally {
       pending--;
       if (pending === 0) store.setCapturing(false);
@@ -190,7 +211,10 @@ export function createAnnotator(deps: AnnotatorDeps) {
       else if (report.type === "open") {
         store.edit(report.id);
         deps.focusWindow();
-      } else void picked(report);
+      } else {
+        // The page as it is when the pick arrives: its address, its document, and the world that reported it.
+        void picked(report, { url: page.getURL(), generation, context, errors });
+      }
     },
     onDetach() {
       wanted = false;

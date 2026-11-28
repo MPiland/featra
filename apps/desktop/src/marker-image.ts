@@ -36,6 +36,8 @@ function sizes(n: number, scale: number) {
     badge,
     badgeWidth: Math.max(badge, text + 2 * MARKER_LOOK.padding * s),
     gap: 2 * s,
+    /** The clear band above the shot: the badge, with a gap above it and below it, so all of it shows. */
+    band: badge + 4 * s,
     outline: MARKER_LOOK.outline * s,
     border: MARKER_LOOK.border * s,
   };
@@ -47,7 +49,7 @@ function sizes(n: number, scale: number) {
  */
 export function markBitmap(shot: Bitmap, n: number, scale: number): Bitmap {
   const z = sizes(n, scale);
-  const band = z.badge + z.gap;
+  const { band } = z;
   const width = Math.max(shot.width, z.badgeWidth);
   const height = shot.height + band;
   const data = Buffer.alloc(width * height * 4);
@@ -66,7 +68,7 @@ export function markBitmap(shot: Bitmap, n: number, scale: number): Bitmap {
       const edge = x < z.outline || y < z.outline || x >= shot.width - z.outline || y >= shot.height - z.outline;
       if (edge) put(x, y + band, MARKER_BLUE);
     }
-  // The badge: a pill, white-bordered, with the number in white, at the band's left.
+  // The badge: a pill, white-bordered, with the number in white, at the band's left, a gap below its top.
   const r = z.badge / 2;
   const inPill = (x: number, y: number, inset: number) => {
     const cy = r;
@@ -90,7 +92,28 @@ export function markBitmap(shot: Bitmap, n: number, scale: number): Bitmap {
   for (let y = 0; y < z.badge; y += 1)
     for (let x = 0; x < z.badgeWidth; x += 1) {
       if (!inPill(x, y, 0)) continue;
-      put(x, y, inPill(x, y, z.border) && !ink(x, y) ? MARKER_BLUE : MARKER_WHITE);
+      put(x, y + z.gap, inPill(x, y, z.border) && !ink(x, y) ? MARKER_BLUE : MARKER_WHITE);
     }
   return { width, height, data };
+}
+
+/**
+ * The size to draw `shot` at, and the marker's scale there, so that the marked image has no side longer than `maxSide`
+ * (an agent takes no larger): the shot is scaled down, its shape kept, by as much as its band needs too.
+ */
+export function fitShot(
+  shot: { width: number; height: number },
+  n: number,
+  scale: number,
+  maxSide: number,
+): { width: number; height: number; scale: number } {
+  const { band } = sizes(n, scale);
+  // The band at a smaller scale is no taller, so fitting with this one is enough.
+  const f = Math.min(1, maxSide / shot.width, (maxSide - band) / shot.height);
+  if (f >= 1) return { ...shot, scale };
+  return {
+    width: Math.max(1, Math.floor(shot.width * f)),
+    height: Math.max(1, Math.floor(shot.height * f)),
+    scale: scale * f,
+  };
 }

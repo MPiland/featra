@@ -63,7 +63,6 @@
 
 .annotation-chip-card {
   position: absolute;
-  bottom: calc(100% + 4px);
   left: 0;
   z-index: 20;
   width: min(420px, 100%);
@@ -75,6 +74,14 @@
   background: var(--menu);
   box-shadow: var(--shadow);
   color: var(--tx);
+}
+
+.annotation-chip-card[data-place="above"] {
+  bottom: calc(100% + 4px);
+}
+
+.annotation-chip-card[data-place="below"] {
+  top: calc(100% + 4px);
 }
 
 .annotation-chip-card[hidden] {
@@ -108,7 +115,9 @@
   height: 44px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: left top;
+  background: var(--bg);
 }
 
 .annotation-chip-body {
@@ -179,10 +188,8 @@
 }
 
 .chat-user .annotation-chip-card {
-  top: calc(100% + 4px);
   width: min(420px, 80vw);
   right: 0;
-  bottom: auto;
   left: auto;
 }
 
@@ -202,5 +209,7 @@
   height: 80px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: left top;
+  background: var(--bg);
 }

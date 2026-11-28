@@ -18,6 +18,7 @@ import {
   annotatedBesideSession,
   annotatedFromCard,
   box,
+  chatRow,
   chip,
   draftForm,
   openCard,
@@ -31,11 +32,6 @@ import {
 
 afterEach(cleanup);
 
-/** A chat's row in the sidebar's list, by its title. */
-const chatRow = (title: string) =>
-  [...screen.getByRole("region", { name: CHAT_COPY.chats }).querySelectorAll<HTMLElement>(".chat-row")].find(
-    (r) => r.querySelector(".chat-row-title")?.textContent === title,
-  )!;
 const noSend = (calls: string[]) => expect(calls.some((c) => c.startsWith("chat.send"))).toBe(false);
 
 describe("AC1: Send goes to the session tied to the preview, and a picker changes it", () => {

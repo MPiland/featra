@@ -19,6 +19,11 @@ export interface DraftAnnotation {
 export interface ComposerDraft {
   text: string;
   annotations: DraftAnnotation[];
+  /**
+   * The highest number the draft has given, kept when that annotation is deleted or the draft is on its way to the
+   * server, so the next Send numbers on past it.
+   */
+  highest?: number;
 }
 
 const px = (n: number) => String(Math.round(n));
@@ -69,7 +74,8 @@ export function draftAnnotations({ list, files }: TakenAnnotations, first: numbe
  * The number the next Send's first annotation gets: one past the highest in the draft, so a number deleted is never
  * given again (it is drawn on its screenshot and names its file).
  */
-export const nextNumber = (draft: ComposerDraft) => Math.max(0, ...draft.annotations.map((a) => a.number)) + 1;
+export const nextNumber = (draft: ComposerDraft) =>
+  Math.max(draft.highest ?? 0, ...draft.annotations.map((a) => a.number)) + 1;
 
 /** The draft with annotation `n`'s comment changed. */
 export const withComment = (draft: ComposerDraft, n: number, comment: string): ComposerDraft => ({
@@ -81,6 +87,14 @@ export const withComment = (draft: ComposerDraft, n: number, comment: string): C
 export const withoutAnnotation = (draft: ComposerDraft, n: number): ComposerDraft => ({
   ...draft,
   annotations: draft.annotations.filter((a) => a.number !== n),
+  highest: nextNumber(draft) - 1,
+});
+
+/** The draft without any annotation; the next Send still numbers on past those removed. */
+export const withoutAllAnnotations = (draft: ComposerDraft): ComposerDraft => ({
+  ...draft,
+  annotations: [],
+  highest: nextNumber(draft) - 1,
 });
 
 /** The draft's annotations as `chat.send` takes them: each with its screenshot's path, not its picture. */

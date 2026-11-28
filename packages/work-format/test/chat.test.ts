@@ -1,6 +1,7 @@
 /** STORY-5: roles, chat events on the wire, the chat view's fold, and tool summaries. */
 import { describe, expect, it } from "vitest";
 import { ANNOTATION_LIMITS } from "../src/annotation-page.ts";
+import { ATTACHMENT_LIMITS } from "../src/attachments.ts";
 import {
   BUILT_IN_ROLES,
   chatSendParams,
@@ -72,6 +73,18 @@ describe("the chat protocol (ADR 0015, ADR 0018)", () => {
     expect(chatSendParams({ id: "c1", text: "Look.", annotations: [sent(1), { number: 0 }] })).toBeNull();
     const many = Array.from({ length: ANNOTATION_LIMITS.annotations + 1 }, (_, i) => sent(i + 1));
     expect(chatSendParams({ id: "c1", text: "Look.", annotations: many })).toBeNull();
+  });
+
+  it("takes as many annotations as the limit, and refuses a screenshot path longer than an attachment's (STORY-76)", () => {
+    const full = Array.from({ length: ANNOTATION_LIMITS.annotations }, (_, i) => sent(i + 1));
+    expect(chatSendParams({ id: "c1", text: "", annotations: full })?.annotations).toHaveLength(
+      ANNOTATION_LIMITS.annotations,
+    );
+    const at = `/data/${"a".repeat(ATTACHMENT_LIMITS.path - "/data/.png".length)}.png`;
+    expect(at).toHaveLength(ATTACHMENT_LIMITS.path);
+    expect(chatSendParams({ id: "c1", text: "", annotations: [{ ...sent(1), screenshot: at }] })).not.toBeNull();
+    const over = { ...sent(1), screenshot: `/${at}` };
+    expect(chatSendParams({ id: "c1", text: "", annotations: [over] })).toBeNull();
   });
 
   it("reads each event, and drops a malformed one", () => {

@@ -1,7 +1,8 @@
 /**
- * STORY-76: annotations sent with a message, their screenshots and details block (chat-images.ts, ADR 0049). Files are read from a real temp data
- * folder; the chat runs through the real session manager and Claude adapter, with only the Agent SDK's `query` fake.
- * An adapter that takes no images is the Claude adapter without that capability, as a provider without it would be.
+ * STORY-76: annotations sent with a message, their screenshots and details block (chat-images.ts, ADR 0049). Files are
+ * read from a real temp data folder; the chat runs through the real session manager and Claude adapter, with only the
+ * Agent SDK's `query` fake. An adapter that takes no images is the Claude adapter without that capability, as a
+ * provider without it would be. Which screenshots are attached is chat-images-attach.test.ts's.
  */
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,18 +10,12 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ChatError } from "../src/chat-error.ts";
 import { DETAILS_COPY } from "@featra/work-format/annotation-details";
-import type { SentAnnotation } from "@featra/work-format/annotations";
-import {
-  IMAGE_MESSAGES,
-  IMAGE_READ_BYTES,
-  annotationMessage,
-  attachmentsDir,
-  readAttachments,
-} from "../src/chat-images.ts";
-import { CLAUDE_IMAGES, userMessage } from "../src/claude-input.ts";
+import { IMAGE_MESSAGES, attachmentsDir, readAttachments } from "../src/chat-images.ts";
+import { CLAUDE_IMAGES } from "../src/claude-input.ts";
 import { createClaudeProvider } from "../src/claude-provider.ts";
-import type { ImageAttachment, ProviderAdapter } from "../src/provider.ts";
+import type { ProviderAdapter } from "../src/provider.ts";
 import { chat, closeChats } from "./chat-fixture.ts";
+import { fences, local, sentOn } from "./chat-images-fixture.ts";
 import { fakeClaude, sdk } from "./fake-query.ts";
 import { pngFile } from "./png-file.ts";
 import { until } from "./until.ts";
@@ -58,17 +53,6 @@ afterAll(async () => {
 });
 
 afterEach(closeChats);
-
-const image = (name: string, over: Partial<ImageAttachment> = {}): ImageAttachment => ({
-  name,
-  path: `/data/attachments/s/${name}`,
-  mime: "image/png",
-  bytes: 10,
-  width: 10,
-  height: 10,
-  data: "AAAA",
-  ...over,
-});
 
 describe("reading the images the window sent", () => {
   it("reads each PNG in the attachments folder, in order", async () => {
@@ -118,136 +102,6 @@ describe("reading the images the window sent", () => {
     await expect(readAttachments(join(dataDir, "none"), [png("annotation-1.png")])).rejects.toThrow(
       IMAGE_MESSAGES.outside,
     );
-  });
-});
-
-const sentOn = (number: number, url: string, screenshot: string | null): SentAnnotation => ({
-  number,
-  comment: `Fix ${number}`,
-  screenshot,
-  page: {
-    kind: "elements",
-    url,
-    viewport: { width: 800, height: 600, dpr: 1, device: null },
-    elements: [{ selector: "#buy", tag: "h2", role: null, box: null, snippet: "<h2>Plans</h2>", styles: {} }],
-    region: null,
-    consoleErrors: ["Boom"],
-    source: null,
-  },
-});
-const local = (n: number, shot: string | null = `/data/attachments/s/${n}.png`) =>
-  sentOn(n, "http://localhost:5173/?q=1", shot);
-const named = (m: ReturnType<typeof annotationMessage>) => fences(m.details ?? "")[0];
-/** The JSON of each fenced block in `text`, in order. */
-const fences = (text: string) =>
-  [...text.matchAll(/^(`{3,})json\n([\s\S]*?)\n\1$/gm)].map(
-    (m) => JSON.parse(m[2] ?? "") as { annotations: { number: number; screenshot: unknown }[] },
-  );
-const shots = (m: ReturnType<typeof annotationMessage>) => named(m)?.annotations.map((a) => a.screenshot);
-
-describe("which screenshots go to the agent", () => {
-  it("attaches every screenshot an agent that takes images can take, and names each in the details block", () => {
-    const m = annotationMessage([local(1), local(2)], [image("a.png"), image("b.png")], CLAUDE_IMAGES);
-    expect(m.attached.map((i) => i.name)).toEqual(["a.png", "b.png"]);
-    expect(shots(m)).toEqual([
-      { file: "a.png", path: "/data/attachments/s/a.png", attached: true },
-      { file: "b.png", path: "/data/attachments/s/b.png", attached: true },
-    ]);
-  });
-
-  it("names each screenshot by its path, unattached, when the agent takes no images (AC4)", () => {
-    const m = annotationMessage([local(1), local(2)], [image("a.png"), image("b.png")], undefined);
-    expect(m.attached).toEqual([]);
-    expect(shots(m)).toEqual([
-      { file: "a.png", path: "/data/attachments/s/a.png", attached: false },
-      { file: "b.png", path: "/data/attachments/s/b.png", attached: false },
-    ]);
-  });
-
-  it("names one over the agent's count or size, or too large to read, unattached, and attaches the rest", () => {
-    const takes = { maxCount: 2, maxBytes: 100, maxTotalBytes: 1000, maxSide: 2000 };
-    const names = ["a.png", "big.png", "unread.png", "b.png", "c.png"];
-    const m = annotationMessage(
-      names.map((_, i) => local(i + 1)),
-      [
-        image("a.png"),
-        image("big.png", { bytes: 101 }),
-        image("unread.png", { data: null }),
-        image("b.png"),
-        image("c.png"),
-      ],
-      takes,
-    );
-    expect(m.attached.map((i) => i.name)).toEqual(["a.png", "b.png"]);
-    expect(shots(m)?.map((s) => (s as { attached: boolean }).attached)).toEqual([true, false, false, true, false]);
-  });
-
-  it("names one over the agent's sides, without a size, or past its total bytes, unattached, and attaches the rest", () => {
-    const takes = { maxCount: 10, maxBytes: 100, maxTotalBytes: 150, maxSide: 2000 };
-    const list = [
-      image("a.png", { bytes: 60 }),
-      image("wide.png", { width: 2001 }),
-      image("tall.png", { height: 2001 }),
-      image("unsized.png", { width: null, height: null }),
-      image("b.png", { bytes: 60 }),
-      image("over.png", { bytes: 60 }),
-      image("c.png", { bytes: 30 }),
-    ];
-    const m = annotationMessage(
-      list.map((_, i) => local(i + 1)),
-      list,
-      takes,
-    );
-    expect(m.attached.map((i) => i.name)).toEqual(["a.png", "b.png", "c.png"]);
-    expect(shots(m)?.map((s) => (s as { attached: boolean }).attached)).toEqual([
-      true,
-      false,
-      false,
-      false,
-      true,
-      false,
-      true,
-    ]);
-  });
-
-  it("pairs the screenshots read with the annotations that have one, in order", () => {
-    const m = annotationMessage([local(1), local(2, null), local(3)], [image("a.png"), image("c.png")], CLAUDE_IMAGES);
-    expect(shots(m)).toEqual([
-      { file: "a.png", path: "/data/attachments/s/a.png", attached: true },
-      null,
-      { file: "c.png", path: "/data/attachments/s/c.png", attached: true },
-    ]);
-    expect(m.summaries.map((s) => [s.number, s.screenshot])).toEqual([
-      [1, "/data/attachments/s/a.png"],
-      [2, null],
-      [3, "/data/attachments/s/c.png"],
-    ]);
-  });
-
-  it("gives nothing for a message without annotations", () => {
-    expect(annotationMessage([], [], CLAUDE_IMAGES)).toEqual({ attached: [], details: null, summaries: [] });
-  });
-
-  it("keeps Claude's limits within what its API takes", () => {
-    expect(CLAUDE_IMAGES.maxBytes).toBeLessThanOrEqual(IMAGE_READ_BYTES);
-    expect(CLAUDE_IMAGES.maxBytes).toBeLessThanOrEqual(5 * 1024 * 1024);
-    // The API's limits on what it is sent: 5 MB an image as base64, 32 MB a request, and 2000 px a side once a request
-    // carries more than 20 images, as the images of earlier messages pile up in it.
-    expect(CLAUDE_IMAGES.maxSide).toBeLessThanOrEqual(2000);
-    const data = Buffer.alloc(CLAUDE_IMAGES.maxBytes).toString("base64");
-    expect(data.length).toBeLessThanOrEqual(5 * 1024 * 1024);
-    const fullest = Array.from({ length: CLAUDE_IMAGES.maxCount + 1 }, (_, i) =>
-      image(`${i}.png`, { bytes: CLAUDE_IMAGES.maxBytes, width: CLAUDE_IMAGES.maxSide, data }),
-    );
-    const { attached, details } = annotationMessage(
-      fullest.map((_, i) => local(i + 1)),
-      fullest,
-      CLAUDE_IMAGES,
-    );
-    expect(attached.length).toBeGreaterThan(0);
-    // The fullest message, as Claude is sent it, is within a third of a request: three of them in the history fit.
-    const sent = JSON.stringify(userMessage("Look.", null, attached, details ?? undefined));
-    expect(Buffer.byteLength(sent)).toBeLessThanOrEqual((32 * 1024 * 1024) / 3);
   });
 });
 

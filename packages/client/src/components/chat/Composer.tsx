@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FULL_ACCESS_WARNING } from "@featra/work-format/modes";
-import { elementKind, elementText, type SentAnnotation } from "@featra/work-format/annotations";
-import { sentAnnotations, withComment, withoutAnnotation, type ComposerDraft } from "../../annotation-draft.ts";
+import { ANNOTATION_LIMITS, elementKind, elementText, type SentAnnotation } from "@featra/work-format/annotations";
+import {
+  nextNumber,
+  sentAnnotations,
+  withComment,
+  withoutAllAnnotations,
+  withoutAnnotation,
+  type ComposerDraft,
+} from "../../annotation-draft.ts";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { CHAT_COPY } from "../../chats.ts";
 import { AnnotationChip, type ChipRow } from "./AnnotationChip.tsx";
-import { EMPTY_DRAFT, useComposerDraft } from "./composer-drafts.ts";
+import { EMPTY_DRAFT, joinDrafts, useComposerDraft } from "./composer-drafts.ts";
 
 interface ComposerProps {
   /**
@@ -55,16 +62,20 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
   const { text, annotations } = draft;
   // Annotations go on their own: the box may be left empty.
   const empty = !text.trim() && annotations.length === 0;
+  // The server takes no more in one message: Send waits until some are deleted.
+  const over = annotations.length > ANNOTATION_LIMITS.annotations;
 
   async function send() {
-    if (running || empty) return;
+    if (running || empty || over) return;
     const sent = draft;
-    setDraft(EMPTY_DRAFT);
+    // While it is on its way, a Send that lands numbers on past it, so a refused message can come back beside it.
+    setDraft(annotations.length ? { ...EMPTY_DRAFT, highest: nextNumber(sent) - 1 } : EMPTY_DRAFT);
     setSending(true);
     const why = await onSend(sent.text, sentAnnotations(sent));
     setSending(false);
     setError(why);
-    if (why) setDraft(sent);
+    if (why) setDraft((now) => joinDrafts(sent, now));
+    else setDraft((now) => (now.text || now.annotations.length ? now : EMPTY_DRAFT));
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -89,7 +100,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
         edits={{
           onComment: (n, comment) => setDraft((now) => withComment(now, n, comment)),
           onDelete: (n) => setDraft((now) => withoutAnnotation(now, n)),
-          onClear: () => setDraft((now) => ({ ...now, annotations: [] })),
+          onClear: () => setDraft(withoutAllAnnotations),
         }}
       />
       <textarea
@@ -104,6 +115,11 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
       {fullAccess && (
         <p className="chat-warning" role="status">
           <span aria-hidden="true">⚠</span> {FULL_ACCESS_WARNING}
+        </p>
+      )}
+      {over && (
+        <p className="chat-warning" role="status">
+          {SEND_COPY.tooMany(ANNOTATION_LIMITS.annotations)}
         </p>
       )}
       {error && (
@@ -128,7 +144,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, above, d
           {CHAT_COPY.stop}
         </button>
       ) : (
-        <button type="submit" className="btn primary" disabled={empty || running}>
+        <button type="submit" className="btn primary" disabled={empty || running || over}>
           {CHAT_COPY.send}
         </button>
       )}

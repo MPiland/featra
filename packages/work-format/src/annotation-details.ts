@@ -4,7 +4,7 @@
  * on the user's own dev server (`isOwnDevPage`); for any other site it says in one line that the page's text was left
  * out. Each part is JSON in a fence no run of backticks inside it can close, so a session's history reads it back.
  */
-import { addressOf, isOwnDevPage } from "./annotation-sources.ts";
+import { addressOf, isOwnDevPage, measuredSelector } from "./annotation-sources.ts";
 import { readSentAnnotations, summaryOf, type AnnotationSummary, type SentAnnotation } from "./annotation-page.ts";
 import { isRecord } from "./utils/guards.ts";
 
@@ -34,15 +34,19 @@ export interface DetailsScreenshot {
 
 /**
  * An annotation as the agent may have it: its address without query or fragment and, unless its page is on the user's
- * own dev server, none of what the page wrote (markup and console messages).
+ * own dev server, none of what the page wrote (markup, console messages and source hint) and only the selector's steps
+ * made of tokens.
  */
 export function forAgent(a: SentAnnotation): SentAnnotation {
   const own = isOwnDevPage(a.page.url);
   const page = {
     ...a.page,
     url: addressOf(a.page.url),
-    elements: a.page.elements.map((e) => ({ ...e, snippet: own ? e.snippet : "" })),
+    elements: a.page.elements.map((e) =>
+      own ? e : Object.assign({}, e, { selector: measuredSelector(e.selector), snippet: "" }),
+    ),
     consoleErrors: own ? a.page.consoleErrors : [],
+    source: own ? a.page.source : null,
   };
   return { ...a, page };
 }
@@ -56,7 +60,7 @@ interface Entry {
 export function detailsBlock(entries: readonly Entry[]): string {
   const sent = entries.map((e) => ({ ...e, own: isOwnDevPage(e.annotation.page.url), a: forAgent(e.annotation) }));
   const measured = sent.map(({ a, screenshot }) => {
-    const { consoleErrors: _errors, elements, ...page } = a.page;
+    const { consoleErrors: _errors, source: _source, elements, ...page } = a.page;
     return {
       number: a.number,
       comment: a.comment,
@@ -71,6 +75,7 @@ export function detailsBlock(entries: readonly Entry[]): string {
       number: a.number,
       snippets: a.page.elements.map((e) => e.snippet),
       consoleErrors: a.page.consoleErrors,
+      source: a.page.source,
     }));
     parts.push(DETAILS_COPY.pageText, fenced(JSON.stringify({ annotations: written }, null, 2), "json"));
   }
@@ -121,6 +126,7 @@ export function readDetailsBlock(block: string): AnnotationSummary[] | null {
         page: Object.assign({}, a.page, {
           elements: elements.map((e, i) => (isRecord(e) ? Object.assign({}, e, { snippet: snippets[i] }) : e)),
           consoleErrors: w?.consoleErrors,
+          source: w?.source,
         }),
       });
     }),

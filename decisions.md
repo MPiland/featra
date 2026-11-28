@@ -3561,3 +3561,13 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Residual risk**: a screenshot can show page text, and the selector is shaped by the page's markup, so an external page can still put words before the agent. Tool approvals stay the backstop. Recorded in ADR 0049.
 - **Look**: Codex's behaviour, Featra's look. The pattern was informed by common ADE annotation flows, and the visuals use the Featra design system (tokens, chip, tag and menu styles); STORY-75's toolbar is kept.
 - **Tests replaced**: the text-draft tests in the client (annotation-draft, composer-drafts, send-annotations), the image-paths check in work-format's chat.test.ts, the server's imageMessage tests, and the journey's draft-text assertions, each by its attachment-flow counterpart; listed in the PR.
+
+## 2026-11-28 — STORY-76 review of the rework: what an external page can shape (developer)
+
+- **Source hint is page-written**: a page's framework writes it into its markup, so it goes with the element's text and markup, only for the user's own dev server. Was measured; ADR 0049 corrected.
+- **Tokens, not text, from an external page**: the selector keeps only steps of a fixed shape (an id, a tag with `:nth-of-type`, or a `data-testid`, each a plain token); tag and role are kept only as short tokens; a style value only when every word of it is a keyword its property takes, a number with a unit, a hex colour, or a colour or `calc` function of numbers.
+- **Own dev server**: `isOwnDevPage` also takes any address `isDevServerUrl` takes, so the two can't disagree (today both are loopback).
+- **A pick across a navigation is dropped**: the annotator reads the address, a navigation count and the frame's world when a pick arrives and drops the capture if any changed, so page text never goes under another page's address.
+- **Composer**: the 50-annotation limit holds Send back with a notice; a refused send joins with anything that landed while it was on its way; numbers are never given twice, even after deleting the highest or clearing the chip.
+- **Look**: thumbnails show the whole marked screenshot from its top left; the badge sits inside the image with a margin; the thread's card opens below its chip, or above when it wouldn't fit; each screenshot is read once a path.
+- **Residual risk, recorded**: an external page still shapes the address's path and the tag, role, id and test id tokens; on the user's own page, console messages from a cross-origin frame inside it count as its own text.

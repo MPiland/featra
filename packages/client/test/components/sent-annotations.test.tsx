@@ -5,18 +5,20 @@
  * from a message sent now and from the chat's history, which the server reads back into the same summaries.
  */
 import { act, cleanup, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { forAgent } from "@featra/work-format/annotation-details";
 import { summaryOf, type SentAnnotation } from "@featra/work-format/annotations";
 import { SEND_COPY } from "../../src/annotation-send.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { renderApp } from "../harness.tsx";
+import { STORY } from "./browser-steps.tsx";
 import {
   SAVED,
   SHOT,
   annotatedFromCard,
   annotation,
   box,
+  chatRow,
   chip,
   draftForm,
   openCard,
@@ -29,6 +31,8 @@ afterEach(cleanup);
 
 const IMAGES = { [SAVED[0]!]: SHOT, [SAVED[1]!]: SHOT };
 const log = () => screen.getByRole("log", { name: CHAT_COPY.transcript });
+/** A laid-out box, as far as where a chip's card opens reads one. */
+const rect = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
 
 /** Sends the pane's two annotations to the story's session with `text`, and returns its transcript. */
 async function sent(text: string) {
@@ -71,6 +75,42 @@ describe("AC2: a message sent with annotations, in the thread", () => {
     await app.user.hover(chip(app.log, 2));
     const shown = app.log.textContent ?? "";
     for (const detail of ["#save", "rgb(", "localhost", "<button", "selector"]) expect(shown).not.toContain(detail);
+  });
+
+  it("reads each screenshot once, not again each time the thread shows it", async () => {
+    const app = await sent("Please fix both.");
+    await within(app.log).findAllByRole("img");
+    await app.user.click(chatRow("Dev Lead"));
+    await screen.findByRole("region", { name: "Dev Lead" });
+    await app.user.click(chatRow(`${STORY} Spawn five`));
+    const shots = await within(log()).findAllByRole("img", { name: /^Screenshot of annotation/ });
+    expect(shots).toHaveLength(2);
+    for (const path of SAVED) expect(app.calls.filter((c) => c === `chat.image:${path}`)).toHaveLength(1);
+  });
+
+  it("opens the card above the chip when below it would run past the bottom of the thread", async () => {
+    const app = await sent("Please fix both.");
+    // jsdom lays nothing out: the thread is 600 px tall, the chip sits near its bottom, and the card is 200 px.
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.getAttribute("role") === "log") return rect(0, 600);
+      if (this.classList.contains("annotation-chip-card")) return rect(0, 200);
+      if (this.classList.contains("annotation-chip")) return rect(560, 24);
+      return rect(0, 0);
+    });
+    try {
+      await app.user.hover(chip(app.log, 2));
+      expect(openCard(app.log).dataset.place).toBe("above");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("opens the card below the chip in the thread while it fits there", async () => {
+    const app = await sent("Please fix both.");
+    await app.user.hover(chip(app.log, 2));
+    expect(openCard(app.log).dataset.place).toBe("below");
   });
 
   it("shows no empty message when the user sent the annotations alone", async () => {

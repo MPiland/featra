@@ -103,6 +103,10 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     await expect(rows.first()).toContainText("Make the heading bigger");
     await expect(rows.nth(1)).toContainText("Wrong colour");
     await expect(draft.getByRole("group", { name: "Annotations" }).getByRole("img")).toHaveCount(2);
+    // A thumbnail shows the whole marked screenshot, from its top left, never cropped to the middle.
+    const thumb = draft.getByRole("group", { name: "Annotations" }).getByRole("img").first();
+    await expect(thumb).toHaveCSS("object-fit", "contain");
+    await expect(thumb).toHaveCSS("object-position", "0% 0%");
     const log = session.getByRole("log", { name: "Chat" });
     await expect(log).not.toContainText("Make the heading bigger");
     await uxShot(page, "feat10-send-chip", draft);
@@ -132,7 +136,8 @@ test("Send: annotations go to the story's session as one chip, then as screensho
 
     // The screenshot saved has its marker drawn in: the outline in the marker's blue, under a clear band for the badge.
     const scale = Math.max(1, Math.round(first?.page.viewport.dpr ?? 1));
-    const band = (MARKER_LOOK.badge + 2) * scale;
+    // The badge, with a gap above and below it.
+    const band = MARKER_LOOK.badge * scale + 4 * scale;
     const pixels = await app.evaluate(
       ({ nativeImage }, { path, y }) => {
         const image = nativeImage.createFromPath(path);
@@ -155,6 +160,14 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     await expect(sentCard.getByRole("listitem")).toHaveCount(2);
     await expect(sentCard.getByRole("button")).toHaveCount(0);
     await expect(sentCard.getByRole("img")).toHaveCount(0);
+    await expect(log.getByRole("list", { name: "Screenshots" }).getByRole("img").first()).toHaveCSS(
+      "object-fit",
+      "contain",
+    );
+    // The card at the foot of the thread opens where all of it can be seen.
+    const shown = await sentCard.boundingBox();
+    const seen = await log.boundingBox();
+    expect(shown && seen && shown.y >= seen.y && shown.y + shown.height <= seen.y + seen.height).toBe(true);
     await expect(log).not.toContainText(DETAILS_COPY.header);
     await uxShot(page, "feat10-send-thread", sentChip);
 

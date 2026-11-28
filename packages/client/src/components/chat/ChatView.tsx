@@ -7,6 +7,7 @@ import { ComposerControls } from "./ComposerControls.tsx";
 import { ContextMeter } from "./ContextMeter.tsx";
 import { useChatControls } from "./use-chat-controls.ts";
 import { Transcript } from "./Transcript.tsx";
+import { sentImages } from "./sent-images.ts";
 import type { AcceptActions } from "../../card-pane.ts";
 import { AcceptStory } from "../work/AcceptStory.tsx";
 import { MergeStory, type MergeAction } from "../work/MergeStory.tsx";
@@ -117,7 +118,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           onAnswer: (tool, answer) => chats.approve(chat.id, tool, answer),
           onAnswerQuestion: (tool, answers) => chats.answer(chat.id, tool, answers),
           onUndoLog: (entry) => chats.undoLog(chat.id, entry),
-          loadImage: chats.image,
+          loadImage: sentImages(chats),
         }}
       />
       {chat.story && story && (

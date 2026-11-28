@@ -85,6 +85,12 @@ export async function annotatedBesideSession(host: Host = {}) {
   return { ...app, pane, chat };
 }
 
+/** A chat's row in the sidebar's list, by its title. */
+export const chatRow = (title: string) =>
+  [...screen.getByRole("region", { name: CHAT_COPY.chats }).querySelectorAll<HTMLElement>(".chat-row")].find(
+    (r) => r.querySelector(".chat-row-title")?.textContent === title,
+  )!;
+
 export const target = (pane: HTMLElement) =>
   within(pane).getByRole<HTMLSelectElement>("combobox", { name: SEND_COPY.sendTo });
 export const sendButton = (pane: HTMLElement) =>

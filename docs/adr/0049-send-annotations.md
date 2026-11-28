@@ -57,12 +57,16 @@ details)` carries them apart; Claude sends a text block, the image blocks, then 
 (`claude-input.ts`). An adapter that can't carry blocks appends the details after the text.
 
 **What reaches the agent, by source.** The details are split by where each part came from, never by what it says: no
-model is asked and no text is judged (`annotation-sources.ts`). What Featra measured always goes: the selector, tag,
-role and box, the viewport, the page's address with its query, fragment and user dropped (`addressOf`), the source
-hint, and computed styles from one fixed list (`MEASURED_CSS`), any value holding a quoted string, a `url()` or another
-function dropped (`measuredStyle`). What the page wrote (the element's text and markup, console messages) goes only when
-the page is the user's own dev server: http or https on a loopback host (localhost, a name under .localhost,
-127.x.x.x, [::1]), where Featra's previews always run (`isOwnDevPage`). The server decides it from the address the
+model is asked and no text is judged (`annotation-sources.ts`). What Featra measured always goes: the selector, kept
+only as steps of a fixed shape (an id, a tag with `:nth-of-type`, or a `data-testid`; `measuredSelector`), the tag
+and role, each read only as a short token, the box, the viewport, the page's address with its query, fragment and user
+dropped (`addressOf`), and computed styles from one fixed list (`MEASURED_CSS`), each value kept only when every word
+of it is a token that property can take (a keyword, a number with a CSS unit, a hex colour, or a colour or `calc`
+function of numbers; `measuredStyle`). What the page wrote (the element's text and markup, the source hint, which
+the page's own framework writes into its markup, and console messages) goes only when the page is the user's own dev
+server: http or https on a loopback host (localhost, a name under .localhost, 127.x.x.x, [::1]), or a dev server
+address Featra recognizes, where its previews always run (`isOwnDevPage`). The desktop drops a pick when the page
+navigated or its frame changed while it was captured, so a pick is never sent under another page's address. The server decides it from the address the
 pane navigated to, read whole by the URL parser, so look-alikes (localhost.example.com, 127.0.0.1.nip.io) are external.
 That text goes after the measured fields, in its own fence under its own label (`DETAILS_COPY.pageText`). For any other
 page it is left out, and one plain line says so. The thread's card shows the element's text only where it was sent.
@@ -88,8 +92,10 @@ back from Claude's session file, a prompt's details block becomes that summary a
   the fence make the boundary plain, not impossible to ignore.
 - Residual risk, kept on purpose: a screenshot can show the page's text, and the selector and box are shaped by the
   page's markup, so an external page can still put words before the agent. Splitting by source narrows what an external
-  page can write into the message; it doesn't make page content safe. The agent's tool approvals stay the backstop for
-  anything an agent is swayed into doing.
+  page can write into the message; it doesn't make page content safe. Still shaped by an external page: the address's
+  path, and the tag, role, id and `data-testid` tokens, each a short word at most. On the user's own page, console
+  messages from a cross-origin frame inside it count as the page's own text. The agent's tool approvals stay the
+  backstop for anything an agent is swayed into doing.
 - The pattern (attachments beside the prompt, a chip with a hover card) was informed by common ADE annotation flows,
   and the visuals use the Featra design system: its tokens, chip, tag and menu styles, and STORY-75's toolbar and
   markers.

@@ -29,6 +29,8 @@ export const SEND_COPY = {
   shot: (n: number) => `Screenshot of annotation ${n}`,
   noComment: "No comment",
   failed: "Couldn't send the annotations. Try again.",
+  /** A draft with more annotations than one message takes. */
+  tooMany: (limit: number) => `Send up to ${limit} annotations at once. Delete some to send.`,
 } as const;
 
 /** A chat Send can target, as the picker names it. */

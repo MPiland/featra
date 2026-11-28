@@ -46,6 +46,8 @@ export interface ChatHost {
   slowStart?: boolean;
   /** What `chat.send` refuses with, if anything. */
   sendError?: string;
+  /** `chat.send` answers only once this settles: a message still on its way. */
+  sendHold?: Promise<void>;
   /** The screenshots in the app's attachments `chat.image` reads, by path (STORY-76). Default: none. */
   images?: Record<string, string>;
   /** What `chat.stop` refuses with, if anything. */
@@ -156,6 +158,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       calls.push(`chat.send:${id}:${text}`);
       // The annotations it went with (STORY-76), as sent, when it had any.
       if (annotations.length) calls.push(`chat.send.annotations:${id}:${JSON.stringify(annotations)}`);
+      await host.sendHold;
       if (host.sendError) return host.sendError;
       // The thread's summaries, by work-format's real rule: what the agent was given of each annotation.
       const summaries = annotations.map((a) => summaryOf({ ...forAgent(a), screenshot: a.screenshot }));

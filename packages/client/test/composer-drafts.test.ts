@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { screenshotName } from "@featra/work-format/attachments";
-import { withoutAnnotation } from "../src/annotation-draft.ts";
+import { withoutAllAnnotations, withoutAnnotation } from "../src/annotation-draft.ts";
 import type { Annotation, TakenAnnotations } from "../src/annotations.ts";
 import { EMPTY_DRAFT, createComposerDrafts, draftSend } from "../src/components/chat/composer-drafts.ts";
 
@@ -56,6 +56,17 @@ describe("two Sends into one chat", () => {
     await draftSend(drafts, "chat", first);
     expect(first).toHaveBeenCalledWith(3);
     expect(numbers(drafts)).toEqual([2, 3]);
+  });
+
+  it("numbers on past the highest even after that one is deleted, or all are cleared", async () => {
+    const drafts = createComposerDrafts();
+    await draftSend(drafts, "chat", take("one", "a1", "a2"));
+    drafts.set("chat", withoutAnnotation(drafts.get("chat"), 2));
+    await draftSend(drafts, "chat", take("two", "a3"));
+    expect(numbers(drafts)).toEqual([1, 3]);
+    drafts.set("chat", withoutAllAnnotations(drafts.get("chat")));
+    await draftSend(drafts, "chat", take("three", "a4"));
+    expect(numbers(drafts)).toEqual([4]);
   });
 
   it("numbers from 1 again once the draft is sent or discarded", async () => {

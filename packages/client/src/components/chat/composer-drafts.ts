@@ -25,13 +25,18 @@ export interface ComposerDrafts {
 
 export const EMPTY_DRAFT: ComposerDraft = { text: "", annotations: [] };
 
-const isEmpty = (d: ComposerDraft) => !d.text && d.annotations.length === 0;
+// A draft that only remembers the numbers it gave is kept: the next Send numbers on past them.
+const isEmpty = (d: ComposerDraft) => !d.text && d.annotations.length === 0 && !d.highest;
 
-/** Two drafts as one: their texts a paragraph apart, and their annotations in order. */
-export const joinDrafts = (a: ComposerDraft, b: ComposerDraft): ComposerDraft => ({
-  text: [a.text, b.text].filter((t) => t.trim()).join("\n\n"),
-  annotations: [...a.annotations, ...b.annotations],
-});
+/** Two drafts as one: their texts a paragraph apart, their annotations in order, and the higher of their numbers. */
+export function joinDrafts(a: ComposerDraft, b: ComposerDraft): ComposerDraft {
+  const joined = {
+    text: [a.text, b.text].filter((t) => t.trim()).join("\n\n"),
+    annotations: [...a.annotations, ...b.annotations],
+  };
+  const highest = Math.max(a.highest ?? 0, b.highest ?? 0);
+  return highest ? { ...joined, highest } : joined;
+}
 
 export function createComposerDrafts(): ComposerDrafts {
   const drafts = new Map<string, ComposerDraft>();
