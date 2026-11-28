@@ -2,7 +2,7 @@
 id: STORY-76
 type: story
 title: Send annotations to the session
-status: In Review
+status: Done
 parent: FEAT-10
 order: 3
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-11-28T18:13:42Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-11-28T18:13:42Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
