@@ -2,7 +2,7 @@
 id: STORY-76
 type: story
 title: Send annotations to the session
-status: In Review
+status: Done
 parent: FEAT-10
 order: 3
 origin: planned
@@ -43,7 +43,7 @@ history:
   - at: 2026-11-28T19:02:01Z
     field: sent-back
     from: null
-    to: "I was hoping it was more like Codex where the attachment carries the information … it doesn't put anything in the prompt. It's just attachments."
+    to: I was hoping it was more like Codex where the attachment carries the information … it doesn't put anything in the prompt. It's just attachments.
     by: user
   - at: 2026-11-28T19:02:01Z
     field: status
@@ -55,6 +55,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-11-29T22:04:51Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-11-29T22:04:51Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -92,6 +102,7 @@ As a builder, I send my annotations as one message to the session working on wha
 - [x] Sent back: tests, journey and screens (feat10-send-chip.png, feat10-send-thread.png, feat10-send-thread-card.png); ADR 0049
 - [x] Review of the rework: an external page's source hint and free-text selector steps left out; tag, role and style values as tokens; picks dropped across a navigation; the 50-annotation limit in the composer; a refused send merged with what landed meanwhile; numbers never reused; thumbnails whole; badge inside the image; the thread's card kept in view; screenshots read once
 - [x] Visual review of run 46187880912: thumbnails fill from the top left (whole only when smaller than the box); the thread's card opens below its chip and the thread scrolls to show it; the open card is placed again on scroll and resize; feat10-send-thread.png with no card, feat10-send-thread-card.png with it
+
 ## Notes
 
 Shaped with the user on 2026-11-27. Send takes the annotations from the page as it drafts them; the draft is then the message (Discard drops it).
