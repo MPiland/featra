@@ -12,55 +12,12 @@
  */
 /* oxlint-disable unicorn/consistent-function-scoping -- The function runs in the page, so its helpers must be inside it rather than at module scope. */
 import type { Rect } from "../rect.ts";
+import { MEASURED_CSS } from "@featra/work-format/annotation-sources";
 import { describeElement, type Described } from "./describe.ts";
 import { OVERLAY_CSS, overlayKit, type OverlayKit } from "./overlay-kit.ts";
+import { OVERLAY_BINDING, type Marker, type OverlayControl, type OverlayMessage } from "./overlay-types.ts";
 
-/** A marker as the main process gives it: its annotation, number, elements (by ref, then selector) or region. */
-export interface Marker {
-  id: string;
-  n: number;
-  refs: number[];
-  selectors: string[];
-  /** The region, in the page's CSS px from the document's top left; null for elements. */
-  region: Rect | null;
-  /** The page it was made on, without its hash: its region, or its elements found again by selector, show only there. */
-  url: string;
-  active: boolean;
-}
-
-/** What the overlay reports, as JSON. Rects are in the viewport's CSS px. */
-export type OverlayMessage =
-  | { type: "ready" }
-  | { type: "open"; id: string }
-  | { type: "pick"; ref: number; add: boolean; element: Described; rect: Rect; viewport: PageViewport }
-  | {
-      type: "region";
-      rect: Rect;
-      scroll: { x: number; y: number };
-      ref: number | null;
-      element: Described | null;
-      viewport: PageViewport;
-    };
-
-export interface PageViewport {
-  width: number;
-  height: number;
-  dpr: number;
-}
-
-/** What the main process calls in the overlay's world. */
-export interface OverlayControl {
-  mode: (on: boolean) => void;
-  sync: (markers: Marker[]) => void;
-  node: (ref: number) => Element | null;
-  /** Takes the overlay off the page: Annotate is off and no marker is left. */
-  remove: () => void;
-}
-
-/** The name of the world and of its binding. */
-export const OVERLAY_WORLD = "featra-annotate";
-export const OVERLAY_BINDING = "__featraAnnotate";
-export const OVERLAY_GLOBAL = "__featraOverlay";
+export * from "./overlay-types.ts";
 
 /**
  * Installs the overlay in this world of the page. `trusted` says whether an event is the user's: the browser's own mark
@@ -297,4 +254,4 @@ export function installOverlay(
 
 /** The script the main process injects in the overlay's world: the overlay, with what it needs, reporting by binding. */
 export const overlaySource = (): string =>
-  `(${installOverlay.toString()})(${describeElement.toString()}, (m) => globalThis[${JSON.stringify(OVERLAY_BINDING)}](m), undefined, ${JSON.stringify(OVERLAY_CSS)}, (${overlayKit.toString()})());`;
+  `(${installOverlay.toString()})((el) => (${describeElement.toString()})(el, ${JSON.stringify(MEASURED_CSS)}), (m) => globalThis[${JSON.stringify(OVERLAY_BINDING)}](m), undefined, ${JSON.stringify(OVERLAY_CSS)}, (${overlayKit.toString()})());`;

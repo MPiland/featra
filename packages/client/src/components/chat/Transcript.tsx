@@ -8,22 +8,24 @@ import { CHAT_COPY, noticeText } from "../../chats.ts";
 import { LogRow } from "./LogRow.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { ToolRow } from "./ToolRow.tsx";
+import { UserMessage, type LoadImage } from "./UserMessage.tsx";
 
 /**
  * What the transcript offers: a new chat with the same role, for a chat whose history is gone, and the answers to a
- * tool request and to a question.
+ * tool request and to a question; and the screenshots sent with a message, to show (STORY-76).
  */
 export interface TranscriptActions {
   onNewChat: () => void;
   onAnswer: (tool: string, answer: ApprovalAnswer) => Promise<string | null>;
   onAnswerQuestion: (tool: string, answers: Answers) => Promise<string | null>;
   onUndoLog: (entry: string) => Promise<string | null>;
+  loadImage: LoadImage;
 }
 
 function Item({ item, actions }: { item: ChatItem; actions: TranscriptActions }) {
   switch (item.kind) {
     case "user":
-      return <div className="chat-msg user">{item.text}</div>;
+      return <UserMessage text={item.text} annotations={item.annotations} load={actions.loadImage} />;
     case "assistant":
       return <div className="chat-msg agent">{item.text}</div>;
     case "thinking":

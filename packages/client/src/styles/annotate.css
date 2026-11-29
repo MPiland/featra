@@ -177,3 +177,31 @@
   gap: 6px;
   justify-content: flex-end;
 }
+
+/* Send (STORY-76): the chat the annotations go to, and Send, under the list. */
+.annotation-send {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.annotation-send-to {
+  font-size: 12px;
+  color: var(--tx2);
+}
+
+.annotation-send select {
+  flex: 1 1 140px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.annotation-send .card-error {
+  flex-basis: 100%;
+  margin: 0;
+}

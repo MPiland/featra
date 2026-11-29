@@ -64,6 +64,8 @@ epics in `.featra/cards/`.
   covers browser use only (STORY-40).
 - **Ask before unsent annotations go with the window's page.** Leaving the view or reloading the window closes the
   Browser pane without asking (STORY-74); with unsent annotations (STORY-75) it could ask first, as Close does.
+- **The Browser pane follows the chat Send opens.** Send opens the target chat and the pane closes (STORY-76); it could
+  stay docked beside that chat so the user can annotate again after the agent's fix.
 
 - **Performance: unwatched projects pay two git scans per card write.** Reuse git state for lane writes on unwatched
   folders, as the watched path does (ADR 0016). Not M1 scope.

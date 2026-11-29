@@ -110,7 +110,9 @@ export class FakeView {
 export const fakeElectron = () => ({
   WebContentsView: FakeView,
   BrowserWindow: vi.fn<() => void>(),
-  ipcMain: { on: vi.fn<() => void>() },
+  ipcMain: { on: vi.fn<() => void>(), handle: vi.fn<() => void>() },
+  // Decoding a PNG is the platform's: these tests' screenshots are not real PNGs, which Electron reads as empty.
+  nativeImage: { createFromBuffer: () => fakeImage("") },
   session: {
     fromPartition(name: string) {
       platform.partitions.push(name);

@@ -10,6 +10,7 @@ import {
   normalizeProjects,
   normalizeProjectsResult,
   normalizeSettingsSnapshot,
+  normalizeTaken,
   normalizeUiState,
   normalizeWindowState,
   serverBrowser,
@@ -126,6 +127,9 @@ const bridge: FeatraBridge = {
     editAnnotation: (key, id) => ipcRenderer.send(IPC.browserAnnotationEdit, key, id),
     comment: (key, id, text) => ipcRenderer.send(IPC.browserAnnotationComment, key, id, text),
     removeAnnotation: (key, id) => ipcRenderer.send(IPC.browserAnnotationRemove, key, id),
+    // Send (STORY-76): main takes the list and saves the screenshots; the window drafts the message from them.
+    takeAnnotations: async (key, first) =>
+      normalizeTaken(await ipcRenderer.invoke(IPC.browserAnnotationsTake, key, first)),
     onAnnotations: (listener) => {
       const handler = (_e: unknown, key: unknown, state: unknown) => {
         if (typeof key !== "string") return;

@@ -70,6 +70,10 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
 - **Annotation** — a comment on an element, several elements or a region of the Browser pane's page, with what Annotate
   captured there: a screenshot, the viewport, the address, selectors, DOM snippets, styles, console errors and a source-file
   hint. Numbered on the page by a marker. Unsent ones last until the pane closes (ADR 0048).
+- **Send** — the Browser pane's annotations put in a chat's composer as one "Annotations · N" chip, beside the user's
+  text and never in it, by default in the chat tied to what the pane previews. Sent, they go as each marked screenshot
+  (or, for an agent that takes no images, its file) and a details block: what Featra measured, and what the page wrote
+  only when it is the user's own dev server (ADR 0049).
 - **Evidence state** — what is actually known about a story:
   - **Reported** — an agent said so (ticked a task, moved a stage).
   - **Verified** — the PR's CI checks passed.

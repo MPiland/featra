@@ -3,6 +3,7 @@
  * with what jsdom can't do faked: layout (each element's box, `elementsFromPoint`), the frame clock, and the browser's
  * mark on the user's own events.
  */
+import { MEASURED_CSS } from "@featra/work-format/annotation-sources";
 import { afterEach, beforeEach, vi } from "vitest";
 import { describeElement } from "../src/annotate/describe.ts";
 import { OVERLAY_GLOBAL, installOverlay, type Marker, type OverlayControl } from "../src/annotate/overlay.ts";
@@ -45,8 +46,13 @@ export const scrollTo = (y: number) => Object.defineProperty(window, "scrollY", 
 const send = (m: string) => void sent.push(m);
 /** Installs the overlay, with every event taken as the user's unless `untrusted`: jsdom can't mark them so. */
 export function install(untrusted = false) {
-  if (untrusted) installOverlay(describeElement, send);
-  else installOverlay(describeElement, send, () => true);
+  if (untrusted) installOverlay((el) => describeElement(el, MEASURED_CSS), send);
+  else
+    installOverlay(
+      (el) => describeElement(el, MEASURED_CSS),
+      send,
+      () => true,
+    );
 }
 
 export const marker = (over: Partial<Marker> = {}): Marker => ({

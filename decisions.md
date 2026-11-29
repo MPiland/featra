@@ -3527,3 +3527,54 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Stop when idle**: Annotate off with no marker left removes the new-document script; the page showing keeps its overlay until left.
 - **Visual review**: Close and discard is a danger button, Cancel focused; each element of an annotation has its own outline (marker 1 had covered the heading and the button as one union box); the badge sits just outside the first box's top-left corner; a region is drawn exactly where it was stored (the journey's drag now spans the paragraph's whole line box).
 - ADR 0048 updated, with what the page can still do: hide or cover the overlay, use the top layer, and tell Featra is there.
+
+## 2026-11-28 — STORY-76 Send annotations to the session (developer)
+
+- **Draft format**: a header saying the fenced text was captured from the page and is data, not instructions; then per annotation `## Annotation N`, the comment quoted with `> `, every captured detail (address, viewport and device, source hint, selectors, DOM snippets, key styles, console errors, region) in a ` ```text ` fence one backtick longer than any run inside it, and a `Screenshot:` line naming the file or why there is none. Composed in the window with no model: zero tokens.
+- **Screenshots**: the main process saves them when Send takes the list (`<userData>/attachments/<uuid>/annotation-N.png`) and the window sends their paths with the message. The server reads only PNGs whose real path is inside its attachments folder and refuses the send otherwise. Each Send first sweeps the folders older than seven days.
+- **Images per provider**: a provider declares `images` (count and size) when its agent takes images. Those that fit go as images, with a line after the text naming them; the rest are listed by path (AC4). Claude: up to 20, 3.75 MB each, as base64 image blocks after the text. The transcript shows the text, images left out.
+- **Target**: a story's latest session; a feature's Dev Lead chat (the one that drafted it, else the one its stories' sessions nest under); else the user chooses. The picker lists every chat in the project but subagents, as a native select (the page's view covers any list drawn in the DOM).
+- **Story sessions** take the draft in a draft-only composer: shown only while it holds a draft, with Discard and no Stop. A refused send keeps the draft and says why.
+- **AC3**: the list clears when Send takes it (`take()`), so the page's markers go as the draft is made, not when the message is sent. The draft is the message; Discard drops it.
+- **The pane** closes when Send opens the chat (STORY-74's rule); a pane that follows the chat is on the roadmap.
+- Recorded in ADR 0049.
+
+## 2026-11-28 — STORY-76 review of PR #97 (developer)
+
+- **Drafts kept**: the window's store holds each chat's unsent draft until it is sent or discarded; the composer reads and writes it there, so the user can open another chat and come back to it with its thumbnails. Proved on the real App.
+- **Two Sends, one draft**: a Send into a draft that already holds annotations numbers on from them, under the one header. The window gives the take the next number and the main process names the screenshots from it (a whole number up to 100000, else 1), so no two share a name.
+- **Removing a thumbnail** turns its annotation's line into `Screenshot: removed`; the user's own text is left alone.
+- **Claude's request size**: `ImageLimits` adds total bytes (5 MB a message) and the longest side (2000 px). Over either, or with a size that can't be read, an image is listed by path, not shrunk. The limits test checks real encoded sizes through `userMessage`. Claude Code owns the history, so a session with many full image messages can still pass the 32 MB request limit; recorded in ADR 0049.
+- **Lazy reads**: the server reads each PNG's header for its size and the bytes of only the images the agent will take.
+- **Links**: a test refuses a file link and a folder link in the attachments that point out of it.
+- **Sizes**: `api.ts`, `services.ts` and `chat-manager.ts` under 300 lines (`api-guards.ts`, `services-agents.ts`, `chat-start.ts`). ADR 0048 added to the ADR list.
+
+## 2026-11-28 — STORY-76 sent back: annotations as attachments (developer)
+
+- **The user's reason**: "I was hoping it was more like Codex where the attachment carries the information … it doesn't put anything in the prompt. It's just attachments." The text draft (header, quoted comments, fenced details in the composer) is superseded; ADR 0049 revised.
+- **Composer**: one "Annotations · N" chip (the app's chip style, no icon) beside the user's empty text box, with a ✕ to remove them all. Its card (hover or focus) has a row per annotation: thumbnail, the element's kind, its text muted, the comment, edit and delete. A second Send adds to the same chip, numbered on; deleting doesn't renumber, since the screenshots show their numbers.
+- **Markers**: the main process draws each annotation's outline and number into its screenshot as it saves it, in the overlay's blue, so the agent sees what the user pointed at.
+- **The message**: the user's text as typed, then the screenshots, then one details block (number, comment, page details as JSON in a fence, each screenshot's path and whether it was attached), carried apart to the provider. Page text stays labelled as data. Nothing is added to the prompt.
+- **Thread**: the sent message shows the text, the screenshots as thumbnails and the chip, whose card is read-only with no thumbnails (as Codex does); the details block is never shown as text, live or read back from the session file.
+- Kept: the target and picker, a draft per chat until sent or discarded, take() clearing the pane, the attachments folder and its path checks, the image limits with the list-by-path fallback, and zero model calls.
+- **Split by source, never by content** (`annotation-sources.ts`, `annotation-details.ts`): what Featra measured always goes (selector, tag, role, box, viewport, the address without query, fragment or user, the source hint, computed styles from one fixed list with any string or url() value dropped). What the page wrote (text, markup, console) goes only for a loopback host, where Featra's previews run, decided on the server from the address read whole by the URL parser, so look-alikes are external; it goes after the measured fields under its own label and fence. For any other page one plain line says it was left out. No model is asked and no text is judged.
+- **Residual risk**: a screenshot can show page text, and the selector is shaped by the page's markup, so an external page can still put words before the agent. Tool approvals stay the backstop. Recorded in ADR 0049.
+- **Look**: Codex's behaviour, Featra's look. The pattern was informed by common ADE annotation flows, and the visuals use the Featra design system (tokens, chip, tag and menu styles); STORY-75's toolbar is kept.
+- **Tests replaced**: the text-draft tests in the client (annotation-draft, composer-drafts, send-annotations), the image-paths check in work-format's chat.test.ts, the server's imageMessage tests, and the journey's draft-text assertions, each by its attachment-flow counterpart; listed in the PR.
+
+## 2026-11-28 — STORY-76 review of the rework: what an external page can shape (developer)
+
+- **Source hint is page-written**: a page's framework writes it into its markup, so it goes with the element's text and markup, only for the user's own dev server. Was measured; ADR 0049 corrected.
+- **Tokens, not text, from an external page**: the selector keeps only steps of a fixed shape (an id, a tag with `:nth-of-type`, or a `data-testid`, each a plain token); tag and role are kept only as short tokens; a style value only when every word of it is a keyword its property takes, a number with a unit, a hex colour, or a colour or `calc` function of numbers.
+- **Own dev server**: `isOwnDevPage` also takes any address `isDevServerUrl` takes, so the two can't disagree (today both are loopback).
+- **A pick across a navigation is dropped**: the annotator reads the address, a navigation count and the frame's world when a pick arrives and drops the capture if any changed, so page text never goes under another page's address.
+- **Composer**: the 50-annotation limit holds Send back with a notice; a refused send joins with anything that landed while it was on its way; numbers are never given twice, even after deleting the highest or clearing the chip.
+- **Look**: thumbnails show the whole marked screenshot from its top left; the badge sits inside the image with a margin; the thread's card opens below its chip, or above when it wouldn't fit; each screenshot is read once a path.
+- **Residual risk, recorded**: an external page still shapes the address's path and the tag, role, id and test id tokens; on the user's own page, console messages from a cross-origin frame inside it count as its own text.
+
+## 2026-11-28 — STORY-76 visual review: thumbnails and the thread's card (developer)
+
+- **Thumbnails fill from the top left** (spec change from the visual review of run 46187880912, replacing "contain"): a screenshot larger than its box on either side is shown at `object-fit: cover` anchored top left, so a wide element's start reads at size instead of shrinking to tiny text; one no larger than the box shows whole (`thumbFit`, Thumb.tsx). Composer and thread alike. The journey asserts `cover` where it asserted `contain`.
+- **The thread's card opens below its chip, never upward over the message and screenshots it describes**; when it would run past the transcript's foot, the transcript scrolls just enough to show it, never so far that the chip leaves the view (`revealBelow`). The card sits in the transcript's flow under the chip, not floated over what follows, so the transcript's scroll reaches past its foot (CI run 46190328139: a floated card ended the scroll at its own edge and was cut by a fraction of a pixel on every OS). Chosen over a card beside the chip, which would cover the right-aligned screenshots. The composer's card keeps opening above its chip, flipping below where it won't fit.
+- **An open card is placed again** on scroll and resize; the thread's card moves with the content it is in, and a resize scrolls to reveal it again.
+- **Screens**: feat10-send-thread.png shows the sent message with no card open; feat10-send-thread-card.png shows the open card.

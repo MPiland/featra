@@ -10,4 +10,5 @@ export {
   type Marker,
   type OverlayMessage,
 } from "./overlay.ts";
+export { MARKER_LOOK } from "./overlay-kit.ts";
 export { parseSourceHint, readSourceHint, readSourceHintOnThis } from "./source-hint.ts";

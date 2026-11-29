@@ -3,14 +3,16 @@ import { BROWSER_COPY } from "../../browser.ts";
 import { BROWSER_WIDTH, PANE_WIDTH, paneWidthFor } from "../../pane-width.ts";
 import { PaneHandle } from "../work/PaneHandle.tsx";
 import { BrowserHostContext, type BrowserOpener } from "./browser-context.tsx";
+import type { SendTo } from "./AnnotationSend.tsx";
 import { BrowserPane } from "./BrowserPane.tsx";
 
 /**
  * The Browser pane docked at the right of Work or of a chat (STORY-74, ADR 0047), beside the card pane when that is
  * open: its handle, then the pane, at the width the user chose, fitted to the area so the card pane and the list keep
- * their minimums. The host passes `reserve` to `useDockedPane`, and renders `pane(split)` after the card pane.
+ * their minimums. The host passes `reserve` to `useDockedPane`, and renders `pane(split)` after the card pane. `sendTo`
+ * is where the pane's Send puts its annotations (STORY-76).
  */
-export function useBrowserDock(dir: string, cardOpen: boolean) {
+export function useBrowserDock(dir: string, cardOpen: boolean, sendTo?: SendTo) {
   const browser = useContext(BrowserHostContext);
   const [shown, setShown] = useState<string | null>(null);
   // The width while the handle is dragged; kept in the UI state when the drag ends.
@@ -96,6 +98,7 @@ export function useBrowserDock(dir: string, cardOpen: boolean) {
           onClose={close}
           onUnsent={setUnsent}
           closeAsk={closeAsk}
+          sendTo={sendTo}
         />
       </>
     );

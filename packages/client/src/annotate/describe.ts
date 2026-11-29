@@ -1,41 +1,21 @@
 /**
  * What an annotation records of an element (STORY-75, ADR 0048): a CSS selector that finds it again, its markup
- * trimmed, and its key computed styles. It runs in the Browser pane's page, in Featra's isolated world, so it is
+ * trimmed, its role and box, and the computed `styles` asked for (`MEASURED_CSS`). It runs in the Browser pane's page, in Featra's isolated world, so it is
  * written self-contained: the overlay script includes its source, and nothing outside the function is in scope there.
  */
 export interface Described {
   selector: string;
   tag: string;
+  /** Its ARIA role when it names one plainly; null otherwise. */
+  role: string | null;
+  /** Its box in the viewport, in CSS px. */
+  box: { x: number; y: number; width: number; height: number };
   snippet: string;
   styles: Record<string, string>;
 }
 
 /* oxlint-disable unicorn/consistent-function-scoping -- The function runs in the page, so its helpers must be inside it rather than at module scope. */
-export function describeElement(el: Element): Described {
-  const STYLES = [
-    "display",
-    "position",
-    "width",
-    "height",
-    "margin",
-    "padding",
-    "color",
-    "background-color",
-    "font-family",
-    "font-size",
-    "font-weight",
-    "line-height",
-    "border",
-    "border-radius",
-    "box-shadow",
-    "opacity",
-    "gap",
-    "flex-direction",
-    "justify-content",
-    "align-items",
-    "z-index",
-    "overflow",
-  ];
+export function describeElement(el: Element, styles: readonly string[]): Described {
   const doc = el.ownerDocument;
   const esc = (s: string) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(s) : s.replace(/[^\w-]/g, "\\$&"));
   const unique = (sel: string) => {
@@ -87,15 +67,18 @@ export function describeElement(el: Element): Described {
     const css = view ? view.getComputedStyle(node) : null;
     const out: Record<string, string> = {};
     if (!css) return out;
-    for (const p of STYLES) {
+    for (const p of styles) {
       const v = css.getPropertyValue(p);
       if (v) out[p] = clip(v, 200);
     }
     return out;
   };
+  const rect = el.getBoundingClientRect();
   return {
     selector: selectorOf(el),
     tag: el.tagName.toLowerCase(),
+    role: /^[a-z]{1,40}$/.test(el.getAttribute("role") ?? "") ? el.getAttribute("role") : null,
+    box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
     snippet: snippetOf(el),
     styles: stylesOf(el),
   };

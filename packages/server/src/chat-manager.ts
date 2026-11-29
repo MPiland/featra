@@ -9,7 +9,6 @@ import {
   chatName,
   DEFAULT_CONFIG,
   idleSummary,
-  newSummary,
   reduceRow,
   retitle,
   type ChatEvent,
@@ -25,13 +24,14 @@ import type { ChatManager, ChatManagerDeps } from "./chat-manager-types.ts";
 import { createListWatchers, tellAll } from "./chat-list-watch.ts";
 import { chatSaver, loadRefusal, memoryChatStore, savedHistory, withWindow } from "./chat-store.ts";
 import { chatsToSave, closeProjects, restoreChats } from "./chat-projects.ts";
-import { restored, type Chat } from "./chat-state.ts";
+import type { Chat } from "./chat-state.ts";
 import { createStoryRunner } from "./chat-stories.ts";
 import { createAgentFactory } from "./chat-agent.ts";
 import { chatLookups } from "./chat-lookups.ts";
 import { storyControl } from "./chat-story-control.ts";
 import { createInbox } from "./inbox.ts";
 import { createSend } from "./chat-send.ts";
+import { chatStarter } from "./chat-start.ts";
 import { createStoryNotices } from "./story-notices.ts";
 import { createStoryMirror } from "./story-mirror.ts";
 import { createSubagents } from "./chat-subagents.ts";
@@ -73,7 +73,7 @@ export function createChatManager({
       if (!c || c.closed) return null;
       return { dir: c.dir, chatName: chatName(c.summary), ...(c.summary.card ? { card: c.summary.card } : {}) };
     },
-    same: (a, b) => projectKey(a, platform) === projectKey(b, platform),
+    same: (a, b) => same(a, b),
     log,
   });
   const agentFor = createAgentFactory({
@@ -224,29 +224,26 @@ export function createChatManager({
   });
 
   const sender = createSend({ chat, record: (c, e) => record(c, e), stories, log });
-  const send = (id: string, text: string) => sender.send(id, text);
-  const claim = (c: Chat) => sender.claim(c);
+  const send = (...a: Parameters<typeof sender.send>) => sender.send(...a);
 
-  const control = storyControl({ chat, open, provider, record, stories, notices, claim, listChanged, end, log });
+  const control = storyControl({
+    chat,
+    open,
+    provider,
+    record,
+    stories,
+    notices,
+    claim: (c) => sender.claim(c),
+    listChanged,
+    end,
+    log,
+  });
 
   return {
     ...chatLookups(chats, chat, providers, same),
     startStory: (opts) => stories.start(opts),
     queuedStory: (dir, story) => stories.queuedFor(dir, story),
-    async start(dir, roleId, card) {
-      const role = await roles.get(dir, roleId);
-      if (!role) throw new ChatError(CHAT_MESSAGES.unknownRole);
-      const adapter = provider(role.provider);
-      if (!adapter) throw new ChatError(CHAT_MESSAGES.noProvider);
-      const id = newId();
-      const c = restored(id, dir, newSummary(id, role.provider, role, now().toISOString(), card), null);
-      c.events = [];
-      c.agent = agentFor(c, adapter, role);
-      chats.set(id, c);
-      save();
-      listChanged(dir);
-      return id;
-    },
+    start: chatStarter({ chats, roles, provider, agentFor, newId, now, save, listChanged }),
     open,
     async controls(id) {
       await open(id);

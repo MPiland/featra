@@ -57,7 +57,8 @@ export function sessionLines(dir: string, session: string = randomUUID()) {
   };
   const self = {
     session,
-    prompt: (text: string) => (add("user", { role: "user", content: text }), self),
+    /** A prompt: its text, or its content blocks (text and images, STORY-76). */
+    prompt: (content: string | unknown[]) => (add("user", { role: "user", content }), self),
     reply: (id: string, content: unknown[], usage?: Record<string, number>) => (
       add("assistant", { id, role: "assistant", content, ...(usage ? { usage } : {}) }),
       self

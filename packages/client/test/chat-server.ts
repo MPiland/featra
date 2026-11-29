@@ -16,6 +16,8 @@ import {
   type ProviderInfo,
   type Role,
 } from "@featra/work-format";
+import { forAgent } from "@featra/work-format/annotation-details";
+import { summaryOf } from "@featra/work-format/annotations";
 import type { ChatControls, ChatSettings } from "@featra/work-format/chat-controls";
 import type { ModeInfo } from "@featra/work-format/modes";
 import type { ChatBridge, ChatListUpdate, ChatUpdate } from "../src/chats.ts";
@@ -44,6 +46,10 @@ export interface ChatHost {
   slowStart?: boolean;
   /** What `chat.send` refuses with, if anything. */
   sendError?: string;
+  /** `chat.send` answers only once this settles: a message still on its way. */
+  sendHold?: Promise<void>;
+  /** The screenshots in the app's attachments `chat.image` reads, by path (STORY-76). Default: none. */
+  images?: Record<string, string>;
   /** What `chat.stop` refuses with, if anything. */
   stopError?: string;
   /** What `chat.approve` refuses with, if anything. */
@@ -148,11 +154,21 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       return () => void set.delete(listener);
     },
     // What the server does with a message: records it, and the agent's turn starts.
-    send: async (id, text) => {
+    send: async (id, text, annotations = []) => {
       calls.push(`chat.send:${id}:${text}`);
+      // The annotations it went with (STORY-76), as sent, when it had any.
+      if (annotations.length) calls.push(`chat.send.annotations:${id}:${JSON.stringify(annotations)}`);
+      await host.sendHold;
       if (host.sendError) return host.sendError;
-      record(id, { type: "user", text });
+      // The thread's summaries, by work-format's real rule: what the agent was given of each annotation.
+      const summaries = annotations.map((a) => summaryOf({ ...forAgent(a), screenshot: a.screenshot }));
+      record(id, { type: "user", text, ...(summaries.length ? { annotations: summaries } : {}) });
       return null;
+    },
+    // A sent screenshot, from the pictures the test gave the server's attachments.
+    image: async (path) => {
+      calls.push(`chat.image:${path}`);
+      return host.images?.[path] ?? null;
     },
     stop: async (id) => {
       calls.push(`chat.stop:${id}`);

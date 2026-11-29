@@ -24,10 +24,19 @@ export const viewport = { width: 800, height: 600, dpr: 2 };
 export const button = {
   selector: "#save",
   tag: "button",
+  role: null,
+  box: { x: 10, y: 20, width: 60, height: 24 },
   snippet: '<button id="save">Save</button>',
   styles: { color: "red" },
 };
-export const heading = { selector: "main > h1", tag: "h1", snippet: "<h1>Hi</h1>", styles: {} };
+export const heading = {
+  selector: "main > h1",
+  tag: "h1",
+  role: "heading",
+  box: { x: 0, y: 0, width: 300, height: 40 },
+  snippet: "<h1>Hi</h1>",
+  styles: {},
+};
 /** Lets the annotator's calls into the page run. */
 export const settle = () => new Promise<void>((r) => setImmediate(r));
 

@@ -5,6 +5,9 @@
  */
 import { CHAT_MESSAGES, errorMessage, type ChatEvent } from "@featra/work-format";
 import { ChatError } from "./chat-error.ts";
+import type { SentAnnotation } from "@featra/work-format/annotations";
+import { annotationMessage } from "./chat-images.ts";
+import type { ImageAttachment } from "./provider.ts";
 import type { StoryRunner } from "./chat-stories.ts";
 import type { Chat } from "./chat-state.ts";
 
@@ -28,8 +31,17 @@ export function createSend({ chat, record, stories, log }: SendHost) {
       turning.add(c.id);
       return () => void turning.delete(c.id);
     },
-    /** Sends the user's message, starting the agent first if it isn't running. */
-    send(id: string, text: string) {
+    /**
+     * Sends the user's message, starting the agent first if it isn't running. Its annotations (STORY-76) go apart from
+     * the text: their screenshots, those the agent takes, then the details block. The transcript shows the text as
+     * typed and the annotations' summaries.
+     */
+    send(
+      id: string,
+      text: string,
+      images: readonly ImageAttachment[] = [],
+      annotations: readonly SentAnnotation[] = [],
+    ) {
       const c = chat(id);
       // A subagent's transcript is read-only (STORY-55).
       if (c.summary.subagent) throw new ChatError(CHAT_MESSAGES.subagent);
@@ -37,18 +49,18 @@ export function createSend({ chat, record, stories, log }: SendHost) {
       if (c.events === null) throw new Error("Open the chat before sending to it.");
       const agent = c.agent;
       if (!agent) throw new ChatError(c.refusal ?? CHAT_MESSAGES.noProvider);
-      record(c, { type: "user", text });
+      const { attached, details, summaries } = annotationMessage(annotations, images, agent.images);
+      const go = () => (details === null ? agent.send(text) : agent.send(text, attached, details));
+      record(c, summaries.length ? { type: "user", text, annotations: summaries } : { type: "user", text });
       // A story session's turn, any turn, holds one of the project's story slots, or waits for one (STORY-9 AC5).
       if (c.summary.story) {
-        stories
-          .turn(c, () => agent.send(text))
-          .catch((err: unknown) => {
-            log(`A story session's turn couldn't wait for a slot: ${errorMessage(err)}`);
-            agent.send(text);
-          });
+        stories.turn(c, go).catch((err: unknown) => {
+          log(`A story session's turn couldn't wait for a slot: ${errorMessage(err)}`);
+          go();
+        });
         return;
       }
-      agent.send(text);
+      go();
     },
   };
 }

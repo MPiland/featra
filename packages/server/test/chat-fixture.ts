@@ -18,7 +18,8 @@ export function closeChats() {
 export async function chat(
   roleId = "developer",
   claude = fakeClaude(),
-  deps: Partial<Omit<ChatManagerDeps, "providers" | "roles">> = {},
+  /** The manager's other deps; `providers` replaces the Claude adapter over `claude`. */
+  deps: Partial<Omit<ChatManagerDeps, "roles">> = {},
 ) {
   const manager = createChatManager({
     providers: [createClaudeProvider(claude.deps)],
