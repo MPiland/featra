@@ -6,6 +6,9 @@
  *   clicks Add by its ref, and reads the page's text.
  * - "drive_browser read": reads the page's text.
  * - "drive_browser away <url>": opens <url>, a host the user hasn't allowed.
+ * - "drive_browser hold" (STORY-83): reads the page's text, asks the user "Go on?" (an AskUserQuestion, through
+ *   canUseTool) and waits on the answer, then reads the page's text again: two calls in one turn, the turn going on
+ *   between them.
  *
  * Each turn ends by saying what the last tool answered: "Browser said: ...".
  */
@@ -24,7 +27,31 @@ async function* callBrowser(h, spec, tool, input) {
 /** The ref the tree gives the element with `role` and `name`. */
 const refOf = (tree, role, name) => new RegExp(`${role} \\[ref=(e\\d+)\\] "${name}"`).exec(tree)?.[1] ?? "e0";
 
-export async function* browserTurn(h, options, said) {
+const HOLD_QUESTION = {
+  question: "Go on?",
+  header: "Go on",
+  options: [
+    { label: "Yes", description: "Read the page again" },
+    { label: "No", description: "Read it anyway" },
+  ],
+  multiSelect: false,
+};
+
+/** An AskUserQuestion the turn waits on, between its browser calls. */
+async function* askGoOn(h, options, signal) {
+  const { assistant, toolResult, next, seq } = h;
+  const id = `toolu_ask_${next()}`;
+  const input = { questions: [HOLD_QUESTION] };
+  yield assistant(`msg_${next()}`, [{ type: "tool_use", id, name: "AskUserQuestion", input }]);
+  const decision = await options.canUseTool("AskUserQuestion", input, {
+    signal,
+    toolUseID: id,
+    requestId: `request_${seq()}`,
+  });
+  yield toolResult(id, decision.behavior === "allow" ? "Go on" : decision.message, decision.behavior !== "allow");
+}
+
+export async function* browserTurn(h, options, said, signal) {
   const spec = options.mcpServers?.featra;
   const [, action, url] = said.trim().split(/\s+/);
   let last = { text: "No Featra MCP." };
@@ -39,6 +66,10 @@ export async function* browserTurn(h, options, said) {
       last = yield* callBrowser(h, spec, "browser_read", { view: "text" });
     }
   } else if (spec && action === "read") {
+    last = yield* callBrowser(h, spec, "browser_read", { view: "text" });
+  } else if (spec && action === "hold") {
+    yield* callBrowser(h, spec, "browser_read", { view: "text" });
+    yield* askGoOn(h, options, signal);
     last = yield* callBrowser(h, spec, "browser_read", { view: "text" });
   } else if (spec && action === "away") {
     last = yield* callBrowser(h, spec, "browser_open", { url });

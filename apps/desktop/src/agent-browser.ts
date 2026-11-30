@@ -20,7 +20,9 @@ import {
  *   to open one on the chat's story.
  * - Any input of the user's in the page (a click, a key, a wheel, a touch), or in the pane's address bar, back, forward
  *   and reload, pauses the agent: its calls answer `paused` until the user hands the pane back. Switching the tools off
- *   never takes the pane back from the user.
+ *   clears the bar at once, a paused one included: the pane is just the user's (STORY-83).
+ * - The bar shows from the agent's first call in a turn until the turns that drove the pane end (STORY-83): the server
+ *   says so (`done`). A pane the user holds then stays theirs until Hand back. The guards run while it shows.
  * - While the agent drives, each main-frame navigation and redirect is checked against the dev server's hosts and the
  *   ones the user allowed, by the URL the page is actually sent to; another is stopped and answered as `blocked`. Hosts
  *   always allowed stay allowed between calls, since a page goes on navigating after a call returns; a host allowed once
@@ -43,6 +45,12 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
   const sessions = new WeakMap<AgentPane, Session>();
   /** The panes still open: a closed one isn't driven. */
   const live = () => panes().filter((p) => !p.contents.isDestroyed());
+  /** Project `dir`'s panes the agent has driven, with what the driver knows of each. */
+  const sessionsOf = (dir: string) =>
+    panes().flatMap((pane): [AgentPane, Session][] => {
+      const s = sessions.get(pane);
+      return pane.dir === dir && s ? [[pane, s]] : [];
+    });
 
   function sessionOf(pane: AgentPane): Session {
     const known = sessions.get(pane);
@@ -60,6 +68,7 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
       once: [],
       current: null,
       stopped: false,
+      ended: false,
       blocked: null,
       page: createAgentPage(
         contents.debugger,
@@ -126,9 +135,11 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
   async function turn(pane: AgentPane, s: Session, asked: AgentRequest, signal: AbortSignal): Promise<BrowserOutcome> {
     // Cancelled while it waited its turn: the pane isn't touched.
     if (signal.aborted) return failed(BROWSER_AGENT_COPY.cancelled);
+    // A call means a turn is driving the pane with its tools on: an earlier turn's end, or an off, no longer applies.
+    [s.ended, s.stopped] = [false, false];
     if (s.state === "paused") return { kind: "paused" };
     const { call, allowed, once, own } = asked;
-    [s.always, s.once, s.own, s.current, s.stopped] = [allowed, once, own, signal, false];
+    [s.always, s.once, s.own, s.current] = [allowed, once, own, signal];
     try {
       // The page the pane shows may be one the agent was never let open: the user's, or one no guard heard.
       const refusal = call.action === "open" ? null : shown(pane, s);
@@ -140,7 +151,8 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
     } finally {
       // Allow once is for this call alone.
       [s.once, s.current] = [[], null];
-      if (s.stopped && s.state === "driving") stop(pane, s);
+      // Off means off, a pane the user took during the call included; a turn's end leaves the user's pane theirs.
+      if (s.stopped || (s.ended && s.state === "driving")) stop(pane, s);
     }
   }
 
@@ -168,34 +180,43 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
       const s = sessions.get(pane);
       if (s?.state === "driving") set(pane, s, "paused");
     },
-    /** The user handed the pane back: the agent may drive again, unless its tools were switched off meanwhile. */
+    /**
+     * The user handed the pane back: the agent may drive again, unless its tools were switched off or its turn ended
+     * meanwhile.
+     */
     handBack(pane: AgentPane) {
       const s = sessions.get(pane);
       if (s?.state !== "paused") return;
-      if (s.stopped) stop(pane, s);
+      if (s.stopped || s.ended) stop(pane, s);
       else set(pane, s, "driving");
     },
     /**
-     * Project `dir`'s browser tools were switched off: its pane's agent stops. A pane the user holds stays theirs, and
-     * one a call is still using keeps its guards up until the call ends (the server cancels its own calls).
+     * Project `dir`'s browser tools were switched off: its pane's agent stops at once, a pane the user holds included
+     * (STORY-83: off means off). One a call is still using keeps its guards up until the call ends (the server cancels
+     * its own calls).
      */
     off(dir: string) {
-      for (const pane of panes()) {
-        const s = sessions.get(pane);
-        if (pane.dir !== dir || !s) continue;
-        if (s.state === "paused" || s.current) s.stopped = true;
+      for (const [pane, s] of sessionsOf(dir)) {
+        if (s.current) s.stopped = true;
         else stop(pane, s);
       }
     },
     /**
-     * Project `dir`'s browser tools were switched on again: an off still waiting on the pane is dropped, so a pane the
-     * user holds stays paused and Hand back gives it to the agent.
+     * The turns that drove project `dir`'s pane ended (STORY-83): its bar clears. A pane the user holds stays theirs
+     * until Hand back, and one a call is still using keeps its guards up until the call ends.
+     */
+    done(dir: string) {
+      for (const [pane, s] of sessionsOf(dir)) {
+        if (s.state === "paused" || s.current) s.ended = true;
+        else stop(pane, s);
+      }
+    },
+    /**
+     * Project `dir`'s browser tools were switched on again: an off still waiting on a call under way is dropped, so the
+     * pane stays the agent's.
      */
     on(dir: string) {
-      for (const pane of panes()) {
-        const s = sessions.get(pane);
-        if (pane.dir === dir && s) s.stopped = false;
-      }
+      for (const [, s] of sessionsOf(dir)) s.stopped = false;
     },
   };
 }

@@ -37,6 +37,7 @@ export function chatLookups(
         cwd: c.cwd,
         session: `${c.summary.role.name} chat ${c.id.slice(0, 8)}`,
         role: c.summary.role.id,
+        running: c.running,
         story: c.summary.story !== undefined,
         ...(c.summary.story ? { storyId: c.summary.story.id, lead: c.summary.story.parent } : {}),
       };

@@ -47,6 +47,11 @@ export interface ServerProcessDeps {
   browserOff?: (dir: string) => void;
   /** Project `dir`'s browser tools, switched off, are on again: an off its pane holds back is dropped (STORY-40). */
   browserOn?: (dir: string) => void;
+  /**
+   * The turns that drove project `dir`'s Browser pane ended (STORY-83): its agent bar clears. Told too for each
+   * project a server drove when that server exits, as its turns end with it.
+   */
+  browserDone?: (dir: string) => void;
   /** How long a stopped server has to exit before it is ended. */
   stopMs?: number;
 }
@@ -110,6 +115,7 @@ export function createServerProcess({
   browse = async () => ({ kind: "failed", message: "Featra can't drive the Browser pane here." }),
   browserOff = () => {},
   browserOn = () => {},
+  browserDone = () => {},
   stopMs = STOP_TIMEOUT_MS,
 }: ServerProcessDeps): ServerProcess {
   let running: Running | null = null;
@@ -132,6 +138,8 @@ export function createServerProcess({
     });
     /** This server's Browser pane asks in flight, which it may cancel; they end with it. */
     const browsing = new Map<number, AbortController>();
+    /** The projects whose panes this server drove: their bars clear when it exits. */
+    const drove = new Set<string>();
     let quiet = false;
     const say = (message: string) => quiet || log(message);
     const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
@@ -174,6 +182,7 @@ export function createServerProcess({
             const { type: _type, seq: asked, ...request } = message;
             const cancel = new AbortController();
             browsing.set(asked, cancel);
+            drove.add(request.dir);
             void browse(request, cancel.signal)
               .catch((err: unknown): BrowserOutcome => ({
                 kind: "failed",
@@ -191,6 +200,8 @@ export function createServerProcess({
             return browserOff(message.dir);
           case "browserOn":
             return browserOn(message.dir);
+          case "browserDone":
+            return browserDone(message.dir);
           default:
             return message satisfies never;
         }
@@ -205,6 +216,7 @@ export function createServerProcess({
         acks.clear();
         for (const cancel of browsing.values()) cancel.abort();
         browsing.clear();
+        for (const dir of drove) browserDone(dir);
         // Its agents went with it; a newer server already running reports its own.
         if (!running) waiting(0);
         say(`Server stopped (${signal ?? `exit code ${code}`})`);

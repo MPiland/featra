@@ -35,9 +35,10 @@ holds it), and one that can't be
 read fails the write rather than saving over other projects' switches. Switching tools off, for a chat or in Settings
 (the project's switch or the app default), ends each affected chat's calls in flight, a host question too: the server
 stops waiting at once and tells the host to cancel them. The pane is told its agent is off (`browserOff`) only for a
-project whose chat called the tools. A pane the user holds stays theirs (Hand back then shows the agent off); switched on again before Hand back, the server
-tells the host (`browserOn`) and Hand back gives the pane to the agent. A call
-still under way keeps the guards up until it ends, then the bar clears. While a chat's tools are off its MCP doesn't
+project whose chat called the tools. The bar clears at once, a paused one included: off means off, and the pane is
+just the user's (STORY-83, which changed STORY-40's paused pane staying paused). A call still under way keeps the
+guards up until it ends, then the bar clears; switched on again before it ends, the server tells the host
+(`browserOn`) and the pane stays the agent's. While a chat's tools are off its MCP doesn't
 list them at all, so they cost no tokens, and a call to one answers "No such tool". When
 either switch changes, the server pushes `tools` to the chat's MCP socket and the MCP sends `tools/list_changed`.
 
@@ -53,7 +54,14 @@ after, and leaves the pane free for the next. A failed command makes Featra's wo
 
 **The user's pane.** The agent drives the pane the user sees for the chat's project. With none open, the window is
 asked to open the project's pane on the chat's story and the call waits for it (10 s). A pane on another project is
-refused. The pane shows a bar, "Agent is using the browser", while the agent drives.
+refused. The pane shows a bar, "Agent is using the browser", while the agent drives: from a turn's first call until the
+turns that drove the pane end, its waits between calls included (STORY-83). The server keeps, per chat, the project
+its running turn called the tools on, and any call of them still in flight (a background subagent's outlives its
+turn). Once a chat's turn is over (the session manager's `turn-end`: done, stopped, failed, or its session ended) and
+none of its calls is in flight, it no longer holds the bar; when no chat of the project does, the server tells the host
+`browserDone { dir }`. Another chat's turn ending leaves the pane to the chat still driving it. Turn end comes from the
+session manager, not from timing. When a server child exits, main clears the bar of each project it drove, as its
+turns end with it.
 
 **Pause and hand back.** Any user input in the page (mouse down, wheel, key, char, touch, scroll gesture, from
 Electron's `input-event`) or the pane's address bar, back, forward or reload pauses the agent: the bar says "You have the
@@ -61,6 +69,9 @@ browser. The agent is paused." with Hand back. While paused, a call answers "Pau
 normal result, not an error, and does nothing. Only the input events the agent sends itself are its own; the user's
 input during a call, a page load included, pauses it, and an action stops between its steps (what was left of a typed
 text isn't typed). The user taking the pane while the agent's page loads answers paused, not done at the user's page.
+Input between a turn's calls pauses it the same way. A paused pane stays paused after its turn ends, until Hand back
+(which then shows the agent off, its turn over, or gives the pane to a turn that called while paused) or the agent's
+tools are switched off, which clears it at once.
 Calls are run one at a time per pane, in the order they came.
 
 **Where the agent may go.** Without asking: the project's own dev servers that Featra runs (loopback http or https,
@@ -78,7 +89,8 @@ Always allow (kept for the project), or Don't allow, which tells the agent no. T
 (`optionsOnly`): the card shows no Other box for it, and any other answer is refused. Only Featra's own questions are
 options-only; an agent's AskUserQuestion can't take the Other box away. The pane isn't asked to do anything
 while the user decides, so it keeps showing its page. The host checks the URL the pane is
-actually sent to: while the agent drives, every main-frame navigation and redirect (`will-navigate`, `will-redirect`) to
+actually sent to: while the agent drives (while the bar says so: from its turn's first call until the turn ends, its
+waits between calls included, STORY-83), every main-frame navigation and redirect (`will-navigate`, `will-redirect`) to
 a host not allowed is stopped, and the call answers `blocked`; the server asks about that host and goes again only if
 the user allows it (at most three asks a call). A click that makes the page go elsewhere is stopped the same way, and
 the agent is told. Navigations those events don't hear are covered too: a window the page opens (target=\_blank,
@@ -106,6 +118,6 @@ pass for a ref.
 - Tokens: none while off. On, six tool descriptions and what each call returns.
 - A screenshot can show anything the page draws; it is labelled untrusted, and tool approvals stay the backstop.
 - The agent can't drive a pane the user hasn't got open for its project unless the chat has a story to open one on.
-- The bar stays while the pane is open after the agent's last call; there is no idle timeout yet.
+- The bar lasts the agent's turn, not one call, and clears when the turn ends; no idle timeout is needed.
 - The chat header's switch says its state in words, "Browser tools: On" or "Off", and is a toggle button
   (`aria-pressed`), named "Browser tools".

@@ -9,13 +9,14 @@ import { createAllowedProjects } from "./allowed-projects.ts";
 import { createHostBrowser } from "./host-browser.ts";
 import { createHostCapture } from "./host-capture.ts";
 import { whenHostGone } from "./host-gone.ts";
-import { parseHostMessage, type ServerMessage } from "./host-messages.ts";
+import { parseHostMessage } from "./host-messages.ts";
+import { hostSender } from "./host-send.ts";
 import { watchWaitingTotal } from "./project-needs.ts";
 import { nodeRoleFs } from "./role-fs.ts";
 import { createServices } from "./services.ts";
 import { startServer, type RunningServer } from "./ws-server.ts";
 
-const send = (message: ServerMessage) => process.send?.(message);
+const send = hostSender(process);
 const log = (message: string) => send({ type: "log", message });
 
 const allowed = createAllowedProjects();
@@ -35,6 +36,7 @@ const services = createServices({
   driveBrowser: browser.drive,
   browserOff: (dir) => browser.off(dir),
   browserOn: (dir) => browser.on(dir),
+  browserDone: (dir) => browser.done(dir),
 });
 const { api, agents } = services;
 let server: RunningServer | undefined;

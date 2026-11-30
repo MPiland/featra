@@ -33,10 +33,12 @@ const headerLayout = (header: Locator) =>
 /**
  * STORY-40: an agent drives the Browser pane the user sees. Browser tools are switched on for the Dev Lead's chat from its
  * header; the agent opens the feature's dev server, reads the page's tree, types a name and clicks Add by their refs, and
- * reads the page, while the pane says the agent is using it. A click of the user's in the page pauses it: its next call
- * is told so and does nothing, until Hand back. A host the user hasn't allowed is asked on the question card first. The
- * real app, its real local server and MCP, real git, a real dev server (fixture-dev-server.mjs) and real input to the
- * page's view; only the platform and the agent are faked (fake-agent-browser.mjs calls the tools as an agent would).
+ * reads the page, while the pane says the agent is using it: from its turn's first call until the turn ends, its waits
+ * between calls too (STORY-83). A click of the user's in the page pauses it: its next call is told so and does nothing,
+ * and the pane stays the user's past the turn's end, until Hand back. A host the user hasn't allowed is asked on the
+ * question card first. The real app, its real local server and MCP, real git, a real dev server (fixture-dev-server.mjs)
+ * and real input to the page's view; only the platform and the agent are faked (fake-agent-browser.mjs calls the tools
+ * as an agent would).
  */
 test("Agents drive the Browser pane: switched on for a chat, paused by the user, asked before another host", async () => {
   const userData = await tempUserData();
@@ -85,33 +87,59 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
     expect(await headerLayout(session.locator(".chat-head"))).toEqual({ oneRow: true, lines: 1 });
     await browserShot(app, page, "feat10-agent-switch");
 
-    // The agent opens the page, types a name and clicks Add by their refs, and reads the page; the pane says so.
+    // The agent opens the page, types a name and clicks Add by their refs, and reads the page. Its turn over, the pane
+    // is the user's again: the bar clears (STORY-83).
+    const bar = browser.getByRole("status").filter({ hasText: BROWSER_COPY.agentDriving });
+    const paused = browser.getByRole("status").filter({ hasText: BROWSER_COPY.agentPaused });
     await say(`drive_browser open ${url}/agent`);
     await expect(readAgent).toHaveCount(1, { timeout: 30_000 });
     await expect(log).toContainText(BROWSER_AGENT_COPY.untrusted);
     await expect.poll(() => inBrowserPage(app, "document.querySelector('#list')?.textContent")).toBe("Ada");
-    const bar = browser.getByRole("status").filter({ hasText: BROWSER_COPY.agentDriving });
-    await expect(bar).toBeVisible();
-    await browserShot(app, page, "feat10-agent-driving");
+    await expect(bar).toBeHidden();
 
-    // A click of the user's in the page pauses the agent: its next call is told so, and nothing is done.
+    // STORY-83: a turn that reads the page, asks the user something, and reads it again. The bar shows from its first
+    // call and stays while the turn waits between calls, then clears when the turn ends.
+    // The question fake-agent-browser.mjs asks between the calls.
+    const goOn = log.getByRole("form", { name: "Question" }).filter({ hasText: "Go on?" });
+    const answerGoOn = async () => {
+      await goOn.getByRole("radio", { name: /Yes/ }).check();
+      await goOn.getByRole("button", { name: "Submit" }).click();
+    };
+    await say("drive_browser hold");
+    await expect(goOn).toBeVisible();
+    await expect(bar).toBeVisible();
+    // The bar is one height driving or paused, so the page doesn't move when the user takes the pane.
+    const barHeight = async () => Math.round((await browser.locator(".browser-agent").boundingBox())?.height ?? 0);
+    const drivingHeight = await barHeight();
+    expect(drivingHeight).toBeGreaterThan(0);
+    await browserShot(app, page, "feat10-agent-driving");
+    await answerGoOn();
+    await expect(readAgent).toHaveCount(2);
+    await expect(bar).toBeHidden();
+
+    // A click of the user's in the page between the turn's calls pauses the agent: its next call is told so, and nothing
+    // is done. The pane stays the user's after the turn ends, until Hand back.
+    await say("drive_browser hold");
+    await expect(goOn).toBeVisible();
+    await expect(bar).toBeVisible();
     await browserInput(app, [
       { type: "mouseDown", x: 300, y: 300, button: "left", clickCount: 1 },
       { type: "mouseUp", x: 300, y: 300, button: "left", clickCount: 1 },
     ]);
-    const paused = browser.getByRole("status").filter({ hasText: BROWSER_COPY.agentPaused });
     await expect(paused).toBeVisible();
+    expect(await barHeight()).toBe(drivingHeight);
     await browserShot(app, page, "feat10-agent-paused");
-    await say("drive_browser read");
+    await answerGoOn();
     await expect(said(BROWSER_AGENT_COPY.paused)).toBeVisible();
+    await expect(paused).toBeVisible();
 
-    // Hand back: the agent goes on.
+    // Hand back: the turn is over, so the bar clears; the agent's next turn has the pane.
     // Hand back sits beside the status, not inside its live region.
     await browser.getByRole("button", { name: BROWSER_COPY.handBack }).click();
-    await expect(bar).toBeVisible();
+    await expect(paused).toBeHidden();
+    await expect(bar).toBeHidden();
     await say("drive_browser read");
-    await expect(readAgent).toHaveCount(2);
-
+    await expect(readAgent).toHaveCount(3);
     // Another host is asked about first, on the question card; Don't allow tells the agent no, and the pane stays.
     await say("drive_browser away https://example.com/");
     const card = log.getByRole("form", { name: "Question" });

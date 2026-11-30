@@ -25,6 +25,8 @@ export type DriveBrowser = (request: DriveRequest, signal?: AbortSignal) => Prom
 export type BrowserOff = (dir: string) => void;
 /** Tells the host project `dir`'s browser tools, switched off, are on again. */
 export type BrowserOn = (dir: string) => void;
+/** Tells the host the turns that drove project `dir`'s pane have ended (STORY-83): its agent bar clears. */
+export type BrowserDone = (dir: string) => void;
 
 export const NO_PANE_HOST = "Featra can't drive the Browser pane here.";
 
@@ -77,6 +79,10 @@ export function createHostBrowser(send: ((message: ServerMessage) => void) | nul
     /** Project `dir`'s browser tools are on again: an off the host hasn't shown yet is dropped. */
     on(dir: string) {
       send?.({ type: "browserOn", dir });
+    },
+    /** The turns that drove project `dir`'s pane have ended: the host clears its agent bar, once the pane is free. */
+    done(dir: string) {
+      send?.({ type: "browserDone", dir });
     },
     /** The host's answer to an ask. */
     settle(message: Extract<HostMessage, { type: "browsed" }>) {
