@@ -3,10 +3,12 @@
  *
  * - Whether a chat has the browser tools: its own switch when the user set one, else the project's `browserTools`
  *   setting, else the app default, else off. Off, its MCP lists none of them, so they cost no tokens.
- * - Where the agent may go: the project's dev server (`isOwnDevPage`, the one classifier) and hosts the user allowed.
- *   Any other host asks the user first on the question card (and the Inbox): once, or always for the project. The host
- *   checks each address the pane is sent to and redirected to against the same list, and answers `blocked` for one not
+ * - Where the agent may go: the project's own dev servers (the ones Featra runs for it) and hosts the user allowed. Any
+ *   other host, another port on this computer included, asks the user first on the question card (and the Inbox): once,
+ *   for that call alone, or always for the project. The host checks the page the pane shows before each call, and each
+ *   address it is sent to, redirected to or opens a window on, against the same list, and answers `blocked` for one not
  *   on it, which is asked about here in turn.
+ * - Switched off, a chat's calls in flight end, and its pane's agent stops.
  *
  * The switches and the allowed hosts are kept in the app's data folder, not the project's config, so a repository
  * can't allow hosts for whoever clones it. No model is asked.
@@ -20,6 +22,7 @@ import {
   hostQuestion,
   isRecord,
   parseBrowserCall,
+  MAX_HOSTS,
   readHosts,
   webHost,
   type BrowserCall,
@@ -29,7 +32,7 @@ import { projectKey } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { createCallRegistry, type McpCall } from "./call-registry.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { NO_PANE_HOST, type DriveBrowser } from "./host-browser.ts";
+import { NO_PANE_HOST, type BrowserOff, type DriveBrowser } from "./host-browser.ts";
 import { createJsonStore } from "./json-store.ts";
 
 /** The question's row name, as an agent's tool would show. */
@@ -60,11 +63,16 @@ export interface BrowserAgentDeps {
   projectOn: (dir: string) => Promise<boolean>;
   /** The desktop host that drives the pane; without it every call says so. */
   drive?: DriveBrowser;
+  /** Tells the host project `dir`'s browser tools were switched off, so its pane's agent stops. */
+  off?: BrowserOff;
+  /** The hosts of project `dir`'s own dev servers that are running (`webHost`): the agent opens them unasked. */
+  own?: (dir: string) => string[];
   dataDir?: string;
   newId?: () => string;
 }
 
-export function createBrowserAgent({ chats, projectOn, drive, dataDir, newId = randomUUID }: BrowserAgentDeps) {
+export function createBrowserAgent(deps: BrowserAgentDeps) {
+  const { chats, projectOn, drive, off, own = () => [], dataDir, newId = randomUUID } = deps;
   const store = dataDir ? createJsonStore(dataDir, "browser-agent.json", normalize) : null;
   let memory: Kept = normalize(undefined);
   const kept = async () => (store ? store.load() : memory);
@@ -73,6 +81,8 @@ export function createBrowserAgent({ chats, projectOn, drive, dataDir, newId = r
     await store?.save(next);
   };
   const calls = createCallRegistry(newId);
+  /** Each chat's calls in flight, which end when its tools are switched off. */
+  const running = new Map<string, Set<AbortController>>();
   const listeners = new Set<(chat: string | null) => void>();
   const changed = (chat: string | null) => {
     for (const listener of listeners) listener(chat);
@@ -86,12 +96,14 @@ export function createBrowserAgent({ chats, projectOn, drive, dataDir, newId = r
 
   /** Asks the user about `host`; true when they allowed it, kept for the project when always. */
   async function allow(chat: string, dir: string, host: string, signal: AbortSignal): Promise<boolean> {
-    const question = hostQuestion(host);
+    const key = projectKey(dir);
+    const question = hostQuestion(host, ((await kept()).hosts[key]?.length ?? 0) >= MAX_HOSTS);
     const request = { id: `browser-${newId()}`, name: BROWSER_QUESTION, questions: [question], subject: host };
     const answer = hostAnswer((await chats.askQuestion(chat, request, signal))?.[question.question]);
+    // The chat's tools may have been switched off while the user was asked: nothing is kept, and nothing is driven.
+    if (signal.aborted || !(await toolsOn(chat))) throw new ApiError(BROWSER_AGENT_COPY.off);
     if (answer === "always") {
       const now = await kept();
-      const key = projectKey(dir);
       await keep({ ...now, hosts: { ...now.hosts, [key]: readHosts([...(now.hosts[key] ?? []), host]) } });
     }
     return answer !== "no";
@@ -102,16 +114,20 @@ export function createBrowserAgent({ chats, projectOn, drive, dataDir, newId = r
     if (!info) throw new ApiError("No such chat.");
     if (!drive) return { text: NO_PANE_HOST };
     const allowed = [...((await kept()).hosts[projectKey(info.dir)] ?? [])];
+    const ours = own(info.dir);
     if (call.action === "open") {
       const host = webHost(call.url);
       if (host === null) throw new ApiError(BROWSER_AGENT_COPY.badUrl);
-      if (!agentMayOpen(call.url, allowed)) {
+      if (!agentMayOpen(call.url, allowed, ours)) {
         if (!(await allow(chat, info.dir, host, signal))) return { text: BROWSER_AGENT_COPY.notAllowed(host) };
         allowed.push(host);
       }
     }
     for (let asks = 0; ; asks++) {
-      const outcome = await drive({ dir: info.dir, story: info.storyId ?? null, call, allowed: [...allowed] });
+      // Switched off since the call began: the pane isn't touched.
+      if (signal.aborted || !(await toolsOn(chat))) throw new ApiError(BROWSER_AGENT_COPY.off);
+      const asked = { dir: info.dir, story: info.storyId ?? null, call, allowed: [...allowed], own: ours };
+      const outcome = await drive(asked);
       if (outcome.kind !== "blocked") return browserReply(outcome);
       // The pane was redirected to a host not allowed and stayed where it was: ask, and go again if the user allows.
       if (asks >= MAX_ASKS || !(await allow(chat, info.dir, outcome.host, signal))) {
@@ -129,6 +145,10 @@ export function createBrowserAgent({ chats, projectOn, drive, dataDir, newId = r
       const now = await kept();
       const { [chat]: _was, ...rest } = now.chats;
       await keep({ ...now, chats: { ...rest, [chat]: on } });
+      if (!on) {
+        for (const stop of running.get(chat) ?? []) stop.abort();
+        off?.(chats.info(chat)?.dir ?? "");
+      }
       changed(chat);
       return on;
     },
@@ -137,7 +157,15 @@ export function createBrowserAgent({ chats, projectOn, drive, dataDir, newId = r
       if (!(await toolsOn(chat))) throw new ApiError(BROWSER_AGENT_COPY.off);
       const parsed = parseBrowserCall(params);
       if (!parsed.ok) throw new ApiError(parsed.error);
-      return calls.track(from, (signal) => run(chat, parsed.value, signal));
+      const stop = new AbortController();
+      const mine = running.get(chat) ?? new Set<AbortController>();
+      running.set(chat, mine.add(stop));
+      try {
+        return await calls.track(from, (signal) => run(chat, parsed.value, AbortSignal.any([signal, stop.signal])));
+      } finally {
+        mine.delete(stop);
+        if (mine.size === 0 && running.get(chat) === mine) running.delete(chat);
+      }
     },
     cancel: calls.cancel,
     dropped: calls.dropped,

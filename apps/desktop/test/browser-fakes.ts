@@ -69,6 +69,8 @@ export class FakeContents extends EventEmitter {
   close = () => void (this.destroyed = true);
   focus = () => void this.focused++;
   reload = vi.fn<() => void>();
+  stops = 0;
+  stop = () => void this.stops++;
   capturePage = vi.fn<(rect?: unknown) => Promise<ReturnType<typeof fakeImage>>>(async () => fakeImage());
   async loadURL(url: string) {
     this.loads.push(url);

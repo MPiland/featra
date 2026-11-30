@@ -22,7 +22,7 @@ async function* callBrowser(h, spec, tool, input) {
 }
 
 /** The ref the tree gives the element with `role` and `name`. */
-const refOf = (tree, role, name) => new RegExp(`${role} "${name}" \\[ref=(e\\d+)\\]`).exec(tree)?.[1] ?? "e0";
+const refOf = (tree, role, name) => new RegExp(`${role} \\[ref=(e\\d+)\\] "${name}"`).exec(tree)?.[1] ?? "e0";
 
 export async function* browserTurn(h, options, said) {
   const spec = options.mcpServers?.featra;
@@ -43,7 +43,8 @@ export async function* browserTurn(h, options, said) {
   } else if (spec && action === "away") {
     last = yield* callBrowser(h, spec, "browser_open", { url });
   }
-  const reply = `Browser said: ${last.text}`;
+  // On one line, so the chat shows the reply, fenced page content and all, as one paragraph.
+  const reply = `Browser said: ${last.text.replace(/\s+/g, " ")}`;
   yield* h.say(reply);
   yield h.success(reply);
 }

@@ -48,6 +48,8 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
       await box.press("Enter");
     };
     const said = (text: string) => log.getByText(`Browser said: ${text}`);
+    // What the agent read of the page: fenced as untrusted, the page's address inside the fence.
+    const readAgent = log.getByText("Browser said:", { exact: false }).filter({ hasText: `URL: ${url}/agent` });
 
     // Off by default: the agent has no browser tools. Switched on for this chat from its header.
     const tools = session.getByRole("button", { name: "Browser tools", exact: true });
@@ -60,7 +62,7 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
 
     // The agent opens the page, types a name and clicks Add by their refs, and reads the page; the pane says so.
     await say(`drive_browser open ${url}/agent`);
-    await expect(log).toContainText(`Browser said: Read at ${url}/agent.`, { timeout: 30_000 });
+    await expect(readAgent).toHaveCount(1, { timeout: 30_000 });
     await expect(log).toContainText(BROWSER_AGENT_COPY.untrusted);
     await expect.poll(() => inBrowserPage(app, "document.querySelector('#list')?.textContent")).toBe("Ada");
     const bar = browser.getByRole("status").filter({ hasText: BROWSER_COPY.agentDriving });
@@ -79,10 +81,11 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
     await expect(said(BROWSER_AGENT_COPY.paused)).toBeVisible();
 
     // Hand back: the agent goes on.
-    await paused.getByRole("button", { name: BROWSER_COPY.handBack }).click();
+    // Hand back sits beside the status, not inside its live region.
+    await browser.getByRole("button", { name: BROWSER_COPY.handBack }).click();
     await expect(bar).toBeVisible();
     await say("drive_browser read");
-    await expect(log.getByText(`Browser said: Read at ${url}/agent.`, { exact: false })).toHaveCount(2);
+    await expect(readAgent).toHaveCount(2);
 
     // Another host is asked about first, on the question card; Don't allow tells the agent no, and the pane stays.
     await say("drive_browser away https://example.com/");

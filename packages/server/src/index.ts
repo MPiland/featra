@@ -32,3 +32,5 @@ export * from "./card-report.ts";
 export * from "./api-error.ts";
 export * from "./browser-agent.ts";
 export * from "./host-browser.ts";
+export { readBrowserTools } from "./mcp-enabled.ts";
+export * from "./project-switches.ts";

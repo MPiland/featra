@@ -34,8 +34,21 @@ export type ServerMessage =
   | { type: "waiting"; count: number }
   /** `origin` is the dev server's: the host loads `url` only on it. */
   | { type: "capture"; seq: number; url: string; origin: string }
-  /** An agent's call on project `dir`'s Browser pane; `allowed` are the hosts it may go to besides the dev server's. */
-  | { type: "browser"; seq: number; dir: string; story: string | null; call: BrowserCall; allowed: string[] };
+  /**
+   * An agent's call on project `dir`'s Browser pane; `allowed` are the hosts the user allowed for it, `own` the
+   * project's dev servers'.
+   */
+  | {
+      type: "browser";
+      seq: number;
+      dir: string;
+      story: string | null;
+      call: BrowserCall;
+      allowed: string[];
+      own: string[];
+    }
+  /** Project `dir`'s browser tools were switched off: its pane's agent stops. */
+  | { type: "browserOff"; dir: string };
 
 /** True for a whole number JavaScript holds exactly, narrowing it to a number. */
 const wholeNumber = (value: unknown): value is number => Number.isSafeInteger(value);
@@ -77,6 +90,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
 }
 
 function parseBrowserAsk(raw: Record<string, unknown>): ServerMessage | null {
+  if (raw.type === "browserOff" && typeof raw.dir === "string") return { type: "browserOff", dir: raw.dir };
   const call = parseBrowserCall(raw.call);
   if (raw.type !== "browser" || !wholeNumber(raw.seq) || typeof raw.dir !== "string" || !call.ok) return null;
   if (raw.story !== null && typeof raw.story !== "string") return null;
@@ -87,5 +101,6 @@ function parseBrowserAsk(raw: Record<string, unknown>): ServerMessage | null {
     story: raw.story,
     call: call.value,
     allowed: readHosts(raw.allowed),
+    own: readHosts(raw.own),
   };
 }

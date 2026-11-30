@@ -166,6 +166,4 @@ export interface ProjectConfig {
    * on when it captures screenshots.
    */
   designReview: boolean | null;
-  /** Whether agents get the browser tools on the Browser pane (STORY-40); a chat can switch them on or off for itself. */
-  browserTools: boolean;
 }

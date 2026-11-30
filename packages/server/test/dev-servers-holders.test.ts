@@ -93,3 +93,19 @@ describe("a dev server's holders", () => {
     expect(await servers.release(DIR, "STORY-1", "browser:a", 3000)).toBe(true);
   });
 });
+
+describe("STORY-40: a project's own dev servers, for its agents (review of PR #99)", () => {
+  it("are the hosts of the ones Featra runs for that project and that answer, until they stop", async () => {
+    const { servers } = platform();
+    expect(servers.hosts(DIR)).toEqual([]);
+    await servers.start(DIR, "STORY-1", TREE, "pnpm dev", URL, "preview");
+    expect(servers.hosts(DIR)).toEqual(["localhost:5173"]);
+    expect(servers.hosts("D:/other")).toEqual([]);
+    servers.stop(DIR, "STORY-1");
+    expect(servers.hosts(DIR)).toEqual([]);
+    // (These fakes answer on every URL while any server runs: the other project's starts once this one has stopped.)
+    await servers.start("D:/other", "STORY-1", "D:/other", "pnpm dev", "http://127.0.0.1:8888", "preview");
+    expect(servers.hosts("D:/other")).toEqual(["127.0.0.1:8888"]);
+    expect(servers.hosts(DIR)).toEqual([]);
+  });
+});

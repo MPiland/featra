@@ -7,17 +7,21 @@
 import type { KnowledgePermission, ProgressMode, ProjectConfig } from "@featra/work-format";
 import { isOneOf, isRecord } from "@featra/work-format/guards";
 import { DEFAULT_INBOX_WAIT_MINUTES, normalizeWaitMinutes } from "@featra/work-format/inbox";
+import { DEFAULT_PROJECT_SWITCHES } from "@featra/work-format/project-switches";
 import { THEME_CHOICES, type ThemeChoice } from "./theme.ts";
 
 /** What the window's close button (and Alt+F4) does. */
 export type CloseButton = "tray" | "quit";
 export const CLOSE_BUTTON_CHOICES: readonly CloseButton[] = ["tray", "quit"];
 
-/** Project settings that also have an app-wide default. Featra's own defaults match work-format's DEFAULT_CONFIG. */
+/**
+ * Project settings that also have an app-wide default. Featra's own defaults match work-format's DEFAULT_CONFIG.
+ * `browserTools` is the one a project can't set in its config (ADR 0050): its override is kept on this computer.
+ */
 export type WorkSettings = Pick<
   ProjectConfig,
-  "progress" | "requireAccept" | "autoMerge" | "worktrees" | "mcp" | "browserTools" | "knowledge" | "maxStoryAgents"
->;
+  "progress" | "requireAccept" | "autoMerge" | "worktrees" | "mcp" | "knowledge" | "maxStoryAgents"
+> & { browserTools: boolean };
 export type WorkSettingKey = keyof WorkSettings;
 export type WorkOverrides = Partial<WorkSettings>;
 
@@ -27,7 +31,7 @@ export const DEFAULT_WORK_SETTINGS: WorkSettings = {
   autoMerge: true,
   worktrees: true,
   mcp: true,
-  browserTools: false,
+  browserTools: DEFAULT_PROJECT_SWITCHES.browserTools,
   knowledge: "propose",
   maxStoryAgents: 3,
 };
@@ -102,7 +106,7 @@ export const WORK_SETTINGS: readonly WorkSettingDef[] = [
     key: "browserTools",
     kind: "toggle",
     label: "Browser tools",
-    help: "Lets agents open, read and click pages in the Browser pane. Off, they cost no tokens.",
+    help: "Lets agents open, read and click pages in the Browser pane. Off, they cost no tokens. Kept on this computer.",
   },
   {
     key: "knowledge",

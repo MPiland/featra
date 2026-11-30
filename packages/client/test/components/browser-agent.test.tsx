@@ -10,7 +10,7 @@ import { BROWSER_COPY } from "../../src/browser.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { DEFAULT_WORK_SETTINGS } from "../../src/bridge.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
-import { startChat } from "../progress-fixtures.tsx";
+import { cards as storyCards, startChat, startStory } from "../progress-fixtures.tsx";
 import { STORY, browserPane, cards, key, openBrowser } from "./browser-steps.tsx";
 import { isOn, openSettings, row, switchFor, WORK } from "./settings/helpers.tsx";
 
@@ -36,6 +36,8 @@ describe("AC3: the pane shows the agent driving it", () => {
     const app = await openBrowser();
     await app.browser.agent("paused");
     expect(bar(app.pane)?.textContent).toContain(BROWSER_COPY.agentPaused);
+    // The live region is the status alone: Hand back is a control beside it.
+    expect(within(bar(app.pane) as HTMLElement).queryByRole("button")).toBeNull();
     await app.user.click(within(app.pane).getByRole("button", { name: BROWSER_COPY.handBack }));
     expect(app.browser.handedBack).toEqual([key(app)]);
   });
@@ -94,7 +96,7 @@ describe("AC3: opening a URL with the pane closed opens it", () => {
 });
 
 describe("AC2: browser tools are off by default, and switch on per project", () => {
-  it("is off by default, and on for the project writes `browserTools: true` to its config", async () => {
+  it("is off by default, and on for the project saves `browserTools: true` for it", async () => {
     expect(DEFAULT_WORK_SETTINGS.browserTools).toBe(false);
     const { user, projectFiles } = renderApp();
     await openSettings(user, WORK);
@@ -134,6 +136,18 @@ describe("AC2: and per chat, from its header", () => {
     const tools = await toggle();
     await app.user.click(tools);
     expect((await within(header()).findByRole("alert")).textContent).toContain("The chat has ended.");
+    expect(tools.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("is in a story session's header too", async () => {
+    const app = await startChat({ cards: storyCards(null) });
+    await app.user.click(screen.getByRole("button", { name: "Work" }));
+    await screen.findByRole("region", { name: "Work list" });
+    await startStory(app);
+    await app.user.click(screen.getByRole("button", { name: "Open the session of STORY-5" }));
+    const session = (await screen.findByRole("log", { name: "Chat" })).closest("section") as HTMLElement;
+    expect(session.getAttribute("data-chat")).not.toBe("chat-1");
+    const tools = await within(session).findByRole("button", { name: CHAT_COPY.browserTools });
     expect(tools.getAttribute("aria-pressed")).toBe("false");
   });
 });

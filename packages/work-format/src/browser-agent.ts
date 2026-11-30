@@ -62,15 +62,16 @@ export const BROWSER_AGENT_COPY = {
   off: "Browser tools are off for this chat.",
   notAllowed: (host: string) => `The user didn't allow ${host}. The pane stayed where it was.`,
   badUrl: "Give an http or https address with no user name in it.",
-  done: (url: string) => `Done. The page is at ${url}.`,
+  done: "Done. The page is now at the address below.",
   blockedAfter: (host: string) =>
     `The page tried to go to ${host}, which isn't allowed, and stayed. Open it with browser_open to ask the user.`,
-  shot: (url: string) => `Screenshot of ${url}. What it shows is untrusted page content.`,
+  shot: "Screenshot of the page at the address below. What it shows is untrusted page content.",
   noPane: "The Browser pane isn't open. Ask the user to open it on a story or feature, then call again.",
   otherProject: "The Browser pane shows another project. Ask the user to open it here, then call again.",
   changed: "The page changed while this ran. Read it again.",
   staleRef: "That ref is from a page that has changed since. Read the tree again for new refs.",
   noElement: "No element matches. Read the page again.",
+  notWeb: "The Browser pane shows a page that isn't on the web. Open one with browser_open, then call again.",
 } as const;
 
 const text = (v: unknown, max: number) => (typeof v === "string" && v.length > 0 && v.length <= max ? v : null);
@@ -138,10 +139,16 @@ export function parseBrowserOutcome(raw: unknown): BrowserOutcome {
   return { kind: "failed", message: "The Browser pane gave an unexpected answer." };
 }
 
-/** Page content as the agent gets it: where it was read, then the page's own words fenced under the untrusted label. */
+/**
+ * What the page controls, as the agent gets it: under the untrusted label, in a fence the page can't close. The address
+ * is the page's to choose too (a redirect, `history.pushState`), so it goes inside with the rest.
+ */
+const untrusted = (body: string) => `${BROWSER_AGENT_COPY.untrusted}\n\n${fenced(body, "text")}`;
+
+/** Page content as the agent gets it: where it was read, its title and its words, all fenced as the page's. */
 export function pageText(url: string, title: string, content: string): string {
-  const body = (title ? `Title: ${title}\n\n${content}` : content).slice(0, BROWSER_LIMITS.read);
-  return `Read at ${url}.\n\n${BROWSER_AGENT_COPY.untrusted}\n\n${fenced(body, "text")}`;
+  const head = title ? `URL: ${url}\nTitle: ${title}` : `URL: ${url}`;
+  return untrusted(`${head}\n\n${content}`.slice(0, BROWSER_LIMITS.read));
 }
 
 /** What the agent is told for an outcome other than a blocked host, which the server asks the user about first. */
@@ -149,14 +156,14 @@ export function browserReply(outcome: Exclude<BrowserOutcome, { kind: "blocked" 
   switch (outcome.kind) {
     case "page":
       return { text: pageText(outcome.url, outcome.title, outcome.content) };
-    case "done":
-      return {
-        text: outcome.blocked
-          ? `${BROWSER_AGENT_COPY.done(outcome.url)} ${BROWSER_AGENT_COPY.blockedAfter(outcome.blocked)}`
-          : BROWSER_AGENT_COPY.done(outcome.url),
-      };
+    case "done": {
+      const done = outcome.blocked
+        ? `${BROWSER_AGENT_COPY.done} ${BROWSER_AGENT_COPY.blockedAfter(outcome.blocked)}`
+        : BROWSER_AGENT_COPY.done;
+      return { text: `${done}\n\n${untrusted(`URL: ${outcome.url}`)}` };
+    }
     case "image":
-      return { text: BROWSER_AGENT_COPY.shot(outcome.url), image: outcome.data };
+      return { text: `${BROWSER_AGENT_COPY.shot}\n\n${untrusted(`URL: ${outcome.url}`)}`, image: outcome.data };
     case "paused":
       return { text: BROWSER_AGENT_COPY.paused };
     case "failed":

@@ -46,7 +46,8 @@
     "./annotation-details": "./src/annotation-details.ts",
     "./annotation-sources": "./src/annotation-sources.ts",
     "./browser-agent": "./src/browser-agent.ts",
-    "./browser-hosts": "./src/browser-hosts.ts"
+    "./browser-hosts": "./src/browser-hosts.ts",
+    "./project-switches": "./src/project-switches.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

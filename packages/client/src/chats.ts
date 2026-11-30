@@ -22,8 +22,9 @@ import { assertNever, errorMessage, isRecord } from "@featra/work-format/guards"
 import type { ModeInfo } from "@featra/work-format/modes";
 import { normalizeRoles, type Role } from "@featra/work-format/roles";
 import type { ServerClient } from "./server-client.ts";
+import { serverBrowserTools, type BrowserToolsResult } from "./chat-browser-tools.ts";
 
-export type { ChatList, ChatRoleRef, ChatState, Role };
+export type { BrowserToolsResult, ChatList, ChatRoleRef, ChatState, Role };
 
 /** What a watch hears: the chat so far, and why it is out of date when it is. */
 export interface ChatUpdate {
@@ -42,9 +43,6 @@ export interface ChatListUpdate {
 }
 
 export type ChatStart = { ok: true; id: string } | { ok: false; error: string };
-
-/** Whether a chat has the browser tools (STORY-40), or why it couldn't be had. */
-export type BrowserToolsResult = { ok: true; on: boolean } | { ok: false; error: string };
 
 /** A chat's controls and settings, or why they couldn't be had (STORY-22). */
 export type ChatControlsResult = { ok: true; state: ChatControlState } | { ok: false; error: string };
@@ -77,10 +75,7 @@ export interface ChatBridge {
   controls: (id: string) => Promise<ChatControlsResult>;
   /** Changes the chat's role, model, effort or mode from the next turn; answers the settings now, or why not. */
   configure: (id: string, change: SettingsChange) => Promise<ChatControlsResult>;
-  /**
-   * Whether the chat's agent has the browser tools (STORY-40); with `on`, switches them for this chat alone. Answers
-   * whether they are on, or why it couldn't say. Without it the chat offers no switch.
-   */
+  /** Whether the chat's agent has the browser tools (STORY-40); `on` switches them for it. None: no switch. */
   browserTools?: (id: string, on?: boolean) => Promise<BrowserToolsResult>;
   /** Calls back with the project's chat list now and on every change; returns the stop. */
   list: (dir: string, listener: (update: ChatListUpdate) => void) => () => void;
@@ -262,12 +257,8 @@ export function serverChats(server: ServerClient): ChatBridge {
     undoLog: (id, entry) => server.call("chat.undoLog", { id, entry }).then(() => null, errorMessage),
     controls: (id) => server.call("chat.controls", { id }).then(controlsResult, controlsFailed),
     configure: (id, change) => server.call("chat.configure", { id, change }).then(controlsResult, controlsFailed),
-    browserTools: (id, on) =>
-      server.call("chat.browserTools", on === undefined ? { id } : { id, on }).then(
-        (r): BrowserToolsResult =>
-          isRecord(r) && typeof r.on === "boolean" ? { ok: true, on: r.on } : { ok: false, error: "No answer." },
-        (err: unknown): BrowserToolsResult => ({ ok: false, error: errorMessage(err) }),
-      ),
+    browserTools: serverBrowserTools(server),
+
     list(dir, listener) {
       let list = EMPTY_CHAT_LIST;
       return server.watch(

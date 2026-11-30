@@ -1,9 +1,10 @@
 import { session, WebContentsView, type BrowserWindow, type Input, type Rectangle, type WebContents } from "electron";
 import { IPC, type BrowserLayout, type BrowserState } from "@featra/client/bridge";
 import type { AgentBrowserState } from "@featra/work-format/browser-agent";
+import { webUrl } from "@featra/work-format/browser-hosts";
 import { createAnnotator, type Annotator } from "./annotator.ts";
 import { createEmulation } from "./browser-emulation.ts";
-import { allowBrowsing, webUrl } from "./dev-pages.ts";
+import { allowBrowsing } from "./dev-pages.ts";
 import { captureClip } from "./page-capture.ts";
 import { e2e, testHooks } from "./test-hooks.ts";
 

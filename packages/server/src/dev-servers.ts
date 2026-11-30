@@ -12,7 +12,8 @@
  */
 import { get } from "node:http";
 import { createServer } from "node:net";
-import { devServerPort, PROOF_COPY, withPort, type ProofNote } from "@featra/work-format";
+import { devServerPort, PROOF_COPY, webHost, withPort, type ProofNote } from "@featra/work-format";
+import { projectKey } from "./allowed-projects.ts";
 import { runCommand, type RunControl } from "./check-run.ts";
 
 /** How long a dev server has to answer on its URL. */
@@ -51,6 +52,8 @@ interface Running {
   exited: boolean;
   /** Who uses it (Preview, the screenshots, each open Browser pane): released by the last, it stops (STORY-74). */
   holders: Set<string>;
+  /** Where it answers, once it does. */
+  url: string | null;
 }
 /** Where a dev server on this computer may listen: a server bound to `localhost` often listens on ::1 only. */
 const LOOPBACKS = ["127.0.0.1", "::1"] as const;
@@ -198,11 +201,13 @@ export function createDevServers({
       stopped: false,
       exited: false,
       holders: new Set([holder]),
+      url: null,
     };
     servers.set(key, entry);
     entry.started = launch(entry, command, worktree, url).then((result) => {
       // One that didn't start isn't kept, so the next ask starts it again.
       if (!result.ok && servers.get(key) === entry) servers.delete(key);
+      if (result.ok) entry.url = result.url;
       return result;
     });
     return { launched: true, started: entry.started };
@@ -249,6 +254,15 @@ export function createDevServers({
     /** Stops every dev server Featra runs: the app is quitting. */
     stopAll() {
       for (const key of servers.keys()) stop(key);
+    },
+    /**
+     * The hosts (`webHost`) of the dev servers Featra runs for `project` now that answer: the project's own pages, which
+     * its agents open without asking (STORY-40, ADR 0050).
+     */
+    hosts(project: string): string[] {
+      const key = projectKey(project);
+      const live = [...servers.values()].filter((e) => projectKey(e.project) === key && !e.stopped && !e.exited);
+      return [...new Set(live.map((e) => webHost(e.url)).filter((h): h is string => h !== null))];
     },
     /** Whether Featra runs story `story`'s dev server now. */
     running(project: string, story: string) {

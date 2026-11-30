@@ -18,26 +18,18 @@ import {
 } from "@featra/work-format";
 import { forAgent } from "@featra/work-format/annotation-details";
 import { summaryOf } from "@featra/work-format/annotations";
-import type { ChatControls, ChatSettings } from "@featra/work-format/chat-controls";
 import type { ModeInfo } from "@featra/work-format/modes";
 import type { ChatBridge, ChatListUpdate, ChatUpdate } from "../src/chats.ts";
+import { fakeBrowserTools, type BrowserToolsHost } from "./chat-browser-tools-fake.ts";
+import { fakeChatControls } from "./chat-controls-fake.ts";
 import { fakeInboxServer } from "./inbox-server.ts";
 
-/** What the fake server's agent offers: Claude's own names, as its adapter lists them. */
-export const CLAUDE_CONTROLS: ChatControls = {
-  models: ["sonnet", "opus", "haiku"].map((value) => ({ value, label: value })),
-  efforts: ["low", "medium", "high"].map((value) => ({ value, label: value })),
-  modes: [
-    { value: "default", label: "default (Ask)" },
-    { value: "plan", label: "plan" },
-    { value: "bypassPermissions", label: "bypassPermissions", fullAccess: true },
-  ],
-};
+export { CLAUDE_CONTROLS } from "./chat-controls-fake.ts";
 
 /** Claude, installed: what the server reports on a machine with `claude` on the PATH. */
 export const CLAUDE_INSTALLED: ProviderInfo = { id: "claude", name: "Claude Code", installed: true };
 
-export interface ChatHost {
+export interface ChatHost extends BrowserToolsHost {
   /** The roles the server offers. Default: the built-in five. */
   roles?: Role[];
   /** What `chat.start` refuses with, if anything. */
@@ -60,10 +52,6 @@ export interface ChatHost {
   answerError?: string;
   /** What `chat.configure` refuses with, if anything. */
   configureError?: string;
-  /** Whether a chat starts with its agent's browser tools (STORY-40): the project's setting. Default: off. */
-  browserTools?: boolean;
-  /** What `chat.browserTools` refuses a switch with, if anything. */
-  browserToolsError?: string;
   /** The providers `chat.list` reports. Default: Claude, installed. */
   providers?: ProviderInfo[];
   /** The mode the server reports a chat started in, from the provider's settings. Default: none (Ask). */
@@ -127,18 +115,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     row.summary = next.summary;
     listChanged(row.dir);
   };
-  // Each chat's settings, as the server keeps them: its role's, then what `chat.configure` changed.
-  const settings = new Map<string, ChatSettings>();
-  const settingsOf = (id: string): ChatSettings | null => {
-    const kept = settings.get(id);
-    if (kept) return kept;
-    const role = rows.get(id)?.summary.role;
-    if (!role) return null;
-    const fresh = { role: role.id, model: role.model, effort: role.effort, mode: "default" };
-    settings.set(id, fresh);
-    return fresh;
-  };
-  const tools = new Map<string, boolean>();
+
   const bridge: ChatBridge = {
     roles: async () => host.roles ?? [...BUILT_IN_ROLES],
     start: async (dir, role, card = host.chatCards?.[role]) => {
@@ -203,30 +180,9 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       calls.push(`chat.undoLog:${id}:${entry}`);
       return host.undoError ?? null;
     },
-    controls: async (id) => {
-      calls.push(`chat.controls:${id}`);
-      const kept = settingsOf(id);
-      return kept
-        ? { ok: true, state: { controls: CLAUDE_CONTROLS, settings: kept } }
-        : { ok: false, error: "No chat." };
-    },
-    configure: async (id, change) => {
-      calls.push(`chat.configure:${id}:${JSON.stringify(change)}`);
-      if (host.configureError) return { ok: false, error: host.configureError };
-      const was = settingsOf(id);
-      if (!was) return { ok: false, error: "No chat." };
-      const next = { ...was, ...change };
-      settings.set(id, next);
-      return { ok: true, state: { controls: CLAUDE_CONTROLS, settings: next } };
-    },
-    // Each chat's browser tools: the project's setting until the chat switches them (STORY-40).
-    browserTools: async (id, on) => {
-      calls.push(`chat.browserTools:${id}${on === undefined ? "" : `:${on}`}`);
-      if (on === undefined) return { ok: true, on: tools.get(id) ?? host.browserTools ?? false };
-      if (host.browserToolsError) return { ok: false, error: host.browserToolsError };
-      tools.set(id, on);
-      return { ok: true, on };
-    },
+    // Each chat's settings, as the server keeps them, and its browser tools (STORY-40).
+    ...fakeChatControls(calls, host, (id) => rows.get(id)?.summary.role),
+    browserTools: fakeBrowserTools(calls, host),
     list: (dir, listener) => {
       const watcher = { dir, listener };
       listWatchers.add(watcher);

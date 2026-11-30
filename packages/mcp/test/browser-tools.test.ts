@@ -2,11 +2,14 @@
  * The browser tools over the real MCP process and the real server (STORY-40): only the desktop host that drives the
  * pane (`drive`) and the user's answers are stood in for.
  */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { BROWSER_AGENT_COPY, hostQuestion, type Answers, type BrowserOutcome } from "@featra/work-format";
-import type { DriveRequest } from "@featra/server";
-import { CHAT, startHarness, type BrowserHarness, type Harness } from "./stdio-harness.ts";
+import { createProjectSwitches, type DriveRequest } from "@featra/server";
+import { CHAT, DIR, OWN_HOST, startHarness, type BrowserHarness, type Harness } from "./stdio-harness.ts";
 
 const BROWSER = [
   "browser_open",
@@ -45,6 +48,10 @@ function user(...labels: string[]) {
   return { questions, answer };
 }
 
+/** A page's address in a reply: fenced as the untrusted page content it is. */
+const FENCE = "```";
+const at = (url: string) => `${BROWSER_AGENT_COPY.untrusted}\n\n${FENCE}text\nURL: ${url}\n${FENCE}`;
+const nothing = () => {};
 const content = (result: unknown) => (result as { content: { type: string; text?: string; data?: string }[] }).content;
 const text = (result: unknown) => content(result)[0]?.text ?? "";
 const names = async (client: Awaited<ReturnType<Harness["connect"]>>) =>
@@ -99,10 +106,16 @@ describe("browser tools: calls", () => {
       await h.connect()
     ).callTool({ name: "browser_open", arguments: { url: "http://localhost:5173/agent" } });
     expect(call.isError).toBeFalsy();
-    expect(text(call)).toBe("Done. The page is at http://localhost:5173/agent.");
+    expect(text(call)).toBe(`${BROWSER_AGENT_COPY.done}\n\n${at("http://localhost:5173/agent")}`);
     expect(people.questions).toEqual([]);
     expect(asked).toEqual([
-      { dir: "/work/featra", story: null, call: { action: "open", url: "http://localhost:5173/agent" }, allowed: [] },
+      {
+        dir: "/work/featra",
+        story: null,
+        call: { action: "open", url: "http://localhost:5173/agent" },
+        allowed: [],
+        own: [OWN_HOST],
+      },
     ]);
   });
 
@@ -113,11 +126,12 @@ describe("browser tools: calls", () => {
       projectOn: true,
     });
     const reply = text(await (await h.connect()).callTool({ name: "browser_read", arguments: { view: "text" } }));
-    expect(reply.startsWith(`Read at http://localhost:5173/.\n\n${BROWSER_AGENT_COPY.untrusted}\n\n`)).toBe(true);
+    expect(reply.startsWith(`${BROWSER_AGENT_COPY.untrusted}\n\n`)).toBe(true);
     const fence = /\n(`{3,})text\n/.exec(reply)?.[1] ?? "";
     expect(fence.length).toBeGreaterThan(3);
     expect(reply.endsWith(`\n${fence}`)).toBe(true);
     expect(reply).toContain(`Title: Draft\n\n${said}`);
+    expect(reply).toContain(`\nURL: http://localhost:5173/\nTitle: Draft\n`);
   });
 
   it("while the user has the pane, says it is paused, not an error", async () => {
@@ -134,7 +148,7 @@ describe("browser tools: calls", () => {
     });
     const call = await (await h.connect()).callTool({ name: "browser_screenshot", arguments: {} });
     expect(content(call)).toEqual([
-      { type: "text", text: BROWSER_AGENT_COPY.shot("http://localhost:5173/") },
+      { type: "text", text: `${BROWSER_AGENT_COPY.shot}\n\n${at("http://localhost:5173/")}` },
       { type: "image", data: "iVBORw0K", mimeType: "image/png" },
     ]);
   });
@@ -204,7 +218,7 @@ describe("browser tools: hosts the user allows", () => {
     const call = await (await h.connect()).callTool(open("http://localhost:5173/go"));
     expect(people.questions).toEqual([hostQuestion("evil.test").question]);
     expect(asked.map((a) => a.allowed)).toEqual([[], ["evil.test"]]);
-    expect(text(call)).toBe("Done. The page is at https://evil.test/landing.");
+    expect(text(call)).toBe(`${BROWSER_AGENT_COPY.done}\n\n${at("https://evil.test/landing")}`);
   });
 
   it("a redirect the user doesn't allow leaves the pane where it was and tells the agent no", async () => {
@@ -213,5 +227,71 @@ describe("browser tools: hosts the user allows", () => {
     const call = await (await h.connect()).callTool(open("http://localhost:5173/go"));
     expect(text(call)).toBe(BROWSER_AGENT_COPY.notAllowed("evil.test"));
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe("browser tools: review of PR #99", () => {
+  it("switched on for the project in Settings, the agent is told its tools changed, over the real setting", async () => {
+    const data = await mkdtemp(join(tmpdir(), "featra-browser-mcp-"));
+    try {
+      h = await startHarness({ drive: pane().drive, dataDir: data });
+      const client = await h.connect();
+      expect((await names(client)).filter((n) => n.startsWith("browser_"))).toEqual([]);
+      const told = new Promise<void>((resolve) =>
+        client.setNotificationHandler(ToolListChangedNotificationSchema, () => resolve()),
+      );
+      // What Settings does: the desktop writes the project's switch, then tells the server its settings changed.
+      await createProjectSwitches(data).write(DIR, "browserTools", true);
+      h.bridge.settingsSaved();
+      await told;
+      expect((await names(client)).filter((n) => n.startsWith("browser_"))).toEqual(BROWSER);
+    } finally {
+      await rm(data, { recursive: true, force: true });
+    }
+  });
+
+  it("asks before another port on this computer: only the project's own dev servers open unasked", async () => {
+    const { drive, asked } = pane();
+    const people = user("Don't allow");
+    h = await startHarness({ drive, projectOn: true, answer: people.answer });
+    const call = await (await h.connect()).callTool(open("http://127.0.0.1:8888/tree"));
+    expect(people.questions).toEqual([hostQuestion("127.0.0.1:8888").question]);
+    expect(text(call)).toBe(BROWSER_AGENT_COPY.notAllowed("127.0.0.1:8888"));
+    expect(asked).toEqual([]);
+  });
+
+  it("switched off while the user is asked, the call ends: nothing is kept or driven, and the pane is told", async () => {
+    const { drive, asked } = pane();
+    const offs: string[] = [];
+    // The user is slow: each question waits until the test answers it.
+    const waiting: ((label: string) => void)[] = [];
+    let next = nothing;
+    const askedNext = () => new Promise<void>((resolve) => (next = resolve));
+    const people: BrowserHarness["answer"] = (request) =>
+      new Promise((resolve) => {
+        const question = request.questions[0]?.question ?? "";
+        waiting.push((label) => resolve({ [question]: [label] } satisfies Answers));
+        next();
+      });
+    h = await startHarness({ drive, projectOn: true, answer: people, off: (dir) => void offs.push(dir) });
+    const client = await h.connect();
+    let question = askedNext();
+    const call = client.callTool(open("https://example.com/"));
+    await question;
+    await h.bridge.browserTools(CHAT, false);
+    expect(offs).toEqual([DIR]);
+    waiting[0]?.("Always allow");
+    const ended = await call;
+    expect(ended.isError).toBe(true);
+    expect(text(ended)).toBe(`Not done. ${BROWSER_AGENT_COPY.off}`);
+    expect(asked).toEqual([]);
+    // Switched on again, the host wasn't kept: the user is asked again.
+    await h.bridge.browserTools(CHAT, true);
+    question = askedNext();
+    const again = client.callTool(open("https://example.com/"));
+    await question;
+    waiting[1]?.("Don't allow");
+    expect(text(await again)).toBe(BROWSER_AGENT_COPY.notAllowed("example.com"));
+    expect(asked).toEqual([]);
   });
 });

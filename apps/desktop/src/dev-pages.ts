@@ -1,5 +1,6 @@
 import { BrowserWindow, session, type BrowserWindowConstructorOptions, type WebContents } from "electron";
 import { EVIDENCE_BYTES } from "@featra/work-format/evidence-link";
+import { webUrl } from "@featra/work-format/browser-hosts";
 import { isDevServerUrl } from "@featra/work-format/proof";
 import type { HostCapture } from "./server-process.ts";
 import { e2e, testHooks } from "./test-hooks.ts";
@@ -40,18 +41,6 @@ const browserPages = new WeakSet<WebContents>();
 /** Lets `contents` go anywhere on the web: a Browser pane's page. */
 export const allowBrowsing = (contents: WebContents): void => void browserPages.add(contents);
 
-/** An http or https URL without a user in it: what the Browser pane loads. */
-export function webUrl(url: unknown): string | null {
-  if (typeof url !== "string") return null;
-  try {
-    const u = new URL(url);
-    if (u.username || u.password) return null;
-    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Whether `contents` may go to `url`: a dev page, within its dev server's origin; a Browser pane's page, to any web
  * address. Every other window stays put.
@@ -91,6 +80,10 @@ export function openedUrl(contents: WebContents, ask: OpenAsk | undefined): stri
   return webUrl(ask.url);
 }
 
+/** Whether a Browser pane's page may go where it opens a window to: an agent driving it may say no (agent-browser.ts). */
+let openCheck: (contents: WebContents, url: string) => boolean = () => true;
+export const checkOpens = (check: (contents: WebContents, url: string) => boolean): void => void (openCheck = check);
+
 /**
  * Keeps a window where it is (every window, as it is created): the app's own window only ever shows the bundled
  * client, a dev page moves only within its origin, by a link or by a server's redirect alike, and none opens pop-ups. A
@@ -104,7 +97,7 @@ export function guardContents(contents: WebContents): void {
   contents.on("will-redirect", stay);
   contents.setWindowOpenHandler((details) => {
     const url = openedUrl(contents, details);
-    if (url) void contents.loadURL(url).catch(() => {});
+    if (url && openCheck(contents, url)) void contents.loadURL(url).catch(() => {});
     return { action: "deny" };
   });
 }

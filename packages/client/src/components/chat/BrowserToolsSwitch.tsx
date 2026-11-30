@@ -31,7 +31,7 @@ export function BrowserToolsSwitch({
   return (
     <button
       type="button"
-      className="review-draft"
+      className="browser-tools-switch"
       aria-pressed={on}
       onClick={() => {
         onError(null);

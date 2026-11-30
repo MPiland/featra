@@ -13,6 +13,7 @@ import {
   createBrowserAgent,
   createLogWriter,
   createServices,
+  readBrowserTools,
   startServer,
   type LogFs,
   type ChatManager,
@@ -53,14 +54,21 @@ export interface Harness {
 
 /**
  * The Browser pane, for the browser tools (STORY-40): the desktop host that drives it (`drive`, the platform), the
- * user's answer to a host question (`answer`), and the project's setting. Without it the bridge has no browser tools.
+ * user's answer to a host question (`answer`), the project's setting (`projectOn`; left out, the real one read from
+ * `dataDir`), and the project's dev servers Featra runs (`own`). Without it the bridge has no browser tools.
  */
 export interface BrowserHarness {
   drive: DriveBrowser;
   answer?: (question: Parameters<ChatManager["askQuestion"]>[1]) => Promise<Answers | null>;
   projectOn?: boolean;
   dataDir?: string;
+  own?: string[];
+  /** Told when a project's browser tools are switched off. */
+  off?: (dir: string) => void;
 }
+
+/** The project's dev server Featra runs, in the browser tools' tests. */
+export const OWN_HOST = "localhost:5173";
 
 /** The one chat the harness knows: its project and session. */
 const info = (id: string) => (id === CHAT ? { dir: DIR, session: "Developer chat 1a2b3c4d" } : null);
@@ -73,8 +81,13 @@ export async function startHarness(browsing?: BrowserHarness): Promise<Harness> 
   const browser = browsing
     ? createBrowserAgent({
         chats: { info, askQuestion: (_id, question) => browsing.answer?.(question) ?? Promise.resolve(null) },
-        projectOn: () => Promise.resolve(browsing.projectOn ?? false),
+        projectOn:
+          browsing.projectOn === undefined && browsing.dataDir
+            ? readBrowserTools(browsing.dataDir)
+            : () => Promise.resolve(browsing.projectOn ?? false),
         drive: browsing.drive,
+        own: () => browsing.own ?? [OWN_HOST],
+        off: browsing.off,
         dataDir: browsing.dataDir,
       })
     : undefined;

@@ -43,6 +43,8 @@ export interface ServerProcessDeps {
   capture?: (url: string, origin: string) => Promise<HostCapture>;
   /** Carries out an agent's call on the Browser pane when the server asks (STORY-40). */
   browse?: (request: BrowseRequest) => Promise<BrowserOutcome>;
+  /** Stops the agent on project `dir`'s Browser pane: its browser tools were switched off (STORY-40). */
+  browserOff?: (dir: string) => void;
   /** How long a stopped server has to exit before it is ended. */
   stopMs?: number;
 }
@@ -104,6 +106,7 @@ export function createServerProcess({
   waiting = () => {},
   capture = async () => ({ error: "Featra can't capture pages here." }),
   browse = async () => ({ kind: "failed", message: "Featra can't drive the Browser pane here." }),
+  browserOff = () => {},
   stopMs = STOP_TIMEOUT_MS,
 }: ServerProcessDeps): ServerProcess {
   let running: Running | null = null;
@@ -172,6 +175,8 @@ export function createServerProcess({
               .then((outcome) => send(child, { type: "browsed", seq: asked, outcome }));
             return;
           }
+          case "browserOff":
+            return browserOff(message.dir);
           default:
             return message satisfies never;
         }

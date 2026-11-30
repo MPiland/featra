@@ -14,7 +14,7 @@ import { createOsBadge } from "./os-badge.ts";
 import { createTrayBadge } from "./tray-badge.ts";
 import { setNativeMenu } from "./native-menu.ts";
 import { createProjectRegistry, findProject } from "./project-registry.ts";
-import { agentBrowser } from "./agent-browser-host.ts";
+import { agentBrowser, agentOff } from "./agent-browser-host.ts";
 import { capturePage, guardContents } from "./dev-pages.ts";
 import { createServerProcess, startAfter } from "./server-process.ts";
 import { createSettingsStore } from "./settings-store.ts";
@@ -93,6 +93,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       capture: (url, origin) => app.whenReady().then(() => capturePage(url, origin)),
       // An agent drives the Browser pane (STORY-40, ADR 0050).
       browse: (request) => app.whenReady().then(() => agentBrowser.drive(request)),
+      browserOff: (dir) => void app.whenReady().then(() => agentOff(dir)),
       waiting: (count) =>
         void app.whenReady().then(() => {
           badge.show(count);

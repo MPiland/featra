@@ -11,6 +11,7 @@ import {
 } from "@featra/client/bridge";
 import { configFile, CONFIG_PATH, isMissing, writeConfigValue } from "@featra/server/config-writer";
 import { createJsonStore, type JsonStore } from "@featra/server/json-store";
+import { createProjectSwitches, isProjectSwitch } from "@featra/server/project-switches";
 
 export type SettingsStore = JsonStore<AppSettings>;
 
@@ -52,8 +53,18 @@ export { CONFIG_PATH };
 
 const message = errorMessage;
 
-/** Reads the project's work-setting overrides from `.featra/config.yaml`. No file means no overrides. */
-export async function readProjectSettings(projectDir: string): Promise<ProjectSettings> {
+/**
+ * Reads the project's work-setting overrides: from `.featra/config.yaml`, and the switches only its user may turn on
+ * (`browserTools`) from `dataDir` (project-switches.ts), never from the config. No file means no overrides.
+ */
+export async function readProjectSettings(projectDir: string, dataDir: string): Promise<ProjectSettings> {
+  const browserTools = await createProjectSwitches(dataDir).read(projectDir, "browserTools");
+  const local = browserTools === undefined ? {} : { browserTools };
+  const fromConfig = await readConfigSettings(projectDir);
+  return { ...fromConfig, overrides: { ...fromConfig.overrides, ...local } };
+}
+
+async function readConfigSettings(projectDir: string): Promise<ProjectSettings> {
   let text: string;
   try {
     text = await readFile(configFile(projectDir), "utf8");
@@ -62,22 +73,29 @@ export async function readProjectSettings(projectDir: string): Promise<ProjectSe
     return { dir: projectDir, overrides: {}, error: message(err) };
   }
   try {
-    return { dir: projectDir, overrides: normalizeWorkOverrides(configOverrides(text)), error: null };
+    const { browserTools: _local, ...overrides } = normalizeWorkOverrides(configOverrides(text));
+    return { dir: projectDir, overrides, error: null };
   } catch (err) {
     return { dir: projectDir, overrides: {}, error: message(err) };
   }
 }
 
 /**
- * Overrides one work setting in the project's `.featra/config.yaml`, or removes the override (`null`). The file is
- * edited in place by the server's config writer; a file that can't be read is left alone and its error returned.
+ * Overrides one work setting for the project, or removes the override (`null`): in its `.featra/config.yaml`, edited in
+ * place by the server's config writer (a file that can't be read is left alone and its error returned), or in `dataDir`
+ * for a switch only its user may turn on.
  */
 export async function writeProjectValue<K extends WorkSettingKey>(
   projectDir: string,
   key: K,
   value: WorkSettings[K] | null,
+  dataDir: string,
 ): Promise<ProjectSettings> {
+  if (isProjectSwitch(key)) {
+    await createProjectSwitches(dataDir).write(projectDir, key, typeof value === "boolean" ? value : null);
+    return readProjectSettings(projectDir, dataDir);
+  }
   const { error } = await writeConfigValue(projectDir, key, value);
-  const settings = await readProjectSettings(projectDir);
+  const settings = await readProjectSettings(projectDir, dataDir);
   return error === null ? settings : { ...settings, error };
 }

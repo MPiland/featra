@@ -74,46 +74,71 @@ describe("AC2: project settings are stored in the project's .featra/config.yaml"
     const before =
       "# Featra project settings\nversion: 1\nhierarchy: epic-feature-story-task\nbaseBranch: main\nmcp: true # tools for agents\n";
     await writeFile(join(project, ".featra", "config.yaml"), before);
-    const result = await writeProjectValue(project, "progress", "tasks");
+    const result = await writeProjectValue(project, "progress", "tasks", userData);
     expect(result).toEqual({ dir: project, overrides: { mcp: true, progress: "tasks" }, error: null });
     expect(await configText()).toBe(`${before}progress: tasks\n`);
     expect(parseConfig(await configText()).progress).toBe("tasks");
   });
 
   it("a project with no config file yet gets one", async () => {
-    await writeProjectValue(project, "worktrees", false);
+    await writeProjectValue(project, "worktrees", false, userData);
     expect(await configText()).toBe("# Featra project settings\nversion: 1\nworktrees: false\n");
-    expect(await readProjectSettings(project)).toEqual({ dir: project, overrides: { worktrees: false }, error: null });
+    expect(await readProjectSettings(project, userData)).toEqual({
+      dir: project,
+      overrides: { worktrees: false },
+      error: null,
+    });
   });
 
   it("a reset removes the key, so the app default applies again", async () => {
-    await writeProjectValue(project, "knowledge", "edit");
-    await writeProjectValue(project, "requireAccept", false);
-    const result = await writeProjectValue(project, "knowledge", null);
+    await writeProjectValue(project, "knowledge", "edit", userData);
+    await writeProjectValue(project, "requireAccept", false, userData);
+    const result = await writeProjectValue(project, "knowledge", null, userData);
     expect(result.overrides).toEqual({ requireAccept: false });
     expect(await configText()).not.toMatch(/knowledge/);
   });
 
   it("quick changes land in order", async () => {
     await Promise.all([
-      writeProjectValue(project, "progress", "tasks"),
-      writeProjectValue(project, "progress", "stories"),
-      writeProjectValue(project, "progress", "tasks"),
+      writeProjectValue(project, "progress", "tasks", userData),
+      writeProjectValue(project, "progress", "stories", userData),
+      writeProjectValue(project, "progress", "tasks", userData),
     ]);
-    expect((await readProjectSettings(project)).overrides).toEqual({ progress: "tasks" });
+    expect((await readProjectSettings(project, userData)).overrides).toEqual({ progress: "tasks" });
   });
 
   it("only work settings count as overrides; the project's other keys are not app defaults", async () => {
     await writeFile(join(project, ".featra", "config.yaml"), "version: 1\nbaseBranch: trunk\nrequireAccept: false\n");
-    expect((await readProjectSettings(project)).overrides).toEqual({ requireAccept: false });
+    expect((await readProjectSettings(project, userData)).overrides).toEqual({ requireAccept: false });
   });
 
   it("a config file that isn't valid is reported and left untouched", async () => {
     const broken = "progress: effort\n";
     await writeFile(join(project, ".featra", "config.yaml"), broken);
-    expect((await readProjectSettings(project)).error).toMatch(/progress must be/);
-    const result = await writeProjectValue(project, "worktrees", false);
+    expect((await readProjectSettings(project, userData)).error).toMatch(/progress must be/);
+    const result = await writeProjectValue(project, "worktrees", false, userData);
     expect(result.error).toMatch(/progress must be/);
     expect(await configText()).toBe(broken);
+  });
+});
+
+describe("STORY-40: a project's browser tools are switched on this computer, never in its config (ADR 0050)", () => {
+  it("a config that sets browserTools: true leaves them off (review of PR #99)", async () => {
+    await writeFile(join(project, ".featra", "config.yaml"), "version: 1\nbrowserTools: true\nworktrees: false\n");
+    expect((await readProjectSettings(project, userData)).overrides).toEqual({ worktrees: false });
+    expect(parseConfig(await configText())).not.toHaveProperty("browserTools");
+  });
+
+  it("the user's switch is kept in the data folder by project, read back, and cleared by a reset", async () => {
+    const before = "version: 1\n";
+    await writeFile(join(project, ".featra", "config.yaml"), before);
+    expect((await writeProjectValue(project, "browserTools", true, userData)).overrides).toEqual({
+      browserTools: true,
+    });
+    expect(await configText()).toBe(before);
+    const kept: unknown = JSON.parse(await readFile(join(userData, "project-switches.json"), "utf8"));
+    expect(Object.values((kept as { browserTools: object }).browserTools)).toEqual([true]);
+    expect((await readProjectSettings(project, userData)).overrides).toEqual({ browserTools: true });
+    expect((await writeProjectValue(project, "browserTools", null, userData)).overrides).toEqual({});
   });
 });

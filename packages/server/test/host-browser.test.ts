@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createHostBrowser, NO_PANE_HOST, type DriveRequest } from "../src/host-browser.ts";
+import { describe, expect, it, vi } from "vitest";
+import { createHostBrowser, NO_ANSWER, NO_PANE_HOST, type DriveRequest } from "../src/host-browser.ts";
 import { parseHostMessage, parseServerMessage, type ServerMessage } from "../src/host-messages.ts";
 
 /** STORY-40: the server asks the desktop host to carry out an agent's call on the Browser pane, over Node's IPC. */
@@ -8,6 +8,7 @@ const request: DriveRequest = {
   story: "STORY-9",
   call: { action: "click", target: { ref: "e4" } },
   allowed: ["docs.test:8080"],
+  own: ["localhost:5173"],
 };
 
 describe("asking the host to drive the pane", () => {
@@ -32,12 +33,37 @@ describe("asking the host to drive the pane", () => {
     expect(await waiting).toEqual({ kind: "failed", message: NO_PANE_HOST });
   });
 
+  it("a host that never answers ends the call, and its late answer is dropped (review of PR #99)", async () => {
+    vi.useFakeTimers();
+    try {
+      const host = createHostBrowser(() => {}, 1000);
+      const hung = host.drive(request);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await hung).toEqual({ kind: "failed", message: NO_ANSWER });
+      host.settle({ type: "browsed", seq: 1, outcome: { kind: "paused" } });
+      const next = host.drive(request);
+      host.settle({ type: "browsed", seq: 2, outcome: { kind: "paused" } });
+      expect(await next).toEqual({ kind: "paused" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells the host when a project's browser tools are switched off (review of PR #99)", () => {
+    const sent: ServerMessage[] = [];
+    createHostBrowser((m) => sent.push(m)).off("/work/app");
+    expect(sent).toEqual([{ type: "browserOff", dir: "/work/app" }]);
+    expect(parseServerMessage(JSON.parse(JSON.stringify(sent[0])))).toEqual(sent[0]);
+    expect(parseServerMessage({ type: "browserOff", dir: 4 })).toBeNull();
+  });
+
   it("the messages survive the channel, and malformed ones are dropped", () => {
     const ask = { type: "browser", seq: 3, ...request };
     expect(parseServerMessage(JSON.parse(JSON.stringify(ask)))).toEqual(ask);
     expect(parseServerMessage({ ...ask, call: { action: "eval" } })).toBeNull();
     expect(parseServerMessage({ ...ask, story: 4 })).toBeNull();
     expect(parseServerMessage({ ...ask, allowed: ["a b", "ok.test"] })).toEqual({ ...ask, allowed: ["ok.test"] });
+    expect(parseServerMessage({ ...ask, own: ["localhost:5173", 4] })).toEqual({ ...ask, own: ["localhost:5173"] });
     expect(parseHostMessage({ type: "browsed", seq: 3, outcome: { kind: "blocked", host: "evil.test" } })).toEqual({
       type: "browsed",
       seq: 3,

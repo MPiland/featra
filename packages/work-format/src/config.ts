@@ -60,7 +60,6 @@ export const DEFAULT_CONFIG: ProjectConfig = {
   devServerUrl: null,
   testScreenshots: null,
   designReview: null,
-  browserTools: false,
 };
 
 const CATEGORIES: StageCategory[] = ["not-started", "active", "done"];
@@ -76,7 +75,6 @@ const BOOLEAN_KEYS = [
   "openStoryPrs",
   "openFeaturePrs",
   "designReview",
-  "browserTools",
 ] as const;
 const COMMAND_KEYS = ["checkCommand", "linkedTestCommand", "devServerCommand", "devServerInstall"] as const;
 /** The longest check command a project can set, in characters. */
@@ -226,14 +224,6 @@ function ownSetting<K extends keyof ProjectConfig>(configText: string | null, ke
  */
 export function mcpEnabled(configText: string | null, appDefault: boolean | undefined): boolean {
   return ownSetting(configText, "mcp") ?? appDefault ?? DEFAULT_CONFIG.mcp;
-}
-
-/**
- * Whether a project's agents get the browser tools (STORY-40): the project's own `browserTools`, else the app-wide
- * default, else off. A chat can switch them on or off for itself over this.
- */
-export function browserToolsOn(configText: string | null, appDefault: boolean | undefined): boolean {
-  return ownSetting(configText, "browserTools") ?? appDefault ?? DEFAULT_CONFIG.browserTools;
 }
 
 /** What agents may do to the project's knowledge files: the project's own `knowledge`, else the app default, else propose. */

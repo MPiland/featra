@@ -4,7 +4,7 @@ import type { AllowedProjects } from "./allowed-projects.ts";
 import type { Api } from "./api.ts";
 import type { ChatStore } from "./chat-store.ts";
 import type { DevServerDeps, DevServers } from "./dev-servers.ts";
-import type { DriveBrowser } from "./host-browser.ts";
+import type { BrowserOff, DriveBrowser } from "./host-browser.ts";
 import type { CapturePage } from "./host-capture.ts";
 import type { ClaudeDeps } from "./claude-provider.ts";
 import type { Timers } from "./inbox.ts";
@@ -53,6 +53,8 @@ export interface ServiceOptions {
   capturePage?: CapturePage;
   /** Carries out agents' calls on the Browser pane: the desktop host's in the app (STORY-40); without it none can. */
   driveBrowser?: DriveBrowser;
+  /** Tells the desktop host a project's browser tools were switched off, so its pane's agent stops. */
+  browserOff?: BrowserOff;
   /** How stories' dev servers start and are waited on; the real process, network and clock by default. */
   devServers?: DevServerDeps;
 }

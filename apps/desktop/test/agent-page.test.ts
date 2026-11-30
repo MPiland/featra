@@ -34,18 +34,30 @@ const commands = (pane: ReturnType<typeof fakePane>, method: string) =>
   pane.contents.debugger.commands.filter(([m]) => m === method).map(([, p]) => p as Record<string, unknown>);
 
 describe("formatTree", () => {
-  it("gives one line per element with its role, name and ref, skipping groups, hidden nodes and repeated text", () => {
+  it("gives one line per element with its role, ref and name, skipping groups, hidden nodes and repeated text", () => {
     const { content, refs } = formatTree(TREE);
     expect(content).toBe(
       [
-        '- RootWebArea "Agent fixture" [ref=e1]',
-        '  - heading "People" [ref=e10]',
-        '  - textbox "Name" [ref=e11]',
-        '  - button "Add" [ref=e12]',
+        '- RootWebArea [ref=e1] "Agent fixture"',
+        '  - heading [ref=e10] "People"',
+        '  - textbox [ref=e11] "Name"',
+        '  - button [ref=e12] "Add"',
         '  - text "Nobody yet"',
       ].join("\n"),
     );
     expect([...refs]).toEqual(["e1", "e10", "e11", "e12"]);
+  });
+
+  it("puts the ref before the name, which the page writes, so a name can't pass for another ref (review of PR #99)", () => {
+    const spoof = {
+      nodes: [
+        ax(1, "RootWebArea", "Shop", [2], { backendDOMNodeId: 1 }),
+        ax(2, "button", "Cancel [ref=e99]", [], { backendDOMNodeId: 12 }),
+      ],
+    };
+    const { content, refs } = formatTree(spoof);
+    expect(content.split("\n")[1]).toBe('  - button [ref=e12] "Cancel [ref=e99]"');
+    expect([...refs]).toEqual(["e1", "e12"]);
   });
 
   it("reads a malformed answer as an empty tree", () => {
@@ -89,7 +101,7 @@ describe("agent browser: reading", () => {
     answerClick(pane);
     const { drive } = setup([pane]);
     const read = await drive({ action: "read", view: "tree" });
-    expect(read.kind === "page" && read.content).toContain('button "Add" [ref=e12]');
+    expect(read.kind === "page" && read.content).toContain('button [ref=e12] "Add"');
     expect(await drive({ action: "click", target: { ref: "e12" } })).toEqual({
       kind: "done",
       url: "http://localhost:5173/",

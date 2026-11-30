@@ -13,13 +13,25 @@ export interface DriveRequest {
   call: BrowserCall;
   /** The hosts the user allowed, besides the dev server's, as `webHost` gives them. */
   allowed: string[];
+  /** The hosts of the project's own dev servers, which the agent opens without asking. */
+  own: string[];
 }
 
 export type DriveBrowser = (request: DriveRequest) => Promise<BrowserOutcome>;
+/** Tells the host project `dir`'s browser tools were switched off. */
+export type BrowserOff = (dir: string) => void;
 
 export const NO_PANE_HOST = "Featra can't drive the Browser pane here.";
 
-export function createHostBrowser(send: ((message: ServerMessage) => void) | null) {
+export const NO_ANSWER = "The Browser pane didn't answer in time.";
+
+/**
+ * Longer than the host's own longest wait (a pane asked for, then a page loaded): a host that never answers (its page
+ * hung) ends the call rather than the agent's turn.
+ */
+export const DRIVE_MS = 60_000;
+
+export function createHostBrowser(send: ((message: ServerMessage) => void) | null, driveMs = DRIVE_MS) {
   const asked = new Map<number, (outcome: BrowserOutcome) => void>();
   let seq = 0;
   return {
@@ -28,10 +40,21 @@ export function createHostBrowser(send: ((message: ServerMessage) => void) | nul
       seq += 1;
       const mine = seq;
       return new Promise<BrowserOutcome>((resolve) => {
-        asked.set(mine, resolve);
+        const timer = setTimeout(() => {
+          asked.delete(mine);
+          resolve({ kind: "failed", message: NO_ANSWER });
+        }, driveMs);
+        asked.set(mine, (outcome) => {
+          clearTimeout(timer);
+          resolve(outcome);
+        });
         send({ type: "browser", seq: mine, ...request });
       });
     }) satisfies DriveBrowser,
+    /** Project `dir`'s browser tools were switched off: the host stops its pane's agent. */
+    off(dir: string) {
+      send?.({ type: "browserOff", dir });
+    },
     /** The host's answer to an ask. */
     settle(message: Extract<HostMessage, { type: "browsed" }>) {
       const resolve = asked.get(message.seq);

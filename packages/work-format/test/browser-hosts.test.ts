@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentMayOpen, hostAnswer, hostQuestion, readHosts, webHost } from "../src/browser-hosts.ts";
+import { agentMayOpen, hostAnswer, hostQuestion, MAX_HOSTS, readHosts, webHost, webUrl } from "../src/browser-hosts.ts";
 
 describe("webHost", () => {
   it("is the host the URL parser reads, lower case, with a port only when it isn't the scheme's default", () => {
@@ -21,8 +21,19 @@ describe("webHost", () => {
   });
 });
 
+describe("webUrl", () => {
+  it("is the web address whole, as the parser writes it; null where webHost is", () => {
+    expect(webUrl("HTTP://Example.com:80/a b")).toBe("http://example.com/a%20b");
+    for (const url of ["file:///etc/passwd", "http://localhost@example.com/", "not a url", 4])
+      expect(webUrl(url)).toBeNull();
+  });
+});
+
 describe("agentMayOpen", () => {
-  it("opens the user's own dev server, on any port and loopback form, without asking", () => {
+  // Review of PR #99: the project's own dev servers, not any port on this computer.
+  const own = ["localhost:5173", "localhost", "localhost:3000", "127.0.0.1:8080", "[::1]:4000"];
+
+  it("opens the project's own dev servers, on any loopback form for their port, without asking", () => {
     for (const url of [
       "http://localhost:5173/",
       "https://localhost/",
@@ -31,8 +42,15 @@ describe("agentMayOpen", () => {
       "http://127.4.5.6/",
       "http://[::1]:4000/",
     ]) {
-      expect(agentMayOpen(url, []), url).toBe(true);
+      expect(agentMayOpen(url, [], own), url).toBe(true);
     }
+  });
+
+  it("asks about any other port on this computer: another project's server, Jupyter, a printer's page", () => {
+    for (const url of ["http://localhost:8888/", "http://127.0.0.1:631/", "http://[::1]:5174/"])
+      expect(agentMayOpen(url, [], own), url).toBe(false);
+    expect(agentMayOpen("http://localhost:5173/", [])).toBe(false);
+    expect(agentMayOpen("http://localhost:8888/", ["localhost:8888"], own)).toBe(true);
   });
 
   it("treats look-alikes as other hosts", () => {
@@ -44,7 +62,7 @@ describe("agentMayOpen", () => {
       "http://example.com/#localhost",
       "http://0x7f000001.example/",
     ]) {
-      expect(agentMayOpen(url, []), url).toBe(false);
+      expect(agentMayOpen(url, [], own), url).toBe(false);
     }
   });
 
@@ -78,6 +96,14 @@ describe("the allow-host question", () => {
     expect(q.question).toBe("Let the agent open example.com?");
     expect(q.options.map((o) => o.label)).toEqual(["Allow once", "Always allow", "Don't allow"]);
     expect(q.multiSelect).toBe(false);
+  });
+
+  it("doesn't offer Always allow when the project already keeps the most hosts, and says why", () => {
+    const q = hostQuestion("example.com", true);
+    expect(q.question).toBe(
+      `Let the agent open example.com? This project already always allows ${MAX_HOSTS} hosts, the most it keeps.`,
+    );
+    expect(q.options.map((o) => o.label)).toEqual(["Allow once", "Don't allow"]);
   });
 
   it("reads the answer, and no for anything else", () => {

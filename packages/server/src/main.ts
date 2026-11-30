@@ -33,6 +33,7 @@ const services = createServices({
   mcpEntry: process.env.FEATRA_MCP_ENTRY || undefined,
   capturePage: capture.capture,
   driveBrowser: browser.drive,
+  browserOff: (dir) => browser.off(dir),
 });
 const { api, agents } = services;
 let server: RunningServer | undefined;

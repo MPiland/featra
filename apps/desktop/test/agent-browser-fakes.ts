@@ -30,7 +30,10 @@ export function navigation(url: string, isMainFrame = true) {
   return e;
 }
 
-export function setup(open: TestPane[] = [fakePane()], openMs = 1000) {
+/** The project's own dev servers, as the server names them. */
+export const OWN = ["localhost:5173", "localhost:3000"];
+
+export function setup(open: TestPane[] = [fakePane()], openMs = 1000, actMs = 1000) {
   const panes = [...open];
   const asked: { dir: string; id: string }[] = [];
   const opens = new EventEmitter();
@@ -43,9 +46,10 @@ export function setup(open: TestPane[] = [fakePane()], openMs = 1000) {
     },
     openMs,
     loadMs: 1000,
+    actMs,
   });
   const drive = (call: BrowserCall, over: Partial<AgentRequest> = {}) =>
-    driver.drive({ dir: "/work/app", story: null, call, allowed: [], ...over });
+    driver.drive({ dir: "/work/app", story: null, call, allowed: [], own: OWN, ...over });
   return {
     driver,
     drive,

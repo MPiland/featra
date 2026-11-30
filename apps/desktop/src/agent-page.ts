@@ -29,8 +29,8 @@ const MAX_DEPTH = 120;
 const refOf = (backendNodeId: number) => `e${backendNodeId}`;
 
 /**
- * The accessibility tree as the agent reads it: one line per element, indented under its parent, with its role, name
- * and ref; text that only repeats its parent's name is left out.
+ * The accessibility tree as the agent reads it: one line per element, indented under its parent, with its role, ref
+ * and name; text that only repeats its parent's name is left out.
  */
 export function formatTree(raw: unknown): { content: string; refs: Set<string> } {
   const list: unknown = record(raw).nodes;
@@ -52,7 +52,8 @@ export function formatTree(raw: unknown): { content: string; refs: Set<string> }
       else {
         const ref = backend === null ? null : refOf(backend);
         if (ref) refs.add(ref);
-        lines.push(`${indent}- ${role}${name ? ` ${JSON.stringify(name)}` : ""}${ref ? ` [ref=${ref}]` : ""}`);
+        // The ref comes before the name: a name is the page's to write, `[ref=e12]` in it included.
+        lines.push(`${indent}- ${role}${ref ? ` [ref=${ref}]` : ""}${name ? ` ${JSON.stringify(name)}` : ""}`);
       }
     }
     const children = Array.isArray(n.childIds) ? n.childIds : [];
@@ -76,10 +77,40 @@ const SELECT_ALL = `function () {
 const key = (name: string, code: number, text?: string) =>
   ({ key: name, code: name, windowsVirtualKeyCode: code, ...(text ? { text } : {}) }) as const;
 
-export function createAgentPage(dbg: Cdp) {
+/** The user took the pane partway through an action: what was left of it wasn't done. */
+export class PausedError extends Error {
+  constructor() {
+    super("Paused by the user.");
+  }
+}
+
+/** What the page's driver tells it: the document it shows, and whether the user has taken the pane. */
+export interface AgentPageGate {
+  /** The document the page has loaded, counted on each navigation: Featra's world is made once per document. */
+  generation: () => number;
+  /** The user has the pane: no more input is sent. */
+  paused: () => boolean;
+  /** Input of the agent's own is being sent, so the input events it makes don't pause it. */
+  acting: (on: boolean) => void;
+}
+
+const NO_GATE: AgentPageGate = { generation: () => 0, paused: () => false, acting: () => {} };
+
+export function createAgentPage(dbg: Cdp, gate: AgentPageGate = NO_GATE, actMs = ACT_MS) {
   const send = async (method: string, params?: Record<string, unknown>) =>
     record(await dbg.sendCommand(method, params));
+  /** Input sent as the user's would be: never once the user has the pane, and known as the agent's own while it goes. */
+  const input = async (method: string, params: Record<string, unknown>) => {
+    if (gate.paused()) throw new PausedError();
+    gate.acting(true);
+    try {
+      return await send(method, params);
+    } finally {
+      gate.acting(false);
+    }
+  };
   let enabled = false;
+  let made: { generation: number; id: number } | null = null;
   async function ready() {
     if (!dbg.isAttached()) dbg.attach("1.3");
     if (enabled) return;
@@ -87,14 +118,20 @@ export function createAgentPage(dbg: Cdp) {
     await send("Accessibility.enable");
     enabled = true;
   }
-  dbg.on("detach", () => void (enabled = false));
+  dbg.on("detach", () => {
+    enabled = false;
+    made = null;
+  });
 
-  /** A context of Featra's world in the page's main frame, made for this call. */
+  /** A context of Featra's world in the page's main frame: made once for each document the page loads. */
   async function world(): Promise<number> {
+    const generation = gate.generation();
+    if (made?.generation === generation) return made.id;
     const frameId = record(record((await send("Page.getFrameTree")).frameTree).frame).id;
-    const made = await send("Page.createIsolatedWorld", { frameId, worldName: AGENT_WORLD });
-    if (typeof made.executionContextId !== "number") throw new Error("The page has no frame to read.");
-    return made.executionContextId;
+    const created = await send("Page.createIsolatedWorld", { frameId, worldName: AGENT_WORLD });
+    if (typeof created.executionContextId !== "number") throw new Error("The page has no frame to read.");
+    made = { generation, id: created.executionContextId };
+    return made.id;
   }
 
   /** The element `target` names, by its node in the renderer; null when none matches. */
@@ -122,8 +159,8 @@ export function createAgentPage(dbg: Cdp) {
   }
 
   const press = async (k: ReturnType<typeof key>) => {
-    await send("Input.dispatchKeyEvent", { type: k.text ? "keyDown" : "rawKeyDown", ...k });
-    await send("Input.dispatchKeyEvent", {
+    await input("Input.dispatchKeyEvent", { type: k.text ? "keyDown" : "rawKeyDown", ...k });
+    await input("Input.dispatchKeyEvent", {
       type: "keyUp",
       key: k.key,
       code: k.code,
@@ -131,70 +168,68 @@ export function createAgentPage(dbg: Cdp) {
     });
   };
 
+  /**
+   * One action, whole, within its time: attaching, Featra's world and every command. A page whose code never returns
+   * (a `while (true)`, an `alert()`) fails the action and leaves the pane free for the next.
+   */
+  const timed = <T>(action: () => Promise<T>): Promise<T> =>
+    within(
+      (async () => {
+        await ready();
+        return action();
+      })(),
+      actMs,
+    );
+
   return {
     /** The page's text as the user sees it. */
-    async text(): Promise<string> {
-      await ready();
-      const read = await within(
-        send("Runtime.evaluate", {
+    text: (): Promise<string> =>
+      timed(async () => {
+        const read = await send("Runtime.evaluate", {
           expression: "document.body ? document.body.innerText : ''",
           contextId: await world(),
           returnByValue: true,
-        }),
-        ACT_MS,
-      );
-      const value = record(read.result).value;
-      return typeof value === "string" ? value : "";
-    },
+        });
+        const value = record(read.result).value;
+        return typeof value === "string" ? value : "";
+      }),
     /** The accessibility tree, and the refs it gave. */
-    async tree(): Promise<{ content: string; refs: Set<string> }> {
-      await ready();
-      return formatTree(await within(send("Accessibility.getFullAXTree"), ACT_MS));
-    },
+    tree: (): Promise<{ content: string; refs: Set<string> }> =>
+      timed(async () => formatTree(await send("Accessibility.getFullAXTree"))),
     /** Clicks the element; false when none matches or it isn't shown. */
-    async click(target: ElementTarget): Promise<boolean> {
-      await ready();
-      return within(
-        (async () => {
-          const node = await nodeOf(target);
-          if (node === null) return false;
-          const { x, y } = await middle(node);
-          await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-          for (const type of ["mousePressed", "mouseReleased"])
-            await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
-          return true;
-        })(),
-        ACT_MS,
-      );
-    },
+    click: (target: ElementTarget): Promise<boolean> =>
+      timed(async () => {
+        const node = await nodeOf(target);
+        if (node === null) return false;
+        const { x, y } = await middle(node);
+        await input("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+        for (const type of ["mousePressed", "mouseReleased"])
+          await input("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+        return true;
+      }),
     /** Replaces what the element holds with `text`, then presses Enter when `submit`; false when none matches. */
-    async type(target: ElementTarget, text: string, submit: boolean): Promise<boolean> {
-      await ready();
-      return within(
-        (async () => {
-          const node = await nodeOf(target);
-          if (node === null) return false;
-          await send("DOM.focus", { backendNodeId: node });
-          const object = record(
-            (await send("DOM.resolveNode", { backendNodeId: node, executionContextId: await world() })).object,
-          );
-          if (typeof object.objectId === "string")
-            await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: SELECT_ALL });
-          if (text) await send("Input.insertText", { text });
-          else await press(key("Backspace", 8));
-          if (submit) await press(key("Enter", 13, "\r"));
-          return true;
-        })(),
-        ACT_MS,
-      );
-    },
+    type: (target: ElementTarget, text: string, submit: boolean): Promise<boolean> =>
+      timed(async () => {
+        const node = await nodeOf(target);
+        if (node === null) return false;
+        await send("DOM.focus", { backendNodeId: node });
+        const object = record(
+          (await send("DOM.resolveNode", { backendNodeId: node, executionContextId: await world() })).object,
+        );
+        if (typeof object.objectId === "string")
+          await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: SELECT_ALL });
+        if (text) await input("Input.insertText", { text });
+        else await press(key("Backspace", 8));
+        if (submit) await press(key("Enter", 13, "\r"));
+        return true;
+      }),
     /** A PNG of what the pane shows, base64. */
-    async screenshot(): Promise<string> {
-      await ready();
-      const shot = await within(send("Page.captureScreenshot", { format: "png" }), ACT_MS);
-      if (typeof shot.data !== "string" || !shot.data) throw new Error("The page gave no screenshot.");
-      return shot.data;
-    },
+    screenshot: (): Promise<string> =>
+      timed(async () => {
+        const shot = await send("Page.captureScreenshot", { format: "png" });
+        if (typeof shot.data !== "string" || !shot.data) throw new Error("The page gave no screenshot.");
+        return shot.data;
+      }),
   };
 }
 
