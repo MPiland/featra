@@ -20,7 +20,15 @@ export interface ServiceAgentsDeps
   extends
     Pick<
       ServiceOptions,
-      "dataDir" | "gitCommand" | "mcpEntry" | "mcpExecPath" | "logs" | "driveBrowser" | "browserOff" | "browserOn"
+      | "dataDir"
+      | "gitCommand"
+      | "mcpEntry"
+      | "mcpExecPath"
+      | "logs"
+      | "driveBrowser"
+      | "browserOff"
+      | "browserOn"
+      | "browserDone"
     >,
     Pick<AgentBridgeDeps, "starts" | "spawns" | "reports" | "checkSettings" | "changes" | "proofQuestion"> {
   scan: StoryMessageDeps["scan"];
@@ -37,6 +45,16 @@ export interface ServiceAgentsDeps
 
 export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
   const { scan, lane, now, log, chats, gitCommand, dataDir } = deps;
+  const browser = createBrowserAgent({
+    chats,
+    projectOn: readBrowserTools(dataDir),
+    drive: deps.driveBrowser,
+    off: deps.browserOff,
+    on: deps.browserOn,
+    done: deps.browserDone,
+    own: deps.ownHosts,
+    dataDir,
+  });
   return createAgentBridge({
     entry: deps.mcpEntry ?? null,
     execPath: deps.mcpExecPath,
@@ -57,14 +75,6 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
     changes: deps.changes,
     actions: createActionRequest({ chats }),
     proofQuestion: deps.proofQuestion,
-    browser: createBrowserAgent({
-      chats,
-      projectOn: readBrowserTools(dataDir),
-      drive: deps.driveBrowser,
-      off: deps.browserOff,
-      on: deps.browserOn,
-      own: deps.ownHosts,
-      dataDir,
-    }),
+    browser,
   });
 }

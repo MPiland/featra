@@ -3615,3 +3615,15 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - Only Featra's own questions are options-only. An agent's AskUserQuestion can't take the Other box away (`agentQuestions` drops `optionsOnly`).
   - The chat header stays on one row: nothing in it wraps, and only the model and mode give way, cut short with an ellipsis.
   - `project-switches.json`'s store is keyed like a project folder, without case on Windows and macOS. Moving a file that isn't JSON to `.bad` is tried again while Windows holds it.
+
+## 2026-11-30 — STORY-83 the agent bar stays until the turn ends (developer)
+
+- **Finding**: the bar didn't flicker before. After an agent's first call it stayed "driving" until its tools were switched off or the pane closed (ADR 0050: "no idle timeout yet"). What changes for the user is that the bar now clears when the agent's turn ends.
+- **Turn end from the session manager**: `ChatManager.onTurnEnd` tells listeners when a chat's turn ends (its `turn-end` event: done, stopped or failed) and when its session ends (`end`, a project closed). The server's browser agent subscribes, so the wiring is tested as it runs. Nothing is inferred from timing.
+- **Per project**: the browser agent keeps, per chat, the project its current turn called the tools on. When that turn ends and no other chat's current turn called them on the same project, the server sends `browserDone { dir }` (host-messages). Another chat's turn ending leaves the bar of the chat still driving.
+- **The host**: `done(dir)` clears a free, driving pane. A pane busy with a call or paused gets `ended`: a call under way keeps its guards until it ends, then clears; a paused pane stays the user's until Hand back, which then shows off. A new turn's call clears `ended`, so Hand back after it gives the pane to that turn. ADR 0050's guards are unchanged.
+- **Server restart**: main remembers each project a server child asked to drive and, when the child exits, clears their bars as its turns end with it.
+- **Spec changes**:
+  - The STORY-40 journey's bar is no longer visible after the agent's turn ends: it now checks the bar during a turn that waits on a question between two browser calls (`drive_browser hold` in fake-agent-browser.mjs) and hidden after. The pause is taken between those calls, the pane stays paused after the turn, and Hand back clears the bar. The driving and paused shots are taken mid-turn.
+  - Tools switched off on a paused pane: during the turn the pane stays paused (STORY-40, unchanged), and Hand back shows off. Once its turn has ended, switching off clears it (AC4). Question for the Dev Lead whether the during-turn case should clear too.
+- **Server send guard**: `main.ts` sends to the host only while `process.connected`. A chat's session ending as the host closes the channel (its turn-end now tells the host) would otherwise raise a closed-channel error.

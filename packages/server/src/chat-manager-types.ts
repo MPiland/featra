@@ -175,6 +175,11 @@ export interface ChatManager {
   ) => { inbox: Inbox; stop: () => void };
   /** Calls `listener` with each request a chat of the project asks, as it is asked, whatever the wait; returns the stop. */
   watchAsked: (dir: string | null, listener: (item: InboxItem) => void) => () => void;
+  /**
+   * Calls `listener` with a chat's id each time its turn ends (a turn-end is recorded: done, stopped or failed) and
+   * when its session ends (STORY-83), until the returned stop. A chat whose session ends between turns is told too.
+   */
+  onTurnEnd: (listener: (id: string) => void) => () => void;
   /** Every provider the manager runs, and whether its agent is installed. */
   providers: () => Promise<ProviderInfo[]>;
   /**

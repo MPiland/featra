@@ -69,6 +69,7 @@ export function createServices({
   driveBrowser,
   browserOff,
   browserOn,
+  browserDone,
   devServers,
 }: ServiceOptions): Services {
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
@@ -177,6 +178,7 @@ export function createServices({
     driveBrowser,
     browserOff,
     browserOn,
+    browserDone,
     ownHosts: (dir) => proof.servers.hosts(dir),
     starts,
     spawns,

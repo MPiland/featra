@@ -195,7 +195,7 @@ export function query({ prompt, options }) {
       } else if (brief && process.env.FEATRA_E2E_STORY_TURN === "slow") {
         yield* slow(["The worktree is clean."], "Starting the story.");
       } else if (said.startsWith("drive_browser")) {
-        yield* browserTurn(helpers, options, said);
+        yield* browserTurn(helpers, options, said, turn.signal);
       } else if (said.includes("design findings") || said.includes("design clear")) {
         yield* designLeadTurn(helpers, options, said);
       } else if (said.includes("request_action")) {

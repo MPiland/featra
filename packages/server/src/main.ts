@@ -15,7 +15,8 @@ import { nodeRoleFs } from "./role-fs.ts";
 import { createServices } from "./services.ts";
 import { startServer, type RunningServer } from "./ws-server.ts";
 
-const send = (message: ServerMessage) => process.send?.(message);
+// Nothing is sent once the host is gone: Node would raise the closed channel as an error while the chats save.
+const send = (message: ServerMessage) => process.connected && process.send?.(message);
 const log = (message: string) => send({ type: "log", message });
 
 const allowed = createAllowedProjects();
@@ -35,6 +36,7 @@ const services = createServices({
   driveBrowser: browser.drive,
   browserOff: (dir) => browser.off(dir),
   browserOn: (dir) => browser.on(dir),
+  browserDone: (dir) => browser.done(dir),
 });
 const { api, agents } = services;
 let server: RunningServer | undefined;

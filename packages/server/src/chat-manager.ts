@@ -105,6 +105,7 @@ export function createChatManager({
   const subagents = createSubagents({ chats, newId, now, listChanged: (dir) => listChanged(dir), log });
   const tell = <T>(listeners: Iterable<(value: T) => void>, value: T) => tellAll(listeners, value, log);
   const lists = createListWatchers(list, same, log);
+  const turnEnds = new Set<(id: string) => void>();
   const listChanged = (dir: string) => lists.changed(dir);
 
   const saver = chatSaver(
@@ -128,6 +129,7 @@ export function createChatManager({
       mirror.clear(c, (tool) => desk.holdsApp(c.id, tool));
       stories.release(c);
       notices.turnEnded(c, event.outcome);
+      tell(turnEnds, c.id);
     }
     c.events?.push(event);
     tell(c.listeners, event);
@@ -194,6 +196,8 @@ export function createChatManager({
     c.running = false;
     c.asks = [];
     c.summary = idleSummary(c.summary);
+    // A turn its session took with it ends here: no turn-end is recorded for it.
+    tell(turnEnds, c.id);
   }
 
   const notices = createStoryNotices({
@@ -288,6 +292,10 @@ export function createChatManager({
     watchList: (dir, listener) => lists.watch(dir, listener),
     watchInbox: inbox.watch,
     watchAsked: inbox.watchAsked,
+    onTurnEnd(listener) {
+      turnEnds.add(listener);
+      return () => void turnEnds.delete(listener);
+    },
     closeProjects: (keep) => closeProjects(chats, keep, end, listChanged),
     close() {
       for (const c of chats.values()) end(c);

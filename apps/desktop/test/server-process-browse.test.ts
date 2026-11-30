@@ -11,6 +11,7 @@ const BROWSING = join(import.meta.dirname, "browsing-server.mjs");
 
 function browsingServer() {
   const ons: string[] = [];
+  const dones: string[] = [];
   const calls: { signal: AbortSignal; finish: (outcome: BrowserOutcome) => void }[] = [];
   const server = createServerProcess({
     script: BROWSING,
@@ -18,8 +19,9 @@ function browsingServer() {
     log: () => {},
     browse: (_request, signal) => new Promise((finish) => calls.push({ signal, finish })),
     browserOn: (dir) => void ons.push(dir),
+    browserDone: (dir) => void dones.push(dir),
   });
-  return { server, calls, ons };
+  return { server, calls, ons, dones };
 }
 
 const settled = () => new Promise((resolve) => setImmediate(resolve));
@@ -51,5 +53,29 @@ describe("the server's Browser pane asks across a restart", () => {
     await server.setProjects(["on"]);
     expect(ons).toEqual(["D:/p"]);
     await server.stop();
+  });
+});
+
+describe("the agent bar across a server restart (STORY-83)", () => {
+  it("passes on the turns that drove a project's pane ending", async () => {
+    const { server, dones } = browsingServer();
+    await server.setProjects(["done"]);
+    expect(dones).toEqual(["D:/p"]);
+    await server.stop();
+  });
+
+  it("clears the bar of each project a server drove when it exits, as its turns end with it", async () => {
+    const { server, dones } = browsingServer();
+    await server.setProjects(["browse"]);
+    expect(dones).toEqual([]);
+    await server.stop();
+    expect(dones).toEqual(["D:/p"]);
+  });
+
+  it("clears no bar for a server that drove no pane", async () => {
+    const { server, dones } = browsingServer();
+    await server.setProjects(["on"]);
+    await server.stop();
+    expect(dones).toEqual([]);
   });
 });

@@ -36,6 +36,8 @@ export interface Session {
   current: AbortSignal | null;
   /** The tools were switched off while the pane was busy or the user's: shown as off once it is free. */
   stopped: boolean;
+  /** The turns that drove the pane ended while it was busy or the user's (STORY-83): shown as off once it is free. */
+  ended: boolean;
   /** A host the page was stopped from going to since the agent last heard. */
   blocked: string | null;
   page: AgentPage;
@@ -67,9 +69,10 @@ export const refused = (s: Session, url: string, mainFrame = true): boolean => {
   return true;
 };
 
-/** The agent is off on `pane`: an off waiting on it is done. */
+/** The agent is off on `pane`: an off or a turn's end waiting on it is done. */
 export function stop(pane: AgentPane, s: Session) {
   s.stopped = false;
+  s.ended = false;
   set(pane, s, "off");
 }
 

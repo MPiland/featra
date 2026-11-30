@@ -53,7 +53,9 @@ export type ServerMessage =
   /** Project `dir`'s browser tools were switched off: its pane's agent stops. */
   | { type: "browserOff"; dir: string }
   /** Project `dir`'s browser tools, switched off, are on again: an off its pane hasn't shown yet is dropped. */
-  | { type: "browserOn"; dir: string };
+  | { type: "browserOn"; dir: string }
+  /** The turns that drove project `dir`'s pane have ended (STORY-83): its agent bar clears once the pane is free. */
+  | { type: "browserDone"; dir: string };
 
 /** True for a whole number JavaScript holds exactly, narrowing it to a number. */
 const wholeNumber = (value: unknown): value is number => Number.isSafeInteger(value);
@@ -95,7 +97,10 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
 }
 
 function parseBrowserAsk(raw: Record<string, unknown>): ServerMessage | null {
-  if ((raw.type === "browserOff" || raw.type === "browserOn") && typeof raw.dir === "string")
+  if (
+    (raw.type === "browserOff" || raw.type === "browserOn" || raw.type === "browserDone") &&
+    typeof raw.dir === "string"
+  )
     return { type: raw.type, dir: raw.dir };
   if (raw.type === "browserCancel" && wholeNumber(raw.seq)) return { type: "browserCancel", seq: raw.seq };
   const call = parseBrowserCall(raw.call);

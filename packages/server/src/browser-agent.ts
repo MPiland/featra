@@ -10,6 +10,8 @@
  *   on it, which is asked about here in turn.
  * - Switched off, for the chat or in Settings, a chat's calls in flight end at once, the host is told to do no more of
  *   them, and its pane's agent stops. A call the host doesn't answer in time ends too.
+ * - The pane's agent bar lasts the turn (STORY-83): when the last turn that called the tools on a project's pane ends,
+ *   the host is told the agent is done.
  *
  * The switches and the allowed hosts are kept in the app's data folder, not the project's config, so a repository
  * can't allow hosts for whoever clones it. No model is asked.
@@ -35,7 +37,14 @@ import { projectKey } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { createCallRegistry, type McpCall } from "./call-registry.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { NO_PANE_HOST, type BrowserOff, type BrowserOn, type DriveBrowser, type DriveRequest } from "./host-browser.ts";
+import {
+  NO_PANE_HOST,
+  type BrowserDone,
+  type BrowserOff,
+  type BrowserOn,
+  type DriveBrowser,
+  type DriveRequest,
+} from "./host-browser.ts";
 import { createJsonStore } from "./json-store.ts";
 
 /** The question's row name, as an agent's tool would show. */
@@ -84,7 +93,8 @@ function driven(asked: DriveRequest, signal: AbortSignal, driveBrowser: DriveBro
 }
 
 export interface BrowserAgentDeps {
-  chats: Pick<ChatManager, "info" | "askQuestion">;
+  /** The session manager: its turns' ends (`onTurnEnd`), when given, end the agent bar on their pane (STORY-83). */
+  chats: Pick<ChatManager, "info" | "askQuestion"> & Partial<Pick<ChatManager, "onTurnEnd">>;
   /** The project's setting in effect: its own `browserTools`, else the app default, else off. */
   projectOn: (dir: string) => Promise<boolean>;
   /** The desktop host that drives the pane; without it every call says so. */
@@ -93,6 +103,8 @@ export interface BrowserAgentDeps {
   off?: BrowserOff;
   /** Tells the host project `dir`'s browser tools, switched off, are on again, so an off it holds back is dropped. */
   on?: BrowserOn;
+  /** Tells the host the turns that drove project `dir`'s pane have ended, so its agent bar clears (STORY-83). */
+  done?: BrowserDone;
   /** The hosts of project `dir`'s own dev servers that are running (`webHost`): the agent opens them unasked. */
   own?: (dir: string) => string[];
   dataDir?: string;
@@ -100,7 +112,7 @@ export interface BrowserAgentDeps {
 }
 
 export function createBrowserAgent(deps: BrowserAgentDeps) {
-  const { chats, projectOn, drive, off, on: onAgain, own = () => [], dataDir, newId = randomUUID } = deps;
+  const { chats, projectOn, drive, off, on: onAgain, done, own = () => [], dataDir, newId = randomUUID } = deps;
   const store = dataDir ? createJsonStore(dataDir, "browser-agent.json", normalize) : null;
   let memory: Kept = normalize(undefined);
   const kept = async () => (store ? store.load() : memory);
@@ -115,6 +127,8 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
   const called = new Map<string, string>();
   /** The chats switched off after they called, with their project: the ones whose pane is told when they are on again. */
   const stopped = new Map<string, string>();
+  /** The chats that called the tools in the turn they are in, with their project: its pane's bar lasts their turns. */
+  const turns = new Map<string, string>();
   const listeners = new Set<(chat: string | null) => void>();
   const changed = (chat: string | null) => {
     for (const listener of listeners) listener(chat);
@@ -195,6 +209,20 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
     return dir;
   }
 
+  /**
+   * `chat`'s turn ended, or its session did (STORY-83). If it called the tools in that turn, its project's pane is
+   * told the agent is done, unless another chat of the project is still in a turn that called them. A switch-off the
+   * turn outlived is forgotten: switched on again after it, the pane isn't given back to an agent whose turn is over.
+   */
+  chats.onTurnEnd?.((chat) => {
+    stopped.delete(chat);
+    const dir = turns.get(chat);
+    if (dir === undefined) return;
+    turns.delete(chat);
+    const key = projectKey(dir);
+    if (![...turns.values()].some((other) => projectKey(other) === key)) done?.(dir);
+  });
+
   return {
     toolsOn,
     /** Switches the browser tools for `chat` alone; the chat's MCP is told to list its tools again. */
@@ -215,7 +243,10 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
       if (!parsed.ok) throw new ApiError(parsed.error);
       const stop = new AbortController();
       const dir = chats.info(chat)?.dir;
-      if (dir !== undefined) remember(called, chat, dir);
+      if (dir !== undefined) {
+        remember(called, chat, dir);
+        remember(turns, chat, dir);
+      }
 
       const mine = running.get(chat) ?? new Set<AbortController>();
       running.set(chat, mine.add(stop));
