@@ -3484,3 +3484,10 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - Artifacts and Plugins are hidden from the main navigation until they're built.
 - Built right after FEAT-10. STORY-77 comes first; STORY-78 to 81 build on its tokens.
 - Stories, in order: STORY-77 Design tokens and a readable chat; STORY-78 One set of buttons, fields and menus; STORY-79 Evidence first on the card; STORY-80 One page layout and no dead ends; STORY-81 Plain language everywhere.
+
+## 2026-11-30 — A standard composer, and FEAT-22 Attachments and dictation (user and dev-lead)
+
+- The composer follows the common ADE layout. One framed box holds the text, with + at its left and the mic and Send (Stop while the agent works) at its right. The model menu, Mode and Role sit small in one row below the box. The model menu shows the model and reasoning level together.
+- The layout is polish, so it is STORY-82 in FEAT-21, built right after STORY-77. Attachments and the mic are new capabilities, so they are FEAT-22, built after FEAT-21.
+- Dictation uses the operating system's own dictation: no audio recorded by Featra, no download, no model. Linux has none, so the mic isn't shown there.
+- STORY-40 browser answers: an agent asking to open a page with no pane open opens one; story agents get the tools from the project setting, with the chat switch able to override it; the "Agent is using the browser" bar stays until the agent's turn ends (STORY-83 in FEAT-10).

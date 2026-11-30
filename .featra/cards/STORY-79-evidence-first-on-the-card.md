@@ -4,7 +4,7 @@ type: story
 title: Evidence first on the card
 status: New
 parent: FEAT-21
-order: 3
+order: 4
 origin: planned
 role: developer
 agent: claude
