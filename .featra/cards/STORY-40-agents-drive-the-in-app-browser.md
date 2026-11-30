@@ -2,7 +2,7 @@
 id: STORY-40
 type: story
 title: Agents drive the in-app browser
-status: New
+status: In Progress
 parent: FEAT-10
 order: 4
 origin: planned
@@ -11,7 +11,7 @@ agent: claude
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/story-40-agents-drive-the-browser
 pr: null
 created: 2026-11-05T23:42:12Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-11-30T03:06:15Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
