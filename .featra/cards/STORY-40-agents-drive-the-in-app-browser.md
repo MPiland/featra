@@ -2,7 +2,7 @@
 id: STORY-40
 type: story
 title: Agents drive the in-app browser
-status: In Review
+status: Done
 parent: FEAT-10
 order: 4
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-11-30T13:12:13Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-11-30T13:12:13Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
