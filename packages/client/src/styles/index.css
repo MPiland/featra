@@ -15,6 +15,8 @@
 @import "./bugs.css";
 @import "./card-pane.css";
 @import "./card-proof.css";
+@import "./browser.css";
+@import "./annotate.css";
 @import "./evidence.css";
 @import "./card-review.css";
 @import "./feature-progress.css";
@@ -23,5 +25,6 @@
 @import "./chat-list.css";
 @import "./chat-story.css";
 @import "./chat-question.css";
+@import "./annotation-chip.css";
 @import "./inbox.css";
 @import "./needs.css";

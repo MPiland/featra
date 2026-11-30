@@ -65,6 +65,19 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
   project setting, asked once when its first feature is shaped and changed in Settings > Project (ADR 0044).
 - **Dev server** — the project's own server for its pages, started by Featra in a story's worktree with the command
   the user confirmed. One per story, reused; it serves captured screenshots and **Preview**, the window that opens it.
+- **Browser pane** — a pane docked in the main window beside a card or chat, showing a story's or feature's dev
+  server, or any web address, as a device of the user's choice. Closing it stops the dev server it started.
+- **Annotation** — a comment on an element, several elements or a region of the Browser pane's page, with what Annotate
+  captured there: a screenshot, the viewport, the address, selectors, DOM snippets, styles, console errors and a source-file
+  hint. Numbered on the page by a marker. Unsent ones last until the pane closes (ADR 0048).
+- **Send** — the Browser pane's annotations put in a chat's composer as one "Annotations · N" chip, beside the user's
+  text and never in it, by default in the chat tied to what the pane previews. Sent, they go as each marked screenshot
+  (or, for an agent that takes no images, its file) and a details block: what Featra measured, and what the page wrote
+  only when it is the user's own dev server (ADR 0049).
+- **Browser tools** — the Featra MCP's tools by which an agent opens, reads, clicks, types in, screenshots and reads the
+  console of the Browser pane the user sees. Off by default; on per project or per chat. The agent opens the user's dev
+  server and hosts the user allowed; any other host is asked first (ADR 0050).
+- **Hand back** — what gives the Browser pane back to the agent after the user's own input in it paused the agent.
 - **Evidence state** — what is actually known about a story:
   - **Reported** — an agent said so (ticked a task, moved a stage).
   - **Verified** — the PR's CI checks passed.

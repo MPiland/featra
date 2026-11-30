@@ -5,6 +5,8 @@
  * as the live stream.
  */
 import { isRecord, type ChatEvent } from "@featra/work-format";
+import { readDetailsBlock } from "@featra/work-format/annotation-details";
+import type { AnnotationSummary } from "@featra/work-format/annotations";
 import { createClaudeTranslator, type ClaudeTranslator } from "./claude-messages.ts";
 
 /** The SDK's session reader, narrowed to what Featra asks of it. Tests use the real one on a folder of their own. */
@@ -23,15 +25,22 @@ const turnEnd = (translator: ClaudeTranslator): ChatEvent[] => {
   return usage ? [usage, DONE] : [DONE];
 };
 
-/** What the user typed, when a user message is a prompt: text, not the tool results the agent is handed. */
-function promptText(content: unknown): string | null {
-  if (typeof content === "string") return content;
+/**
+ * What the user typed, when a user message is a prompt: text, not the tool results the agent is handed. Annotations
+ * sent with it (STORY-76) come back from their details block, the last text block, as the summaries the live thread
+ * showed, and never as text; their screenshots are named there.
+ */
+function promptText(content: unknown): { text: string; annotations?: AnnotationSummary[] } | null {
+  if (typeof content === "string") return { text: content };
   if (!Array.isArray(content) || content.length === 0) return null;
   const blocks = content.filter(isRecord);
-  if (blocks.length !== content.length || !blocks.every((b) => b.type === "text")) return null;
-  return blocks.map((b) => (typeof b.text === "string" ? b.text : "")).join("\n");
+  if (blocks.length !== content.length || !blocks.every((b) => b.type === "text" || b.type === "image")) return null;
+  const texts = blocks.filter((b) => b.type === "text").map((b) => (typeof b.text === "string" ? b.text : ""));
+  const last = texts.at(-1);
+  const annotations = last === undefined ? null : readDetailsBlock(last);
+  if (annotations) return { text: texts.slice(0, -1).join("\n"), annotations };
+  return texts.length ? { text: texts.join("\n") } : null;
 }
-
 /**
  * A session's messages as chat events: each prompt starts a turn, and each turn ended before the next one began. A
  * subagent's own messages stay out, as they do live.
@@ -48,7 +57,7 @@ export function transcriptEvents(messages: readonly unknown[]): ChatEvent[] {
       continue;
     }
     if (open) events.push(...turnEnd(translator));
-    events.push({ type: "user", text: prompt });
+    events.push({ type: "user", ...prompt });
     open = true;
   }
   if (open) events.push(...turnEnd(translator));

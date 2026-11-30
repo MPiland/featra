@@ -72,6 +72,7 @@ vi.mock("electron", () => ({
   },
 }));
 
+import type { OpenAsk } from "../src/dev-pages.ts";
 const pages = await import("../src/dev-pages.ts");
 const guard = (contents: FakeContents) => pages.guardContents(contents as never);
 
@@ -164,6 +165,28 @@ describe("where a window may go", () => {
     expect(go(app, "will-redirect", "https://example.com/")).toBe(true);
     expect(pages.mayNavigate(app as never, `${ORIGIN}/`)).toBe(false);
     expect(app.setWindowOpenHandler.mock.calls[0]?.[0]()).toEqual({ action: "deny" });
+  });
+
+  // STORY-40, re-review of PR #99: with no agent driver wired to say where a page may open a window, none is opened.
+  it("doesn't follow a Browser pane page's new window while nothing checks where it goes", () => {
+    const pane = Object.assign(new FakeContents(), {
+      loads: [] as string[],
+      getURL: () => "https://example.com/list",
+      loadURL(url: string) {
+        this.loads.push(url);
+        return Promise.resolve();
+      },
+    });
+    guard(pane);
+    pages.allowBrowsing(pane as never);
+    const open = pane.setWindowOpenHandler.mock.calls[0]![0] as (ask: OpenAsk) => { action: string };
+    const ask = {
+      url: "https://example.com/new",
+      disposition: "foreground-tab",
+      referrer: { url: "https://example.com/" },
+    };
+    expect(open(ask)).toEqual({ action: "deny" });
+    expect(pane.loads).toEqual([]);
   });
 });
 

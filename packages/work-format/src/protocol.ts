@@ -13,6 +13,7 @@ import type { EvidenceFile } from "./evidence-link.ts";
 import type { ChatControlState, SettingsChange } from "./chat-controls.ts";
 import type { ChatEvent, ChatSnapshot } from "./chat-events.ts";
 import type { ChatList } from "./chat-list.ts";
+import type { SentAnnotation } from "./annotation-page.ts";
 import type { Inbox, InboxItem } from "./inbox.ts";
 import type { NeedsList } from "./project-needs.ts";
 import type { FeatureReview } from "./review-types.ts";
@@ -208,7 +209,9 @@ export interface ServerMethods extends SettingsMethods {
   /** Changes the chat's role, model, effort or permission mode from its next turn; answers with the new state. */
   "chat.configure": { params: { id: string; change: SettingsChange }; result: ChatControlState };
   /** Sends the user's message: starts a turn. */
-  "chat.send": { params: { id: string; text: string }; result: null };
+  "chat.send": { params: { id: string; text: string; annotations?: SentAnnotation[] }; result: null };
+  /** A sent annotation's screenshot as a PNG data URL, for the thread (STORY-76); null for any file not one. */
+  "chat.image": { params: { path: string }; result: string | null };
   /** Interrupts the running turn. */
   "chat.stop": { params: { id: string }; result: null };
   /** Removes an ended subagent from its session's nest (STORY-55); refused for any other chat, or one still running. */
@@ -231,6 +234,8 @@ export interface ServerMethods extends SettingsMethods {
    * when the entry is already removed or the user has edited it.
    */
   "chat.undoLog": { params: { id: string; entry: string }; result: null };
+  /** Whether the chat's agent has the browser tools (STORY-40); `on` switches them for this chat alone. */
+  "chat.browserTools": { params: { id: string; on?: boolean }; result: { on: boolean } };
   /**
    * The project's chats and the providers they group under (STORY-21); then, until `work.unwatch`, a `chat.list` push
    * each time a row changes. The request's id names the watch.

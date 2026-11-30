@@ -1,4 +1,5 @@
 /** The session manager's interface and its dependencies (ADR 0018); `chat-manager.ts` builds it. */
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import type {
   ActionOutcome,
   Answers,
@@ -18,7 +19,7 @@ import type {
 import type { StoryStartOpts } from "./chat-stories.ts";
 import type { ChatStore } from "./chat-store.ts";
 import type { Timers } from "./inbox.ts";
-import type { ApprovalHandler, McpServerSpec, ProviderAdapter } from "./provider.ts";
+import type { ApprovalHandler, ImageAttachment, ImageLimits, McpServerSpec, ProviderAdapter } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 
 /** What gives a chat's agent the Featra MCP, and takes it back when the agent ends (STORY-47). */
@@ -81,9 +82,9 @@ export interface ChatManager {
   askAction: (id: string, request: AppApproval, signal: AbortSignal) => Promise<ActionOutcome | null>;
   /**
    * Asks the user the app's own question in chat `id` (STORY-25's proof question), on the question card agents use. It
-   * outlives the turn. The answers; null when the chat's agent ends first.
+   * outlives the turn. The answers; null when the chat's agent ends first, or `signal` (the call that asked) ends it.
    */
-  askQuestion: (id: string, request: AppQuestion) => Promise<Answers | null>;
+  askQuestion: (id: string, request: AppQuestion, signal?: AbortSignal) => Promise<Answers | null>;
   /** Puts a notice in the Dev Lead's chat `id`, as story sessions' notices are (STORY-12: how a merge it asked for went). */
   notify: (id: string, notice: Notice) => void;
   /** Puts a notice of the story session `id` in its Dev Lead's chat, after its turn's own when the turn is on (STORY-73). */
@@ -119,7 +120,16 @@ export interface ChatManager {
    * user's own name replaces anything. Pushes the list and saves.
    */
   retitle: (id: string, title: string, by: TitleBy) => void;
-  send: (id: string, text: string) => void;
+  /**
+   * Sends the user's message, with the annotations sent with it (STORY-76) and their screenshots as read, in order:
+   * those the agent can't take are named by path in the details block.
+   */
+  send: (
+    id: string,
+    text: string,
+    images?: readonly ImageAttachment[],
+    annotations?: readonly SentAnnotation[],
+  ) => void;
   /** Interrupts the running turn, if any. */
   stop: (id: string) => Promise<void>;
   /** Removes an ended subagent from its session's nest (STORY-55); refused for any other chat, or one still running. */
@@ -128,6 +138,8 @@ export interface ChatManager {
   approve: (id: string, tool: string, answer: ApprovalAnswer) => void;
   /** The user's answers to a question the chat waits on (STORY-46); refused when it isn't waiting or isn't answered. */
   answer: (id: string, tool: string, answers: Answers) => void;
+  /** The images a message to the chat may carry to its agent (STORY-76); undefined when it takes none, or has none. */
+  imageLimits: (id: string) => ImageLimits | undefined;
   /** The chat's project folder, or null when there is no such chat. */
   dirOf: (id: string) => string | null;
   /** An open chat's working folder and how its entries name it as their session, or null when it isn't open. */
@@ -138,6 +150,8 @@ export interface ChatManager {
     session: string;
     /** Its role's id: `DEV_LEAD_ROLE` for the Dev Lead's chat. */
     role?: string;
+    /** A turn is running (STORY-83: the agent bar lasts it). */
+    running?: boolean;
     story?: boolean;
     storyId?: string;
     /** A story session's Dev Lead: the chat it nests under. */
@@ -163,6 +177,11 @@ export interface ChatManager {
   ) => { inbox: Inbox; stop: () => void };
   /** Calls `listener` with each request a chat of the project asks, as it is asked, whatever the wait; returns the stop. */
   watchAsked: (dir: string | null, listener: (item: InboxItem) => void) => () => void;
+  /**
+   * Calls `listener` with a chat's id each time its turn ends (a turn-end is recorded: done, stopped or failed) and
+   * when its session ends (STORY-83), until the returned stop. A chat whose session ends between turns is told too.
+   */
+  onTurnEnd: (listener: (id: string) => void) => () => void;
   /** Every provider the manager runs, and whether its agent is installed. */
   providers: () => Promise<ProviderInfo[]>;
   /**

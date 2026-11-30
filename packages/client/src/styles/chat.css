@@ -179,3 +179,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* STORY-76: a story session's composer, shown only while it holds a draft. */
+.chat-composer.draft-only {
+  background: var(--side);
+}

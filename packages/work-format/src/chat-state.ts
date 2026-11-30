@@ -3,6 +3,7 @@
  * without React: deltas join into one reply, each tool call is one row that its result and a denial update, and a
  * turn is running from the user's message until it ends.
  */
+import type { AnnotationSummary } from "./annotation-page.ts";
 import type { AllowScope } from "./approvals.ts";
 import type { ChatEvent, ChatProblem } from "./chat-events.ts";
 import type { ChatUsage } from "./chat-controls.ts";
@@ -30,7 +31,7 @@ export type ToolQuestion =
   | { status: "answered"; questions: Question[]; answers: Answers };
 
 export type ChatItem =
-  | { kind: "user"; key: string; text: string }
+  | { kind: "user"; key: string; text: string; annotations?: AnnotationSummary[] }
   | { kind: "assistant"; key: string; block: string; text: string }
   /** The agent's thinking, where the provider exposes it (STORY-53). */
   | { kind: "thinking"; key: string; block: string; text: string }
@@ -159,7 +160,15 @@ const endTools = (state: ChatState, stopped: boolean): ChatState => ({
 export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
   switch (event.type) {
     case "user":
-      return { ...push(state, { kind: "user", key: key(state), text: event.text }), running: true };
+      return {
+        ...push(state, {
+          kind: "user",
+          key: key(state),
+          text: event.text,
+          ...(event.annotations ? { annotations: event.annotations } : {}),
+        }),
+        running: true,
+      };
     case "started":
       return { ...state, model: event.model };
     case "usage":

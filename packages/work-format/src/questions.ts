@@ -19,6 +19,8 @@ export interface Question {
   options: QuestionOption[];
   /** The user may choose several options at once. */
   multiSelect: boolean;
+  /** Only the options may be chosen: the card offers no Other box for the user's own words. */
+  optionsOnly?: boolean;
 }
 
 /** The user's answers: for each question's text, what they chose (an option's label, or their own words for Other). */
@@ -43,6 +45,7 @@ function normalizeQuestion(raw: unknown): Question | null {
     header: typeof raw.header === "string" ? raw.header : "",
     options: options.filter((o): o is QuestionOption => o !== null),
     multiSelect: raw.multiSelect === true,
+    ...(raw.optionsOnly === true ? { optionsOnly: true } : {}),
   };
 }
 
@@ -56,14 +59,24 @@ export function normalizeQuestions(raw: unknown): Question[] | null {
 }
 
 /**
+ * The questions an agent's call asks, as `normalizeQuestions` reads them, but never options-only: only Featra's own
+ * questions take away the Other box, so an agent can't stop the user answering in their own words.
+ */
+export function agentQuestions(raw: unknown): Question[] | null {
+  return normalizeQuestions(raw)?.map(({ optionsOnly: _app, ...asked }) => asked) ?? null;
+}
+
+/**
  * The answers as the questions can take them, or null: each question answered, a single choice by exactly one thing,
- * a multiple choice by one or more. Blank answers are dropped and answers to other questions ignored.
+ * a multiple choice by one or more, and a question that takes only its options by their labels. Blank answers are
+ * dropped and answers to other questions ignored.
  */
 export function validAnswers(questions: readonly Question[], given: Answers): Answers | null {
   const answers: Answers = {};
-  for (const { question, multiSelect } of questions) {
+  for (const { question, multiSelect, optionsOnly, options } of questions) {
     const chosen = (given[question] ?? []).map((a) => a.trim()).filter(Boolean);
     if (chosen.length === 0 || (!multiSelect && chosen.length > 1)) return null;
+    if (optionsOnly && chosen.some((a) => !options.some((o) => o.label === a))) return null;
     answers[question] = chosen;
   }
   return answers;

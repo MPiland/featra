@@ -2,11 +2,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { EMPTY_CHAT } from "@featra/work-format/chat";
 import { ASK_MODE, modeLabel, modeWhere } from "@featra/work-format/modes";
 import { CHAT_COPY, type ChatBridge, type ChatRoleRef, type ChatUpdate } from "../../chats.ts";
+import { BrowserToolsSwitch } from "./BrowserToolsSwitch.tsx";
 import { Composer } from "./Composer.tsx";
 import { ComposerControls } from "./ComposerControls.tsx";
 import { ContextMeter } from "./ContextMeter.tsx";
 import { useChatControls } from "./use-chat-controls.ts";
 import { Transcript } from "./Transcript.tsx";
+import { sentImages } from "./sent-images.ts";
 import type { AcceptActions } from "../../card-pane.ts";
 import { AcceptStory } from "../work/AcceptStory.tsx";
 import { MergeStory, type MergeAction } from "../work/MergeStory.tsx";
@@ -82,6 +84,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           </span>
         )}
         {headerExtra}
+        {!chat.subagent && <BrowserToolsSwitch chats={chats} id={chat.id} onError={setActionError} />}
         {chat.subagent?.stoppable && (
           <button
             type="button"
@@ -117,6 +120,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           onAnswer: (tool, answer) => chats.approve(chat.id, tool, answer),
           onAnswerQuestion: (tool, answers) => chats.answer(chat.id, tool, answers),
           onUndoLog: (entry) => chats.undoLog(chat.id, entry),
+          loadImage: sentImages(chats),
         }}
       />
       {chat.story && story && (
@@ -131,17 +135,22 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           {chat.subagent ? CHAT_COPY.watchingSubagent : CHAT_COPY.watching}
         </p>
       )}
-      {!gone && !readOnly && (
+      {!gone && !chat.subagent && (
         <Composer
+          chatId={chat.id}
           running={running}
           fullAccess={fullAccess}
+          // A story session's agent is watched; its composer shows only with a draft Send put there (STORY-76).
+          draftOnly={readOnly}
           above={
-            <>
-              <ComposerControls model={controls} onError={setActionError} />
-              <ContextMeter usage={usage} />
-            </>
+            readOnly ? undefined : (
+              <>
+                <ComposerControls model={controls} onError={setActionError} />
+                <ContextMeter usage={usage} />
+              </>
+            )
           }
-          onSend={(text) => chats.send(chat.id, text)}
+          onSend={(text, annotations) => chats.send(chat.id, text, annotations)}
           onStop={() => {
             setActionError(null);
             void chats.stop(chat.id).then(setActionError);

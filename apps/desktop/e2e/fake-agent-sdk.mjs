@@ -8,6 +8,7 @@
  * - "question": an AskUserQuestion call (a choice of one and a choice of several), asked through canUseTool; its result
  *   is the answers the user gave, as Claude hands them to the agent, and the reply says them back.
  * - "decide", "draft" and "report" are in fake-agent-mcp-turns.mjs.
+ * - "drive_browser ..." (STORY-40) drives the Browser pane through the Featra MCP's browser tools (fake-agent-browser.mjs).
  * - "decide": starts the Featra MCP from options.mcpServers over stdio, as Claude does, and calls its log_decision tool
  *   (STORY-47). Without the MCP (it is off in the project) the reply says so. The tool call is real; only the agent is
  *   faked.
@@ -35,6 +36,9 @@
  * - "slow": starts a reply and waits for interrupt().
  * - with FEATRA_E2E_STORY_TURN=slow, a story session's first message ("You are working on ...") is a slow turn that
  *   thinks first (STORY-53): it shows its thinking, then its reply, and waits for interrupt().
+ * - a message with images (STORY-76: content blocks, text then base64 images): "Got N images.", whatever its text.
+ *   With FEATRA_E2E_PROMPT_LOG set, each message's text blocks, joined, and its image count are appended to that file,
+ *   one JSON line a message, so a journey can read what the agent was given.
  * - anything else: streams "You said: <text>".
  *
  * Every assistant message reports its token use as the SDK does, growing by a thousand per user message (the first turn
@@ -46,6 +50,7 @@
  * and its reply names the earlier prompts it kept: "You said: <text>, after: <earlier>".
  */
 import { appendFileSync } from "node:fs";
+import { browserTurn } from "./fake-agent-browser.mjs";
 import { designLeadTurn, designStoryTurn } from "./fake-agent-design.mjs";
 import { evidenceTurn } from "./fake-agent-evidence.mjs";
 import { decideTurn, draftTurn, reportTurn } from "./fake-agent-mcp-turns.mjs";
@@ -127,6 +132,13 @@ async function* toolTurn(options, signal, twice) {
 }
 
 const nothing = () => {};
+
+/** A user message's text, and how many images it holds: a string, or content blocks as a message with images is sent. */
+function userContent(content) {
+  if (!Array.isArray(content)) return { text: String(content), images: 0 };
+  const text = content.filter((b) => b.type === "text").map((b) => b.text);
+  return { text: text.join("\n"), images: content.filter((b) => b.type === "image").length };
+}
 const helpers = { MAIN, assistant, toolResult, say, success, next: () => ++seq, seq: () => seq };
 
 export function query({ prompt, options }) {
@@ -159,7 +171,9 @@ export function query({ prompt, options }) {
 
   async function* run() {
     for await (const message of prompt) {
-      const text = String(message.message.content);
+      const { text, images } = userContent(message.message.content);
+      const prompts = process.env.FEATRA_E2E_PROMPT_LOG;
+      if (prompts) appendFileSync(prompts, `${JSON.stringify({ text, images })}\n`);
       turns += 1;
       sessionModel = String(options.model);
       yield { ...MAIN, type: "system", subtype: "init", session_id: session.id, model: options.model };
@@ -167,7 +181,10 @@ export function query({ prompt, options }) {
       // A story session's first message is the card, which holds any word: only its marker routes it, never a keyword.
       const brief = text.startsWith("You are working on");
       const said = brief ? "" : text;
-      if (brief && process.env.FEATRA_E2E_REPORT === "evidence") {
+      if (images > 0) {
+        yield* say(`Got ${images} images.`);
+        yield success(`Got ${images} images.`);
+      } else if (brief && process.env.FEATRA_E2E_REPORT === "evidence") {
         yield* evidenceTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_REPORT === "proof") {
         yield* proofTurn(helpers, options, text);
@@ -177,6 +194,8 @@ export function query({ prompt, options }) {
         yield* reportTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_STORY_TURN === "slow") {
         yield* slow(["The worktree is clean."], "Starting the story.");
+      } else if (said.startsWith("drive_browser")) {
+        yield* browserTurn(helpers, options, said, turn.signal);
       } else if (said.includes("design findings") || said.includes("design clear")) {
         yield* designLeadTurn(helpers, options, said);
       } else if (said.includes("request_action")) {

@@ -1,5 +1,7 @@
 /** STORY-5: roles, chat events on the wire, the chat view's fold, and tool summaries. */
 import { describe, expect, it } from "vitest";
+import { ANNOTATION_LIMITS } from "../src/annotation-page.ts";
+import { ATTACHMENT_LIMITS } from "../src/attachments.ts";
 import {
   BUILT_IN_ROLES,
   chatSendParams,
@@ -16,6 +18,13 @@ import {
   type ChatEvent,
 } from "../src/index.ts";
 
+/** Annotation `number` as the client sends it with a message (STORY-76). */
+const sent = (number: number) => ({
+  number,
+  comment: "Bigger",
+  screenshot: `/data/attachments/s/annotation-${number}.png`,
+  page: { url: "http://localhost:5173/" },
+});
 describe("AC5: the built-in roles", () => {
   it("are the five, in picker order, each for Claude in Ask with a prompt, model and effort", () => {
     expect(BUILT_IN_ROLES.map((r) => r.name)).toEqual(["Researcher", "Analyst/Refiner", "Dev Lead", "Developer", "QA"]);
@@ -49,6 +58,33 @@ describe("the chat protocol (ADR 0015, ADR 0018)", () => {
     expect(chatStartParams({ dir: "/p" })).toBeNull();
     expect(chatSendParams({ id: "c1", text: "line one\nline two" })).toEqual({ id: "c1", text: "line one\nline two" });
     expect(chatSendParams({ id: "c1", text: " \n " })).toBeNull();
+  });
+
+  it("checks the annotations a message is sent with, which may go without text (STORY-76)", () => {
+    const read = chatSendParams({ id: "c1", text: "", annotations: [sent(1), sent(2)] });
+    expect(read?.text).toBe("");
+    expect(read?.annotations?.map((a) => [a.number, a.screenshot])).toEqual([
+      [1, "/data/attachments/s/annotation-1.png"],
+      [2, "/data/attachments/s/annotation-2.png"],
+    ]);
+    expect(chatSendParams({ id: "c1", text: "Look.", annotations: [] })).toEqual({ id: "c1", text: "Look." });
+    expect(chatSendParams({ id: "c1", text: " ", annotations: [] })).toBeNull();
+    expect(chatSendParams({ id: "c1", text: "Look.", annotations: "x" })).toBeNull();
+    expect(chatSendParams({ id: "c1", text: "Look.", annotations: [sent(1), { number: 0 }] })).toBeNull();
+    const many = Array.from({ length: ANNOTATION_LIMITS.annotations + 1 }, (_, i) => sent(i + 1));
+    expect(chatSendParams({ id: "c1", text: "Look.", annotations: many })).toBeNull();
+  });
+
+  it("takes as many annotations as the limit, and refuses a screenshot path longer than an attachment's (STORY-76)", () => {
+    const full = Array.from({ length: ANNOTATION_LIMITS.annotations }, (_, i) => sent(i + 1));
+    expect(chatSendParams({ id: "c1", text: "", annotations: full })?.annotations).toHaveLength(
+      ANNOTATION_LIMITS.annotations,
+    );
+    const at = `/data/${"a".repeat(ATTACHMENT_LIMITS.path - "/data/.png".length)}.png`;
+    expect(at).toHaveLength(ATTACHMENT_LIMITS.path);
+    expect(chatSendParams({ id: "c1", text: "", annotations: [{ ...sent(1), screenshot: at }] })).not.toBeNull();
+    const over = { ...sent(1), screenshot: `/${at}` };
+    expect(chatSendParams({ id: "c1", text: "", annotations: [over] })).toBeNull();
   });
 
   it("reads each event, and drops a malformed one", () => {

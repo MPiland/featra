@@ -4,12 +4,18 @@ import {
   IPC,
   normalizeEndpoint,
   normalizeAppSettings,
+  createAnnotationsReader,
+  normalizeAgentState,
+  normalizeBrowserState,
+  normalizeBrowserTarget,
   normalizeProjectSettings,
   normalizeProjects,
   normalizeProjectsResult,
   normalizeSettingsSnapshot,
+  normalizeTaken,
   normalizeUiState,
   normalizeWindowState,
+  serverBrowser,
   serverChats,
   serverChecks,
   serverInbox,
@@ -22,6 +28,13 @@ import {
 
 // The local server's WebSocket (ADR 0015). Main hands out its address and token; the page never sees either.
 const server = createServerClient(async () => normalizeEndpoint(await ipcRenderer.invoke(IPC.serverEndpoint)));
+
+/** Each screenshot comes once (STORY-75): the open pane's reader keeps those it was sent, for every listener. */
+let annotations: { key: string; read: ReturnType<typeof createAnnotationsReader> } | null = null;
+function readAnnotations(key: string, state: unknown) {
+  if (annotations?.key !== key) annotations = { key, read: createAnnotationsReader() };
+  return annotations.read(state);
+}
 
 const bridge: FeatraBridge = {
   platform: process.platform,
@@ -84,6 +97,66 @@ const bridge: FeatraBridge = {
       };
       ipcRenderer.on(IPC.notificationsOpenChat, handler);
       return () => void ipcRenderer.removeListener(IPC.notificationsOpenChat, handler);
+    },
+  },
+  // The Browser pane (STORY-74): its dev server from the local server, its page from main.
+  browser: {
+    ...serverBrowser(server),
+    open: (key, target) => ipcRenderer.send(IPC.browserOpen, key, target),
+    focus: (key) => ipcRenderer.send(IPC.browserFocus, key),
+    onEscape: (listener) => {
+      const handler = (_e: unknown, key: unknown) => {
+        if (typeof key === "string") listener(key);
+      };
+      ipcRenderer.on(IPC.browserEscape, handler);
+      return () => void ipcRenderer.removeListener(IPC.browserEscape, handler);
+    },
+    layout: (key, layout) => ipcRenderer.send(IPC.browserLayout, key, layout),
+    navigate: (key, url) => ipcRenderer.send(IPC.browserNavigate, key, url),
+    back: (key) => ipcRenderer.send(IPC.browserBack, key),
+    forward: (key) => ipcRenderer.send(IPC.browserForward, key),
+    reload: (key) => ipcRenderer.send(IPC.browserReload, key),
+    close: (key) => ipcRenderer.send(IPC.browserClose, key),
+    onState: (listener) => {
+      const handler = (_e: unknown, key: unknown, state: unknown) => {
+        if (typeof key === "string") listener(key, normalizeBrowserState(state));
+      };
+      ipcRenderer.on(IPC.browserState, handler);
+      return () => void ipcRenderer.removeListener(IPC.browserState, handler);
+    },
+    // An agent drives the pane (STORY-40): main says how it is doing; the user takes the pane and hands it back.
+    took: (key) => ipcRenderer.send(IPC.browserTook, key),
+    handBack: (key) => ipcRenderer.send(IPC.browserHandBack, key),
+    onAgent: (listener) => {
+      const handler = (_e: unknown, key: unknown, state: unknown) => {
+        if (typeof key === "string") listener(key, normalizeAgentState(state));
+      };
+      ipcRenderer.on(IPC.browserAgent, handler);
+      return () => void ipcRenderer.removeListener(IPC.browserAgent, handler);
+    },
+    onAgentOpen: (listener) => {
+      const handler = (_e: unknown, target: unknown) => {
+        const asked = normalizeBrowserTarget(target);
+        if (asked) listener(asked);
+      };
+      ipcRenderer.on(IPC.browserAgentOpen, handler);
+      return () => void ipcRenderer.removeListener(IPC.browserAgentOpen, handler);
+    },
+    // Annotate (STORY-75): the main process owns each pane's annotations; the window shows them and asks for changes.
+    annotate: (key, on) => ipcRenderer.send(IPC.browserAnnotate, key, on),
+    editAnnotation: (key, id) => ipcRenderer.send(IPC.browserAnnotationEdit, key, id),
+    comment: (key, id, text) => ipcRenderer.send(IPC.browserAnnotationComment, key, id, text),
+    removeAnnotation: (key, id) => ipcRenderer.send(IPC.browserAnnotationRemove, key, id),
+    // Send (STORY-76): main takes the list and saves the screenshots; the window drafts the message from them.
+    takeAnnotations: async (key, first) =>
+      normalizeTaken(await ipcRenderer.invoke(IPC.browserAnnotationsTake, key, first)),
+    onAnnotations: (listener) => {
+      const handler = (_e: unknown, key: unknown, state: unknown) => {
+        if (typeof key !== "string") return;
+        listener(key, readAnnotations(key, state));
+      };
+      ipcRenderer.on(IPC.browserAnnotations, handler);
+      return () => void ipcRenderer.removeListener(IPC.browserAnnotations, handler);
     },
   },
   edit: (command) => ipcRenderer.send(IPC.edit, command),

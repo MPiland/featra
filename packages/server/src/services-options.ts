@@ -4,6 +4,7 @@ import type { AllowedProjects } from "./allowed-projects.ts";
 import type { Api } from "./api.ts";
 import type { ChatStore } from "./chat-store.ts";
 import type { DevServerDeps, DevServers } from "./dev-servers.ts";
+import type { BrowserDone, BrowserOff, BrowserOn, DriveBrowser } from "./host-browser.ts";
 import type { CapturePage } from "./host-capture.ts";
 import type { ClaudeDeps } from "./claude-provider.ts";
 import type { Timers } from "./inbox.ts";
@@ -50,6 +51,14 @@ export interface ServiceOptions {
   prTimers?: Timers;
   /** Captures a page of a story's dev server: the desktop host's in the app (STORY-25); without it none is captured. */
   capturePage?: CapturePage;
+  /** Carries out agents' calls on the Browser pane: the desktop host's in the app (STORY-40); without it none can. */
+  driveBrowser?: DriveBrowser;
+  /** Tells the desktop host a project's browser tools were switched off, so its pane's agent stops. */
+  browserOff?: BrowserOff;
+  /** Tells the desktop host a project's browser tools, switched off, are on again. */
+  browserOn?: BrowserOn;
+  /** Tells the desktop host the turns that drove a project's pane have ended, so its agent bar clears (STORY-83). */
+  browserDone?: BrowserDone;
   /** How stories' dev servers start and are waited on; the real process, network and clock by default. */
   devServers?: DevServerDeps;
 }
@@ -63,7 +72,7 @@ export interface Services {
   needs: ProjectNeeds;
   /** The host saved the app's settings: an app default turned on may let stories merge on their own (STORY-59). */
   settingsChanged: () => void;
-  /** The stories' dev servers Featra started (STORY-25): stopped first when the app quits (host-gone.ts). */
-  devServers: Pick<DevServers, "stopAll">;
+  /** The stories' dev servers Featra started (STORY-25): stopped first when the app quits (host-gone.ts), or one by one. */
+  devServers: Pick<DevServers, "stopAll" | "stop" | "running">;
   close: () => Promise<void>;
 }

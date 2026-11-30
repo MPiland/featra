@@ -1,8 +1,6 @@
 import {
   assertNever,
-  cardParams,
   cardUpdateParams,
-  dirParams,
   sendBackParams,
   storySendBackParams,
   checksSetParams,
@@ -15,6 +13,7 @@ import {
 import type { AllowedProjects } from "./allowed-projects.ts";
 import type { AgentBridge } from "./agent-bridge.ts";
 import { ApiError } from "./api-error.ts";
+import { apiGuards } from "./api-guards.ts";
 import { createChatApi, type ChatApiDeps } from "./api-chat.ts";
 import { createBugApi } from "./api-bugs.ts";
 import { createEvidenceApi, type EvidenceApiDeps } from "./api-evidence.ts";
@@ -81,8 +80,12 @@ export interface ApiDeps {
   roles: RoleRegistry;
   roleWatches: RoleWatches;
   /** Takes back what an agent logged; without it there is nothing to take back. */
-  agents?: Pick<AgentBridge, "undo">;
+  agents?: Pick<AgentBridge, "undo" | "browserTools">;
   needs?: ChatApiDeps["needs"];
+  /** Reads the images a message is sent with (STORY-76). */
+  images?: ChatApiDeps["images"];
+  /** Reads a sent screenshot for the thread (STORY-76). */
+  image?: ChatApiDeps["image"];
   /** What each story of a feature changed, for its review screen (STORY-69). */
   diffs?: WatchApiDeps["diffs"];
   /** Evidence files read back to show next to their criteria (STORY-72). */
@@ -141,22 +144,10 @@ export function createApi({
   diffs,
   evidence,
   proof,
+  images,
+  image,
 }: ApiDeps): Api {
-  const allow = (dir: string) => {
-    if (!allowed.has(dir)) throw new ApiError("Not an open project.");
-    return dir;
-  };
-  const project = (params: unknown): string => {
-    const p = dirParams(params);
-    if (!p) throw new ApiError("Expected { dir }.");
-    return allow(p.dir);
-  };
-  /** A card's folder, an open project, and its id. */
-  const card = (params: unknown): [dir: string, id: string] => {
-    const p = cardParams(params);
-    if (!p) throw new ApiError("Expected { dir, id }.");
-    return [allow(p.dir), p.id];
-  };
+  const { allow, project, card } = apiGuards(allowed);
   const workApi = createWorkApi({ watches, allowed, copies, prs, allow, project });
   const projectApi = createProjectApi({ git, allow, project });
   const roleApi = createRoleApi({ roles, roleWatches, allowed, allow, project });
@@ -176,7 +167,18 @@ export function createApi({
     proof: proof?.capture,
     design: proof?.design,
   });
-  const chatApi = createChatApi({ chats, roles, allowed, agents, allow, project, needs, ...(busy ? { busy } : {}) });
+  const chatApi = createChatApi({
+    chats,
+    roles,
+    allowed,
+    agents,
+    allow,
+    project,
+    needs,
+    ...(busy ? { busy } : {}),
+    ...(images ? { images } : {}),
+    ...(image ? { image } : {}),
+  });
 
   const answer: Api = async (method, params, id, connection) => {
     switch (method) {
@@ -246,8 +248,10 @@ export function createApi({
       case "proof.load":
       case "proof.set":
       case "preview.start":
+      case "browser.start":
+      case "browser.stop":
       case "story.clearDesignReview":
-        return proofApi(method, params);
+        return proofApi(method, params, id, connection);
       case "checks.load":
         return checkSettings.load(project(params));
       case "checks.set": {
@@ -269,11 +273,13 @@ export function createApi({
       case "chat.controls":
       case "chat.configure":
       case "chat.send":
+      case "chat.image":
       case "chat.stop":
       case "chat.archive":
       case "chat.approve":
       case "chat.answer":
       case "chat.undoLog":
+      case "chat.browserTools":
       case "chat.list":
       case "inbox.watch":
       case "inbox.asked":

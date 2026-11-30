@@ -157,10 +157,50 @@ export interface WorktreeSpot {
   ignore: string | null;
 }
 
+/** An image sent with a user message (STORY-76): a PNG the user attached, read from the app's attachments folder. */
+export interface ImageAttachment {
+  /** Its file name, which the message's text uses for it. */
+  name: string;
+  /** Where it is: the message lists this when the image isn't sent itself. */
+  path: string;
+  mime: "image/png";
+  /** Its size in bytes. */
+  bytes: number;
+  /** Its size in pixels, from its PNG header; null when the header isn't a PNG's. */
+  width: number | null;
+  height: number | null;
+  /** Base64; null when it wasn't read, being over the agent's limits (ADR 0049), so it is listed by path instead. */
+  data: string | null;
+}
+
+/**
+ * The images one message may carry to an agent (STORY-76, ADR 0049). An image over `maxBytes` or `maxSide`, or past
+ * `maxCount` or `maxTotalBytes` once the images before it are counted, is listed by its path instead.
+ */
+export interface ImageLimits {
+  maxCount: number;
+  /** The largest one image, in bytes as saved. */
+  maxBytes: number;
+  /** All the images of one message together, in bytes as saved. */
+  maxTotalBytes: number;
+  /** The longest side, in pixels. */
+  maxSide: number;
+}
+
 /** One agent conversation. The agent starts with the first message. */
 export interface ProviderSession {
-  /** Sends the user's message, starting the agent first if it isn't running. */
-  send: (text: string) => void;
+  /**
+   * Sends the user's message, starting the agent first if it isn't running. `text` is what the user typed, and may be
+   * blank when annotations go with it (STORY-76). `images` go with it, in order: only ever what `images` below allows,
+   * so an adapter without that capability is never given any. `details`, the annotations' details block, goes after
+   * them, apart from the user's text; an adapter that can't carry parts apart appends it to the text.
+   */
+  send: (text: string, images?: readonly ImageAttachment[], details?: string) => void;
+  /**
+   * The images a message may carry (STORY-76, ADR 0049): an optional capability. Absent, the agent takes no images, and
+   * the session manager lists their files' paths in the message instead.
+   */
+  images?: ImageLimits;
   /**
    * Resolves once the agent the last `send` asked for is running, or has failed to start (BUG-15). A story is "started"
    * only then. Absent, the adapter's agent starts at once.

@@ -2,6 +2,8 @@ import {
   isRecord,
   LOG_FILES,
   parseActionOutcome,
+  parseAgentPush,
+  parseBrowserReply,
   parseDraftResult,
   parseResponse,
   type AgentMethod,
@@ -44,6 +46,9 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
   let next = 1;
   /** How many `request_action` calls this process made: each one's name. */
   let actions = 0;
+  /** How many browser calls, likewise. */
+  let browses = 0;
+  const toolsChanged = new Set<() => void>();
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   const failAll = (message: string) => {
     for (const waiter of pending.values()) waiter.reject(new Error(message));
@@ -52,6 +57,10 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
   socket.addEventListener("close", () => failAll("Featra went away."));
   socket.addEventListener("error", () => failAll("Featra went away."));
   socket.addEventListener("message", ({ data }) => {
+    if (typeof data === "string" && parseAgentPush(data)) {
+      for (const listener of toolsChanged) listener();
+      return;
+    }
     const response = typeof data === "string" ? parseResponse(data) : null;
     if (!response || typeof response.id !== "number") return;
     const waiter = pending.get(response.id);
@@ -67,6 +76,26 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
       pending.set(id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params }));
     });
+  }
+
+  /**
+   * A call that waits on the user, under a name of its own, so that when the agent's host drops it (`signal`), what it
+   * waits on ends with it (`cancel`).
+   */
+  async function named<T>(
+    name: string,
+    cancel: "action.cancel" | "browser.cancel",
+    signal: AbortSignal | undefined,
+    work: (name: string) => Promise<T>,
+  ): Promise<T> {
+    const drop = () => void call(cancel, { call: name }).catch(() => {});
+    signal?.addEventListener("abort", drop, { once: true });
+    try {
+      if (signal?.aborted) throw new Error("The call was cancelled.");
+      return await work(name);
+    } finally {
+      signal?.removeEventListener("abort", drop);
+    }
   }
 
   return {
@@ -125,20 +154,23 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
     },
     summarize: async (input) => featureAnswer(await call("feature.summary", input)),
     changesHandled: async (input) => featureAnswer(await call("feature.changesHandled", input)),
-    async requestAction(input, signal) {
-      // The call has a name of its own, so that when the agent's host drops it, the request it made ends with it.
-      const name = `action-${++actions}`;
-      const drop = () => void call("action.cancel", { call: name }).catch(() => {});
-      signal?.addEventListener("abort", drop, { once: true });
-      try {
-        if (signal?.aborted) throw new Error("The call was cancelled.");
+    requestAction: (input, signal) =>
+      named(`action-${++actions}`, "action.cancel", signal, async (name) => {
         const result = parseActionOutcome(await call("action.request", { ...input, call: name }));
         if (!result) throw new Error("Featra gave an unexpected answer.");
         return result;
-      } finally {
-        signal?.removeEventListener("abort", drop);
-      }
+      }),
+    async browserTools() {
+      const result = await call("browser.tools", null);
+      return isRecord(result) && result.on === true;
     },
+    browse: (input, signal) =>
+      named(`browser-${++browses}`, "browser.cancel", signal, async (name) => {
+        const result = parseBrowserReply(await call("browser.call", { ...input, call: name }));
+        if (!result) throw new Error("Featra gave an unexpected answer.");
+        return result;
+      }),
+    onToolsChanged: (listener) => void toolsChanged.add(listener),
     async propose(input) {
       const result = await call("checks.propose", input);
       const proposed = isRecord(result) && Array.isArray(result.proposed) ? result.proposed.map(String) : null;

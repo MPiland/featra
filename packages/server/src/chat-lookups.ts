@@ -8,8 +8,9 @@ export function chatLookups(
   chat: (id: string) => Chat,
   providers: readonly ProviderAdapter[],
   same: (a: string, b: string) => boolean,
-): Pick<ChatManager, "watch" | "dirOf" | "info" | "providers" | "storySession"> {
+): Pick<ChatManager, "watch" | "dirOf" | "info" | "providers" | "storySession" | "imageLimits"> {
   return {
+    imageLimits: (id) => chats.get(id)?.agent?.images,
     watch(id, listener) {
       const c = chat(id);
       c.listeners.add(listener);
@@ -36,6 +37,7 @@ export function chatLookups(
         cwd: c.cwd,
         session: `${c.summary.role.name} chat ${c.id.slice(0, 8)}`,
         role: c.summary.role.id,
+        running: c.running,
         story: c.summary.story !== undefined,
         ...(c.summary.story ? { storyId: c.summary.story.id, lead: c.summary.story.parent } : {}),
       };

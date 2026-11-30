@@ -1,0 +1,12 @@
+/** A PNG's signature and IHDR chunk for an image `width` by `height`, then `tail`: as much of a PNG as Featra reads. */
+export function pngFile(width: number, height: number, tail = ""): Buffer {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const ihdr = Buffer.alloc(25);
+  ihdr.writeUInt32BE(13, 0);
+  ihdr.write("IHDR", 4, "latin1");
+  ihdr.writeUInt32BE(width, 8);
+  ihdr.writeUInt32BE(height, 12);
+  ihdr[16] = 8;
+  ihdr[17] = 6;
+  return Buffer.concat([signature, ihdr, Buffer.from(tail)]);
+}

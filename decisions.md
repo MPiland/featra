@@ -3476,6 +3476,168 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - STORY-40 stays in FEAT-10 and is built last, on the same pane.
 - Stories, in order: STORY-74 Preview in the Browser pane; STORY-75 Annotate the page; STORY-76 Send annotations to the session; STORY-40 Agents drive the in-app browser.
 
+## 2026-11-27 — STORY-74 Preview in the Browser pane (developer)
+
+- **Where it shows**: a view of its own in the main window, drawn over the pane's viewport; not an iframe or webview tag. It hides while a dialog covers the window. One pane per window; opening it for another card replaces it.
+- **Where it docks**: right of the card or chat pane, which keeps its minimum width. It has its own width limits (360 to 1920 px, half the area by default), resized by its handle like the card pane.
+- **Session**: `featra-browser`, in memory, apart from the window's and Proof's. No permissions, no downloads, the system's proxy. Any http or https address; nothing else. A page's new window loads in the pane.
+- **Feature preview**: in the feature branch's checkout, or a temporary detached worktree at its tip, removed when the pane closes. A dev server already running is reused, and only a server the pane launched is stopped.
+- **Devices**: shown through the DevTools Protocol (viewport, pixel ratio, touch), scaled down to fit, never up. The view keeps its own size (`dontSetVisibleSize`), or the page is drawn at its scale twice (found in the screens, caught by the journey). The user agent stays as is.
+- **Device choice remembered per project in the UI state**, not the project's settings as the brief suggested: those are committed, and how one person previews is theirs, as Work's layout is.
+- **Fixture page** has a viewport meta, as real dev pages do, so a phone preset reports the phone's width.
+- Recorded in ADR 0047.
+
+## 2026-11-27 — STORY-74 review fixes (developer)
+
+- **A feature's fresh checkout installs first** (Dev Lead decision): a worktree that already has the feature branch serves it as is. A temporary checkout runs the project's install command before the dev server: Proof's new optional `devServerInstall`, confirmed like the dev-server command, or else the lockfile's (`pnpm-lock.yaml` → `pnpm install --frozen-lockfile`, `package-lock.json` → `npm ci`, `yarn.lock` → `yarn install --frozen-lockfile`); no lockfile, no install. The pane says "Installing dependencies…" meanwhile and shows the install's last lines when it fails. Proved on a real npm project in `browser-install.test.ts`.
+- **Dev servers have holders**: Preview, capture and each pane hold the server they use, and it stops only when the last lets go. Closing the pane no longer stops a server Preview reuses.
+- **A page that reloads or crashes closes its pane**: the main process closes the window's pane when the window's page starts a new document or its renderer goes; the server stops a socket's panes when it closes. Pane keys carry the page load's own id, so a reloaded page never names the last one's pane.
+- **Quit**: every dev server is still stopped first and at once (host-gone.ts), but its process is kept until it exits; the panes then close, each waiting up to 3 s for its server to end before removing its checkout. A checkout whose server hasn't ended is removed when its project next opens (a sweep of `featra-feature-preview-*` in `git worktree list`). The checkout helpers are shared with a feature's checks (`temp-checkout.ts`).
+- **An address the user goes to is theirs**: it shows while the dev server starts or after it failed, and the server coming up doesn't take the page back.
+- **New windows**: only a new tab or window asked for by the page's own origin loads in the pane; a background tab, a frame of another site, and a `noreferrer` link (no referrer to check) are denied.
+- **The view hides** under the app's menus and open listboxes too, as under dialogs.
+- **Keyboard**: the page's place in the pane is a Tab stop that gives the page the keyboard; Escape in the page closes the pane, as in the other panes.
+- **Smaller fixes**: Browser in a chat's header only when its card can be served; the size fields apply on Enter or leaving them, not on each key; bare LAN addresses and `.local`, `.test` and `.localhost` names load over http; a device's pixel ratio is kept within 0.5 to 5; the pane's header reads "Browser · STORY-n"; a device scaled to fit shows its scale ("74%") beside its size, as Chrome does.
+- **For STORY-40**: `BrowserHandle` names its project and story or feature. Agent-driven navigation needs its own host allow-check (ADR 0047).
+- Recorded in ADR 0047.
+
+## 2026-11-27 — STORY-75 Annotate the page (developer)
+
+- **Injection**: the overlay runs in an isolated world of Featra's own (`featra-annotate`), over the DevTools Protocol, and reports by a binding only that world has. No preload, no Node, nothing in the page's main world. Only the world's current context counts; another world's, the page's or a left document's call is ignored. The overlay acts only on trusted (user-made) events and draws in a closed shadow root.
+- **Trust boundary**: the overlay's reports are untrusted input, read by kind, capped in size and cut to length in the main process; the window reads the list defensively again and takes only a PNG data URL as a screenshot. Page text shows as text only. The screenshot is the main process's own capture.
+- **Data model**: the main process owns the list, one per pane; the window mirrors it. `BrowserHandle.annotations` has `list()` and `clear()` for STORY-76 and STORY-40. Elements are deduped by selector. A region is kept in document coordinates with the element that holds it.
+- **Numbers close up** after a delete: they are the list's order, as the markers show.
+- **Markers** follow their element by the overlay's reference, else by selector on the same address, the hash ignored.
+- **Source hint**: React 19's dev stack, React 18's `_debugSource` and `data-inspector-*` attributes, read in the page's main world from the picked node, parsed in the main process; Vite's `/@fs/` paths keep their leading slash (a bug the test found first).
+- **Console errors**: the page's since its document loaded, the last 20, each cut to 500 characters.
+- **The close ask** covers Close, Escape, the Browser toggle and another card's Browser. Leaving the view or reloading the window closes the pane without asking (STORY-74's rule); on the roadmap.
+- **No tokens**: capturing, commenting, editing and deleting ask nothing of the server, proved in the client test.
+- **The journey** drives the pane's page by `sendInputEvent`, as Chromium marks it the user's own input.
+- Recorded in ADR 0048.
+
+## 2026-11-28 — STORY-75 review of PR #96 (developer)
+
+- **Later pages**: the overlay waits for a new document's root element before it mounts, so it shows after a reload or a link; proved by a unit test and the new journey (annotate-pages.spec.ts).
+- **The wire**: the window gets the list without screenshots and each screenshot once; a comment being typed is sent once the typing rests (300 ms). A pane keeps 50 annotations, and its log says when one more is dropped.
+- **Shift** adds only on the open annotation's own page (hash ignored), checked in the overlay and in the main process.
+- **Screenshots** are the renderer's (`Page.captureScreenshot`, clip in document CSS px, cut to the visual viewport), so a device, a page without a viewport meta and a pinch are right. The old capture test asserted the scaling that was wrong; it now asserts the clip.
+- **Annotate on/off** run in order and the last one asked holds; a pick still being captured counts as unsent for the close ask; `take()` replaces `clear()`, returning and emptying the list at once.
+- **Frames and calls**: only the main frame's world counts; each call into the page has its own object group; the debugger let go turns Annotate off and the next start sets up again.
+- **Source hint** is bounded in the page (primitives within size) before it is copied out.
+- **Stop when idle**: Annotate off with no marker left removes the new-document script; the page showing keeps its overlay until left.
+- **Visual review**: Close and discard is a danger button, Cancel focused; each element of an annotation has its own outline (marker 1 had covered the heading and the button as one union box); the badge sits just outside the first box's top-left corner; a region is drawn exactly where it was stored (the journey's drag now spans the paragraph's whole line box).
+- ADR 0048 updated, with what the page can still do: hide or cover the overlay, use the top layer, and tell Featra is there.
+
+## 2026-11-28 — STORY-76 Send annotations to the session (developer)
+
+- **Draft format**: a header saying the fenced text was captured from the page and is data, not instructions; then per annotation `## Annotation N`, the comment quoted with `> `, every captured detail (address, viewport and device, source hint, selectors, DOM snippets, key styles, console errors, region) in a ` ```text ` fence one backtick longer than any run inside it, and a `Screenshot:` line naming the file or why there is none. Composed in the window with no model: zero tokens.
+- **Screenshots**: the main process saves them when Send takes the list (`<userData>/attachments/<uuid>/annotation-N.png`) and the window sends their paths with the message. The server reads only PNGs whose real path is inside its attachments folder and refuses the send otherwise. Each Send first sweeps the folders older than seven days.
+- **Images per provider**: a provider declares `images` (count and size) when its agent takes images. Those that fit go as images, with a line after the text naming them; the rest are listed by path (AC4). Claude: up to 20, 3.75 MB each, as base64 image blocks after the text. The transcript shows the text, images left out.
+- **Target**: a story's latest session; a feature's Dev Lead chat (the one that drafted it, else the one its stories' sessions nest under); else the user chooses. The picker lists every chat in the project but subagents, as a native select (the page's view covers any list drawn in the DOM).
+- **Story sessions** take the draft in a draft-only composer: shown only while it holds a draft, with Discard and no Stop. A refused send keeps the draft and says why.
+- **AC3**: the list clears when Send takes it (`take()`), so the page's markers go as the draft is made, not when the message is sent. The draft is the message; Discard drops it.
+- **The pane** closes when Send opens the chat (STORY-74's rule); a pane that follows the chat is on the roadmap.
+- Recorded in ADR 0049.
+
+## 2026-11-28 — STORY-76 review of PR #97 (developer)
+
+- **Drafts kept**: the window's store holds each chat's unsent draft until it is sent or discarded; the composer reads and writes it there, so the user can open another chat and come back to it with its thumbnails. Proved on the real App.
+- **Two Sends, one draft**: a Send into a draft that already holds annotations numbers on from them, under the one header. The window gives the take the next number and the main process names the screenshots from it (a whole number up to 100000, else 1), so no two share a name.
+- **Removing a thumbnail** turns its annotation's line into `Screenshot: removed`; the user's own text is left alone.
+- **Claude's request size**: `ImageLimits` adds total bytes (5 MB a message) and the longest side (2000 px). Over either, or with a size that can't be read, an image is listed by path, not shrunk. The limits test checks real encoded sizes through `userMessage`. Claude Code owns the history, so a session with many full image messages can still pass the 32 MB request limit; recorded in ADR 0049.
+- **Lazy reads**: the server reads each PNG's header for its size and the bytes of only the images the agent will take.
+- **Links**: a test refuses a file link and a folder link in the attachments that point out of it.
+- **Sizes**: `api.ts`, `services.ts` and `chat-manager.ts` under 300 lines (`api-guards.ts`, `services-agents.ts`, `chat-start.ts`). ADR 0048 added to the ADR list.
+
+## 2026-11-28 — STORY-76 sent back: annotations as attachments (developer)
+
+- **The user's reason**: "I was hoping it was more like Codex where the attachment carries the information … it doesn't put anything in the prompt. It's just attachments." The text draft (header, quoted comments, fenced details in the composer) is superseded; ADR 0049 revised.
+- **Composer**: one "Annotations · N" chip (the app's chip style, no icon) beside the user's empty text box, with a ✕ to remove them all. Its card (hover or focus) has a row per annotation: thumbnail, the element's kind, its text muted, the comment, edit and delete. A second Send adds to the same chip, numbered on; deleting doesn't renumber, since the screenshots show their numbers.
+- **Markers**: the main process draws each annotation's outline and number into its screenshot as it saves it, in the overlay's blue, so the agent sees what the user pointed at.
+- **The message**: the user's text as typed, then the screenshots, then one details block (number, comment, page details as JSON in a fence, each screenshot's path and whether it was attached), carried apart to the provider. Page text stays labelled as data. Nothing is added to the prompt.
+- **Thread**: the sent message shows the text, the screenshots as thumbnails and the chip, whose card is read-only with no thumbnails (as Codex does); the details block is never shown as text, live or read back from the session file.
+- Kept: the target and picker, a draft per chat until sent or discarded, take() clearing the pane, the attachments folder and its path checks, the image limits with the list-by-path fallback, and zero model calls.
+- **Split by source, never by content** (`annotation-sources.ts`, `annotation-details.ts`): what Featra measured always goes (selector, tag, role, box, viewport, the address without query, fragment or user, the source hint, computed styles from one fixed list with any string or url() value dropped). What the page wrote (text, markup, console) goes only for a loopback host, where Featra's previews run, decided on the server from the address read whole by the URL parser, so look-alikes are external; it goes after the measured fields under its own label and fence. For any other page one plain line says it was left out. No model is asked and no text is judged.
+- **Residual risk**: a screenshot can show page text, and the selector is shaped by the page's markup, so an external page can still put words before the agent. Tool approvals stay the backstop. Recorded in ADR 0049.
+- **Look**: Codex's behaviour, Featra's look. The pattern was informed by common ADE annotation flows, and the visuals use the Featra design system (tokens, chip, tag and menu styles); STORY-75's toolbar is kept.
+- **Tests replaced**: the text-draft tests in the client (annotation-draft, composer-drafts, send-annotations), the image-paths check in work-format's chat.test.ts, the server's imageMessage tests, and the journey's draft-text assertions, each by its attachment-flow counterpart; listed in the PR.
+
+## 2026-11-28 — STORY-76 review of the rework: what an external page can shape (developer)
+
+- **Source hint is page-written**: a page's framework writes it into its markup, so it goes with the element's text and markup, only for the user's own dev server. Was measured; ADR 0049 corrected.
+- **Tokens, not text, from an external page**: the selector keeps only steps of a fixed shape (an id, a tag with `:nth-of-type`, or a `data-testid`, each a plain token); tag and role are kept only as short tokens; a style value only when every word of it is a keyword its property takes, a number with a unit, a hex colour, or a colour or `calc` function of numbers.
+- **Own dev server**: `isOwnDevPage` also takes any address `isDevServerUrl` takes, so the two can't disagree (today both are loopback).
+- **A pick across a navigation is dropped**: the annotator reads the address, a navigation count and the frame's world when a pick arrives and drops the capture if any changed, so page text never goes under another page's address.
+- **Composer**: the 50-annotation limit holds Send back with a notice; a refused send joins with anything that landed while it was on its way; numbers are never given twice, even after deleting the highest or clearing the chip.
+- **Look**: thumbnails show the whole marked screenshot from its top left; the badge sits inside the image with a margin; the thread's card opens below its chip, or above when it wouldn't fit; each screenshot is read once a path.
+- **Residual risk, recorded**: an external page still shapes the address's path and the tag, role, id and test id tokens; on the user's own page, console messages from a cross-origin frame inside it count as its own text.
+
+## 2026-11-28 — STORY-76 visual review: thumbnails and the thread's card (developer)
+
+- **Thumbnails fill from the top left** (spec change from the visual review of run 46187880912, replacing "contain"): a screenshot larger than its box on either side is shown at `object-fit: cover` anchored top left, so a wide element's start reads at size instead of shrinking to tiny text; one no larger than the box shows whole (`thumbFit`, Thumb.tsx). Composer and thread alike. The journey asserts `cover` where it asserted `contain`.
+- **The thread's card opens below its chip, never upward over the message and screenshots it describes**; when it would run past the transcript's foot, the transcript scrolls just enough to show it, never so far that the chip leaves the view (`revealBelow`). The card sits in the transcript's flow under the chip, not floated over what follows, so the transcript's scroll reaches past its foot (CI run 46190328139: a floated card ended the scroll at its own edge and was cut by a fraction of a pixel on every OS). Chosen over a card beside the chip, which would cover the right-aligned screenshots. The composer's card keeps opening above its chip, flipping below where it won't fit.
+- **An open card is placed again** on scroll and resize; the thread's card moves with the content it is in, and a resize scrolls to reveal it again.
+- **Screens**: feat10-send-thread.png shows the sent message with no card open; feat10-send-thread-card.png shows the open card.
+
+## 2026-11-29 — STORY-40 agents drive the Browser pane (developer)
+
+- **Tools** (ADR 0050): six on the Featra MCP, `browser_open`, `browser_read` (text or tree), `browser_click`, `browser_type`, `browser_screenshot`, `browser_console`. An element is a `ref` from the last tree (`e<backendNodeId>`, valid only in the document it came from) or a CSS selector, never both. No model calls; provider-neutral.
+- **Off by default, on per project or per chat**: the project's `browserTools` setting, and a Browser tools switch in a chat's header that overrides it for that chat. The project switch lives in `<dataDir>/project-switches.json` by `projectKey`; the chat switches and the hosts a project always allows in `<dataDir>/browser-agent.json`; none in `.featra/config.yaml`, so a cloned repository or an agent editing the config can't switch them on (a `browserTools: true` there is ignored). Off, the MCP doesn't list the tools at all (a call answers "No such tool"); a switch pushes `tools/list_changed`. Spec change: the MCP's default tool list (stdio.test) no longer has the browser tools.
+- **The user's pane**: the agent drives the pane open for the chat's project; with none open, the window opens one on the chat's story and the call waits up to 10 s. Another project's pane is refused. While driving, the pane shows "Agent is using the browser".
+- **Pause and hand back**: any user input in the page (Electron `input-event`: mouse down, wheel, keys, touch, gesture scroll) or the pane's address bar, back, forward and reload pauses the agent until Hand back. Paused calls answer "Paused by the user" as a normal result and do nothing. Input during the agent's own action is the agent's. Calls run one at a time per pane.
+- **Hosts**: the user's dev server as `isOwnDevPage` reads it, and hosts allowed with their port, open without asking; look-alikes, other ports and userinfo addresses are other hosts. Others are asked on the question card (Allow once, Always allow for the project, Don't allow). The desktop stops every main-frame `will-navigate` and `will-redirect` to a host not allowed while the agent drives and answers `blocked`, so the server asks about the real destination, including redirects and links a click follows (at most three asks a call).
+- **Fencing**: page text, tree, console and title are fenced under STORY-76's untrusted label; reads and actions run in the isolated world `featra-agent`; a read spanning a navigation answers "changed".
+- **Product questions, recorded**: a chat with no story and no pane gets "no pane"; the driving bar stays until the pane closes (no idle timeout).
+- **Review of PR #99** (spec changes):
+  - Only the project's own dev servers that Featra runs open unasked; another loopback port is asked about, a dev server the user started outside Featra included (once, then Always allow).
+  - Allow once covers that one call: reading the page after an Allow once asks again.
+  - Always allow is offered until a project keeps 200 hosts, then only Allow once.
+  - Every call but `browser_open` first checks the page the pane shows and answers `blocked` for a host not allowed. Popups (target=\_blank, `window.open`) go through the driver; `did-start-navigation` and `did-navigate` back up `will-navigate`.
+  - The page's address is inside the untrusted fence ("Done. The page is now at the address below.", "Screenshot of the page at the address below."); tree lines give the ref before the name.
+  - Each page step has a time limit, and the server's drive times out at 60 s, so a hung page frees the pane. User input during a call pauses it between steps; only the agent's own Input sends are its own.
+  - Switching a chat's tools off aborts its calls in flight, a host question included, and tells the pane (`browserOff`).
+- **Re-review of PR #99** (spec changes):
+  - The `browser` ask sends the always-allowed hosts (`allowed`) apart from this call's Allow once hosts (`once`). The pane keeps the always hosts and the project's own dev servers between calls, refreshed by each call; only the once hosts lapse when the call ends. The page's own later navigation on an always-allowed host isn't stopped.
+  - Switching off never takes the pane from the user: a paused pane stays paused (Hand back then shows the agent off), and a call under way keeps its guards until it ends, then shows off.
+  - The server sends `browserCancel { seq }` when it stops waiting (its 60 s limit, a dropped call, the tools switched off) and stops waiting at once. The host skips a cancelled call that hasn't started and sends nothing more for one under way.
+  - An action that runs out of time sends nothing more and answers "The page didn't answer in time.", not "No element matches."
+  - The user taking the pane while the agent's page loads answers paused.
+  - Switching off in Settings (the project's switch or the app default) ends affected chats' calls like the chat switch. `browserOff` goes only to a project whose chat called the tools.
+  - `project-switches.json`: one store per data folder, writes in order; a file that isn't JSON is kept as `.bad`; one that can't be read fails the write.
+  - Popups are followed only when the agent driver says so; until it is wired, none is.
+  - Own dev servers match by the port the address goes to, the scheme's default included.
+  - The host question takes only Allow once, Always allow or Don't allow (`optionsOnly`): no Other box. Full copy: "This project allows 200 hosts, the most it keeps."
+  - The chat header switch reads "Browser tools: On" or "Off" (`aria-pressed`, named "Browser tools").
+  - The pane wasn't blank while the host question waited: the review shot used the window's capture, which leaves out the pane's own view. The allow-host and switch shots now use `browserShot`, and the journey checks the pane still shows /agent while asking.
+- **Final check of PR #99** (spec changes):
+  - Main keeps one map of the server's Browser pane asks per server child, and ends them when the child exits; a call that ends removes only its own entry, so a new server's call with the same number stays cancellable.
+  - Switched off while the user holds the pane, then on again before Hand back: the pane stays paused, and Hand back gives it to the agent. The server sends `browserOn { dir }` when a chat it stopped after it called is switched on again, for the chat or in Settings.
+  - Only Featra's own questions are options-only. An agent's AskUserQuestion can't take the Other box away (`agentQuestions` drops `optionsOnly`).
+  - The chat header stays on one row: nothing in it wraps, and only the model and mode give way, cut short with an ellipsis.
+  - `project-switches.json`'s store is keyed like a project folder, without case on Windows and macOS. Moving a file that isn't JSON to `.bad` is tried again while Windows holds it.
+
+## 2026-11-30 — STORY-83 the agent bar stays until the turn ends (developer)
+
+- **Finding**: the bar didn't flicker before. After an agent's first call it stayed "driving" until its tools were switched off or the pane closed (ADR 0050: "no idle timeout yet"). What changes for the user is that the bar now clears when the agent's turn ends.
+- **Turn end from the session manager**: `ChatManager.onTurnEnd` tells listeners when a chat's turn ends (its `turn-end` event: done, stopped or failed) and when its session ends (`end`, a project closed). The server's browser agent subscribes, so the wiring is tested as it runs. Nothing is inferred from timing.
+- **Per project**: the browser agent keeps, per chat, the project its current turn called the tools on. When that turn ends and no other chat's current turn called them on the same project, the server sends `browserDone { dir }` (host-messages). Another chat's turn ending leaves the bar of the chat still driving.
+- **The host**: `done(dir)` clears a free, driving pane. A pane busy with a call or paused gets `ended`: a call under way keeps its guards until it ends, then clears; a paused pane stays the user's until Hand back, which then shows off. A new turn's call clears `ended`, so Hand back after it gives the pane to that turn. The guards ask whether the agent drives, so they now run while the bar shows: from the turn's first call until it ends, its waits between calls included (corrected in the review of PR #101).
+- **Server restart**: main remembers each project a server child asked to drive and, when the child exits, clears their bars as its turns end with it.
+- **Spec changes**:
+  - The STORY-40 journey's bar is no longer visible after the agent's turn ends: it now checks the bar during a turn that waits on a question between two browser calls (`drive_browser hold` in fake-agent-browser.mjs) and hidden after. The pause is taken between those calls, the pane stays paused after the turn, and Hand back clears the bar. The driving and paused shots are taken mid-turn.
+  - Tools switched off on a paused pane: first kept STORY-40's paused pane during the turn and cleared it only once the turn had ended; asked the Dev Lead. Superseded by the user's decision below.
+- **Server send guard**: `main.ts` sends to the host only while `process.connected`. A chat's session ending as the host closes the channel (its turn-end now tells the host) would otherwise raise a closed-channel error.
+
+## 2026-11-30 — STORY-83 review of PR #101 (developer)
+
+- **User's decision, spec change**: switching browser tools off clears the bar at once, a paused pane included, mid-turn too: off means off, and the pane is just the user's. STORY-40's "a paused pane stays paused on off" and its "on again before Hand back gives the pane back" tests are rewritten to it (agent-browser-cancel.test.ts), and the "only once the turn has ended" case is gone. A pane the user takes during a call, then switched off, shows off once the call ends.
+- **A call in flight at turn end**: the server sent `browserDone` without waiting for the chat's calls, so a call that reached the host after it (Stop while the pane was opening, or queued) left the bar on "driving", and a background subagent's call after its turn re-added the chat for good, holding back another chat's done. Now a chat holds the bar while its turn runs (`info().running`) or any of its calls is in flight; the done is sent when the last holder of the project lets go, at turn end or at a call's end. Calls aren't aborted at turn end: a background subagent's still need them.
+- **Off, turn end, on**: the server forgets a switch-off at turn end, so no `browserOn` came and the host kept `stopped`, and the next turn's Hand back showed off. A call now clears `stopped` and `ended` as it starts, before the paused check.
+- **Docs**: the guards run while the bar shows, not only around calls; ADR 0050, the entry above and the card say so.
+- **Send guard**: moved to `host-send.ts` (`hostSender`), with a regression test over a real forked child's IPC that fails without it.
+- **One bar height**: the paused bar was about 8 px taller (its Hand back button), so the page moved when the user took the pane. Both are 36 px (a compact Hand back); the journey checks the heights match. Driving and paused shots retaken.
+- `onTurnEnd` is required of the browser agent's session manager.
+
 ## 2026-11-29 — FEAT-21 Whole-app polish shaping (user and dev-lead)
 
 - An Impeccable critique of the whole client (2026-11-29, 21/40) found no chat reading column, raw markdown and tool names, no spacing, type or radius tokens, no button hierarchy, three page layouts and a contradictory status model. The user asked for polish across the whole app, not one surface.

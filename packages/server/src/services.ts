@@ -1,4 +1,3 @@
-import { createAgentBridge } from "./agent-bridge.ts";
 import { createApi } from "./api.ts";
 import { createCardActions } from "./card-actions.ts";
 import { createCardReport } from "./card-report.ts";
@@ -16,28 +15,23 @@ import { createClaudeProvider } from "./claude-provider.ts";
 import { loadAgentQuery } from "./claude-sdk.ts";
 import { createDraftActions } from "./draft-actions.ts";
 import { createDraftReview } from "./draft-review.ts";
-import { createDraftWriter } from "./draft-writer.ts";
 import { createFeatureStart } from "./feature-start.ts";
 import { createFeatureChanges } from "./feature-changes.ts";
-import { createFeatureSummary } from "./feature-summary.ts";
 import { createReviewDiffs } from "./review-diffs.ts";
-import { createStoryMessage } from "./story-message.ts";
 import { createStorySpawn } from "./story-spawn.ts";
 import { createStoryAcceptance } from "./story-acceptance.ts";
 import { createProofServices } from "./proof-services.ts";
 import { createStoryEndServices } from "./story-end-services.ts";
-import { createMergeRequest } from "./merge-request.ts";
 import { createBugFiling } from "./bug-filing.ts";
-import { createActionRequest } from "./action-request.ts";
-import { createBugRequest } from "./bug-request.ts";
 import { createStoryStop } from "./story-stop.ts";
 import { createCopyActions } from "./copy-actions.ts";
 import { createEvidenceFiles } from "./evidence-files.ts";
+import { readAttachments, readImage } from "./chat-images.ts";
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
-import { createLogWriter } from "./log-writer.ts";
 import { createStoryHold } from "./story-hold.ts";
-import { readAppAutoMerge, readKnowledge, readMcpEnabled, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
 import { createClaudeReader } from "./claude-reader.ts";
 import { createCodexReader } from "./codex-reader.ts";
@@ -72,6 +66,10 @@ export function createServices({
   checkTimeoutMs,
   prTimers = systemTimers(),
   capturePage,
+  driveBrowser,
+  browserOff,
+  browserOn,
+  browserDone,
   devServers,
 }: ServiceOptions): Services {
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
@@ -91,28 +89,10 @@ export function createServices({
     prState: (dir, id) => prs.prState(dir, id) ?? features.prState(dir, id),
   });
   const checkSettings = createCheckSettings({ scan: watches.scan, now, dataDir, gitCommand, ghCommand, ghTimeoutMs });
-  const checks = createStoryChecks({
-    scan: watches.scan,
-    observe: watches.observe,
-    allowed,
-    settings: checkSettings,
-    now,
-    lane,
-    log,
-    timeoutMs: checkTimeoutMs,
-  });
-  const prs = createStoryPrs({
-    scan: watches.scan,
-    observe: watches.observe,
-    allowed,
-    settings: checkSettings,
-    now,
-    timers: prTimers,
-    lane,
-    log,
-    ...gh,
-    onMerged: (dir, id) => merges.merged(dir, id),
-  });
+  // What the services that watch open projects' stories and features share.
+  const watched = { scan: watches.scan, observe: watches.observe, allowed, settings: checkSettings, now, lane, log };
+  const checks = createStoryChecks({ ...watched, timeoutMs: checkTimeoutMs });
+  const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
   const roles = createRoleRegistry({
     fs: roleFs,
     readers: [createClaudeReader(roleFs), createCodexReader(roleFs)],
@@ -138,6 +118,7 @@ export function createServices({
     dataDir,
     capture: capturePage,
     devServers,
+    gitCommand,
   });
   const starts = createFeatureStart({ scan: watches.scan, now, lane, gitCommand });
   const spawns = createStorySpawn({ scan: watches.scan, now, lane, chats, gitCommand });
@@ -167,19 +148,7 @@ export function createServices({
   });
   const holds = createStoryHold({ scan: watches.scan, now, lane });
   const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
-  const features = createFeatureEnd({
-    scan: watches.scan,
-    observe: watches.observe,
-    allowed,
-    settings: checkSettings,
-    chats,
-    now,
-    timers: prTimers,
-    lane,
-    log,
-    ...gh,
-    checkTimeoutMs,
-  });
+  const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
@@ -195,25 +164,30 @@ export function createServices({
     proof: proof.capture,
     review: design,
   });
-  const agents = createAgentBridge({
-    entry: mcpEntry ?? null,
-    execPath: mcpExecPath,
-    enabled: readMcpEnabled(dataDir),
-    knowledge: readKnowledge(dataDir),
+  const agents = createServiceAgents({
+    scan: watches.scan,
+    lane,
+    now,
     log,
     chats,
-    writer: createLogWriter({ now, ...logs }),
-    drafts: createDraftWriter({ scan: watches.scan, now, lane }),
+    gitCommand,
+    dataDir,
+    mcpEntry,
+    mcpExecPath,
+    logs,
+    driveBrowser,
+    browserOff,
+    browserOn,
+    browserDone,
+    ownHosts: (dir) => proof.servers.hosts(dir),
     starts,
     spawns,
     reports,
-    messages: createStoryMessage({ scan: watches.scan, chats, busy }),
     checkSettings,
-    merges: createMergeRequest({ scan: watches.scan, chats, merge: merges.merge, log }),
-    bugs: createBugRequest({ chats, bugs, log }),
-    summaries: createFeatureSummary({ scan: watches.scan, lane, now, chats, gitCommand }),
     changes,
-    actions: createActionRequest({ chats }),
+    busy,
+    bugs,
+    merge: merges.merge,
     proofQuestion: proof.question,
   });
   // A project the user closed takes its chats with it.
@@ -221,6 +195,8 @@ export function createServices({
     chats.closeProjects(allowed.has);
     roleWatches.closeProjects(allowed.has);
     proof.servers.keepProjects(allowed.dirs());
+    // Feature preview checkouts a quit left behind go when their project opens (STORY-74).
+    proof.browser.sweep(allowed.dirs());
   });
   // What every open project needs from the user, for the project switcher (STORY-66) and the taskbar and Dock badge
   // (STORY-67); started by the first watch.
@@ -254,9 +230,11 @@ export function createServices({
     roleWatches,
     agents,
     needs: async (listener) => needs.watch(listener),
+    images: (paths, takes) => readAttachments(dataDir, paths, takes),
+    image: (path) => readImage(dataDir, path),
     diffs,
     evidence: createEvidenceFiles({ scan: watches.shown, gitCommand, dataDir, log }),
-    proof: { settings: proof.settings, capture: proof.capture, design },
+    proof: { settings: proof.settings, capture: proof.capture, design, browser: proof.browser },
   });
   // Saved settings that change a project's auto-merge setting in effect rescan it and re-check auto-merge (STORY-61).
   const settingsChanges = createSettingsChanges({
@@ -270,10 +248,16 @@ export function createServices({
     api,
     agents,
     needs,
-    settingsChanged: settingsChanges.saved,
+    settingsChanged: () => {
+      settingsChanges.saved();
+      // A project that follows the app default for browser tools may have them on or off now (STORY-40).
+      void agents.settingsSaved();
+    },
     devServers: proof.servers,
     async close() {
       stopClosing();
+      // The Browser pane's servers stop first, and their temporary checkouts go once their processes end (STORY-74).
+      await proof.browser.close();
       proof.servers.stopAll();
       checks.close();
       prs.close();

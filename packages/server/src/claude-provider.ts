@@ -24,6 +24,7 @@ import { loadSessionReader } from "./claude-sdk.ts";
 import { claudeHistory, type SessionReader } from "./claude-transcript.ts";
 import { createInputQueue, type InputQueue } from "./input-queue.ts";
 import type { McpServerSpec, ProviderAdapter, ProviderSession, SessionOptions } from "./provider.ts";
+import { CLAUDE_IMAGES, userMessage } from "./claude-input.ts";
 
 /** A running query: the agent's messages, and how to stop its turn. */
 export type ClaudeQuery = AsyncIterable<unknown> & {
@@ -111,13 +112,6 @@ function inheritedTools(inherited: readonly unknown[]): string[] {
 function mcpOptions({ name, command, args, env }: McpServerSpec): Pick<Options, "mcpServers"> {
   return { mcpServers: { [name]: { type: "stdio", command, args, env } } };
 }
-
-const userMessage = (text: string, session: string | null): SDKUserMessage => ({
-  type: "user",
-  message: { role: "user", content: text },
-  parent_tool_use_id: null,
-  session_id: session ?? "",
-});
 
 export function createClaudeProvider({
   loadQuery,
@@ -243,7 +237,8 @@ function startSession(
   }
 
   return {
-    send(text) {
+    images: CLAUDE_IMAGES,
+    send(text, images, details) {
       if (closed) return;
       turn = new AbortController();
       open = true;
@@ -256,7 +251,7 @@ function startSession(
         subagents.endAll("stopped");
       }
       const queue = input ?? createInputQueue<SDKUserMessage>();
-      queue.push(userMessage(text, translator.sessionId()));
+      queue.push(userMessage(text, translator.sessionId(), images, details));
       if (input) return;
       input = queue;
       started = new Promise<void>((began) => {

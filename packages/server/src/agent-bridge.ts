@@ -18,18 +18,18 @@ import {
   starter,
   SERVER_HOST,
   isRecord,
-  type AgentMethod,
-  type AgentMethods,
   type KnowledgePermission,
 } from "@featra/work-format";
 import { callName, type ActionRequestService } from "./action-request.ts";
+import { createBrowserCalls } from "./agent-browser-calls.ts";
 import { createLeadCalls, type LeadCallDeps } from "./agent-lead.ts";
 import { AGENT_MESSAGES } from "./agent-messages.ts";
 import { ApiError } from "./api-error.ts";
-import type { McpAttach } from "./chat-manager-types.ts";
+import type { BrowserAgent } from "./browser-agent.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CardReport } from "./card-report.ts";
 import type { DraftWriter } from "./draft-writer.ts";
+import type { AgentBridge } from "./agent-bridge-types.ts";
 import type { ProofQuestion } from "./proof-question.ts";
 import type { FeatureStart } from "./feature-start.ts";
 import type { StorySpawn } from "./story-spawn.ts";
@@ -41,6 +41,7 @@ import { sameSecret } from "./secret.ts";
 export const MCP_NAME = "featra";
 
 export { AGENT_MESSAGES } from "./agent-messages.ts";
+export type { AgentBridge } from "./agent-bridge-types.ts";
 
 type ChatInfo = NonNullable<ReturnType<Pick<ChatManager, "info">["info"]>>;
 
@@ -71,28 +72,9 @@ export interface AgentBridgeDeps extends Omit<LeadCallDeps, "mcpRefusal"> {
   reports?: CardReport;
   /** Asks the user to do something for any chat's agent (STORY-68). Without it `action.request` is refused. */
   actions?: ActionRequestService;
+  /** Drives the Browser pane for agents whose browser tools are on (STORY-40). Without it they are always off. */
+  browser?: BrowserAgent;
   newToken?: () => string;
-}
-
-export interface AgentBridge extends McpAttach {
-  /** Where the server listens, once it does: until then no chat is given the MCP. */
-  setPort: (port: number | null) => void;
-  /** The chat a connection's secret belongs to; null for any other. */
-  resolve: (token: string) => string | null;
-  /**
-   * One request from a chat's MCP process, on its connection `link` (any object that stands for it): a request the
-   * call makes ends with the call (`action.cancel`) or the connection (`dropped`).
-   */
-  call: (
-    chat: string,
-    method: AgentMethod,
-    params: unknown,
-    link?: object,
-  ) => Promise<AgentMethods[AgentMethod]["result"]>;
-  /** The MCP's connection `link` closed, as when its process ends: what its calls still wait on ends as cancelled. */
-  dropped: (link: object) => void;
-  /** Takes back an entry the chat's agent logged (the user's Undo). */
-  undo: (chat: string, entry: string) => Promise<void>;
 }
 
 export function createAgentBridge({
@@ -114,6 +96,7 @@ export function createAgentBridge({
   spawns,
   reports,
   actions,
+  browser,
   newToken = () => randomBytes(24).toString("base64url"),
   ...leadDeps
 }: AgentBridgeDeps): AgentBridge {
@@ -131,6 +114,7 @@ export function createAgentBridge({
   }
 
   const leads = createLeadCalls({ mcpRefusal, ...leadDeps });
+  const browsing = createBrowserCalls(browser, mcpRefusal);
 
   /**
    * Why agents may not write to the project: the MCP is off, or its knowledge setting is read-only, which keeps agents
@@ -276,11 +260,23 @@ export function createAgentBridge({
           return null;
         case "log.append":
           return appendLog(chat, info.dir, info.cwd ?? info.dir, info.session, params);
+        case "browser.tools":
+          return browsing.tools(chat, info.dir);
+        case "browser.call":
+          return browsing.call(chat, info.dir, params, link);
+        case "browser.cancel":
+          return browsing.cancel(params, link);
         default:
           return assertNever(method);
       }
     },
-    dropped: (link) => actions?.dropped(link),
+    dropped: (link) => {
+      actions?.dropped(link);
+      browsing.dropped(link);
+    },
+    connected: browsing.connected,
+    browserTools: (chat, on) => browsing.switch(chat, on),
+    settingsSaved: browsing.settingsSaved,
     async undo(chat, id) {
       await writer.undo(chat, id);
       chats.report(chat, { type: "log-undone", entry: id });

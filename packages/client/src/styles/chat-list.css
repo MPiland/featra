@@ -41,6 +41,18 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* One row (STORY-40): nothing in the header wraps; only the model and mode give way, cut short with an ellipsis. */
+.chat-head > * {
+  flex: none;
+  white-space: nowrap;
+}
+.chat-head > .chat-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chat-role {
   font-weight: 600;
 }

@@ -1,5 +1,6 @@
 import { BrowserWindow, session, type BrowserWindowConstructorOptions, type WebContents } from "electron";
 import { EVIDENCE_BYTES } from "@featra/work-format/evidence-link";
+import { webUrl } from "@featra/work-format/browser-hosts";
 import { isDevServerUrl } from "@featra/work-format/proof";
 import type { HostCapture } from "./server-process.ts";
 import { e2e, testHooks } from "./test-hooks.ts";
@@ -34,15 +35,62 @@ export function localOrigin(url: unknown): string | null {
 /** The dev pages' contents, Preview and capture windows, each with the origin it may be on. */
 const devPages = new WeakMap<WebContents, string>();
 
-/** Whether `contents` may go to `url`: a dev page, within its dev server's origin. Every other window stays put. */
+/** The Browser pane's pages (STORY-74, ADR 0047): they go to any web address, as a browser's tab does. */
+const browserPages = new WeakSet<WebContents>();
+
+/** Lets `contents` go anywhere on the web: a Browser pane's page. */
+export const allowBrowsing = (contents: WebContents): void => void browserPages.add(contents);
+
+/**
+ * Whether `contents` may go to `url`: a dev page, within its dev server's origin; a Browser pane's page, to any web
+ * address. Every other window stays put.
+ */
 export const mayNavigate = (contents: WebContents, url: string): boolean => {
+  if (browserPages.has(contents)) return webUrl(url) !== null;
   const origin = devPages.get(contents);
   return origin !== undefined && origin === localOrigin(url);
 };
 
+const originOf = (url: unknown): string | null => {
+  try {
+    const origin = typeof url === "string" ? new URL(url).origin : "null";
+    return origin === "null" ? null : origin;
+  } catch {
+    return null;
+  }
+};
+
+/** What a page asks for when it opens a window: where, how, and from which page. */
+export interface OpenAsk {
+  url?: string;
+  disposition?: string;
+  referrer?: { url?: string };
+}
+
+/**
+ * Where a Browser pane's page goes when it opens a window, or null to stay. Only a new tab or window (a link with
+ * target=_blank, window.open) asked for by the page's own origin is followed, in the pane itself: a background tab, a
+ * download, or a frame of another site asking is not.
+ */
+export function openedUrl(contents: WebContents, ask: OpenAsk | undefined): string | null {
+  if (!browserPages.has(contents) || !ask) return null;
+  if (ask.disposition !== "foreground-tab" && ask.disposition !== "new-window") return null;
+  const from = originOf(ask.referrer?.url);
+  if (!from || from !== originOf(contents.getURL())) return null;
+  return webUrl(ask.url);
+}
+
+/**
+ * Whether a Browser pane's page may go where it opens a window to: an agent driving it may say no (agent-browser.ts).
+ * Until the agent driver is wired (agent-browser-host.ts), no window is followed.
+ */
+let openCheck: (contents: WebContents, url: string) => boolean = () => false;
+export const checkOpens = (check: (contents: WebContents, url: string) => boolean): void => void (openCheck = check);
+
 /**
  * Keeps a window where it is (every window, as it is created): the app's own window only ever shows the bundled
- * client, a dev page moves only within its origin, by a link or by a server's redirect alike, and none opens pop-ups.
+ * client, a dev page moves only within its origin, by a link or by a server's redirect alike, and none opens pop-ups. A
+ * Browser pane's page that opens one of its own (a link to a new tab) goes there itself, as the pane has one tab.
  */
 export function guardContents(contents: WebContents): void {
   const stay = (e: { preventDefault: () => void }, url: string) => {
@@ -50,7 +98,11 @@ export function guardContents(contents: WebContents): void {
   };
   contents.on("will-navigate", stay);
   contents.on("will-redirect", stay);
-  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.setWindowOpenHandler((details) => {
+    const url = openedUrl(contents, details);
+    if (url && openCheck(contents, url)) void contents.loadURL(url).catch(() => {});
+    return { action: "deny" };
+  });
 }
 
 let sessionReady = false;

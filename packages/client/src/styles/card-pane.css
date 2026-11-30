@@ -366,7 +366,8 @@ button.inline-text:hover {
 }
 
 .card-link:focus-visible,
-.review-draft:focus-visible {
+.review-draft:focus-visible,
+.browser-tools-switch:focus-visible {
   outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
