@@ -10,11 +10,15 @@
   --row: #e7e7e8;
   --row2: #dcdcde;
   --line: #e0e0e2;
+  /* A field's frame: 3:1 or more on --bg and --side (WCAG 1.4.11), unlike --line, which only divides. */
+  --field-line: #84848a;
   --tx: #1c1c1e;
   --tx2: #4a4a50;
   --tx3: #5f5f66;
   --acc: #2f5bd0;
   --accbg: #3b5fcc;
+  /* Text and icons on a filled colour (the accent, a badge, the close button's red), in both themes. */
+  --on-acc: #ffffff;
   --ok: #186f3f;
   --warn: #8a5700;
   --bad: #b8322a;
@@ -43,6 +47,7 @@
     --row: #262628;
     --row2: #2e2e31;
     --line: #2c2c2f;
+    --field-line: #737379;
     --tx: #ececee;
     --tx2: #a9a9ae;
     --tx3: #8a8a90;
@@ -71,6 +76,7 @@
   --row: #262628;
   --row2: #2e2e31;
   --line: #2c2c2f;
+  --field-line: #737379;
   --tx: #ececee;
   --tx2: #a9a9ae;
   --tx3: #8a8a90;
@@ -89,4 +95,64 @@
   --scrim: rgba(0, 0, 0, 0.55);
   --av-bg: #33415f;
   --av-tx: #d3defc;
+}
+
+/*
+ * Scales (STORY-77, ADR 0051). Every stylesheet takes its spacing, type, line heights, weights and corners from here:
+ * client/test/styles-lint.test.ts fails on a raw px value or a raw white anywhere else, and on an undefined var().
+ */
+:root {
+  /* Spacing: a 4 px grid, with 1 and 2 px for hairline nudges and 14 px for the Work grid (work-columns.ts). */
+  --space-px: 1px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Type: the UI font is bundled (Inter, OFL-1.1), so text looks the same on every OS. */
+  --font-ui: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --leading-none: 1;
+  --leading-tight: 1.25;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.6;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Corners. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+
+  /* The chat's reading column: the transcript and the composer share it. */
+  --read-w: 760px;
+  /* The transcript's scrollbar: one width on every OS, so the composer can match its gutter. */
+  --scrollbar-w: 10px;
+  /* Room the title bar leaves for macOS's own window buttons. */
+  --mac-lights-w: 80px;
+
+  /* The one focus ring every focusable control shows. */
+  --focus-ring: 2px solid var(--acc);
+  --focus-offset: 2px;
+  --focus-inset: -2px;
 }

@@ -205,7 +205,7 @@ describe("the review screen's header (STORY-69, from the screenshot review)", ()
     await app.user.click(await screen.findByRole("button", { name: "Review FEAT-2" }));
     const back = within(await screenOf()).getByRole("button", { name: "Back" });
     expect(back.classList.contains("review-draft")).toBe(true);
-    expect(ruleOf("card-review.css", ".review-draft")).toMatch(/margin-left: 8px/);
+    expect(ruleOf("card-review.css", ".review-draft")).toMatch(/margin-left: var\(--space-2\)/);
     expect(back.parentElement?.classList.contains("rv-top")).toBe(true);
     expect(ruleOf("review.css", ".rv-top .review-draft")).toMatch(/margin-left: 0/);
   });

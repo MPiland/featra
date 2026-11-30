@@ -4,7 +4,7 @@ import { BrowserHostContext, type BrowserHostValue } from "./browser/browser-con
 import { CopyTextContext } from "./chat/ActionRequestPrompt.tsx";
 import { ComposerDraftsContext, createComposerDrafts } from "./chat/composer-drafts.ts";
 import { OpenFileContext } from "./work/AcEvidence.tsx";
-import { ExternalLinkContext } from "./work/PrChip.tsx";
+import { ExternalLinkContext } from "./external-link.ts";
 import { OpenPreviewContext } from "./work/PreviewStory.tsx";
 
 /**

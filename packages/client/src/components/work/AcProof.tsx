@@ -3,7 +3,7 @@ import type { CardViewAc } from "@featra/work-format/card-view";
 import { runLabel } from "@featra/work-format/review";
 import { CARD_COPY } from "../../card-pane.ts";
 import { CheckIcon, CircleIcon } from "../icons.tsx";
-import { ExternalLinkContext } from "./PrChip.tsx";
+import { ExternalLinkContext } from "../external-link.ts";
 
 /**
  * A criterion's proof, shared by the card pane and the review screen (STORY-69): its result, its linked test, and the

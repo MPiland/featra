@@ -3653,3 +3653,29 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - The layout is polish, so it is STORY-82 in FEAT-21, built right after STORY-77. Attachments and the mic are new capabilities, so they are FEAT-22, built after FEAT-21.
 - Dictation uses the operating system's own dictation: no audio recorded by Featra, no download, no model. Linux has none, so the mic isn't shown there.
 - STORY-40 browser answers: an agent asking to open a page with no pane open opens one; story agents get the tools from the project setting, with the chat switch able to override it; the "Agent is using the browser" bar stays until the agent's turn ends (STORY-83 in FEAT-10).
+
+## 2026-11-30 — STORY-77 design tokens and a readable chat (developer)
+
+- **Scales** (ADR 0051): spacing on a 4 px grid with 1, 2, 6, 10 and 14 px steps (14 px is the Work grid's gap, which `work-columns.ts` also counts); type 11, 12, 13, 14, 16 and 20 px; line heights 1, 1.25, 1.45 and 1.6; weights 400, 500 and 600; radii 2, 4, 6, 8, 12 px, a pill and a circle. Values off the scale moved to the nearest step: 3 to 4 px and 5 to 6 px radius, 7 and 9 to 8 px, 10 to 12 px radius, 15 to 16 px type, 18 to 16 px spacing and 20 px type, 28 to 24 px.
+- A pixel line height that sizes a box (an 18, 20 or 28 px row) stays a length; only unitless ones must be tokens.
+- `--on-acc` (white) is the one white outside the palettes: text and icons on the accent, a badge and the close button's red, in both themes.
+- **Lint**: `client/test/styles-lint.test.ts` reads the real stylesheets and fails on a raw px padding, margin, gap, font size or radius, a raw white, a numeric weight, a unitless line height, an outline that isn't the focus ring, and a `var()` no stylesheet declares. It found `--muted` (now `--tx3`) and `--work-grid` read without a default (now declared on `.work-list`).
+- **Focus**: one `:focus-visible` rule in `base.css` gives every control the 2 px accent ring; the per-control copies are gone. `outline: none` stays only where the ring is drawn elsewhere (a board card's `::after`) or on a container Tab never reaches (the card pane).
+- **Composer frame**: `--field-line` (#84848a light, #737379 dark), 3:1 or more on `--bg` and `--side`; `--line` stays for dividers. The composer's top border is gone; it sits in the column.
+- **Reading column**: `--read-w` 760 px for the transcript and the composer; the user's messages are at most 85% of it. The log keeps a stable gutter on both sides so the column stays centred.
+- **Font**: Inter variable from `@fontsource-variable/inter` (OFL-1.1), bundled by Vite; the OS font is only a fallback. Licence recorded in ADR 0051; listing the client bundle's licences in the app's notices is on the roadmap.
+- **Markdown**: `react-markdown` with `remark-gfm`; no raw HTML, no images fetched (alt text instead), only https links, opened in the OS browser. Single tildes aren't strikethrough, so Windows short paths (`RUNNER~1`) stay as written.
+- **Brief**: detected by `storyBrief` in work-format, from the same `briefOpening` that `storyFirstMessage` writes, so the two can't drift. Collapsed as "Brief: STORY-N Title".
+- **Spec-changed test**: review-screen.test.tsx read `margin-left: 8px` from card-review.css; it now reads `var(--space-2)`, the same 8 px. badge-contrast.test.ts read the first `:root` block of tokens.css, so the scales sit after the palettes; its block reader moved to `test/token-colours.ts`, shared with field-contrast.test.ts.
+- **Review fixes (PR #103)**:
+  - The lint reads rules, not just lines. It sees the selector, a last declaration with no `;` and capitalised properties, and it flags:
+    - a raw rem or em on a scaled property;
+    - a raw length in a custom property outside tokens.css (only `--work-grid` is allowed, since it mirrors `WORK_GRID`);
+    - a weight or bare line height inside `font`;
+    - every spelling of white;
+    - `outline: none` and the outline longhands. Only the rules in `OUTLINE_OFF`, each with its reason, may switch the outline off.
+  - `styles-geometry.test.ts` works the tokens out, calc and all, and holds the measures the move had shifted: the Work list's caret (−28) and story titles (18), the pane handle, a read-only value, and the segment ring's 1 px offset.
+  - The transcript's scrollbar is `--scrollbar-w` (10 px) on every OS, and the composer pads by the log's padding plus it, so the two line up at any width.
+  - Table cells keep their words whole, so a wide table scrolls.
+  - A reply's headings start at h3, under the page's own.
+  - `ExternalLinkContext` has its own module.

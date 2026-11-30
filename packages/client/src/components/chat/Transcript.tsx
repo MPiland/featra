@@ -4,9 +4,12 @@ import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import type { Answers } from "@featra/work-format/questions";
 import type { ChatItem } from "@featra/work-format/chat";
 import { assertNever } from "@featra/work-format/guards";
+import { storyBrief } from "@featra/work-format/story-brief";
 import { CHAT_COPY, noticeText } from "../../chats.ts";
+import { AgentReply } from "./AgentReply.tsx";
 import { LogRow } from "./LogRow.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
+import { StoryBrief } from "./StoryBrief.tsx";
 import { ToolRow } from "./ToolRow.tsx";
 import { UserMessage, type LoadImage } from "./UserMessage.tsx";
 
@@ -24,10 +27,13 @@ export interface TranscriptActions {
 
 function Item({ item, actions }: { item: ChatItem; actions: TranscriptActions }) {
   switch (item.kind) {
-    case "user":
+    case "user": {
+      const brief = storyBrief(item.text);
+      if (brief) return <StoryBrief id={brief.id} title={brief.title} text={item.text} />;
       return <UserMessage text={item.text} annotations={item.annotations} load={actions.loadImage} />;
+    }
     case "assistant":
-      return <div className="chat-msg agent">{item.text}</div>;
+      return <AgentReply text={item.text} />;
     case "thinking":
       return (
         <details className="chat-think">
@@ -59,7 +65,7 @@ function Item({ item, actions }: { item: ChatItem; actions: TranscriptActions })
   }
 }
 
-/** The chat's messages, tool rows and notices, kept scrolled to the newest. */
+/** The chat's messages, tool rows and notices, in the reading column (STORY-77), kept scrolled to the newest. */
 export function Transcript({
   items,
   running,
@@ -81,11 +87,13 @@ export function Transcript({
   }, [last]);
   return (
     <div className="chat-log" role="log" aria-label={CHAT_COPY.transcript}>
-      {shown.map((item) => (
-        <Item key={item.key} item={item} actions={actions} />
-      ))}
-      {running && <p className="chat-working">{CHAT_COPY.working}</p>}
-      <div ref={end} />
+      <div className="chat-column">
+        {shown.map((item) => (
+          <Item key={item.key} item={item} actions={actions} />
+        ))}
+        {running && <p className="chat-working">{CHAT_COPY.working}</p>}
+        <div ref={end} />
+      </div>
     </div>
   );
 }

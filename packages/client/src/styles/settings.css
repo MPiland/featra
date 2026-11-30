@@ -10,7 +10,7 @@
 }
 
 .settings-nav {
-  padding: 20px 10px;
+  padding: var(--space-5) var(--space-2-5);
   border-right: 1px solid var(--line);
   overflow: auto;
   display: flex;
@@ -20,14 +20,14 @@
 /* The app's version, at the foot of the page list (STORY-65); selectable, so a tester can paste it into a bug. */
 .settings-version {
   margin: auto 0 0;
-  padding: 16px 10px 0;
-  font-size: 12px;
+  padding: var(--space-4) var(--space-2-5) 0;
+  font-size: var(--text-sm);
   color: var(--tx2);
   user-select: text;
 }
 
 .settings-scope + .settings-scope {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .settings-scope ul {
@@ -36,20 +36,20 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--space-px);
 }
 
 .settings-scope-title {
-  margin: 0 0 4px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 600;
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2-5);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   color: var(--tx2);
 }
 
 .settings-page {
   overflow: auto;
-  padding: 24px 32px 48px;
+  padding: var(--space-6) var(--space-8) var(--space-12);
 }
 
 .settings-content {
@@ -61,52 +61,52 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   min-height: 32px;
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 
 .settings-header h2 {
   /* Anything beside the title (a picker, a button) sits together on the right. */
   margin: 0 auto 0 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
 }
 
 .settings-intro {
   display: block;
-  margin: 0 0 20px;
+  margin: 0 0 var(--space-5);
   color: var(--tx2);
 }
 
 .settings-group {
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-6);
 }
 
 .settings-group h3 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 600;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
   color: var(--tx2);
 }
 
 .settings-card {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
 }
 
 .setting-error {
-  margin: 0 0 20px;
-  padding: 8px 12px;
+  margin: 0 0 var(--space-5);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--bad);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--bad);
 }
 
 .settings-search {
   width: 100%;
-  margin: 0 0 20px;
+  margin: 0 0 var(--space-5);
 }
 
 table.shortcuts {
@@ -117,7 +117,7 @@ table.shortcuts {
 table.shortcuts th,
 table.shortcuts td {
   height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
 }
 
 table.shortcuts tr + tr th,
@@ -127,7 +127,7 @@ table.shortcuts tr + tr td {
 
 table.shortcuts th {
   text-align: left;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   color: var(--tx);
 }
 
@@ -136,13 +136,13 @@ table.shortcuts td {
 }
 
 kbd {
-  padding: 2px 7px;
+  padding: var(--space-0-5) var(--space-2);
   border: 1px solid var(--menu-line);
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--row);
   color: var(--tx);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 /* Settings > Project > Roles: the role rows and the editor under them. */
@@ -160,9 +160,9 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-2-5);
   width: 100%;
-  padding: 10px 16px;
+  padding: var(--space-2-5) var(--space-4);
   border: 0;
   background: none;
   color: var(--tx);
@@ -177,46 +177,46 @@ kbd {
 }
 
 .role-row-name {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .role-row .role-meta {
   margin-left: auto;
   color: var(--tx3);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .role-tag {
-  padding: 1px 8px;
-  border-radius: 10px;
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-xl);
   background: var(--row);
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .role-editor {
-  margin: 0 0 24px;
-  padding: 12px 16px;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .role-editor-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .role-editor-head h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 
 .role-fields {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 10px 0;
+  gap: var(--space-2-5);
+  margin: var(--space-2-5) 0;
 }
 
 .role-choices,
@@ -226,7 +226,7 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .role-readout {
@@ -236,5 +236,5 @@ kbd {
 
 .role-full {
   color: var(--warn);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }

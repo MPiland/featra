@@ -1,7 +1,7 @@
 /* A chat (STORY-5): the role's header, the transcript with its tool rows, and the composer. */
 /* New chat (BUG-13): a nav row with a + icon; the shortcut shows on hover and focus, and a disabled row is dimmed. */
 .new-chat {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 /* The hint is a pseudo-element: part of the look, not of the button's name. */
@@ -9,7 +9,7 @@
   content: attr(data-shortcut);
   margin-left: auto;
   color: var(--tx3);
-  font-size: 0.8em;
+  font-size: var(--text-xs);
   opacity: 0;
 }
 
@@ -32,29 +32,29 @@
 
 /* A tool call waiting on the user's approval (STORY-45): its input, then the choices. */
 .chat-approval {
-  padding: 0 10px 10px;
+  padding: 0 var(--space-2-5) var(--space-2-5);
 }
 
 .chat-approval h3 {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-1);
   color: var(--tx3);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .chat-approval pre {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   max-height: 240px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .chat-approval-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -66,7 +66,7 @@
 /* The reason a denied call was given, as the agent was sent it. */
 .chat-tool-reason {
   margin: 0;
-  padding: 0 10px 8px;
+  padding: 0 var(--space-2-5) var(--space-2);
   color: var(--tx2);
   overflow-wrap: anywhere;
 }
@@ -76,9 +76,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--tx2);
 }
 
@@ -105,28 +105,28 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .composer-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .context-meter {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-left: auto;
   color: var(--tx3);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .context-bar {
   width: 80px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--row);
   overflow: hidden;
 }
@@ -140,42 +140,42 @@
 /* An agent's request to do something only the user can do (STORY-68): the steps, each command with Copy. */
 .action-request-title {
   color: var(--tx);
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .action-request-why {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--tx2);
 }
 
 .action-request-steps {
-  margin: 0 0 10px;
-  padding-left: 20px;
+  margin: 0 0 var(--space-2-5);
+  padding-left: var(--space-5);
 }
 
 .action-request-steps li + li {
-  margin-top: 6px;
+  margin-top: var(--space-1-5);
 }
 
 .action-request-steps p {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-1);
   overflow-wrap: anywhere;
 }
 
 .action-request-command {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
 }
 
 .action-request-command code {
   flex: 1;
   min-width: 0;
-  padding: 4px 8px;
-  border-radius: 4px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--row);
   color: var(--tx);
-  font-size: 12px;
+  font-size: var(--text-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

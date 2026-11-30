@@ -8,15 +8,15 @@
   display: inline-flex;
   align-items: center;
   height: 20px;
-  margin-left: 8px;
-  padding: 0 8px;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
   border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent);
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--menu);
   color: var(--tx);
   font: inherit;
-  font-size: 11px;
-  line-height: 1;
+  font-size: var(--text-xs);
+  line-height: var(--leading-none);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -40,14 +40,14 @@
 /* The switch says its state after its name (STORY-40): "Browser tools: Off", and On in the accent while pressed. */
 .browser-tools-state::before {
   content: ":";
-  margin-right: 0.3em;
+  margin-right: var(--space-1);
 }
 .browser-tools-state {
   color: var(--tx2);
 }
 .browser-tools-switch[aria-pressed="true"] .browser-tools-state {
   color: inherit;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 /* Hold turned on (STORY-61): a tinted pressed state, the accent's border and text on a light wash of it. */
@@ -63,46 +63,40 @@
 .not-merged {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
-  padding: 6px 10px;
+  padding: var(--space-1-5) var(--space-2-5);
   border-left: 2px solid var(--warn);
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: color-mix(in srgb, var(--warn) 10%, transparent);
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 18px;
 }
 
 .not-merged > .i {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 /* Send back… on a draft (STORY-50). */
 .send-back {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: flex-start;
 }
 
 .send-back textarea {
   box-sizing: border-box;
   width: 100%;
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
   border: 1px solid var(--menu-line);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--row);
   color: var(--tx);
   font: inherit;
   resize: vertical;
-}
-
-.send-back textarea:focus-visible,
-.send-back .btn:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
 }
 
 .send-back .btn:disabled {
@@ -112,14 +106,14 @@
 
 .send-back-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* Approve and Reject beside Send back on a draft (STORY-51). */
 .draft-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -132,17 +126,11 @@
 .draft-review,
 .draft-ask .send-back-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .draft-ask p {
-  margin: 0 0 6px;
-}
-
-.draft-review .btn:focus-visible,
-.draft-ask .btn:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
+  margin: 0 0 var(--space-1-5);
 }
 
 .draft-review .btn:disabled,

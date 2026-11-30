@@ -18,4 +18,6 @@ Ideas outside M1 scope. The M1 backlog lives in `.featra/cards/`.
 
 ## Before public release
 
+- List the client bundle's licences (Inter under OFL-1.1, React, react-markdown and the rest) in the app's third-party notices, which cover the desktop's runtime packages only (ADR 0051).
+
 - Trademark and registrar check on the name "Featra".
