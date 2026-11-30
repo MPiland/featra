@@ -31,6 +31,8 @@ export type MenuNode =
       onSelect: () => void;
     }
   | { kind: "submenu"; id: string; label: string; items: MenuNode[] }
+  /** A labelled section of the same menu (WAI-ARIA group), such as the composer's models, then its effort levels. */
+  | { kind: "group"; id: string; label: string; items: MenuNode[] }
   | { kind: "separator"; id: string };
 
 export interface MenuActions {
@@ -223,7 +225,7 @@ export function listShortcuts(menu: readonly MenuNode[]): ShortcutEntry[] {
   const out: ShortcutEntry[] = [];
   const walk = (area: string, nodes: readonly MenuNode[]) => {
     for (const n of nodes) {
-      if (n.kind === "submenu") walk(area, n.items);
+      if (n.kind === "submenu" || n.kind === "group") walk(area, n.items);
       else if (n.kind !== "separator" && n.shortcut)
         out.push({ area, name: n.label.replace(/…$/, ""), keys: n.shortcut });
     }

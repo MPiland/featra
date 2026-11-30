@@ -23,10 +23,13 @@ async function chatting(opts: Parameters<typeof renderApp>[0] = {}) {
   return { ...app, chat };
 }
 
-/** Opens the named dropdown and picks an option. */
+/**
+ * Opens the named menu under the composer's box and picks a choice (STORY-82: menus, not dropdowns; the effort levels
+ * are in the model menu).
+ */
 async function pick(user: ReturnType<typeof renderApp>["user"], chat: HTMLElement, name: string, option: string) {
   await user.click(within(chat).getByRole("button", { name: new RegExp(`^${name}:`) }));
-  await user.click(within(chat).getByRole("option", { name: option }));
+  await user.click(within(chat).getByRole("menuitemradio", { name: option }));
 }
 
 describe("AC1: role, model, effort and mode change from the composer", () => {
@@ -34,22 +37,21 @@ describe("AC1: role, model, effort and mode change from the composer", () => {
     const { chat } = await chatting();
     const dev = BUILT_IN_ROLES.find((r) => r.id === "developer")!;
     expect(within(chat).getByRole("button", { name: `Role: ${dev.name}` })).toBeTruthy();
-    expect(within(chat).getByRole("button", { name: `Model: ${dev.model}` })).toBeTruthy();
-    expect(within(chat).getByRole("button", { name: `Effort: ${dev.effort}` })).toBeTruthy();
+    expect(within(chat).getByRole("button", { name: `Model: ${dev.model} · ${dev.effort}` })).toBeTruthy();
     expect(within(chat).getByRole("button", { name: "Mode: default (Ask)" })).toBeTruthy();
   });
 
   it("sends a change to the server, shows the setting it answers, and the header follows", async () => {
     const { chat, user, calls } = await chatting();
     await pick(user, chat, "Model", "opus");
-    await pick(user, chat, "Effort", "low");
+    await pick(user, chat, "Model", "low");
     await pick(user, chat, "Mode", "plan");
     expect(calls.filter((c) => c.startsWith("chat.configure"))).toEqual([
       'chat.configure:chat-1:{"model":"opus"}',
       'chat.configure:chat-1:{"effort":"low"}',
       'chat.configure:chat-1:{"mode":"plan"}',
     ]);
-    expect(within(chat).getByRole("button", { name: "Model: opus" })).toBeTruthy();
+    expect(within(chat).getByRole("button", { name: "Model: opus · low" })).toBeTruthy();
     expect(within(chat).getByRole("button", { name: "Mode: plan" })).toBeTruthy();
     expect(chat.querySelector(".chat-meta")?.textContent).toBe("opus · low · plan");
   });

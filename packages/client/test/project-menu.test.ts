@@ -23,6 +23,7 @@ function shape(nodes: MenuNode[]): string[] {
   return nodes.map((n) => {
     if (n.kind === "separator") return "---";
     if (n.kind === "submenu") return `${n.label} >`;
+    if (n.kind === "group") return `[${n.label}]`;
     const tick = n.kind !== "item" && n.checked ? " ✓" : "";
     return `${n.label}${tick}${n.shortcut ? ` ${n.shortcut}` : ""}`;
   });
@@ -46,7 +47,7 @@ describe("STORY-19 AC1-AC3: the project switcher's menu", () => {
   it("each item runs its action; a project switches to its folder", () => {
     const a = actions();
     for (const n of buildProjectMenu(projects, "linux", a)) {
-      if (n.kind !== "separator" && n.kind !== "submenu") n.onSelect();
+      if (n.kind !== "separator" && n.kind !== "submenu" && n.kind !== "group") n.onSelect();
     }
     expect(a.switchTo.mock.calls).toEqual([["/p/a"], ["/p/b"]]);
     expect(a.newProject).toHaveBeenCalledOnce();

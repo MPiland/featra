@@ -94,3 +94,36 @@ describe("the token measures", () => {
     expect(value("chat-reply.css", ".md .md-table", "overflow-x")).toBe("auto");
   });
 });
+
+/** STORY-82: the composer's box and the row under it, as the shipped stylesheets set them. */
+describe("the standard composer", () => {
+  it("frames the box, not the text, and rings the box while the text has focus", () => {
+    expect(value("chat-list.css", ".composer-box", "border")).toBe("1px solid var(--field-line)");
+    expect(value("chat-list.css", ".composer-box textarea", "border")).toBe("0");
+    expect(value("chat-list.css", ".composer-box textarea", "width")).toBe("100%");
+    expect(value("chat-list.css", ".composer-box:has(textarea:focus-visible)", "outline")).toBe("var(--focus-ring)");
+    expect(value("chat-list.css", ".composer-box textarea:focus-visible", "outline")).toBe("none");
+  });
+
+  it("puts the foot's slots at its two ends, and makes Send a circle", () => {
+    expect(value("chat-list.css", ".composer-foot", "justify-content")).toBe("space-between");
+    expect(value("chat-list.css", ".composer-send", "border-radius")).toBe("var(--radius-round)");
+    expect(px(value("chat-list.css", ".composer-send", "width"))).toEqual(
+      px(value("chat-list.css", ".composer-send", "height")),
+    );
+  });
+
+  it("stacks the box and the row in the composer's column, and keeps the row on one line", () => {
+    expect(value("chat-list.css", ".chat-composer", "flex-direction")).toBe("column");
+    expect(value("chat.css", ".composer-row", "white-space")).toBe("nowrap");
+    expect(all.some((d) => d.selector.includes(".composer-row") && d.prop === "flex-wrap")).toBe(false);
+    expect(value("chat.css", ".composer-menu-text", "text-overflow")).toBe("ellipsis");
+    expect(value("chat.css", ".context-meter", "flex")).toBe("none");
+    expect(value("chat.css", ".context-meter", "margin-left")).toBe("auto");
+  });
+
+  it("opens the row's menus upward, over their buttons", () => {
+    expect(value("menus.css", ".menu.up", "top")).toBe("auto");
+    expect(value("menus.css", ".menu.up", "bottom")).toBe("calc(100% + var(--space-1))");
+  });
+});

@@ -61,7 +61,7 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
   const openMenu = () => {
     returnTo.current = pointerOpener.current ?? button.current;
     pointerOpener.current = null;
-    focusNext.current = nodes[0]?.id ?? null;
+    focusNext.current = firstItem(nodes)?.id ?? null;
     setPath([]);
     setOpen(true);
   };
@@ -84,8 +84,7 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
     setPath((p) => [...p.slice(0, depth), subId]);
     if (focusFirst) {
       const sub = findSub(nodes, subId);
-      const first = sub?.items.find((n) => n.kind !== "separator");
-      focusNext.current = first?.id ?? null;
+      focusNext.current = sub ? (firstItem(sub.items)?.id ?? null) : null;
     }
   };
 
@@ -191,10 +190,21 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
 function findNode(nodes: readonly MenuNode[], id: string): MenuNode | undefined {
   for (const n of nodes) {
     if (n.id === id) return n;
-    if (n.kind === "submenu") {
+    if (n.kind === "submenu" || n.kind === "group") {
       const found = findNode(n.items, id);
       if (found) return found;
     }
+  }
+  return undefined;
+}
+
+/** The first item focus can land on: a group's items count as its menu's own. */
+function firstItem(nodes: readonly MenuNode[]): MenuNode | undefined {
+  for (const n of nodes) {
+    if (n.kind === "group") {
+      const inner = firstItem(n.items);
+      if (inner) return inner;
+    } else if (n.kind !== "separator") return n;
   }
   return undefined;
 }

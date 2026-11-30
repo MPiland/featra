@@ -159,11 +159,12 @@ test("a chat reads well: the bundled font, a formatted reply, one reading column
     expect(await log(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     await atReviewSize(app, page);
 
-    // AC6: the composer's frame is 3:1 or more on the window, in both themes.
+    // AC6: the composer's frame is 3:1 or more on the window, in both themes. STORY-82: the frame is the box round the
+    // text (spec change), so the box's border is measured.
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       const { "--bg": bg } = await tokenColours(page, ["--bg"]);
-      const frame = await composer(page).evaluate((el) => getComputedStyle(el).borderTopColor);
+      const frame = await page.locator(".composer-box").evaluate((el) => getComputedStyle(el).borderTopColor);
       expect(contrast(parseCssColor(frame), parseCssColor(bg!)), scheme).toBeGreaterThanOrEqual(3);
     }
     await page.emulateMedia({ colorScheme: "light" });

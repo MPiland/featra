@@ -18,9 +18,10 @@ const QA = role("qa");
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
 
+/** Picks a choice from the named menu under the composer's box (STORY-82: the effort levels are in the model menu). */
 async function pick(page: Page, control: string, option: string) {
   await page.getByRole("button", { name: new RegExp(`^${control}:`) }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
+  await page.getByRole("menuitemradio", { name: option, exact: true }).click();
 }
 
 /** Sends a message, waits for the agent's reply to it, and for the turn to be over. */
@@ -48,8 +49,7 @@ test("a chat's role, model, effort and mode change from the composer for the nex
       .getByRole("dialog", { name: "New chat" })
       .getByRole("button", { name: /^Developer/ })
       .click();
-    await expect(page.getByRole("button", { name: `Model: ${DEVELOPER.model}` })).toBeVisible();
-    await expect(page.getByRole("button", { name: `Effort: ${DEVELOPER.effort}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Model: ${DEVELOPER.model} · ${DEVELOPER.effort}` })).toBeVisible();
     await expect(page.getByRole("button", { name: "Mode: default (Ask)" })).toBeVisible();
     // AC2: nothing to show before a turn has used any context.
     await expect(page.getByText(/^Context:/)).toHaveCount(0);
@@ -60,7 +60,7 @@ test("a chat's role, model, effort and mode change from the composer for the nex
 
     // AC1: model, effort and mode change, and the next turn runs with them.
     await pick(page, "Model", "opus");
-    await pick(page, "Effort", "low");
+    await pick(page, "Model", "low");
     await pick(page, "Mode", "plan");
     await expect(page.getByRole("region", { name: "Developer" })).toContainText("opus · low · plan");
     await turn(page, "again");
@@ -69,7 +69,7 @@ test("a chat's role, model, effort and mode change from the composer for the nex
     // AC1: another role's prompt and its own settings, from the turn after.
     await pick(page, "Role", QA.name);
     await expect(page.getByRole("region", { name: QA.name })).toBeVisible();
-    await expect(page.getByRole("button", { name: `Model: ${QA.model}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: `Model: ${QA.model} · ${QA.effort}` })).toBeVisible();
     await turn(page, "third");
     await expect(page.getByText("Context: 3.2k / 200k tokens")).toBeVisible();
 

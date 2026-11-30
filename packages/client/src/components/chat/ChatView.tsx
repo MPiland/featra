@@ -142,7 +142,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           fullAccess={fullAccess}
           // A story session's agent is watched; its composer shows only with a draft Send put there (STORY-76).
           draftOnly={readOnly}
-          above={
+          below={
             readOnly ? undefined : (
               <>
                 <ComposerControls model={controls} onError={setActionError} />
