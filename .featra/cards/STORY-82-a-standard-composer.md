@@ -2,7 +2,7 @@
 id: STORY-82
 type: story
 title: A standard composer
-status: In Progress
+status: In Review
 parent: FEAT-21
 order: 2
 origin: added
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-82-standard-composer
-pr: null
+pr: https://github.com/MPiland/featra/pull/104
 created: 2026-11-30T00:00:00Z
 history:
   - at: 2026-11-30T00:00:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-11-30T21:09:07Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: developer
 ---
 
 ## Description
