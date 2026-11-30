@@ -40,9 +40,13 @@ export function chatApprovals(
     return decision.reason ? { outcome: "cant", reason: decision.reason } : { outcome: "cant" };
   }
 
-  async function askQuestion(id: string, request: AppQuestion): Promise<Answers | null> {
+  async function askQuestion(
+    id: string,
+    request: AppQuestion,
+    signal = new AbortController().signal,
+  ): Promise<Answers | null> {
     await open(id);
-    const decision = await desk.ask({ ...request, chat: id }, new AbortController().signal);
+    const decision = await desk.ask({ ...request, chat: id }, signal);
     return decision.allow ? decision.answers : null;
   }
 

@@ -1,5 +1,6 @@
 import { session, WebContentsView, type BrowserWindow, type Input, type Rectangle, type WebContents } from "electron";
 import { IPC, type BrowserLayout, type BrowserState } from "@featra/client/bridge";
+import type { AgentBrowserState } from "@featra/work-format/browser-agent";
 import { createAnnotator, type Annotator } from "./annotator.ts";
 import { createEmulation } from "./browser-emulation.ts";
 import { allowBrowsing, webUrl } from "./dev-pages.ts";
@@ -38,6 +39,8 @@ export interface BrowserHandle extends BrowserTarget {
   annotations: Annotator;
   /** Gives the page the keyboard. */
   focus: () => void;
+  /** Tells the window how the pane's agent is doing (STORY-40). */
+  agent: (state: AgentBrowserState) => void;
 }
 
 interface Pane extends BrowserHandle {
@@ -45,6 +48,8 @@ interface Pane extends BrowserHandle {
 }
 
 const panes = new Map<BrowserWindow, Pane>();
+/** Who hears of each pane that opens: an agent waiting for the pane it asked for (STORY-40). */
+const openListeners = new Set<(pane: BrowserHandle) => void>();
 
 let sessionReady = false;
 
@@ -194,6 +199,9 @@ export function openPane(
     focus: () => {
       if (!contents.isDestroyed()) contents.focus();
     },
+    agent: (state) => {
+      if (!win.isDestroyed()) win.webContents.send(IPC.browserAgent, key, state);
+    },
     close() {
       if (panes.get(win) === pane) panes.delete(win);
       win.off("closed", windowClosed);
@@ -209,6 +217,7 @@ export function openPane(
   win.once("closed", windowClosed);
   win.webContents.on("did-start-navigation", pageGone);
   win.webContents.on("render-process-gone", crashed);
+  for (const listener of openListeners) listener(pane);
   return pane;
 }
 
@@ -222,6 +231,12 @@ export function paneOf(win: BrowserWindow | null, key: unknown): BrowserHandle |
 export function closePane(win: BrowserWindow | null, key: unknown): void {
   const pane = win ? panes.get(win) : undefined;
   if (pane && pane.key === key) pane.close();
+}
+
+/** Calls `listener` with each pane that opens; returns the unsubscribe. */
+export function onPaneOpen(listener: (pane: BrowserHandle) => void): () => void {
+  openListeners.add(listener);
+  return () => void openListeners.delete(listener);
 }
 
 /** Every open pane: for an agent's tool (STORY-40) and the e2e journeys. */

@@ -1,0 +1,104 @@
+import { BROWSER_AGENT_COPY, hostQuestion } from "@featra/work-format";
+import { BROWSER_COPY } from "@featra/client/bridge";
+import { expect, test, type ElectronApplication } from "./fixtures.ts";
+import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
+import { launch, tempUserData } from "./app.ts";
+import { openStoryBrowser } from "./browser-journey.ts";
+import { browserInput, browserShot, browserUrl, inBrowserPage } from "./browser-page.ts";
+import { project } from "./draft-project.ts";
+import { freePort, setProof } from "./proof-setup.ts";
+import { atReviewSize, uxShot } from "./ux-shot.ts";
+
+/**
+ * STORY-40: an agent drives the Browser pane the user sees. Browser tools are switched on for a story's session from its
+ * header; the agent opens the story's dev server, reads the page's tree, types a name and clicks Add by their refs, and
+ * reads the page, while the pane says the agent is using it. A click of the user's in the page pauses it: its next call
+ * is told so and does nothing, until Hand back. A host the user hasn't allowed is asked on the question card first. The
+ * real app, its real local server and MCP, real git, a real dev server (fixture-dev-server.mjs) and real input to the
+ * page's view; only the platform and the agent are faked (fake-agent-browser.mjs calls the tools as an agent would).
+ */
+test("Agents drive the Browser pane: switched on for a chat, paused by the user, asked before another host", async () => {
+  const userData = await tempUserData();
+  const repo = await project();
+  const bin = await standInClaude();
+  const url = `http://127.0.0.1:${await freePort()}`;
+  let running: ElectronApplication | undefined;
+  try {
+    const { app, page } = await launch(userData.dir, {
+      FEATRA_PROJECT_DIR: repo.dir,
+      FEATRA_E2E_AGENT_SDK: FAKE_SDK,
+      [PATH_KEY]: bin.path,
+    });
+    running = app;
+    await atReviewSize(app, page);
+    await setProof(page, "Preview", url);
+    const { id } = await openStoryBrowser(app, page, repo.dir, url);
+
+    // The story's session, with its Browser pane beside it.
+    await page
+      .getByRole("row", { name: /Draft a feature/ })
+      .getByRole("button", { name: `Open the session of ${id}` })
+      .click();
+    const session = page.getByRole("region", { name: "Developer" });
+    await session.getByRole("button", { name: "Browser", exact: true }).click();
+    const browser = page.getByRole("complementary", { name: `${id} browser` });
+    await expect.poll(() => browserUrl(app), { timeout: 60_000 }).toBe(`${url}/`);
+    const log = session.getByRole("log", { name: "Chat" });
+    const box = session.getByRole("textbox", { name: "Message" });
+    const say = async (text: string) => {
+      await box.fill(text);
+      await box.press("Enter");
+    };
+    const said = (text: string) => log.getByText(`Browser said: ${text}`);
+
+    // Off by default: the agent has no browser tools. Switched on for this chat from its header.
+    const tools = session.getByRole("button", { name: "Browser tools", exact: true });
+    await expect(tools).toHaveAttribute("aria-pressed", "false");
+    await say("drive_browser read");
+    await expect(said("No such tool: browser_read.")).toBeVisible();
+    await tools.click();
+    await expect(tools).toHaveAttribute("aria-pressed", "true");
+    await uxShot(page, "feat10-agent-switch", tools);
+
+    // The agent opens the page, types a name and clicks Add by their refs, and reads the page; the pane says so.
+    await say(`drive_browser open ${url}/agent`);
+    await expect(log).toContainText(`Browser said: Read at ${url}/agent.`, { timeout: 30_000 });
+    await expect(log).toContainText(BROWSER_AGENT_COPY.untrusted);
+    await expect.poll(() => inBrowserPage(app, "document.querySelector('#list')?.textContent")).toBe("Ada");
+    const bar = browser.getByRole("status").filter({ hasText: BROWSER_COPY.agentDriving });
+    await expect(bar).toBeVisible();
+    await browserShot(app, page, "feat10-agent-driving");
+
+    // A click of the user's in the page pauses the agent: its next call is told so, and nothing is done.
+    await browserInput(app, [
+      { type: "mouseDown", x: 300, y: 300, button: "left", clickCount: 1 },
+      { type: "mouseUp", x: 300, y: 300, button: "left", clickCount: 1 },
+    ]);
+    const paused = browser.getByRole("status").filter({ hasText: BROWSER_COPY.agentPaused });
+    await expect(paused).toBeVisible();
+    await browserShot(app, page, "feat10-agent-paused");
+    await say("drive_browser read");
+    await expect(said(BROWSER_AGENT_COPY.paused)).toBeVisible();
+
+    // Hand back: the agent goes on.
+    await paused.getByRole("button", { name: BROWSER_COPY.handBack }).click();
+    await expect(bar).toBeVisible();
+    await say("drive_browser read");
+    await expect(log.getByText(`Browser said: Read at ${url}/agent.`, { exact: false })).toHaveCount(2);
+
+    // Another host is asked about first, on the question card; Don't allow tells the agent no, and the pane stays.
+    await say("drive_browser away https://example.com/");
+    const card = log.getByRole("form", { name: "Question" });
+    await expect(card).toContainText(hostQuestion("example.com").question);
+    await uxShot(page, "feat10-agent-allow-host", card);
+    await card.getByRole("radio", { name: /Don't allow/ }).check();
+    await card.getByRole("button", { name: "Submit" }).click();
+    await expect(said(BROWSER_AGENT_COPY.notAllowed("example.com"))).toBeVisible();
+    expect(await browserUrl(app)).toBe(`${url}/agent`);
+  } finally {
+    await running?.close().catch(() => {});
+    await userData.dispose();
+    await repo.dispose();
+    await bin.dispose();
+  }
+});

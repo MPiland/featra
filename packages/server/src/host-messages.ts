@@ -4,9 +4,17 @@
  * are saved; the server says where it
  * listens, acknowledges each list, forwards failures for the host's log and tells how many agents wait on the user
  * across the open projects, for the taskbar and Dock badge (STORY-67). The server also asks the host to capture a page of a
- * story's dev server (`capture`), which Electron's own Chromium does, and the host answers `captured` (STORY-25).
+ * story's dev server (`capture`), which Electron's own Chromium does, and the host answers `captured` (STORY-25). It asks
+ * the host to carry out an agent's call on the Browser pane (`browser`), and the host answers `browsed` (STORY-40).
  */
-import { isRecord } from "@featra/work-format";
+import {
+  isRecord,
+  parseBrowserCall,
+  parseBrowserOutcome,
+  readHosts,
+  type BrowserCall,
+  type BrowserOutcome,
+} from "@featra/work-format";
 
 /** `settings`: the host saved the app's settings, which the server reads from the data folder as it needs them. */
 export type HostMessage =
@@ -15,7 +23,8 @@ export type HostMessage =
   | { type: "settings" }
   /** The page captured, as base64 png or jpg; or `error` when it couldn't be (it didn't load). */
   | { type: "captured"; seq: number; data: string; ext: "png" | "jpg" }
-  | { type: "captured"; seq: number; error: string };
+  | { type: "captured"; seq: number; error: string }
+  | { type: "browsed"; seq: number; outcome: BrowserOutcome };
 
 export type ServerMessage =
   | { type: "listening"; port: number }
@@ -24,7 +33,9 @@ export type ServerMessage =
   | { type: "failed"; error: string }
   | { type: "waiting"; count: number }
   /** `origin` is the dev server's: the host loads `url` only on it. */
-  | { type: "capture"; seq: number; url: string; origin: string };
+  | { type: "capture"; seq: number; url: string; origin: string }
+  /** An agent's call on project `dir`'s Browser pane; `allowed` are the hosts it may go to besides the dev server's. */
+  | { type: "browser"; seq: number; dir: string; story: string | null; call: BrowserCall; allowed: string[] };
 
 /** True for a whole number JavaScript holds exactly, narrowing it to a number. */
 const wholeNumber = (value: unknown): value is number => Number.isSafeInteger(value);
@@ -44,6 +55,9 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       return { type: "captured", seq: raw.seq, data: raw.data, ext: raw.ext };
     }
   }
+  if (raw.type === "browsed" && wholeNumber(raw.seq)) {
+    return { type: "browsed", seq: raw.seq, outcome: parseBrowserOutcome(raw.outcome) };
+  }
   return null;
 }
 
@@ -59,5 +73,19 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
   if (raw.type === "capture" && wholeNumber(raw.seq) && typeof raw.url === "string" && typeof raw.origin === "string") {
     return { type: "capture", seq: raw.seq, url: raw.url, origin: raw.origin };
   }
-  return null;
+  return parseBrowserAsk(raw);
+}
+
+function parseBrowserAsk(raw: Record<string, unknown>): ServerMessage | null {
+  const call = parseBrowserCall(raw.call);
+  if (raw.type !== "browser" || !wholeNumber(raw.seq) || typeof raw.dir !== "string" || !call.ok) return null;
+  if (raw.story !== null && typeof raw.story !== "string") return null;
+  return {
+    type: "browser",
+    seq: raw.seq,
+    dir: raw.dir,
+    story: raw.story,
+    call: call.value,
+    allowed: readHosts(raw.allowed),
+  };
 }

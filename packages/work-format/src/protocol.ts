@@ -234,6 +234,8 @@ export interface ServerMethods extends SettingsMethods {
    * when the entry is already removed or the user has edited it.
    */
   "chat.undoLog": { params: { id: string; entry: string }; result: null };
+  /** Whether the chat's agent has the browser tools (STORY-40); `on` switches them for this chat alone. */
+  "chat.browserTools": { params: { id: string; on?: boolean }; result: { on: boolean } };
   /**
    * The project's chats and the providers they group under (STORY-21); then, until `work.unwatch`, a `chat.list` push
    * each time a row changes. The request's id names the watch.

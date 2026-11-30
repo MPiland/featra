@@ -5,6 +5,7 @@
  * params.
  */
 import type { ActionOutcome, ActionRequest } from "./action-request.ts";
+import type { BrowserCall, BrowserReply } from "./browser-agent.ts";
 import type { BugReport } from "./bug-copy.ts";
 import type { ProposeInput } from "./checks.ts";
 import type { DraftInput, DraftResult } from "./card-draft-input.ts";
@@ -56,6 +57,12 @@ export interface AgentMethods {
   "action.request": { params: ActionRequest & { call?: string }; result: ActionOutcome };
   /** The agent's host dropped the call `call` (its tool timeout, or Stop): its request ends as cancelled. */
   "action.cancel": { params: { call: string }; result: null };
+  /** Whether the chat's browser tools are on (STORY-40): when off the agent's MCP lists none of them. */
+  "browser.tools": { params: null; result: { on: boolean } };
+  /** One browser tool call on the Browser pane (STORY-40); `call` names it so `browser.cancel` can end it. */
+  "browser.call": { params: BrowserCall & { call?: string }; result: BrowserReply };
+  /** The agent's host dropped the browser call `call`: a host question it was waiting on goes away. */
+  "browser.cancel": { params: { call: string }; result: null };
 }
 export type AgentMethod = keyof AgentMethods;
 export const AGENT_METHODS = [
@@ -72,7 +79,26 @@ export const AGENT_METHODS = [
   "feature.changesHandled",
   "action.request",
   "action.cancel",
+  "browser.tools",
+  "browser.call",
+  "browser.cancel",
 ] as const satisfies readonly AgentMethod[];
+
+/**
+ * What the server tells a chat's MCP process unasked, as a frame with no id (STORY-40): `tools`, the chat's tools
+ * changed (its browser tools were switched), so the process tells its agent to list them again.
+ */
+export type AgentPush = { event: "tools" };
+
+/** A pushed frame, or null for anything else (an answer, or a frame this version doesn't know). */
+export function parseAgentPush(text: string): AgentPush | null {
+  try {
+    const raw: unknown = JSON.parse(text);
+    return isRecord(raw) && !("id" in raw) && raw.event === "tools" ? { event: "tools" } : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface AgentRequest {
   id: number;

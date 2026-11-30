@@ -2,6 +2,8 @@
 import type {
   ActionOutcome,
   ActionRequest,
+  BrowserCall,
+  BrowserReply,
   BugReport,
   DraftInput,
   DraftResult,
@@ -45,6 +47,12 @@ export interface FeatraHost {
    * is the call's: when the agent's host drops the call, the request ends as cancelled.
    */
   requestAction: (input: ActionRequest, signal?: AbortSignal) => Promise<ActionOutcome>;
+  /** Whether this chat's agent has the browser tools (STORY-40); off, none of them is listed. */
+  browserTools: () => Promise<boolean>;
+  /** One call on the Browser pane (STORY-40); `signal` is the call's, so a host question it waits on ends with it. */
+  browse: (call: BrowserCall, signal?: AbortSignal) => Promise<BrowserReply>;
+  /** Hears the server say this chat's tools changed; the MCP then tells its agent to list them again. */
+  onToolsChanged: (listener: () => void) => void;
 }
 
 export interface Tool {
@@ -56,7 +64,9 @@ export interface Tool {
    * Runs the call; throws a `ToolRefusal` for input to fix. Resolves with the line the agent is told. `signal` aborts
    * when the agent's host drops the call (its tool timeout, or Stop).
    */
-  run: (input: unknown, host: FeatraHost, signal?: AbortSignal) => Promise<string>;
+  run: (input: unknown, host: FeatraHost, signal?: AbortSignal) => Promise<string | BrowserReply>;
+  /** One of the browser tools (STORY-40): listed, and run, only while the chat's browser tools are on. */
+  browser?: true;
   /** What a failure that isn't a refusal (the server said no, or is gone) starts with. Default: "Not logged." */
   failed?: string;
 }

@@ -8,6 +8,7 @@ import {
   SERVER_HOST,
   SERVER_PATH,
   type AgentMethod,
+  type AgentPush,
   type ServerResponse,
 } from "@featra/work-format";
 import { ApiError, type Api, type Connection } from "./api.ts";
@@ -20,6 +21,8 @@ export interface AgentSockets {
   call: (chat: string, method: AgentMethod, params: unknown, link: object) => Promise<unknown>;
   /** The connection `link` closed: what its calls wait on ends (an MCP process that died asks nothing more). */
   dropped: (link: object) => void;
+  /** The connection `link` for `chat` opened: `push` sends its process a frame unasked (STORY-40). */
+  connected?: (chat: string, link: object, push: (frame: AgentPush) => void) => void;
 }
 
 export interface ServerOptions {
@@ -182,6 +185,9 @@ export function startServer({
     if (agents && chat !== null) {
       const link = {};
       socket.on("close", () => agents.dropped(link));
+      agents.connected?.(chat, link, (frame) => {
+        if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(frame));
+      });
       socket.on("message", (data, isBinary) => {
         if (isBinary) return socket.close(1003, "Text frames only.");
         void answerAgent(socket, chat, agents, link, frameText(data));

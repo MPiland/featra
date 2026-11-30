@@ -60,6 +60,10 @@ export interface ChatHost {
   answerError?: string;
   /** What `chat.configure` refuses with, if anything. */
   configureError?: string;
+  /** Whether a chat starts with its agent's browser tools (STORY-40): the project's setting. Default: off. */
+  browserTools?: boolean;
+  /** What `chat.browserTools` refuses a switch with, if anything. */
+  browserToolsError?: string;
   /** The providers `chat.list` reports. Default: Claude, installed. */
   providers?: ProviderInfo[];
   /** The mode the server reports a chat started in, from the provider's settings. Default: none (Ask). */
@@ -134,6 +138,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     settings.set(id, fresh);
     return fresh;
   };
+  const tools = new Map<string, boolean>();
   const bridge: ChatBridge = {
     roles: async () => host.roles ?? [...BUILT_IN_ROLES],
     start: async (dir, role, card = host.chatCards?.[role]) => {
@@ -213,6 +218,14 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       const next = { ...was, ...change };
       settings.set(id, next);
       return { ok: true, state: { controls: CLAUDE_CONTROLS, settings: next } };
+    },
+    // Each chat's browser tools: the project's setting until the chat switches them (STORY-40).
+    browserTools: async (id, on) => {
+      calls.push(`chat.browserTools:${id}${on === undefined ? "" : `:${on}`}`);
+      if (on === undefined) return { ok: true, on: tools.get(id) ?? host.browserTools ?? false };
+      if (host.browserToolsError) return { ok: false, error: host.browserToolsError };
+      tools.set(id, on);
+      return { ok: true, on };
     },
     list: (dir, listener) => {
       const watcher = { dir, listener };

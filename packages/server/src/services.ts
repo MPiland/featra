@@ -66,6 +66,7 @@ export function createServices({
   checkTimeoutMs,
   prTimers = systemTimers(),
   capturePage,
+  driveBrowser,
   devServers,
 }: ServiceOptions): Services {
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
@@ -201,6 +202,7 @@ export function createServices({
     mcpEntry,
     mcpExecPath,
     logs,
+    driveBrowser,
     starts,
     spawns,
     reports,
@@ -269,7 +271,11 @@ export function createServices({
     api,
     agents,
     needs,
-    settingsChanged: settingsChanges.saved,
+    settingsChanged: () => {
+      settingsChanges.saved();
+      // A project that follows the app default for browser tools may have them on or off now (STORY-40).
+      agents.settingsSaved();
+    },
     devServers: proof.servers,
     async close() {
       stopClosing();

@@ -13,8 +13,8 @@ import {
   type OverlayReport,
 } from "@featra/client/annotate";
 import type { Rect } from "@featra/client/bridge";
-import { isRecord } from "@featra/work-format/guards";
 import { createAnnotations, type Annotations } from "./annotations.ts";
+import { consoleEntry } from "./console-entry.ts";
 import { inView } from "./page-capture.ts";
 import { createPageWorld, type Cdp } from "./page-world.ts";
 
@@ -43,17 +43,10 @@ export interface AnnotatorDeps {
   log: (message: string) => void;
 }
 
-/** A console message as Electron gives it: an event with its level (Electron 35 on), or the older arguments. */
+/** A console error's text, as Electron gives the message; null for any other message. */
 function consoleError(args: unknown[]): string | null {
-  const [event, oldLevel, oldMessage, oldLine, oldSource] = args;
-  const e: Record<string, unknown> = isRecord(event) ? event : {};
-  const level = e.level ?? oldLevel;
-  if (level !== "error" && level !== 3) return null;
-  const message = typeof e.message === "string" ? e.message : typeof oldMessage === "string" ? oldMessage : "";
-  const source = typeof e.sourceId === "string" ? e.sourceId : typeof oldSource === "string" ? oldSource : "";
-  const line = typeof e.lineNumber === "number" ? e.lineNumber : typeof oldLine === "number" ? oldLine : 0;
-  const at = source ? ` (${source}${line ? `:${line}` : ""})` : "";
-  return `${message}${at}`.slice(0, ANNOTATION_LIMITS.error);
+  const entry = consoleEntry(args, ANNOTATION_LIMITS.error);
+  return entry?.level === "error" ? entry.text : null;
 }
 
 const withoutHash = (url: string) => url.split("#")[0] ?? url;

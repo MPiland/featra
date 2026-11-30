@@ -1,4 +1,4 @@
-import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { BROWSER_COPY } from "../../browser.ts";
 import { BROWSER_WIDTH, PANE_WIDTH, paneWidthFor } from "../../pane-width.ts";
 import { PaneHandle } from "../work/PaneHandle.tsx";
@@ -65,6 +65,12 @@ export function useBrowserDock(dir: string, cardOpen: boolean, sendTo?: SendTo) 
         cancel: () => setAsking(null),
       }
     : null;
+  // An agent asks for this project's pane on its story (STORY-40): it opens when none is open.
+  const host = browser?.host;
+  useEffect(
+    () => host?.onAgentOpen((target) => target.dir === dir && setShown((now) => now ?? target.id)),
+    [host, dir],
+  );
   const openerValue = useMemo<BrowserOpener | null>(
     () => (browser ? { shown, paneId, toggle } : null),
     [browser, shown, paneId, toggle],

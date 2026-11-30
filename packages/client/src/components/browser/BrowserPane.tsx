@@ -3,7 +3,9 @@ import { ANNOTATE_COPY, NO_ANNOTATIONS, type AnnotationsState } from "../../anno
 import { BLANK_STATE, BROWSER_COPY, type BrowserBridge, type BrowserState } from "../../browser.ts";
 import { ConfirmAsk } from "../work/ConfirmAsk.tsx";
 import { DockedAside } from "../work/DockedAside.tsx";
+import type { AgentBrowserState } from "@featra/work-format/browser-agent";
 import { AddressBar } from "./AddressBar.tsx";
+import { AgentBar } from "./AgentBar.tsx";
 import { AnnotationPanel } from "./AnnotationPanel.tsx";
 import type { SendTo } from "./AnnotationSend.tsx";
 import type { BrowserHostValue } from "./browser-context.tsx";
@@ -34,6 +36,19 @@ function useBrowserPage(host: BrowserBridge, dir: string, id: string) {
   const [serving, setServing] = useState<Serving>({ url: null, error: null, installing: false });
   const [navigated, setNavigated] = useState(false);
   const userPage = useRef(false);
+  // An agent driving the pane (STORY-40): its page is the agent's, so the dev server coming up doesn't take it back.
+  const [agent, setAgent] = useState<AgentBrowserState>("off");
+  useEffect(
+    () =>
+      host.onAgent((k, s) => {
+        if (k !== key) return;
+        setAgent(s);
+        if (s === "off") return;
+        userPage.current = true;
+        setNavigated(true);
+      }),
+    [host, key],
+  );
   useEffect(() => {
     // Whether the pane is still mounted, as a late answer lands.
     const live = { now: true };
@@ -60,19 +75,32 @@ function useBrowserPage(host: BrowserBridge, dir: string, id: string) {
       void host.stop(dir, id, key);
     };
   }, [host, key, dir, id]);
-  // The address bar's navigation marks the page as the user's.
+  // The address bar's navigation marks the page as the user's; it, back, forward and reload take it from an agent.
   const pageHost = useMemo(
     () => ({
       ...host,
       navigate: (k: string, url: string) => {
         userPage.current = true;
         setNavigated(true);
+        host.took(k);
         host.navigate(k, url);
+      },
+      back: (k: string) => {
+        host.took(k);
+        host.back(k);
+      },
+      forward: (k: string) => {
+        host.took(k);
+        host.forward(k);
+      },
+      reload: (k: string) => {
+        host.took(k);
+        host.reload(k);
       },
     }),
     [host],
   );
-  return { key, state, serving, navigated, pageHost };
+  return { key, state, serving, navigated, pageHost, agent };
 }
 
 /** A pane's annotations as the main process says them (STORY-75), with how many there are for the pane's host. */
@@ -114,7 +142,7 @@ export interface BrowserPaneProps {
 export function BrowserPane(props: BrowserPaneProps) {
   const { browser, dir, id, paneId, width, onClose, onUnsent, closeAsk, sendTo } = props;
   const { host } = browser;
-  const { key, state, serving, navigated, pageHost } = useBrowserPage(host, dir, id);
+  const { key, state, serving, navigated, pageHost, agent } = useBrowserPage(host, dir, id);
   const annotations = useAnnotations(host, key, onUnsent);
   const { annotating } = annotations;
   const [scale, setScale] = useState<number | null>(null);
@@ -151,6 +179,7 @@ export function BrowserPane(props: BrowserPaneProps) {
       }
     >
       <AddressBar host={pageHost} pageKey={key} state={state} />
+      <AgentBar state={agent} onHandBack={() => host.handBack(key)} />
       <DeviceToolbar devices={devices} onChange={setDevices} scale={scale} />
       {closeAsk && (
         <ConfirmAsk

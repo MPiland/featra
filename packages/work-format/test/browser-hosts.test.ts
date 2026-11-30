@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { agentMayOpen, hostAnswer, hostQuestion, readHosts, webHost } from "../src/browser-hosts.ts";
+
+describe("webHost", () => {
+  it("is the host the URL parser reads, lower case, with a port only when it isn't the scheme's default", () => {
+    expect(webHost("https://Example.COM/a?b#c")).toBe("example.com");
+    expect(webHost("http://example.com:80/")).toBe("example.com");
+    expect(webHost("https://example.com:443/")).toBe("example.com");
+    expect(webHost("http://example.com:8080/")).toBe("example.com:8080");
+    expect(webHost("http://[::1]:3000/")).toBe("[::1]:3000");
+    expect(webHost("http://[0:0:0:0:0:0:0:1]/")).toBe("[::1]");
+  });
+
+  it("is null for an address an agent may never open: another scheme, a user or password, or no address", () => {
+    expect(webHost("file:///etc/passwd")).toBeNull();
+    expect(webHost("javascript:alert(1)")).toBeNull();
+    expect(webHost("data:text/html,hi")).toBeNull();
+    expect(webHost("http://localhost@example.com/")).toBeNull();
+    expect(webHost("http://user:pass@localhost:3000/")).toBeNull();
+    expect(webHost("not a url")).toBeNull();
+  });
+});
+
+describe("agentMayOpen", () => {
+  it("opens the user's own dev server, on any port and loopback form, without asking", () => {
+    for (const url of [
+      "http://localhost:5173/",
+      "https://localhost/",
+      "http://app.localhost:3000/x",
+      "http://127.0.0.1:8080/",
+      "http://127.4.5.6/",
+      "http://[::1]:4000/",
+    ]) {
+      expect(agentMayOpen(url, []), url).toBe(true);
+    }
+  });
+
+  it("treats look-alikes as other hosts", () => {
+    for (const url of [
+      "http://localhost.example.com/",
+      "http://127.0.0.1.nip.io/",
+      "http://localhost@example.com/",
+      "http://example.com/?next=http://localhost/",
+      "http://example.com/#localhost",
+      "http://0x7f000001.example/",
+    ]) {
+      expect(agentMayOpen(url, []), url).toBe(false);
+    }
+  });
+
+  it("opens a host the user allowed, with that port only", () => {
+    const allowed = ["example.com", "docs.test:8080", "[::2]:9000"];
+    expect(agentMayOpen("https://example.com/a", allowed)).toBe(true);
+    expect(agentMayOpen("http://example.com:80/", allowed)).toBe(true);
+    expect(agentMayOpen("http://example.com:81/", allowed)).toBe(false);
+    expect(agentMayOpen("https://sub.example.com/", allowed)).toBe(false);
+    expect(agentMayOpen("http://docs.test:8080/", allowed)).toBe(true);
+    expect(agentMayOpen("http://docs.test/", allowed)).toBe(false);
+    expect(agentMayOpen("http://[::2]:9000/", allowed)).toBe(true);
+    expect(agentMayOpen("http://[::2]/", allowed)).toBe(false);
+    expect(agentMayOpen("http://me@example.com/", allowed)).toBe(false);
+  });
+});
+
+describe("readHosts", () => {
+  it("keeps each host once, as webHost gives it, and drops anything else", () => {
+    expect(
+      readHosts(["example.com", "example.com", "Example.com", "a.test:8080", "a b", "x/y", "u@h", 3, "[::1]:3000"]),
+    ).toEqual(["example.com", "a.test:8080", "[::1]:3000"]);
+    expect(readHosts("example.com")).toEqual([]);
+    expect(readHosts(["a.test", "b.test", "c.test"], 2)).toEqual(["a.test", "b.test"]);
+  });
+});
+
+describe("the allow-host question", () => {
+  it("asks about the host with three answers", () => {
+    const q = hostQuestion("example.com");
+    expect(q.question).toBe("Let the agent open example.com?");
+    expect(q.options.map((o) => o.label)).toEqual(["Allow once", "Always allow", "Don't allow"]);
+    expect(q.multiSelect).toBe(false);
+  });
+
+  it("reads the answer, and no for anything else", () => {
+    expect(hostAnswer(["Allow once"])).toBe("once");
+    expect(hostAnswer(["Always allow"])).toBe("always");
+    expect(hostAnswer(["Don't allow"])).toBe("no");
+    expect(hostAnswer(undefined)).toBe("no");
+    expect(hostAnswer([])).toBe("no");
+    expect(hostAnswer(["Allow once", "Always allow"])).toBe("no");
+    expect(hostAnswer(["Yes"])).toBe("no");
+  });
+});

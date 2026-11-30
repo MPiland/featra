@@ -16,7 +16,7 @@ export const CLOSE_BUTTON_CHOICES: readonly CloseButton[] = ["tray", "quit"];
 /** Project settings that also have an app-wide default. Featra's own defaults match work-format's DEFAULT_CONFIG. */
 export type WorkSettings = Pick<
   ProjectConfig,
-  "progress" | "requireAccept" | "autoMerge" | "worktrees" | "mcp" | "knowledge" | "maxStoryAgents"
+  "progress" | "requireAccept" | "autoMerge" | "worktrees" | "mcp" | "browserTools" | "knowledge" | "maxStoryAgents"
 >;
 export type WorkSettingKey = keyof WorkSettings;
 export type WorkOverrides = Partial<WorkSettings>;
@@ -27,6 +27,7 @@ export const DEFAULT_WORK_SETTINGS: WorkSettings = {
   autoMerge: true,
   worktrees: true,
   mcp: true,
+  browserTools: false,
   knowledge: "propose",
   maxStoryAgents: 3,
 };
@@ -65,7 +66,12 @@ export type WorkSettingDef =
       choices: readonly ChoiceDef<KnowledgePermission>[];
     }
   | { key: "maxStoryAgents"; kind: "choice"; label: string; help?: string; choices: readonly ChoiceDef<number>[] }
-  | { key: "requireAccept" | "autoMerge" | "worktrees" | "mcp"; kind: "toggle"; label: string; help?: string };
+  | {
+      key: "requireAccept" | "autoMerge" | "worktrees" | "mcp" | "browserTools";
+      kind: "toggle";
+      label: string;
+      help?: string;
+    };
 
 /** Work settings in the order Settings shows them, with their wording. */
 export const WORK_SETTINGS: readonly WorkSettingDef[] = [
@@ -91,6 +97,12 @@ export const WORK_SETTINGS: readonly WorkSettingDef[] = [
     kind: "toggle",
     label: "Featra MCP",
     help: "Lets agents log decisions and open questions. Turning it off also stops running chats.",
+  },
+  {
+    key: "browserTools",
+    kind: "toggle",
+    label: "Browser tools",
+    help: "Lets agents open, read and click pages in the Browser pane. Off, they cost no tokens.",
   },
   {
     key: "knowledge",

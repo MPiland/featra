@@ -81,3 +81,4 @@ What becomes easier or harder, and what we must now do.
 | [0047](0047-the-browser-pane.md)                                 | The Browser pane: a view in the main window, its session and devices                                     | proposed |
 | [0048](0048-annotate-the-page.md)                                | Annotate: an overlay in an isolated world, reports read as untrusted, the list owned by the main process | proposed |
 | [0049](0049-send-annotations.md)                                 | Send annotations: attachments on the message, images per provider                                        | proposed |
+| [0050](0050-agents-drive-the-browser-pane.md)                    | Agents drive the Browser pane: tools over the Featra MCP, the user's pane, hosts asked first             | proposed |

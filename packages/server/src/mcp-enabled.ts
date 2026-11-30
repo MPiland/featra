@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   autoMergeOn,
+  browserToolsOn,
   CONFIG_FILE,
   isKnowledgePermission,
   isRecord,
@@ -49,6 +50,18 @@ export function readMcpEnabled(dataDir: string | undefined): (dir: string) => Pr
     const { config, settings } = await settingsText(dataDir, dir);
     const fallback = appDefault(settings, "mcp");
     return mcpEnabled(config, typeof fallback === "boolean" ? fallback : undefined);
+  };
+}
+
+/**
+ * Whether a project's agents get the browser tools (STORY-40): its `browserTools`, else the app default, else off. Read
+ * each time an agent lists its tools or calls one, so Settings applies at once.
+ */
+export function readBrowserTools(dataDir: string | undefined): (dir: string) => Promise<boolean> {
+  return async (dir) => {
+    const { config, settings } = await settingsText(dataDir, dir);
+    const fallback = appDefault(settings, "browserTools");
+    return browserToolsOn(config, typeof fallback === "boolean" ? fallback : undefined);
   };
 }
 

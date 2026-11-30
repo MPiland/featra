@@ -6,14 +6,17 @@
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import type { ChatEvent } from "@featra/work-format";
+import type { Answers, ChatEvent } from "@featra/work-format";
 import {
   createAgentBridge,
   createAllowedProjects,
+  createBrowserAgent,
   createLogWriter,
   createServices,
   startServer,
   type LogFs,
+  type ChatManager,
+  type DriveBrowser,
   type RunningServer,
 } from "@featra/server";
 
@@ -48,16 +51,39 @@ export interface Harness {
   close: () => Promise<void>;
 }
 
-export async function startHarness(): Promise<Harness> {
+/**
+ * The Browser pane, for the browser tools (STORY-40): the desktop host that drives it (`drive`, the platform), the
+ * user's answer to a host question (`answer`), and the project's setting. Without it the bridge has no browser tools.
+ */
+export interface BrowserHarness {
+  drive: DriveBrowser;
+  answer?: (question: Parameters<ChatManager["askQuestion"]>[1]) => Promise<Answers | null>;
+  projectOn?: boolean;
+  dataDir?: string;
+}
+
+/** The one chat the harness knows: its project and session. */
+const info = (id: string) => (id === CHAT ? { dir: DIR, session: "Developer chat 1a2b3c4d" } : null);
+
+export async function startHarness(browsing?: BrowserHarness): Promise<Harness> {
   const disk = memoryDisk();
   const events: ChatEvent[] = [];
   let ids = 0;
   const settings = { enabled: true };
+  const browser = browsing
+    ? createBrowserAgent({
+        chats: { info, askQuestion: (_id, question) => browsing.answer?.(question) ?? Promise.resolve(null) },
+        projectOn: () => Promise.resolve(browsing.projectOn ?? false),
+        drive: browsing.drive,
+        dataDir: browsing.dataDir,
+      })
+    : undefined;
   const bridge = createAgentBridge({
+    browser,
     entry: MAIN,
     enabled: () => Promise.resolve(settings.enabled),
     chats: {
-      info: (id) => (id === CHAT ? { dir: DIR, session: "Developer chat 1a2b3c4d" } : null),
+      info,
       report: (_id, event) => void events.push(event),
       retitle: () => {},
     },

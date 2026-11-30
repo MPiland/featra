@@ -120,12 +120,15 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
   ipcMain.handle(IPC.settingsLoadProject, (_e, dir: unknown) =>
     knownProject(dir) ? readProjectSettings(dir) : notOpen(dir),
   );
-  ipcMain.handle(IPC.settingsSetProjectValue, (_e, dir: unknown, key: unknown, value: unknown) => {
+  // The server is told a project's setting changed too: a chat's agent learns its browser tools changed (STORY-40).
+  ipcMain.handle(IPC.settingsSetProjectValue, async (_e, dir: unknown, key: unknown, value: unknown) => {
     if (!knownProject(dir)) return notOpen(dir);
     if (!isOneOf(WORK_SETTING_KEYS, key)) return readProjectSettings(dir);
-    if (value === null) return writeProjectValue(dir, key, null);
-    const valid = normalizeWorkOverrides({ [key]: value })[key];
-    return valid !== undefined ? writeProjectValue(dir, key, valid) : readProjectSettings(dir);
+    const valid = value === null ? null : normalizeWorkOverrides({ [key]: value })[key];
+    if (valid === undefined) return readProjectSettings(dir);
+    const written = await writeProjectValue(dir, key, valid);
+    server.settingsChanged();
+    return written;
   });
   ipcMain.handle(IPC.projectsList, () => projects.snapshot());
   // After a change to the list, the server learns it before the page does: the page's next call may be about the

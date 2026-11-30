@@ -5,11 +5,14 @@ import { screenshotName } from "@featra/work-format/attachments";
 import { NO_ANNOTATIONS, type AnnotationsState, type TakenAnnotations } from "../src/annotations.ts";
 import type { BrowserBridge, BrowserLayout, BrowserState, BrowserTarget } from "../src/browser.ts";
 import { BLANK_STATE } from "../src/browser.ts";
+import type { AgentBrowserState } from "@featra/work-format/browser-agent";
 
 export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"]) {
   const listeners = new Set<(key: string, state: BrowserState) => void>();
   const escapes = new Set<(key: string) => void>();
   const annotated = new Set<(key: string, state: AnnotationsState) => void>();
+  const agents = new Set<(key: string, state: AgentBrowserState) => void>();
+  const agentOpens = new Set<(target: BrowserTarget) => void>();
   /** What each pane was opened on, by key. */
   const targets = new Map<string, BrowserTarget>();
   /** The pane keys each start and stop named, in order. */
@@ -19,6 +22,10 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
   /** Each pane's last layout, by key. */
   const layouts = new Map<string, BrowserLayout>();
   const open = new Set<string>();
+  /** Each time the user took a pane from its agent: its key, and how many `log` entries came before. */
+  const took: { key: string; at: number }[] = [];
+  /** The keys of each pane the user handed back to its agent, in order. */
+  const handedBack: string[] = [];
   /** Each pane's annotations as the main process last said them, by key. */
   const lists = new Map<string, AnnotationsState>();
   /** Where the main process saved each taken screenshot: the folder Send's files go in. */
@@ -80,6 +87,18 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
       annotated.add(listener);
       return () => void annotated.delete(listener);
     },
+    // An agent drives the pane (STORY-40): the main process proves the pause; the fake records the user's asks apart
+    // from `log`, each `took` with where in `log` it came, so the page's own steps read as they did before.
+    took: (key) => void took.push({ key, at: log.length }),
+    handBack: (key) => void handedBack.push(key),
+    onAgent: (listener) => {
+      agents.add(listener);
+      return () => void agents.delete(listener);
+    },
+    onAgentOpen: (listener) => {
+      agentOpens.add(listener);
+      return () => void agentOpens.delete(listener);
+    },
   };
   /** The one pane's view open now. */
   const current = () => {
@@ -93,6 +112,8 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
     open,
     targets,
     keys,
+    took,
+    handedBack,
     current,
     /** The open pane's last layout. */
     layout: () => layouts.get(current()),
@@ -106,6 +127,17 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
     annotations: (state: AnnotationsState) =>
       act(async () => {
         tell(current(), state);
+      }),
+    /** The main process says how the open pane's agent is doing. */
+    agent: (state: AgentBrowserState) =>
+      act(async () => {
+        const key = current();
+        for (const l of agents) l(key, state);
+      }),
+    /** An agent asks for a pane on `target`. */
+    agentOpen: (target: BrowserTarget) =>
+      act(async () => {
+        for (const l of agentOpens) l(target);
       }),
     /** Escape is pressed in the open pane's page. */
     escape: () =>

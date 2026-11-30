@@ -80,7 +80,7 @@ export interface ApiDeps {
   roles: RoleRegistry;
   roleWatches: RoleWatches;
   /** Takes back what an agent logged; without it there is nothing to take back. */
-  agents?: Pick<AgentBridge, "undo">;
+  agents?: Pick<AgentBridge, "undo" | "browserTools">;
   needs?: ChatApiDeps["needs"];
   /** Reads the images a message is sent with (STORY-76). */
   images?: ChatApiDeps["images"];
@@ -279,6 +279,7 @@ export function createApi({
       case "chat.approve":
       case "chat.answer":
       case "chat.undoLog":
+      case "chat.browserTools":
       case "chat.list":
       case "inbox.watch":
       case "inbox.asked":

@@ -3,6 +3,7 @@
  * host shows the page in a view of its own over the pane's viewport. Each open pane has a `key`, so a closed pane's
  * late calls never touch the next one's view. Part of the host contract (bridge.ts).
  */
+import { isAgentBrowserState, type AgentBrowserState } from "@featra/work-format/browser-agent";
 import { errorMessage, isRecord } from "@featra/work-format/guards";
 import { ANNOTATE_IPC, noAnnotate, type AnnotateBridge } from "./annotations.ts";
 import type { PreviewResult } from "./card-pane.ts";
@@ -47,6 +48,10 @@ export const BROWSER_COPY = {
   add: "Add",
   cancel: "Cancel",
   failed: (why: string) => `The page didn't load: ${why}`,
+  /** An agent drives the pane (STORY-40). */
+  agentDriving: "Agent is using the browser",
+  agentPaused: "You have the browser. The agent is paused.",
+  handBack: "Hand back",
 } as const;
 
 /** Where the page is, as the host last said. */
@@ -119,6 +124,14 @@ export interface BrowserBridge extends AnnotateBridge {
   close: (key: string) => void;
   /** Calls back with each pane's state as it changes; returns the unsubscribe. */
   onState: (listener: (key: string, state: BrowserState) => void) => () => void;
+  /** The user took pane `key` from its agent (STORY-40): the address bar, back, forward or reload. */
+  took: (key: string) => void;
+  /** The user hands pane `key` back to its agent. */
+  handBack: (key: string) => void;
+  /** Calls back with how each pane's agent is doing as it changes; returns the unsubscribe. */
+  onAgent: (listener: (key: string, state: AgentBrowserState) => void) => () => void;
+  /** Calls back when an agent asks for a pane on a project's story; returns the unsubscribe. */
+  onAgentOpen: (listener: (target: BrowserTarget) => void) => () => void;
 }
 
 /** IPC channel names of the host's half, shared by preload and main. */
@@ -133,6 +146,10 @@ export const BROWSER_IPC = {
   browserState: "browser:state",
   browserFocus: "browser:focus",
   browserEscape: "browser:escape",
+  browserTook: "browser:took",
+  browserHandBack: "browser:hand-back",
+  browserAgent: "browser:agent",
+  browserAgentOpen: "browser:agent-open",
   ...ANNOTATE_IPC,
 } as const;
 
@@ -156,6 +173,15 @@ export function normalizeBrowserState(raw: unknown): BrowserState {
     loading: r.loading === true,
     failed: typeof r.failed === "string" && r.failed ? r.failed : null,
   };
+}
+
+/** How a pane's agent is doing, from the host; off when malformed. */
+export const normalizeAgentState = (raw: unknown): AgentBrowserState => (isAgentBrowserState(raw) ? raw : "off");
+
+/** A pane an agent asks for, from the host; null when malformed. */
+export function normalizeBrowserTarget(raw: unknown): BrowserTarget | null {
+  const r = isRecord(raw) ? raw : {};
+  return typeof r.dir === "string" && r.dir && typeof r.id === "string" && r.id ? { dir: r.dir, id: r.id } : null;
 }
 
 /** A layout from the page, read defensively: what isn't valid hides the view or drops the device. */
@@ -211,6 +237,10 @@ export function noBrowser(error: string): BrowserBridge {
     reload() {},
     close() {},
     onState: () => () => {},
+    took() {},
+    handBack() {},
+    onAgent: () => () => {},
+    onAgentOpen: () => () => {},
     ...noAnnotate(),
   };
 }

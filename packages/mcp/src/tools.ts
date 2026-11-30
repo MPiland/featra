@@ -18,6 +18,7 @@ import {
   type Parsed,
 } from "@featra/work-format";
 import { ToolRefusal, type FeatraHost, type Tool } from "./tool-types.ts";
+import { BROWSER_TOOLS } from "./browser-tools.ts";
 import { MESSAGE_SESSION } from "./message-session.ts";
 import { REQUEST_MERGE } from "./request-merge.ts";
 import { REPORT_BUG } from "./report-bug.ts";
@@ -238,4 +239,5 @@ export const TOOLS: readonly Tool[] = [
   WRITE_SUMMARY,
   MARK_CHANGES_HANDLED,
   REQUEST_ACTION,
+  ...BROWSER_TOOLS,
 ];

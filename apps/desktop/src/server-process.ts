@@ -1,8 +1,8 @@
 import { fork, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import type { ServerEndpoint } from "@featra/client/bridge";
-import { parseServerMessage, type HostMessage } from "@featra/server/host-messages";
-import { SERVER_HOST, SERVER_PATH } from "@featra/work-format";
+import { parseServerMessage, type HostMessage, type ServerMessage } from "@featra/server/host-messages";
+import { SERVER_HOST, SERVER_PATH, type BrowserOutcome } from "@featra/work-format";
 
 /**
  * The local server as a child process (ADR 0015). Free of Electron imports: main passes Electron's own executable,
@@ -41,9 +41,14 @@ export interface ServerProcessDeps {
   waiting?: (count: number) => void;
   /** Captures a page of a story's dev server when the server asks (STORY-25): Electron's Chromium in the app. */
   capture?: (url: string, origin: string) => Promise<HostCapture>;
+  /** Carries out an agent's call on the Browser pane when the server asks (STORY-40). */
+  browse?: (request: BrowseRequest) => Promise<BrowserOutcome>;
   /** How long a stopped server has to exit before it is ended. */
   stopMs?: number;
 }
+
+/** An agent's call on the Browser pane, as the server asks it. */
+export type BrowseRequest = Omit<Extract<ServerMessage, { type: "browser" }>, "type" | "seq">;
 
 /** A captured page, base64, or why it wasn't. */
 export type HostCapture = { data: string; ext: "png" | "jpg" } | { error: string };
@@ -98,6 +103,7 @@ export function createServerProcess({
   mcpEntry,
   waiting = () => {},
   capture = async () => ({ error: "Featra can't capture pages here." }),
+  browse = async () => ({ kind: "failed", message: "Featra can't drive the Browser pane here." }),
   stopMs = STOP_TIMEOUT_MS,
 }: ServerProcessDeps): ServerProcess {
   let running: Running | null = null;
@@ -156,6 +162,16 @@ export function createServerProcess({
               .catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }))
               .then((shot) => send(child, { type: "captured", seq: message.seq, ...shot }));
             return;
+          case "browser": {
+            const { type: _type, seq: asked, ...request } = message;
+            void browse(request)
+              .catch((err: unknown): BrowserOutcome => ({
+                kind: "failed",
+                message: err instanceof Error ? err.message : String(err),
+              }))
+              .then((outcome) => send(child, { type: "browsed", seq: asked, outcome }));
+            return;
+          }
           default:
             return message satisfies never;
         }

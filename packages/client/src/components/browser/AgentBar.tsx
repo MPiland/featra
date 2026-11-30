@@ -1,0 +1,22 @@
+import type { AgentBrowserState } from "@featra/work-format/browser-agent";
+import { BROWSER_COPY } from "../../browser.ts";
+
+/**
+ * The bar over the Browser pane's page while an agent drives it (STORY-40): that it does, or, once the user has taken
+ * the pane, that the agent waits, with Hand back to let it go on. Nothing while no agent drives.
+ */
+export function AgentBar({ state, onHandBack }: { state: AgentBrowserState; onHandBack: () => void }) {
+  if (state === "off") return null;
+  const paused = state === "paused";
+  return (
+    <div className={`browser-agent${paused ? " paused" : ""}`} role="status">
+      <span className="browser-agent-dot" aria-hidden="true" />
+      <span className="browser-agent-text">{paused ? BROWSER_COPY.agentPaused : BROWSER_COPY.agentDriving}</span>
+      {paused && (
+        <button type="button" className="btn" onClick={onHandBack}>
+          {BROWSER_COPY.handBack}
+        </button>
+      )}
+    </div>
+  );
+}
