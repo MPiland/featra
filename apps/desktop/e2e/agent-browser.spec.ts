@@ -1,6 +1,6 @@
 import { BROWSER_AGENT_COPY, hostQuestion } from "@featra/work-format";
 import { BROWSER_COPY } from "@featra/client/bridge";
-import { expect, test, type ElectronApplication } from "./fixtures.ts";
+import { expect, test, type ElectronApplication, type Locator } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { openStoryBrowser } from "./browser-journey.ts";
@@ -8,6 +8,27 @@ import { browserInput, browserShot, browserShown, browserUrl, inBrowserPage } fr
 import { project } from "./draft-project.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize } from "./ux-shot.ts";
+
+/**
+ * How `header` is laid out: whether its items sit on one row, and the most lines any of its text or inline boxes (the
+ * mode's chip) takes. A header on one row, nothing in it wrapped, is `{ oneRow: true, lines: 1 }`.
+ */
+const headerLayout = (header: Locator) =>
+  header.evaluate((head) => {
+    const items = [...head.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
+    const oneRow = Math.max(...items.map((r) => r.top)) < Math.min(...items.map((r) => r.bottom));
+    const boxes = [...head.querySelectorAll("*")].map((el) => Array.from(el.getClientRects()));
+    const walker = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      boxes.push(Array.from(range.getClientRects()));
+    }
+    const lines = Math.max(
+      ...boxes.map((rects) => new Set(rects.filter((r) => r.width > 0).map((r) => Math.round(r.top))).size),
+    );
+    return { oneRow, lines };
+  });
 
 /**
  * STORY-40: an agent drives the Browser pane the user sees. Browser tools are switched on for the Dev Lead's chat from its
@@ -60,6 +81,8 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
     await tools.click();
     await expect(tools).toHaveAttribute("aria-pressed", "true");
     await expect(tools).toContainText("On");
+    // The longer label keeps the header on one row at the review size: the role's name and the mode's chip don't wrap.
+    expect(await headerLayout(session.locator(".chat-head"))).toEqual({ oneRow: true, lines: 1 });
     await browserShot(app, page, "feat10-agent-switch");
 
     // The agent opens the page, types a name and clicks Add by their refs, and reads the page; the pane says so.

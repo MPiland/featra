@@ -70,6 +70,19 @@ describe("agent browser: switched off", () => {
     expect(pane.told).toEqual(["driving", "paused", "off"]);
   });
 
+  // Regression (STORY-40 final check): on again before Hand back, the pane showed the agent off until its next call.
+  it("switched on again while the user holds the pane, stays paused, and Hand back gives it back to the agent", async () => {
+    const pane = fakePane();
+    const h = setup([pane]);
+    await h.drive(open("http://localhost:5173/"));
+    pane.contents.emit("input-event", {}, { type: "mouseDown" });
+    h.driver.off("/work/app");
+    h.driver.on("/work/app");
+    expect(pane.told).toEqual(["driving", "paused"]);
+    h.driver.handBack(pane);
+    expect(pane.told).toEqual(["driving", "paused", "driving"]);
+  });
+
   it("partway through a call keeps the guards up until it ends, then shows the agent off", async () => {
     const pane = fakePane();
     const h = setup([pane]);

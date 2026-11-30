@@ -1,6 +1,7 @@
 /** STORY-46: agent questions: the shape and its checks, the events, the fold, and the waiting dot. */
 import { describe, expect, it } from "vitest";
 import {
+  agentQuestions,
   BUILT_IN_ROLES,
   chatAnswerParams,
   foldChat,
@@ -120,6 +121,12 @@ describe("AC2: the answers sent back", () => {
     expect(normalizeChatEvent(ask("q1", [only]))).toEqual(ask("q1", [only]));
     expect(validAnswers([only], { [COLOUR.question]: ["Green, like moss"] })).toBeNull();
     expect(validAnswers([only], { [COLOUR.question]: [" Red "] })).toEqual({ [COLOUR.question]: ["Red"] });
+  });
+
+  // Regression (STORY-40 final check): only Featra's own questions take away the Other box, never an agent's.
+  it("reads an agent's question as taking the user's own words, whatever it asks", () => {
+    expect(agentQuestions([{ ...COLOUR, optionsOnly: true }, FEATURES])).toEqual([COLOUR, FEATURES]);
+    expect(agentQuestions([{ ...COLOUR, question: " " }])).toBeNull();
   });
 
   it("refuses a question left unanswered, blank, or a single choice answered twice", () => {

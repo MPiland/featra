@@ -90,6 +90,14 @@ describe("asking the host to drive the pane", () => {
     expect(parseServerMessage({ type: "browserOff", dir: 4 })).toBeNull();
   });
 
+  it("tells the host when a project's browser tools, switched off, are on again (STORY-40 final check)", () => {
+    const sent: ServerMessage[] = [];
+    createHostBrowser((m) => sent.push(m)).on("/work/app");
+    expect(sent).toEqual([{ type: "browserOn", dir: "/work/app" }]);
+    expect(parseServerMessage(JSON.parse(JSON.stringify(sent[0])))).toEqual(sent[0]);
+    expect(parseServerMessage({ type: "browserOn" })).toBeNull();
+  });
+
   it("the messages survive the channel, and malformed ones are dropped", () => {
     const ask = { type: "browser", seq: 3, ...request };
     expect(parseServerMessage(JSON.parse(JSON.stringify(ask)))).toEqual(ask);

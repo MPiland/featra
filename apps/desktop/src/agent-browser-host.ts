@@ -64,6 +64,7 @@ export const agentBrowser = createAgentBrowser({
 export const agentTook = (pane: BrowserHandle | null) => pane && agentBrowser.took(asAgentPane(pane));
 export const agentHandBack = (pane: BrowserHandle | null) => pane && agentBrowser.handBack(asAgentPane(pane));
 export const agentOff = (dir: string) => agentBrowser.off(dir);
+export const agentOn = (dir: string) => agentBrowser.on(dir);
 
 // A pane's page opening a window (target=_blank, window.open) goes there in the pane: only where its agent may go. A
 // page no open pane shows (one closing) goes nowhere.

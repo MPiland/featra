@@ -35,7 +35,7 @@ import { projectKey } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { createCallRegistry, type McpCall } from "./call-registry.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { NO_PANE_HOST, type BrowserOff, type DriveBrowser, type DriveRequest } from "./host-browser.ts";
+import { NO_PANE_HOST, type BrowserOff, type BrowserOn, type DriveBrowser, type DriveRequest } from "./host-browser.ts";
 import { createJsonStore } from "./json-store.ts";
 
 /** The question's row name, as an agent's tool would show. */
@@ -58,6 +58,14 @@ function normalize(raw: unknown): Kept {
   );
   const hosts = Object.entries(isRecord(r.hosts) ? r.hosts : {}).map(([k, v]) => [k, readHosts(v)] as const);
   return { chats: Object.fromEntries(chats.slice(-MAX_CHATS)), hosts: Object.fromEntries(hosts) };
+}
+
+/** Keeps `chat`'s project in `chats` as its newest, the oldest dropped past the limit. */
+function remember(chats: Map<string, string>, chat: string, dir: string) {
+  chats.delete(chat);
+  chats.set(chat, dir);
+  const [oldest] = chats.keys();
+  if (chats.size > MAX_CHATS && oldest !== undefined) chats.delete(oldest);
 }
 
 const switchedOff = () => new ApiError(BROWSER_AGENT_COPY.off);
@@ -83,6 +91,8 @@ export interface BrowserAgentDeps {
   drive?: DriveBrowser;
   /** Tells the host project `dir`'s browser tools were switched off, so its pane's agent stops. */
   off?: BrowserOff;
+  /** Tells the host project `dir`'s browser tools, switched off, are on again, so an off it holds back is dropped. */
+  on?: BrowserOn;
   /** The hosts of project `dir`'s own dev servers that are running (`webHost`): the agent opens them unasked. */
   own?: (dir: string) => string[];
   dataDir?: string;
@@ -90,7 +100,7 @@ export interface BrowserAgentDeps {
 }
 
 export function createBrowserAgent(deps: BrowserAgentDeps) {
-  const { chats, projectOn, drive, off, own = () => [], dataDir, newId = randomUUID } = deps;
+  const { chats, projectOn, drive, off, on: onAgain, own = () => [], dataDir, newId = randomUUID } = deps;
   const store = dataDir ? createJsonStore(dataDir, "browser-agent.json", normalize) : null;
   let memory: Kept = normalize(undefined);
   const kept = async () => (store ? store.load() : memory);
@@ -103,6 +113,8 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
   const running = new Map<string, Set<AbortController>>();
   /** The chats that called the browser tools, with their project: the ones whose pane is told when they go off. */
   const called = new Map<string, string>();
+  /** The chats switched off after they called, with their project: the ones whose pane is told when they are on again. */
+  const stopped = new Map<string, string>();
   const listeners = new Set<(chat: string | null) => void>();
   const changed = (chat: string | null) => {
     for (const listener of listeners) listener(chat);
@@ -172,6 +184,14 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
     for (const stop of running.get(chat) ?? []) stop.abort();
     const dir = called.get(chat) ?? null;
     called.delete(chat);
+    if (dir !== null) remember(stopped, chat, dir);
+    return dir;
+  }
+
+  /** `chat`'s tools are on again: its project's pane is told, if it was told they went off. */
+  function startChat(chat: string): string | null {
+    const dir = stopped.get(chat) ?? null;
+    stopped.delete(chat);
     return dir;
   }
 
@@ -183,10 +203,8 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
       const now = await kept();
       const { [chat]: _was, ...rest } = now.chats;
       await keep({ ...now, chats: { ...rest, [chat]: on } });
-      if (!on) {
-        const dir = stopChat(chat);
-        if (dir !== null) off?.(dir);
-      }
+      const dir = on ? startChat(chat) : stopChat(chat);
+      if (dir !== null) (on ? onAgain : off)?.(dir);
       changed(chat);
       return on;
     },
@@ -197,12 +215,8 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
       if (!parsed.ok) throw new ApiError(parsed.error);
       const stop = new AbortController();
       const dir = chats.info(chat)?.dir;
-      if (dir !== undefined) {
-        called.delete(chat);
-        called.set(chat, dir);
-        const [oldest] = called.keys();
-        if (called.size > MAX_CHATS && oldest !== undefined) called.delete(oldest);
-      }
+      if (dir !== undefined) remember(called, chat, dir);
+
       const mine = running.get(chat) ?? new Set<AbortController>();
       running.set(chat, mine.add(stop));
       try {
@@ -225,12 +239,17 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
      */
     async settingsSaved(): Promise<void> {
       changed(null);
-      const dirs = new Set<string>();
+      const [dirsOn, dirsOff] = [new Set<string>(), new Set<string>()];
+      for (const [chat, dir] of stopped) {
+        if (!chats.info(chat)) stopped.delete(chat);
+        else if (await toolsOn(chat)) dirsOn.add(startChat(chat) ?? dir);
+      }
       for (const [chat, dir] of called) {
         if (!chats.info(chat)) called.delete(chat);
-        else if (!(await toolsOn(chat))) dirs.add(stopChat(chat) ?? dir);
+        else if (!(await toolsOn(chat))) dirsOff.add(stopChat(chat) ?? dir);
       }
-      for (const dir of dirs) off?.(dir);
+      for (const dir of dirsOn) onAgain?.(dir);
+      for (const dir of dirsOff) off?.(dir);
     },
   };
 }

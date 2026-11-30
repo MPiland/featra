@@ -45,6 +45,8 @@ export interface ServerProcessDeps {
   browse?: (request: BrowseRequest, signal: AbortSignal) => Promise<BrowserOutcome>;
   /** Stops the agent on project `dir`'s Browser pane: its browser tools were switched off (STORY-40). */
   browserOff?: (dir: string) => void;
+  /** Project `dir`'s browser tools, switched off, are on again: an off its pane holds back is dropped (STORY-40). */
+  browserOn?: (dir: string) => void;
   /** How long a stopped server has to exit before it is ended. */
   stopMs?: number;
 }
@@ -107,14 +109,13 @@ export function createServerProcess({
   capture = async () => ({ error: "Featra can't capture pages here." }),
   browse = async () => ({ kind: "failed", message: "Featra can't drive the Browser pane here." }),
   browserOff = () => {},
+  browserOn = () => {},
   stopMs = STOP_TIMEOUT_MS,
 }: ServerProcessDeps): ServerProcess {
   let running: Running | null = null;
   let dirs: string[] = [];
   let seq = 0;
   const acks = new Map<number, () => void>();
-  /** The server's Browser pane asks in flight, which it may cancel. */
-  const browsing = new Map<number, AbortController>();
 
   function start(): Running {
     const token = randomBytes(32).toString("base64url");
@@ -129,6 +130,8 @@ export function createServerProcess({
       stdio: ["ignore", "ignore", "pipe", "ipc"],
       serialization: "json",
     });
+    /** This server's Browser pane asks in flight, which it may cancel; they end with it. */
+    const browsing = new Map<number, AbortController>();
     let quiet = false;
     const say = (message: string) => quiet || log(message);
     const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
@@ -177,7 +180,7 @@ export function createServerProcess({
                 message: err instanceof Error ? err.message : String(err),
               }))
               .then((outcome) => {
-                browsing.delete(asked);
+                if (browsing.get(asked) === cancel) browsing.delete(asked);
                 send(child, { type: "browsed", seq: asked, outcome });
               });
             return;
@@ -186,6 +189,8 @@ export function createServerProcess({
             return browsing.get(message.seq)?.abort();
           case "browserOff":
             return browserOff(message.dir);
+          case "browserOn":
+            return browserOn(message.dir);
           default:
             return message satisfies never;
         }
@@ -198,6 +203,8 @@ export function createServerProcess({
         if (running?.child === child) running = null;
         for (const ack of acks.values()) ack(); // nothing to wait for: a new server gets the list when it starts
         acks.clear();
+        for (const cancel of browsing.values()) cancel.abort();
+        browsing.clear();
         // Its agents went with it; a newer server already running reports its own.
         if (!running) waiting(0);
         say(`Server stopped (${signal ?? `exit code ${code}`})`);

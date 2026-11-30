@@ -83,4 +83,11 @@ describe("a project's switches, re-review of PR #99", () => {
     });
     expect((await stat(file)).isDirectory()).toBe(true);
   });
+
+  // Regression (STORY-40 final check): a data folder spelt in another case got a store of its own, so its writes
+  // didn't wait on the other's and one could save over the other.
+  it("is one store for the data folder however its case is spelt, where the file system ignores case", () => {
+    const caseless = process.platform === "win32" || process.platform === "darwin";
+    expect(createProjectSwitches(data.toUpperCase()) === createProjectSwitches(data)).toBe(caseless);
+  });
 });

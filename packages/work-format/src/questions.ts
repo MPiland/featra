@@ -59,6 +59,14 @@ export function normalizeQuestions(raw: unknown): Question[] | null {
 }
 
 /**
+ * The questions an agent's call asks, as `normalizeQuestions` reads them, but never options-only: only Featra's own
+ * questions take away the Other box, so an agent can't stop the user answering in their own words.
+ */
+export function agentQuestions(raw: unknown): Question[] | null {
+  return normalizeQuestions(raw)?.map(({ optionsOnly: _app, ...asked }) => asked) ?? null;
+}
+
+/**
  * The answers as the questions can take them, or null: each question answered, a single choice by exactly one thing,
  * a multiple choice by one or more, and a question that takes only its options by their labels. Blank answers are
  * dropped and answers to other questions ignored.

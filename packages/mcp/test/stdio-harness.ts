@@ -65,6 +65,8 @@ export interface BrowserHarness {
   own?: string[];
   /** Told when a project's browser tools are switched off. */
   off?: (dir: string) => void;
+  /** Told when a project's browser tools that were switched off are switched on again. */
+  on?: (dir: string) => void;
 }
 
 /** The project's dev server Featra runs, in the browser tools' tests. */
@@ -88,6 +90,7 @@ export async function startHarness(browsing?: BrowserHarness): Promise<Harness> 
         drive: browsing.drive,
         own: () => browsing.own ?? [OWN_HOST],
         off: browsing.off,
+        on: browsing.on,
         dataDir: browsing.dataDir,
       })
     : undefined;

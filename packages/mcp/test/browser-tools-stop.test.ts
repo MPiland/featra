@@ -65,6 +65,55 @@ describe("browser tools: switched off while the pane works on a call", () => {
   });
 });
 
+// Regression (STORY-40 final check): switched on again while the user held the pane, Hand back showed the agent off.
+describe("browser tools: switched on again after they were switched off", () => {
+  it("for the chat: the pane is told, so an off still waiting on it is dropped", async () => {
+    const hung = hungPane();
+    const offs: string[] = [];
+    const ons: string[] = [];
+    h = await startHarness({
+      drive: hung.drive,
+      projectOn: true,
+      off: (dir) => void offs.push(dir),
+      on: (dir) => void ons.push(dir),
+    });
+    const call = (await h.connect()).callTool(read);
+    await hung.driving;
+    await h.bridge.browserTools(CHAT, false);
+    await call;
+    await h.bridge.browserTools(CHAT, true);
+    expect([offs, ons]).toEqual([[DIR], [DIR]]);
+    // Told once: on again a second time has no off waiting.
+    await h.bridge.browserTools(CHAT, true);
+    expect(ons).toEqual([DIR]);
+  });
+
+  it("in Settings, for the project: the pane is told the same way", async () => {
+    data = await mkdtemp(join(tmpdir(), "featra-browser-on-"));
+    await createProjectSwitches(data).write(DIR, "browserTools", true);
+    const hung = hungPane();
+    const ons: string[] = [];
+    h = await startHarness({ drive: hung.drive, dataDir: data, off: nothing, on: (dir) => void ons.push(dir) });
+    const call = (await h.connect()).callTool(read);
+    await hung.driving;
+    await createProjectSwitches(data).write(DIR, "browserTools", false);
+    await h.bridge.settingsSaved();
+    await call;
+    expect(ons).toEqual([]);
+    await createProjectSwitches(data).write(DIR, "browserTools", true);
+    await h.bridge.settingsSaved();
+    expect(ons).toEqual([DIR]);
+  });
+
+  it("a chat whose tools were never switched off tells the pane nothing", async () => {
+    const ons: string[] = [];
+    h = await startHarness({ drive: pane().drive, projectOn: true, on: (dir) => void ons.push(dir) });
+    await h.bridge.browserTools(CHAT, true);
+    await h.bridge.settingsSaved();
+    expect(ons).toEqual([]);
+  });
+});
+
 describe("browser tools: while the user is asked about a host", () => {
   it("the pane isn't asked to do anything, so it keeps showing its page until the user answers", async () => {
     const { drive, asked } = pane();

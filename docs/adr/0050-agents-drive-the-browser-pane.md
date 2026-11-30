@@ -28,13 +28,15 @@ default off, with an app default) applies to its chats; a chat's header has a Br
 for that chat. Nothing of it is kept in the project's config, which its repository and its agents can write: the
 project switch is in `<dataDir>/project-switches.json` by `projectKey`, and the chat switches and the hosts a project
 always allows are in `<dataDir>/browser-agent.json`, so a repository can't turn the tools on or allow hosts for whoever
-clones it, and a `browserTools: true` in `.featra/config.yaml` is ignored. The desktop keeps one store per data folder
-for `project-switches.json` and writes it one switch at a time, each on what the last saved, so quick switches are not
-lost; a file that isn't JSON is kept as `project-switches.json.bad` before it is written again, and one that can't be
+clones it, and a `browserTools: true` in `.featra/config.yaml` is ignored. The desktop keeps one store per data folder (keyed like a project folder,
+without case on Windows and macOS) for `project-switches.json` and writes it one switch at a time, each on what the last saved, so quick switches are not
+lost; a file that isn't JSON is kept as `project-switches.json.bad` before it is written again (tried again while Windows
+holds it), and one that can't be
 read fails the write rather than saving over other projects' switches. Switching tools off, for a chat or in Settings
 (the project's switch or the app default), ends each affected chat's calls in flight, a host question too: the server
 stops waiting at once and tells the host to cancel them. The pane is told its agent is off (`browserOff`) only for a
-project whose chat called the tools. A pane the user holds stays theirs (Hand back then shows the agent off), and a call
+project whose chat called the tools. A pane the user holds stays theirs (Hand back then shows the agent off); switched on again before Hand back, the server
+tells the host (`browserOn`) and Hand back gives the pane to the agent. A call
 still under way keeps the guards up until it ends, then the bar clears. While a chat's tools are off its MCP doesn't
 list them at all, so they cost no tokens, and a call to one answers "No such tool". When
 either switch changes, the server pushes `tools` to the chat's MCP socket and the MCP sends `tools/list_changed`.
@@ -44,7 +46,8 @@ numbered like `capture`) → the driver in the main process (`agent-browser.ts`,
 whether the chat may call and where it may go; the host acts and says what happened. A call the agent's host drops is
 cancelled with it (the call registry STORY-68 uses). The server gives the host 60 s per call. When it stops waiting (that
 limit, a dropped call, the tools switched off) it sends `browserCancel { seq }`: the host skips the call if it hasn't
-started, and one under way sends no further command to the page. Each action in the page has its own limit (5 s), so a
+started, and one under way sends no further command to the page. Main keeps the asks of each server child apart and
+ends them when that child exits, so a restarted server's call with the same number stays its own. Each action in the page has its own limit (5 s), so a
 page that hangs (an endless loop, an `alert()`) fails that call with "The page didn't answer in time.", sends nothing
 after, and leaves the pane free for the next. A failed command makes Featra's world again on the next action.
 
@@ -72,7 +75,8 @@ Always allow is offered until a project keeps 200 hosts, then only Allow once. H
 them, with the port, so look-alikes (localhost.evil.test, 127.0.0.1.nip.io), another port and an address with a user
 name are other hosts. Any other host is asked on the existing question card, which the Inbox also lists: Allow once,
 Always allow (kept for the project), or Don't allow, which tells the agent no. The question takes only those answers
-(`optionsOnly`): the card shows no Other box for it, and any other answer is refused. The pane isn't asked to do anything
+(`optionsOnly`): the card shows no Other box for it, and any other answer is refused. Only Featra's own questions are
+options-only; an agent's AskUserQuestion can't take the Other box away. The pane isn't asked to do anything
 while the user decides, so it keeps showing its page. The host checks the URL the pane is
 actually sent to: while the agent drives, every main-frame navigation and redirect (`will-navigate`, `will-redirect`) to
 a host not allowed is stopped, and the call answers `blocked`; the server asks about that host and goes again only if

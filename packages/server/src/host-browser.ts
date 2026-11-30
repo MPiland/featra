@@ -23,6 +23,8 @@ export interface DriveRequest {
 export type DriveBrowser = (request: DriveRequest, signal?: AbortSignal) => Promise<BrowserOutcome>;
 /** Tells the host project `dir`'s browser tools were switched off. */
 export type BrowserOff = (dir: string) => void;
+/** Tells the host project `dir`'s browser tools, switched off, are on again. */
+export type BrowserOn = (dir: string) => void;
 
 export const NO_PANE_HOST = "Featra can't drive the Browser pane here.";
 
@@ -71,6 +73,10 @@ export function createHostBrowser(send: ((message: ServerMessage) => void) | nul
     /** Project `dir`'s browser tools were switched off: the host stops its pane's agent. */
     off(dir: string) {
       send?.({ type: "browserOff", dir });
+    },
+    /** Project `dir`'s browser tools are on again: an off the host hasn't shown yet is dropped. */
+    on(dir: string) {
+      send?.({ type: "browserOn", dir });
     },
     /** The host's answer to an ask. */
     settle(message: Extract<HostMessage, { type: "browsed" }>) {

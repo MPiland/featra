@@ -4,7 +4,6 @@
  * Today that is `browserTools` (STORY-40). The desktop writes the file when the user switches one in Settings; the server
  * reads it fresh each time it is asked, so a switch applies at once.
  */
-import { resolve } from "node:path";
 import { isRecord } from "@featra/work-format/guards";
 import { projectKey } from "./allowed-projects.ts";
 import { createJsonStore } from "./json-store.ts";
@@ -59,11 +58,14 @@ function switchesIn(dataDir: string) {
   };
 }
 
-/** One store for each data folder, so every write to its file goes through the same queue. */
+/**
+ * One store for each data folder, so every write to its file goes through the same queue: keyed as a project folder
+ * is, so one spelt in another case on Windows or macOS is the same.
+ */
 const opened = new Map<string, ReturnType<typeof switchesIn>>();
 
 export function createProjectSwitches(dataDir: string) {
-  const key = resolve(dataDir);
+  const key = projectKey(dataDir);
   const known = opened.get(key);
   if (known) return known;
   const made = switchesIn(dataDir);

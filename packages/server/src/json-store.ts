@@ -76,7 +76,7 @@ export function createJsonStore<T>(
       try {
         return normalize(JSON.parse(text));
       } catch {
-        await rename(file, `${file}.bad`);
+        await retryBusy(() => move(file, `${file}.bad`), pause);
         return normalize(undefined);
       }
     },

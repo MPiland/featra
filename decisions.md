@@ -3609,3 +3609,9 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - The host question takes only Allow once, Always allow or Don't allow (`optionsOnly`): no Other box. Full copy: "This project allows 200 hosts, the most it keeps."
   - The chat header switch reads "Browser tools: On" or "Off" (`aria-pressed`, named "Browser tools").
   - The pane wasn't blank while the host question waited: the review shot used the window's capture, which leaves out the pane's own view. The allow-host and switch shots now use `browserShot`, and the journey checks the pane still shows /agent while asking.
+- **Final check of PR #99** (spec changes):
+  - Main keeps one map of the server's Browser pane asks per server child, and ends them when the child exits; a call that ends removes only its own entry, so a new server's call with the same number stays cancellable.
+  - Switched off while the user holds the pane, then on again before Hand back: the pane stays paused, and Hand back gives it to the agent. The server sends `browserOn { dir }` when a chat it stopped after it called is switched on again, for the chat or in Settings.
+  - Only Featra's own questions are options-only. An agent's AskUserQuestion can't take the Other box away (`agentQuestions` drops `optionsOnly`).
+  - The chat header stays on one row: nothing in it wraps, and only the model and mode give way, cut short with an ellipsis.
+  - `project-switches.json`'s store is keyed like a project folder, without case on Windows and macOS. Moving a file that isn't JSON to `.bad` is tried again while Windows holds it.

@@ -34,6 +34,7 @@ const services = createServices({
   capturePage: capture.capture,
   driveBrowser: browser.drive,
   browserOff: (dir) => browser.off(dir),
+  browserOn: (dir) => browser.on(dir),
 });
 const { api, agents } = services;
 let server: RunningServer | undefined;

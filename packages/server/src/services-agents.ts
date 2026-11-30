@@ -20,7 +20,7 @@ export interface ServiceAgentsDeps
   extends
     Pick<
       ServiceOptions,
-      "dataDir" | "gitCommand" | "mcpEntry" | "mcpExecPath" | "logs" | "driveBrowser" | "browserOff"
+      "dataDir" | "gitCommand" | "mcpEntry" | "mcpExecPath" | "logs" | "driveBrowser" | "browserOff" | "browserOn"
     >,
     Pick<AgentBridgeDeps, "starts" | "spawns" | "reports" | "checkSettings" | "changes" | "proofQuestion"> {
   scan: StoryMessageDeps["scan"];
@@ -62,6 +62,7 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
       projectOn: readBrowserTools(dataDir),
       drive: deps.driveBrowser,
       off: deps.browserOff,
+      on: deps.browserOn,
       own: deps.ownHosts,
       dataDir,
     }),
