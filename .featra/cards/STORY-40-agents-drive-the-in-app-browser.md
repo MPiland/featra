@@ -2,7 +2,7 @@
 id: STORY-40
 type: story
 title: Agents drive the in-app browser
-status: In Progress
+status: In Review
 parent: FEAT-10
 order: 4
 origin: planned
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/story-40-agents-drive-the-browser
-pr: null
+pr: https://github.com/MPiland/featra/pull/99
 created: 2026-11-05T23:42:12Z
 history:
   - at: 2026-11-05T23:42:12Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-11-30T04:57:31Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: developer
 ---
 
 ## Description
