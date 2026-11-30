@@ -47,8 +47,27 @@ export function MenuList(p: MenuListProps) {
       aria-label={p.label}
       data-depth={p.depth}
     >
+      <MenuNodes {...p} />
+    </div>
+  );
+}
+
+/** The items of one level; a group's own items are of the same level, under the group's heading. */
+function MenuNodes(p: MenuListProps) {
+  return (
+    <>
       {p.nodes.map((node) => {
         if (node.kind === "separator") return <hr key={node.id} className="msep" />;
+        if (node.kind === "group") {
+          return (
+            <div key={node.id} role="group" aria-label={node.label} className="mgroup">
+              <div className="mgroup-label" aria-hidden="true">
+                {node.label}
+              </div>
+              <MenuNodes {...p} nodes={node.items} />
+            </div>
+          );
+        }
         const hover = (e: MouseEvent<HTMLButtonElement>) => {
           e.currentTarget.focus();
           if (node.kind === "submenu") p.onOpenSub(p.depth, node.id, false);
@@ -113,6 +132,6 @@ export function MenuList(p: MenuListProps) {
           </div>
         );
       })}
-    </div>
+    </>
   );
 }

@@ -118,6 +118,18 @@ export const ReviewIcon = () => (
     <path d="M9 4h6v3H9zM7 5.5H5V20h14V5.5h-2M9 13.5l2 2 4-4" />
   </Icon>
 );
+/** An arrow up: Send, in the composer (STORY-82). */
+export const SendIcon = () => (
+  <Icon name="send">
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Icon>
+);
+/** A filled square: Stop the agent's turn, in Send's place (STORY-82). */
+export const StopIcon = () => (
+  <Icon name="stop">
+    <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
+  </Icon>
+);
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6L6 18" />

@@ -3679,3 +3679,23 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - Table cells keep their words whole, so a wide table scrolls.
   - A reply's headings start at h3, under the page's own.
   - `ExternalLinkContext` has its own module.
+
+## 2026-11-30 — STORY-82 a standard composer (developer)
+
+- **Box**: one framed box (`.composer-box`, `--field-line`, `--radius-xl`) holds the text, then a foot with a slot at each end. Send is a 28 px round icon button (an arrow up, `--accbg`) at the foot's right; while a turn runs, Stop (a square, `--tx` fill) takes its place, the same size. Each has its name and a tooltip above it (`data-tip`). Featra's own look; no other ADE's styling.
+- **FEAT-22 slots**: `data-slot="start"` (for +) is empty; `data-slot="end"` holds only Send, and the mic goes before it. No placeholder buttons.
+- **Focus**: the box draws the text's ring over its frame (`:has(textarea:focus-visible)`, `--focus-inset`) and carries `data-focus-frame`; the text's own outline is off (a new `OUTLINE_OFF` entry, with its reason). A button in the box carries `data-focus-frame` too, so the journeys read its own ring.
+- **Text**: grows with what is typed (`field-sizing: content`), from 3 lines (8 for a story session's draft) to 40% of the window, then scrolls. The hand resize handle is gone; it sat on top of Send.
+- **Row**: one line under the box, sharing the column: the model menu, Mode, Role, then the context meter at the end. `white-space: nowrap`; a long name ends in an ellipsis rather than wrapping. A story session's draft-only composer has Discard there instead.
+- **Model menu**: one button, "sonnet · high", named "Model: sonnet · high" (it names the effort alone when the provider has no models). Its menu, "Model and effort", lists the provider's models, then its effort levels in their own labelled section; each item changes one setting (`chat.configure` gets one key). The section is called Effort, as everywhere else in the app (the header, Settings > Roles). Provider-neutral: the lists and names are the provider's, as before.
+- **Menus**: Mode and Role are `MenuButton` menus with radio items, not `Dropdown` list boxes, so all three behave alike and a menu can have sections. `MenuNode` gains a `group` kind (`role="group"` with a visible heading); its items are part of the menu for the arrow keys, Home and End. The row's menus open upward (`.menu.up`). Same behaviour as before: Role only when the chat's agent has another role, full access only for a chat that started in it, a refused change keeps the setting and says why.
+- **Spec-changed tests**: `chat-composer.test.tsx` and `composer.spec.ts` pick from menus (`menuitemradio`, was `option`), and effort from the model menu; the model and effort are read from one button, "Model: <model> · <effort>" (were two). `field-contrast.test.ts` reads the frame from `.composer-box` (was the textarea) and checks the text has none; `readable-chat.spec.ts` measures the box's border. `project-menu.test.ts`'s `shape` helper names the new node kind (type only).
+
+## 2026-11-30 — STORY-82 review fixes (developer)
+
+- **Labels**: each composer choice has a `value` (the provider's own name, which a turn starts with) and a `label` (what is shown, sentence case). The provider's adapter owns both (`claude-controls.ts`): models Default, Sonnet, Opus, Haiku, Sonnet 1M, Opus 1M; efforts Low to Max; modes Ask, Accept edits, Plan, Auto, Don't ask, Bypass permissions. A name with no label, like a role's own model, shows as itself. The row reads "Opus · High" and "Ask", and the chat header uses the same labels (`labelOf`). Replaces the earlier "provider's own names" note, which was not a user or Dev Lead decision.
+- **Focus after Send**: sending from the button puts focus back in the text, so the user keeps typing. Send and Stop are keyed buttons, so Stop never inherits Send's focus or a press that began on Send. Regression test first failed.
+- **Menu keys**: Up on a menu's button opens it on its last item; a radio menu that opts in (`openOnChecked`) opens on its checked item. The composer's menus opt in.
+- **Focus frame**: only the text carries `data-focus-frame`, and its value is the selector of the wrapper whose ring shows (`.composer-box`). Buttons show their own ring with no marker, so FEAT-22's + and mic need none.
+- **CSS**: the composer's rules live in `composer.css`; one shared `[data-tip]` tooltip rule (`tooltip.css`, below by default, `tip-above` and `tip-end` variants, also on `:focus-visible`) replaces the title bar's and the chat list's copies.
+- **ADR 0052** records the standard composer; ADR 0051 is amended to point to it.

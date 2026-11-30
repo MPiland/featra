@@ -44,6 +44,8 @@ both sides so the column stays centred.
 (`briefOpening` / `storyBrief` in work-format, one definition for both). The chat shows it collapsed to "Brief: STORY-N
 Title" (a `<details>`), with the full text one click away.
 
+Amended by STORY-82: the composer's box, its focus ring and the menus under it are in ADR 0052.
+
 ## Consequences
 
 - A new style takes a token; the lint test names the file, line and property of a raw value.

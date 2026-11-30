@@ -59,6 +59,8 @@ export const CHAT_COPY = {
   role: "Role",
   model: "Model",
   effort: "Effort",
+  /** The model menu's name and tooltip: it holds the model and the effort level (STORY-82). */
+  modelMenu: "Model and effort",
   mode: "Mode",
   context: "Context",
   fullAccess: "full access",

@@ -2,14 +2,25 @@
 import type { ChatControls, ChatSettings } from "@featra/work-format/chat-controls";
 import type { ChatBridge } from "../src/chats.ts";
 
-/** What the fake server's agent offers: Claude's own names, as its adapter lists them. */
+/**
+ * What the fake server's agent offers, as Claude's adapter lists it: each choice's value is Claude's own name, sent back
+ * on a change, and its label is what the composer shows (STORY-82).
+ */
 export const CLAUDE_CONTROLS: ChatControls = {
-  models: ["sonnet", "opus", "haiku"].map((value) => ({ value, label: value })),
-  efforts: ["low", "medium", "high"].map((value) => ({ value, label: value })),
+  models: [
+    { value: "sonnet", label: "Sonnet" },
+    { value: "opus", label: "Opus" },
+    { value: "haiku", label: "Haiku" },
+  ],
+  efforts: [
+    { value: "low", label: "Low" },
+    { value: "medium", label: "Medium" },
+    { value: "high", label: "High" },
+  ],
   modes: [
-    { value: "default", label: "default (Ask)" },
-    { value: "plan", label: "plan" },
-    { value: "bypassPermissions", label: "bypassPermissions", fullAccess: true },
+    { value: "default", label: "Ask" },
+    { value: "plan", label: "Plan" },
+    { value: "bypassPermissions", label: "Bypass permissions", fullAccess: true },
   ],
 };
 

@@ -18,15 +18,28 @@ export interface MenuButtonProps {
   tip?: string;
   /** What the button shows. */
   children: ReactNode;
+  /** A menu of choices: it opens on the checked one (the first, with several), not on its first item. */
+  openOnChecked?: boolean;
 }
 
 /**
  * A button that opens a menu, with cascading submenus (WAI-ARIA menu button pattern).
- * Keyboard: Up/Down/Home/End move, Right/Enter/Space open a submenu, Left closes it, Enter/Space run an item,
+ * Keyboard: Down (or Enter/Space) on the button opens the menu on its first item, Up on its last.
+ * In the menu: Up/Down/Home/End move, Right/Enter/Space open a submenu, Left closes it, Enter/Space run an item,
  * Escape steps back one level (and from the top, closes and refocuses the button), Tab closes.
  * Mouse: hovering an item focuses it and opens its submenu.
  */
-export function MenuButton({ id, label, menuLabel, nodes, className, menuClassName, tip, children }: MenuButtonProps) {
+export function MenuButton({
+  id,
+  label,
+  menuLabel,
+  nodes,
+  className,
+  menuClassName,
+  tip,
+  children,
+  openOnChecked,
+}: MenuButtonProps) {
   const [open, setOpen] = useState(false);
   /** Ids of the open submenus, outermost first. */
   const [path, setPath] = useState<string[]>([]);
@@ -58,10 +71,12 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [open]);
 
-  const openMenu = () => {
+  const openMenu = (at: "start" | "end" = "start") => {
     returnTo.current = pointerOpener.current ?? button.current;
     pointerOpener.current = null;
-    focusNext.current = nodes[0]?.id ?? null;
+    const items = leaves(nodes);
+    const checked = openOnChecked ? items.find((n) => n.kind === "radio" && n.checked) : undefined;
+    focusNext.current = (at === "end" ? items.at(-1) : (checked ?? items[0]))?.id ?? null;
     setPath([]);
     setOpen(true);
   };
@@ -84,8 +99,7 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
     setPath((p) => [...p.slice(0, depth), subId]);
     if (focusFirst) {
       const sub = findSub(nodes, subId);
-      const first = sub?.items.find((n) => n.kind !== "separator");
-      focusNext.current = first?.id ?? null;
+      focusNext.current = sub ? (leaves(sub.items)[0]?.id ?? null) : null;
     }
   };
 
@@ -160,10 +174,9 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
         }}
         onClick={() => (open ? closeAll(false) : openMenu())}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            openMenu();
-          }
+          if (open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+          e.preventDefault();
+          openMenu(e.key === "ArrowUp" ? "end" : "start");
         }}
       >
         {children}
@@ -191,13 +204,17 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
 function findNode(nodes: readonly MenuNode[], id: string): MenuNode | undefined {
   for (const n of nodes) {
     if (n.id === id) return n;
-    if (n.kind === "submenu") {
+    if (n.kind === "submenu" || n.kind === "group") {
       const found = findNode(n.items, id);
       if (found) return found;
     }
   }
   return undefined;
 }
+
+/** The items focus can land on, in order: a group's items count as its menu's own. */
+const leaves = (nodes: readonly MenuNode[]): MenuNode[] =>
+  nodes.flatMap((n) => (n.kind === "group" ? leaves(n.items) : n.kind === "separator" ? [] : [n]));
 
 function findSub(nodes: readonly MenuNode[], id: string) {
   const n = findNode(nodes, id);

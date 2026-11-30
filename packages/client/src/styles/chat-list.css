@@ -198,37 +198,6 @@
   color: var(--tx2);
 }
 
-/* The composer shares the transcript's column: its content is as wide as the column, and lines up with it, so its sides
-   match the log's padding and scrollbar gutter. */
-.chat-composer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
-  width: 100%;
-  max-width: calc(var(--read-w) + 2 * (var(--space-4) + var(--scrollbar-w)));
-  margin-inline: auto;
-  padding: var(--space-3) calc(var(--space-4) + var(--scrollbar-w));
-}
-
-/* A visible frame: --field-line is 3:1 or more on the surfaces the box sits on. */
-.chat-composer textarea {
-  flex: 1;
-  min-width: 0;
-  resize: vertical;
-  padding: var(--space-2) var(--space-2-5);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-md);
-  background: var(--bg);
-  color: var(--tx);
-  font: inherit;
-}
-
-.chat-composer .chat-error {
-  flex-basis: 100%;
-  order: -1;
-}
-
 .role-list {
   display: flex;
   flex-direction: column;

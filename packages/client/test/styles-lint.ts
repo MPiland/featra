@@ -19,6 +19,8 @@ export const RAW_CUSTOM: Readonly<Record<string, string>> = {
 export const OUTLINE_OFF: Readonly<Record<string, string>> = {
   ".bcard-open:focus-visible": "the ring is drawn on its ::after, round the whole card",
   ".card-pane:focus": "a container focused by script, never by Tab",
+  ".composer-box textarea:focus-visible":
+    "the ring is drawn round the composer's box (data-focus-frame), over its frame",
 };
 
 export interface Sheet {

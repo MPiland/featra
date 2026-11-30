@@ -6,6 +6,8 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
+import { labelOf } from "../../src/components/chat/composer-menus.ts";
+import { CLAUDE_CONTROLS } from "../chat-server.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 
 afterEach(cleanup);
@@ -40,9 +42,13 @@ describe("AC5: New chat picks one of the five roles, each in Ask", () => {
     const { calls } = await startChat("Dev Lead");
     expect(calls).toContain(`chat.start:${PROJECT.dir}:dev-lead`);
     const chat = screen.getByRole("region", { name: "Dev Lead" });
-    expect(within(chat).getByText(CHAT_COPY.ask)).toBeTruthy();
+    // The header says Ask (the Mode menu under the box says it too, since STORY-82).
+    expect(within(chat.querySelector<HTMLElement>(".chat-head")!).getByText(CHAT_COPY.ask)).toBeTruthy();
     const lead = BUILT_IN_ROLES.find((r) => r.id === "dev-lead")!;
-    expect(chat.textContent).toContain(`Dev Lead${lead.model} · ${lead.effort} · ${CHAT_COPY.ask}`);
+    // The header names the model and effort by the labels the provider gave them (STORY-82).
+    await within(chat).findByRole("button", { name: /^Model:/ });
+    const shown = `${labelOf(CLAUDE_CONTROLS.models, lead.model)} · ${labelOf(CLAUDE_CONTROLS.efforts, lead.effort)}`;
+    expect(chat.textContent).toContain(`Dev Lead${shown} · ${CHAT_COPY.ask}`);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Dev Lead");
     expect(screen.queryByRole("dialog")).toBeNull();
   });

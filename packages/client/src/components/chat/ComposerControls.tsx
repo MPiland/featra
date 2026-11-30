@@ -1,19 +1,14 @@
-import type { ControlChoice } from "@featra/work-format/chat-controls";
-import { CHAT_COPY } from "../../chats.ts";
-import { Dropdown } from "../controls/Dropdown.tsx";
+import { useId } from "react";
+import type { SettingsChange } from "@featra/work-format/chat-controls";
+import { MenuButton } from "../controls/MenuButton.tsx";
+import { ChevronDownIcon } from "../icons.tsx";
+import { rowMenus } from "./composer-menus.ts";
 import type { ChatControlsModel } from "./use-chat-controls.ts";
 
-/** The choices of a control, with the value the chat runs with kept in the list even when the provider didn't list it. */
-function options(choices: readonly ControlChoice[], current: string) {
-  const all = choices.some((c) => c.value === current)
-    ? [...choices]
-    : [{ value: current, label: current }, ...choices];
-  return all.map((c) => ({ value: c.value, label: c.fullAccess ? `${c.label} (${CHAT_COPY.fullAccess})` : c.label }));
-}
-
 /**
- * Role, model, effort and mode, each in the provider's own names. A change applies from the next turn. A control the
- * provider has no choices for (an empty list) isn't shown.
+ * The session controls in the row under the composer's box (STORY-82): one model menu (model and effort), Mode and
+ * Role, each a small menu of the provider's choices, under their labels. Each opens on what is chosen; a change applies
+ * from the next turn, and one pick changes one value.
  */
 export function ComposerControls({
   model,
@@ -22,47 +17,31 @@ export function ComposerControls({
   model: ChatControlsModel;
   onError: (why: string | null) => void;
 }) {
+  const id = useId();
   const { state, roles, change } = model;
   if (!state) return null;
-  const { controls, settings } = state;
-  const pick = (key: keyof typeof settings) => (value: string) => {
+  const pick = (next: SettingsChange) => {
     onError(null);
-    void change({ [key]: value }).then(onError);
+    void change(next).then(onError);
   };
   return (
     <div className="composer-controls">
-      {roles.length > 1 && (
-        <Dropdown
-          name={CHAT_COPY.role}
-          value={settings.role}
-          options={roles.map((r) => ({ value: r.id, label: r.name }))}
-          onChange={pick("role")}
-        />
-      )}
-      {controls.models.length > 0 && (
-        <Dropdown
-          name={CHAT_COPY.model}
-          value={settings.model}
-          options={options(controls.models, settings.model)}
-          onChange={pick("model")}
-        />
-      )}
-      {controls.efforts.length > 0 && (
-        <Dropdown
-          name={CHAT_COPY.effort}
-          value={settings.effort}
-          options={options(controls.efforts, settings.effort)}
-          onChange={pick("effort")}
-        />
-      )}
-      {controls.modes.length > 0 && (
-        <Dropdown
-          name={CHAT_COPY.mode}
-          value={settings.mode}
-          options={options(controls.modes, settings.mode)}
-          onChange={pick("mode")}
-        />
-      )}
+      {rowMenus(state, roles, pick).map((menu) => (
+        <MenuButton
+          key={menu.key}
+          id={`${id}-${menu.key}`}
+          label={menu.label}
+          menuLabel={menu.tip}
+          tip={menu.tip}
+          nodes={menu.nodes}
+          className="composer-menu tip-above"
+          menuClassName="up"
+          openOnChecked
+        >
+          <span className="composer-menu-text">{menu.text}</span>
+          <ChevronDownIcon />
+        </MenuButton>
+      ))}
     </div>
   );
 }

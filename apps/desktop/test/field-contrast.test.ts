@@ -7,13 +7,19 @@ import { STYLES, THEMES } from "./token-colours.ts";
 /**
  * STORY-77 AC6: the composer's frame is the --field-line token, which meets 3:1 (WCAG 1.4.11) on the surfaces a field
  * sits on, in both themes. Reads the shipped CSS; e2e/readable-chat.spec.ts measures the rendered frame.
+ * STORY-82 moved the frame from the text area to the box round it (spec change): the box is framed, the text isn't;
+ * the composer's rules are in composer.css.
  */
-const chat = readFileSync(join(STYLES, "chat-list.css"), "utf8");
-const textarea = /\.chat-composer textarea\s*\{[^}]*\}/.exec(chat)?.[0] ?? "";
+const chat = readFileSync(join(STYLES, "composer.css"), "utf8");
+const rule = (selector: string) =>
+  new RegExp(`(?:^|\\n)${selector.replaceAll(".", "\\.")}\\s*\\{[^}]*\\}`).exec(chat)?.[0] ?? "";
+const box = rule(".composer-box");
+const textarea = rule(".composer-box textarea");
 
 describe("the composer's frame", () => {
   it("is the --field-line token", () => {
-    expect(textarea).toContain("border: 1px solid var(--field-line)");
+    expect(box).toContain("border: 1px solid var(--field-line)");
+    expect(textarea).toContain("border: 0;");
   });
 
   it.each(Object.entries(THEMES))("meets 3:1 on the window and sidebar in the %s theme", (_theme, t) => {

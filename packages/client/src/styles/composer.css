@@ -1,0 +1,158 @@
+/* The composer (STORY-5, STORY-82) shares the transcript's column: its content is as wide as the column, and lines up with it, so its sides
+   match the log's padding and scrollbar gutter. The box and the row under it fill that width (STORY-82). */
+.chat-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: calc(var(--read-w) + 2 * (var(--space-4) + var(--scrollbar-w)));
+  margin-inline: auto;
+  padding: var(--space-3) calc(var(--space-4) + var(--scrollbar-w));
+}
+
+/* STORY-82: one framed box holds the text and, at its foot, Send. A visible frame: --field-line is 3:1 or more on the
+   surfaces the box sits on. The box draws the text's focus ring, over its frame. */
+.composer-box {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-xl);
+  background: var(--bg);
+}
+
+.composer-box:has(textarea:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+
+/* The text grows with what is typed, from its rows to 40% of the window, then scrolls. */
+.composer-box textarea {
+  display: block;
+  width: 100%;
+  min-height: calc(3lh + var(--space-2-5));
+  max-height: 40vh;
+  field-sizing: content;
+  resize: none;
+  padding: var(--space-2-5) var(--space-3) 0;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  font: inherit;
+}
+
+.composer-box textarea:focus-visible {
+  outline: none;
+}
+
+.chat-composer.draft-only .composer-box textarea {
+  min-height: calc(8lh + var(--space-2-5));
+}
+
+/* The box's foot: a slot at each end, for FEAT-22's + (left) and mic (right, before Send), so adding them moves nothing. */
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1-5);
+}
+
+.composer-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Send: a round icon button; Stop takes its place while the agent works. Their tooltips (tooltip.css) show above them,
+   ending at their right edge, and the row's menus' above them: the composer is at the window's foot. */
+.composer-send {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--accbg);
+  color: var(--on-acc);
+  cursor: pointer;
+}
+
+.composer-send:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.composer-send:disabled {
+  background: var(--row2);
+  color: var(--tx3);
+  cursor: default;
+}
+
+.composer-send.stop {
+  background: var(--tx);
+  color: var(--bg);
+}
+
+/* STORY-22, STORY-82: the session controls and the context meter, in one small row under the composer's box. Nothing in
+   it wraps: a long name is cut with an ellipsis, and the meter keeps its place at the row's end. */
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.composer-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.composer-controls .menuwrap {
+  min-width: 0;
+}
+
+.composer-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-1-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--tx2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.composer-menu:hover,
+.composer-menu.on {
+  background: var(--row);
+  color: var(--tx);
+}
+
+.composer-menu-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-menu svg.i {
+  width: 12px;
+  height: 12px;
+  color: var(--tx3);
+}
+
+/* STORY-76: a story session's composer, shown only while it holds a draft. */
+.chat-composer.draft-only {
+  background: var(--side);
+}
+
+/* Its row holds only Discard, at the end. */
+.chat-composer.draft-only .composer-row {
+  justify-content: flex-end;
+}

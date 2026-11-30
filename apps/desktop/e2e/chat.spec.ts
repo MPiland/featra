@@ -38,9 +38,8 @@ test("a Developer chat streams replies, shows tool rows, asks before a tool that
   });
   try {
     await newChat(page, "Developer");
-    await expect(page.getByRole("region", { name: "Developer" })).toContainText(
-      `${DEVELOPER.model} · ${DEVELOPER.effort} · Ask`,
-    );
+    // The header names the model and effort by their labels (STORY-82).
+    await expect(page.getByRole("region", { name: "Developer" })).toContainText("Sonnet · High · Ask");
 
     // AC2: Shift+Enter adds a line, Enter sends, and the reply streams in.
     await composer(page).fill("hello");

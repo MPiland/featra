@@ -99,23 +99,10 @@
   flex-basis: 100%;
 }
 
-/* STORY-22: the composer's controls and the context meter, in a row over the box. */
-.composer-above {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.composer-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-}
-
+/* The context meter keeps its place at the end of the composer's row (composer.css). */
 .context-meter {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   margin-left: auto;
@@ -178,9 +165,4 @@
   font-size: var(--text-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-/* STORY-76: a story session's composer, shown only while it holds a draft. */
-.chat-composer.draft-only {
-  background: var(--side);
 }
