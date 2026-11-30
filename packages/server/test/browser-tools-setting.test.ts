@@ -2,7 +2,7 @@
  * STORY-40, review of PR #99: whether a project's agents get the browser tools. The real settings reads over real files:
  * the app's settings and project switches in a data folder, and the project's config.
  */
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -54,5 +54,33 @@ describe("a project's browser tools", () => {
     await createProjectSwitches(data).write(join(root, "other"), "browserTools", true);
     expect(await readBrowserTools(data)(project)).toBe(false);
     expect(await readBrowserTools(data)(join(root, "other"))).toBe(true);
+  });
+});
+
+describe("a project's switches, re-review of PR #99", () => {
+  it("quick switches land in order, none of them lost, though each is written through a new reader", async () => {
+    const projects = Array.from({ length: 12 }, (_, i) => join(root, `p${i}`));
+    await Promise.all(
+      projects.flatMap((dir, i) => [
+        createProjectSwitches(data).write(dir, "browserTools", i % 2 === 0),
+        createProjectSwitches(data).write(dir, "browserTools", i % 2 !== 0),
+      ]),
+    );
+    for (const [i, dir] of projects.entries()) expect(await readBrowserTools(data)(dir)).toBe(i % 2 !== 0);
+  });
+
+  it("keeps a file that isn't JSON as .bad before it writes again, and never writes over one it can't read", async () => {
+    const file = join(data, "project-switches.json");
+    await writeFile(file, "{ not json");
+    await createProjectSwitches(data).write(project, "browserTools", true);
+    expect(await readFile(`${file}.bad`, "utf8")).toBe("{ not json");
+    expect(await readBrowserTools(data)(project)).toBe(true);
+    // A file that can't be read (here a folder in its place) fails the write: nothing is saved over it.
+    await rm(file);
+    await mkdir(file);
+    await expect(createProjectSwitches(data).write(project, "browserTools", false)).rejects.toMatchObject({
+      code: "EISDIR",
+    });
+    expect((await stat(file)).isDirectory()).toBe(true);
   });
 });

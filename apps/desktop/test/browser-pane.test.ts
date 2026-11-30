@@ -14,11 +14,13 @@ const pages = await import("../src/dev-pages.ts");
 platform.onContents = (contents: FakeContents) => pages.guardContents(contents as never);
 const { BROWSER_PARTITION, closePane, openPane, openPanes, paneOf } = await import("../src/browser-pane.ts");
 const { emulationCommands } = await import("../src/browser-emulation.ts");
+// The app's agent driver, as main.ts wires it: it says where a pane's page may open a window (STORY-40).
+const { agentBrowser } = await import("../src/agent-browser-host.ts");
 
 const TARGET = { dir: "D:/p", id: "STORY-1" };
 const log = () => {};
-const open = (w = fakeWindow(), key = "browser-1") => {
-  const pane = openPane(w.win as never, key, TARGET, log);
+const open = (w = fakeWindow(), key = "browser-1", target = TARGET) => {
+  const pane = openPane(w.win as never, key, target, log);
   const view = platform.views.at(-1)!.view;
   return { ...w, pane, view, contents: view.webContents };
 };
@@ -94,6 +96,23 @@ describe("the pane's page", () => {
     ask("foreground-tab", "https://ads.example.net/frame");
     ask("foreground-tab", "");
     expect(contents.loads).toEqual(["https://example.com/next"]);
+  });
+
+  // STORY-40, re-review of PR #99: the app's wiring, not a stand-in, decides where a driven pane's page opens a window.
+  it("while an agent drives it, opens a page's new window only where the agent may go", async () => {
+    // A project of its own, so the agent drives this pane and no other test's.
+    const { contents } = open(fakeWindow(), "browser-agent", { dir: "D:/agent", id: "STORY-2" });
+    const own = "http://localhost:5173/";
+    const call = { action: "open", url: own } as const;
+    const request = { dir: "D:/agent", story: null, call, allowed: [], once: [], own: ["localhost:5173"] };
+    // The fake contents loads nothing: the page the pane then shows is set here.
+    expect((await agentBrowser.drive(request)).kind).toBe("done");
+    contents.url = own;
+    const handler = contents.setWindowOpenHandler.mock.calls[0]![0];
+    const ask = (url: string) => handler({ url, disposition: "foreground-tab", referrer: { url: own } });
+    ask("https://attacker.test/");
+    ask("http://localhost:5173/next");
+    expect(contents.loads).toEqual([own, "http://localhost:5173/next"]);
   });
 
   it("tells the window its state as it loads, and why a load failed", () => {

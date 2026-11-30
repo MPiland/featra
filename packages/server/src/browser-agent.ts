@@ -8,7 +8,8 @@
  *   for that call alone, or always for the project. The host checks the page the pane shows before each call, and each
  *   address it is sent to, redirected to or opens a window on, against the same list, and answers `blocked` for one not
  *   on it, which is asked about here in turn.
- * - Switched off, a chat's calls in flight end, and its pane's agent stops.
+ * - Switched off, for the chat or in Settings, a chat's calls in flight end at once, the host is told to do no more of
+ *   them, and its pane's agent stops. A call the host doesn't answer in time ends too.
  *
  * The switches and the allowed hosts are kept in the app's data folder, not the project's config, so a repository
  * can't allow hosts for whoever clones it. No model is asked.
@@ -26,13 +27,15 @@ import {
   readHosts,
   webHost,
   type BrowserCall,
+  type BrowserOutcome,
   type BrowserReply,
+  type HostAnswer,
 } from "@featra/work-format";
 import { projectKey } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { createCallRegistry, type McpCall } from "./call-registry.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { NO_PANE_HOST, type BrowserOff, type DriveBrowser } from "./host-browser.ts";
+import { NO_PANE_HOST, type BrowserOff, type DriveBrowser, type DriveRequest } from "./host-browser.ts";
 import { createJsonStore } from "./json-store.ts";
 
 /** The question's row name, as an agent's tool would show. */
@@ -55,6 +58,21 @@ function normalize(raw: unknown): Kept {
   );
   const hosts = Object.entries(isRecord(r.hosts) ? r.hosts : {}).map(([k, v]) => [k, readHosts(v)] as const);
   return { chats: Object.fromEntries(chats.slice(-MAX_CHATS)), hosts: Object.fromEntries(hosts) };
+}
+
+const switchedOff = () => new ApiError(BROWSER_AGENT_COPY.off);
+const nothing = () => {};
+
+/** The host's outcome of `asked`, or the call ends as switched off once `signal` aborts, whether or not it answers. */
+function driven(asked: DriveRequest, signal: AbortSignal, driveBrowser: DriveBrowser): Promise<BrowserOutcome> {
+  if (signal.aborted) return Promise.reject(switchedOff());
+  let quit = nothing;
+  const ended = new Promise<never>((_, reject) => (quit = () => reject(switchedOff())));
+  signal.addEventListener("abort", quit, { once: true });
+  const answer = driveBrowser(asked, signal).catch((err: unknown) =>
+    Promise.reject(signal.aborted ? switchedOff() : err),
+  );
+  return Promise.race([answer, ended]).finally(() => signal.removeEventListener("abort", quit));
 }
 
 export interface BrowserAgentDeps {
@@ -83,6 +101,8 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
   const calls = createCallRegistry(newId);
   /** Each chat's calls in flight, which end when its tools are switched off. */
   const running = new Map<string, Set<AbortController>>();
+  /** The chats that called the browser tools, with their project: the ones whose pane is told when they go off. */
+  const called = new Map<string, string>();
   const listeners = new Set<(chat: string | null) => void>();
   const changed = (chat: string | null) => {
     for (const listener of listeners) listener(chat);
@@ -94,8 +114,8 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
     return (await kept()).chats[chat] ?? (await projectOn(info.dir));
   }
 
-  /** Asks the user about `host`; true when they allowed it, kept for the project when always. */
-  async function allow(chat: string, dir: string, host: string, signal: AbortSignal): Promise<boolean> {
+  /** Asks the user about `host`; kept for the project when they always allow it. */
+  async function allow(chat: string, dir: string, host: string, signal: AbortSignal): Promise<HostAnswer> {
     const key = projectKey(dir);
     const question = hostQuestion(host, ((await kept()).hosts[key]?.length ?? 0) >= MAX_HOSTS);
     const request = { id: `browser-${newId()}`, name: BROWSER_QUESTION, questions: [question], subject: host };
@@ -106,35 +126,53 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
       const now = await kept();
       await keep({ ...now, hosts: { ...now.hosts, [key]: readHosts([...(now.hosts[key] ?? []), host]) } });
     }
-    return answer !== "no";
+    return answer;
   }
 
   async function run(chat: string, call: BrowserCall, signal: AbortSignal): Promise<BrowserReply> {
     const info = chats.info(chat);
     if (!info) throw new ApiError("No such chat.");
     if (!drive) return { text: NO_PANE_HOST };
+    // Hosts always allowed stay so on the pane between calls; those allowed once are for this call alone.
     const allowed = [...((await kept()).hosts[projectKey(info.dir)] ?? [])];
+    const once: string[] = [];
     const ours = own(info.dir);
+    /** Asks about `host`; false when the user said no, else it is added to the hosts it was allowed as. */
+    const ask = async (host: string) => {
+      const answer = await allow(chat, info.dir, host, signal);
+      if (answer !== "no") (answer === "always" ? allowed : once).push(host);
+      return answer !== "no";
+    };
     if (call.action === "open") {
       const host = webHost(call.url);
       if (host === null) throw new ApiError(BROWSER_AGENT_COPY.badUrl);
-      if (!agentMayOpen(call.url, allowed, ours)) {
-        if (!(await allow(chat, info.dir, host, signal))) return { text: BROWSER_AGENT_COPY.notAllowed(host) };
-        allowed.push(host);
-      }
+      if (!agentMayOpen(call.url, allowed, ours) && !(await ask(host)))
+        return { text: BROWSER_AGENT_COPY.notAllowed(host) };
     }
     for (let asks = 0; ; asks++) {
       // Switched off since the call began: the pane isn't touched.
       if (signal.aborted || !(await toolsOn(chat))) throw new ApiError(BROWSER_AGENT_COPY.off);
-      const asked = { dir: info.dir, story: info.storyId ?? null, call, allowed: [...allowed], own: ours };
-      const outcome = await drive(asked);
+      const asked = {
+        dir: info.dir,
+        story: info.storyId ?? null,
+        call,
+        allowed: [...allowed],
+        once: [...once],
+        own: ours,
+      };
+      const outcome = await driven(asked, signal, drive);
       if (outcome.kind !== "blocked") return browserReply(outcome);
       // The pane was redirected to a host not allowed and stayed where it was: ask, and go again if the user allows.
-      if (asks >= MAX_ASKS || !(await allow(chat, info.dir, outcome.host, signal))) {
-        return { text: BROWSER_AGENT_COPY.notAllowed(outcome.host) };
-      }
-      allowed.push(outcome.host);
+      if (asks >= MAX_ASKS || !(await ask(outcome.host))) return { text: BROWSER_AGENT_COPY.notAllowed(outcome.host) };
     }
+  }
+
+  /** `chat`'s tools are off: its calls in flight end, and its project's pane is told, if the chat ever called. */
+  function stopChat(chat: string): string | null {
+    for (const stop of running.get(chat) ?? []) stop.abort();
+    const dir = called.get(chat) ?? null;
+    called.delete(chat);
+    return dir;
   }
 
   return {
@@ -146,8 +184,8 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
       const { [chat]: _was, ...rest } = now.chats;
       await keep({ ...now, chats: { ...rest, [chat]: on } });
       if (!on) {
-        for (const stop of running.get(chat) ?? []) stop.abort();
-        off?.(chats.info(chat)?.dir ?? "");
+        const dir = stopChat(chat);
+        if (dir !== null) off?.(dir);
       }
       changed(chat);
       return on;
@@ -158,6 +196,13 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
       const parsed = parseBrowserCall(params);
       if (!parsed.ok) throw new ApiError(parsed.error);
       const stop = new AbortController();
+      const dir = chats.info(chat)?.dir;
+      if (dir !== undefined) {
+        called.delete(chat);
+        called.set(chat, dir);
+        const [oldest] = called.keys();
+        if (called.size > MAX_CHATS && oldest !== undefined) called.delete(oldest);
+      }
       const mine = running.get(chat) ?? new Set<AbortController>();
       running.set(chat, mine.add(stop));
       try {
@@ -174,8 +219,19 @@ export function createBrowserAgent(deps: BrowserAgentDeps) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    /** The app's settings were saved: any chat that follows its project's setting may have changed. */
-    settingsSaved: () => changed(null),
+    /**
+     * The app's settings were saved: any chat that follows its project's setting may have changed. One whose tools are
+     * now off is stopped as if switched off itself.
+     */
+    async settingsSaved(): Promise<void> {
+      changed(null);
+      const dirs = new Set<string>();
+      for (const [chat, dir] of called) {
+        if (!chats.info(chat)) called.delete(chat);
+        else if (!(await toolsOn(chat))) dirs.add(stopChat(chat) ?? dir);
+      }
+      for (const dir of dirs) off?.(dir);
+    },
   };
 }
 

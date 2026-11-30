@@ -126,6 +126,16 @@ describe("AC2: and per chat, from its header", () => {
     expect(app.calls).toContain("chat.browserTools:chat-1:false");
   });
 
+  // Re-review of PR #99: a tinted outline alone didn't read as a switch; the state is in its words too.
+  it("says in words whether the tools are on, keeping its name", async () => {
+    const app = await startChat({});
+    const tools = await toggle();
+    expect(tools.textContent).toBe(`${CHAT_COPY.browserTools}${CHAT_COPY.switchOff}`);
+    await app.user.click(tools);
+    await waitFor(() => expect(tools.textContent).toBe(`${CHAT_COPY.browserTools}${CHAT_COPY.switchOn}`));
+    expect(tools.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("is pressed in a project that has them on", async () => {
     await startChat({ browserTools: true });
     expect((await toggle()).getAttribute("aria-pressed")).toBe("true");

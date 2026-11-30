@@ -60,6 +60,7 @@ export const BROWSER_AGENT_COPY = {
   paused:
     "Paused by the user: they are using the Browser pane. Nothing was done. Wait for them to hand it back, then call again.",
   off: "Browser tools are off for this chat.",
+  cancelled: "The call was cancelled.",
   notAllowed: (host: string) => `The user didn't allow ${host}. The pane stayed where it was.`,
   badUrl: "Give an http or https address with no user name in it.",
   done: "Done. The page is now at the address below.",

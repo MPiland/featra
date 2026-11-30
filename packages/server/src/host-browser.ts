@@ -3,7 +3,7 @@
  * asks it to capture a page (host-capture.ts). This end numbers each ask and settles it with the host's answer. Without
  * a host (tests, a server run on its own) there is no pane to drive.
  */
-import type { BrowserCall, BrowserOutcome } from "@featra/work-format";
+import { BROWSER_AGENT_COPY, type BrowserCall, type BrowserOutcome } from "@featra/work-format";
 import type { HostMessage, ServerMessage } from "./host-messages.ts";
 
 /** One call on project `dir`'s pane; `story` is the card to open it on when none is open. */
@@ -11,13 +11,16 @@ export interface DriveRequest {
   dir: string;
   story: string | null;
   call: BrowserCall;
-  /** The hosts the user allowed, besides the dev server's, as `webHost` gives them. */
+  /** The hosts the project always allows, as `webHost` gives them: the host keeps them between calls. */
   allowed: string[];
+  /** The hosts the user allowed for this call alone. */
+  once: string[];
   /** The hosts of the project's own dev servers, which the agent opens without asking. */
   own: string[];
 }
 
-export type DriveBrowser = (request: DriveRequest) => Promise<BrowserOutcome>;
+/** Carries out one call; aborting `signal` cancels it, and the promise then rejects. */
+export type DriveBrowser = (request: DriveRequest, signal?: AbortSignal) => Promise<BrowserOutcome>;
 /** Tells the host project `dir`'s browser tools were switched off. */
 export type BrowserOff = (dir: string) => void;
 
@@ -35,17 +38,31 @@ export function createHostBrowser(send: ((message: ServerMessage) => void) | nul
   const asked = new Map<number, (outcome: BrowserOutcome) => void>();
   let seq = 0;
   return {
-    drive: ((request) => {
+    drive: ((request: DriveRequest, signal?: AbortSignal): Promise<BrowserOutcome> => {
       if (!send) return Promise.resolve({ kind: "failed", message: NO_PANE_HOST });
+      if (signal?.aborted) return Promise.reject(new Error(BROWSER_AGENT_COPY.cancelled));
       seq += 1;
       const mine = seq;
-      return new Promise<BrowserOutcome>((resolve) => {
-        const timer = setTimeout(() => {
+      return new Promise<BrowserOutcome>((resolve, reject) => {
+        // Given up on here, the host is told, so it doesn't act on the pane later for a call that has ended.
+        const giveUp = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", cancelled);
           asked.delete(mine);
+          send({ type: "browserCancel", seq: mine });
+        };
+        const cancelled = () => {
+          giveUp();
+          reject(new Error(BROWSER_AGENT_COPY.cancelled));
+        };
+        const timer = setTimeout(() => {
+          giveUp();
           resolve({ kind: "failed", message: NO_ANSWER });
         }, driveMs);
+        signal?.addEventListener("abort", cancelled, { once: true });
         asked.set(mine, (outcome) => {
           clearTimeout(timer);
+          signal?.removeEventListener("abort", cancelled);
           resolve(outcome);
         });
         send({ type: "browser", seq: mine, ...request });

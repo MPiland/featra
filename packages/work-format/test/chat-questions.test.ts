@@ -113,6 +113,15 @@ describe("AC2: the answers sent back", () => {
     });
   });
 
+  // Re-review of PR #99: Featra's own question (allow a host) takes only its options, never the user's own words.
+  it("keeps a question that takes only its options as such, and refuses other words for it", () => {
+    const only: Question = { ...COLOUR, optionsOnly: true };
+    expect(normalizeQuestions([only])).toEqual([only]);
+    expect(normalizeChatEvent(ask("q1", [only]))).toEqual(ask("q1", [only]));
+    expect(validAnswers([only], { [COLOUR.question]: ["Green, like moss"] })).toBeNull();
+    expect(validAnswers([only], { [COLOUR.question]: [" Red "] })).toEqual({ [COLOUR.question]: ["Red"] });
+  });
+
   it("refuses a question left unanswered, blank, or a single choice answered twice", () => {
     expect(validAnswers([COLOUR], {})).toBeNull();
     expect(validAnswers([COLOUR], { [COLOUR.question]: ["  "] })).toBeNull();

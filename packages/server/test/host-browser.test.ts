@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { BROWSER_AGENT_COPY } from "@featra/work-format";
 import { createHostBrowser, NO_ANSWER, NO_PANE_HOST, type DriveRequest } from "../src/host-browser.ts";
 import { parseHostMessage, parseServerMessage, type ServerMessage } from "../src/host-messages.ts";
 
@@ -8,6 +9,7 @@ const request: DriveRequest = {
   story: "STORY-9",
   call: { action: "click", target: { ref: "e4" } },
   allowed: ["docs.test:8080"],
+  once: ["example.com"],
   own: ["localhost:5173"],
 };
 
@@ -49,6 +51,37 @@ describe("asking the host to drive the pane", () => {
     }
   });
 
+  // Re-review of PR #99: the host went on clicking and typing for a call the server had given up on.
+  it("tells the host to cancel a call it gave up on, so the host does no more of it", async () => {
+    vi.useFakeTimers();
+    try {
+      const sent: ServerMessage[] = [];
+      const host = createHostBrowser((m) => sent.push(m), 1000);
+      const hung = host.drive(request);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await hung).toEqual({ kind: "failed", message: NO_ANSWER });
+      expect(sent.at(-1)).toEqual({ type: "browserCancel", seq: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a cancelled call ends at once, and the host is told", async () => {
+    const sent: ServerMessage[] = [];
+    const host = createHostBrowser((m) => sent.push(m));
+    const stop = new AbortController();
+    const waiting = host.drive(request, stop.signal);
+    stop.abort();
+    await expect(waiting).rejects.toThrow(BROWSER_AGENT_COPY.cancelled);
+    expect(sent.map((m) => m.type)).toEqual(["browser", "browserCancel"]);
+    expect(sent[1]).toEqual({ type: "browserCancel", seq: 1 });
+    // One cancelled before it was asked isn't asked at all.
+    await expect(host.drive(request, stop.signal)).rejects.toThrow(BROWSER_AGENT_COPY.cancelled);
+    expect(sent).toHaveLength(2);
+    expect(parseServerMessage(JSON.parse(JSON.stringify(sent[1])))).toEqual(sent[1]);
+    expect(parseServerMessage({ type: "browserCancel", seq: "1" })).toBeNull();
+  });
+
   it("tells the host when a project's browser tools are switched off (review of PR #99)", () => {
     const sent: ServerMessage[] = [];
     createHostBrowser((m) => sent.push(m)).off("/work/app");
@@ -64,6 +97,7 @@ describe("asking the host to drive the pane", () => {
     expect(parseServerMessage({ ...ask, story: 4 })).toBeNull();
     expect(parseServerMessage({ ...ask, allowed: ["a b", "ok.test"] })).toEqual({ ...ask, allowed: ["ok.test"] });
     expect(parseServerMessage({ ...ask, own: ["localhost:5173", 4] })).toEqual({ ...ask, own: ["localhost:5173"] });
+    expect(parseServerMessage({ ...ask, once: ["a b"] })).toEqual({ ...ask, once: [] });
     expect(parseHostMessage({ type: "browsed", seq: 3, outcome: { kind: "blocked", host: "evil.test" } })).toEqual({
       type: "browsed",
       seq: 3,

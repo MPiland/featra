@@ -247,7 +247,7 @@ export function createServices({
     settingsChanged: () => {
       settingsChanges.saved();
       // A project that follows the app default for browser tools may have them on or off now (STORY-40).
-      agents.settingsSaved();
+      void agents.settingsSaved();
     },
     devServers: proof.servers,
     async close() {

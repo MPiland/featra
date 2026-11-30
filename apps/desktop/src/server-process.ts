@@ -41,8 +41,8 @@ export interface ServerProcessDeps {
   waiting?: (count: number) => void;
   /** Captures a page of a story's dev server when the server asks (STORY-25): Electron's Chromium in the app. */
   capture?: (url: string, origin: string) => Promise<HostCapture>;
-  /** Carries out an agent's call on the Browser pane when the server asks (STORY-40). */
-  browse?: (request: BrowseRequest) => Promise<BrowserOutcome>;
+  /** Carries out an agent's call on the Browser pane when the server asks (STORY-40); `signal` is the server's cancel. */
+  browse?: (request: BrowseRequest, signal: AbortSignal) => Promise<BrowserOutcome>;
   /** Stops the agent on project `dir`'s Browser pane: its browser tools were switched off (STORY-40). */
   browserOff?: (dir: string) => void;
   /** How long a stopped server has to exit before it is ended. */
@@ -113,6 +113,8 @@ export function createServerProcess({
   let dirs: string[] = [];
   let seq = 0;
   const acks = new Map<number, () => void>();
+  /** The server's Browser pane asks in flight, which it may cancel. */
+  const browsing = new Map<number, AbortController>();
 
   function start(): Running {
     const token = randomBytes(32).toString("base64url");
@@ -167,14 +169,21 @@ export function createServerProcess({
             return;
           case "browser": {
             const { type: _type, seq: asked, ...request } = message;
-            void browse(request)
+            const cancel = new AbortController();
+            browsing.set(asked, cancel);
+            void browse(request, cancel.signal)
               .catch((err: unknown): BrowserOutcome => ({
                 kind: "failed",
                 message: err instanceof Error ? err.message : String(err),
               }))
-              .then((outcome) => send(child, { type: "browsed", seq: asked, outcome }));
+              .then((outcome) => {
+                browsing.delete(asked);
+                send(child, { type: "browsed", seq: asked, outcome });
+              });
             return;
           }
+          case "browserCancel":
+            return browsing.get(message.seq)?.abort();
           case "browserOff":
             return browserOff(message.dir);
           default:

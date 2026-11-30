@@ -92,7 +92,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       // The server asks for a story's pages as it moves to review (STORY-25, ADR 0044).
       capture: (url, origin) => app.whenReady().then(() => capturePage(url, origin)),
       // An agent drives the Browser pane (STORY-40, ADR 0050).
-      browse: (request) => app.whenReady().then(() => agentBrowser.drive(request)),
+      browse: (request, signal) => app.whenReady().then(() => agentBrowser.drive(request, signal)),
       browserOff: (dir) => void app.whenReady().then(() => agentOff(dir)),
       waiting: (count) =>
         void app.whenReady().then(() => {

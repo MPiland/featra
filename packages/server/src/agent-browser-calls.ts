@@ -46,6 +46,6 @@ export function createBrowserCalls(
       if (!browser) return { on: false };
       return { on: on === undefined ? await browser.toolsOn(chat) : await browser.setChat(chat, on) };
     },
-    settingsSaved: () => browser?.settingsSaved(),
+    settingsSaved: async () => browser?.settingsSaved(),
   };
 }

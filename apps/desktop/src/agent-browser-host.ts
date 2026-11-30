@@ -65,8 +65,9 @@ export const agentTook = (pane: BrowserHandle | null) => pane && agentBrowser.to
 export const agentHandBack = (pane: BrowserHandle | null) => pane && agentBrowser.handBack(asAgentPane(pane));
 export const agentOff = (dir: string) => agentBrowser.off(dir);
 
-// A pane's page opening a window (target=_blank, window.open) goes there in the pane: only where its agent may go.
+// A pane's page opening a window (target=_blank, window.open) goes there in the pane: only where its agent may go. A
+// page no open pane shows (one closing) goes nowhere.
 checkOpens((contents, url) => {
   const pane = openPanes().find((p) => p.contents === contents);
-  return !pane || agentBrowser.popup(asAgentPane(pane), url);
+  return pane ? agentBrowser.popup(asAgentPane(pane), url) : false;
 });

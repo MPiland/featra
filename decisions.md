@@ -3596,3 +3596,16 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - The page's address is inside the untrusted fence ("Done. The page is now at the address below.", "Screenshot of the page at the address below."); tree lines give the ref before the name.
   - Each page step has a time limit, and the server's drive times out at 60 s, so a hung page frees the pane. User input during a call pauses it between steps; only the agent's own Input sends are its own.
   - Switching a chat's tools off aborts its calls in flight, a host question included, and tells the pane (`browserOff`).
+- **Re-review of PR #99** (spec changes):
+  - The `browser` ask sends the always-allowed hosts (`allowed`) apart from this call's Allow once hosts (`once`). The pane keeps the always hosts and the project's own dev servers between calls, refreshed by each call; only the once hosts lapse when the call ends. The page's own later navigation on an always-allowed host isn't stopped.
+  - Switching off never takes the pane from the user: a paused pane stays paused (Hand back then shows the agent off), and a call under way keeps its guards until it ends, then shows off.
+  - The server sends `browserCancel { seq }` when it stops waiting (its 60 s limit, a dropped call, the tools switched off) and stops waiting at once. The host skips a cancelled call that hasn't started and sends nothing more for one under way.
+  - An action that runs out of time sends nothing more and answers "The page didn't answer in time.", not "No element matches."
+  - The user taking the pane while the agent's page loads answers paused.
+  - Switching off in Settings (the project's switch or the app default) ends affected chats' calls like the chat switch. `browserOff` goes only to a project whose chat called the tools.
+  - `project-switches.json`: one store per data folder, writes in order; a file that isn't JSON is kept as `.bad`; one that can't be read fails the write.
+  - Popups are followed only when the agent driver says so; until it is wired, none is.
+  - Own dev servers match by the port the address goes to, the scheme's default included.
+  - The host question takes only Allow once, Always allow or Don't allow (`optionsOnly`): no Other box. Full copy: "This project allows 200 hosts, the most it keeps."
+  - The chat header switch reads "Browser tools: On" or "Off" (`aria-pressed`, named "Browser tools").
+  - The pane wasn't blank while the host question waited: the review shot used the window's capture, which leaves out the pane's own view. The allow-host and switch shots now use `browserShot`, and the journey checks the pane still shows /agent while asking.

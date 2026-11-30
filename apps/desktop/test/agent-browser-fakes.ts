@@ -48,8 +48,8 @@ export function setup(open: TestPane[] = [fakePane()], openMs = 1000, actMs = 10
     loadMs: 1000,
     actMs,
   });
-  const drive = (call: BrowserCall, over: Partial<AgentRequest> = {}) =>
-    driver.drive({ dir: "/work/app", story: null, call, allowed: [], own: OWN, ...over });
+  const drive = (call: BrowserCall, over: Partial<AgentRequest> = {}, signal?: AbortSignal) =>
+    driver.drive({ dir: "/work/app", story: null, call, allowed: [], once: [], own: OWN, ...over }, signal);
   return {
     driver,
     drive,

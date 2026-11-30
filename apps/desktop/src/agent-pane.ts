@@ -2,7 +2,10 @@ import type { AgentBrowserState, BrowserCall } from "@featra/work-format";
 import { isRecord } from "@featra/work-format/guards";
 import type { Cdp } from "./page-world.ts";
 
-/** The shapes the agent driver (agent-browser.ts) works on, and how it reads Electron's events. */
+/*
+ * The shapes the agent driver (agent-browser.ts) works on, and how it reads Electron's events.
+ */
+
 /** The page's events the driver hears. */
 export type AgentEvent =
   | "did-navigate"
@@ -38,8 +41,10 @@ export interface AgentRequest {
   dir: string;
   story: string | null;
   call: BrowserCall;
-  /** The hosts the user allowed, for this call. */
+  /** The hosts the user always allows in the project: they stay allowed after the call, until the next says again. */
   allowed: string[];
+  /** The hosts the user allowed once, for this call alone. */
+  once: string[];
   /** The hosts of the project's own dev servers (`webHost`), which the agent opens without asking. */
   own: string[];
 }

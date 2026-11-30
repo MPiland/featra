@@ -144,6 +144,9 @@ export const CHAT_COPY = {
   fullAccess: "full access",
   /** The chat's switch for its agent's browser tools (STORY-40). */
   browserTools: "Browser tools",
+  /** The switch's state, shown after its name. */
+  switchOn: "On",
+  switchOff: "Off",
 } as const;
 
 /** The state a server answered, read; or why it was unusable. */
@@ -258,7 +261,6 @@ export function serverChats(server: ServerClient): ChatBridge {
     controls: (id) => server.call("chat.controls", { id }).then(controlsResult, controlsFailed),
     configure: (id, change) => server.call("chat.configure", { id, change }).then(controlsResult, controlsFailed),
     browserTools: serverBrowserTools(server),
-
     list(dir, listener) {
       let list = EMPTY_CHAT_LIST;
       return server.watch(

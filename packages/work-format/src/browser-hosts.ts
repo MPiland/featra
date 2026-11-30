@@ -32,7 +32,13 @@ export const webUrl = (url: unknown): string | null => webAddress(url)?.href ?? 
  */
 export const webHost = (url: unknown): string | null => webAddress(url)?.host.toLowerCase() ?? null;
 
-const portOf = (host: string) => new URL(`http://${host}/`).port;
+/** The port a host names, the default for http when it names none, as `webHost` leaves it out. */
+const portOf = (host: string) => new URL(`http://${host}/`).port || "80";
+/** The port an address goes to: the one it names, else its scheme's default. */
+const portTo = (url: string) => {
+  const u = new URL(url);
+  return u.port || (u.protocol === "https:" ? "443" : "80");
+};
 
 /**
  * Whether an agent may go to `url` (ADR 0050): a page of one of the project's own dev servers (`own`, hosts as
@@ -44,7 +50,7 @@ export function agentMayOpen(url: string, allowed: readonly string[], own: reado
   const host = webHost(url);
   if (host === null) return false;
   if (allowed.includes(host) || own.includes(host)) return true;
-  const port = portOf(host);
+  const port = portTo(url);
   return isOwnDevPage(url) && own.some((o) => isOwnDevPage(`http://${o}/`) && portOf(o) === port);
 }
 
@@ -71,10 +77,11 @@ const ANSWER_LABELS = { once: "Allow once", always: "Always allow", no: "Don't a
  */
 export const hostQuestion = (host: string, full = false): Question => ({
   question: full
-    ? `Let the agent open ${host}? This project already always allows ${MAX_HOSTS} hosts, the most it keeps.`
+    ? `Let the agent open ${host}? This project allows ${MAX_HOSTS} hosts, the most it keeps.`
     : `Let the agent open ${host}?`,
   header: "Browser",
   multiSelect: false,
+  optionsOnly: true,
   options: [
     { label: ANSWER_LABELS.once, description: "Only for this call." },
     ...(full ? [] : [{ label: ANSWER_LABELS.always, description: "Any time, in this project." }]),

@@ -52,7 +52,7 @@ describe("agent browser: the page the pane already shows", () => {
       pane.contents.url = url;
     };
     const { drive } = setup([pane]);
-    expect((await drive(open("https://docs.test/"), { allowed: ["docs.test"] })).kind).toBe("done");
+    expect((await drive(open("https://docs.test/"), { once: ["docs.test"] })).kind).toBe("done");
     expect(await drive(read)).toEqual({ kind: "blocked", host: "docs.test" });
   });
 });

@@ -80,8 +80,11 @@ export function openedUrl(contents: WebContents, ask: OpenAsk | undefined): stri
   return webUrl(ask.url);
 }
 
-/** Whether a Browser pane's page may go where it opens a window to: an agent driving it may say no (agent-browser.ts). */
-let openCheck: (contents: WebContents, url: string) => boolean = () => true;
+/**
+ * Whether a Browser pane's page may go where it opens a window to: an agent driving it may say no (agent-browser.ts).
+ * Until the agent driver is wired (agent-browser-host.ts), no window is followed.
+ */
+let openCheck: (contents: WebContents, url: string) => boolean = () => false;
 export const checkOpens = (check: (contents: WebContents, url: string) => boolean): void => void (openCheck = check);
 
 /**

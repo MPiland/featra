@@ -7,55 +7,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
-import { BROWSER_AGENT_COPY, hostQuestion, type Answers, type BrowserOutcome } from "@featra/work-format";
-import { createProjectSwitches, type DriveRequest } from "@featra/server";
+import { BROWSER_AGENT_COPY, hostQuestion, type Answers } from "@featra/work-format";
+import { createProjectSwitches } from "@featra/server";
+import { at, BROWSER, content, names, nothing, open, pane, text, user } from "./browser-steps.ts";
 import { CHAT, DIR, OWN_HOST, startHarness, type BrowserHarness, type Harness } from "./stdio-harness.ts";
-
-const BROWSER = [
-  "browser_open",
-  "browser_read",
-  "browser_click",
-  "browser_type",
-  "browser_screenshot",
-  "browser_console",
-];
 
 let h: Harness | undefined;
 afterEach(async () => {
   await h?.close();
   h = undefined;
 });
-
-/** A pane that answers each call with the next outcome, and remembers what it was asked. */
-function pane(...outcomes: BrowserOutcome[]) {
-  const asked: DriveRequest[] = [];
-  const drive = (request: DriveRequest): Promise<BrowserOutcome> => {
-    asked.push(request);
-    return Promise.resolve(outcomes.shift() ?? { kind: "done", url: "http://localhost:5173/" });
-  };
-  return { asked, drive };
-}
-
-/** The user answers each host question with `label`, and the questions are kept. */
-function user(...labels: string[]) {
-  const questions: string[] = [];
-  const answer: BrowserHarness["answer"] = (request) => {
-    const [question] = request.questions;
-    questions.push(question?.question ?? "");
-    const label = labels.shift();
-    return Promise.resolve(label && question ? ({ [question.question]: [label] } satisfies Answers) : null);
-  };
-  return { questions, answer };
-}
-
-/** A page's address in a reply: fenced as the untrusted page content it is. */
-const FENCE = "```";
-const at = (url: string) => `${BROWSER_AGENT_COPY.untrusted}\n\n${FENCE}text\nURL: ${url}\n${FENCE}`;
-const nothing = () => {};
-const content = (result: unknown) => (result as { content: { type: string; text?: string; data?: string }[] }).content;
-const text = (result: unknown) => content(result)[0]?.text ?? "";
-const names = async (client: Awaited<ReturnType<Harness["connect"]>>) =>
-  (await client.listTools()).tools.map((t) => t.name);
 
 describe("browser tools: on and off", () => {
   it("lists none of them while they are off, and refuses a call to one", async () => {
@@ -114,6 +75,7 @@ describe("browser tools: calls", () => {
         story: null,
         call: { action: "open", url: "http://localhost:5173/agent" },
         allowed: [],
+        once: [],
         own: [OWN_HOST],
       },
     ]);
@@ -167,9 +129,6 @@ describe("browser tools: calls", () => {
   });
 });
 
-/** A call to open `url`. */
-const open = (url: string) => ({ name: "browser_open", arguments: { url } });
-
 describe("browser tools: hosts the user allows", () => {
   it("asks before another host; Don't allow tells the agent no and the pane isn't asked", async () => {
     const { drive, asked } = pane();
@@ -188,7 +147,7 @@ describe("browser tools: hosts the user allows", () => {
     h = await startHarness({ drive, projectOn: true, answer: people.answer });
     const client = await h.connect();
     await client.callTool(open("https://example.com/"));
-    expect(asked.map((a) => a.allowed)).toEqual([["example.com"]]);
+    expect(asked.map((a) => [a.allowed, a.once])).toEqual([[[], ["example.com"]]]);
     await client.callTool(open("https://example.com/"));
     expect(people.questions).toHaveLength(2);
     expect(asked).toHaveLength(1);
@@ -203,6 +162,7 @@ describe("browser tools: hosts the user allows", () => {
     await client.callTool(open("http://docs.test:8080/b"));
     expect(people.questions).toEqual([hostQuestion("docs.test:8080").question]);
     expect(asked.map((a) => a.allowed)).toEqual([["docs.test:8080"], ["docs.test:8080"]]);
+    expect(asked.map((a) => a.once)).toEqual([[], []]);
     // Another port is another host.
     await client.callTool(open("http://docs.test:9090/"));
     expect(people.questions).toHaveLength(2);
@@ -217,7 +177,10 @@ describe("browser tools: hosts the user allows", () => {
     h = await startHarness({ drive, projectOn: true, answer: people.answer });
     const call = await (await h.connect()).callTool(open("http://localhost:5173/go"));
     expect(people.questions).toEqual([hostQuestion("evil.test").question]);
-    expect(asked.map((a) => a.allowed)).toEqual([[], ["evil.test"]]);
+    expect(asked.map((a) => [a.allowed, a.once])).toEqual([
+      [[], []],
+      [[], ["evil.test"]],
+    ]);
     expect(text(call)).toBe(`${BROWSER_AGENT_COPY.done}\n\n${at("https://evil.test/landing")}`);
   });
 
@@ -242,7 +205,7 @@ describe("browser tools: review of PR #99", () => {
       );
       // What Settings does: the desktop writes the project's switch, then tells the server its settings changed.
       await createProjectSwitches(data).write(DIR, "browserTools", true);
-      h.bridge.settingsSaved();
+      await h.bridge.settingsSaved();
       await told;
       expect((await names(client)).filter((n) => n.startsWith("browser_"))).toEqual(BROWSER);
     } finally {

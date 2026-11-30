@@ -22,8 +22,11 @@ export interface AgentBridge extends McpAttach {
   connected: (chat: string, link: object, push: (frame: AgentPush) => void) => void;
   /** Whether `chat`'s agent has the browser tools; `on` switches them for that chat alone (STORY-40). */
   browserTools: (chat: string, on?: boolean) => Promise<{ on: boolean }>;
-  /** The app's settings were saved: chats' MCP processes list their tools again. */
-  settingsSaved: () => void;
+  /**
+   * The app's settings were saved: chats' MCP processes list their tools again, and a chat whose browser tools are now
+   * off is stopped. Resolves once it is.
+   */
+  settingsSaved: () => Promise<void>;
   /** Takes back an entry the chat's agent logged (the user's Undo). */
   undo: (chat: string, entry: string) => Promise<void>;
 }

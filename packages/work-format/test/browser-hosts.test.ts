@@ -78,6 +78,14 @@ describe("agentMayOpen", () => {
     expect(agentMayOpen("http://[::2]/", allowed)).toBe(false);
     expect(agentMayOpen("http://me@example.com/", allowed)).toBe(false);
   });
+
+  // Re-review of PR #99: a default port is the scheme's, so localhost:80 isn't 127.0.0.1:443.
+  it("compares the ports a loopback page is really on, a scheme's default included", () => {
+    for (const url of ["https://127.0.0.1/", "https://127.0.0.1:443/", "https://[::1]/"])
+      expect(agentMayOpen(url, [], ["localhost:80"]), url).toBe(false);
+    expect(agentMayOpen("http://127.0.0.1/", [], ["localhost:80"])).toBe(true);
+    expect(agentMayOpen("http://127.0.0.1:443/", [], ["localhost:443"])).toBe(true);
+  });
 });
 
 describe("readHosts", () => {
@@ -98,10 +106,16 @@ describe("the allow-host question", () => {
     expect(q.multiSelect).toBe(false);
   });
 
+  // Re-review of PR #99: the user's own words aren't an answer to it.
+  it("takes only its own answers: the card offers no Other field", () => {
+    expect(hostQuestion("example.com").optionsOnly).toBe(true);
+    expect(hostQuestion("example.com", true).optionsOnly).toBe(true);
+  });
+
   it("doesn't offer Always allow when the project already keeps the most hosts, and says why", () => {
     const q = hostQuestion("example.com", true);
     expect(q.question).toBe(
-      `Let the agent open example.com? This project already always allows ${MAX_HOSTS} hosts, the most it keeps.`,
+      `Let the agent open example.com? This project allows ${MAX_HOSTS} hosts, the most it keeps.`,
     );
     expect(q.options.map((o) => o.label)).toEqual(["Allow once", "Don't allow"]);
   });

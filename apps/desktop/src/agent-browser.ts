@@ -8,9 +8,9 @@ import {
   type BrowserOutcome,
 } from "@featra/work-format";
 import { assertNever, isRecord } from "@featra/work-format/guards";
-import { createAgentPage, PausedError, type AgentPage } from "./agent-page.ts";
+import { CancelledError, createAgentPage, PausedError, type AgentPage } from "./agent-page.ts";
 import { consoleEntry } from "./console-entry.ts";
-import { within } from "./page-world.ts";
+import { TimedOut, within } from "./page-world.ts";
 import {
   blank,
   navigationOf,
@@ -28,9 +28,13 @@ import {
  * - The pane is the one the user sees. A project's agent drives that project's pane; with none open, the window is asked
  *   to open one on the chat's story.
  * - Any input of the user's in the page (a click, a key, a wheel, a touch), or in the pane's address bar, back, forward
- *   and reload, pauses the agent: its calls answer `paused` until the user hands the pane back.
+ *   and reload, pauses the agent: its calls answer `paused` until the user hands the pane back. Switching the tools off
+ *   never takes the pane back from the user.
  * - While the agent drives, each main-frame navigation and redirect is checked against the dev server's hosts and the
- *   ones the user allowed, by the URL the page is actually sent to; another is stopped and answered as `blocked`.
+ *   ones the user allowed, by the URL the page is actually sent to; another is stopped and answered as `blocked`. Hosts
+ *   always allowed stay allowed between calls, since a page goes on navigating after a call returns; a host allowed once
+ *   lapses when its call ends.
+ * - A call the server cancels is skipped if it hasn't started, and sends nothing more if it has; the guards stay up.
  * - A ref is valid only in the document its tree was read from; a read that spans a navigation answers `changed`.
  */
 
@@ -53,9 +57,15 @@ interface Session {
   refs: Set<string>;
   treeGeneration: number;
   console: string[];
-  /** The hosts the user allowed for the call under way; none between calls. */
-  allowed: string[];
+  /** The hosts the project always allows and its own dev servers', as the latest call gave them. */
+  always: string[];
   own: string[];
+  /** The hosts allowed once, for the call under way; none between calls. */
+  once: string[];
+  /** The call under way's signal, which the server aborts to cancel it; null between calls. */
+  current: AbortSignal | null;
+  /** The tools were switched off while the pane was busy or the user's: shown as off once it is free. */
+  stopped: boolean;
   /** A host the page was stopped from going to since the agent last heard. */
   blocked: string | null;
   page: AgentPage;
@@ -64,6 +74,9 @@ interface Session {
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const failed = (text: string): BrowserOutcome => ({ kind: "failed", message: text });
+/** An action's failure that is its own answer, not a sign that no element matched. */
+const telling = (err: unknown) =>
+  err instanceof PausedError || err instanceof CancelledError || err instanceof TimedOut;
 
 export function createAgentBrowser(deps: AgentBrowserDeps) {
   const { panes, request, onOpen, openMs = 10_000, loadMs = 15_000, actMs } = deps;
@@ -76,8 +89,17 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
     s.state = state;
     pane.agent(state);
   };
-  /** Whether the agent may be on `url` now: the project's dev server, or a host allowed for this call. */
-  const mayGo = (s: Session, url: string) => agentMayOpen(url, s.allowed, s.own);
+  /** Whether the agent may be on `url` now: the project's dev server, or a host the user allowed. */
+  const mayGo = (s: Session, url: string) => agentMayOpen(url, [...s.always, ...s.once], s.own);
+  /**
+   * Whether the page is going where the agent may not take it: while the agent drives, a main-frame address not
+   * allowed. Each guard asks this one question; a refused host is kept to answer the agent with.
+   */
+  const refused = (s: Session, url: string, mainFrame = true): boolean => {
+    if (s.state !== "driving" || !mainFrame || mayGo(s, url)) return false;
+    s.blocked = webHost(url) ?? s.blocked;
+    return true;
+  };
 
   function sessionOf(pane: AgentPane): Session {
     const known = sessions.get(pane);
@@ -90,8 +112,11 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
       refs: new Set(),
       treeGeneration: -1,
       console: [],
-      allowed: [],
+      always: [],
       own: [],
+      once: [],
+      current: null,
+      stopped: false,
       blocked: null,
       page: createAgentPage(
         contents.debugger,
@@ -99,6 +124,7 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
           generation: () => s.generation,
           paused: () => s.state === "paused",
           acting: (on) => void (s.acting = on),
+          cancelled: () => s.current?.aborted ?? false,
         },
         actMs,
       ),
@@ -109,7 +135,7 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
       s.generation++;
       s.console = [];
       // The backstop: a page that got somewhere no guard heard (history, the back-forward cache, a service worker).
-      if (s.state === "driving" && typeof url === "string" && !mayGo(s, url)) s.blocked = webHost(url) ?? s.blocked;
+      if (typeof url === "string") refused(s, url);
     });
     contents.on("console-message", (...args: unknown[]) => {
       const entry = consoleEntry(args, 1000);
@@ -121,18 +147,14 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
     });
     const guard: AgentListener = (event, ...args) => {
       const { url, mainFrame } = navigationOf([event, ...args]);
-      if (s.state !== "driving" || !mainFrame || mayGo(s, url)) return;
-      event.preventDefault();
-      s.blocked = webHost(url) ?? s.blocked;
+      if (refused(s, url, mainFrame)) event.preventDefault();
     };
     contents.on("will-navigate", guard);
     contents.on("will-redirect", guard);
     // Every main-frame navigation starts here, the ones that skip will-navigate too: one not allowed is stopped.
     contents.on("did-start-navigation", (event, ...args) => {
       const { url, mainFrame } = navigationOf([event, ...args]);
-      if (s.state !== "driving" || !mainFrame || mayGo(s, url)) return;
-      contents.stop();
-      s.blocked = webHost(url) ?? s.blocked;
+      if (refused(s, url, mainFrame)) contents.stop();
     });
     return s;
   }
@@ -183,6 +205,8 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
           () => null,
           (err: unknown) => message(err),
         );
+        // The user took the pane while it loaded (their load aborts the agent's): where it is now is theirs.
+        if (s.state === "paused") throw new PausedError();
         const blocked = takeBlocked(s);
         if (blocked) return { kind: "blocked", host: blocked };
         return error && !/ERR_ABORTED/.test(error)
@@ -203,7 +227,7 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
           return failed(BROWSER_AGENT_COPY.staleRef);
         const acted = await (
           call.action === "click" ? s.page.click(target) : s.page.type(target, call.text, call.submit)
-        ).catch((err: unknown) => (err instanceof PausedError ? Promise.reject(err) : false));
+        ).catch((err: unknown) => (telling(err) ? Promise.reject(err) : false));
         if (!acted) return failed(BROWSER_AGENT_COPY.noElement);
         const blocked = takeBlocked(s);
         return blocked ? { kind: "done", url: here(), blocked } : { kind: "done", url: here() };
@@ -217,31 +241,40 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
     }
   }
 
-  async function turn(pane: AgentPane, s: Session, { call, allowed, own }: AgentRequest): Promise<BrowserOutcome> {
+  async function turn(pane: AgentPane, s: Session, asked: AgentRequest, signal: AbortSignal): Promise<BrowserOutcome> {
+    // Cancelled while it waited its turn: the pane isn't touched.
+    if (signal.aborted) return failed(BROWSER_AGENT_COPY.cancelled);
     if (s.state === "paused") return { kind: "paused" };
-    [s.allowed, s.own] = [allowed, own];
+    const { call, allowed, once, own } = asked;
+    [s.always, s.once, s.own, s.current, s.stopped] = [allowed, once, own, signal, false];
     try {
       // The page the pane shows may be one the agent was never let open: the user's, or one no guard heard.
-      const refused = call.action === "open" ? null : shown(pane, s);
-      if (refused) return refused;
+      const refusal = call.action === "open" ? null : shown(pane, s);
+      if (refusal) return refusal;
       set(pane, s, "driving");
       return await act(pane, s, call);
     } catch (err) {
       return err instanceof PausedError ? { kind: "paused" } : failed(message(err));
     } finally {
       // Allow once is for this call alone.
-      s.allowed = [];
+      [s.once, s.current] = [[], null];
+      if (s.stopped && s.state === "driving") stop(pane, s);
     }
   }
 
+  function stop(pane: AgentPane, s: Session) {
+    s.stopped = false;
+    set(pane, s, "off");
+  }
+
   return {
-    /** Carries out one call; the outcome says what happened, or why nothing did. */
-    async drive(asked: AgentRequest): Promise<BrowserOutcome> {
+    /** Carries out one call; the outcome says what happened, or why nothing did. `signal` cancels it. */
+    async drive(asked: AgentRequest, signal: AbortSignal = new AbortController().signal): Promise<BrowserOutcome> {
       const pane = await find(asked.dir, asked.story);
       if (!("contents" in pane)) return pane;
       const s = sessionOf(pane);
       // One call at a time per pane, in the order asked.
-      const next = s.queue.then(() => turn(pane, s, asked));
+      const next = s.queue.then(() => turn(pane, s, asked, signal));
       s.queue = next.catch(() => {});
       return next;
     },
@@ -251,25 +284,30 @@ export function createAgentBrowser(deps: AgentBrowserDeps) {
      */
     popup(pane: AgentPane, url: string): boolean {
       const s = sessions.get(pane);
-      if (s?.state !== "driving" || mayGo(s, url)) return true;
-      s.blocked = webHost(url) ?? s.blocked;
-      return false;
+      return !s || !refused(s, url);
     },
     /** The user took the pane (its address bar, back, forward or reload): the agent pauses. */
     took(pane: AgentPane) {
       const s = sessions.get(pane);
       if (s?.state === "driving") set(pane, s, "paused");
     },
-    /** The user handed the pane back: the agent may drive again. */
+    /** The user handed the pane back: the agent may drive again, unless its tools were switched off meanwhile. */
     handBack(pane: AgentPane) {
       const s = sessions.get(pane);
-      if (s?.state === "paused") set(pane, s, "driving");
+      if (s?.state !== "paused") return;
+      if (s.stopped) stop(pane, s);
+      else set(pane, s, "driving");
     },
-    /** Project `dir`'s browser tools were switched off: its pane's agent stops. */
+    /**
+     * Project `dir`'s browser tools were switched off: its pane's agent stops. A pane the user holds stays theirs, and
+     * one a call is still using keeps its guards up until the call ends (the server cancels its own calls).
+     */
     off(dir: string) {
       for (const pane of panes()) {
         const s = sessions.get(pane);
-        if (pane.dir === dir && s) set(pane, s, "off");
+        if (pane.dir !== dir || !s) continue;
+        if (s.state === "paused" || s.current) s.stopped = true;
+        else stop(pane, s);
       }
     },
   };

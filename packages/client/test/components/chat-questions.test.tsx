@@ -67,6 +67,14 @@ describe("AC1: an AskUserQuestion call shows as a card with each question, its o
     expect(within(log()).queryByRole("group", { name: `${CHAT_COPY.approve} AskUserQuestion` })).toBeNull();
   });
 
+  // Re-review of PR #99: Featra's allow-host question takes Allow once, Always allow or Don't allow, nothing else.
+  it("offers no Other field for a question that takes only its options", async () => {
+    await asking([{ ...COLOUR, optionsOnly: true }, FEATURES]);
+    expect(within(set(COLOUR)).queryByRole("textbox")).toBeNull();
+    expect(within(set(COLOUR)).getAllByRole("radio")).toHaveLength(2);
+    expect(other(FEATURES)).toBeTruthy();
+  });
+
   it("offers several options at once only where the agent allows it", async () => {
     await asking([COLOUR, FEATURES]);
     expect(within(set(COLOUR)).queryAllByRole("checkbox")).toHaveLength(0);

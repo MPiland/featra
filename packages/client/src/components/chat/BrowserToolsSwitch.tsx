@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CHAT_COPY, type ChatBridge } from "../../chats.ts";
 
 /**
- * The chat header's switch for its agent's browser tools (STORY-40): pressed while the agent has them. It starts as the
+ * The chat header's switch for its agent's browser tools (STORY-40): pressed while the agent has them, and saying On or Off. It starts as the
  * project's setting says; switched here, it holds for this chat alone. Off, the agent isn't given the tools at all.
  */
 export function BrowserToolsSwitch({
@@ -33,12 +33,14 @@ export function BrowserToolsSwitch({
       type="button"
       className="browser-tools-switch"
       aria-pressed={on}
+      aria-label={CHAT_COPY.browserTools}
       onClick={() => {
         onError(null);
         void browserTools(id, !on).then((r) => (r.ok ? setSaid({ id, on: r.on }) : onError(r.error)));
       }}
     >
       {CHAT_COPY.browserTools}
+      <span className="browser-tools-state">{on ? CHAT_COPY.switchOn : CHAT_COPY.switchOff}</span>
     </button>
   );
 }

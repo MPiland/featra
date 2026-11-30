@@ -4,10 +4,10 @@ import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { openStoryBrowser } from "./browser-journey.ts";
-import { browserInput, browserShot, browserUrl, inBrowserPage } from "./browser-page.ts";
+import { browserInput, browserShot, browserShown, browserUrl, inBrowserPage } from "./browser-page.ts";
 import { project } from "./draft-project.ts";
 import { freePort, setProof } from "./proof-setup.ts";
-import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { atReviewSize } from "./ux-shot.ts";
 
 /**
  * STORY-40: an agent drives the Browser pane the user sees. Browser tools are switched on for the Dev Lead's chat from its
@@ -54,11 +54,13 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
     // Off by default: the agent has no browser tools. Switched on for this chat from its header.
     const tools = session.getByRole("button", { name: "Browser tools", exact: true });
     await expect(tools).toHaveAttribute("aria-pressed", "false");
+    await expect(tools).toContainText("Off");
     await say("drive_browser read");
     await expect(said("No such tool: browser_read.")).toBeVisible();
     await tools.click();
     await expect(tools).toHaveAttribute("aria-pressed", "true");
-    await uxShot(page, "feat10-agent-switch", tools);
+    await expect(tools).toContainText("On");
+    await browserShot(app, page, "feat10-agent-switch");
 
     // The agent opens the page, types a name and clicks Add by their refs, and reads the page; the pane says so.
     await say(`drive_browser open ${url}/agent`);
@@ -91,7 +93,14 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
     await say("drive_browser away https://example.com/");
     const card = log.getByRole("form", { name: "Question" });
     await expect(card).toContainText(hostQuestion("example.com").question);
-    await uxShot(page, "feat10-agent-allow-host", card);
+    // While the user is asked, the pane keeps showing the page; the question takes only its three answers.
+    expect(await browserUrl(app)).toBe(`${url}/agent`);
+    expect(await browserShown(app)).toBe(true);
+    expect(await inBrowserPage(app, "document.querySelector('#list')?.textContent")).toBe("Ada");
+    await expect(card.getByRole("textbox")).toHaveCount(0);
+    await expect(card.getByRole("radio")).toHaveCount(3);
+    await card.scrollIntoViewIfNeeded();
+    await browserShot(app, page, "feat10-agent-allow-host");
     await card.getByRole("radio", { name: /Don't allow/ }).check();
     await card.getByRole("button", { name: "Submit" }).click();
     await expect(said(BROWSER_AGENT_COPY.notAllowed("example.com"))).toBeVisible();
