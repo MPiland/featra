@@ -10,8 +10,8 @@ import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 
 /**
- * STORY-40: an agent drives the Browser pane the user sees. Browser tools are switched on for a story's session from its
- * header; the agent opens the story's dev server, reads the page's tree, types a name and clicks Add by their refs, and
+ * STORY-40: an agent drives the Browser pane the user sees. Browser tools are switched on for the Dev Lead's chat from its
+ * header; the agent opens the feature's dev server, reads the page's tree, types a name and clicks Add by their refs, and
  * reads the page, while the pane says the agent is using it. A click of the user's in the page pauses it: its next call
  * is told so and does nothing, until Hand back. A host the user hasn't allowed is asked on the question card first. The
  * real app, its real local server and MCP, real git, a real dev server (fixture-dev-server.mjs) and real input to the
@@ -32,16 +32,14 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
     running = app;
     await atReviewSize(app, page);
     await setProof(page, "Preview", url);
-    const { id } = await openStoryBrowser(app, page, repo.dir, url);
+    await openStoryBrowser(app, page, repo.dir, url);
 
-    // The story's session, with its Browser pane beside it.
-    await page
-      .getByRole("row", { name: /Draft a feature/ })
-      .getByRole("button", { name: `Open the session of ${id}` })
-      .click();
-    const session = page.getByRole("region", { name: "Developer" });
+    // The Dev Lead's chat, which leads FEAT-2, with the feature's Browser pane beside it. (A story's session is the
+    // story's agent's, watched: it takes no messages, so the journey talks to the Dev Lead.)
+    await page.getByRole("region", { name: "Chats" }).locator(".chat-row").filter({ hasText: "Shaping" }).click();
+    const session = page.getByRole("region", { name: "Dev Lead" });
     await session.getByRole("button", { name: "Browser", exact: true }).click();
-    const browser = page.getByRole("complementary", { name: `${id} browser` });
+    const browser = page.getByRole("complementary", { name: "FEAT-2 browser" });
     await expect.poll(() => browserUrl(app), { timeout: 60_000 }).toBe(`${url}/`);
     const log = session.getByRole("log", { name: "Chat" });
     const box = session.getByRole("textbox", { name: "Message" });
