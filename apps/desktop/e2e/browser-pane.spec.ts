@@ -4,6 +4,7 @@ import { launch, tempUserData } from "./app.ts";
 import { openStoryBrowser } from "./browser-journey.ts";
 import { browserPanesOpen, browserShot, browserTopRight, browserUrl, inBrowserPage } from "./browser-page.ts";
 import { project } from "./draft-project.ts";
+import { choose, dropdown } from "./dropdown.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize } from "./ux-shot.ts";
 
@@ -54,8 +55,8 @@ test("Browser pane: a story's dev server shows beside its card, as any device, a
     await expect.poll(() => inBrowserPage(app, "typeof window.featraMark")).toBe("undefined");
 
     // A phone: the page sees its width.
-    const device = browser.getByRole("combobox", { name: "Device" });
-    await device.selectOption({ label: "iPhone SE" });
+    const device = dropdown(browser, "Device");
+    await choose(device, { label: "iPhone SE" });
     await expect.poll(() => inBrowserPage(app, "innerWidth")).toBe(375);
     await expect.poll(() => inBrowserPage(app, "navigator.maxTouchPoints")).toBe(5);
     // Scaled to fit the pane, the phone's page fills its frame: its header reaches the right edge.
@@ -65,7 +66,7 @@ test("Browser pane: a story's dev server shows beside its card, as any device, a
     await browserShot(app, page, "feat10-browser-phone");
 
     // Responsive, at a width of the user's own, with its handles.
-    await device.selectOption({ label: "Responsive" });
+    await choose(device, { label: "Responsive" });
     const width = browser.getByRole("spinbutton", { name: "Width" });
     await width.fill("500");
     await width.press("Enter");

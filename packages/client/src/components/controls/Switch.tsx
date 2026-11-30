@@ -13,6 +13,7 @@ export function Switch({ id, checked, onChange, labelledBy, describedBy, disable
     <button
       type="button"
       role="switch"
+      data-control="switch"
       id={id}
       className="switch"
       aria-checked={checked}

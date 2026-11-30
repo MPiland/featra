@@ -4,6 +4,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { composer, draftInNewChat } from "./draft-chat.ts";
 import { cardFile, git, project } from "./draft-project.ts";
+import { choose, dropdown, optionsOf } from "./dropdown.ts";
 
 /**
  * STORY-13: filing bugs from Work. The real app, its real local server and real git; only the platform and the agent
@@ -34,14 +35,15 @@ test("New bug proposes where it goes, the user confirms, and it is filed there w
     await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
     const work = page.getByRole("region", { name: "Work list" });
     const form = work.getByRole("form", { name: "New bug" });
-    const place = () => form.getByRole("combobox", { name: "Place it" });
+    const place = () => dropdown(form, "Place it");
+    const cause = () => dropdown(form, "Suspected cause");
 
     // AC1-AC3: a bug blamed on the feature in progress is proposed under it; Create commits it on its branch.
     await work.getByRole("button", { name: "New bug" }).click();
     await form.getByRole("textbox", { name: "Title" }).fill("Saves twice");
     await form.getByRole("textbox", { name: "Description" }).fill("Pressing Save writes two copies.");
-    await form.getByRole("combobox", { name: "Suspected cause" }).selectOption({ label: "FEAT-2 Shaping" });
-    await expect(place()).toHaveValue("feature:FEAT-2");
+    await choose(cause(), { label: "FEAT-2 Shaping" });
+    await expect(place()).toHaveAttribute("data-value", "feature:FEAT-2");
     await form.getByRole("button", { name: "Create" }).click();
     await expect(work.getByRole("status")).toHaveText("Filed BUG-1.");
     expect(git(repo.dir, "log", "-1", "--format=%s", "feature/2-shaping")).toBe("BUG-1: bug filed");
@@ -62,9 +64,9 @@ test("New bug proposes where it goes, the user confirms, and it is filed there w
     const before = await cardFile(repo.dir, "FEAT-1");
     await work.getByRole("button", { name: "New bug" }).click();
     await form.getByRole("textbox", { name: "Title" }).fill("Old crash");
-    await form.getByRole("combobox", { name: "Suspected cause" }).selectOption({ label: "FEAT-1 First" });
-    await expect(place()).toHaveValue("project");
-    await expect(place().getByRole("option", { name: /FEAT-1/ })).toHaveCount(0);
+    await choose(cause(), { label: "FEAT-1 First" });
+    await expect(place()).toHaveAttribute("data-value", "project");
+    expect((await optionsOf(place())).filter((o) => o.label.includes("FEAT-1"))).toEqual([]);
     await form.getByRole("button", { name: "Create" }).click();
     await expect(work.getByRole("status")).toHaveText("Filed BUG-2.");
     const projectBugs = work.getByRole("region", { name: "Project bugs" });
@@ -78,9 +80,9 @@ test("New bug proposes where it goes, the user confirms, and it is filed there w
     const feature = git(repo.dir, "rev-parse", "feature/2-shaping");
     await work.getByRole("button", { name: "New bug" }).click();
     await form.getByRole("textbox", { name: "Title" }).fill("Slow open");
-    await form.getByRole("combobox", { name: "Suspected cause" }).selectOption({ label: "FEAT-2 Shaping" });
-    await expect(place()).toHaveValue("feature:FEAT-2");
-    await place().selectOption("project");
+    await choose(cause(), { label: "FEAT-2 Shaping" });
+    await expect(place()).toHaveAttribute("data-value", "feature:FEAT-2");
+    await choose(place(), { value: "project" });
     await form.getByRole("button", { name: "Create" }).click();
     await expect(work.getByRole("status")).toHaveText("Filed BUG-3.");
     expect(parseCard(await cardFile(repo.dir, "BUG-3"))).toMatchObject({ title: "Slow open", parent: null });
@@ -93,9 +95,9 @@ test("New bug proposes where it goes, the user confirms, and it is filed there w
     await composer(page).fill("report_bug");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const ask = page.getByRole("group", { name: 'File the bug "Flaky save"?' });
-    const askPlace = ask.getByRole("combobox", { name: "Place it" });
-    await expect(askPlace).toHaveValue("feature:FEAT-2");
-    await askPlace.selectOption("project");
+    const askPlace = dropdown(ask, "Place it");
+    await expect(askPlace).toHaveAttribute("data-value", "feature:FEAT-2");
+    await choose(askPlace, { value: "project" });
     await ask.getByRole("button", { name: "Create" }).click();
     const log = page.getByRole("log", { name: "Chat" });
     await expect(log).toContainText('Bug "Flaky save" filed: BUG-4 on the project bug list.');

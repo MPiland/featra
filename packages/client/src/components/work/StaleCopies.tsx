@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { StaleRow } from "@featra/work-format/work-list";
 import { WORK_COPY, type CopyActionResult } from "../../work-list.ts";
+import { Button } from "../controls/Button.tsx";
 
 export interface StaleCopiesProps {
   stale: readonly StaleRow[];
@@ -33,12 +34,12 @@ export function StaleCopies({ stale, onApply, onDiscard }: StaleCopiesProps) {
             {WORK_COPY.staleDetail(s.where, s.owner)}
           </p>
           <span className="placeholder-actions">
-            <button type="button" className="btn" disabled={busy !== null} onClick={() => void run(s.key, onApply)}>
+            <Button disabled={busy !== null} onClick={() => void run(s.key, onApply)}>
               {WORK_COPY.apply}
-            </button>
-            <button type="button" className="btn" disabled={busy !== null} onClick={() => void run(s.key, onDiscard)}>
+            </Button>
+            <Button disabled={busy !== null} onClick={() => void run(s.key, onDiscard)}>
               {WORK_COPY.discard}
-            </button>
+            </Button>
           </span>
           {errors[s.key] && (
             <p className="stale-error" role="alert">

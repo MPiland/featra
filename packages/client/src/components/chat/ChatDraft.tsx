@@ -12,6 +12,7 @@ import { useWorkList } from "../work/useWorkList.ts";
 import { ChatView, type ChatViewProps } from "./ChatView.tsx";
 import { useStoryTurn } from "./useStoryTurn.ts";
 import { chatDraft } from "./chat-draft.ts";
+import { Button } from "../controls/Button.tsx";
 
 export interface ChatDraftProps extends ChatViewProps {
   work: WorkBridge;
@@ -72,26 +73,20 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
   const progressShown = shown?.kind === "progress";
   const reviewButton =
     draft && shown?.kind !== "card" ? (
-      <button
-        ref={reopen}
-        type="button"
-        className="review-draft"
-        onClick={() => setShown({ kind: "card", id: draft, focus: true })}
-      >
+      <Button ref={reopen} size="sm" onClick={() => setShown({ kind: "card", id: draft, focus: true })}>
         {WORK_COPY.reviewDraft}
-      </button>
+      </Button>
     ) : null;
   const progress = led ? (
-    <button
+    <Button
       ref={progressButton}
-      type="button"
-      className="review-draft"
+      size="sm"
       aria-expanded={progressShown}
       aria-controls={progressShown ? paneId : undefined}
       onClick={() => (progressShown ? close() : setShown({ kind: "progress", feature: led, focus: true }))}
     >
       {PROGRESS_COPY.open}
-    </button>
+    </Button>
   ) : null;
   return (
     <OpenBrowserContext.Provider value={browser.opener}>

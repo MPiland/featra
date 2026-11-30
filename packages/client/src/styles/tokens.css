@@ -17,6 +17,8 @@
   --tx3: #5f5f66;
   --acc: #2f5bd0;
   --accbg: #3b5fcc;
+  /* A primary button under the pointer: darker, so its text keeps 4.5:1. */
+  --accbg-hover: #3253b8;
   /* Text and icons on a filled colour (the accent, a badge, the close button's red), in both themes. */
   --on-acc: #ffffff;
   --ok: #186f3f;
@@ -52,7 +54,8 @@
     --tx2: #a9a9ae;
     --tx3: #8a8a90;
     --acc: #7aa2ff;
-    --accbg: #3b5fcc;
+    --accbg: #496de0;
+    --accbg-hover: #4063d4;
     --ok: #6fcf97;
     --warn: #e7b65a;
     --bad: #f0918a;
@@ -81,7 +84,8 @@
   --tx2: #a9a9ae;
   --tx3: #8a8a90;
   --acc: #7aa2ff;
-  --accbg: #3b5fcc;
+  --accbg: #496de0;
+  --accbg-hover: #4063d4;
   --ok: #6fcf97;
   --warn: #e7b65a;
   --bad: #f0918a;

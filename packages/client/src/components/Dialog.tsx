@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode, type RefObject } from "react";
 import { focusedElement } from "../utils/dom.ts";
+import { Button } from "./controls/Button.tsx";
 
 interface DialogProps {
   title: string;
@@ -38,10 +39,10 @@ export function Dialog(props: DialogProps) {
   }, [initialFocus]);
 
   const buttons = (
-    <div className="dialog-actions">
-      <button ref={closeButton} type="button" className="btn" onClick={onClose}>
+    <div className="dialog-actions" data-actions="dialog">
+      <Button ref={closeButton} onClick={onClose}>
         {closeLabel}
-      </button>
+      </Button>
       {actions}
     </div>
   );

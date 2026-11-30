@@ -1,5 +1,6 @@
 import { REVIEW_COPY } from "@featra/work-format/review";
 import { ReviewIcon } from "../icons.tsx";
+import { Button } from "../controls/Button.tsx";
 import { useOpenReview } from "./review-opener.tsx";
 
 /**
@@ -19,15 +20,20 @@ export function ReviewButton({
 }) {
   const openReview = useOpenReview();
   if (!id || status !== "active" || !openReview) return null;
-  return (
-    <button
-      type="button"
-      className={icon ? "row-icon row-review" : "review-draft row-review"}
-      aria-label={REVIEW_COPY.reviewOf(id)}
-      title={icon ? REVIEW_COPY.review : undefined}
-      onClick={() => openReview(id)}
-    >
-      {icon ? <ReviewIcon /> : REVIEW_COPY.review}
-    </button>
+  const open = () => openReview(id);
+  return icon ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="row-icon row-review"
+      icon={<ReviewIcon />}
+      label={REVIEW_COPY.reviewOf(id)}
+      tip={REVIEW_COPY.review}
+      onClick={open}
+    />
+  ) : (
+    <Button size="sm" className="row-review" label={REVIEW_COPY.reviewOf(id)} onClick={open}>
+      {REVIEW_COPY.review}
+    </Button>
   );
 }

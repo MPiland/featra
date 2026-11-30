@@ -247,7 +247,7 @@ describe("AC5: closing the pane with unsent annotations asks first", () => {
     await app.browser.annotations(state([annotation()]));
     await app.user.click(within(app.pane).getByRole("button", { name: BROWSER_COPY.close }));
     const discard = within(ask()!).getByRole("button", { name: ANNOTATE_COPY.closeAnyway });
-    expect(discard.classList.contains("danger")).toBe(true);
+    expect(discard.getAttribute("data-variant")).toBe("danger");
     expect(document.activeElement).toBe(within(ask()!).getByRole("button", { name: ANNOTATE_COPY.keep }));
     await app.user.keyboard("{Enter}");
     expect(ask()).toBeNull();

@@ -20,36 +20,9 @@
   -webkit-app-region: no-drag;
 }
 
-.tb {
-  width: 32px;
-  height: 30px;
-  border-radius: var(--radius-lg);
-  display: grid;
-  place-items: center;
-  color: var(--tx2);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  position: relative;
-}
-
-.tb:hover:not(:disabled) {
-  background: var(--row);
-  color: var(--tx);
-}
-
-.tb.on {
-  background: var(--row2);
-  color: var(--tx);
-}
-
-.tb:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.tb.close:hover {
+/* The title bar's tools are ghost icon Buttons (button.css); Close turns the window controls' red under the pointer. */
+.titlebar .tb.close:hover:not(:disabled) {
+  border-color: var(--close-hover);
   background: var(--close-hover);
   color: var(--on-acc);
 }
@@ -58,14 +31,6 @@
 .nav:focus-visible,
 .mi:focus-visible {
   outline-offset: var(--focus-inset);
-}
-
-/* The window controls sit at the window's right edge: keep their tooltips (tooltip.css) inside it. */
-.tb.close[data-tip]:hover::after,
-.tb.close[data-tip]:focus-visible::after {
-  left: auto;
-  right: 2px;
-  transform: none;
 }
 .ttl {
   margin: 0 0 0 var(--space-2-5);

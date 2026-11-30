@@ -47,7 +47,13 @@ export function NewChatDialog({ chats, dir, onStarted, onClose }: NewChatDialogP
       <ul className="role-list" aria-label={CHAT_COPY.roles}>
         {roles?.map((role) => (
           <li key={role.id}>
-            <button type="button" className="role-pick" disabled={starting} onClick={() => void start(role)}>
+            <button
+              type="button"
+              className="role-pick"
+              data-control="row"
+              disabled={starting}
+              onClick={() => void start(role)}
+            >
               <span className="role-name">{role.name}</span>
               <span className="role-meta">
                 {role.model} · {role.effort} · {modeLabel(role.mode ?? ASK_MODE)}

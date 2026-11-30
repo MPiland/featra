@@ -2,6 +2,7 @@ import { DESIGN_REVIEW_COPY, type DesignReviewView } from "@featra/work-format";
 import { CARD_COPY, type ReviewResult, type SendBackResult } from "../../card-pane.ts";
 import { SendBack } from "./SendBack.tsx";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** What the card pane's design review calls, when its Dev Lead chat is gone: the story's id. */
 export interface DesignReviewActions {
@@ -36,14 +37,9 @@ export function DesignReview({
           <p className="design-review-note">{DESIGN_REVIEW_COPY.leadGone(id)}</p>
           {actions && (
             <span className="story-action">
-              <button
-                type="button"
-                className="review-draft"
-                disabled={busy}
-                onClick={() => void run(() => actions.clear(id))}
-              >
+              <Button size="sm" disabled={busy} onClick={() => void run(() => actions.clear(id))}>
                 {DESIGN_REVIEW_COPY.clear}
-              </button>
+              </Button>
               {error && (
                 <span className="card-error" role="alert">
                   {error}

@@ -4,8 +4,10 @@ import type { WorkList } from "@featra/work-format/work-list";
 import type { BugBridge } from "../../bugs.ts";
 import { storyRows } from "../../work-list.ts";
 import { PlacementSelect } from "../bugs/PlacementSelect.tsx";
+import { Button } from "../controls/Button.tsx";
+import { Dropdown } from "../controls/Dropdown.tsx";
 
-/** Every card a bug can be blamed on, as the cause select lists it: features, then stories and bugs. */
+/** Every card a bug can be blamed on, as the cause list shows it: features, then stories and bugs. */
 function causes(list: WorkList): { id: string; label: string }[] {
   const features = list.epics.flatMap((e) => e.features).flatMap((f) => (f.id ? [{ id: f.id, title: f.title }] : []));
   return [...features, ...storyRows(list)].map((c) => ({ id: c.id, label: `${c.id} ${c.title}` }));
@@ -90,17 +92,16 @@ export function NewBug({ bugs, dir, list }: { bugs: BugBridge; dir: string; list
   if (!open)
     return (
       <div className="new-bug-bar">
-        <button
+        <Button
           ref={newBugButton}
-          type="button"
-          className="btn"
+          size="sm"
           onClick={() => {
             setNotice(null);
             setOpen(true);
           }}
         >
           {BUG_COPY.newBug}
-        </button>
+        </Button>
         {notice && (
           <p className="meta" role="status">
             {notice}
@@ -136,24 +137,24 @@ export function NewBug({ bugs, dir, list }: { bugs: BugBridge; dir: string; list
         />
       </div>
       <div className="bug-field">
-        <label htmlFor={ids.cause}>{BUG_COPY.cause}</label>
-        <select
+        <label id={`${ids.cause}-label`} htmlFor={ids.cause}>
+          {BUG_COPY.cause}
+        </label>
+        <Dropdown
           id={ids.cause}
-          className="text-field"
+          labelledBy={`${ids.cause}-label`}
+          name={BUG_COPY.cause}
           value={cause}
           disabled={busy}
-          onChange={(e) => {
+          onChange={(value) => {
             setFileError(null);
-            setCause(e.target.value);
+            setCause(value);
           }}
-        >
-          <option value="">{BUG_COPY.noCause}</option>
-          {causes(list).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: BUG_COPY.noCause },
+            ...causes(list).map((c) => ({ value: c.id, label: c.label })),
+          ]}
+        />
       </div>
       {placements && (
         <PlacementSelect
@@ -163,13 +164,13 @@ export function NewBug({ bugs, dir, list }: { bugs: BugBridge; dir: string; list
           disabled={busy}
         />
       )}
-      <div className="chat-approval-actions">
-        <button type="submit" className="btn primary" disabled={busy || !title.trim() || !placements}>
+      <div className="chat-approval-actions" data-actions="prompt">
+        <Button type="submit" variant="primary" disabled={busy || !title.trim() || !placements}>
           {busy ? BUG_COPY.creating : BUG_COPY.create}
-        </button>
-        <button type="button" className="btn" disabled={busy} onClick={reset}>
+        </Button>
+        <Button disabled={busy} onClick={reset}>
           {BUG_COPY.cancel}
-        </button>
+        </Button>
       </div>
       {(fileError ?? proposeError) && (
         <p className="work-error" role="alert">

@@ -6,6 +6,7 @@ import { INBOX_COPY } from "../../inbox.ts";
 import type { ProjectRef } from "../../projects.ts";
 import { ApprovalPrompt } from "../chat/ApprovalPrompt.tsx";
 import { QuestionForm } from "../chat/QuestionCard.tsx";
+import { Button } from "../controls/Button.tsx";
 
 type Answering = Pick<ChatBridge, "approve" | "answer">;
 
@@ -74,9 +75,9 @@ export function InboxView({ items, projects, chats, onOpenChat }: InboxViewProps
               {item.request.type === "approval" && !isActionRequest(item) && (
                 <span className="inbox-tool">{item.request.name}</span>
               )}
-              <button type="button" className="btn inbox-chat" onClick={() => onOpenChat(item.chat, item.project)}>
+              <Button className="inbox-chat" onClick={() => onOpenChat(item.chat, item.project)}>
                 {item.chatName}
-              </button>
+              </Button>
               {item.project && <span className="inbox-project">{projectName(projects, item.project)}</span>}
               {item.card && <span className="inbox-card">{item.card}</span>}
             </div>

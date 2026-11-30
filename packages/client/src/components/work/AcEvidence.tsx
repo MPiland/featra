@@ -77,6 +77,7 @@ function EvidenceBody({ card, path }: { card: string; path: string }) {
       <button
         type="button"
         className="evidence-thumb"
+        data-control="thumb"
         aria-label={EVIDENCE_COPY.open(file.name)}
         title={path}
         onClick={() => setViewing(true)}

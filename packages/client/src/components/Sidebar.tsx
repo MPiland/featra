@@ -3,7 +3,7 @@ import { CHAT_COPY } from "../chats.ts";
 import { INBOX_COPY } from "../inbox.ts";
 import type { ProjectRef } from "../projects.ts";
 import { VIEWS, type ViewDef, type ViewId } from "../views.ts";
-import { shortcutLabel } from "../shortcuts.ts";
+import { shortcutOf } from "../shortcuts.ts";
 import { PlusIcon, ViewIcon } from "./icons.tsx";
 
 export interface SidebarProps {
@@ -45,6 +45,7 @@ function NavList({
           <button
             type="button"
             className={v.id === current ? "nav on" : "nav"}
+            data-control="nav"
             aria-current={v.id === current ? "page" : undefined}
             onClick={() => onOpen(v.id)}
           >
@@ -75,6 +76,7 @@ export function Sidebar({
   chats,
   counts,
 }: SidebarProps) {
+  const newChat = shortcutOf("newChat", platform);
   return (
     <nav id="sidebar" className="side" aria-label="Featra" inert={collapsed} data-collapsed={collapsed}>
       {switcher}
@@ -83,8 +85,10 @@ export function Sidebar({
           <button
             type="button"
             className="nav new-chat"
+            data-control="nav"
             disabled={!project}
-            data-shortcut={shortcutLabel("newChat", platform)}
+            data-shortcut={newChat?.label}
+            aria-keyshortcuts={newChat?.keys}
             onClick={onNewChat}
           >
             <PlusIcon />

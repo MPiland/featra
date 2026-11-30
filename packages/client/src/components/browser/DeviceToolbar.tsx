@@ -11,6 +11,8 @@ import {
   type DeviceChoice,
 } from "../../browser-devices.ts";
 import { AddDeviceForm } from "./AddDeviceForm.tsx";
+import { Button } from "../controls/Button.tsx";
+import { Dropdown } from "../controls/Dropdown.tsx";
 
 const valueOf = (choice: DeviceChoice) => (typeof choice === "string" ? choice : `device:${choice.device}`);
 const choiceOf = (value: string): DeviceChoice =>
@@ -32,7 +34,7 @@ function SizeField(props: { label: string; value: number; onChange: (n: number) 
   return (
     <input
       type="number"
-      className="browser-size"
+      className="text-field sm browser-size"
       aria-label={label}
       min={VIEWPORT.min}
       max={VIEWPORT.max}
@@ -72,31 +74,18 @@ export function DeviceToolbar({
   const presets = DEVICE_PRESETS.filter((p) => !custom.some((d) => d.name === p.name));
   return (
     <div className="browser-devices">
-      <select
-        className="browser-device"
-        aria-label={BROWSER_COPY.device}
+      <Dropdown
+        compact
+        name={BROWSER_COPY.device}
         value={device || choice === "fit" ? valueOf(choice) : "fit"}
-        onChange={(e) => onChange({ ...devices, choice: choiceOf(e.target.value) })}
-      >
-        <option value="fit">{BROWSER_COPY.fit}</option>
-        <option value="responsive">{BROWSER_COPY.responsive}</option>
-        {custom.length > 0 && (
-          <optgroup label={BROWSER_COPY.custom}>
-            {custom.map((d) => (
-              <option key={d.name} value={`device:${d.name}`}>
-                {d.name}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        <optgroup label={BROWSER_COPY.presets}>
-          {presets.map((d) => (
-            <option key={d.name} value={`device:${d.name}`}>
-              {d.name}
-            </option>
-          ))}
-        </optgroup>
-      </select>
+        onChange={(value) => onChange({ ...devices, choice: choiceOf(value) })}
+        options={[
+          { value: "fit", label: BROWSER_COPY.fit },
+          { value: "responsive", label: BROWSER_COPY.responsive },
+          ...custom.map((d) => ({ value: `device:${d.name}`, label: d.name, group: BROWSER_COPY.custom })),
+          ...presets.map((d) => ({ value: `device:${d.name}`, label: d.name, group: BROWSER_COPY.presets })),
+        ]}
+      />
       {choice === "responsive" ? (
         <span className="browser-sizes">
           <SizeField
@@ -124,14 +113,14 @@ export function DeviceToolbar({
         </span>
       )}
       {customChosen && typeof choice === "object" && (
-        <button type="button" className="review-draft" onClick={() => onChange(removeDevice(devices, choice.device))}>
+        <Button size="sm" onClick={() => onChange(removeDevice(devices, choice.device))}>
           {BROWSER_COPY.removeDevice}
-        </button>
+        </Button>
       )}
       {!adding && (
-        <button type="button" className="review-draft" onClick={() => setAdding(true)}>
+        <Button size="sm" onClick={() => setAdding(true)}>
           {BROWSER_COPY.addDevice}
-        </button>
+        </Button>
       )}
       {adding && (
         <AddDeviceForm

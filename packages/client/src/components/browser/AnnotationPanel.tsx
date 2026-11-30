@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { ANNOTATE_COPY, type AnnotateBridge, type Annotation, type AnnotationsState } from "../../annotations.ts";
 import { AnnotationDetails } from "./AnnotationDetails.tsx";
 import { AnnotationSend, type SendTo } from "./AnnotationSend.tsx";
+import { Button } from "../controls/Button.tsx";
 
 type Host = Pick<AnnotateBridge, "editAnnotation" | "comment" | "removeAnnotation">;
 
@@ -21,6 +22,7 @@ function AnnotationEditor(props: { host: Host; pageKey: string; annotation: Anno
         <span>{ANNOTATE_COPY.comment}</span>
         <textarea
           ref={field}
+          className="text-field"
           rows={3}
           defaultValue={a.comment}
           placeholder={ANNOTATE_COPY.commentHint}
@@ -38,13 +40,11 @@ function AnnotationEditor(props: { host: Host; pageKey: string; annotation: Anno
         <summary>{ANNOTATE_COPY.details}</summary>
         <AnnotationDetails annotation={a} />
       </details>
-      <div className="annotation-actions">
-        <button type="button" className="btn" onClick={() => host.removeAnnotation(pageKey, a.id)}>
-          {ANNOTATE_COPY.delete}
-        </button>
-        <button type="button" className="btn primary" onClick={close}>
+      <div className="annotation-actions" data-actions="annotations">
+        <Button onClick={() => host.removeAnnotation(pageKey, a.id)}>{ANNOTATE_COPY.delete}</Button>
+        <Button variant="primary" onClick={close}>
           {ANNOTATE_COPY.done}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -76,6 +76,7 @@ export function AnnotationPanel(props: {
               <button
                 type="button"
                 className="annotation-row"
+                data-control="row"
                 aria-expanded={open}
                 aria-label={`${ANNOTATE_COPY.marker(i + 1)}: ${a.comment || ANNOTATE_COPY.noComment}`}
                 onClick={() => host.editAnnotation(pageKey, open ? null : a.id)}

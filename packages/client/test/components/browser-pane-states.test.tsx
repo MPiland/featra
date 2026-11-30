@@ -10,6 +10,7 @@ import { BROWSER_COPY } from "../../src/browser.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cards as led, fromWork, startChat } from "../progress-fixtures.tsx";
 import { STORY, browserPane, cards, device, key, openBrowser, rowOf } from "./browser-steps.tsx";
+import { choose } from "./dropdown-steps.ts";
 
 afterEach(() => {
   cleanup();
@@ -112,7 +113,7 @@ describe("a device scaled to fit", () => {
     viewport();
     const app = await openBrowser();
     expect(within(app.pane).queryByText(/^\d+%$/)).toBeNull();
-    await app.user.selectOptions(device(app.pane), "iPhone SE");
+    await choose(app.user, device(app.pane), "iPhone SE");
     // 568 px of room for its 667 px height, the handles' gutters taken off.
     const shown = await within(app.pane).findByText("85%");
     expect(shown.getAttribute("title")).toBe(BROWSER_COPY.scale(568 / 667));
@@ -137,7 +138,7 @@ describe("the keyboard", () => {
 
   it("applies a typed width on Enter or leaving the field, not on each key", async () => {
     const app = await openBrowser();
-    await app.user.selectOptions(device(app.pane), BROWSER_COPY.responsive);
+    await choose(app.user, device(app.pane), BROWSER_COPY.responsive);
     await waitFor(() => expect(app.browser.layout()?.device).not.toBeNull());
     const before = app.browser.layout()!.device!.width;
     const width = within(app.pane).getByRole("spinbutton", { name: BROWSER_COPY.width });

@@ -8,6 +8,7 @@ import { ActionRequestPrompt } from "./ActionRequestPrompt.tsx";
 import { DenyWithReason } from "./DenyWithReason.tsx";
 import { BugReportPrompt } from "./BugReportPrompt.tsx";
 import { mergeAsk, MergeRequestPrompt } from "./MergeRequestPrompt.tsx";
+import { Button } from "../controls/Button.tsx";
 
 interface ApprovalPromptProps {
   name: string;
@@ -63,20 +64,14 @@ export function ApprovalPrompt({
       {subagent && <p className="meta">{CHAT_COPY.askedBySubagent(subagent)}</p>}
       <h3>{CHAT_COPY.input}</h3>
       <pre>{showInput(input)}</pre>
-      <div className="chat-approval-actions">
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void answer({ choice: "allow" })}>
+      <div className="chat-approval-actions" data-actions="prompt">
+        <Button variant="primary" disabled={busy} onClick={() => void answer({ choice: "allow" })}>
           {CHAT_COPY.allow}
-        </button>
+        </Button>
         {forChat && (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            title={covers ?? undefined}
-            onClick={() => void answer({ choice: "allow-chat" })}
-          >
+          <Button disabled={busy} title={covers ?? undefined} onClick={() => void answer({ choice: "allow-chat" })}>
             {CHAT_COPY.allowForChat}
-          </button>
+          </Button>
         )}
         <DenyWithReason
           label={CHAT_COPY.denyReason}

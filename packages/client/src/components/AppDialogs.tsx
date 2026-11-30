@@ -1,5 +1,6 @@
 import { versionText } from "../app-info.ts";
 import type { AppInfo } from "../bridge.ts";
+import { Button } from "./controls/Button.tsx";
 import { Dialog } from "./Dialog.tsx";
 
 export interface AppDialogsProps {
@@ -27,16 +28,15 @@ export function AppDialogs({ dialog, info, onClose, onReset }: AppDialogsProps) 
         closeLabel="Cancel"
         onClose={onClose}
         actions={
-          <button
-            type="button"
-            className="btn danger"
+          <Button
+            variant="danger"
             onClick={() => {
               onClose();
               onReset();
             }}
           >
             Reset and Restart
-          </button>
+          </Button>
         }
       >
         <p>Featra forgets its window layout, zoom and other stored settings, then restarts.</p>

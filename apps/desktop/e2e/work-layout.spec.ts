@@ -92,7 +92,7 @@ test("At 1280×800 the Work list and a story's card fit their rows, with fewer c
       const title = story?.querySelector(".pn-title");
       const metaLine = story?.querySelector(".story-meta");
       const filters = document.querySelector(".wfilter");
-      const newBug = document.querySelector(".work-toolbar .new-bug-bar .btn");
+      const newBug = document.querySelector(".work-toolbar .new-bug-bar .button");
       // It runs in the page: page.evaluate sends this function alone, so nothing outside it is there.
       // oxlint-disable-next-line unicorn/consistent-function-scoping
       const centre = (r: DOMRect) => r.top + r.height / 2;
@@ -112,11 +112,14 @@ test("At 1280×800 the Work list and a story's card fit their rows, with fewer c
     expect(geometry.templates[0]).toBe(geometry.templates[1]);
     expect(geometry.statusX[0]).toBe(geometry.statusX[1]);
     expect(geometry.metaLeft).toBe(0);
-    expect(geometry.metaHeight).toBeLessThanOrEqual(22);
+    // STORY-78: the row's buttons are small Buttons (28px), so the line of marks is as tall as one.
+    expect(geometry.metaHeight).toBeLessThanOrEqual(28);
     expect(geometry.metaRightInCell).toBe(true);
     expect(geometry.toolbarCentres).toBeLessThanOrEqual(1);
     expect(geometry.newBugRightInList).toBe(true);
-    expect(new Set([...geometry.chipHeights, geometry.newBugHeight])).toEqual(new Set([24]));
+    // STORY-78: New bug is a small Button (28px) centred on the 24px filter chips, no longer a chip-sized .btn.
+    expect(new Set(geometry.chipHeights)).toEqual(new Set([24]));
+    expect(geometry.newBugHeight).toBe(28);
 
     // AC5: the card's properties, evidence and actions each fit their row, at one size per kind of control.
     const pane = await card.evaluate((root) => {

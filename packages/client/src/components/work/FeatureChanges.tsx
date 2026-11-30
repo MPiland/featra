@@ -2,6 +2,7 @@ import { CHANGES_COPY, type FeatureChanges as Changes } from "@featra/work-forma
 import type { ReviewResult, SendBackResult } from "../../card-pane.ts";
 import { SendBack } from "./SendBack.tsx";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** "Not yet" beside Approve (STORY-71): the reason goes to the feature's Dev Lead chat as the user's message. */
 export function NotYet({ onSend }: { onSend: (reason: string) => Promise<SendBackResult> }) {
@@ -61,9 +62,9 @@ export function ChangesAsked({
         <span className="rv-asked-badge" role="status">
           {CHANGES_COPY.asked}
         </span>
-        <button type="button" className="btn" disabled={action.busy} onClick={() => void action.run(onDismiss)}>
+        <Button size="sm" disabled={action.busy} onClick={() => void action.run(onDismiss)}>
           {CHANGES_COPY.dismiss}
-        </button>
+        </Button>
       </h3>
       <ul className="rv-asked-list">
         {noteKeys(changes.asked).map(({ note, key }) => (

@@ -7,6 +7,7 @@ import type { WorkLayout } from "../work-layout.ts";
 import type { ChosenWidth } from "./work/PaneHandle.tsx";
 import { ViewIcon } from "./icons.tsx";
 import { WorkList } from "./work/WorkList.tsx";
+import { Button } from "./controls/Button.tsx";
 
 export interface WorkViewProps {
   projects: ProjectsSnapshot;
@@ -64,12 +65,8 @@ export function WorkView({
       <p>No project is open.</p>
       {platform !== "web" && (
         <div className="placeholder-actions">
-          <button type="button" className="btn" onClick={actions.newProject}>
-            {PROJECT_LABELS.newProject}
-          </button>
-          <button type="button" className="btn" onClick={actions.openFolder}>
-            {PROJECT_LABELS.openFolder}
-          </button>
+          <Button onClick={actions.newProject}>{PROJECT_LABELS.newProject}</Button>
+          <Button onClick={actions.openFolder}>{PROJECT_LABELS.openFolder}</Button>
         </div>
       )}
     </section>

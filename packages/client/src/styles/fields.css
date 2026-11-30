@@ -1,0 +1,173 @@
+/* One field style (STORY-78, ADR 0053): a text field, a text area and a dropdown share each state, rule for rule —
+   rest, hover, focus, disabled and error. Focus is the one ring (base.css). Only the composer frames its own box. */
+.text-field,
+.dropdown-button {
+  box-sizing: border-box;
+  height: 32px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-lg);
+  background: var(--menu);
+  color: var(--tx);
+  font: inherit;
+}
+
+.text-field:hover:not(:disabled, :focus),
+.dropdown-button:hover:not(:disabled, [aria-expanded="true"]) {
+  border-color: var(--tx2);
+}
+
+/* Open counts as focused: the list has the focus, the button keeps the frame. */
+.text-field:focus-visible,
+.dropdown-button:focus-visible,
+.dropdown-button[aria-expanded="true"] {
+  border-color: var(--acc);
+}
+
+.text-field:disabled,
+.dropdown-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.text-field[aria-invalid="true"],
+.dropdown-button[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+/* A one-line text field: search, a name, a folder path. */
+.text-field {
+  min-width: 0;
+  padding: 0 var(--space-3);
+}
+
+.text-field::placeholder {
+  color: var(--tx3);
+}
+
+/* A text area: the same frame, as tall as its rows. */
+textarea.text-field {
+  height: auto;
+  padding: var(--space-1-5) var(--space-3);
+  line-height: var(--leading-normal);
+  resize: vertical;
+}
+
+/* A small field (28px), in a pane's toolbar beside small buttons: the browser's address, sizes and new device. */
+.text-field.sm {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+/* A short number, such as the PR refresh interval in minutes. */
+.text-field.number-field {
+  width: 88px;
+}
+
+/* The app's dropdown: a button and a list box in the menu's style. */
+.dropdown {
+  position: relative;
+}
+
+.dropdown-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2-5) 0 var(--space-3);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.dropdown-button svg.i {
+  color: var(--tx2);
+}
+
+.dropdown-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A form's field under its own label: as wide as the form, the chosen label in regular text. */
+.dropdown.field .dropdown-button {
+  justify-content: space-between;
+  width: 100%;
+  font-weight: var(--weight-regular);
+}
+
+/* A compact dropdown (STORY-62): a property's value beside its label, quiet at rest, 28px tall. Its other states are
+   the field's: this rule is :where()'d down to the rest state's weight, so the state rules above win over it. */
+:where(.dropdown.compact) .dropdown-button {
+  gap: var(--space-1-5);
+  max-width: 100%;
+  height: 28px;
+  padding: 0 var(--space-1-5) 0 var(--space-2);
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  font-weight: var(--weight-regular);
+}
+
+.dropdown.compact .dropdown-button:hover:not(:disabled),
+.dropdown.compact .dropdown-button[aria-expanded="true"] {
+  background: var(--menu);
+}
+
+.dropdown.compact svg.i {
+  flex: none;
+}
+
+.dropdown-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  min-width: 100%;
+  max-height: min(320px, 60vh);
+  margin: 0;
+  padding: var(--space-1-5);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--menu);
+  border: 1px solid var(--menu-line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+}
+
+/* It opens from its left edge, which sits inside the pane or the form. */
+.dropdown.compact .dropdown-list,
+.dropdown.field .dropdown-list {
+  right: auto;
+  left: 0;
+}
+
+.dropdown-list [role="option"] {
+  padding: var(--space-1-5) var(--space-2-5);
+  border-radius: var(--radius-md);
+  color: var(--tx);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dropdown-list [role="option"].active {
+  background: var(--menu-hover);
+}
+
+.dropdown-list [role="option"][aria-selected="true"] {
+  font-weight: var(--weight-semibold);
+}
+
+.dropdown-group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dropdown-group-label {
+  padding: var(--space-2) var(--space-2-5) var(--space-1);
+  color: var(--tx2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}

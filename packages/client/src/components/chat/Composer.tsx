@@ -14,6 +14,7 @@ import { CHAT_COPY } from "../../chats.ts";
 import { SendIcon, StopIcon } from "../icons.tsx";
 import { AnnotationChip, type ChipRow } from "./AnnotationChip.tsx";
 import { EMPTY_DRAFT, joinDrafts, useComposerDraft } from "./composer-drafts.ts";
+import { Button } from "../controls/Button.tsx";
 
 interface ComposerProps {
   /**
@@ -95,6 +96,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
   return (
     <form
       className={draftOnly ? "chat-composer draft-only" : "chat-composer"}
+      data-actions="composer"
       aria-label={draftOnly ? SEND_COPY.draft : undefined}
       onSubmit={(e) => {
         e.preventDefault();
@@ -144,27 +146,25 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           <div className="composer-slot" data-slot="end">
             {/* Keyed: Stop is its own button, so it never takes over Send's focus or a press that began on Send. */}
             {running && !draftOnly ? (
-              <button
+              <Button
                 key="stop"
-                type="button"
+                size="sm"
                 className="composer-send stop tip-above tip-end"
-                aria-label={CHAT_COPY.stop}
-                data-tip={CHAT_COPY.stop}
+                icon={<StopIcon />}
+                label={CHAT_COPY.stop}
                 onClick={onStop}
-              >
-                <StopIcon />
-              </button>
+              />
             ) : (
-              <button
+              <Button
                 key="send"
                 type="submit"
+                variant="primary"
+                size="sm"
                 className="composer-send tip-above tip-end"
-                aria-label={CHAT_COPY.send}
-                data-tip={CHAT_COPY.send}
+                icon={<SendIcon />}
+                label={CHAT_COPY.send}
                 disabled={empty || running || over}
-              >
-                <SendIcon />
-              </button>
+              />
             )}
           </div>
         </div>
@@ -173,16 +173,14 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
         <div className="composer-row">
           {below}
           {draftOnly && (
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => {
                 setDraft(EMPTY_DRAFT);
                 setError(null);
               }}
             >
               {SEND_COPY.discard}
-            </button>
+            </Button>
           )}
         </div>
       )}

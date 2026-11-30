@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DENY_REASON_MAX, type ApprovalAnswer } from "@featra/work-format/approvals";
+import { Button } from "../controls/Button.tsx";
 
 /** The Deny answer, with the user's reason when they gave one. */
 export const denyAnswer = (reason: string): ApprovalAnswer =>
@@ -43,9 +44,9 @@ export function DenyWithReason({
           deny();
         }}
       />
-      <button type="button" className="btn" disabled={busy} onClick={deny}>
+      <Button disabled={busy} onClick={deny}>
         {action}
-      </button>
+      </Button>
     </>
   );
 }

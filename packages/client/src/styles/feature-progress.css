@@ -1,35 +1,5 @@
 /* The feature progress pane (STORY-24): a card pane's frame, with the feature's facts and one line per story. */
 
-/* Its opener on a feature row: an icon button beside the title; Review (STORY-69) is one too. */
-.row-progress,
-.row-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-left: var(--space-1-5);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--tx3);
-  vertical-align: middle;
-  cursor: pointer;
-}
-
-.row-progress:hover,
-.row-icon:hover,
-.row-progress[aria-expanded="true"] {
-  background: var(--row);
-  color: var(--acc);
-}
-
-/* Beside Review draft in a chat's header, the next button sits next to the one before. */
-.chat-head .review-draft + .review-draft,
-.chat-head .review-draft + .browser-tools-switch,
-.chat-head .browser-tools-switch + .review-draft {
-  margin-left: var(--space-2);
-}
 .fp-facts {
   display: grid;
   grid-template-columns: max-content 1fr;

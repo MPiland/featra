@@ -12,6 +12,7 @@ import { QuestionCard } from "./QuestionCard.tsx";
 import { StoryBrief } from "./StoryBrief.tsx";
 import { ToolRow } from "./ToolRow.tsx";
 import { UserMessage, type LoadImage } from "./UserMessage.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /**
  * What the transcript offers: a new chat with the same role, for a chat whose history is gone, and the answers to a
@@ -53,11 +54,7 @@ function Item({ item, actions }: { item: ChatItem; actions: TranscriptActions })
       return (
         <p className={item.notice.type === "stopped" ? "chat-notice" : "chat-notice bad"} role="status">
           {noticeText(item.notice)}
-          {item.notice.type === "gone" && (
-            <button type="button" className="btn" onClick={actions.onNewChat}>
-              {CHAT_COPY.newChat}
-            </button>
-          )}
+          {item.notice.type === "gone" && <Button onClick={actions.onNewChat}>{CHAT_COPY.newChat}</Button>}
         </p>
       );
     default:

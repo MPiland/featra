@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, SEND_BACK_MAX, type Card } from "@featra/work-format";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
+import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
 
@@ -60,6 +61,15 @@ describe("AC1: Send back… asks for a reason and can't be sent without one", ()
     expect(history(app).some((e) => e.field === "sent-back")).toBe(false);
     await app.user.type(reason, "Too big");
     expect(send.disabled).toBe(false);
+  });
+
+  it("Send is the form's one primary, beside a secondary Cancel (STORY-78 AC2)", async () => {
+    const { app, pane } = await chatWithDraft();
+    await app.user.click(await within(pane).findByRole("button", { name: "Send back…" }));
+    const form = within(pane).getByRole("form", { name: "Send back" });
+    expect(variantOf(within(form).getByRole("button", { name: "Send" }))).toBe("primary");
+    expect(variantOf(within(form).getByRole("button", { name: "Cancel" }))).toBe("secondary");
+    expect(actionGroupProblems()).toEqual([]);
   });
 
   it("Cancel closes the form without sending, and Escape cancels the form rather than closing the pane", async () => {

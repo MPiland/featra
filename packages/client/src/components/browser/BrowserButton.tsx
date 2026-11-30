@@ -3,6 +3,7 @@ import { BROWSER_COPY } from "../../browser.ts";
 import type { CardBridge } from "../../card-pane.ts";
 import { useCard } from "../work/useCard.ts";
 import { OpenBrowserContext } from "./browser-context.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** Browser (STORY-74): opens a story's or feature's running app in the Browser pane, or closes the pane showing it. */
 export function BrowserButton({ id }: { id: string }) {
@@ -10,15 +11,14 @@ export function BrowserButton({ id }: { id: string }) {
   if (!opener) return null;
   const shown = opener.shown === id;
   return (
-    <button
-      type="button"
-      className="review-draft"
+    <Button
+      size="sm"
       aria-expanded={shown}
       aria-controls={shown ? opener.paneId : undefined}
       onClick={() => opener.toggle(id)}
     >
       {BROWSER_COPY.open}
-    </button>
+    </Button>
   );
 }
 

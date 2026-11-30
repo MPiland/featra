@@ -84,3 +84,4 @@ What becomes easier or harder, and what we must now do.
 | [0050](0050-agents-drive-the-browser-pane.md)                    | Agents drive the Browser pane: tools over the Featra MCP, the user's pane, hosts asked first             | proposed |
 | [0051](0051-design-tokens-ui-font-and-markdown.md)               | Design tokens, a bundled UI font and rendered markdown in the chat                                       | proposed |
 | [0052](0052-the-standard-composer.md)                            | The standard composer: one box, a row of menus, labelled choices                                         | proposed |
+| [0053](0053-one-set-of-controls.md)                              | One set of controls: Button, Dropdown and one field style                                                | proposed |

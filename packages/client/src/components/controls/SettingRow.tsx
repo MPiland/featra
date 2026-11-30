@@ -42,6 +42,7 @@ export function SettingRow({ id, label, help, status, override, children }: Sett
               <button
                 type="button"
                 className="link"
+                data-control="link"
                 aria-label={override.resetLabel}
                 title={appDefaultText(override.defaultLabel)}
                 onClick={override.onReset}

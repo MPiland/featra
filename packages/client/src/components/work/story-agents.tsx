@@ -7,6 +7,7 @@ import type { HoldAction } from "./HoldStory.tsx";
 import type { MergeAction } from "./MergeStory.tsx";
 import { StoryStop, type StopActions } from "./StoryStop.tsx";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** What a story row needs to start the story's agent and to show it (STORY-9). */
 export interface StoryAgents {
@@ -81,15 +82,14 @@ export function StoryAgent({ id }: { id: string }) {
   if (featureActive && isStartable(story.stage)) {
     return (
       <span className="story-agent">
-        <button
-          type="button"
-          className="review-draft"
+        <Button
+          size="sm"
           disabled={busy}
-          aria-label={WORK_COPY.startOf(id)}
+          label={WORK_COPY.startOf(id)}
           onClick={() => void run(() => agents.start(id))}
         >
           {WORK_COPY.start}
-        </button>
+        </Button>
         {error && (
           <span className="card-error" role="alert">
             {error}
@@ -106,14 +106,9 @@ export function StoryAgent({ id }: { id: string }) {
       {story.session !== null && agents.hasChat(story.session) && (
         <>
           {" · "}
-          <button
-            type="button"
-            className="review-draft"
-            aria-label={WORK_COPY.openSessionOf(id)}
-            onClick={() => agents.open(story.session ?? "")}
-          >
+          <Button size="sm" label={WORK_COPY.openSessionOf(id)} onClick={() => agents.open(story.session ?? "")}>
             {WORK_COPY.openSession}
-          </button>
+          </Button>
         </>
       )}{" "}
       {stop}

@@ -63,37 +63,14 @@
   gap: var(--space-1);
 }
 
-/* Send: a round icon button; Stop takes its place while the agent works. Their tooltips (tooltip.css) show above them,
-   ending at their right edge, and the row's menus' above them: the composer is at the window's foot. */
+/* Send (a primary Button) and Stop (a secondary one) are round; Stop takes Send's place while the agent works. Their
+   tooltips (tooltip.css) show above them, ending at their right edge, and the row's menus' above them: the composer is
+   at the window's foot. */
 .composer-send {
-  position: relative;
-  display: grid;
-  place-items: center;
   width: 28px;
   height: 28px;
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-round);
-  background: var(--accbg);
-  color: var(--on-acc);
-  cursor: pointer;
 }
-
-.composer-send:hover:not(:disabled) {
-  filter: brightness(1.12);
-}
-
-.composer-send:disabled {
-  background: var(--row2);
-  color: var(--tx3);
-  cursor: default;
-}
-
-.composer-send.stop {
-  background: var(--tx);
-  color: var(--bg);
-}
-
 /* STORY-22, STORY-82: the session controls and the context meter, in one small row under the composer's box. Nothing in
    it wraps: a long name is cut with an ellipsis, and the meter keeps its place at the row's end. */
 .composer-row {

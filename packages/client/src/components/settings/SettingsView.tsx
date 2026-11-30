@@ -51,6 +51,7 @@ export function SettingsView(props: SettingsViewProps) {
                     <button
                       type="button"
                       className={p.id === current?.id ? "nav on" : "nav"}
+                      data-control="nav"
                       aria-current={p.id === current?.id ? "page" : undefined}
                       onClick={() => onPage(p.id)}
                     >

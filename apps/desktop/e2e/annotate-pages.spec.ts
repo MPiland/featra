@@ -5,6 +5,7 @@ import { openStoryBrowser } from "./browser-journey.ts";
 import type { BrowserHandle } from "../src/browser-pane.ts";
 import { browserBox, browserClick, browserPainted, browserUrl, inBrowserPage } from "./browser-page.ts";
 import { project } from "./draft-project.ts";
+import { choose, dropdown } from "./dropdown.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize } from "./ux-shot.ts";
 
@@ -105,7 +106,7 @@ test("Annotate: markers come back after a reload, picks work on later pages, and
     // A phone, and a page with no viewport meta: laid out at 980 px and drawn scaled, scrolled down. A screenshot of
     // the block's rect is all the block's magenta, edge to edge. The layout is the document's width (980); innerWidth
     // is the visual viewport, 375 px over the initial scale (375 / 980), which Chromium rounds up to a whole px.
-    await browser.getByRole("combobox", { name: "Device" }).selectOption({ label: "iPhone SE" });
+    await choose(dropdown(browser, "Device"), { label: "iPhone SE" });
     const address = browser.getByRole("textbox", { name: "Address" });
     await address.fill(`${url}/plain`);
     await address.press("Enter");

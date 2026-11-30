@@ -15,6 +15,7 @@ import { AcceptStory } from "../work/AcceptStory.tsx";
 import { MergeStory, type MergeAction } from "../work/MergeStory.tsx";
 import { NotMerged } from "../work/NotMerged.tsx";
 import { StoryStop, type StopActions, type StopState } from "../work/StoryStop.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** The chat the user opened: its id and the role it started from. */
 export interface OpenChat {
@@ -76,7 +77,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
   };
   return (
     <section className="chat" aria-label={roleName} data-chat={chat.id}>
-      <header className="chat-head">
+      <header className="chat-head" data-actions="chat">
         <span className="chat-role">{roleName}</span>
         {!chat.subagent && (
           <span className="chat-meta">
@@ -90,17 +91,16 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
         {headerExtra}
         {!chat.subagent && <BrowserToolsSwitch chats={chats} id={chat.id} onError={setActionError} />}
         {chat.subagent?.stoppable && (
-          <button
-            type="button"
-            className="review-draft"
-            aria-label={CHAT_COPY.stopSubagent(roleName)}
+          <Button
+            size="sm"
+            label={CHAT_COPY.stopSubagent(roleName)}
             onClick={() => {
               setActionError(null);
               void chats.stop(chat.id).then(setActionError);
             }}
           >
             {CHAT_COPY.stop}
-          </button>
+          </Button>
         )}
         {chat.story && story && (
           <StoryStop
@@ -128,10 +128,10 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
         }}
       />
       {chat.story && story && (
-        <div className="chat-accept">
+        <div className="chat-accept" data-actions="story">
           {story.awaiting && <AcceptStory id={chat.story} actions={story.acceptance} />}
           {story.notMerged && <NotMerged reason={story.notMerged} />}
-          <MergeStory id={chat.story} mergeable={story.mergeable} merge={story.merge} />
+          <MergeStory id={chat.story} mergeable={story.mergeable} merge={story.merge} besideAccept={story.awaiting} />
         </div>
       )}
       {readOnly && (

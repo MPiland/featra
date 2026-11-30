@@ -91,8 +91,9 @@ export const chatRow = (title: string) =>
     (r) => r.querySelector(".chat-row-title")?.textContent === title,
   )!;
 
+/** Send to's dropdown: named by its label, then the chat chosen ("Send to Dev Lead"). */
 export const target = (pane: HTMLElement) =>
-  within(pane).getByRole<HTMLSelectElement>("combobox", { name: SEND_COPY.sendTo });
+  within(pane).getByRole("button", { name: (name) => name.startsWith(`${SEND_COPY.sendTo} `) });
 export const sendButton = (pane: HTMLElement) =>
   within(pane).getByRole<HTMLButtonElement>("button", { name: SEND_COPY.send });
 export const draftForm = () => screen.findByRole("form", { name: SEND_COPY.draft });

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
 import type { MergeResult } from "../../card-pane.ts";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** What Merge calls: the story's id. */
 export type MergeAction = (id: string) => Promise<MergeResult>;
@@ -10,8 +11,12 @@ export type MergeAction = (id: string) => Promise<MergeResult>;
  * Merge for a Verified story (STORY-12), beside Accept and Send back: in its card pane, its Work row and its session,
  * from the same state. The user's own action, with no confirmation. A refusal or conflict shows in one sentence next to
  * the button, which stays; once merged, what couldn't be removed is said in its place.
+ *
+ * It is its group's primary action (STORY-78), unless Accept is offered too: the story then waits on the user's
+ * acceptance, which stays the one primary, and Merge is secondary beside it.
  */
-export function MergeStory({ id, mergeable, merge }: { id: string; mergeable: boolean; merge: MergeAction }) {
+export function MergeStory(props: { id: string; mergeable: boolean; merge: MergeAction; besideAccept?: boolean }) {
+  const { id, mergeable, merge, besideAccept = false } = props;
   const { busy, error, run } = useAction();
   const [remains, setRemains] = useState<string[]>([]);
   if (!mergeable && !busy && !error && remains.length === 0) return null;
@@ -23,15 +28,15 @@ export function MergeStory({ id, mergeable, merge }: { id: string; mergeable: bo
   return (
     <span className="story-action">
       {(mergeable || busy) && (
-        <button
-          type="button"
-          className="review-draft"
+        <Button
+          variant={besideAccept ? "secondary" : "primary"}
+          size="sm"
           disabled={busy}
-          aria-label={`${MERGE_COPY.merge} ${id}`}
+          label={`${MERGE_COPY.merge} ${id}`}
           onClick={() => void run(go)}
         >
           {busy ? MERGE_COPY.merging : MERGE_COPY.merge}
-        </button>
+        </Button>
       )}
       {error && (
         <span className="card-error" role="alert">

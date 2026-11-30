@@ -3699,3 +3699,46 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Focus frame**: only the text carries `data-focus-frame`, and its value is the selector of the wrapper whose ring shows (`.composer-box`). Buttons show their own ring with no marker, so FEAT-22's + and mic need none.
 - **CSS**: the composer's rules live in `composer.css`; one shared `[data-tip]` tooltip rule (`tooltip.css`, below by default, `tip-above` and `tip-end` variants, also on `:focus-visible`) replaces the title bar's and the chat list's copies.
 - **ADR 0052** records the standard composer; ADR 0051 is amended to point to it.
+
+## 2026-11-30 — STORY-78 one set of buttons, fields and menus (developer)
+
+- **Button**: `Button` is every action button.
+  - Variants: primary, secondary (the default), ghost and danger.
+  - Sizes: md is 32 px (dialogs, forms, pages); sm is 28 px (rows, the card pane, toolbars). A docked pane passes sm down (`ButtonSizeContext`).
+  - The old faces are gone: `.btn`, `review-draft`, `browser-button` and `card-close`.
+  - The variant and size names, and the raw-button kinds, live in `src/controls.ts` (`@featra/client/controls`). Tests and journeys import them.
+- **Raw buttons**: a raw `<button>` is allowed only as a control of its own kind, named in `data-control`: row, disclosure, nav, link, thumb, chip, inline-text, menuitem, menu, switch or dropdown.
+- **Primary and danger**:
+  - Each `data-actions` group has one primary at most. Accept, Merge, Approve, Send, Create and Start are primary.
+  - Abandon, Discard card and Reject's Delete are danger. Reject's own button stays secondary; its confirmation asks first, as before.
+  - **Merge beside Accept is secondary** (row, card pane, chat), so Accept stays the one primary. Merge alone is primary. This is a developer call; the Dev Lead is asked to confirm it.
+- **Dropdown**: every native select is now Featra's `Dropdown`:
+  - the bug's Place it and Suspected cause;
+  - Send to;
+  - the browser's Device, a compact list with Custom and Presets headings.
+
+  Each keeps its options, value and label. A form's field (`labelledBy`) is named by its label and then its choice. Typeahead moves to the next choice that starts with a typed letter.
+
+- **Fields**:
+  - `.text-field` and `.dropdown-button` share one rule per state in `fields.css`: rest, hover, focus, disabled and error.
+  - Toolbar fields are `.text-field.sm` (28 px).
+  - Inline text, Send back's reason, the annotation comment and New role's name are now text fields.
+  - Only the composer and the segmented control frame their own.
+- **Tooltips**:
+  - An icon-only Button requires a `label`, which is its name and its tooltip.
+  - `shortcut` adds the keys to the tooltip and sets `aria-keyshortcuts`: the title bar's sidebar toggle shows "Toggle sidebar Ctrl+B", and New chat its keys.
+  - Allow for chat keeps its native `title` (the rule it covers), as its test expects.
+- **Primary contrast**: the primary fill meets 3:1 on the window, sidebar, rows and dialogs in both themes (`primary-contrast.test.ts`). This was carried over from the STORY-82 review.
+- **Spec-changed tests**: these tests change because the spec changed.
+  - Choosing from a dropdown:
+    - `file-bug`, `browser-pane`, `browser-pane-states`, `send-annotations` and `browser-steps`/`send-steps` choose from the Dropdown, by click or keys. They read `data-value`, where they read a select's value before.
+    - The e2e specs `file-bug`, `browser-pane`, `annotate-pages` and `send-annotations` do the same (`e2e/dropdown.ts`).
+    - `file-bug.test` lists the card's buttons with the place's dropdown first.
+  - Variants and classes:
+    - `browser-annotate` expects Discard to be danger.
+    - `review-screen` reads Back's `.button` rule; the `review-draft` margin checks went with that class.
+    - `standard-composer` expects Send's class `button icon composer-send tip-above tip-end` and the primary variant.
+    - `chat-draft` looks for Review draft by its name.
+  - Heights in `work-layout.spec`:
+    - the row's line of marks is at most 28 px (was 22);
+    - New bug is 28 px beside the 24 px chips (was one 24 px height for both).

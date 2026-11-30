@@ -8,6 +8,7 @@ import { launch, tempUserData } from "./app.ts";
 import { openStoryBrowser } from "./browser-journey.ts";
 import { browserBox, browserClick, browserShot, inBrowserPage } from "./browser-page.ts";
 import { project } from "./draft-project.ts";
+import { choose, dropdown, optionsOf } from "./dropdown.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 
@@ -82,9 +83,9 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     await expect(list.getByRole("listitem")).toHaveCount(2);
 
     // Send is tied to the story's session.
-    const target = browser.getByRole("combobox", { name: "Send to" });
+    const target = dropdown(browser, "Send to");
     const send = browser.getByRole("button", { name: "Send", exact: true });
-    await expect(target.locator("option:checked")).toHaveText(new RegExp(`^${id}`));
+    await expect(target.locator(".dropdown-value")).toHaveText(new RegExp(`^${id}`));
     await expect(send).toBeEnabled();
     await browserShot(app, page, "feat10-send-control");
 
@@ -196,9 +197,9 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     await expect(note).toBeFocused();
     await note.fill("Ask the Dev Lead about this");
     await again.getByRole("button", { name: "Done", exact: true }).click();
-    const picker = again.getByRole("combobox", { name: "Send to" });
-    const lead = await picker.locator("option").filter({ hasNotText: id }).first().getAttribute("value");
-    await picker.selectOption(lead ?? "");
+    const picker = dropdown(again, "Send to");
+    const lead = (await optionsOf(picker)).find((o) => o.value && !o.label.includes(id))?.value;
+    await choose(picker, { value: lead ?? "" });
     await again.getByRole("button", { name: "Send", exact: true }).click();
     const leadChat = page.getByRole("region", { name: "Dev Lead" });
     await expect(leadChat.getByRole("button", { name: "Annotations · 1" })).toBeVisible();

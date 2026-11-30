@@ -1,40 +1,12 @@
 /* Review actions on a draft card: Send back, Approve and Reject (STORY-50, STORY-51). */
 
-/* The app's action button (STORY-62): one quiet family, a light face with a hairline border, compact (20px) in rows and
-   lines of text, regular (28px) in a card's action rows. Hold on keeps the accent's pressed state. A chat's browser tools
-   switch (STORY-40) has its own class and this face. */
-.browser-tools-switch,
-.review-draft {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  margin-left: var(--space-2);
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--menu);
-  color: var(--tx);
-  font: inherit;
-  font-size: var(--text-xs);
-  line-height: var(--leading-none);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.review-draft:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]),
-.browser-tools-switch:hover:not([aria-pressed="true"]) {
-  background: var(--menu-hover);
-}
-
-.review-draft:disabled,
-.review-draft[aria-disabled="true"] {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.chat-head .review-draft,
-.chat-head .browser-tools-switch {
+/* A chat's header buttons (Buttons, button.css) sit at its right end, side by side. */
+.chat-head > :not(.button) + .button {
   margin-left: auto;
+}
+
+.chat-head > .button + .button {
+  margin-left: var(--space-2);
 }
 
 /* The switch says its state after its name (STORY-40): "Browser tools: Off", and On in the accent while pressed. */
@@ -48,14 +20,6 @@
 .browser-tools-switch[aria-pressed="true"] .browser-tools-state {
   color: inherit;
   font-weight: var(--weight-semibold);
-}
-
-/* Hold turned on (STORY-61): a tinted pressed state, the accent's border and text on a light wash of it. */
-.review-draft[aria-pressed="true"],
-.browser-tools-switch[aria-pressed="true"] {
-  border-color: var(--acc);
-  background: color-mix(in srgb, var(--acc) 12%, var(--menu));
-  color: var(--acc);
 }
 
 /* Why a story didn't merge on its own (STORY-60): a warning, not an error. It reads as a problem without alarm
@@ -88,20 +52,7 @@
 }
 
 .send-back textarea {
-  box-sizing: border-box;
   width: 100%;
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid var(--menu-line);
-  border-radius: var(--radius-md);
-  background: var(--row);
-  color: var(--tx);
-  font: inherit;
-  resize: vertical;
-}
-
-.send-back .btn:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .send-back-actions {
@@ -131,10 +82,4 @@
 
 .draft-ask p {
   margin: 0 0 var(--space-1-5);
-}
-
-.draft-review .btn:disabled,
-.draft-ask .btn:disabled {
-  opacity: 0.6;
-  cursor: default;
 }

@@ -20,6 +20,7 @@ function Card({ card, tagged, waiting }: { card: BoardCard; tagged: boolean; wai
       <button
         type="button"
         className="bcard-open"
+        data-control="row"
         aria-expanded={shown}
         aria-controls={shown ? paneId : undefined}
         onClick={() => open(story.id)}
@@ -64,6 +65,7 @@ export function StageBoard({ list, chats }: { list: WorkList; chats: readonly Ch
       key={id ?? ""}
       type="button"
       className={feature === id ? "fchip on" : "fchip"}
+      data-control="chip"
       aria-pressed={feature === id}
       onClick={() => setChosen(id)}
     >

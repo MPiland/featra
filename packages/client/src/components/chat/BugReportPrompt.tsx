@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import { BUG_COPY, type BugPlacements, type BugReport } from "@featra/work-format/bug-copy";
 import { PlacementSelect } from "../bugs/PlacementSelect.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /**
  * The Dev Lead's `report_bug` (STORY-13), in its chat and the Inbox: the bug, where Featra proposes it goes, a way to
@@ -35,18 +36,13 @@ export function BugReportPrompt({
       {description && <p className="bug-description">{description}</p>}
       {cause && <p className="meta">{BUG_COPY.causedBy(cause)}</p>}
       <PlacementSelect placements={{ proposed, choices }} value={placement} onChange={setPlacement} disabled={busy} />
-      <div className="chat-approval-actions">
-        <button
-          type="button"
-          className="btn primary"
-          disabled={busy}
-          onClick={() => void answer({ choice: "allow", option: placement })}
-        >
+      <div className="chat-approval-actions" data-actions="prompt">
+        <Button variant="primary" disabled={busy} onClick={() => void answer({ choice: "allow", option: placement })}>
           {BUG_COPY.create}
-        </button>
-        <button type="button" className="btn" disabled={busy} onClick={() => void answer({ choice: "deny" })}>
+        </Button>
+        <Button disabled={busy} onClick={() => void answer({ choice: "deny" })}>
           {BUG_COPY.cancel}
-        </button>
+        </Button>
       </div>
       {error && (
         <p className="chat-error" role="alert">

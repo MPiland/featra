@@ -4,6 +4,8 @@ import type { WorkList } from "@featra/work-format/work-list";
 import { SEND_COPY, sendChoices, sendTarget } from "../../annotation-send.ts";
 import type { AnnotateBridge } from "../../annotations.ts";
 import { ComposerDraftsContext, draftSend } from "../chat/composer-drafts.ts";
+import { Button } from "../controls/Button.tsx";
+import { Dropdown } from "../controls/Dropdown.tsx";
 
 /** What Send needs from the pane's host: the project's Work list and chats, and a way to open a chat. */
 export interface SendTo {
@@ -51,31 +53,24 @@ export function AnnotationSend(props: {
 
   return (
     <div className="annotation-send">
-      <label className="annotation-send-to" htmlFor={field}>
+      <label className="annotation-send-to" id={`${field}-label`} htmlFor={field}>
         {SEND_COPY.sendTo}
       </label>
-      {/* A native list: it opens over the page's view, which covers any list drawn in the pane. */}
-      <select
+      {/* The page's view hides while the list is open (BrowserViewport), so the list isn't drawn under it. */}
+      <Dropdown
         id={field}
-        className="text-field"
+        labelledBy={`${field}-label`}
+        name={SEND_COPY.sendTo}
         value={chosen ?? ""}
-        onChange={(e) => setPicked(e.target.value || null)}
-      >
-        {!chosen && <option value="">{SEND_COPY.choose}</option>}
-        {choices.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        className="btn primary"
-        disabled={!ready || !chosen || !drafts || sending}
-        onClick={() => void send()}
-      >
+        onChange={(value) => setPicked(value || null)}
+        options={[
+          ...(chosen ? [] : [{ value: "", label: SEND_COPY.choose }]),
+          ...choices.map((c) => ({ value: c.id, label: c.label })),
+        ]}
+      />
+      <Button variant="primary" disabled={!ready || !chosen || !drafts || sending} onClick={() => void send()}>
         {SEND_COPY.send}
-      </button>
+      </Button>
       {error && (
         <p className="card-error" role="alert">
           {error}

@@ -7,6 +7,7 @@ import { SegmentedControl } from "../controls/SegmentedControl.tsx";
 import { SettingRow } from "../controls/SettingRow.tsx";
 import { Switch } from "../controls/Switch.tsx";
 import { SettingsGroup } from "./SettingsGroup.tsx";
+import { Button } from "../controls/Button.tsx";
 
 type Field = "devServerCommand" | "devServerInstall" | "devServerUrl" | "testScreenshots";
 const FIELDS = ["devServerCommand", "devServerInstall", "devServerUrl", "testScreenshots"] as const satisfies Field[];
@@ -84,7 +85,7 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
             <div className="setting-help">
               <span>{COPY.changed}: </span>
               <code>{view[f]}</code>{" "}
-              <button type="button" className="link" onClick={() => void change({ confirm: true })}>
+              <button type="button" className="link" data-control="link" onClick={() => void change({ confirm: true })}>
                 {COPY.confirm}
               </button>
             </div>
@@ -143,9 +144,9 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
         {field("devServerUrl", COPY.url, COPY.urlHint)}
         {field("testScreenshots", COPY.shots, COPY.shotsHint)}
         <div className="setting-row">
-          <button type="button" className="btn primary" disabled={dirty.length === 0} onClick={() => void save()}>
+          <Button variant="primary" disabled={dirty.length === 0} onClick={() => void save()}>
             {COPY.save}
-          </button>
+          </Button>
           {saved && dirty.length === 0 && (
             <span role="status" className="setting-help">
               {COPY.saved}

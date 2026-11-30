@@ -9,6 +9,7 @@ import { isMerged, MERGE_COPY, recordEvidence, setStatus, type Card } from "@fea
 import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
+import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
 
@@ -60,6 +61,25 @@ describe("AC1: Merge on a Verified story", () => {
     await reviewed({}, "Acceptance");
     await waitFor(() => expect(merge(rowOf())).toBeTruthy());
     expect(within(rowOf()).getByRole("button", { name: "Accept STORY-5" })).toBeTruthy();
+  });
+
+  it("is primary on its own in the row, pane and session (STORY-78 AC2)", async () => {
+    const app = await reviewed();
+    await waitFor(() => expect(merge(rowOf())).toBeTruthy());
+    for (const scope of [rowOf(), await openPane(app), await openSession(app)]) {
+      expect(variantOf(merge(scope))).toBe("primary");
+    }
+    expect(actionGroupProblems()).toEqual([]);
+  });
+
+  it("is secondary beside Accept, which stays the one primary (STORY-78 AC2)", async () => {
+    const app = await reviewed({}, "Acceptance");
+    await waitFor(() => expect(merge(rowOf())).toBeTruthy());
+    for (const scope of [rowOf(), await openPane(app), await openSession(app)]) {
+      expect(variantOf(merge(scope))).toBe("secondary");
+      expect(variantOf(within(scope).getByRole("button", { name: "Accept STORY-5" }))).toBe("primary");
+    }
+    expect(actionGroupProblems()).toEqual([]);
   });
 
   it("is not offered on a story that isn't Verified, or isn't in review", async () => {

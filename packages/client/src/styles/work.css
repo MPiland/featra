@@ -215,6 +215,11 @@
   flex: none;
 }
 
+/* A feature's buttons beside its title: Review draft, Open, Review and Progress (Buttons, button.css). */
+.frow .fn > .button {
+  margin-left: var(--space-2);
+}
+
 .kidsbox {
   background: var(--side);
 }

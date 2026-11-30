@@ -9,6 +9,7 @@ import { ProjectWorkGroups } from "./settings/ProjectWorkGroups.tsx";
 import { SettingsGroup } from "./settings/SettingsGroup.tsx";
 import { SetupResult } from "./SetupResult.tsx";
 import { useSetupPage } from "./useSetupPage.tsx";
+import { Button } from "./controls/Button.tsx";
 
 export interface ProjectSetupPageProps {
   bridge: FeatraBridge;
@@ -35,11 +36,7 @@ interface SetupSection {
 export function ProjectSetupPage({ bridge, dir, defaults, onSkip, onDone }: ProjectSetupPageProps) {
   const { phase, choice, overrides, retry, toggle, setValue, setUp } = useSetupPage(bridge, dir);
   const copy = SETUP_PAGE_COPY;
-  const skip = (
-    <button type="button" className="btn" onClick={onSkip}>
-      {copy.skip}
-    </button>
-  );
+  const skip = <Button onClick={onSkip}>{copy.skip}</Button>;
 
   let content: ReactNode;
   switch (phase.kind) {
@@ -60,9 +57,9 @@ export function ProjectSetupPage({ bridge, dir, defaults, onSkip, onDone }: Proj
           </p>
           <div className="setup-actions">
             {skip}
-            <button type="button" className="btn primary" onClick={retry}>
+            <Button variant="primary" onClick={retry}>
               {copy.retry}
-            </button>
+            </Button>
           </div>
         </>
       );
@@ -111,9 +108,9 @@ export function ProjectSetupPage({ bridge, dir, defaults, onSkip, onDone }: Proj
           </p>
           <div className="setup-actions">
             {skip}
-            <button type="button" className="btn primary" disabled={phase.running} onClick={() => void setUp()}>
+            <Button variant="primary" disabled={phase.running} onClick={() => void setUp()}>
               {phase.running ? copy.settingUp : copy.setUp}
-            </button>
+            </Button>
           </div>
         </>
       );

@@ -4,6 +4,7 @@ import { CHECKS_PAGE_COPY as COPY } from "../../checks-bridge.ts";
 import { SegmentedControl } from "../controls/SegmentedControl.tsx";
 import { SettingRow } from "../controls/SettingRow.tsx";
 import { SettingsGroup } from "./SettingsGroup.tsx";
+import { Button } from "../controls/Button.tsx";
 
 const WHERE = [
   { value: "ci", label: COPY.ci },
@@ -81,6 +82,7 @@ export function ProjectChecks({ checks, dir }: { checks: ChecksBridge; dir: stri
               <button
                 type="button"
                 className="link"
+                data-control="link"
                 onClick={() => void change({ confirm: view.unconfirmed.filter((u) => u === f) })}
               >
                 {COPY.confirm}
@@ -93,7 +95,12 @@ export function ProjectChecks({ checks, dir }: { checks: ChecksBridge; dir: stri
               <div key={`${p.source}:${p.value}`} className="setting-help">
                 <span>{COPY.proposed(p.source)}: </span>
                 <code>{p.value}</code>{" "}
-                <button type="button" className="link" onClick={() => setDraft({ ...draft, [f]: p.value })}>
+                <button
+                  type="button"
+                  className="link"
+                  data-control="link"
+                  onClick={() => setDraft({ ...draft, [f]: p.value })}
+                >
                   {COPY.use}
                 </button>
               </div>
@@ -130,9 +137,9 @@ export function ProjectChecks({ checks, dir }: { checks: ChecksBridge; dir: stri
         {field("testReportArtifact", COPY.reportArtifact, COPY.reportArtifactHint)}
         {field("testReportFiles", COPY.reportFiles, COPY.reportFilesHint)}
         <div className="setting-row">
-          <button type="button" className="btn primary" disabled={dirty.length === 0} onClick={() => void save()}>
+          <Button variant="primary" disabled={dirty.length === 0} onClick={() => void save()}>
             {COPY.save}
-          </button>
+          </Button>
           {saved && dirty.length === 0 && (
             <span role="status" className="setting-help">
               {COPY.saved}

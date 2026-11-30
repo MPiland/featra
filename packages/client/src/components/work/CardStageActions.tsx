@@ -29,12 +29,12 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose }: Car
   return (
     <>
       {view.type === "story" && (
-        <div className="draft-actions card-agent">
+        <div className="draft-actions card-agent" data-actions="card">
           <StoryAgent id={id} />
         </div>
       )}
       {(view.preview || view.browser) && (
-        <div className="draft-actions card-actions">
+        <div className="draft-actions card-actions" data-actions="card">
           {view.preview && (
             <PreviewStory key={`preview-${id}`} id={id} preview={(story) => work.previewStory(dir, story)} />
           )}
@@ -42,7 +42,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose }: Car
         </div>
       )}
       {view.designReview && (
-        <div className="draft-actions card-actions">
+        <div className="draft-actions card-actions" data-actions="card">
           <DesignReview
             key={`design-${id}`}
             id={id}
@@ -59,7 +59,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose }: Car
         </div>
       )}
       {view.awaiting && !readOnly && (
-        <div className="draft-actions card-actions">
+        <div className="draft-actions card-actions" data-actions="card">
           <AcceptStory
             key={`accept-${id}`}
             id={id}
@@ -71,11 +71,12 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose }: Car
         </div>
       )}
       {view.type === "story" && (!readOnly || view.abandonable === true) && (
-        <div className="draft-actions card-actions">
+        <div className="draft-actions card-actions" data-actions="card">
           <MergeStory
             key={`merge-${id}`}
             id={id}
             mergeable={view.mergeable === true}
+            besideAccept={view.awaiting === true && !readOnly}
             merge={(story) => work.mergeStory(dir, story)}
           />
           <HoldStory
@@ -98,7 +99,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose }: Car
       )}
       {view.type === "feature" && (
         // A feature is approved and merged on its review screen (STORY-70): its card links there.
-        <div className="draft-actions card-actions">
+        <div className="draft-actions card-actions" data-actions="card">
           <ReviewButton id={id} status={view.status} />
         </div>
       )}
