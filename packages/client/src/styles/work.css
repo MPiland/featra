@@ -1,12 +1,14 @@
 /* The Work list (STORY-3): epics, features and stories on one grid, after docs/mockups/app.html. */
 .work-list {
+  /* Every column, until work-columns.ts sets the ones shown on the list itself. */
+  --work-grid: 14px minmax(0, 1fr) 116px 184px 64px 176px;
   flex: 1;
   min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 16px;
+  gap: var(--space-4);
+  padding: var(--space-4);
 }
 
 .work-list .meta {
@@ -21,7 +23,7 @@
 .stale-error {
   margin: 0;
   color: var(--bad);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .work-problems summary {
@@ -30,8 +32,8 @@
 }
 
 .work-problems ul {
-  margin: 6px 0 0;
-  padding-left: 20px;
+  margin: var(--space-1-5) 0 0;
+  padding-left: var(--space-5);
   color: var(--tx2);
 }
 
@@ -40,7 +42,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
 }
 
 .work-toolbar > .new-bug-bar {
@@ -57,27 +59,27 @@
 .wfilter {
   display: flex;
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
   /* A list too narrow for them all scrolls the chips, not the page. */
   overflow-x: auto;
   scrollbar-width: none;
   /* Room for a chip's focus ring inside the scroller, taken back outside it. */
-  margin: -4px;
-  padding: 4px;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
 }
 
 .fchip {
   flex: none;
   height: 24px;
-  padding: 0 10px;
+  padding: 0 var(--space-2-5);
   white-space: nowrap;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--row);
   color: var(--tx2);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -87,35 +89,29 @@
   box-shadow: inset 0 0 0 1px var(--acc);
 }
 
-.fchip:focus-visible,
-.row-toggle:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
 /* Epic: a header that folds its features. */
 .epicblk {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .epich {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .epich h2 {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
 }
 
 .row-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -146,7 +142,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
 }
 
@@ -154,10 +150,10 @@
 .prow {
   display: grid;
   /* The columns shown (`work-columns.ts`), set on the list; the name column takes what the fixed columns leave. */
-  grid-template-columns: var(--work-grid, 14px minmax(0, 1fr) 116px 184px 64px 176px);
-  gap: 14px;
+  grid-template-columns: var(--work-grid);
+  gap: var(--space-3-5);
   align-items: center;
-  padding: 10px 14px;
+  padding: var(--space-2-5) var(--space-3-5);
   border-top: 1px solid var(--line);
 }
 
@@ -185,13 +181,13 @@
 
 .frow.hdr {
   border-top: 0;
-  padding: 8px 14px;
+  padding: var(--space-2) var(--space-3-5);
   background: var(--side);
 }
 
 .frow.hdr,
 .prow.phdr {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--tx3);
 }
 
@@ -205,13 +201,13 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 /* The toggle starts in the caret column, so the title lines up with the story titles. Only the title gives way. */
 .frow .fn .row-toggle {
   min-width: 0;
-  margin-left: -28px;
+  margin-left: calc(-1 * var(--space-6));
 }
 
 .frow .fn > :not(.row-toggle) {
@@ -224,7 +220,7 @@
 
 .prow .pn,
 .prow.phdr > :nth-child(2) {
-  padding-left: 18px;
+  padding-left: var(--space-4);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -234,7 +230,7 @@
 .st {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   max-width: 100%;
   vertical-align: middle;
 }
@@ -249,7 +245,7 @@
   width: 7px;
   height: 7px;
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--tx3);
 }
 
@@ -279,7 +275,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   min-width: 0;
 }
 
@@ -307,8 +303,8 @@
   display: flex;
   flex: 0 1 220px;
   margin-left: auto;
-  padding-left: 16px;
-  font-weight: 400;
+  padding-left: var(--space-4);
+  font-weight: var(--weight-regular);
 }
 
 /* It never shrinks below its label and the bar's 24 px: the title gives way (ellipsis) instead, so nothing clips. */
@@ -327,10 +323,6 @@
 }
 
 /* A bar with a breakdown takes focus and shows it in a tooltip above it (STORY-15); the list clips what goes below. */
-.pbar[tabindex]:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
 
 .pbar-tip {
   position: absolute;
@@ -338,9 +330,9 @@
   right: 0;
   background: var(--tip-bg);
   color: var(--tip-tx);
-  font-size: 11px;
-  padding: 3px 7px;
-  border-radius: 5px;
+  font-size: var(--text-xs);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
   white-space: nowrap;
   z-index: 9;
   pointer-events: none;
@@ -352,7 +344,7 @@
   min-width: 40px;
   max-width: 120px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--row2);
 }
@@ -371,12 +363,12 @@
 }
 
 .badge-review {
-  margin-left: 8px;
-  padding: 1px 6px;
+  margin-left: var(--space-2);
+  padding: var(--space-px) var(--space-1-5);
   border: 1px solid var(--warn);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--warn);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 16px;
 }
 

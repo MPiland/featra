@@ -2,8 +2,8 @@
 .titlebar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 6px 0 10px;
+  gap: var(--space-1);
+  padding: 0 var(--space-1-5) 0 var(--space-2-5);
   background: var(--side);
   border-bottom: 1px solid var(--line);
   user-select: none;
@@ -12,7 +12,7 @@
 }
 
 .titlebar.mac {
-  padding-left: 80px; /* room for the native traffic lights */
+  padding-left: var(--mac-lights-w); /* room for the native traffic lights */
 }
 
 .titlebar button,
@@ -23,7 +23,7 @@
 .tb {
   width: 32px;
   height: 30px;
-  border-radius: 7px;
+  border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
   color: var(--tx2);
@@ -51,14 +51,13 @@
 
 .tb.close:hover {
   background: var(--close-hover);
-  color: #ffffff;
+  color: var(--on-acc);
 }
 
 .tb:focus-visible,
 .nav:focus-visible,
 .mi:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: -2px;
+  outline-offset: var(--focus-inset);
 }
 
 .tb[data-tip]:hover::after,
@@ -70,9 +69,9 @@
   transform: translateX(-50%);
   background: var(--tip-bg);
   color: var(--tip-tx);
-  font-size: 11px;
-  padding: 3px 7px;
-  border-radius: 5px;
+  font-size: var(--text-xs);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
   white-space: pre;
   z-index: 9;
   pointer-events: none;
@@ -86,10 +85,10 @@
 }
 
 .ttl {
-  margin: 0 0 0 10px;
-  padding: 4px 10px;
-  font-size: 13px;
-  font-weight: 500;
+  margin: 0 0 0 var(--space-2-5);
+  padding: var(--space-1) var(--space-2-5);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
   color: var(--tx);
   white-space: nowrap;
   overflow: hidden;
@@ -104,13 +103,13 @@
   width: 1px;
   height: 18px;
   background: var(--line);
-  margin: 0 6px;
+  margin: 0 var(--space-1-5);
 }
 
 /* The current project after the view title: "Work · manager". */
 .ttl-proj {
-  margin-left: -6px;
-  font-size: 13px;
+  margin-left: calc(-1 * var(--space-1-5));
+  font-size: var(--text-base);
   color: var(--tx2);
   white-space: nowrap;
   overflow: hidden;

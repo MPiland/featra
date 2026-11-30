@@ -31,14 +31,6 @@
   text-decoration: underline;
 }
 
-.row-open:focus-visible,
-.card-close:focus-visible,
-.pane-handle:focus-visible,
-.inline-text:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
 .prow.shown {
   background: var(--row);
 }
@@ -64,7 +56,7 @@
   position: relative;
   z-index: 1;
   width: 7px;
-  margin: 0 -4px 0 -3px;
+  margin: 0 calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-1));
   cursor: col-resize;
   touch-action: none;
 }
@@ -83,7 +75,7 @@
 }
 
 .pane-handle:focus-visible {
-  outline-offset: -2px;
+  outline-offset: var(--focus-inset);
 }
 
 .card-pane .meta {
@@ -98,11 +90,11 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   background: var(--side);
-  padding: 10px 12px 10px 18px;
+  padding: var(--space-2-5) var(--space-3) var(--space-2-5) var(--space-4);
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--tx3);
 }
 
@@ -118,7 +110,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .card-close {
@@ -129,7 +121,7 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--tx2);
   cursor: pointer;
@@ -145,8 +137,8 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 16px;
+  gap: var(--space-6);
+  padding: var(--space-4);
 }
 
 .card-body p {
@@ -156,17 +148,17 @@
 .card-head {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 /* Its notices (who owns it, why it didn't merge): the pane's small text. */
 .card-head > p {
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .card-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
 }
 
 /* A card's properties (STORY-62): a name column, and each value or its quiet dropdown on the same 28px row. */
@@ -174,11 +166,11 @@
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
 }
 
 .card-prop-name {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--tx3);
 }
 
@@ -191,7 +183,7 @@
 
 /* Read-only, the value sits where a dropdown's text would. */
 .card-prop-value {
-  padding: 0 9px;
+  padding: 0 var(--space-2);
   line-height: 28px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -205,10 +197,10 @@
   align-items: center;
   height: 28px;
   margin-left: 0;
-  padding: 0 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 1;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: var(--leading-none);
   white-space: nowrap;
 }
 
@@ -225,29 +217,29 @@
 
 /* The story's session line: its agent and model, and the Session chip at the list's size. */
 .card-agent {
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .card-error,
 .inline-refusal {
   margin: 0;
   color: var(--bad);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .inline-refusal {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
+  gap: var(--space-0-5);
+  margin-top: var(--space-1);
 }
 
 .card-sec .sh {
   display: flex;
   justify-content: space-between;
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 500;
+  margin: 0 0 var(--space-1-5);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--tx2);
 }
 
@@ -255,14 +247,14 @@
 .inline-text {
   display: block;
   width: 100%;
-  padding: 4px 6px;
-  margin: 0 -6px;
+  padding: var(--space-1) var(--space-1-5);
+  margin: 0 calc(-1 * var(--space-1-5));
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: none;
   color: inherit;
   font: inherit;
-  line-height: 1.5;
+  line-height: var(--leading-normal);
   text-align: left;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -279,7 +271,6 @@ button.inline-text:hover {
 .inline-text.editing {
   border-color: var(--acc);
   background: var(--bg);
-  outline: none;
   resize: vertical;
 }
 
@@ -288,7 +279,7 @@ button.inline-text:hover {
 }
 
 .inline-edit {
-  margin: 0 -6px;
+  margin: 0 calc(-1 * var(--space-1-5));
 }
 
 .inline-edit .inline-text {
@@ -303,8 +294,8 @@ button.inline-text:hover {
 
 .card-items .ac {
   display: flex;
-  gap: 10px;
-  padding: 8px 0;
+  gap: var(--space-2-5);
+  padding: var(--space-2) 0;
 }
 
 .card-items .ac + .ac {
@@ -318,7 +309,7 @@ button.inline-text:hover {
 
 .card-items .task {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2-5);
   align-items: center;
 }
 
@@ -327,15 +318,15 @@ button.inline-text:hover {
   flex: 0 0 14px;
   width: 14px;
   height: 14px;
-  margin-top: 4px;
-  border-radius: 4px;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-sm);
 }
 
 .chk {
   display: grid;
   place-items: center;
   background: var(--accbg);
-  color: #fff;
+  color: var(--on-acc);
 }
 
 .chk svg {
@@ -365,17 +356,10 @@ button.inline-text:hover {
   text-decoration: underline;
 }
 
-.card-link:focus-visible,
-.review-draft:focus-visible,
-.browser-tools-switch:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
 .card-stories {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
 }

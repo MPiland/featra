@@ -2,7 +2,7 @@
 .new-bug-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .new-bug-bar p {
@@ -11,21 +11,21 @@
 
 /* In the list's toolbar, New bug is the chips' height, and its notice stays on the row. */
 .work-toolbar .new-bug-bar {
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .work-toolbar .new-bug-bar .btn {
   flex: none;
   height: 24px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 var(--space-2-5);
+  font-size: var(--text-sm);
 }
 
 .work-toolbar .new-bug-bar p {
   order: -1;
   min-width: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -33,18 +33,18 @@
 .new-bug {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2-5);
   max-width: 560px;
-  padding: 12px;
+  padding: var(--space-3);
   border: 1px solid var(--menu-line);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .bug-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin: 8px 0;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
 }
 
 .new-bug .bug-field {
@@ -53,12 +53,12 @@
 
 .bug-field label {
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .bug-field textarea.text-field {
   height: auto;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   resize: vertical;
 }
 
@@ -68,6 +68,6 @@
 
 .row-bug {
   display: inline-flex;
-  margin-right: 6px;
+  margin-right: var(--space-1-5);
   color: var(--bad);
 }

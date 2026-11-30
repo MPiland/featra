@@ -26,6 +26,8 @@ export const CHAT_COPY = {
   transcript: "Chat",
   working: "Working…",
   thinking: "Thinking",
+  /** A story session's opening brief, collapsed to the story it names (STORY-77). */
+  brief: (id: string, title: string) => `Brief: ${id} ${title}`,
   watching: "Watching the story's agent.",
   denied: "Denied",
   toolStopped: "Stopped",

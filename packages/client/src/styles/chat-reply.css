@@ -1,0 +1,146 @@
+/* The reading column (STORY-77): the transcript's messages, centred, at most --read-w wide. */
+.chat-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--read-w);
+  margin-inline: auto;
+}
+
+.chat-msg {
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+}
+
+/* An agent's reply, rendered from its markdown. */
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md pre,
+.md blockquote,
+.md .md-table {
+  margin: 0 0 var(--space-3);
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.md h1,
+.md h2 {
+  font-size: var(--text-lg);
+}
+
+.md ul,
+.md ol {
+  padding-left: var(--space-6);
+}
+
+.md li + li,
+.md li > ul,
+.md li > ol {
+  margin-top: var(--space-1);
+}
+
+.md a {
+  color: var(--acc);
+}
+
+.md code {
+  padding: var(--space-px) var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--row);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.md pre {
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--side);
+  line-height: var(--leading-normal);
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+
+.md blockquote {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
+  color: var(--tx2);
+}
+
+.md hr {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* A wide table scrolls on its own, so it never widens the column. */
+.md .md-table {
+  overflow-x: auto;
+}
+
+.md table {
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.md th,
+.md td {
+  padding: var(--space-1) var(--space-2-5);
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.md th {
+  background: var(--side);
+  font-weight: var(--weight-semibold);
+}
+
+/* A story session's opening brief: one line until opened. */
+.chat-brief {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.chat-brief summary {
+  padding: var(--space-1-5) var(--space-2-5);
+  color: var(--tx2);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.chat-brief-text {
+  max-height: 50vh;
+  overflow: auto;
+  padding: 0 var(--space-2-5) var(--space-2-5);
+  color: var(--tx2);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

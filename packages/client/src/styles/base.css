@@ -13,13 +13,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--tx);
-  font:
-    13px/1.45 Inter,
-    "Segoe UI Variable Text",
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font: var(--text-base) / var(--leading-normal) var(--font-ui);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
 }
@@ -27,6 +21,12 @@ body {
 button {
   font: inherit;
   color: inherit;
+}
+
+/* One focus ring for every focusable control (STORY-77): the accent, never the browser's own. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 svg.i {

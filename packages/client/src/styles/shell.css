@@ -28,7 +28,7 @@
   background: var(--side);
   display: flex;
   flex-direction: column;
-  padding: 12px 10px;
+  padding: var(--space-3) var(--space-2-5);
   border-right: 1px solid var(--line);
   min-width: 0;
   overflow: hidden;
@@ -45,17 +45,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--space-px);
 }
 
 .nav {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-2-5);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: none;
   color: var(--tx2);
   text-align: left;
@@ -77,7 +77,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin: 8px 0;
+  margin: var(--space-2) 0;
 }
 
 main {
@@ -94,8 +94,8 @@ main {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 28px;
+  gap: var(--space-2-5);
+  padding: var(--space-6);
   color: var(--tx3);
 }
 
@@ -106,17 +106,17 @@ main {
 
 /* The project switcher, at the top of the sidebar. */
 .side > .menuwrap {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .proj {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
+  gap: var(--space-2-5);
+  padding: var(--space-2);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: none;
   color: var(--tx);
   text-align: left;
@@ -129,8 +129,7 @@ main {
 }
 
 .proj:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: -2px;
+  outline-offset: var(--focus-inset);
 }
 
 .proj svg {
@@ -144,17 +143,17 @@ main {
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--av-bg);
   color: var(--av-tx);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .proj-name {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -162,6 +161,6 @@ main {
 
 .placeholder-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 4px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }

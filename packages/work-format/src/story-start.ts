@@ -6,6 +6,7 @@
 import { serializeCard } from "./card.ts";
 import { setStatus } from "./history.ts";
 import { parseId, slugify } from "./ids.ts";
+import { briefOpening } from "./story-brief.ts";
 import { resumedStory } from "./story-stop.ts";
 import type { Card } from "./types.ts";
 import { isRecord } from "./utils/guards.ts";
@@ -97,7 +98,7 @@ export interface FirstMessage {
  */
 export function storyFirstMessage({ card, branch, worktree, brief }: FirstMessage): string {
   const parts = [
-    `You are working on ${card.id}, "${card.title}". Its card:\n\n${serializeCard(card).trim()}`,
+    `${briefOpening(card.id, card.title)}\n\n${serializeCard(card).trim()}`,
     `Branch: ${branch}\nWorktree: ${worktree}`,
     "Read CONTEXT.md for the project's language and decisions.md for what has been decided. Update only this card.",
     ...(brief?.trim() ? [`Brief from the Dev Lead:\n${brief.trim()}`] : []),
