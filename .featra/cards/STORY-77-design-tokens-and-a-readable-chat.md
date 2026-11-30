@@ -2,16 +2,16 @@
 id: STORY-77
 type: story
 title: Design tokens and a readable chat
-status: New
+status: In Progress
 parent: FEAT-21
 order: 1
 origin: planned
 role: developer
 agent: claude
-model: null
-reasoning: null
+model: opus
+reasoning: high
 sessions: []
-branch: null
+branch: claude/story-77-design-tokens-readable-chat
 pr: null
 created: 2026-11-29T22:30:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-11-30T18:15:53Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
