@@ -76,6 +76,15 @@ describe("one Button (AC1)", () => {
     expect(tag).toMatch(/data-size=\{size\}/);
   });
 
+  it("changes a Button's colours at once, so a theme switch or a new state never shows a colour half-way", () => {
+    // A half-way colour fails contrast while it lasts: a light theme's icon colour on the dark title bar.
+    const button = readSheets()
+      .filter((s) => s.file === "button.css")
+      .flatMap(declarations);
+    expect(button.length).toBeGreaterThan(0);
+    expect(button.filter((d) => d.prop.startsWith("transition")).map((d) => `${d.selector} { ${d.prop} }`)).toEqual([]);
+  });
+
   it("no class of the old buttons is left, in the source or the stylesheets", () => {
     const inSource = tsx.filter(({ text }) => /className=\{?[`"][^`"]*\b(btn|review-draft)\b/.test(text));
     const inSheets = readSheets().filter(({ css }) => /\.(btn|review-draft)\b/.test(css));

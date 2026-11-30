@@ -22,6 +22,8 @@ STORY-78 builds on those, adding no second menu or tooltip.
   - `shortcut` shows the keys after the tooltip, two spaces apart, and sets `aria-keyshortcuts`.
   - Variants and sizes are `:where()`'d to the weight of `.button`, so an area's class can shape a button (Send is
     round) without out-ranking its states.
+  - A Button changes its colours at once, with no transition, so a theme switch or a new state never shows a colour
+    half-way that fails contrast while it lasts.
 - **Names** (`src/controls.ts`, exported as `@featra/client/controls`).
   - It names the variants and sizes.
   - It also names the few raw buttons that are controls of their own, not actions:

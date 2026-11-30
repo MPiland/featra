@@ -22,10 +22,7 @@
   line-height: var(--leading-none);
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color 0.12s,
-    border-color 0.12s,
-    color 0.12s;
+  /* No transition: a state or a theme shows at once, never a half-way colour that fails contrast while it lasts. */
 }
 
 .button:where([data-size="sm"]) {
@@ -106,10 +103,4 @@
 .button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .button {
-    transition: none;
-  }
 }

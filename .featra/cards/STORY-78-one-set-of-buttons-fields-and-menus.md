@@ -69,4 +69,5 @@ From the whole-app critique of 2026-11-29 (P1 3, P2 7).
   - Settings' Save (Checks and Proof) was a primary in no action group. Every primary now sits in a marked group (Save, project setup, roles, New role, Send to), and the source scan fails on a primary drawn with no group.
   - The Browser pane's agent bar grew from 36 to 37 px when Hand back showed: its 28 px Button plus the bar's padding. The bar keeps its 36 px height with no padding above or below.
   - A story's line of session, actions and PR wrapped at 1280 px with the card pane open, about 1 px over. A small Button's padding is 8 px a side (was 10), which gives that line room.
+  - The dark contrast check on macOS sampled a title bar icon at 2.31:1, part-way through a colour transition: the Button faded its colours, which the title bar's buttons never did before. A Button now changes its colours at once, and the source scan fails on a transition in button.css.
 - Screenshots: the `feat21-controls-*` shots (work, new-bug, chat, settings and inbox, each light and dark), plus the retaken ux-screens shots of the specs above, in the ux-screens artifacts.
