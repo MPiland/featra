@@ -110,3 +110,29 @@ describe("agent browser: the user takes the pane between calls (STORY-83)", () =
     expect(pane.told).toEqual(["driving", "paused", "driving"]);
   });
 });
+
+describe("agent browser: switched off mid-turn while the user holds the pane (STORY-83)", () => {
+  it("clears the bar at once: off means off, and the pane is just the user's", async () => {
+    const pane = fakePane();
+    const h = setup([pane]);
+    await h.drive(consoled);
+    pane.contents.emit("input-event", {}, { type: "mouseDown" });
+    h.driver.off(DIR);
+    expect(pane.told).toEqual(["driving", "paused", "off"]);
+  });
+
+  // Regression (review of PR #101): off, the turn's end, then on again gave the server nothing to say, so the next turn's
+  // Hand back showed the agent off.
+  it("then its turn ends and the tools come back: the next turn's Hand back gives the pane to that turn", async () => {
+    const pane = fakePane();
+    const h = setup([pane]);
+    await h.drive(consoled);
+    pane.contents.emit("input-event", {}, { type: "mouseDown" });
+    h.driver.off(DIR);
+    h.driver.done(DIR);
+    expect((await h.drive(consoled)).kind).toBe("page");
+    pane.contents.emit("input-event", {}, { type: "mouseDown" });
+    h.driver.handBack(pane);
+    expect(pane.told).toEqual(["driving", "paused", "off", "driving", "paused", "driving"]);
+  });
+});

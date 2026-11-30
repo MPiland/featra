@@ -20,24 +20,28 @@ const consoled = { action: "console" };
 const turnEnds = (events: ChatEvent[]) => events.filter((e) => e.type === "turn-end").length;
 
 /** The real browser agent over `manager`'s chats, its tools on; `dones` is what the host is told of turns ending. */
-function browsing(manager: ChatManager) {
+function browsing(manager: ChatManager, hold = false) {
   const dones: string[] = [];
   const offs: string[] = [];
   const ons: string[] = [];
   const asked: DriveRequest[] = [];
+  /** With `hold`, each call waits on the host until the test lets it answer. */
+  const held: (() => void)[] = [];
+  const page: BrowserOutcome = { kind: "page", url: "http://localhost:5173/", title: "App", content: "" };
   const browser = createBrowserAgent({
     chats: manager,
     projectOn: () => Promise.resolve(true),
     drive: (request): Promise<BrowserOutcome> => {
       asked.push(request);
-      return Promise.resolve({ kind: "page", url: "http://localhost:5173/", title: "App", content: "" });
+      return hold ? new Promise((resolve) => held.push(() => resolve(page))) : Promise.resolve(page);
     },
     done: (dir) => void dones.push(dir),
     off: (dir) => void offs.push(dir),
     on: (dir) => void ons.push(dir),
   });
   const call = (id: string) => browser.call(id, consoled, { link: {} });
-  return { browser, call, dones, offs, ons, asked };
+  const answer = () => held.shift()?.();
+  return { browser, call, dones, offs, ons, asked, answer };
 }
 
 /** A chat whose turn is running: its message sent and its agent started. */
@@ -178,5 +182,62 @@ describe("the host is told over the channel (STORY-83)", () => {
     expect(sent).toEqual([{ type: "browserDone", dir: "/work/app" }]);
     expect(parseServerMessage(JSON.parse(JSON.stringify(sent[0])))).toEqual(sent[0]);
     expect(parseServerMessage({ type: "browserDone", dir: null })).toBeNull();
+  });
+});
+
+describe("a call still in flight when its turn ends (STORY-83, review of PR #101)", () => {
+  it("the host is told only once the call has ended, so the bar doesn't stay up after it", async () => {
+    const c = await chat();
+    const b = browsing(c.manager, true);
+    const run = await inTurn(c);
+    const call = b.call(c.id);
+    await until(() => b.asked.length === 1);
+    run.say(sdk.success("Done."));
+    await until(() => turnEnds(c.events) === 1);
+    expect(b.dones).toEqual([]);
+    b.answer();
+    await call;
+    expect(b.dones).toEqual([DIR]);
+  });
+
+  it("after Stop, too: a call still waiting on the host holds the done until it ends", async () => {
+    const c = await chat();
+    const b = browsing(c.manager, true);
+    const run = await inTurn(c);
+    const call = b.call(c.id);
+    await until(() => b.asked.length === 1);
+    await c.manager.stop(c.id);
+    run.say(sdk.failure());
+    await until(() => turnEnds(c.events) === 1);
+    expect(b.dones).toEqual([]);
+    b.answer();
+    await call;
+    expect(b.dones).toEqual([DIR]);
+  });
+
+  it("a call after its turn ended (a background subagent's) holds no other chat's bar once it ends", async () => {
+    const first = await chat();
+    const b = browsing(first.manager, true);
+    const one = await inTurn(first);
+    one.say(sdk.success("Done."));
+    await until(() => turnEnds(first.events) === 1);
+    const late = b.call(first.id);
+    await until(() => b.asked.length === 1);
+    const other = await first.manager.start(DIR, "developer");
+    const events: ChatEvent[] = [];
+    first.manager.watch(other, (e) => events.push(e));
+    first.manager.send(other, "check it too");
+    const two = await first.run(1);
+    two.say(sdk.init("claude-sonnet-5-5", "session-2"));
+    const second = b.call(other);
+    await until(() => b.asked.length === 2);
+    b.answer();
+    await late;
+    expect(b.dones).toEqual([]);
+    b.answer();
+    await second;
+    two.say(sdk.success("Done."));
+    await until(() => turnEnds(events) === 1);
+    expect(b.dones).toEqual([DIR]);
   });
 });

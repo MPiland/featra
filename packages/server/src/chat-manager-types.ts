@@ -150,6 +150,8 @@ export interface ChatManager {
     session: string;
     /** Its role's id: `DEV_LEAD_ROLE` for the Dev Lead's chat. */
     role?: string;
+    /** A turn is running (STORY-83: the agent bar lasts it). */
+    running?: boolean;
     story?: boolean;
     storyId?: string;
     /** A story session's Dev Lead: the chat it nests under. */

@@ -34,7 +34,7 @@ export interface Session {
   once: string[];
   /** The call under way's signal, which the server aborts to cancel it; null between calls. */
   current: AbortSignal | null;
-  /** The tools were switched off while the pane was busy or the user's: shown as off once it is free. */
+  /** The tools were switched off while a call was using the pane: shown as off once the call ends. */
   stopped: boolean;
   /** The turns that drove the pane ended while it was busy or the user's (STORY-83): shown as off once it is free. */
   ended: boolean;

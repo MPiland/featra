@@ -9,14 +9,14 @@ import { createAllowedProjects } from "./allowed-projects.ts";
 import { createHostBrowser } from "./host-browser.ts";
 import { createHostCapture } from "./host-capture.ts";
 import { whenHostGone } from "./host-gone.ts";
-import { parseHostMessage, type ServerMessage } from "./host-messages.ts";
+import { parseHostMessage } from "./host-messages.ts";
+import { hostSender } from "./host-send.ts";
 import { watchWaitingTotal } from "./project-needs.ts";
 import { nodeRoleFs } from "./role-fs.ts";
 import { createServices } from "./services.ts";
 import { startServer, type RunningServer } from "./ws-server.ts";
 
-// Nothing is sent once the host is gone: Node would raise the closed channel as an error while the chats save.
-const send = (message: ServerMessage) => process.connected && process.send?.(message);
+const send = hostSender(process);
 const log = (message: string) => send({ type: "log", message });
 
 const allowed = createAllowedProjects();

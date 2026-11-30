@@ -58,31 +58,43 @@ describe("agent browser: hosts the project always allows stay allowed between ca
 });
 
 describe("agent browser: switched off", () => {
-  it("leaves a pane the user holds paused: the next call is still told so, and Hand back shows the agent off", async () => {
+  // Spec change (STORY-83, the user's decision): off means off. A pane the user holds no longer stays paused when its
+  // tools are switched off: the bar goes at once, and the pane is just the user's.
+  it("clears a pane the user holds at once: the bar goes, and Hand back has nothing to give back", async () => {
     const pane = fakePane();
     const h = setup([pane]);
     await h.drive(open("http://localhost:5173/"));
     pane.contents.emit("input-event", {}, { type: "mouseDown" });
     h.driver.off("/work/app");
-    expect(await h.drive(read)).toEqual({ kind: "paused" });
-    expect(pane.told).toEqual(["driving", "paused"]);
+    expect(pane.told).toEqual(["driving", "paused", "off"]);
     h.driver.handBack(pane);
     expect(pane.told).toEqual(["driving", "paused", "off"]);
   });
 
-  // Regression (STORY-40 final check): on again before Hand back, the pane showed the agent off until its next call.
-  it("switched on again while the user holds the pane, stays paused, and Hand back gives it back to the agent", async () => {
+  // Regression (STORY-40 final check), reshaped by the spec change above: on again, the agent's next call drives.
+  it("switched on again after it cleared a pane the user held, the agent's next call drives it", async () => {
     const pane = fakePane();
     const h = setup([pane]);
     await h.drive(open("http://localhost:5173/"));
     pane.contents.emit("input-event", {}, { type: "mouseDown" });
     h.driver.off("/work/app");
     h.driver.on("/work/app");
-    expect(pane.told).toEqual(["driving", "paused"]);
-    h.driver.handBack(pane);
-    expect(pane.told).toEqual(["driving", "paused", "driving"]);
+    expect((await h.drive(read)).kind).toBe("page");
+    expect(pane.told).toEqual(["driving", "paused", "off", "driving"]);
   });
 
+  it("a pane the user takes during a call, switched off, shows the agent off once the call ends", async () => {
+    const pane = fakePane();
+    const h = setup([pane]);
+    answerClick(pane);
+    pane.contents.debugger.answers["Input.dispatchMouseEvent"] = (p) => {
+      if (p.type !== "mouseReleased") return;
+      h.driver.took(pane);
+      h.driver.off("/work/app");
+    };
+    await h.drive(click);
+    expect(pane.told).toEqual(["driving", "paused", "off"]);
+  });
   it("partway through a call keeps the guards up until it ends, then shows the agent off", async () => {
     const pane = fakePane();
     const h = setup([pane]);

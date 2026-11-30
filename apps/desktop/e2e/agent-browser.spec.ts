@@ -108,6 +108,10 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
     await say("drive_browser hold");
     await expect(goOn).toBeVisible();
     await expect(bar).toBeVisible();
+    // The bar is one height driving or paused, so the page doesn't move when the user takes the pane.
+    const barHeight = async () => Math.round((await browser.locator(".browser-agent").boundingBox())?.height ?? 0);
+    const drivingHeight = await barHeight();
+    expect(drivingHeight).toBeGreaterThan(0);
     await browserShot(app, page, "feat10-agent-driving");
     await answerGoOn();
     await expect(readAgent).toHaveCount(2);
@@ -123,6 +127,7 @@ test("Agents drive the Browser pane: switched on for a chat, paused by the user,
       { type: "mouseUp", x: 300, y: 300, button: "left", clickCount: 1 },
     ]);
     await expect(paused).toBeVisible();
+    expect(await barHeight()).toBe(drivingHeight);
     await browserShot(app, page, "feat10-agent-paused");
     await answerGoOn();
     await expect(said(BROWSER_AGENT_COPY.paused)).toBeVisible();

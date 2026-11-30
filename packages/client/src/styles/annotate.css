@@ -212,7 +212,8 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  /* One height driving or paused, so the page doesn't move when the user takes the pane (STORY-83). */
+  min-height: 36px;
   padding: 4px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--row);
@@ -238,4 +239,7 @@
 
 .browser-agent .btn {
   flex: 0 0 auto;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 18px;
 }

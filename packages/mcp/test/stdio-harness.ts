@@ -82,7 +82,11 @@ export async function startHarness(browsing?: BrowserHarness): Promise<Harness> 
   const settings = { enabled: true };
   const browser = browsing
     ? createBrowserAgent({
-        chats: { info, askQuestion: (_id, question) => browsing.answer?.(question) ?? Promise.resolve(null) },
+        chats: {
+          info,
+          askQuestion: (_id, question) => browsing.answer?.(question) ?? Promise.resolve(null),
+          onTurnEnd: () => () => {},
+        },
         projectOn:
           browsing.projectOn === undefined && browsing.dataDir
             ? readBrowserTools(browsing.dataDir)
