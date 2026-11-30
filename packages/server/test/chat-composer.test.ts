@@ -13,6 +13,8 @@ import { until } from "./until.ts";
 afterEach(closeChats);
 
 const role = (id: string) => BUILT_IN_ROLES.find((r) => r.id === id)!;
+/** Each choice as `value=label`. */
+const labelled = (list: { value: string; label: string }[]) => list.map((c) => `${c.value}=${c.label}`);
 
 /** A chat that has finished one turn, so its session exists and the next turn resumes it. */
 async function afterOneTurn() {
@@ -39,7 +41,38 @@ describe("the controls a Claude chat offers, under Claude's own names", () => {
     ]);
     expect(controls.efforts.map((m) => m.value)).toEqual(["low", "medium", "high", "xhigh", "max"]);
     expect(controls.modes.map((m) => m.value)).toEqual(["default", "acceptEdits", "plan", "auto", "dontAsk"]);
-    expect(controls.modes[0]).toEqual({ value: "default", label: "default (Ask)" });
+    expect(controls.modes[0]).toEqual({ value: "default", label: "Ask" });
+  });
+
+  it("labels each choice for the composer in sentence case, and keeps Claude's name as the value a turn starts with", () => {
+    const controls = claudeControls(role("developer"));
+    expect(labelled(controls.models)).toEqual([
+      "default=Default",
+      "sonnet=Sonnet",
+      "opus=Opus",
+      "haiku=Haiku",
+      "sonnet[1m]=Sonnet 1M",
+      "opus[1m]=Opus 1M",
+    ]);
+    expect(labelled(controls.efforts)).toEqual([
+      "low=Low",
+      "medium=Medium",
+      "high=High",
+      "xhigh=Extra high",
+      "max=Max",
+    ]);
+    expect(labelled(controls.modes)).toEqual([
+      "default=Ask",
+      "acceptEdits=Accept edits",
+      "plan=Plan",
+      "auto=Auto",
+      "dontAsk=Don't ask",
+    ]);
+  });
+
+  it("shows a model it has no label for under its own name", () => {
+    const models = claudeControls({ ...role("developer"), model: "claude-opus-4-1" }).models;
+    expect(models.at(-1)).toEqual({ value: "claude-opus-4-1", label: "claude-opus-4-1" });
   });
 
   it("offers full access only to a chat that already started in it, never as a switch up", () => {
@@ -51,7 +84,7 @@ describe("the controls a Claude chat offers, under Claude's own names", () => {
     expect(claudeControls(base).modes.some((m) => m.value === "bypassPermissions")).toBe(false);
     expect(claudeControls(bypass).modes.find((m) => m.value === "bypassPermissions")).toEqual({
       value: "bypassPermissions",
-      label: "bypassPermissions",
+      label: "Bypass permissions",
       fullAccess: true,
     });
   });

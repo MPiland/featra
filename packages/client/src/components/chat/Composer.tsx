@@ -76,6 +76,8 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
     // While it is on its way, a Send that lands numbers on past it, so a refused message can come back beside it.
     setDraft(annotations.length ? { ...EMPTY_DRAFT, highest: nextNumber(sent) - 1 } : EMPTY_DRAFT);
     setSending(true);
+    // Sent from the button or the keyboard, the user stays in the text to write the next message.
+    field.current?.focus();
     const why = await onSend(sent.text, sentAnnotations(sent));
     setSending(false);
     setError(why);
@@ -122,10 +124,12 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           {SEND_COPY.tooMany(ANNOTATION_LIMITS.annotations)}
         </p>
       )}
-      {/* The box draws the frame and the focus ring for its text; a button in it shows its own ring. */}
-      <div className="composer-box" data-focus-frame>
+      {/* The box draws the frame, and the text's focus ring round it (the text names it in data-focus-frame); a button in
+          the box shows its own ring. */}
+      <div className="composer-box">
         <textarea
           ref={field}
+          data-focus-frame=".composer-box"
           aria-label={CHAT_COPY.composer}
           placeholder={CHAT_COPY.placeholder}
           rows={draftOnly ? 8 : 3}
@@ -138,24 +142,25 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           <div className="composer-slot" data-slot="start" />
           {/* FEAT-22's mic goes here, before Send. */}
           <div className="composer-slot" data-slot="end">
+            {/* Keyed: Stop is its own button, so it never takes over Send's focus or a press that began on Send. */}
             {running && !draftOnly ? (
               <button
+                key="stop"
                 type="button"
-                className="composer-send stop"
+                className="composer-send stop tip-above tip-end"
                 aria-label={CHAT_COPY.stop}
                 data-tip={CHAT_COPY.stop}
-                data-focus-frame
                 onClick={onStop}
               >
                 <StopIcon />
               </button>
             ) : (
               <button
+                key="send"
                 type="submit"
-                className="composer-send"
+                className="composer-send tip-above tip-end"
                 aria-label={CHAT_COPY.send}
                 data-tip={CHAT_COPY.send}
-                data-focus-frame
                 disabled={empty || running || over}
               >
                 <SendIcon />

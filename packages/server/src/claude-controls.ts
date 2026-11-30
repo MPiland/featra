@@ -1,7 +1,9 @@
 /**
- * What the composer can change in a Claude chat (STORY-22), under Claude's own names: the models it takes, the effort
- * levels and the permission modes. A chat starts from its role's model and effort and the mode Claude's settings name
- * (STORY-6); the composer's changes apply from the next turn (see `claude-provider.ts`).
+ * What the composer can change in a Claude chat (STORY-22): the models it takes, the effort levels and the permission
+ * modes. Each choice's value is Claude's own name, which is what a turn is started with; its label is what the composer
+ * shows, in sentence case (STORY-82). A name with no label here, like a role's own model, shows as it is. A chat
+ * starts from its role's model and effort and the mode Claude's settings name (STORY-6); the composer's changes apply
+ * from the next turn (see `claude-provider.ts`).
  */
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import {
@@ -13,6 +15,7 @@ import {
   type ChatSettings,
   type ClaudeMode,
   type ControlChoice,
+  type Effort,
   type Role,
 } from "@featra/work-format";
 
@@ -31,10 +34,37 @@ export function thinkingOption(model: string): Pick<Options, "thinking"> {
   return ADAPTIVE_THINKING.has(model) ? { thinking: { type: "adaptive", display: "summarized" } } : {};
 }
 
-/** Claude's `default` mode is Featra's Ask (CONTEXT.md): every tool that needs approval asks. */
-const MODE_LABELS: Partial<Record<ClaudeMode, string>> = { default: "default (Ask)" };
+const MODEL_LABELS: Readonly<Record<string, string>> = {
+  default: "Default",
+  sonnet: "Sonnet",
+  opus: "Opus",
+  haiku: "Haiku",
+  "sonnet[1m]": "Sonnet 1M",
+  "opus[1m]": "Opus 1M",
+};
 
-const choice = (value: string): ControlChoice => ({ value, label: value });
+const EFFORT_LABELS: Readonly<Record<Effort, string>> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high",
+  max: "Max",
+};
+
+/** Claude's `default` mode is Featra's Ask (CONTEXT.md): every tool that needs approval asks. */
+const MODE_LABELS: Readonly<Record<ClaudeMode, string>> = {
+  default: "Ask",
+  acceptEdits: "Accept edits",
+  plan: "Plan",
+  auto: "Auto",
+  dontAsk: "Don't ask",
+  bypassPermissions: "Bypass permissions",
+};
+
+/** A choice under its label, or under Claude's own name when there is none. */
+const choice =
+  (labels: Readonly<Record<string, string>>) =>
+  (value: string): ControlChoice => ({ value, label: (Object.hasOwn(labels, value) && labels[value]) || value });
 
 /** The mode a role's chat starts in: the one Claude's own settings name, else `default` (Ask). */
 export function startModeName(role: Role): ClaudeMode {
@@ -60,12 +90,12 @@ export function claudeControls(role: Role): ChatControls {
   const models = MODELS.includes(role.model) ? MODELS : [...MODELS, role.model];
   const start = startModeName(role);
   return {
-    models: models.map(choice),
-    efforts: EFFORTS.map(choice),
+    models: models.map(choice(MODEL_LABELS)),
+    efforts: EFFORTS.map(choice(EFFORT_LABELS)),
     modes: CLAUDE_MODES.filter(
       (m) => (m !== CLAUDE_FULL_ACCESS || start === CLAUDE_FULL_ACCESS) && (m !== "auto" || role.autoOff !== true),
     ).map((m): ControlChoice => {
-      const mode: ControlChoice = { value: m, label: MODE_LABELS[m] ?? m };
+      const mode: ControlChoice = { value: m, label: MODE_LABELS[m] };
       if (m === CLAUDE_FULL_ACCESS) mode.fullAccess = true;
       return mode;
     }),

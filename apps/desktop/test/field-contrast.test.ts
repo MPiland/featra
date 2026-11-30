@@ -7,9 +7,10 @@ import { STYLES, THEMES } from "./token-colours.ts";
 /**
  * STORY-77 AC6: the composer's frame is the --field-line token, which meets 3:1 (WCAG 1.4.11) on the surfaces a field
  * sits on, in both themes. Reads the shipped CSS; e2e/readable-chat.spec.ts measures the rendered frame.
- * STORY-82 moved the frame from the text area to the box round it (spec change): the box is framed, the text isn't.
+ * STORY-82 moved the frame from the text area to the box round it (spec change): the box is framed, the text isn't;
+ * the composer's rules are in composer.css.
  */
-const chat = readFileSync(join(STYLES, "chat-list.css"), "utf8");
+const chat = readFileSync(join(STYLES, "composer.css"), "utf8");
 const rule = (selector: string) =>
   new RegExp(`(?:^|\\n)${selector.replaceAll(".", "\\.")}\\s*\\{[^}]*\\}`).exec(chat)?.[0] ?? "";
 const box = rule(".composer-box");

@@ -42,7 +42,8 @@ describe("AC7: the picker and the chat name the provider's mode and its source",
 
   it("starts in Ask when no setting names a mode", async () => {
     const { chat } = await startChat();
-    expect(within(chat).getByText(CHAT_COPY.ask)).toBeTruthy();
+    // The header says Ask (the Mode menu under the box says it too, since STORY-82).
+    expect(within(chat.querySelector<HTMLElement>(".chat-head")!).getByText(CHAT_COPY.ask)).toBeTruthy();
     expect(within(chat).queryByRole("status")).toBeNull();
   });
 });

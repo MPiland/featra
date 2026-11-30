@@ -78,20 +78,21 @@ test("the composer is one box with Send inside, Stop in its place while the agen
     await expect(send).toBeDisabled();
 
     // AC6: one menu holds the models, then the effort levels in their own section; one pick changes one value.
-    await expect(modelMenu(page)).toHaveText(`${DEVELOPER.model} · ${DEVELOPER.effort}`);
+    // The choices show under their labels (the developer's sonnet and high); the turns run with Claude's own names.
+    await expect(modelMenu(page)).toHaveText("Sonnet · High");
     await modelMenu(page).click();
     const menu = page.getByRole("menu", { name: "Model and effort" });
     await expect(menu.getByRole("group")).toHaveCount(2);
     await expect(menu.getByRole("group").first()).toHaveAccessibleName("Model");
     await expect(menu.getByRole("group").last()).toHaveAccessibleName("Effort");
-    await menu.getByRole("group", { name: "Model" }).getByRole("menuitemradio", { name: "opus", exact: true }).click();
-    await expect(modelMenu(page)).toHaveText(`opus · ${DEVELOPER.effort}`);
+    await menu.getByRole("group", { name: "Model" }).getByRole("menuitemradio", { name: "Opus", exact: true }).click();
+    await expect(modelMenu(page)).toHaveText("Opus · High");
     await modelMenu(page).click();
-    await menu.getByRole("group", { name: "Effort" }).getByRole("menuitemradio", { name: "low", exact: true }).click();
-    await expect(modelMenu(page)).toHaveText("opus · low");
+    await menu.getByRole("group", { name: "Effort" }).getByRole("menuitemradio", { name: "Low", exact: true }).click();
+    await expect(modelMenu(page)).toHaveText("Opus · Low");
 
     // AC5, AC8: the row holds the model menu, Mode, Role and the meter, on one line at 1280 wide, nothing cut short.
-    await expect(row(page).getByRole("button")).toHaveText([/^opus · low/, /^default \(Ask\)/, /^Developer/]);
+    await expect(row(page).getByRole("button")).toHaveText([/^Opus · Low/, /^Ask/, /^Developer/]);
     await expect(row(page).getByText(/^Context:/)).toBeVisible();
     expect(await page.evaluate(() => window.innerWidth)).toBe(REVIEW_SIZE.width);
     const layout = await rowLayout(page);
@@ -112,6 +113,23 @@ test("the composer is one box with Send inside, Stop in its place while the agen
       expect(Math.abs(at.right - column.right), part).toBeLessThanOrEqual(1);
     }
     await uxShot(page, "feat21-composer", box(page));
+
+    // The text grows with what is typed, then stops at 40% of the window's height and scrolls.
+    const field = () =>
+      composer(page).evaluate((el) => ({
+        height: el.getBoundingClientRect().height,
+        scrolls: el.scrollHeight > el.clientHeight,
+        cap: window.innerHeight * 0.4,
+      }));
+    const idle = await field();
+    await composer(page).fill(["one", "two", "three", "four", "five", "six"].join("\n"));
+    const grown = await field();
+    expect(grown.height).toBeGreaterThan(idle.height);
+    expect(grown.scrolls).toBe(false);
+    await composer(page).fill(Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join("\n"));
+    const full = await field();
+    expect(Math.abs(full.height - full.cap)).toBeLessThanOrEqual(1);
+    expect(full.scrolls).toBe(true);
 
     // AC2: Send is a round icon button that shows the accent ring when Tab reaches it.
     await composer(page).fill("slow");

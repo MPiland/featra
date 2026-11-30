@@ -60,30 +60,13 @@
   outline-offset: var(--focus-inset);
 }
 
-.tb[data-tip]:hover::after,
-.tb[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: 34px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--tip-bg);
-  color: var(--tip-tx);
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  white-space: pre;
-  z-index: 9;
-  pointer-events: none;
-}
-/* The window controls sit at the window's right edge: keep their tooltips inside it. */
+/* The window controls sit at the window's right edge: keep their tooltips (tooltip.css) inside it. */
 .tb.close[data-tip]:hover::after,
 .tb.close[data-tip]:focus-visible::after {
   left: auto;
   right: 2px;
   transform: none;
 }
-
 .ttl {
   margin: 0 0 0 var(--space-2-5);
   padding: var(--space-1) var(--space-2-5);

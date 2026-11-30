@@ -6,7 +6,7 @@ import type { MenuNode } from "../../menu.ts";
 /** One small menu in the row under the composer's box (STORY-82). */
 export interface RowMenu {
   key: "model" | "mode" | "role";
-  /** The button's accessible name: what it is and what is chosen ("Model: opus · high"). */
+  /** The button's accessible name: what it is and what is chosen ("Model: Opus · High"). */
   label: string;
   /** What the button shows. */
   text: string;
@@ -25,7 +25,9 @@ export function choices(list: readonly ControlChoice[], current: string): Contro
   return all.map(marked);
 }
 
-const labelOf = (list: readonly ControlChoice[], value: string) => list.find((c) => c.value === value)?.label ?? value;
+/** What the composer shows for `value`: its choice's label, or the value itself when the provider didn't list it. */
+export const labelOf = (list: readonly ControlChoice[] | undefined, value: string) =>
+  list?.find((c) => c.value === value)?.label ?? value;
 
 /** One radio item per choice; picking one changes that one setting. */
 function radios(
@@ -45,7 +47,7 @@ function radios(
 
 /**
  * The model menu: the provider's models, then its effort levels in their own section, shown together on the button as
- * "opus · high". A control the provider has no choices for (an empty list) isn't in it; with neither, there's no menu.
+ * "Opus · High". A control the provider has no choices for (an empty list) isn't in it; with neither, there's no menu.
  */
 function modelMenu(state: ChatControlState, pick: (change: SettingsChange) => void): RowMenu | null {
   const { controls, settings } = state;
@@ -76,8 +78,9 @@ function modelMenu(state: ChatControlState, pick: (change: SettingsChange) => vo
   ]
     .filter(Boolean)
     .join(" · ");
+  // With no models, it is the effort menu alone, and named so.
   const name = models.length ? CHAT_COPY.model : CHAT_COPY.effort;
-  return { key: "model", label: `${name}: ${text}`, text, tip: CHAT_COPY.modelMenu, nodes };
+  return { key: "model", label: `${name}: ${text}`, text, tip: models.length ? CHAT_COPY.modelMenu : name, nodes };
 }
 
 /**

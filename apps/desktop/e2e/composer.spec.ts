@@ -49,8 +49,9 @@ test("a chat's role, model, effort and mode change from the composer for the nex
       .getByRole("dialog", { name: "New chat" })
       .getByRole("button", { name: /^Developer/ })
       .click();
-    await expect(page.getByRole("button", { name: `Model: ${DEVELOPER.model} · ${DEVELOPER.effort}` })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mode: default (Ask)" })).toBeVisible();
+    // STORY-82: the choices show under their labels; the turns still run with Claude's own names.
+    await expect(page.getByRole("button", { name: "Model: Sonnet · High" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mode: Ask" })).toBeVisible();
     // AC2: nothing to show before a turn has used any context.
     await expect(page.getByText(/^Context:/)).toHaveCount(0);
 
@@ -59,22 +60,22 @@ test("a chat's role, model, effort and mode change from the composer for the nex
     await expect(page.getByText("Context: 1.2k / 200k tokens")).toBeVisible();
 
     // AC1: model, effort and mode change, and the next turn runs with them.
-    await pick(page, "Model", "opus");
-    await pick(page, "Model", "low");
-    await pick(page, "Mode", "plan");
-    await expect(page.getByRole("region", { name: "Developer" })).toContainText("opus · low · plan");
+    await pick(page, "Model", "Opus");
+    await pick(page, "Model", "Low");
+    await pick(page, "Mode", "Plan");
+    await expect(page.getByRole("region", { name: "Developer" })).toContainText("Opus · Low · Plan");
     await turn(page, "again");
     await expect(page.getByText("Context: 2.2k / 200k tokens")).toBeVisible();
 
     // AC1: another role's prompt and its own settings, from the turn after.
     await pick(page, "Role", QA.name);
     await expect(page.getByRole("region", { name: QA.name })).toBeVisible();
-    await expect(page.getByRole("button", { name: `Model: ${QA.model} · ${QA.effort}` })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Model: Sonnet · Medium" })).toBeVisible();
     await turn(page, "third");
     await expect(page.getByText("Context: 3.2k / 200k tokens")).toBeVisible();
 
     // AC2: a model the provider names no window for shows the tokens alone: Featra doesn't guess.
-    await pick(page, "Model", "haiku");
+    await pick(page, "Model", "Haiku");
     await turn(page, "fourth");
     await expect(page.getByText("Context: 4.2k tokens")).toBeVisible();
     await expect(page.getByRole("meter")).toHaveCount(0);

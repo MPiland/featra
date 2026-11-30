@@ -84,13 +84,15 @@ async function expectOneColumn(page: Page) {
 }
 
 /**
- * The outline of the focused element, and what it is. A control whose ring is drawn round a wrapper marks that wrapper
- * with `data-focus-frame`, and the wrapper's outline is read instead.
+ * The outline of the focused element, and what it is. A control whose ring is drawn round a wrapper names that wrapper
+ * in `data-focus-frame` (a selector, as the composer's text names `.composer-box`), and the wrapper's outline is read
+ * instead; every other control's own outline is read.
  */
 const focusedOutline = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement as HTMLElement;
-    const cs = getComputedStyle(el.closest("[data-focus-frame]") ?? el);
+    const frame = el.dataset.focusFrame;
+    const cs = getComputedStyle((frame ? el.closest(frame) : null) ?? el);
     const what = `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30)}`;
     return { what, style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor };
   });

@@ -44,15 +44,7 @@ both sides so the column stays centred.
 (`briefOpening` / `storyBrief` in work-format, one definition for both). The chat shows it collapsed to "Brief: STORY-N
 Title" (a `<details>`), with the full text one click away.
 
-**Composer (STORY-82).** The composer is one framed box: the text fills it, and its foot holds Send (a round icon button;
-Stop in the same place while a turn runs) at the right. The foot keeps an empty slot at each end, `data-slot="start"` for
-FEAT-22's + and `data-slot="end"` for its mic before Send, so adding them moves nothing. The frame (`--field-line`) and
-the text's focus ring are drawn on the box, which carries `data-focus-frame`; a button inside the box carries it too, so
-its own ring is the one read. The session controls sit in one row under the box, on one line (a long name ends in an
-ellipsis): one model menu, Mode, Role and the context meter. They are `MenuButton` menus, not list boxes, so a menu can
-hold labelled sections: `MenuNode` gains a `group` kind (WAI-ARIA `role="group"`), whose items belong to the same menu
-for the arrow keys. The model menu lists the provider's models, then its effort levels in their own group; each item
-changes one setting. Menus there open upward (`.menu.up`). STORY-78 can adopt the same menu for the app's other pickers.
+Amended by STORY-82: the composer's box, its focus ring and the menus under it are in ADR 0052.
 
 ## Consequences
 
@@ -60,7 +52,5 @@ changes one setting. Menus there open upward (`.menu.up`). STORY-78 can adopt th
 - Sizes moved to the nearest step (3 → 4 px radius, 15 → 16 px type, 18 → 16 px spacing); screens changed slightly.
 - The app carries about 160 kB of font files and about 100 kB of markdown code.
 - A link the agent writes that isn't https can't be followed from the chat.
-- The composer's text grows with what is typed (`field-sizing: content`, up to 40% of the window) instead of being
-  resized by hand.
 - The client bundle's licences (Inter, React, the markdown libraries) are not yet listed in the app's third-party
   notices, which cover the desktop's runtime packages only; that is on the roadmap.

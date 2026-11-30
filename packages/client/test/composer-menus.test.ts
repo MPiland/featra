@@ -34,18 +34,31 @@ describe("the row's menus", () => {
 
   it("put the models, then the effort levels in their own section, in one menu named for both", () => {
     const [model] = rowMenus(state(), two, pick());
-    expect(model).toMatchObject({ label: "Model: sonnet · high", text: "sonnet · high", tip: CHAT_COPY.modelMenu });
+    expect(model).toMatchObject({ label: "Model: Sonnet · High", text: "Sonnet · High", tip: CHAT_COPY.modelMenu });
     expect(shape(model!.nodes)).toEqual([
       "[Model]",
-      "sonnet ✓",
-      "opus",
-      "haiku",
+      "Sonnet ✓",
+      "Opus",
+      "Haiku",
       "---",
       "[Effort]",
-      "low",
-      "medium",
-      "high ✓",
+      "Low",
+      "Medium",
+      "High ✓",
     ]);
+  });
+
+  it("show each choice's label, and send its value", () => {
+    const changes = pick();
+    const controls = {
+      models: [{ value: "opus[1m]", label: "Opus 1M" }],
+      efforts: [{ value: "xhigh", label: "Extra high" }],
+    };
+    const [model] = rowMenus(state(controls, { model: "opus[1m]", effort: "xhigh" }), two, changes);
+    expect(model).toMatchObject({ label: "Model: Opus 1M · Extra high", text: "Opus 1M · Extra high" });
+    expect(shape(model!.nodes)).toEqual(["[Model]", "Opus 1M ✓", "---", "[Effort]", "Extra high ✓"]);
+    for (const item of leaves(model!.nodes)) item.onSelect();
+    expect(changes.mock.calls.map(([c]) => c)).toEqual([{ model: "opus[1m]" }, { effort: "xhigh" }]);
   });
 
   it("change one value per pick", () => {
@@ -62,20 +75,20 @@ describe("the row's menus", () => {
 
   it("keep a value the provider didn't list, first and checked", () => {
     const [model] = rowMenus(state({}, { model: "claude-custom" }), two, pick());
-    expect(model!.text).toBe("claude-custom · high");
+    expect(model!.text).toBe("claude-custom · High");
     expect(shape(model!.nodes).slice(0, 2)).toEqual(["[Model]", "claude-custom ✓"]);
   });
 
   it("hold only the effort levels when the provider has no models, named for effort", () => {
     const [model] = rowMenus(state({ models: [] }), two, pick());
-    expect(model).toMatchObject({ key: "model", label: "Effort: high", text: "high" });
-    expect(shape(model!.nodes)).toEqual(["[Effort]", "low", "medium", "high ✓"]);
+    expect(model).toMatchObject({ key: "model", label: "Effort: High", text: "High", tip: CHAT_COPY.effort });
+    expect(shape(model!.nodes)).toEqual(["[Effort]", "Low", "Medium", "High ✓"]);
   });
 
   it("hold only the models when the provider has no effort levels", () => {
     const [model] = rowMenus(state({ efforts: [] }), two, pick());
-    expect(model).toMatchObject({ label: "Model: sonnet", text: "sonnet" });
-    expect(shape(model!.nodes)).toEqual(["[Model]", "sonnet ✓", "opus", "haiku"]);
+    expect(model).toMatchObject({ label: "Model: Sonnet", text: "Sonnet", tip: CHAT_COPY.modelMenu });
+    expect(shape(model!.nodes)).toEqual(["[Model]", "Sonnet ✓", "Opus", "Haiku"]);
   });
 
   it("leave out the model menu and Mode when the provider has none of them", () => {
@@ -91,7 +104,7 @@ describe("the row's menus", () => {
 
   it("mark a full-access mode in its name, on the menu and the button", () => {
     const [, mode] = rowMenus(state({}, { mode: "bypassPermissions" }), two, pick());
-    expect(mode).toMatchObject({ label: `Mode: bypassPermissions (${CHAT_COPY.fullAccess})`, tip: CHAT_COPY.mode });
-    expect(shape(mode!.nodes)).toEqual(["default (Ask)", "plan", `bypassPermissions (${CHAT_COPY.fullAccess}) ✓`]);
+    expect(mode).toMatchObject({ label: `Mode: Bypass permissions (${CHAT_COPY.fullAccess})`, tip: CHAT_COPY.mode });
+    expect(shape(mode!.nodes)).toEqual(["Ask", "Plan", `Bypass permissions (${CHAT_COPY.fullAccess}) ✓`]);
   });
 });

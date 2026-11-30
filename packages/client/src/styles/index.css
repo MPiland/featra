@@ -3,6 +3,7 @@
 @import "./base.css";
 @import "./shell.css";
 @import "./titlebar.css";
+@import "./tooltip.css";
 @import "./menus.css";
 @import "./dialog.css";
 @import "./settings.css";
@@ -23,6 +24,7 @@
 @import "./review.css";
 @import "./chat.css";
 @import "./chat-list.css";
+@import "./composer.css";
 @import "./chat-reply.css";
 @import "./chat-story.css";
 @import "./chat-question.css";

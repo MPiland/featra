@@ -83,9 +83,9 @@ describe("the token measures", () => {
     const log = px(value("chat-list.css", ".chat-log", "padding"))[0]!;
     const bar = px(value("chat-list.css", ".chat-log::-webkit-scrollbar", "width"))[0]!;
     expect(bar).toBeGreaterThan(0);
-    expect(px(value("chat-list.css", ".chat-composer", "padding"))[1]).toBe(log + bar);
+    expect(px(value("composer.css", ".chat-composer", "padding"))[1]).toBe(log + bar);
     const readW = px("var(--read-w)")[0]!;
-    expect(px(value("chat-list.css", ".chat-composer", "max-width"))).toEqual([readW + 2 * (log + bar)]);
+    expect(px(value("composer.css", ".chat-composer", "max-width"))).toEqual([readW + 2 * (log + bar)]);
   });
 
   it("let a wide table in a reply scroll, not break its words", () => {
@@ -98,26 +98,41 @@ describe("the token measures", () => {
 /** STORY-82: the composer's box and the row under it, as the shipped stylesheets set them. */
 describe("the standard composer", () => {
   it("frames the box, not the text, and rings the box while the text has focus", () => {
-    expect(value("chat-list.css", ".composer-box", "border")).toBe("1px solid var(--field-line)");
-    expect(value("chat-list.css", ".composer-box textarea", "border")).toBe("0");
-    expect(value("chat-list.css", ".composer-box textarea", "width")).toBe("100%");
-    expect(value("chat-list.css", ".composer-box:has(textarea:focus-visible)", "outline")).toBe("var(--focus-ring)");
-    expect(value("chat-list.css", ".composer-box textarea:focus-visible", "outline")).toBe("none");
+    expect(value("composer.css", ".composer-box", "border")).toBe("1px solid var(--field-line)");
+    expect(value("composer.css", ".composer-box textarea", "border")).toBe("0");
+    expect(value("composer.css", ".composer-box textarea", "width")).toBe("100%");
+    expect(value("composer.css", ".composer-box:has(textarea:focus-visible)", "outline")).toBe("var(--focus-ring)");
+    expect(value("composer.css", ".composer-box textarea:focus-visible", "outline")).toBe("none");
+  });
+
+  it("grows the text with what is typed, up to 40% of the window, then scrolls it", () => {
+    expect(value("composer.css", ".composer-box textarea", "field-sizing")).toBe("content");
+    expect(value("composer.css", ".composer-box textarea", "max-height")).toBe("40vh");
+    expect(value("composer.css", ".composer-box textarea", "resize")).toBe("none");
+  });
+
+  it("shows a control's tooltip on hover and on keyboard focus, above the composer's controls, never over an open menu", () => {
+    expect(value("tooltip.css", "[data-tip]:hover::after", "content")).toBe("attr(data-tip)");
+    expect(value("tooltip.css", "[data-tip]:focus-visible::after", "content")).toBe("attr(data-tip)");
+    expect(value("tooltip.css", ".tip-above[data-tip]:focus-visible::after", "bottom")).toBe(
+      "calc(100% + var(--space-1))",
+    );
+    expect(value("tooltip.css", '[aria-expanded="true"][data-tip]::after', "content")).toBe("none");
   });
 
   it("puts the foot's slots at its two ends, and makes Send a circle", () => {
-    expect(value("chat-list.css", ".composer-foot", "justify-content")).toBe("space-between");
-    expect(value("chat-list.css", ".composer-send", "border-radius")).toBe("var(--radius-round)");
-    expect(px(value("chat-list.css", ".composer-send", "width"))).toEqual(
-      px(value("chat-list.css", ".composer-send", "height")),
+    expect(value("composer.css", ".composer-foot", "justify-content")).toBe("space-between");
+    expect(value("composer.css", ".composer-send", "border-radius")).toBe("var(--radius-round)");
+    expect(px(value("composer.css", ".composer-send", "width"))).toEqual(
+      px(value("composer.css", ".composer-send", "height")),
     );
   });
 
   it("stacks the box and the row in the composer's column, and keeps the row on one line", () => {
-    expect(value("chat-list.css", ".chat-composer", "flex-direction")).toBe("column");
-    expect(value("chat.css", ".composer-row", "white-space")).toBe("nowrap");
+    expect(value("composer.css", ".chat-composer", "flex-direction")).toBe("column");
+    expect(value("composer.css", ".composer-row", "white-space")).toBe("nowrap");
     expect(all.some((d) => d.selector.includes(".composer-row") && d.prop === "flex-wrap")).toBe(false);
-    expect(value("chat.css", ".composer-menu-text", "text-overflow")).toBe("ellipsis");
+    expect(value("composer.css", ".composer-menu-text", "text-overflow")).toBe("ellipsis");
     expect(value("chat.css", ".context-meter", "flex")).toBe("none");
     expect(value("chat.css", ".context-meter", "margin-left")).toBe("auto");
   });

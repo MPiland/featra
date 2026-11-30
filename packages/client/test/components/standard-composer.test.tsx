@@ -8,12 +8,16 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
+import { labelOf } from "../../src/components/chat/composer-menus.ts";
 import { CLAUDE_CONTROLS } from "../chat-server.ts";
 import { renderApp } from "../harness.tsx";
 
 afterEach(cleanup);
 
 const DEV = BUILT_IN_ROLES.find((r) => r.id === "developer")!;
+/** The developer's model and effort, under the labels the provider gave them ("Sonnet", "High"). */
+const MODEL = labelOf(CLAUDE_CONTROLS.models, DEV.model);
+const EFFORT = labelOf(CLAUDE_CONTROLS.efforts, DEV.effort);
 
 async function chatting() {
   const app = renderApp();
@@ -42,7 +46,9 @@ describe("AC1: the composer is one framed box, with Send inside at its bottom ri
   it("holds the text first, then a foot whose right end is Send", async () => {
     const { box, field } = await chatting();
     expect(box.firstElementChild).toBe(field);
-    expect(box.hasAttribute("data-focus-frame")).toBe(true);
+    // The text's ring is drawn round the box: the text names it, and nothing else in the box needs a marker.
+    expect(field.closest(field.dataset.focusFrame!)).toBe(box);
+    expect(box.querySelectorAll("[data-focus-frame]")).toHaveLength(1);
     const foot = box.lastElementChild!;
     expect(foot.className).toBe("composer-foot");
     expect(foot.lastElementChild).toBe(slot(box, "end"));
@@ -54,7 +60,7 @@ describe("AC2: Send is a round icon button with a name; Stop takes its place whi
   it("is an icon with a name and a tooltip, and no text", async () => {
     const { box } = await chatting();
     const send = within(box).getByRole("button", { name: CHAT_COPY.send });
-    expect(send.className).toBe("composer-send");
+    expect(send.className).toBe("composer-send tip-above tip-end");
     expect(send.getAttribute("data-tip")).toBe(CHAT_COPY.send);
     expect(send.querySelector('svg[data-icon="send"]')).toBeTruthy();
     expect(send.textContent).toBe("");
@@ -87,6 +93,15 @@ describe("AC3: Enter sends, Shift+Enter adds a line, and Send is off while the b
     await user.click(send());
     expect(calls).toContain("chat.send:chat-1:by click");
   });
+
+  it("keeps the user in the text after Send is clicked, to write the next message", async () => {
+    const { user, box, field } = await chatting();
+    await user.type(field, "by click");
+    await user.click(within(box).getByRole("button", { name: CHAT_COPY.send }));
+    expect(document.activeElement).toBe(field);
+    await user.keyboard("next");
+    expect(field.value).toBe("next");
+  });
 });
 
 describe("AC4: the box keeps a slot for + and one for the mic, with no dead buttons", () => {
@@ -105,8 +120,8 @@ describe("AC5: one small row under the box holds the model menu, Mode, Role and 
     const row = form.querySelector<HTMLElement>(".composer-row")!;
     expect(box.nextElementSibling).toBe(row);
     expect(names(within(row).getAllByRole("button"))).toEqual([
-      `${CHAT_COPY.model}: ${DEV.model} · ${DEV.effort}`,
-      `${CHAT_COPY.mode}: default (Ask)`,
+      `${CHAT_COPY.model}: ${MODEL} · ${EFFORT}`,
+      `${CHAT_COPY.mode}: Ask`,
       `${CHAT_COPY.role}: ${DEV.name}`,
     ]);
     expect(row.lastElementChild?.className).toBe("context-meter");
@@ -119,7 +134,7 @@ describe("AC6: the model menu shows the model and effort together, and lists mod
   it("shows both on its button, with a tooltip", async () => {
     const { chat } = await chatting();
     const button = within(chat).getByRole("button", { name: /^Model:/ });
-    expect(button.textContent).toBe(`${DEV.model} · ${DEV.effort}`);
+    expect(button.textContent).toBe(`${MODEL} · ${EFFORT}`);
     expect(button.getAttribute("data-tip")).toBe(CHAT_COPY.modelMenu);
   });
 
@@ -133,16 +148,16 @@ describe("AC6: the model menu shows the model and effort together, and lists mod
     const checked = within(menu)
       .getAllByRole("menuitemradio", { checked: true })
       .map((i) => i.textContent);
-    expect(checked).toEqual([DEV.model, DEV.effort]);
+    expect(checked).toEqual([MODEL, EFFORT]);
     expect(document.activeElement).toBe(items(groups[0]!)[0]);
   });
 
   it("changes only the model on a model pick, and only the effort on an effort pick", async () => {
     const app = await chatting();
-    await app.user.click(within(await open(app)).getByRole("menuitemradio", { name: "opus" }));
-    expect(within(app.chat).getByRole("button", { name: /^Model:/ }).textContent).toBe(`opus · ${DEV.effort}`);
-    await app.user.click(within(await open(app)).getByRole("menuitemradio", { name: "low" }));
-    expect(within(app.chat).getByRole("button", { name: /^Model:/ }).textContent).toBe("opus · low");
+    await app.user.click(within(await open(app)).getByRole("menuitemradio", { name: "Opus" }));
+    expect(within(app.chat).getByRole("button", { name: /^Model:/ }).textContent).toBe(`Opus · ${EFFORT}`);
+    await app.user.click(within(await open(app)).getByRole("menuitemradio", { name: "Low" }));
+    expect(within(app.chat).getByRole("button", { name: /^Model:/ }).textContent).toBe("Opus · Low");
     expect(app.calls.filter((c) => c.startsWith("chat.configure"))).toEqual([
       'chat.configure:chat-1:{"model":"opus"}',
       'chat.configure:chat-1:{"effort":"low"}',
@@ -163,6 +178,18 @@ describe("AC6: the model menu shows the model and effort together, and lists mod
     expect(within(app.chat).queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(within(app.chat).getByRole("button", { name: /^Model:/ }));
   });
+
+  it("opens on what is chosen, and Up on its button opens it on its last item", async () => {
+    const app = await chatting();
+    await app.user.click(within(await open(app)).getByRole("menuitemradio", { name: "Opus" }));
+    const button = within(app.chat).getByRole("button", { name: /^Model:/ });
+    await app.user.click(button);
+    expect(document.activeElement).toBe(within(app.chat).getByRole("menuitemradio", { name: "Opus" }));
+    await app.user.keyboard("{Escape}{ArrowUp}");
+    const all = within(within(app.chat).getByRole("menu")).getAllByRole("menuitemradio");
+    expect(document.activeElement).toBe(all.at(-1));
+    expect(all.at(-1)?.textContent).toBe(CLAUDE_CONTROLS.efforts.at(-1)?.label);
+  });
 });
 
 describe("AC7: Role and Mode are small menus in the row, as before", () => {
@@ -174,8 +201,8 @@ describe("AC7: Role and Mode are small menus in the row, as before", () => {
       within(modes)
         .getAllByRole("menuitemradio")
         .map((i) => i.textContent),
-    ).toEqual(["default (Ask)", "plan", `bypassPermissions (${CHAT_COPY.fullAccess})`]);
-    await user.click(within(modes).getByRole("menuitemradio", { name: "plan" }));
+    ).toEqual(["Ask", "Plan", `Bypass permissions (${CHAT_COPY.fullAccess})`]);
+    await user.click(within(modes).getByRole("menuitemradio", { name: "Plan" }));
     await user.click(within(chat).getByRole("button", { name: /^Role:/ }));
     await user.click(within(chat).getByRole("menuitemradio", { name: "QA" }));
     expect(calls.filter((c) => c.startsWith("chat.configure"))).toEqual([

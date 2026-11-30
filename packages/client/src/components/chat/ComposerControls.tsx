@@ -7,7 +7,8 @@ import type { ChatControlsModel } from "./use-chat-controls.ts";
 
 /**
  * The session controls in the row under the composer's box (STORY-82): one model menu (model and effort), Mode and
- * Role, each a small menu in the provider's own names. A change applies from the next turn; one pick changes one value.
+ * Role, each a small menu of the provider's choices, under their labels. Each opens on what is chosen; a change applies
+ * from the next turn, and one pick changes one value.
  */
 export function ComposerControls({
   model,
@@ -33,8 +34,9 @@ export function ComposerControls({
           menuLabel={menu.tip}
           tip={menu.tip}
           nodes={menu.nodes}
-          className="composer-menu"
+          className="composer-menu tip-above"
           menuClassName="up"
+          openOnChecked
         >
           <span className="composer-menu-text">{menu.text}</span>
           <ChevronDownIcon />

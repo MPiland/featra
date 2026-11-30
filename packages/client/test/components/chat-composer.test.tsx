@@ -9,6 +9,8 @@ import { meterText } from "@featra/work-format/chat-controls";
 import { FULL_ACCESS_WARNING } from "@featra/work-format/modes";
 import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
+import { labelOf } from "../../src/components/chat/composer-menus.ts";
+import { CLAUDE_CONTROLS } from "../chat-server.ts";
 import { renderApp } from "../harness.tsx";
 
 afterEach(cleanup);
@@ -33,27 +35,29 @@ async function pick(user: ReturnType<typeof renderApp>["user"], chat: HTMLElemen
 }
 
 describe("AC1: role, model, effort and mode change from the composer", () => {
-  it("shows what the chat runs with, in the provider's own names", async () => {
+  it("shows what the chat runs with, under the labels the provider gave its choices", async () => {
     const { chat } = await chatting();
     const dev = BUILT_IN_ROLES.find((r) => r.id === "developer")!;
     expect(within(chat).getByRole("button", { name: `Role: ${dev.name}` })).toBeTruthy();
-    expect(within(chat).getByRole("button", { name: `Model: ${dev.model} · ${dev.effort}` })).toBeTruthy();
-    expect(within(chat).getByRole("button", { name: "Mode: default (Ask)" })).toBeTruthy();
+    const text = `${labelOf(CLAUDE_CONTROLS.models, dev.model)} · ${labelOf(CLAUDE_CONTROLS.efforts, dev.effort)}`;
+    expect(within(chat).getByRole("button", { name: `Model: ${text}` })).toBeTruthy();
+    expect(within(chat).getByRole("button", { name: "Mode: Ask" })).toBeTruthy();
+    expect(chat.querySelector(".chat-meta")?.textContent).toBe(`${text} · Ask`);
   });
 
   it("sends a change to the server, shows the setting it answers, and the header follows", async () => {
     const { chat, user, calls } = await chatting();
-    await pick(user, chat, "Model", "opus");
-    await pick(user, chat, "Model", "low");
-    await pick(user, chat, "Mode", "plan");
+    await pick(user, chat, "Model", "Opus");
+    await pick(user, chat, "Model", "Low");
+    await pick(user, chat, "Mode", "Plan");
     expect(calls.filter((c) => c.startsWith("chat.configure"))).toEqual([
       'chat.configure:chat-1:{"model":"opus"}',
       'chat.configure:chat-1:{"effort":"low"}',
       'chat.configure:chat-1:{"mode":"plan"}',
     ]);
-    expect(within(chat).getByRole("button", { name: "Model: opus · low" })).toBeTruthy();
-    expect(within(chat).getByRole("button", { name: "Mode: plan" })).toBeTruthy();
-    expect(chat.querySelector(".chat-meta")?.textContent).toBe("opus · low · plan");
+    expect(within(chat).getByRole("button", { name: "Model: Opus · Low" })).toBeTruthy();
+    expect(within(chat).getByRole("button", { name: "Mode: Plan" })).toBeTruthy();
+    expect(chat.querySelector(".chat-meta")?.textContent).toBe("Opus · Low · Plan");
   });
 
   it("changes the role to another of the same agent, and relabels the chat", async () => {
@@ -65,17 +69,17 @@ describe("AC1: role, model, effort and mode change from the composer", () => {
 
   it("marks a full-access mode in the picker, and the composer warns once the chat is in it", async () => {
     const { chat, user } = await chatting();
-    await pick(user, chat, "Mode", "bypassPermissions (full access)");
+    await pick(user, chat, "Mode", "Bypass permissions (full access)");
     expect(within(chat).getByRole("status").textContent).toContain(FULL_ACCESS_WARNING);
-    await pick(user, chat, "Mode", "default (Ask)");
+    await pick(user, chat, "Mode", "Ask");
     expect(within(chat).queryByRole("status")).toBeNull();
   });
 
   it("says why a change wasn't taken, and keeps the setting as it was", async () => {
     const { chat, user } = await chatting({ configureError: "The agent doesn't offer that." });
-    await pick(user, chat, "Model", "opus");
+    await pick(user, chat, "Model", "Opus");
     expect((await within(chat).findByRole("alert")).textContent).toBe("The agent doesn't offer that.");
-    expect(within(chat).getByRole("button", { name: /^Model: / }).textContent).not.toContain("opus");
+    expect(within(chat).getByRole("button", { name: /^Model: / }).textContent).not.toContain("Opus");
   });
 });
 

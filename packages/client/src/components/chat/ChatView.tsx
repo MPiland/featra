@@ -5,6 +5,7 @@ import { CHAT_COPY, type ChatBridge, type ChatRoleRef, type ChatUpdate } from ".
 import { BrowserToolsSwitch } from "./BrowserToolsSwitch.tsx";
 import { Composer } from "./Composer.tsx";
 import { ComposerControls } from "./ComposerControls.tsx";
+import { labelOf } from "./composer-menus.ts";
 import { ContextMeter } from "./ContextMeter.tsx";
 import { useChatControls } from "./use-chat-controls.ts";
 import { Transcript } from "./Transcript.tsx";
@@ -59,7 +60,9 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
   const settings = controls.state?.settings;
   // Once a setting has been changed here, the header shows what the chat now runs with.
   const mine = (key: keyof NonNullable<typeof settings>) => (controls.changed.has(key) ? settings?.[key] : undefined);
-  const modeChoice = controls.state?.controls.modes.find((m) => m.value === mine("mode"));
+  // The header names them as the composer's menus do: by their labels (STORY-82).
+  const choices = controls.state?.controls;
+  const modeChoice = choices?.modes.find((m) => m.value === mine("mode"));
   const mode = update.mode ?? ASK_MODE;
   const fullAccess = modeChoice ? modeChoice.fullAccess === true : mode.fullAccess;
   const roleName = controls.roles.find((r) => r.id === mine("role"))?.name ?? chat.role.name;
@@ -77,7 +80,8 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
         <span className="chat-role">{roleName}</span>
         {!chat.subagent && (
           <span className="chat-meta">
-            {mine("model") ?? model ?? chat.role.model} · {mine("effort") ?? chat.role.effort} ·{" "}
+            {labelOf(choices?.models, mine("model") ?? model ?? chat.role.model)} ·{" "}
+            {labelOf(choices?.efforts, mine("effort") ?? chat.role.effort)} ·{" "}
             <span className="chat-mode" title={modeChoice ? undefined : (modeWhere(mode) ?? undefined)}>
               {modeChoice ? modeChoice.label : modeLabel(mode)}
             </span>

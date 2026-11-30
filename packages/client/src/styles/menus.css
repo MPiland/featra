@@ -119,7 +119,8 @@
 }
 
 /* A labelled section of one menu (STORY-82: the model menu's models, then its effort levels). Its heading lines up
-   with the items' labels, after the checkmark's column. */
+   with the items' labels, after the checkmark's column. The indent is what comes before an item's label: its padding
+   (--space-2-5), the .mcheck column (14px, pulled back by --space-0-5: --space-3) and the .mi gap (--space-2-5). */
 .mgroup-label {
   padding: var(--space-1) var(--space-2-5) var(--space-1) calc(2 * var(--space-2-5) + var(--space-3));
   color: var(--tx2);
