@@ -3475,3 +3475,12 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - Send puts one draft in the target chat's composer, with screenshots attached; nothing is sent until the user sends it. The target is the preview's session (the story's, or the Dev Lead's for a feature) and can be switched.
 - STORY-40 stays in FEAT-10 and is built last, on the same pane.
 - Stories, in order: STORY-74 Preview in the Browser pane; STORY-75 Annotate the page; STORY-76 Send annotations to the session; STORY-40 Agents drive the in-app browser.
+
+## 2026-11-29 — FEAT-21 Whole-app polish shaping (user and dev-lead)
+
+- An Impeccable critique of the whole client (2026-11-29, 21/40) found no chat reading column, raw markdown and tool names, no spacing, type or radius tokens, no button hierarchy, three page layouts and a contradictory status model. The user asked for polish across the whole app, not one surface.
+- It is a feature with five vertical-slice stories, not one large story.
+- Featra keeps its own look and never copies another ADE's styling. The evidence ladder leads the card pane and the Work row, as Featra's own idea.
+- Artifacts and Plugins are hidden from the main navigation until they're built.
+- Built right after FEAT-10. STORY-77 comes first; STORY-78 to 81 build on its tokens.
+- Stories, in order: STORY-77 Design tokens and a readable chat; STORY-78 One set of buttons, fields and menus; STORY-79 Evidence first on the card; STORY-80 One page layout and no dead ends; STORY-81 Plain language everywhere.
