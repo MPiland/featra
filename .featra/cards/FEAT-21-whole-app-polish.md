@@ -2,7 +2,7 @@
 id: FEAT-21
 type: feature
 title: Whole-app polish
-status: draft
+status: approved
 parent: EPIC-2
 order: 13
 origin: added
@@ -12,6 +12,11 @@ history:
     field: status
     from: null
     to: draft
+    by: user
+  - at: 2026-11-29T23:15:00Z
+    field: status
+    from: draft
+    to: approved
     by: user
 ---
 
