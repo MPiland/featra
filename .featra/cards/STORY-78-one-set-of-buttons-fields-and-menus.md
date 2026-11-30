@@ -4,7 +4,7 @@ type: story
 title: One set of buttons, fields and menus
 status: New
 parent: FEAT-21
-order: 2
+order: 3
 origin: planned
 role: developer
 agent: claude

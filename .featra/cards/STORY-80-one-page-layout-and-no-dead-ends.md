@@ -4,7 +4,7 @@ type: story
 title: One page layout and no dead ends
 status: New
 parent: FEAT-21
-order: 4
+order: 5
 origin: planned
 role: developer
 agent: claude

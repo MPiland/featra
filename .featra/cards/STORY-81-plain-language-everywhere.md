@@ -4,7 +4,7 @@ type: story
 title: Plain language everywhere
 status: New
 parent: FEAT-21
-order: 5
+order: 6
 origin: planned
 role: developer
 agent: claude

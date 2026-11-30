@@ -24,7 +24,7 @@ history:
 
 Bring every surface up to one professional standard, from the whole-app Impeccable critique of 2026-11-29 (21/40). Featra keeps its own look; it never copies another ADE's styling.
 
-Stories, in order: STORY-77 Design tokens and a readable chat; STORY-78 One set of buttons, fields and menus; STORY-79 Evidence first on the card; STORY-80 One page layout and no dead ends; STORY-81 Plain language everywhere. STORY-77 comes first because the others build on its tokens; 78 to 81 depend only on 77.
+Stories, in order: STORY-77 Design tokens and a readable chat; STORY-82 A standard composer (added 2026-11-30); STORY-78 One set of buttons, fields and menus; STORY-79 Evidence first on the card; STORY-80 One page layout and no dead ends; STORY-81 Plain language everywhere. STORY-77 comes first because the others build on its tokens; 82 and 78 to 81 depend only on 77.
 
 Built next, right after FEAT-10.
 
