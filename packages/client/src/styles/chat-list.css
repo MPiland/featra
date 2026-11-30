@@ -86,7 +86,8 @@
 }
 
 /* The transcript scrolls at the window's width; its column sits centred in it (STORY-77). The gutter is kept on both
-   sides, so the column lines up with the composer's whether or not the log scrolls. */
+   sides and the scrollbar is --scrollbar-w on every OS, so the column lines up with the composer's whether or not the
+   log scrolls. */
 .chat-log {
   flex: 1;
   min-height: 0;
@@ -95,8 +96,22 @@
   padding: var(--space-4);
 }
 
-.chat-msg.user {
-  white-space: pre-wrap;
+.chat-log::-webkit-scrollbar {
+  width: var(--scrollbar-w);
+}
+
+.chat-log::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-log::-webkit-scrollbar-thumb {
+  border: var(--space-0-5) solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--line) padding-box;
+}
+
+.chat-log::-webkit-scrollbar-thumb:hover {
+  background-color: var(--tx3);
 }
 
 .chat-think {
@@ -111,14 +126,6 @@
   margin: var(--space-1) 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.chat-msg.user {
-  align-self: flex-end;
-  max-width: 85%;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-lg);
-  background: var(--row);
 }
 
 .chat-tool {
@@ -191,16 +198,17 @@
   color: var(--tx2);
 }
 
-/* The composer shares the transcript's column: its content is as wide as the column, and lines up with it. */
+/* The composer shares the transcript's column: its content is as wide as the column, and lines up with it, so its sides
+   match the log's padding and scrollbar gutter. */
 .chat-composer {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-2);
   width: 100%;
-  max-width: calc(var(--read-w) + 2 * var(--space-4));
+  max-width: calc(var(--read-w) + 2 * (var(--space-4) + var(--scrollbar-w)));
   margin-inline: auto;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) calc(var(--space-4) + var(--scrollbar-w));
 }
 
 /* A visible frame: --field-line is 3:1 or more on the surfaces the box sits on. */

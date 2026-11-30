@@ -40,7 +40,7 @@
 /* The switch says its state after its name (STORY-40): "Browser tools: Off", and On in the accent while pressed. */
 .browser-tools-state::before {
   content: ":";
-  margin-right: 0.3em;
+  margin-right: var(--space-1);
 }
 .browser-tools-state {
   color: var(--tx2);

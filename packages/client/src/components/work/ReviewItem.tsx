@@ -3,7 +3,7 @@ import { REVIEW_COPY, type DiffStat, type ReviewItem } from "@featra/work-format
 import { AcEvidence } from "./AcEvidence.tsx";
 import { AcProof } from "./AcProof.tsx";
 import { Status } from "./FeatureRows.tsx";
-import { ExternalLinkContext } from "./PrChip.tsx";
+import { ExternalLinkContext } from "../external-link.ts";
 
 /** A link that opens in the OS browser (the host's `openExternal`), as a PR chip's does. */
 export function ExternalLink({ url, label, name }: { url: string; label: string; name?: string }) {

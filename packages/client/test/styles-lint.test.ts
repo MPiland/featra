@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { declarations, readSheets, STYLES_DIR, tokenProblems, type Sheet } from "./styles-lint.ts";
+import { declarations, OUTLINE_OFF, readSheets, STYLES_DIR, tokenProblems, type Sheet } from "./styles-lint.ts";
 
 const sheets = readSheets();
 const tokens = new Map(
@@ -81,7 +81,75 @@ describe("the token rules", () => {
     expect(tokenProblems(sheet(css))).toHaveLength(4);
     expect(tokenProblems(sheet(".a { --x: #fff; }"))).toHaveLength(1);
     expect(tokenProblems([{ file: "tokens.css", css: ":root { --on-acc: #ffffff; }" }])).toEqual([]);
-    expect(tokenProblems(sheet(".a { white-space: nowrap; color: #fffe; }"))).toEqual([]);
+    expect(tokenProblems(sheet(".a { white-space: nowrap; color: #fffe; }"))).toHaveLength(1);
+    const more =
+      ".a { color: rgb(255 255 255); fill: hsl(0 0% 100%); stroke: #ffffffcc; background: hsla(0deg, 0%, 100%, .5); }";
+    expect(tokenProblems(sheet(more))).toHaveLength(4);
+    expect(tokenProblems(sheet(".a { color: #fffa00; background: #ffe; }"))).toEqual([]);
+  });
+
+  it("flag a raw rem or em on a spacing, type or corner property", () => {
+    const css = ".a { padding: 0.5rem; font-size: 1.1em; margin-right: .3em; border-radius: 1REM; }";
+    expect(tokenProblems(sheet(css))).toEqual([
+      "a.css:1 padding: 0.5rem (raw rem: use a token)",
+      "a.css:1 font-size: 1.1em (raw em: use a token)",
+      "a.css:1 margin-right: .3em (raw em: use a token)",
+      "a.css:1 border-radius: 1REM (raw rem: use a token)",
+    ]);
+    expect(tokenProblems(sheet(".a { width: 40em; max-width: 60rem; }"))).toEqual([]);
+  });
+
+  it("flag a raw length held in a custom property outside tokens.css, but for the listed grid", () => {
+    expect(tokenProblems(sheet(".a { --pad: 7px; padding: var(--pad); }"))).toEqual([
+      "a.css:1 --pad: 7px (raw px in a custom property)",
+    ]);
+    expect(tokenProblems(sheet(".a { --pad: 1.5rem; }"))).toHaveLength(1);
+    expect(tokenProblems(sheet(".a { --work-grid: 14px minmax(0, 1fr) 116px; --key: var(--work-grid); }"))).toEqual([]);
+  });
+
+  it("read a rule's last declaration with no semicolon, and a property in capitals", () => {
+    expect(tokenProblems(sheet(".a { color: red; padding: 4px }"))).toEqual([
+      "a.css:1 padding: 4px (raw px: use a token)",
+    ]);
+    expect(tokenProblems(sheet(".a { PADDING: 4px; Font-Weight: 600 }"))).toEqual([
+      "a.css:1 padding: 4px (raw px: use a token)",
+      "a.css:1 font-weight: 600 (raw weight)",
+    ]);
+  });
+
+  it("flag a weight and a unitless line height inside the font shorthand", () => {
+    const tokensCss = ":root { --text-sm: 12px; --font-ui: x; --leading-normal: 1.4; --weight-medium: 500; }";
+    const font = (v: string) =>
+      tokenProblems([
+        { file: "tokens.css", css: tokensCss },
+        { file: "a.css", css: `.a { font: ${v}; }` },
+      ]);
+    expect(font("600 var(--text-sm) var(--font-ui)")).toEqual([
+      "a.css:1 font: 600 var(--text-sm) var(--font-ui) (raw weight)",
+    ]);
+    expect(font("bold var(--text-sm) var(--font-ui)")).toHaveLength(1);
+    expect(font("var(--text-sm)/1.4 var(--font-ui)")).toEqual([
+      "a.css:1 font: var(--text-sm)/1.4 var(--font-ui) (raw line height)",
+    ]);
+    expect(font("var(--weight-medium) var(--text-sm)/var(--leading-normal) var(--font-ui)")).toEqual([]);
+  });
+
+  it("flag an outline switched off, or any outline longhand, but on the listed rules", () => {
+    const css = `.a:focus { outline: none; } .b:focus-visible { outline-style: none; } .c { outline-width: 0; }
+      .d { outline-color: transparent; }`;
+    expect(tokenProblems(sheet(css)).map((p) => p.split(" ")[1])).toEqual([
+      "outline:",
+      "outline-style:",
+      "outline-width:",
+      "outline-color:",
+    ]);
+    for (const selector of Object.keys(OUTLINE_OFF)) {
+      expect(tokenProblems(sheet(`${selector} { outline: none; }`))).toEqual([]);
+    }
+    expect(Object.values(OUTLINE_OFF).every((why) => why.length > 0)).toBe(true);
+    expect(
+      tokenProblems(sheet(":root { --focus-inset: -2px; } .a:focus-visible { outline-offset: var(--focus-inset); }")),
+    ).toEqual(["a.css:1 --focus-inset: -2px (raw px in a custom property)"]);
   });
 
   it("flag a var() no stylesheet defines, in any sheet, and accept one another sheet defines", () => {
@@ -96,9 +164,9 @@ describe("the token rules", () => {
   it("flag a raw weight, a unitless line height and an outline that isn't the ring", () => {
     const css = ".a { font-weight: 600; line-height: 1.5; outline: 2px solid blue; }";
     expect(tokenProblems(sheet(css))).toHaveLength(3);
-    const ok =
-      ":root { --weight-medium: 500; } .a { font-weight: var(--weight-medium); line-height: 18px; outline: none; }";
-    expect(tokenProblems(sheet(ok))).toEqual([]);
+    const ok = ".a { font-weight: var(--weight-medium); line-height: 18px; outline: var(--focus-ring); }";
+    const tokensCss = ":root { --weight-medium: 500; --focus-ring: 2px solid red; }";
+    expect(tokenProblems([{ file: "tokens.css", css: tokensCss }, ...sheet(ok)])).toEqual([]);
   });
 
   it("ignore comments and report the line a declaration starts on", () => {

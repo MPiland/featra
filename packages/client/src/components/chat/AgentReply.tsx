@@ -2,7 +2,7 @@ import { memo, useContext, type MouseEvent, type ReactNode } from "react";
 import Markdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { httpsLink } from "@featra/work-format/prs";
-import { ExternalLinkContext } from "../work/PrChip.tsx";
+import { ExternalLinkContext } from "../external-link.ts";
 
 /** A link in a reply: an https one opens in the OS browser, as every link in the app does; any other is its text. */
 function ReplyLink({ href, children }: { href?: string; children?: ReactNode }) {
@@ -22,9 +22,16 @@ function ReplyLink({ href, children }: { href?: string; children?: ReactNode }) 
 
 /**
  * How a reply's parts show. Images are never fetched: the alt text stands in. A table scrolls on its own, so a wide one
- * never widens the column. Raw HTML in the text shows as text (react-markdown never renders it), ADR 0051.
+ * never widens the column. Raw HTML in the text shows as text (react-markdown never renders it), ADR 0051. A reply's
+ * headings sit under the page's own: # is an h3, and ###### and the levels above it are h6.
  */
 const COMPONENTS: Components = {
+  h1: ({ children }) => <h3>{children}</h3>,
+  h2: ({ children }) => <h4>{children}</h4>,
+  h3: ({ children }) => <h5>{children}</h5>,
+  h4: ({ children }) => <h6>{children}</h6>,
+  h5: ({ children }) => <h6>{children}</h6>,
+  h6: ({ children }) => <h6>{children}</h6>,
   a: ({ href, children }) => <ReplyLink href={href}>{children}</ReplyLink>,
   img: ({ alt }) => <span>{alt}</span>,
   table: ({ children }) => (

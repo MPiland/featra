@@ -204,10 +204,11 @@
   font-weight: var(--weight-medium);
 }
 
-/* The toggle starts in the caret column, so the title lines up with the story titles. Only the title gives way. */
+/* The toggle starts in the caret column, back by the caret and the gap (WORK_GRID), so the title lines up with the
+   story titles. Only the title gives way. */
 .frow .fn .row-toggle {
   min-width: 0;
-  margin-left: calc(-1 * var(--space-6));
+  margin-left: calc(-2 * var(--space-3-5));
 }
 
 .frow .fn > :not(.row-toggle) {
@@ -220,7 +221,7 @@
 
 .prow .pn,
 .prow.phdr > :nth-child(2) {
-  padding-left: var(--space-4);
+  padding-left: calc(var(--space-4) + var(--space-0-5));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

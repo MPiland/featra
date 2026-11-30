@@ -1,9 +1,7 @@
-import { createContext, useContext, type MouseEvent } from "react";
+import { useContext, type MouseEvent } from "react";
 import { httpsLink, prLabel, type PrStatus } from "@featra/work-format/prs";
 import { PR_COPY } from "../../card-pane.ts";
-
-/** Opens a link in the OS browser (the host's `app.openExternal`); App provides it. Default: nothing opens. */
-export const ExternalLinkContext = createContext<(url: string) => void>(() => {});
+import { ExternalLinkContext } from "../external-link.ts";
 
 /**
  * A story's PR chip (STORY-11): the PR number as a link to the PR, its full URL on hover, then the PR's state and its

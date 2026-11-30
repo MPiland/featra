@@ -109,6 +109,7 @@
 
 .segment input:focus-visible + span {
   outline: var(--focus-ring);
+  outline-offset: var(--space-px);
 }
 
 /* Switch: on is the accent colour with the thumb to the right. */

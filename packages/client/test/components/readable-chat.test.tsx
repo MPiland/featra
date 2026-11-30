@@ -50,7 +50,7 @@ describe("AC4: an agent's reply renders its markdown", () => {
   it("shows headings, lists, code blocks, inline code and tables, with no markdown symbols", async () => {
     await replied(REPLY);
     const chat = log();
-    expect(within(chat).getByRole("heading", { level: 2, name: "Plan" })).toBeTruthy();
+    expect(within(chat).getByRole("heading", { level: 4, name: "Plan" })).toBeTruthy();
     expect(within(chat).getByText("bold").tagName).toBe("STRONG");
     expect(within(chat).getByText("pnpm test").tagName).toBe("CODE");
     const lists = within(chat).getAllByRole("list");
@@ -74,6 +74,12 @@ describe("AC4: an agent's reply renders its markdown", () => {
     ).toEqual(["a", "1"]);
     const reply = chat.querySelector(".chat-msg.agent")!.textContent;
     for (const symbol of ["##", "**", "`", "```", "| ---", "]("]) expect(reply).not.toContain(symbol);
+  });
+
+  it("sets its headings under the page's own: # is an h3, and the levels below stop at h6", async () => {
+    await replied(["# One", "## Two", "### Three", "#### Four", "##### Five", "###### Six"].join("\n\n"));
+    const levels = [...log().querySelectorAll("h1, h2, h3, h4, h5, h6")].map((h) => `${h.tagName} ${h.textContent}`);
+    expect(levels).toEqual(["H3 One", "H4 Two", "H5 Three", "H6 Four", "H6 Five", "H6 Six"]);
   });
 
   it("opens an https link in the OS browser, not in the app", async () => {

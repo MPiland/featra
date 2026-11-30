@@ -3667,3 +3667,15 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Markdown**: `react-markdown` with `remark-gfm`; no raw HTML, no images fetched (alt text instead), only https links, opened in the OS browser. Single tildes aren't strikethrough, so Windows short paths (`RUNNER~1`) stay as written.
 - **Brief**: detected by `storyBrief` in work-format, from the same `briefOpening` that `storyFirstMessage` writes, so the two can't drift. Collapsed as "Brief: STORY-N Title".
 - **Spec-changed test**: review-screen.test.tsx read `margin-left: 8px` from card-review.css; it now reads `var(--space-2)`, the same 8 px. badge-contrast.test.ts read the first `:root` block of tokens.css, so the scales sit after the palettes; its block reader moved to `test/token-colours.ts`, shared with field-contrast.test.ts.
+- **Review fixes (PR #103)**:
+  - The lint reads rules, not just lines. It sees the selector, a last declaration with no `;` and capitalised properties, and it flags:
+    - a raw rem or em on a scaled property;
+    - a raw length in a custom property outside tokens.css (only `--work-grid` is allowed, since it mirrors `WORK_GRID`);
+    - a weight or bare line height inside `font`;
+    - every spelling of white;
+    - `outline: none` and the outline longhands. Only the rules in `OUTLINE_OFF`, each with its reason, may switch the outline off.
+  - `styles-geometry.test.ts` works the tokens out, calc and all, and holds the measures the move had shifted: the Work list's caret (−28) and story titles (18), the pane handle, a read-only value, and the segment ring's 1 px offset.
+  - The transcript's scrollbar is `--scrollbar-w` (10 px) on every OS, and the composer pads by the log's padding plus it, so the two line up at any width.
+  - Table cells keep their words whole, so a wide table scrolls.
+  - A reply's headings start at h3, under the page's own.
+  - `ExternalLinkContext` has its own module.
