@@ -36,12 +36,15 @@ const MARKDOWN = [
 const READ_W = 760;
 /** The window's smallest content size (window.ts). */
 const MIN_SIZE = { width: 720, height: 480 } as const;
+/** A table wider than the column. It ends on a line of its own: the fake agent adds its earlier prompts to the reply. */
 const WIDE_TABLE = [
   "Wide:",
   "",
   "| Path | Path | Path |",
   "| --- | --- | --- |",
   `| ${[1, 2, 3].map((n) => `packages/client/src/components/chat/AgentReplyNumber${n}.tsx`).join(" | ")} |`,
+  "",
+  "End of table.",
 ].join("\n");
 
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
@@ -148,7 +151,7 @@ test("a chat reads well: the bundled font, a formatted reply, one reading column
     await sizeTo(app, page, MIN_SIZE.width, MIN_SIZE.height);
     await composer(page).fill(WIDE_TABLE);
     await composer(page).press("Enter");
-    const wide = log(page).locator(".chat-msg.agent .md-table").last();
+    const wide = log(page).locator(".chat-msg.agent .md-table", { hasText: "AgentReplyNumber1" });
     await expect(wide.getByRole("cell")).toHaveCount(3);
     const narrow = await expectOneColumn(page);
     expect(narrow.column.width).toBeLessThan(READ_W);
