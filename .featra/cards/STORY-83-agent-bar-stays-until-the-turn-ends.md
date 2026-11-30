@@ -2,7 +2,7 @@
 id: STORY-83
 type: story
 title: The agent bar stays until the turn ends
-status: In Progress
+status: In Review
 parent: FEAT-10
 order: 5
 origin: added
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-83-agent-bar-until-turn-ends
-pr: null
+pr: https://github.com/MPiland/featra/pull/101
 created: 2026-11-30T15:00:00Z
 history:
   - at: 2026-11-30T15:00:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-11-30T15:00:00Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: developer
 ---
 
 ## Description
