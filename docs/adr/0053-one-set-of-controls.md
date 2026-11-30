@@ -14,7 +14,8 @@ STORY-78 builds on those, adding no second menu or tooltip.
 
 - **Button** (`components/controls/Button.tsx`, `button.css`). This is every action button in the app.
   - Variants: `primary`, `secondary` (the default), `ghost` and `danger`.
-  - Sizes: `md` (32 px) for dialogs, forms and pages; `sm` (28 px) for rows, the card pane and toolbars.
+  - Sizes: `md` (32 px, 12 px a side) for dialogs, forms and pages; `sm` (28 px, 8 px a side) for rows, the card
+    pane and toolbars. The small padding keeps a story's line of session, actions and PR on one row at 1280 px.
   - A docked pane passes `sm` down through `ButtonSizeContext`, and a button can set its own size.
   - An icon-only button must have a `label` (the type requires it). The label is its accessible name and its tooltip,
     unless `tip` gives a shorter tooltip.

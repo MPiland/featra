@@ -30,7 +30,8 @@
 
 .button:where([data-size="sm"]) {
   height: 28px;
-  padding: 0 var(--space-2-5);
+  /* 8px a side keeps a story's line of session, actions and PR on one row at 1280 px with the card pane open. */
+  padding: 0 var(--space-2);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }

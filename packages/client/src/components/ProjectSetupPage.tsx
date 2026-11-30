@@ -55,7 +55,7 @@ export function ProjectSetupPage({ bridge, dir, defaults, onSkip, onDone }: Proj
           <p role="alert" className="setting-error">
             {copy.cantCheck}: {phase.error}
           </p>
-          <div className="setup-actions">
+          <div className="setup-actions" data-actions="setup">
             {skip}
             <Button variant="primary" onClick={retry}>
               {copy.retry}
@@ -106,7 +106,7 @@ export function ProjectSetupPage({ bridge, dir, defaults, onSkip, onDone }: Proj
           <p className="setup-error" role="alert">
             {phase.error}
           </p>
-          <div className="setup-actions">
+          <div className="setup-actions" data-actions="setup">
             {skip}
             <Button variant="primary" disabled={phase.running} onClick={() => void setUp()}>
               {phase.running ? copy.settingUp : copy.setUp}

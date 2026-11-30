@@ -136,7 +136,7 @@ export function ProjectChecks({ checks, dir }: { checks: ChecksBridge; dir: stri
         {field("testCommand", COPY.testCommand, COPY.testHint)}
         {field("testReportArtifact", COPY.reportArtifact, COPY.reportArtifactHint)}
         {field("testReportFiles", COPY.reportFiles, COPY.reportFilesHint)}
-        <div className="setting-row">
+        <div className="setting-row" data-actions="save">
           <Button variant="primary" disabled={dirty.length === 0} onClick={() => void save()}>
             {COPY.save}
           </Button>

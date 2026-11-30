@@ -52,7 +52,7 @@ export function AnnotationSend(props: {
   }
 
   return (
-    <div className="annotation-send">
+    <div className="annotation-send" data-actions="send">
       <label className="annotation-send-to" id={`${field}-label`} htmlFor={field}>
         {SEND_COPY.sendTo}
       </label>

@@ -84,6 +84,24 @@ describe("one Button (AC1)", () => {
   });
 });
 
+/** Sources whose primary is drawn into a group another source marks, each with where. */
+const PRIMARY_IN_CALLERS_GROUP: Readonly<Record<string, string>> = {
+  "components/work/AcceptStory.tsx": "the row, the card pane and the story's session each mark its group",
+};
+
+describe("one primary per group (AC2)", () => {
+  it("every source that draws a primary marks the action group it sits in", () => {
+    const problems = tsx.flatMap(({ file, text }) => {
+      const primaries = tags(text, "Button").filter((t) => /variant="primary"/.test(t));
+      if (primaries.length === 0 || file in PRIMARY_IN_CALLERS_GROUP) return [];
+      // A dialog's actions={…} sit in the dialog's own group (Dialog.tsx).
+      if (/data-actions=/.test(text) || /actions=\{\s*<Button[^>]*variant="primary"/.test(text)) return [];
+      return [file];
+    });
+    expect(problems).toEqual([]);
+  });
+});
+
 describe("no native select (AC3)", () => {
   it("no source draws a <select> or an <option>", () => {
     const found = tsx.filter(({ text }) => tags(text, "select").length + tags(text, "option").length > 0);

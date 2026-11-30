@@ -27,7 +27,7 @@ export function NewRole({ onCreate }: { onCreate: (name: string) => Promise<Role
     return <Button onClick={() => setOpen(true)}>{ROLES_COPY.newRole}</Button>;
   }
   return (
-    <form className="role-new" onSubmit={(e) => void submit(e)}>
+    <form className="role-new" data-actions="new-role" onSubmit={(e) => void submit(e)}>
       <input
         className="text-field"
         aria-label={ROLES_COPY.name}

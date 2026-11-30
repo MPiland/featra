@@ -44,7 +44,7 @@ export function SetupResult({ result, workflowError, onDone }: SetupResultProps)
           ))}
         </dl>
       </div>
-      <div className="setup-actions">
+      <div className="setup-actions" data-actions="setup">
         <Button variant="primary" onClick={onDone}>
           {SETUP_PAGE_COPY.done}
         </Button>

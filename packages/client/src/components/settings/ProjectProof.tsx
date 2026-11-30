@@ -143,7 +143,7 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
         {field("devServerInstall", COPY.install, COPY.installHint)}
         {field("devServerUrl", COPY.url, COPY.urlHint)}
         {field("testScreenshots", COPY.shots, COPY.shotsHint)}
-        <div className="setting-row">
+        <div className="setting-row" data-actions="save">
           <Button variant="primary" disabled={dirty.length === 0} onClick={() => void save()}>
             {COPY.save}
           </Button>

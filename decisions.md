@@ -3742,3 +3742,7 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - Heights in `work-layout.spec`:
     - the row's line of marks is at most 28 px (was 22);
     - New bug is 28 px beside the 24 px chips (was one 24 px height for both).
+- **Found by the journey's first CI run** (on all three systems), and fixed at the root:
+  - Settings' Save (Checks and Proof) was a primary in no action group. Every primary now sits in a marked group: Save, project setup, roles, New role and Send to. The source scan now fails on a source that draws a primary with no group; the check failed on the old Checks source first.
+  - The Browser pane's agent bar grew from 36 to 37 px when Hand back showed (its 28 px Button plus the bar's 4 px padding). The bar keeps 36 px with no padding above or below, so it is one height driving or paused (STORY-83).
+  - A story's line of session, actions and PR wrapped at 1280 px with the card pane open, about 1 px over. A small Button's padding is 8 px a side (was 10), which gives the line room.

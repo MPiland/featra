@@ -96,7 +96,7 @@ export function RoleEditor({ role, onEdit }: RoleEditorProps) {
         </p>
       )}
       {provider && <p className="settings-intro">{ROLES_COPY.providerHelp}</p>}
-      <div className="role-actions">
+      <div className="role-actions" data-actions="role">
         {provider && (
           <Button variant="primary" onClick={() => void act("customize")}>
             {ROLES_COPY.customize}
