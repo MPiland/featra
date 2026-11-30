@@ -2,16 +2,16 @@
 id: STORY-82
 type: story
 title: A standard composer
-status: New
+status: In Progress
 parent: FEAT-21
 order: 2
 origin: added
 role: developer
 agent: claude
-model: null
-reasoning: null
+model: opus
+reasoning: high
 sessions: []
-branch: null
+branch: claude/story-82-standard-composer
 pr: null
 created: 2026-11-30T00:00:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-11-30T20:32:42Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
