@@ -2,16 +2,16 @@
 id: STORY-78
 type: story
 title: One set of buttons, fields and menus
-status: New
+status: In Progress
 parent: FEAT-21
 order: 3
 origin: planned
 role: developer
 agent: claude
-model: null
-reasoning: null
+model: opus
+reasoning: high
 sessions: []
-branch: null
+branch: claude/story-78-one-set-of-controls
 pr: null
 created: 2026-11-29T22:30:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-11-30T22:16:29Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
