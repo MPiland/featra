@@ -2,7 +2,7 @@
 id: STORY-77
 type: story
 title: Design tokens and a readable chat
-status: In Review
+status: Done
 parent: FEAT-21
 order: 1
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-11-30T20:21:48Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-11-30T20:21:48Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
