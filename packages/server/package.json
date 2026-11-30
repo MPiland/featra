@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./host-messages": "./src/host-messages.ts",
     "./json-store": "./src/json-store.ts",
-    "./config-writer": "./src/config-writer.ts"
+    "./config-writer": "./src/config-writer.ts",
+    "./project-switches": "./src/project-switches.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

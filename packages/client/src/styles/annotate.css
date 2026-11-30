@@ -205,3 +205,37 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* An agent drives the Browser pane (STORY-40): the bar under the address bar, and the paused state with Hand back. */
+.browser-agent {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--row);
+  font-size: 12px;
+}
+
+.browser-agent-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--acc);
+}
+
+.browser-agent.paused .browser-agent-dot {
+  background: var(--warn);
+}
+
+.browser-agent-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.browser-agent .btn {
+  flex: 0 0 auto;
+}

@@ -19,6 +19,10 @@ export const inBrowserPage = <T>(app: ElectronApplication, js: string): Promise<
 export const browserUrl = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as MainGlobal).featraTest.browserPanes?.()[0]?.contents.getURL() ?? null);
 
+/** Whether the open pane's page is laid out in the window, so the user sees it. */
+export const browserShown = (app: ElectronApplication) =>
+  app.evaluate(() => Boolean((globalThis as MainGlobal).featraTest.browserPanes?.()[0]?.bounds()));
+
 /**
  * How light the page shows at its top right corner, as captured (0 black to 255 white): a page whose dark header
  * spans its width shows dark there only when the page fills its view, as a device scaled to fit must.

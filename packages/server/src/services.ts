@@ -66,6 +66,9 @@ export function createServices({
   checkTimeoutMs,
   prTimers = systemTimers(),
   capturePage,
+  driveBrowser,
+  browserOff,
+  browserOn,
   devServers,
 }: ServiceOptions): Services {
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
@@ -85,28 +88,10 @@ export function createServices({
     prState: (dir, id) => prs.prState(dir, id) ?? features.prState(dir, id),
   });
   const checkSettings = createCheckSettings({ scan: watches.scan, now, dataDir, gitCommand, ghCommand, ghTimeoutMs });
-  const checks = createStoryChecks({
-    scan: watches.scan,
-    observe: watches.observe,
-    allowed,
-    settings: checkSettings,
-    now,
-    lane,
-    log,
-    timeoutMs: checkTimeoutMs,
-  });
-  const prs = createStoryPrs({
-    scan: watches.scan,
-    observe: watches.observe,
-    allowed,
-    settings: checkSettings,
-    now,
-    timers: prTimers,
-    lane,
-    log,
-    ...gh,
-    onMerged: (dir, id) => merges.merged(dir, id),
-  });
+  // What the services that watch open projects' stories and features share.
+  const watched = { scan: watches.scan, observe: watches.observe, allowed, settings: checkSettings, now, lane, log };
+  const checks = createStoryChecks({ ...watched, timeoutMs: checkTimeoutMs });
+  const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
   const roles = createRoleRegistry({
     fs: roleFs,
     readers: [createClaudeReader(roleFs), createCodexReader(roleFs)],
@@ -162,19 +147,7 @@ export function createServices({
   });
   const holds = createStoryHold({ scan: watches.scan, now, lane });
   const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
-  const features = createFeatureEnd({
-    scan: watches.scan,
-    observe: watches.observe,
-    allowed,
-    settings: checkSettings,
-    chats,
-    now,
-    timers: prTimers,
-    lane,
-    log,
-    ...gh,
-    checkTimeoutMs,
-  });
+  const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
@@ -201,6 +174,10 @@ export function createServices({
     mcpEntry,
     mcpExecPath,
     logs,
+    driveBrowser,
+    browserOff,
+    browserOn,
+    ownHosts: (dir) => proof.servers.hosts(dir),
     starts,
     spawns,
     reports,
@@ -269,7 +246,11 @@ export function createServices({
     api,
     agents,
     needs,
-    settingsChanged: settingsChanges.saved,
+    settingsChanged: () => {
+      settingsChanges.saved();
+      // A project that follows the app default for browser tools may have them on or off now (STORY-40).
+      void agents.settingsSaved();
+    },
     devServers: proof.servers,
     async close() {
       stopClosing();

@@ -40,8 +40,8 @@ describe("the Featra MCP over stdio", () => {
       expect(decision).toContain(cue);
     }
     expect(tools[1]?.description).toContain("open-questions.md");
-    // What an agent reads is the tools' own text, not a copy.
-    expect(tools.map((t) => t.description)).toEqual(TOOLS.map((t) => t.description));
+    // What an agent reads is the tools' own text, not a copy. The browser tools are off here, so they aren't listed.
+    expect(tools.map((t) => t.description)).toEqual(TOOLS.filter((t) => !t.browser).map((t) => t.description));
   });
 
   it("log_decision appends a dated entry to decisions.md with why, rejected, session and card", async () => {

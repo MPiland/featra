@@ -30,8 +30,10 @@
   outline-offset: 1px;
 }
 
-/* Beside Review draft in a chat's header, the second button sits next to the first. */
-.chat-head .review-draft + .review-draft {
+/* Beside Review draft in a chat's header, the next button sits next to the one before. */
+.chat-head .review-draft + .review-draft,
+.chat-head .review-draft + .browser-tools-switch,
+.chat-head .browser-tools-switch + .review-draft {
   margin-left: 8px;
 }
 .fp-facts {

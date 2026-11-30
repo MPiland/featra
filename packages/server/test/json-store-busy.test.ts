@@ -3,7 +3,7 @@
  * lost. Settings > General's Close button showed "Minimize to tray" while the file kept "quit" (E2E (Windows), run
  * 44382861691), because the store's rename failed once with EPERM and nothing tried it again.
  */
-import { open, readdir, readFile, rename as realRename } from "node:fs/promises";
+import { open, readdir, readFile, rename as realRename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createJsonStore } from "../src/json-store.ts";
@@ -47,5 +47,22 @@ describe("a JSON store saving a file another program has open (STORY-63)", () =>
     setTimeout(() => void reader.close(), 30);
     await saved;
     expect(JSON.parse(await readFile(join(dir, "settings.json"), "utf8"))).toEqual({ closeButton: "tray" });
+  });
+
+  // Regression (STORY-40 final check): keeping a file that isn't JSON aside as .bad wasn't tried again.
+  it("keeps a file that isn't JSON as .bad though the first rename is refused as busy", async () => {
+    const dir = await folder();
+    await writeFile(join(dir, "settings.json"), "{ not json");
+    let calls = 0;
+    const store = createJsonStore(dir, "settings.json", asIs, {
+      rename: async (from, to) => {
+        if (++calls === 1) throw errno("EBUSY");
+        await realRename(from, to);
+      },
+      pause: async () => {},
+    });
+    expect(await store.read()).toEqual({});
+    expect(calls).toBe(2);
+    expect(await readFile(join(dir, "settings.json.bad"), "utf8")).toBe("{ not json");
   });
 });

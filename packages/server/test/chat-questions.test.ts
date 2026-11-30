@@ -130,6 +130,16 @@ describe("AC2: the answers go back as the tool's result and the agent continues 
     expect(await asked).toMatchObject({ updatedInput: { answers: { [COLOUR.question]: "Green, like moss" } } });
   });
 
+  // Regression (STORY-40 final check): an agent's question could take the Other box away, as only Featra's may.
+  it("keeps the Other box on an agent's question that asks for options only", async () => {
+    const { c, run, input } = await asking([{ ...COLOUR, optionsOnly: true }]);
+    const asked = run.ask(ASK, input, "q1");
+    await until(() => of(c.events, "question").length === 1);
+    expect(of(c.events, "question")).toEqual([{ type: "question", id: "q1", name: ASK, questions: [COLOUR] }]);
+    c.manager.answer(c.id, "q1", { [COLOUR.question]: ["Green, like moss"] });
+    expect(await asked).toMatchObject({ updatedInput: { answers: { [COLOUR.question]: "Green, like moss" } } });
+  });
+
   it("goes on in the same turn: the agent's result and reply follow, with no new message", async () => {
     const { c, run, input } = await asking();
     const asked = run.ask(ASK, input, "q1");

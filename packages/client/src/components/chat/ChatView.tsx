@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { EMPTY_CHAT } from "@featra/work-format/chat";
 import { ASK_MODE, modeLabel, modeWhere } from "@featra/work-format/modes";
 import { CHAT_COPY, type ChatBridge, type ChatRoleRef, type ChatUpdate } from "../../chats.ts";
+import { BrowserToolsSwitch } from "./BrowserToolsSwitch.tsx";
 import { Composer } from "./Composer.tsx";
 import { ComposerControls } from "./ComposerControls.tsx";
 import { ContextMeter } from "./ContextMeter.tsx";
@@ -83,6 +84,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           </span>
         )}
         {headerExtra}
+        {!chat.subagent && <BrowserToolsSwitch chats={chats} id={chat.id} onError={setActionError} />}
         {chat.subagent?.stoppable && (
           <button
             type="button"

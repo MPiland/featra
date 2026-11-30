@@ -1,7 +1,7 @@
 /** STORY-20 Settings: project overrides, labelled and reset (AC3). */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG } from "@featra/work-format";
+import { DEFAULT_CONFIG, DEFAULT_PROJECT_SWITCHES } from "@featra/work-format";
 import { DEFAULT_APP_SETTINGS, DEFAULT_WORK_SETTINGS, WORK_SETTINGS } from "../../../src/bridge.ts";
 import { PROJECT, renderApp, sidebar } from "../../harness.tsx";
 import {
@@ -106,7 +106,8 @@ describe("AC3: a project value that overrides an app default is labelled and can
   });
 
   it("Featra's own work defaults are work-format's project defaults", () => {
-    for (const def of WORK_SETTINGS) expect(DEFAULT_WORK_SETTINGS[def.key]).toEqual(DEFAULT_CONFIG[def.key]);
+    const defaults = { ...DEFAULT_CONFIG, ...DEFAULT_PROJECT_SWITCHES };
+    for (const def of WORK_SETTINGS) expect(DEFAULT_WORK_SETTINGS[def.key]).toEqual(defaults[def.key]);
     expect(DEFAULT_APP_SETTINGS.work).toEqual(DEFAULT_WORK_SETTINGS);
   });
 });

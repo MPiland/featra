@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   autoMergeOn,
   CONFIG_FILE,
+  DEFAULT_PROJECT_SWITCHES,
   isKnowledgePermission,
   isRecord,
   knowledgePermission,
@@ -10,6 +11,7 @@ import {
   mcpEnabled,
   type KnowledgePermission,
 } from "@featra/work-format";
+import { createProjectSwitches } from "./project-switches.ts";
 
 /** A file's text, or null when it isn't there or can't be read: the setting then isn't set there. */
 async function textOf(file: string): Promise<string | null> {
@@ -49,6 +51,21 @@ export function readMcpEnabled(dataDir: string | undefined): (dir: string) => Pr
     const { config, settings } = await settingsText(dataDir, dir);
     const fallback = appDefault(settings, "mcp");
     return mcpEnabled(config, typeof fallback === "boolean" ? fallback : undefined);
+  };
+}
+
+/**
+ * Whether a project's agents get the browser tools (STORY-40): the project's switch its user set on this computer
+ * (project-switches.ts, never its config: ADR 0050), else the app default, else off. Read each time an agent lists its
+ * tools or calls one, so Settings applies at once.
+ */
+export function readBrowserTools(dataDir: string | undefined): (dir: string) => Promise<boolean> {
+  const switches = dataDir ? createProjectSwitches(dataDir) : null;
+  return async (dir) => {
+    const own = await switches?.read(dir, "browserTools");
+    if (own !== undefined) return own;
+    const fallback = appDefault(dataDir ? await textOf(join(dataDir, "settings.json")) : null, "browserTools");
+    return typeof fallback === "boolean" ? fallback : DEFAULT_PROJECT_SWITCHES.browserTools;
   };
 }
 

@@ -4,20 +4,24 @@
  */
 import { createActionRequest } from "./action-request.ts";
 import { createAgentBridge, type AgentBridge, type AgentBridgeDeps } from "./agent-bridge.ts";
+import { createBrowserAgent } from "./browser-agent.ts";
 import { createBugRequest, type BugRequestDeps } from "./bug-request.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { createDraftWriter } from "./draft-writer.ts";
 import { createFeatureSummary } from "./feature-summary.ts";
 import { createLogWriter } from "./log-writer.ts";
-import { readKnowledge, readMcpEnabled } from "./mcp-enabled.ts";
+import { readBrowserTools, readKnowledge, readMcpEnabled } from "./mcp-enabled.ts";
 import { createMergeRequest, type MergeRequestDeps } from "./merge-request.ts";
 import type { ServiceOptions } from "./services-options.ts";
 import { createStoryMessage, type StoryMessageDeps } from "./story-message.ts";
 
 export interface ServiceAgentsDeps
   extends
-    Pick<ServiceOptions, "dataDir" | "gitCommand" | "mcpEntry" | "mcpExecPath" | "logs">,
+    Pick<
+      ServiceOptions,
+      "dataDir" | "gitCommand" | "mcpEntry" | "mcpExecPath" | "logs" | "driveBrowser" | "browserOff" | "browserOn"
+    >,
     Pick<AgentBridgeDeps, "starts" | "spawns" | "reports" | "checkSettings" | "changes" | "proofQuestion"> {
   scan: StoryMessageDeps["scan"];
   lane: CardLane;
@@ -27,6 +31,8 @@ export interface ServiceAgentsDeps
   busy: StoryMessageDeps["busy"];
   merge: MergeRequestDeps["merge"];
   bugs: BugRequestDeps["bugs"];
+  /** The hosts of the dev servers Featra runs for a project now: its agents open them unasked (STORY-40). */
+  ownHosts: (dir: string) => string[];
 }
 
 export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
@@ -51,5 +57,14 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
     changes: deps.changes,
     actions: createActionRequest({ chats }),
     proofQuestion: deps.proofQuestion,
+    browser: createBrowserAgent({
+      chats,
+      projectOn: readBrowserTools(dataDir),
+      drive: deps.driveBrowser,
+      off: deps.browserOff,
+      on: deps.browserOn,
+      own: deps.ownHosts,
+      dataDir,
+    }),
   });
 }

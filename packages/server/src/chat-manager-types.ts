@@ -82,9 +82,9 @@ export interface ChatManager {
   askAction: (id: string, request: AppApproval, signal: AbortSignal) => Promise<ActionOutcome | null>;
   /**
    * Asks the user the app's own question in chat `id` (STORY-25's proof question), on the question card agents use. It
-   * outlives the turn. The answers; null when the chat's agent ends first.
+   * outlives the turn. The answers; null when the chat's agent ends first, or `signal` (the call that asked) ends it.
    */
-  askQuestion: (id: string, request: AppQuestion) => Promise<Answers | null>;
+  askQuestion: (id: string, request: AppQuestion, signal?: AbortSignal) => Promise<Answers | null>;
   /** Puts a notice in the Dev Lead's chat `id`, as story sessions' notices are (STORY-12: how a merge it asked for went). */
   notify: (id: string, notice: Notice) => void;
   /** Puts a notice of the story session `id` in its Dev Lead's chat, after its turn's own when the turn is on (STORY-73). */

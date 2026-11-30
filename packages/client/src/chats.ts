@@ -22,8 +22,11 @@ import { assertNever, errorMessage, isRecord } from "@featra/work-format/guards"
 import type { ModeInfo } from "@featra/work-format/modes";
 import { normalizeRoles, type Role } from "@featra/work-format/roles";
 import type { ServerClient } from "./server-client.ts";
+import { serverBrowserTools, type BrowserToolsResult } from "./chat-browser-tools.ts";
+import { CHAT_COPY } from "./chat-copy.ts";
 
-export type { ChatList, ChatRoleRef, ChatState, Role };
+export type { BrowserToolsResult, ChatList, ChatRoleRef, ChatState, Role };
+export { CHAT_COPY };
 
 /** What a watch hears: the chat so far, and why it is out of date when it is. */
 export interface ChatUpdate {
@@ -74,72 +77,11 @@ export interface ChatBridge {
   controls: (id: string) => Promise<ChatControlsResult>;
   /** Changes the chat's role, model, effort or mode from the next turn; answers the settings now, or why not. */
   configure: (id: string, change: SettingsChange) => Promise<ChatControlsResult>;
+  /** Whether the chat's agent has the browser tools (STORY-40); `on` switches them for it. None: no switch. */
+  browserTools?: (id: string, on?: boolean) => Promise<BrowserToolsResult>;
   /** Calls back with the project's chat list now and on every change; returns the stop. */
   list: (dir: string, listener: (update: ChatListUpdate) => void) => () => void;
 }
-
-export const CHAT_COPY = {
-  newChat: "New chat",
-  /** The File menu's item, in the menu's Title Case. */
-  newChatMenu: "New Chat",
-  chats: "Chats",
-  waiting: "Waiting for you",
-  queued: "Queued",
-  askedFor: (story: string) => `Asked by the session of ${story}`,
-  storySessions: (lead: string) => `Story sessions of ${lead}`,
-  subagentsOf: (session: string) => `Subagents of ${session}`,
-  askedBySubagent: (label: string) => `Asked by the subagent ${label}`,
-  stopSubagent: (name: string) => `Stop ${name}`,
-  archiveSubagent: (name: string) => `Archive ${name}`,
-  ended: "Ended",
-  archive: "Archive",
-  watchingSubagent: "Watching a subagent.",
-  roles: "Roles",
-  noRoles: "No roles to start from.",
-  starting: "Starting…",
-  ask: "Ask",
-  composer: "Message",
-  placeholder: "Message the agent",
-  send: "Send",
-  stop: "Stop",
-  transcript: "Chat",
-  working: "Working…",
-  thinking: "Thinking",
-  watching: "Watching the story's agent.",
-  denied: "Denied",
-  toolStopped: "Stopped",
-  cancelled: "Cancelled",
-  needsApproval: "Needs approval",
-  allowed: "Allowed",
-  allowedForChat: "Allowed for this chat",
-  approve: "Approve",
-  allow: "Allow",
-  allowForChat: "Allow for this chat",
-  deny: "Deny",
-  denyReason: "Reason",
-  denyReasonHint: "Reason (optional)",
-  question: "Question",
-  needsAnswer: "Needs answer",
-  answered: "Answered",
-  submit: "Submit",
-  other: "Other",
-  input: "Input",
-  result: "Result",
-  noResult: "No result yet.",
-  notInstalled: "Claude Code isn't installed.",
-  loggedOut: "Claude Code isn't logged in. Run claude in a terminal to log in.",
-  stopped: "Stopped.",
-  gone: "This chat's history is gone.",
-  loggedTo: "Logged to",
-  undo: "Undo",
-  undone: "Undone",
-  role: "Role",
-  model: "Model",
-  effort: "Effort",
-  mode: "Mode",
-  context: "Context",
-  fullAccess: "full access",
-} as const;
 
 /** The state a server answered, read; or why it was unusable. */
 function controlsResult(raw: unknown): ChatControlsResult {
@@ -166,7 +108,6 @@ export function noticeText(notice: ChatNotice): string {
   }
 }
 
-/** The mark a tool row's head shows: where its approval stands, or how it ended unanswered; null for none. */
 /**
  * A tool row's head: the tool and a short summary. An agent's request to do something (STORY-68) reads as a Request,
  * and its title shows once: in the card while it waits, in the head after.
@@ -176,6 +117,7 @@ export function toolHead(item: Extract<ChatItem, { kind: "tool" }>): { name: str
   return { name: ACTION_COPY.kind, summary: item.approval?.status === "pending" ? "" : item.summary };
 }
 
+/** The mark a tool row's head shows: where its approval stands, or how it ended unanswered; null for none. */
 export function toolMark(item: Extract<ChatItem, { kind: "tool" }>): string | null {
   // An agent's request to do something (STORY-68) says how the user answered it, not that a call was allowed.
   const action = item.name === REQUEST_ACTION_TOOL;
@@ -252,6 +194,7 @@ export function serverChats(server: ServerClient): ChatBridge {
     undoLog: (id, entry) => server.call("chat.undoLog", { id, entry }).then(() => null, errorMessage),
     controls: (id) => server.call("chat.controls", { id }).then(controlsResult, controlsFailed),
     configure: (id, change) => server.call("chat.configure", { id, change }).then(controlsResult, controlsFailed),
+    browserTools: serverBrowserTools(server),
     list(dir, listener) {
       let list = EMPTY_CHAT_LIST;
       return server.watch(

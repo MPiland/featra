@@ -4,7 +4,7 @@
  * input, which Claude hands the agent as the tool's result. Everything Claude-specific about it is here.
  */
 import type { PermissionResult } from "@anthropic-ai/claude-agent-sdk";
-import { normalizeQuestions, type Answers, type Question } from "@featra/work-format";
+import { agentQuestions, type Answers, type Question } from "@featra/work-format";
 import type { QuestionDecision } from "./provider.ts";
 
 export const ASK_USER_QUESTION = "AskUserQuestion";
@@ -23,7 +23,7 @@ export function claudeQuestions(
   input: Record<string, unknown>,
 ): { questions: Question[] } | { refusal: PermissionResult } | null {
   if (name !== ASK_USER_QUESTION) return null;
-  const questions = normalizeQuestions(input.questions);
+  const questions = agentQuestions(input.questions);
   return questions ? { questions } : { refusal: { behavior: "deny", message: MALFORMED_QUESTIONS } };
 }
 

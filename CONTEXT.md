@@ -74,6 +74,10 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
   text and never in it, by default in the chat tied to what the pane previews. Sent, they go as each marked screenshot
   (or, for an agent that takes no images, its file) and a details block: what Featra measured, and what the page wrote
   only when it is the user's own dev server (ADR 0049).
+- **Browser tools** — the Featra MCP's tools by which an agent opens, reads, clicks, types in, screenshots and reads the
+  console of the Browser pane the user sees. Off by default; on per project or per chat. The agent opens the user's dev
+  server and hosts the user allowed; any other host is asked first (ADR 0050).
+- **Hand back** — what gives the Browser pane back to the agent after the user's own input in it paused the agent.
 - **Evidence state** — what is actually known about a story:
   - **Reported** — an agent said so (ticked a task, moved a stage).
   - **Verified** — the PR's CI checks passed.

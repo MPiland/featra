@@ -90,6 +90,7 @@ export const SERVER_METHODS: readonly ServerMethod[] = [
   "chat.approve",
   "chat.answer",
   "chat.undoLog",
+  "chat.browserTools",
   "chat.list",
   "inbox.watch",
   "inbox.asked",

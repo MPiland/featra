@@ -32,7 +32,7 @@ interface QuestionFormProps {
 
 /**
  * The agent's questions waiting on the user (STORY-46): each with its options, one to pick or several where the agent
- * allows it, an Other field for the user's own words, and Submit once every question is answered. Native controls in
+ * allows it, an Other field for the user's own words (unless the question takes only its options), and Submit once every question is answered. Native controls in
  * reading order, so Tab reaches each; Enter in an Other field submits when the answers are complete.
  */
 export function QuestionForm({ questions, onAnswer }: QuestionFormProps) {
@@ -87,14 +87,16 @@ export function QuestionForm({ questions, onAnswer }: QuestionFormProps) {
               {option.description && <span className="chat-question-desc">{option.description}</span>}
             </label>
           ))}
-          <input
-            type="text"
-            className="text-field chat-question-other"
-            aria-label={CHAT_COPY.other}
-            placeholder={CHAT_COPY.other}
-            value={drafts[at]?.other ?? ""}
-            onChange={(e) => change(at, (d) => ({ picked: q.multiSelect ? d.picked : [], other: e.target.value }))}
-          />
+          {!q.optionsOnly && (
+            <input
+              type="text"
+              className="text-field chat-question-other"
+              aria-label={CHAT_COPY.other}
+              placeholder={CHAT_COPY.other}
+              value={drafts[at]?.other ?? ""}
+              onChange={(e) => change(at, (d) => ({ picked: q.multiSelect ? d.picked : [], other: e.target.value }))}
+            />
+          )}
         </fieldset>
       ))}
       <div className="chat-approval-actions">

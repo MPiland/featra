@@ -40,7 +40,7 @@ export interface ChatApiDeps {
   roles: RoleRegistry;
   allowed: AllowedProjects;
   /** Takes back what an agent logged; without it there is nothing to take back. */
-  agents?: Pick<AgentBridge, "undo">;
+  agents?: Pick<AgentBridge, "undo" | "browserTools">;
   /** Throws unless `dir` is an open project. */
   allow: (dir: string) => string;
   /** The open project a request's `{ dir }` names. */
@@ -152,6 +152,11 @@ export function createChatApi({
         if (!agents) throw new ApiError(CHAT_MESSAGES.noEntry);
         await agents.undo(chat(params), p.entry);
         return null;
+      }
+      case "chat.browserTools": {
+        const on = isRecord(params) ? params.on : undefined;
+        if (on !== undefined && typeof on !== "boolean") throw new ApiError("Expected { id, on? }.");
+        return agents ? agents.browserTools(chat(params), on) : { on: false };
       }
       case "chat.list": {
         const dir = project(params);

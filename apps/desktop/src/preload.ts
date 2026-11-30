@@ -5,7 +5,9 @@ import {
   normalizeEndpoint,
   normalizeAppSettings,
   createAnnotationsReader,
+  normalizeAgentState,
   normalizeBrowserState,
+  normalizeBrowserTarget,
   normalizeProjectSettings,
   normalizeProjects,
   normalizeProjectsResult,
@@ -121,6 +123,24 @@ const bridge: FeatraBridge = {
       };
       ipcRenderer.on(IPC.browserState, handler);
       return () => void ipcRenderer.removeListener(IPC.browserState, handler);
+    },
+    // An agent drives the pane (STORY-40): main says how it is doing; the user takes the pane and hands it back.
+    took: (key) => ipcRenderer.send(IPC.browserTook, key),
+    handBack: (key) => ipcRenderer.send(IPC.browserHandBack, key),
+    onAgent: (listener) => {
+      const handler = (_e: unknown, key: unknown, state: unknown) => {
+        if (typeof key === "string") listener(key, normalizeAgentState(state));
+      };
+      ipcRenderer.on(IPC.browserAgent, handler);
+      return () => void ipcRenderer.removeListener(IPC.browserAgent, handler);
+    },
+    onAgentOpen: (listener) => {
+      const handler = (_e: unknown, target: unknown) => {
+        const asked = normalizeBrowserTarget(target);
+        if (asked) listener(asked);
+      };
+      ipcRenderer.on(IPC.browserAgentOpen, handler);
+      return () => void ipcRenderer.removeListener(IPC.browserAgentOpen, handler);
     },
     // Annotate (STORY-75): the main process owns each pane's annotations; the window shows them and asks for changes.
     annotate: (key, on) => ipcRenderer.send(IPC.browserAnnotate, key, on),

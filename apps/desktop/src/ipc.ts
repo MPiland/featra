@@ -117,15 +117,20 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
   });
   // The page may only reach projects on the list: the folders the user opened or created.
   const knownProject = projects.has;
+  // A project's switches only its user may turn on are kept in the app's data folder (ADR 0050).
+  const dataDir = app.getPath("userData");
   ipcMain.handle(IPC.settingsLoadProject, (_e, dir: unknown) =>
-    knownProject(dir) ? readProjectSettings(dir) : notOpen(dir),
+    knownProject(dir) ? readProjectSettings(dir, dataDir) : notOpen(dir),
   );
-  ipcMain.handle(IPC.settingsSetProjectValue, (_e, dir: unknown, key: unknown, value: unknown) => {
+  // The server is told a project's setting changed too: a chat's agent learns its browser tools changed (STORY-40).
+  ipcMain.handle(IPC.settingsSetProjectValue, async (_e, dir: unknown, key: unknown, value: unknown) => {
     if (!knownProject(dir)) return notOpen(dir);
-    if (!isOneOf(WORK_SETTING_KEYS, key)) return readProjectSettings(dir);
-    if (value === null) return writeProjectValue(dir, key, null);
-    const valid = normalizeWorkOverrides({ [key]: value })[key];
-    return valid !== undefined ? writeProjectValue(dir, key, valid) : readProjectSettings(dir);
+    if (!isOneOf(WORK_SETTING_KEYS, key)) return readProjectSettings(dir, dataDir);
+    const valid = value === null ? null : normalizeWorkOverrides({ [key]: value })[key];
+    if (valid === undefined) return readProjectSettings(dir, dataDir);
+    const written = await writeProjectValue(dir, key, valid, dataDir);
+    server.settingsChanged();
+    return written;
   });
   ipcMain.handle(IPC.projectsList, () => projects.snapshot());
   // After a change to the list, the server learns it before the page does: the page's next call may be about the

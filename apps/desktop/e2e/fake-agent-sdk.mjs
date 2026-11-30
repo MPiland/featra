@@ -8,6 +8,7 @@
  * - "question": an AskUserQuestion call (a choice of one and a choice of several), asked through canUseTool; its result
  *   is the answers the user gave, as Claude hands them to the agent, and the reply says them back.
  * - "decide", "draft" and "report" are in fake-agent-mcp-turns.mjs.
+ * - "drive_browser ..." (STORY-40) drives the Browser pane through the Featra MCP's browser tools (fake-agent-browser.mjs).
  * - "decide": starts the Featra MCP from options.mcpServers over stdio, as Claude does, and calls its log_decision tool
  *   (STORY-47). Without the MCP (it is off in the project) the reply says so. The tool call is real; only the agent is
  *   faked.
@@ -49,6 +50,7 @@
  * and its reply names the earlier prompts it kept: "You said: <text>, after: <earlier>".
  */
 import { appendFileSync } from "node:fs";
+import { browserTurn } from "./fake-agent-browser.mjs";
 import { designLeadTurn, designStoryTurn } from "./fake-agent-design.mjs";
 import { evidenceTurn } from "./fake-agent-evidence.mjs";
 import { decideTurn, draftTurn, reportTurn } from "./fake-agent-mcp-turns.mjs";
@@ -192,6 +194,8 @@ export function query({ prompt, options }) {
         yield* reportTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_STORY_TURN === "slow") {
         yield* slow(["The worktree is clean."], "Starting the story.");
+      } else if (said.startsWith("drive_browser")) {
+        yield* browserTurn(helpers, options, said);
       } else if (said.includes("design findings") || said.includes("design clear")) {
         yield* designLeadTurn(helpers, options, said);
       } else if (said.includes("request_action")) {

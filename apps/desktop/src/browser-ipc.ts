@@ -3,6 +3,7 @@ import { IPC, normalizeBrowserLayout } from "@featra/client/bridge";
 import { isRecord } from "@featra/work-format/guards";
 import { takeAnnotations } from "./annotation-files.ts";
 import { markPng } from "./screenshot-marker.ts";
+import { agentHandBack, agentTook } from "./agent-browser-host.ts";
 import { closePane, openPane, paneOf, type BrowserTarget } from "./browser-pane.ts";
 
 /**
@@ -48,6 +49,9 @@ export function registerBrowserIpc(dataDir: string, log: (message: string) => vo
   ipcMain.on(IPC.browserReload, (e, key: unknown) => pane(e, key)?.reload());
   ipcMain.on(IPC.browserFocus, (e, key: unknown) => pane(e, key)?.focus());
   ipcMain.on(IPC.browserClose, (e, key: unknown) => closePane(win(e), key));
+  // An agent drives the pane (STORY-40): the user takes it, and hands it back.
+  ipcMain.on(IPC.browserTook, (e, key: unknown) => void agentTook(pane(e, key)));
+  ipcMain.on(IPC.browserHandBack, (e, key: unknown) => void agentHandBack(pane(e, key)));
   // Annotate (STORY-75): the pane's annotations are main's; the page asks for changes by id.
   ipcMain.on(
     IPC.browserAnnotate,

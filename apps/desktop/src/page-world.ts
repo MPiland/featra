@@ -46,10 +46,18 @@ export const PAGE_CALL_MS = 1500;
 const record = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+/** The page didn't answer within its time. */
+export class TimedOut extends Error {
+  constructor() {
+    super("The page didn't answer in time.");
+  }
+}
+
+/** promise, or a failure (`TimedOut`) once ms have passed without it. */
+export function within<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("The page didn't answer in time.")), ms);
+    timer = setTimeout(() => reject(new TimedOut()), ms);
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }

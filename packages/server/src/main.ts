@@ -6,6 +6,7 @@
  */
 import { errorMessage } from "@featra/work-format";
 import { createAllowedProjects } from "./allowed-projects.ts";
+import { createHostBrowser } from "./host-browser.ts";
 import { createHostCapture } from "./host-capture.ts";
 import { whenHostGone } from "./host-gone.ts";
 import { parseHostMessage, type ServerMessage } from "./host-messages.ts";
@@ -20,6 +21,8 @@ const log = (message: string) => send({ type: "log", message });
 const allowed = createAllowedProjects();
 // The host's Chromium captures the pages a story moving to review lists (STORY-25, ADR 0044).
 const capture = createHostCapture(process.send ? send : null);
+// The host's Browser pane carries out agents' browser calls (STORY-40, ADR 0050).
+const browser = createHostBrowser(process.send ? send : null);
 // The host names the app's data folder, where chats are saved (STORY-44).
 const services = createServices({
   allowed,
@@ -29,6 +32,9 @@ const services = createServices({
   // The host names the Featra MCP's script, and runs it with the same runtime as this process (STORY-47).
   mcpEntry: process.env.FEATRA_MCP_ENTRY || undefined,
   capturePage: capture.capture,
+  driveBrowser: browser.drive,
+  browserOff: (dir) => browser.off(dir),
+  browserOn: (dir) => browser.on(dir),
 });
 const { api, agents } = services;
 let server: RunningServer | undefined;
@@ -63,6 +69,9 @@ process.on("message", (raw) => {
     case "captured":
       capture.settle(message);
       return;
+    case "browsed":
+      browser.settle(message);
+      return;
     default:
       message satisfies never;
   }
@@ -70,7 +79,12 @@ process.on("message", (raw) => {
 
 process.on("disconnect", () => {
   void whenHostGone({
-    capture,
+    capture: {
+      close: () => {
+        capture.close();
+        browser.close();
+      },
+    },
     devServers: services.devServers,
     close: () => (server?.close() ?? Promise.resolve()).then(() => services.close()),
     exit: () => process.exit(0),

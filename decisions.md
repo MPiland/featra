@@ -3578,3 +3578,40 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **The thread's card opens below its chip, never upward over the message and screenshots it describes**; when it would run past the transcript's foot, the transcript scrolls just enough to show it, never so far that the chip leaves the view (`revealBelow`). The card sits in the transcript's flow under the chip, not floated over what follows, so the transcript's scroll reaches past its foot (CI run 46190328139: a floated card ended the scroll at its own edge and was cut by a fraction of a pixel on every OS). Chosen over a card beside the chip, which would cover the right-aligned screenshots. The composer's card keeps opening above its chip, flipping below where it won't fit.
 - **An open card is placed again** on scroll and resize; the thread's card moves with the content it is in, and a resize scrolls to reveal it again.
 - **Screens**: feat10-send-thread.png shows the sent message with no card open; feat10-send-thread-card.png shows the open card.
+
+## 2026-11-29 — STORY-40 agents drive the Browser pane (developer)
+
+- **Tools** (ADR 0050): six on the Featra MCP, `browser_open`, `browser_read` (text or tree), `browser_click`, `browser_type`, `browser_screenshot`, `browser_console`. An element is a `ref` from the last tree (`e<backendNodeId>`, valid only in the document it came from) or a CSS selector, never both. No model calls; provider-neutral.
+- **Off by default, on per project or per chat**: the project's `browserTools` setting, and a Browser tools switch in a chat's header that overrides it for that chat. The project switch lives in `<dataDir>/project-switches.json` by `projectKey`; the chat switches and the hosts a project always allows in `<dataDir>/browser-agent.json`; none in `.featra/config.yaml`, so a cloned repository or an agent editing the config can't switch them on (a `browserTools: true` there is ignored). Off, the MCP doesn't list the tools at all (a call answers "No such tool"); a switch pushes `tools/list_changed`. Spec change: the MCP's default tool list (stdio.test) no longer has the browser tools.
+- **The user's pane**: the agent drives the pane open for the chat's project; with none open, the window opens one on the chat's story and the call waits up to 10 s. Another project's pane is refused. While driving, the pane shows "Agent is using the browser".
+- **Pause and hand back**: any user input in the page (Electron `input-event`: mouse down, wheel, keys, touch, gesture scroll) or the pane's address bar, back, forward and reload pauses the agent until Hand back. Paused calls answer "Paused by the user" as a normal result and do nothing. Input during the agent's own action is the agent's. Calls run one at a time per pane.
+- **Hosts**: the user's dev server as `isOwnDevPage` reads it, and hosts allowed with their port, open without asking; look-alikes, other ports and userinfo addresses are other hosts. Others are asked on the question card (Allow once, Always allow for the project, Don't allow). The desktop stops every main-frame `will-navigate` and `will-redirect` to a host not allowed while the agent drives and answers `blocked`, so the server asks about the real destination, including redirects and links a click follows (at most three asks a call).
+- **Fencing**: page text, tree, console and title are fenced under STORY-76's untrusted label; reads and actions run in the isolated world `featra-agent`; a read spanning a navigation answers "changed".
+- **Product questions, recorded**: a chat with no story and no pane gets "no pane"; the driving bar stays until the pane closes (no idle timeout).
+- **Review of PR #99** (spec changes):
+  - Only the project's own dev servers that Featra runs open unasked; another loopback port is asked about, a dev server the user started outside Featra included (once, then Always allow).
+  - Allow once covers that one call: reading the page after an Allow once asks again.
+  - Always allow is offered until a project keeps 200 hosts, then only Allow once.
+  - Every call but `browser_open` first checks the page the pane shows and answers `blocked` for a host not allowed. Popups (target=\_blank, `window.open`) go through the driver; `did-start-navigation` and `did-navigate` back up `will-navigate`.
+  - The page's address is inside the untrusted fence ("Done. The page is now at the address below.", "Screenshot of the page at the address below."); tree lines give the ref before the name.
+  - Each page step has a time limit, and the server's drive times out at 60 s, so a hung page frees the pane. User input during a call pauses it between steps; only the agent's own Input sends are its own.
+  - Switching a chat's tools off aborts its calls in flight, a host question included, and tells the pane (`browserOff`).
+- **Re-review of PR #99** (spec changes):
+  - The `browser` ask sends the always-allowed hosts (`allowed`) apart from this call's Allow once hosts (`once`). The pane keeps the always hosts and the project's own dev servers between calls, refreshed by each call; only the once hosts lapse when the call ends. The page's own later navigation on an always-allowed host isn't stopped.
+  - Switching off never takes the pane from the user: a paused pane stays paused (Hand back then shows the agent off), and a call under way keeps its guards until it ends, then shows off.
+  - The server sends `browserCancel { seq }` when it stops waiting (its 60 s limit, a dropped call, the tools switched off) and stops waiting at once. The host skips a cancelled call that hasn't started and sends nothing more for one under way.
+  - An action that runs out of time sends nothing more and answers "The page didn't answer in time.", not "No element matches."
+  - The user taking the pane while the agent's page loads answers paused.
+  - Switching off in Settings (the project's switch or the app default) ends affected chats' calls like the chat switch. `browserOff` goes only to a project whose chat called the tools.
+  - `project-switches.json`: one store per data folder, writes in order; a file that isn't JSON is kept as `.bad`; one that can't be read fails the write.
+  - Popups are followed only when the agent driver says so; until it is wired, none is.
+  - Own dev servers match by the port the address goes to, the scheme's default included.
+  - The host question takes only Allow once, Always allow or Don't allow (`optionsOnly`): no Other box. Full copy: "This project allows 200 hosts, the most it keeps."
+  - The chat header switch reads "Browser tools: On" or "Off" (`aria-pressed`, named "Browser tools").
+  - The pane wasn't blank while the host question waited: the review shot used the window's capture, which leaves out the pane's own view. The allow-host and switch shots now use `browserShot`, and the journey checks the pane still shows /agent while asking.
+- **Final check of PR #99** (spec changes):
+  - Main keeps one map of the server's Browser pane asks per server child, and ends them when the child exits; a call that ends removes only its own entry, so a new server's call with the same number stays cancellable.
+  - Switched off while the user holds the pane, then on again before Hand back: the pane stays paused, and Hand back gives it to the agent. The server sends `browserOn { dir }` when a chat it stopped after it called is switched on again, for the chat or in Settings.
+  - Only Featra's own questions are options-only. An agent's AskUserQuestion can't take the Other box away (`agentQuestions` drops `optionsOnly`).
+  - The chat header stays on one row: nothing in it wraps, and only the model and mode give way, cut short with an ellipsis.
+  - `project-switches.json`'s store is keyed like a project folder, without case on Windows and macOS. Moving a file that isn't JSON to `.bad` is tried again while Windows holds it.
