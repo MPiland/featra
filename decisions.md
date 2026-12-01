@@ -3797,3 +3797,4 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Header**: the title rendered at body size because `button.inline-text { font: inherit }` outranked `.card-title`; the rule is `.inline-text.card-title` now. The agent and model sit on a line under the title, out of the bar. The ladder keeps to one line, a long check command wraps, and the pane never scrolls sideways; the e2e journey measures all three.
 - **Row ladder**: the row's open button is described by the ladder's text (steps held and the proven count); the Reported pip is square.
 - **Copy**: one full stop on a checks-idle reason; CI-mode Verified says passing checks are being recorded; a read-only card's gaps name no action.
+- **Found in CI**: at the app's minimum size the one-line ladder overflowed the card (e2e/card-pane); each step's label now gives way with an ellipsis. e2e/local-checks reruns through the gap's Run checks (spec change).

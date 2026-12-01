@@ -62,6 +62,23 @@ describe("the card pane's header", () => {
     expect(rule(css, '.ladder-step[aria-current="step"]')).toMatch(/font-weight:\s*var\(--weight-semibold\)/);
   });
 
+  // Regression (CI on the review of STORY-79): at the app's minimum size the one-line ladder was wider than the pane,
+  // so the card scrolled sideways (e2e/card-pane). Each step shrinks, its label giving way with an ellipsis.
+  it("lets the one-line ladder shrink to a narrow pane: each step's label gives way, its icon doesn't", () => {
+    const css = sheet("card-evidence.css");
+    expect(rule(css, ".ladder")).toMatch(/min-width:\s*0/);
+    const step = rule(css, ".ladder-step");
+    expect(step).toMatch(/min-width:\s*0/);
+    expect(step).toMatch(/flex:\s*0 1 auto/);
+    const label = rule(css, ".ladder-label");
+    expect(label).toMatch(/overflow:\s*hidden/);
+    expect(label).toMatch(/text-overflow:\s*ellipsis/);
+    expect(label).toMatch(/min-width:\s*0/);
+    expect(rule(css, ".ladder-step > svg")).toMatch(/flex:\s*none/);
+    expect(rule(css, ".ladder-step + .ladder-step::before")).toMatch(/flex:\s*none/);
+    const ladder = readFileSync(join(STYLES, "../components/work/EvidenceLadder.tsx"), "utf8");
+    expect(ladder).toContain('<span className="ladder-label">');
+  });
   it("opens More's menu below it, on its right edge", () => {
     const more = rule(sheet("card-evidence.css"), ".card-more .menu.card-more-menu");
     expect(more).toMatch(/right:\s*0/);

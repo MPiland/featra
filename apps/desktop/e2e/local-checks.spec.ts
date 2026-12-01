@@ -10,8 +10,8 @@ import { awaitStoryWorktree } from "./story-worktree.ts";
 /**
  * STORY-56: checks run on this computer. The real app, its real local server, real git and a real child process; only
  * the platform and the agent are faked (agent.ts). The user confirms a check command in Project settings, moves the
- * story to In Review, and sees the checks fail with their output; once the failure is fixed, Re-run passes and the
- * story is Verified.
+ * story to In Review, and sees the checks fail with their output; once the failure is fixed, a rerun (the card's Run
+ * checks, STORY-79) passes and the story is Verified.
  */
 const CHECK =
   "node -e \"if(require('fs').existsSync('ok.txt'))process.exit(0);console.log('missing ok.txt');process.exit(1)\"";
@@ -66,9 +66,12 @@ test("Confirm a check command, move a story to review: it fails with its output,
     await expect(section.getByLabel("Failing output")).toContainText("missing ok.txt");
     await expect(card.getByRole("list", { name: "Evidence" })).not.toContainText("Verified: yes");
 
-    // The fix is in the worktree; Re-run passes and the story is Verified.
+    // The fix is in the worktree; a rerun passes and the story is Verified. Spec change (STORY-79): while the card says
+    // Verified is missing, the rerun is the gap's Run checks, the one place it is offered; the section has no Re-run.
     writeFileSync(join(folder, "ok.txt"), "ok\n");
-    await section.getByRole("button", { name: "Re-run" }).click();
+    const gaps = card.getByRole("group", { name: "Missing evidence" });
+    await expect(section.getByRole("button", { name: "Re-run" })).toHaveCount(0);
+    await gaps.getByRole("button", { name: "Run checks" }).click();
     await expect(section.getByRole("status")).toContainText("Checks passed", { timeout: 30_000 });
     await expect(section.getByLabel("Failing output")).toHaveCount(0);
     await expect(card.getByRole("list", { name: "Evidence" })).toContainText("Verified: yes");

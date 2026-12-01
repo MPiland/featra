@@ -84,4 +84,7 @@ From the whole-app critique of 2026-11-29 (P1 5, P1 6). The ladder is Featra's o
   - `story-pr.test`: Create PR is the gap's while it offers it, so the tests press it there and read its refusal there.
   - `badge-contrast.test`: the badge draws `var(--tone)`, and tones.css gives it `--warn`.
 - AC6 end to end: a PR merged on GitHub is settled by Featra (`story-prs` onMerged, STORY-12), so a story whose PR merged always ends merged and the stale open-PR case can't be reached through the real app. It is proven against the real view in `pr-stage.test` (a merged story's stale open PR reads merged, on the card and the row) and `card-evidence.test` (AC6). Retrying the settle from the merged-outside note is on the roadmap.
+- Found in CI on the review fixes (run 46586484286):
+  - `e2e/card-pane` at the app's minimum size: the one-line ladder was wider than the pane, so the card body scrolled 106px sideways. Each step now shrinks and its label gives way with an ellipsis; its icon and joining line don't. A stylesheet test in `card-header-styles.test` failed before the fix.
+  - `e2e/local-checks` (spec change): the journey pressed the Checks section's Re-run, which the section leaves out while the gap offers Run checks. It now presses the gap's Run checks and checks the section offers no Re-run; it still proves the failing output, the passing rerun and Verified.
 - Screenshots: `feat21-card-evidence-gaps`, `-more` and `-pr-merged`, each light and dark, in the ux-screens artifacts, plus the retaken shots of the journeys that show a card.

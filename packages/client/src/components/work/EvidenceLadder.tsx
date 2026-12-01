@@ -17,7 +17,7 @@ export function LadderStepper({ ladder }: { ladder: EvidenceLadder }) {
           aria-current={ladder.level === step ? "step" : undefined}
         >
           {held ? <CheckIcon /> : <CircleIcon />}
-          <span>{LADDER_LABELS[step]}</span>
+          <span className="ladder-label">{LADDER_LABELS[step]}</span>
           <span className="sr-only">{held ? EVIDENCE_COPY.yes : EVIDENCE_COPY.no}</span>
         </li>
       ))}

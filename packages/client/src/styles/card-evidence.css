@@ -2,11 +2,13 @@
    the one action bar with its More menu. Colours come from tones.css. */
 
 /* The ladder as a stepper: each step joined to the next by a short line, the current one in bold. It keeps to one line
-   at the pane's default width (400px): the steps sit close and the joining lines are short. */
+   at the pane's default width (400px): the steps sit close and the joining lines are short. In a narrower pane each
+   step shrinks, its label giving way with an ellipsis, so the card never scrolls sideways. */
 .ladder {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
+  min-width: 0;
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -16,13 +18,26 @@
 
 .ladder-step {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
   white-space: nowrap;
+}
+
+.ladder-step > svg {
+  flex: none;
+}
+
+.ladder-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ladder-step + .ladder-step::before {
   content: "";
+  flex: none;
   width: var(--space-2);
   height: var(--space-px);
   margin-right: var(--space-1);
