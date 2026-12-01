@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseCard, serializeCard } from "@featra/work-format";
+import { PR_STAGE_COPY } from "@featra/work-format/pr-stage";
 import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
@@ -16,7 +17,7 @@ import { awaitStoryWorktree } from "./story-worktree.ts";
  * the platform, the agent (agent.ts) and, for the PR, GitHub are faked. A started story whose session ticked a
  * criterion with no test shows it Reported; the ladder leads the card's header and the story's Work row; in review,
  * the card says its checks failed and offers Run checks, which Verifies it; the bar's More menu works by keyboard; and
- * a PR merged outside Featra is said beside the stage, not shown as if the story were merged.
+ * a PR merged on GitHub, once Featra settles the merge, reads merged beside a merged stage on the card and its row.
  */
 const CHECK =
   "node -e \"if(require('fs').existsSync('ok.txt'))process.exit(0);console.log('missing ok.txt');process.exit(1)\"";
@@ -152,7 +153,10 @@ test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap
 
 const REFUSED = "X Pull request acme/app#1 is not mergeable: the base branch policy prohibits the merge.";
 
-test("STORY-79 AC6: a PR merged outside Featra is said beside the stage, not shown as a merged story", async () => {
+// A PR merged on GitHub while the story has its worktree is settled by Featra (STORY-12), so the PR and the stage end
+// up agreeing: merged on both. The note for a PR merged outside Featra that couldn't be settled is proven against the
+// real view in card-evidence.test.tsx and pr-stage.test.ts.
+test("STORY-79 AC6: a PR merged on GitHub shows as merged beside a story Featra settled as merged, on its card and row", async () => {
   const world = await githubApp({ mergeFails: REFUSED });
   try {
     const { page, gh } = world;
@@ -167,12 +171,13 @@ test("STORY-79 AC6: a PR merged outside Featra is said beside the stage, not sho
       for (const pr of s.prs) pr.state = "MERGED";
     });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(section).toContainText("The PR was merged outside Featra; the story isn't merged here yet.", {
-      timeout: 30_000,
-    });
-    await expect(card.getByRole("button", { name: "Status: In Review" })).toBeVisible();
-    await expect(row).not.toContainText("· Merged");
-    await shots(page, "pr-note");
+    await expect(card.getByText(/^Merged into /)).toBeVisible({ timeout: 30_000 });
+    await expect(section).toContainText("Merged");
+    await expect(section).not.toContainText("Open");
+    await expect(section).not.toContainText(PR_STAGE_COPY.mergedOutside);
+    await expect(row).toContainText("· Merged");
+    await expect(row).not.toContainText("Open");
+    await shots(page, "pr-merged");
   } finally {
     await world.dispose();
   }

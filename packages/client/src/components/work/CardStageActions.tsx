@@ -72,7 +72,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
   return (
     <>
       <div
-        className="draft-actions card-actions card-bar"
+        className="draft-actions card-actions card-action-bar"
         role="group"
         aria-label={EVIDENCE_COPY.actions}
         data-actions="card"

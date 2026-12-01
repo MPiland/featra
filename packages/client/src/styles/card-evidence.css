@@ -79,6 +79,28 @@
   line-height: var(--leading-tight);
 }
 
+/* The action bar keeps one line in a narrow pane: the agent and model's name gives way first, as on the story's row;
+   its Session and the bar's actions stay whole. */
+.card-action-bar > .story-agent {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.card-action-bar > .story-agent > * {
+  flex: none;
+}
+
+.card-action-bar > .story-agent > .story-agent-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* More opens its menu under itself, on its right edge: it is the bar's last control. */
 .card-more .menu.card-more-menu {
   top: calc(100% + var(--space-1));
