@@ -2,7 +2,7 @@
 id: STORY-79
 type: story
 title: Evidence first on the card
-status: In Review
+status: Done
 parent: FEAT-21
 order: 4
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:story-79
+  - at: 2026-12-01T14:33:48Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-01T14:33:48Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
