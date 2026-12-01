@@ -86,4 +86,5 @@ From the whole-app critique of 2026-11-29 (P1 3, P2 7).
   - A feature's Start is primary; a story row's Start is secondary (ADR 0053).
   - The sidebar's chat list is sm; the transition ban covers every rule that styles `.button`.
   - The Browser pane (Device by keys, annotation Delete, Send to, the Close browser dialog) is checked by `oneSet` on its own journeys.
+  - Found by the review's first CI run: the 28 px chips read as wrapped in `work-layout`'s one-line check (taller than 1.5 lines of their text). A chip's line is now as tall as the chip, so it is one line, 28 px.
 - Spec-changed tests in the review: `Dropdown.test`'s first typeahead test moves the clock past the 500 ms word before its next letter; `e2e/work-layout` is back to one 28 px toolbar height (chips 28 px); `primary-contrast.test` checks the hover fill.- Screenshots: the `feat21-controls-*` shots (work, new-bug, chat, settings and inbox, each light and dark), plus the retaken ux-screens shots of the specs above, in the ux-screens artifacts.

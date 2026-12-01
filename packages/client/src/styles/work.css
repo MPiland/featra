@@ -70,9 +70,11 @@
   padding: var(--space-1);
 }
 
+/* As tall as New bug beside it (a small Button), so the toolbar is one height. Its one line of text is that tall. */
 .fchip {
   flex: none;
   height: 28px;
+  line-height: 28px;
   padding: 0 var(--space-2-5);
   white-space: nowrap;
   border: 0;
