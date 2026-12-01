@@ -2,7 +2,7 @@
 id: STORY-80
 type: story
 title: One page layout and no dead ends
-status: In Progress
+status: In Review
 parent: FEAT-21
 order: 5
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-80-one-page-layout
-pr: null
+pr: https://github.com/MPiland/featra/pull/107
 created: 2026-11-29T22:30:00Z
 history:
   - at: 2026-11-29T22:30:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-01T16:52:23Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:story-80
 ---
 
 ## Description
