@@ -42,7 +42,7 @@ describe("AC5: app menu", () => {
       "ReloadF5",
     ]);
     await user.hover(item("Go"));
-    expect(labels(menuAt(1))).toEqual(["BackAlt+Left", "ForwardAlt+Right", "Work", "Inbox", "Artifacts", "Plugins"]);
+    expect(labels(menuAt(1))).toEqual(["BackAlt+Left", "ForwardAlt+Right", "Work", "Inbox"]);
     await user.hover(item("Help"));
     expect(menus()).toHaveLength(2);
     expect(labels(menuAt(1))).toEqual(["Keyboard ShortcutsCtrl+/", "Troubleshooting", "About Featra"]);

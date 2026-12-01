@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { CHAT_COPY } from "../chats.ts";
 import { INBOX_COPY } from "../inbox.ts";
 import type { ProjectRef } from "../projects.ts";
-import { VIEWS, type ViewDef, type ViewId } from "../views.ts";
+import { NAV_VIEWS, type ViewDef, type ViewId } from "../views.ts";
 import { shortcutOf, type Shortcut } from "../shortcuts.ts";
 import { ButtonSizeContext, buttonTip } from "./controls/Button.tsx";
 import { PlusIcon, ViewIcon } from "./icons.tsx";
@@ -106,13 +106,18 @@ export function Sidebar({
           </button>
         </li>
       </ul>
-      <NavList views={VIEWS.filter((v) => v.placement === "top")} current={current} onOpen={onOpen} counts={counts} />
+      <NavList
+        views={NAV_VIEWS.filter((v) => v.placement === "top")}
+        current={current}
+        onOpen={onOpen}
+        counts={counts}
+      />
       <section key={project?.dir} className="chats" aria-label={CHAT_COPY.chats} data-project={project?.dir}>
         {/* A chat row's buttons (Archive) are a row's: small. */}
         <ButtonSizeContext value="sm">{chats}</ButtonSizeContext>
       </section>
       <NavList
-        views={VIEWS.filter((v) => v.placement === "bottom")}
+        views={NAV_VIEWS.filter((v) => v.placement === "bottom")}
         current={current}
         onOpen={onOpen}
         shortcuts={{ settings: shortcutOf("settings", platform) }}

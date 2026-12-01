@@ -186,12 +186,13 @@ test.describe("AC5: app menu", () => {
 
       await choose(page, "Go", "Inbox");
       await expect(heading(page)).toHaveText("Inbox");
-      await choose(page, "Go", "Plugins");
-      await expect(heading(page)).toHaveText("Plugins");
+      // Artifacts and Plugins aren't in Go until they're built (STORY-80): Settings, from its shortcut, is the third view.
+      await pressShortcut(page, "settings");
+      await expect(heading(page)).toHaveText("Settings");
       await choose(page, "Go", "Back");
       await expect(heading(page)).toHaveText("Inbox");
       await choose(page, "Go", "Forward");
-      await expect(heading(page)).toHaveText("Plugins");
+      await expect(heading(page)).toHaveText("Settings");
       await pressShortcut(page, "back");
       await expect(heading(page)).toHaveText("Inbox");
       await pressShortcut(page, "back");

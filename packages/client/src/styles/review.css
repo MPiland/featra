@@ -1,21 +1,8 @@
 /* A feature's review screen (STORY-69): the whole feature on one screen, in place of the Work list. */
 
-.review-screen {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--space-4);
-}
-
+/* A page (page.css, STORY-80); Back sits above its header. */
 .rv-top {
-  margin-bottom: var(--space-2);
-}
-
-.rv-h {
-  margin: 0 0 var(--space-1-5);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
+  margin-bottom: var(--space-4);
 }
 
 .rv-meta {

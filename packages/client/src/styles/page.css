@@ -1,0 +1,68 @@
+/*
+ * A document page (STORY-80, ADR 0055): Setup, Settings, a feature's Review and the Inbox share one centred column
+ * and one header. Work and the board are data views and stay full width. The page scrolls; its column doesn't.
+ */
+.page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-8) var(--space-8) var(--space-12);
+}
+
+.page-column {
+  max-width: var(--page-w);
+  margin: 0 auto;
+}
+
+/* Settings keeps its list of pages in the column, before the header and content. */
+.page.has-nav .page-column {
+  display: grid;
+  grid-template-columns: var(--page-nav-w) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.page-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-main {
+  min-width: 0;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-height: 32px;
+  margin: 0 0 var(--space-5);
+}
+
+.page-heading {
+  min-width: 0;
+  margin-right: auto;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.page-description {
+  margin: var(--space-1) 0 0;
+  color: var(--tx2);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

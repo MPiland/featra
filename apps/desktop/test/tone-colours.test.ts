@@ -46,6 +46,7 @@ const EXCEPTIONS: Record<string, string> = {
   "card-pane.css .card-error": "an error message",
   "card-pane.css .inline-refusal": "a refused edit's message",
   "chat-list.css .chat-error": "an error message",
+  "controls.css .field-error": "a form's validation: why a Settings field's save was refused (STORY-80)",
   "dialog.css .dialog .form-error": "a form's validation",
   'fields.css .text-field[aria-invalid="true"]': "a form's validation",
   'fields.css .dropdown-button[aria-invalid="true"]': "a form's validation",

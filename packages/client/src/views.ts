@@ -1,4 +1,4 @@
-/** The top-level views reachable from the sidebar. Order here is the order in the sidebar. */
+/** The top-level views. Order here is the order in the sidebar. */
 export type ViewId = "work" | "inbox" | "artifacts" | "plugins" | "settings";
 
 export interface ViewDef {
@@ -8,25 +8,53 @@ export interface ViewDef {
   placement: "top" | "bottom";
   /** Shown until the story that builds the view lands. */
   placeholder: string;
+  /**
+   * Whether the sidebar and the Go menu offer it. A view that isn't built yet stays out of the navigation, so nothing
+   * there leads to a placeholder (STORY-80); its route and placeholder stay, and it comes back when it is built.
+   */
+  inNav: boolean;
 }
 
 export const VIEWS: readonly ViewDef[] = [
-  { id: "work", title: "Work", placement: "top", placeholder: "Your features and stories will show here." },
+  {
+    id: "work",
+    title: "Work",
+    placement: "top",
+    inNav: true,
+    placeholder: "Your features and stories will show here.",
+  },
   {
     id: "inbox",
     title: "Inbox",
     placement: "top",
+    inNav: true,
     placeholder: "Questions and approvals from your agents will show here.",
   },
-  { id: "artifacts", title: "Artifacts", placement: "top", placeholder: "Files your agents produce will show here." },
+  {
+    id: "artifacts",
+    title: "Artifacts",
+    placement: "top",
+    inNav: false,
+    placeholder: "Files your agents produce will show here.",
+  },
   {
     id: "plugins",
     title: "Plugins",
     placement: "bottom",
+    inNav: false,
     placeholder: "Plugins you can turn on for chats will show here.",
   },
-  { id: "settings", title: "Settings", placement: "bottom", placeholder: "App and project settings will show here." },
+  {
+    id: "settings",
+    title: "Settings",
+    placement: "bottom",
+    inNav: true,
+    placeholder: "App and project settings will show here.",
+  },
 ];
+
+/** The views the navigation offers: the sidebar's entries, and the Go menu's but Settings. */
+export const NAV_VIEWS: readonly ViewDef[] = VIEWS.filter((v) => v.inNav);
 
 export const DEFAULT_VIEW: ViewId = "work";
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isRefreshMinutes } from "@featra/work-format/checks";
 import type { ChecksBridge, ChecksPatch, ChecksView } from "../../checks-bridge.ts";
 import { PRS_PAGE_COPY as COPY } from "../../checks-bridge.ts";
+import { AutoSaveText } from "../controls/AutoSaveText.tsx";
 import { SettingRow } from "../controls/SettingRow.tsx";
 import { Switch } from "../controls/Switch.tsx";
 import { SettingsGroup } from "./SettingsGroup.tsx";
@@ -13,21 +14,12 @@ import { SettingsGroup } from "./SettingsGroup.tsx";
  */
 export function ProjectPrs({ checks, dir }: { checks: ChecksBridge; dir: string }) {
   const [loaded, setLoaded] = useState<{ dir: string; view: ChecksView } | null>(null);
-  const [minutes, setMinutes] = useState("");
-  const [invalid, setInvalid] = useState(false);
   const view = loaded && loaded.dir === dir ? loaded.view : null;
 
-  const show = (next: ChecksView) => {
-    setLoaded({ dir, view: next });
-    setMinutes(String(next.prRefreshMinutes));
-    setInvalid(false);
-  };
   useEffect(() => {
     let live = true;
     void checks.load(dir).then((next) => {
-      if (!live) return;
-      setLoaded({ dir, view: next });
-      setMinutes(String(next.prRefreshMinutes));
+      if (live) setLoaded({ dir, view: next });
     });
     return () => {
       live = false;
@@ -36,12 +28,11 @@ export function ProjectPrs({ checks, dir }: { checks: ChecksBridge; dir: string 
 
   if (!view) return <p className="settings-intro">{COPY.loading}</p>;
 
-  const change = async (patch: ChecksPatch) => show(await checks.set(dir, patch));
-  const commitMinutes = () => {
-    const n = Number(minutes.trim());
-    if (!isRefreshMinutes(n) || minutes.trim() === "") return setInvalid(true);
-    setInvalid(false);
-    if (n !== view.prRefreshMinutes) void change({ prRefreshMinutes: n });
+  const change = async (patch: ChecksPatch) => setLoaded({ dir, view: await checks.set(dir, patch) });
+  const saveMinutes = async (text: string | null) => {
+    const next = await checks.set(dir, { prRefreshMinutes: Number(text) });
+    setLoaded({ dir, view: { ...next, error: null } });
+    return next.error;
   };
 
   return (
@@ -76,27 +67,17 @@ export function ProjectPrs({ checks, dir }: { checks: ChecksBridge; dir: string 
         </SettingRow>
         <SettingRow id="prs-minutes" label={COPY.minutes} help={COPY.minutesHint}>
           {(aria) => (
-            <>
-              <input
-                type="number"
-                className="text-field number-field"
-                min={1}
-                max={60}
-                step={1}
-                aria-labelledby={aria.labelledBy}
-                aria-describedby={aria.describedBy}
-                aria-invalid={invalid}
-                value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
-                onBlur={commitMinutes}
-                onKeyDown={(e) => e.key === "Enter" && commitMinutes()}
-              />
-              {invalid && (
-                <p role="alert" className="setting-error">
-                  {COPY.minutesInvalid}
-                </p>
-              )}
-            </>
+            <AutoSaveText
+              id="prs-minutes-input"
+              type="number"
+              className="number-field"
+              min={1}
+              max={60}
+              value={String(view.prRefreshMinutes)}
+              aria={aria}
+              invalid={(text) => (text !== "" && isRefreshMinutes(Number(text)) ? null : COPY.minutesInvalid)}
+              onSave={saveMinutes}
+            />
           )}
         </SettingRow>
       </SettingsGroup>

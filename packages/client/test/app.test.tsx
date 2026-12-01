@@ -92,7 +92,7 @@ describe("AC2: collapsing the sidebar", () => {
 });
 
 describe("AC3: sidebar entries", () => {
-  it("lists New chat (STORY-5), then Work, Inbox, Artifacts, Plugins and Settings, under the project switcher (STORY-19)", () => {
+  it("lists New chat (STORY-5), then Work, Inbox and Settings, under the project switcher (STORY-19), and Artifacts and Plugins are hidden until built (STORY-80)", () => {
     renderApp();
     const names = within(sidebar())
       .getAllByRole("button")
@@ -117,17 +117,13 @@ describe("AC3: sidebar entries", () => {
 
   it("opens an entry with Space too", async () => {
     const { user } = renderApp();
-    within(sidebar()).getByRole("button", { name: "Artifacts" }).focus();
+    within(sidebar()).getByRole("button", { name: "Inbox" }).focus();
     await user.keyboard(" ");
-    expect(viewTitle().textContent).toBe("Artifacts");
+    expect(viewTitle().textContent).toBe("Inbox");
   });
 
-  it("shows a placeholder only for the views not built yet; Settings, Work and Inbox show their own pages: Settings its pages (STORY-20), Work its list (STORY-3), Inbox its empty state (STORY-7)", async () => {
+  it("shows no placeholder: every view in the sidebar is built. Settings shows its pages (STORY-20), Work its list (STORY-3), Inbox its empty state (STORY-7)", async () => {
     const { user } = renderApp();
-    for (const name of ENTRIES.filter((e) => e !== "Settings" && e !== "Work" && e !== "Inbox")) {
-      await user.click(within(sidebar()).getByRole("button", { name }));
-      expect(within(screen.getByRole("main")).getByText(/will show here/)).toBeTruthy();
-    }
     await user.click(within(sidebar()).getByRole("button", { name: "Settings" }));
     expect(within(screen.getByRole("main")).queryByText(/will show here/)).toBeNull();
     expect(within(screen.getByRole("main")).getByRole("navigation", { name: "Settings pages" })).toBeTruthy();

@@ -7,6 +7,8 @@ import type { ProjectRef } from "../../projects.ts";
 import { ApprovalPrompt } from "../chat/ApprovalPrompt.tsx";
 import { QuestionForm } from "../chat/QuestionCard.tsx";
 import { Button } from "../controls/Button.tsx";
+import { ViewIcon } from "../icons.tsx";
+import { Page, PageHeader } from "../Page.tsx";
 
 type Answering = Pick<ChatBridge, "approve" | "answer">;
 
@@ -56,35 +58,46 @@ function Request({ item, chats }: { item: InboxItem; chats: Answering }) {
   );
 }
 
-/** The Inbox (STORY-7): each approval or question that has waited past the Inbox wait, with its chat and card. */
+/**
+ * The Inbox (STORY-7): each approval or question that has waited past the Inbox wait, with its chat and card. A page
+ * (STORY-80): its header, then the list, or a short line on what will come here.
+ */
 export function InboxView({ items, projects, chats, onOpenChat }: InboxViewProps) {
-  if (items.length === 0) {
-    return (
-      <section className="inbox inbox-empty">
-        <p>{INBOX_COPY.empty}</p>
-      </section>
-    );
-  }
   return (
-    <section className="inbox" aria-label={INBOX_COPY.list}>
-      <ul className="inbox-list">
-        {items.map((item) => (
-          <li key={`${item.chat}:${item.request.id}`} className="inbox-item" data-chat={item.chat}>
-            <div className="inbox-head">
-              <span className="inbox-kind">{inboxKind(item)}</span>
-              {item.request.type === "approval" && !isActionRequest(item) && (
-                <span className="inbox-tool">{item.request.name}</span>
-              )}
-              <Button className="inbox-chat" onClick={() => onOpenChat(item.chat, item.project)}>
-                {item.chatName}
-              </Button>
-              {item.project && <span className="inbox-project">{projectName(projects, item.project)}</span>}
-              {item.card && <span className="inbox-card">{item.card}</span>}
-            </div>
-            <Request item={item} chats={chats} />
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Page className="inbox" labelledBy="inbox-title">
+      <PageHeader
+        id="inbox-title"
+        title={INBOX_COPY.title}
+        description={items.length > 0 ? INBOX_COPY.count(items.length) : undefined}
+      />
+      {items.length === 0 ? (
+        <div className="inbox-empty">
+          <ViewIcon view="inbox" size={24} />
+          <p className="inbox-empty-title">{INBOX_COPY.empty}</p>
+          <p className="inbox-empty-help">{INBOX_COPY.emptyHelp}</p>
+        </div>
+      ) : (
+        <section aria-label={INBOX_COPY.list}>
+          <ul className="inbox-list">
+            {items.map((item) => (
+              <li key={`${item.chat}:${item.request.id}`} className="inbox-item" data-chat={item.chat}>
+                <div className="inbox-head">
+                  <span className="inbox-kind">{inboxKind(item)}</span>
+                  {item.request.type === "approval" && !isActionRequest(item) && (
+                    <span className="inbox-tool">{item.request.name}</span>
+                  )}
+                  <Button className="inbox-chat" onClick={() => onOpenChat(item.chat, item.project)}>
+                    {item.chatName}
+                  </Button>
+                  {item.project && <span className="inbox-project">{projectName(projects, item.project)}</span>}
+                  {item.card && <span className="inbox-card">{item.card}</span>}
+                </div>
+                <Request item={item} chats={chats} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Page>
   );
 }

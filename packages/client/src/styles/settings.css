@@ -1,25 +1,11 @@
 /*
- * Settings (STORY-20): a page in the main area, like Claude desktop's and Windows 11's. Pages on the left; on the
- * right, groups of rows, each row a label and short description with its control right-aligned.
+ * Settings (STORY-20): a page (page.css, STORY-80) with its list of pages in the column; beside it, groups of rows,
+ * each row a label and short description with its control right-aligned.
  */
-.settings {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  min-height: 0;
-}
 
-.settings-nav {
-  padding: var(--space-5) var(--space-2-5);
-  border-right: 1px solid var(--line);
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-}
-
-/* The app's version, at the foot of the page list (STORY-65); selectable, so a tester can paste it into a bug. */
+/* The app's version, under the page list (STORY-65); selectable, so a tester can paste it into a bug. */
 .settings-version {
-  margin: auto 0 0;
+  margin: 0;
   padding: var(--space-4) var(--space-2-5) 0;
   font-size: var(--text-sm);
   color: var(--tx2);
@@ -45,32 +31,6 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   color: var(--tx2);
-}
-
-.settings-page {
-  overflow: auto;
-  padding: var(--space-6) var(--space-8) var(--space-12);
-}
-
-.settings-content {
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.settings-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-height: 32px;
-  margin: 0 0 var(--space-2);
-}
-
-.settings-header h2 {
-  /* Anything beside the title (a picker, a button) sits together on the right. */
-  margin: 0 auto 0 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
 }
 
 .settings-intro {

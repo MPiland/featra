@@ -16,14 +16,8 @@ import { uxShot } from "./ux-shot.ts";
  */
 const REFUSED = "X Pull request acme/app#1 is not mergeable: the base branch policy prohibits the merge.";
 
-/** A screen of the surface in each theme, for the design review. */
-async function shots(page: Page, surface: string) {
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await uxShot(page, `feat21-controls-${surface}-${scheme}`);
-  }
-  await page.emulateMedia({ colorScheme: null });
-}
+/** A screen of the surface, for the design review: uxShot takes it in both themes (STORY-80). */
+const shots = (page: Page, surface: string) => uxShot(page, `feat21-controls-${surface}`);
 
 test("STORY-78: Work, the card, chat, Settings and Inbox use one set of buttons, fields and menus", async () => {
   const world = await githubApp({ mergeFails: REFUSED });

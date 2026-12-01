@@ -1,6 +1,6 @@
 import type { ElectronApplication, Page } from "@playwright/test";
 import type { BrowserHandle } from "../src/browser-pane.ts";
-import { uxImage, uxShot } from "./ux-shot.ts";
+import { inDark, uxImage, windowShot } from "./ux-shot.ts";
 
 /**
  * The Browser pane's page as the journeys see it (STORY-74): a view of its own over the window, which Playwright's
@@ -97,9 +97,15 @@ export const browserPanesOpen = (app: ElectronApplication) =>
 
 /**
  * Saves the window with the pane's page drawn where it shows, for the design review (`uxShot`): the window's capture,
- * and the page's, put together in the window's own page (a canvas), at the window's pixels.
+ * and the page's, put together in the window's own page (a canvas), at the window's pixels. Like `uxShot`, it saves the
+ * window in the dark theme too, as `<name>-dark` (STORY-80); the pane's page is the project's own and keeps its look.
  */
 export async function browserShot(app: ElectronApplication, page: Page, name: string): Promise<void> {
+  await composedShot(app, page, name);
+  await inDark(page, name, () => composedShot(app, page, `${name}-dark`));
+}
+
+async function composedShot(app: ElectronApplication, page: Page, name: string): Promise<void> {
   try {
     const view = await app.evaluate(async ({ BrowserWindow }) => {
       const pane = (globalThis as MainGlobal).featraTest.browserPanes?.()[0];
@@ -109,7 +115,7 @@ export async function browserShot(app: ElectronApplication, page: Page, name: st
       const width = BrowserWindow.getAllWindows()[0]?.getContentBounds().width ?? 0;
       return { png: image.toPNG().toString("base64"), bounds, width };
     });
-    if (!view || !view.width) return await uxShot(page, name);
+    if (!view || !view.width) return await windowShot(page, name);
     const base = (await page.screenshot({ timeout: 5_000 })).toString("base64");
     const composed = await page.evaluate(
       async ({ shot, over }) => {

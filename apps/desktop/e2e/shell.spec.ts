@@ -12,7 +12,8 @@ import { labelOf, pressShortcut } from "./keys.ts";
 
 const zoomFactor = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor());
-const ENTRIES = ["Work", "Inbox", "Artifacts", "Plugins", "Settings"];
+// Artifacts and Plugins are hidden until they're built (STORY-80).
+const ENTRIES = ["Work", "Inbox", "Settings"];
 
 /**
  * STORY-18 journey: the window, its title bar and sidebar, the app menu by keyboard, and a collapsed sidebar and
