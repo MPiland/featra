@@ -2,7 +2,7 @@
  * A card as the card pane shows it (ADR 0017): its text, evidence marks, each AC's proof, and the status and parent
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
-import { awaitingAcceptance } from "./acceptance.ts";
+import { awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
@@ -14,6 +14,9 @@ import type { CardPr } from "./prs-types.ts";
 import { draftedBy, needsReview } from "./card-draft-guard.ts";
 import { notStartableReason } from "./card-start.ts";
 import { evidenceState } from "./evidence.ts";
+import { acStanding, evidenceGaps, evidenceLadder } from "./evidence-ladder.ts";
+import { prBesideStage } from "./pr-stage.ts";
+import { stageTone } from "./work-tones.ts";
 import { locationLabel, sameLocation } from "./ownership.ts";
 import { provenRuns } from "./proof-run.ts";
 import type { OwnedCard } from "./owner-copies.ts";
@@ -53,6 +56,14 @@ const storiesOf = (card: Card, cards: readonly Card[]) =>
         .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id, undefined, { numeric: true }))
         .map((c) => ({ id: c.id, title: c.title, status: c.status }));
 
+/** The PR beside the story's stage (STORY-79): a stale state set right, or a note on why they differ. */
+function prBeside(card: Card, prState: CardPr | undefined): CardPr | undefined {
+  if (!prState || card.type !== "story") return prState;
+  const stage = { merged: isMerged(card), cancelled: card.status === CANCELLED };
+  const { status, note } = prBesideStage(prState.status, stage);
+  return { ...prState, status, ...(note ? { stageNote: note } : {}) };
+}
+
 /**
  * The pane's view of `owned`; `checkedOut` says whether the owner's location has a working tree. `checks` is what the
  * server knows of the story's checks on this computer (STORY-56), which the card itself doesn't keep; `prState` what it
@@ -63,14 +74,31 @@ export function buildCardView(
   checkedOut: boolean,
   ctx: CardEditContext,
   checks?: CardChecks,
-  prState?: CardPr,
+  readPr?: CardPr,
 ): CardView {
   const { card } = owned;
   const ev = evidenceState(card);
+  const prState = prBeside(card, readPr);
   const proof = proofOf(card, ev.provenAcs, checks, prState);
+  const marks = { reported: ev.reported, verified: ev.verified, proven: ev.proven, accepted: ev.accepted };
+  const proofs = card.acs.map((_, i) => proof(i));
+  const awaiting = awaitingAcceptance(card, ctx.config);
+  const inReview = stageTone(card.status, ctx.config) === "review";
   const runs = provenRuns(card);
   const draftChat = card.type === "feature" && needsReview(card) ? draftedBy(card) : null;
   const readOnly = readOnlyReason(owned, checkedOut, ctx.config.baseBranch);
+  const canSendBack = readOnly === null && sendBackRefusal(card, card.id, ctx.config) === null;
+  const gaps = evidenceGaps({
+    type: card.type,
+    inReview,
+    marks,
+    proofs,
+    checks,
+    prState,
+    awaiting,
+    canSendBack,
+    readOnly: readOnly !== null,
+  });
   const held = holdOf(owned, ctx.config, readOnly === null);
   const notMerged = card.type === "story" ? notMergedOf(card) : null;
   const mergedInto = card.history.findLast((e) => e.field === "merged")?.to ?? null;
@@ -83,11 +111,15 @@ export function buildCardView(
     parent: card.parent,
     parentOptions: parentChoices(card, ctx),
     description: card.description,
-    evidence: { reported: ev.reported, verified: ev.verified, proven: ev.proven, accepted: ev.accepted },
+    evidence: marks,
+    ladder: evidenceLadder(marks, proofs),
+    gaps,
     acs: card.acs.map((ac, i) => {
-      const run = proof(i) === "passed" ? runs.get(i + 1) : undefined;
+      const p = proof(i);
+      const run = p === "passed" ? runs.get(i + 1) : undefined;
       const evidence = ac.evidence ? { evidence: ac.evidence } : {};
-      return { text: ac.text, done: ac.done, test: ac.test, proof: proof(i), ...(run ? { run } : {}), ...evidence };
+      const standing = acStanding(ac.done, p);
+      return { text: ac.text, done: ac.done, test: ac.test, proof: p, standing, ...(run ? { run } : {}), ...evidence };
     }),
     tasks: card.tasks.map((t) => ({ text: t.text, done: t.done })),
     notes: card.notes,
@@ -97,7 +129,7 @@ export function buildCardView(
     readOnly,
     ...(checks ? { checks } : {}),
     ...(prState ? { prState } : {}),
-    ...(awaitingAcceptance(card, ctx.config) ? { awaiting: true as const } : {}),
+    ...(awaiting ? { awaiting: true as const } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),
     ...(mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { mergeable: true as const } : {}),
     ...(abandonRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { abandonable: true as const } : {}),

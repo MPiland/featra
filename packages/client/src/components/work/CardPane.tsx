@@ -16,7 +16,10 @@ import { useCard } from "./useCard.ts";
 import { DockedAside } from "./DockedAside.tsx";
 import type { EvidenceBridge } from "../../evidence.ts";
 import { EvidenceContext } from "./AcEvidence.tsx";
-import { AcSection, Evidence, TaskSection, TextSection, type SaveEdit } from "./CardSections.tsx";
+import { AcSection, TaskSection, TextSection, type SaveEdit } from "./CardSections.tsx";
+import { LadderStepper } from "./EvidenceLadder.tsx";
+import { EvidenceGaps, gapOffers, type GapRunners } from "./EvidenceGaps.tsx";
+import { StoryAgent } from "./story-agents.tsx";
 
 export interface CardPaneProps {
   work: CardBridge & EvidenceBridge;
@@ -67,6 +70,9 @@ export function CardPane({
   const [error, setError] = useState<string | null>(null);
   // A draft's Approve and Reject, held here so they outlive their buttons (BUG-31).
   const review = useAction();
+  // Run checks and Create PR, shared by a gap and its section, so one run is in flight wherever it started (STORY-79).
+  const checksRun = useAction();
+  const prRun = useAction();
   const reviewAlert = useRef<HTMLParagraphElement>(null);
   const { view, setView } = card;
   const evidence = useMemo(() => ({ dir, work, revision: view }), [dir, work, view]);
@@ -100,6 +106,12 @@ export function CardPane({
     // A feature's end acts on its branch wherever it is: its checks and PR aren't edits to its card.
     const feature = view.type === "feature";
     const status = view.statusOptions.find((o) => o.value === view.status)?.label ?? view.status;
+    // A read-only card's gaps come with no action, so its runners are never offered there.
+    const runners: GapRunners = {
+      "run-checks": { action: checksRun, call: () => work.rerunChecks(dir, id) },
+      "create-pr": { action: prRun, call: () => work.createPr(dir, id) },
+    };
+    const offers = gapOffers(view.gaps, runners);
     body = (
       <>
         <div className="card-head">
@@ -111,22 +123,30 @@ export function CardPane({
             nowLabel={CARD_COPY.now}
             onSave={(to, from) => save({ field: "title", from, to }, (v) => v.title)}
           />
+          {/* Who works on it: its agent and model, its Session and Stop, on a line under the title, not in the bar. */}
+          {view.type === "story" && <StoryAgent id={id} part="agent" />}
+          <LadderStepper ladder={view.ladder} />
+          <EvidenceGaps gaps={view.gaps} runners={runners} />
           {/* Its properties, one row each: the name in a label column, the value (or its control) beside it. */}
           <div className="card-props">
             <span className="card-prop-name" aria-hidden={!readOnly}>
               {CARD_COPY.status}
             </span>
-            {readOnly ? (
-              <span className="card-prop-value">{status}</span>
-            ) : (
-              <Dropdown
-                compact
-                name={CARD_COPY.status}
-                value={view.status}
-                options={view.statusOptions.map((o) => ({ value: toChoice(o.value), label: o.label }))}
-                onChange={(to) => void move({ field: "status", from: view.status, to })}
-              />
-            )}
+            <span className="card-prop-status">
+              {readOnly ? (
+                <span className="card-prop-value">{status}</span>
+              ) : (
+                <Dropdown
+                  compact
+                  name={CARD_COPY.status}
+                  value={view.status}
+                  options={view.statusOptions.map((o) => ({ value: toChoice(o.value), label: o.label }))}
+                  onChange={(to) => void move({ field: "status", from: view.status, to })}
+                />
+              )}
+              {/* Held back from auto-merge (STORY-61): said beside the stage, as on the story's row. */}
+              {view.held && <span className="meta card-held">{MERGE_COPY.held}</span>}
+            </span>
             {view.parentOptions.length > 0 && !readOnly && (
               <>
                 <span className="card-prop-name" aria-hidden="true">
@@ -142,46 +162,44 @@ export function CardPane({
               </>
             )}
           </div>
-          <Evidence evidence={view.evidence} />
           {view.notMerged && <NotMerged reason={view.notMerged} />}
           {view.mergedInto && <p className="meta">{MERGE_COPY.mergedInto(view.mergedInto)}</p>}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>
-          {view.draftChat && !readOnly && (
-            <div className="draft-actions card-actions" data-actions="card">
-              <SendBack
-                key={id}
-                unavailable={hasChat(view.draftChat) ? null : CARD_COPY.sendBackGone}
-                onSend={(reason) => {
-                  review.clear();
-                  return work.sendBack(dir, id, reason);
-                }}
-              />
-              <DraftReview
-                key={`review-${id}`}
-                id={id}
-                stories={view.draftStories ?? view.stories.length}
-                onApprove={() => work.approve(dir, id)}
-                onReject={() => work.reject(dir, id)}
-                onRejected={onClose}
-                action={review}
-              />
-            </div>
-          )}
-          {/* Outside the draft's actions: it shows even when the card stopped being a draft while Approve ran (BUG-31). */}
-          {review.error && (
-            <p ref={reviewAlert} className="card-error" role="alert" tabIndex={-1}>
-              {review.error}
-            </p>
-          )}
-          <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onClose={onClose} />
-          {view.startable && (
-            <div className="draft-actions card-actions" data-actions="card">
+          <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onClose={onClose}>
+            {view.draftChat && !readOnly && (
+              <>
+                <DraftReview
+                  key={`review-${id}`}
+                  id={id}
+                  stories={view.draftStories ?? view.stories.length}
+                  onApprove={() => work.approve(dir, id)}
+                  onReject={() => work.reject(dir, id)}
+                  onRejected={onClose}
+                  action={review}
+                />
+                <SendBack
+                  key={id}
+                  unavailable={hasChat(view.draftChat) ? null : CARD_COPY.sendBackGone}
+                  onSend={(reason) => {
+                    review.clear();
+                    return work.sendBack(dir, id, reason);
+                  }}
+                />
+              </>
+            )}
+            {view.startable && (
               <StartFeature
                 key={`start-${id}`}
                 onStart={() => work.start(dir, id)}
                 onStarted={() => pane.current?.focus()}
               />
-            </div>
+            )}
+          </CardStageActions>
+          {/* Outside the bar: it shows even when the card stopped being a draft while Approve ran (BUG-31). */}
+          {review.error && (
+            <p ref={reviewAlert} className="card-error" role="alert" tabIndex={-1}>
+              {review.error}
+            </p>
           )}
           {error && (
             <p className="card-error" role="alert">
@@ -202,12 +220,19 @@ export function CardPane({
             checks={view.checks}
             readOnly={readOnly && !feature}
             onRerun={() => (feature ? work.rerunFeatureChecks(dir, id) : work.rerunChecks(dir, id))}
+            action={checksRun}
+            offer={!offers.has("run-checks")}
           />
         )}
         <AcSection view={view} save={save} />
         <TaskSection view={view} save={save} />
         <TextSection view={view} save={save} field="notes" title={CARD_COPY.notes} placeholder={CARD_COPY.notesEmpty} />
-        <StoryPr view={view} onCreate={() => (feature ? work.createFeaturePr(dir, id) : work.createPr(dir, id))} />
+        <StoryPr
+          view={view}
+          onCreate={() => (feature ? work.createFeaturePr(dir, id) : work.createPr(dir, id))}
+          action={prRun}
+          offer={!offers.has("create-pr")}
+        />
       </>
     );
   }

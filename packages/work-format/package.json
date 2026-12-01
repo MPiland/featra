@@ -48,7 +48,10 @@
     "./browser-agent": "./src/browser-agent.ts",
     "./browser-hosts": "./src/browser-hosts.ts",
     "./project-switches": "./src/project-switches.ts",
-    "./story-brief": "./src/story-brief.ts"
+    "./story-brief": "./src/story-brief.ts",
+    "./evidence-ladder": "./src/evidence-ladder.ts",
+    "./status-tones": "./src/status-tones.ts",
+    "./pr-stage": "./src/pr-stage.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

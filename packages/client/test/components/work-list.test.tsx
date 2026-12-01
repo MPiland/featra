@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { PLAN, workList } from "../work-fixtures.ts";
 import { variantOf } from "./action-groups.ts";
+import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 
 afterEach(cleanup);
 
@@ -89,7 +90,12 @@ describe("AC2: features and stories share one column grid", () => {
       "—",
     ]);
     const story = table.querySelector("[data-card=STORY-2]") as HTMLElement;
-    expect(cells(story)).toEqual(["Open a folder", "In Progress", "1 / 3", "4 / 6", "#15"]);
+    // STORY-79 AC1: the story's ladder leads its first cell, said to a screen reader as the steps it holds and the
+    // proven count, which its open button names as its description, for keyboard users too.
+    const evidence = EVIDENCE_COPY.rowHeld([], 0, 3);
+    expect(cells(story)).toEqual([`${evidence}Open a folder`, "In Progress", "1 / 3", "4 / 6", "#15"]);
+    const described = within(story).getByRole("button", { name: "Open a folder" }).getAttribute("aria-describedby");
+    expect(document.getElementById(described ?? "")?.textContent).toBe(evidence);
     expect(story.className).toBe("prow");
     expect(rowOf("Cards and the feature list").className).toContain("frow");
   });

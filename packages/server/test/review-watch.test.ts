@@ -180,10 +180,23 @@ describe("a feature's review screen (STORY-69)", () => {
     expect(item(r, "STORY-1")?.diff).toEqual({ files: 1, added: 3, removed: 0 });
     expect(item(r, "STORY-2")?.diff).toEqual({ files: 2, added: 3, removed: 1 });
     expect(r?.diff).toEqual({ files: 1, added: 3, removed: 0 });
-    // Each criterion with its test, its result, and the run that proved it.
+    // Each criterion with its test, its result, the run that proved it and its standing (STORY-79).
     expect(item(r, "STORY-1")?.view.acs).toEqual([
-      { text: "Shows the summary", done: true, test: "test/a.test.ts::summary > shows", proof: "passed", run: CI_RUN },
-      { text: "Shows the diff", done: false, test: "test/a.test.ts::summary > diff", proof: "linked" },
+      {
+        text: "Shows the summary",
+        done: true,
+        test: "test/a.test.ts::summary > shows",
+        proof: "passed",
+        run: CI_RUN,
+        standing: "proven",
+      },
+      {
+        text: "Shows the diff",
+        done: false,
+        test: "test/a.test.ts::summary > diff",
+        proof: "linked",
+        standing: "open",
+      },
     ]);
     expect(item(r, "STORY-2")?.view.acs[0]).toMatchObject({ proof: "passed", run: "local" });
   });
@@ -230,7 +243,12 @@ describe("a feature's review screen (STORY-69)", () => {
     const outcome = { passed: null, acs: [{ ac: 2, passed: true, run: CI_RUN_2 }], head };
     await repo.write(wip, withCheckEvidence(before, DEFAULT_CONFIG, outcome, "system", AT));
     await until(() => item(review(), "STORY-2")?.view.acs[1]?.proof === "passed");
-    expect(item(review(), "STORY-2")?.view.acs[1]).toEqual({ ...linked, proof: "passed", run: CI_RUN_2 });
+    expect(item(review(), "STORY-2")?.view.acs[1]).toEqual({
+      ...linked,
+      proof: "passed",
+      run: CI_RUN_2,
+      standing: "proven",
+    });
   });
   it("counts a commit pushed to an open story's branch that no worktree has checked out (AC2)", async () => {
     const OPEN = "featra/story-3-open";

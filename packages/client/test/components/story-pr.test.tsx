@@ -95,10 +95,20 @@ describe("a pr recorded as the number alone, as older cards have it", () => {
   });
 });
 
+// Spec change (review of STORY-79): a story in review has its Create PR in the card's missing-evidence line, which owns
+// it while it offers it (one action, one place); the PR section leaves its own copy out then.
+const missing = (pane: HTMLElement) => within(pane).getByRole("group", { name: "Missing evidence" });
+
 describe("AC2: Create PR", () => {
   it("is offered when the server says so, and asks the server to open the PR", async () => {
-    const { section, user, calls } = await openCard(null, { status: null, create: true, opening: false, note: null });
-    await user.click(within(section).getByRole("button", { name: "Create PR" }));
+    const { pane, section, user, calls } = await openCard(null, {
+      status: null,
+      create: true,
+      opening: false,
+      note: null,
+    });
+    expect(within(section).queryByRole("button", { name: "Create PR" })).toBeNull();
+    await user.click(within(missing(pane)).getByRole("button", { name: "Create PR" }));
     await waitFor(() => expect(calls).toContain(`createPr:${PROJECT.dir}:${STORY}`));
   });
 
@@ -121,13 +131,11 @@ describe("AC2: Create PR", () => {
     await screen.findByRole("region", { name: "Work list" });
     await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-    const section = await within(await screen.findByRole("complementary", { name: `${STORY} card` })).findByRole(
-      "region",
-      { name: "PR" },
-    );
+    const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+    const section = await within(pane).findByRole("region", { name: "PR" });
     expect(within(section).getByText(note)).toBeTruthy();
-    await app.user.click(within(section).getByRole("button", { name: "Create PR" }));
-    expect((await within(section).findByRole("alert")).textContent).toBe("This story already has a PR.");
+    await app.user.click(within(missing(pane)).getByRole("button", { name: "Create PR" }));
+    expect((await within(missing(pane)).findByRole("alert")).textContent).toBe("This story already has a PR.");
   });
 });
 

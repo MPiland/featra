@@ -235,6 +235,6 @@ kbd {
 }
 
 .role-full {
-  color: var(--warn);
+  color: var(--tone);
   font-weight: var(--weight-semibold);
 }

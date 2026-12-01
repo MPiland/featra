@@ -6,14 +6,19 @@ import { normalizeCardChecks, type CardChecks } from "./checks-types.ts";
 import { isCiRunOf, normalizeCardPr, type CardPr } from "./prs-types.ts";
 import { normalizeDesignReview, type DesignReviewView } from "./design-review-types.ts";
 import { normalizeProofNote, type ProofNote } from "./proof-types.ts";
+import {
+  AC_PROOFS,
+  normalizeGaps,
+  normalizeLadder,
+  standingOf,
+  type AcProof,
+  type AcStanding,
+  type EvidenceGap,
+  type EvidenceLadder,
+} from "./evidence-ladder.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
-/**
- * What is known about an AC's proof: its linked test passed or failed, CI's report doesn't have it (STORY-57), a test
- * is linked but hasn't run, or none is.
- */
-export type AcProof = "passed" | "failed" | "missing" | "linked" | "none";
-const AC_PROOFS: readonly AcProof[] = ["passed", "failed", "missing", "linked", "none"];
+export type { AcProof } from "./evidence-ladder.ts";
 
 /** A run on this computer (STORY-69): there is no page to link to. */
 export const LOCAL_RUN = "local";
@@ -29,6 +34,8 @@ export interface CardViewAc {
   done: boolean;
   test: string | null;
   proof: AcProof;
+  /** Proven, Reported (ticked with no passing test) or open (STORY-79). */
+  standing: AcStanding;
   /** The run that proved it, kept with the proof (STORY-69): a CI run's URL, or `local`; absent when not known. */
   run?: string;
   /** The evidence file linked to it (STORY-72), a path in the card's evidence folder; absent when none is. */
@@ -76,6 +83,9 @@ export interface CardView {
   /** The user story. */
   description: string;
   evidence: CardEvidence;
+  /** The evidence ladder the header shows (STORY-79), and what each missing step needs; gaps only in review. */
+  ladder: EvidenceLadder;
+  gaps: EvidenceGap[];
   acs: CardViewAc[];
   tasks: CardViewTask[];
   notes: string;
@@ -237,11 +247,14 @@ export function normalizeCardView(raw: unknown): CardView | null {
       proven: ev.proven === true,
       accepted: ev.accepted === true,
     },
+    ladder: normalizeLadder(raw.ladder),
+    gaps: normalizeGaps(raw.gaps),
     acs: list(raw.acs, (a) => ({
       text: text(a.text),
       done: a.done === true,
       test: textOrNull(a.test),
       proof: isOneOf(AC_PROOFS, a.proof) ? a.proof : "none",
+      standing: standingOf(a.standing),
       ...(isRun(a.run, textOrNull(raw.pr)) ? { run: a.run } : {}),
       ...(typeof a.evidence === "string" && a.evidence ? { evidence: a.evidence } : {}),
       ...normalizeProofNote(a.proofNote),

@@ -209,7 +209,7 @@
 }
 
 .browser-agent.paused .browser-agent-dot {
-  background: var(--warn);
+  background: var(--tone);
 }
 
 .browser-agent-text {

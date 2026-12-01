@@ -152,8 +152,6 @@ export const CARD_COPY = {
   edit: (label: string) => `Edit ${label.toLowerCase()}`,
   now: (value: string) => `Now: ${value || "empty"}`,
   none: "None",
-  evidence: "Evidence",
-  marks: { reported: "Reported", verified: "Verified", proven: "Proven", accepted: "Accepted" },
   proof: {
     passed: "Test passed",
     failed: "Test failed",

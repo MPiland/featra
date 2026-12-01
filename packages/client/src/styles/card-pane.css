@@ -138,9 +138,13 @@
   font-size: var(--text-sm);
 }
 
-.card-title {
+/* The card's title: a heading at the large size. As in-place text it is a button or a div, whose `font: inherit` reset
+   (below) would put it back at body size, so its rule names both classes to outrank that reset. */
+.card-title,
+.inline-text.card-title {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
 }
 
 /* A card's properties (STORY-62): a name column, and each value or its quiet dropdown on the same 28px row. */
@@ -170,11 +174,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* The story's session line: its agent and model, and the Session chip at the list's size. */
-.card-agent {
-  font-size: var(--text-sm);
 }
 
 .card-error,

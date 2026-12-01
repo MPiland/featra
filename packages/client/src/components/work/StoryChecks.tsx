@@ -1,22 +1,29 @@
 import { CARD_COPY } from "../../card-pane.ts";
 import type { CardView, ReviewResult } from "../../card-pane.ts";
-import { useAction } from "./useAction.ts";
+import { useAction, type Action } from "./useAction.ts";
 import { Button } from "../controls/Button.tsx";
 
 /**
  * A story's checks on this computer (STORY-56): whether they are running, how the last run ended with the failing
- * output when it failed, and Re-run. Absent when CI runs them (the card has no checks then).
+ * output when it failed, and Re-run. Absent when CI runs them (the card has no checks then). `action` is the run's state
+ * when the card shares it with a gap's Run checks (STORY-79); while the gap offers it (`offer` false), Re-run and its
+ * refusal show there, not here.
  */
 export function StoryChecks({
   checks,
   readOnly,
   onRerun,
+  action,
+  offer = true,
 }: {
   checks: NonNullable<CardView["checks"]>;
   readOnly: boolean;
   onRerun: () => Promise<ReviewResult>;
+  action?: Action;
+  offer?: boolean;
 }) {
-  const { busy, error, run } = useAction();
+  const own = useAction();
+  const { busy, error, run } = action ?? own;
   const { running, idle, last, note } = checks;
   const failed = last !== null && !last.passed && !running;
   const status = running
@@ -30,7 +37,7 @@ export function StoryChecks({
     <section className="card-sec" aria-label={CARD_COPY.checks.title}>
       <h3 className="sh">
         <span>{CARD_COPY.checks.title}</span>
-        {!readOnly && (
+        {!readOnly && offer && (
           <Button size="sm" disabled={busy || running} onClick={() => void run(onRerun)}>
             {CARD_COPY.checks.rerun}
           </Button>
@@ -41,7 +48,7 @@ export function StoryChecks({
         {last && !running && <code title={last.command}>{last.command}</code>}
       </p>
       {note && <p className="meta">{note}</p>}
-      {error && (
+      {offer && error && (
         <p className="card-error" role="alert">
           {error}
         </p>

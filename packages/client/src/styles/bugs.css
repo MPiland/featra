@@ -56,5 +56,5 @@
 .row-bug {
   display: inline-flex;
   margin-right: var(--space-1-5);
-  color: var(--bad);
+  color: var(--tone);
 }

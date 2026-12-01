@@ -162,7 +162,13 @@ describe("the card view's run beside each criterion (AC3)", () => {
 
   it("has no run for a proof recorded before runs were kept", () => {
     const old = prove(card, [{ ac: 1, passed: true }]);
-    expect(viewOf(old).acs[0]).toEqual({ text: "Opens", done: false, test: `${A}::a > opens`, proof: "passed" });
+    expect(viewOf(old).acs[0]).toEqual({
+      text: "Opens",
+      done: false,
+      test: `${A}::a > opens`,
+      proof: "passed",
+      standing: "proven",
+    });
   });
 });
 

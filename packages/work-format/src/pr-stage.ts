@@ -1,0 +1,37 @@
+/**
+ * A story's PR beside its stage (STORY-79): the card and its Work row never say two things that can't both be true. A
+ * PR read before the story merged still reads as open; once the story is merged it shows as merged. A PR that went its
+ * own way outside Featra keeps its state, and the card says why the two differ.
+ */
+import type { PrStatus } from "./prs-types.ts";
+
+/** Where the story stands, as far as its PR is concerned. */
+export interface StageFacts {
+  /** Merged into its feature by Featra (STORY-12). */
+  merged: boolean;
+  cancelled: boolean;
+}
+
+export const PR_STAGE_COPY = {
+  mergedOutside: "The PR was merged outside Featra; the story isn't merged here yet.",
+  closedUnmerged: "The PR was closed without merging.",
+  closedMerged: "The PR was closed; the story was merged in Featra.",
+  openCancelled: "The story is cancelled, but its PR is still open.",
+} as const;
+
+/** The PR status to show beside the stage, and a note when the two differ for a reason the user should know. */
+export function prBesideStage(
+  status: PrStatus | null,
+  stage: StageFacts,
+): { status: PrStatus | null; note: string | null } {
+  if (!status) return { status, note: null };
+  const open = status.state === "open" || status.state === "draft";
+  if (stage.merged && open) return { status: { ...status, state: "merged" }, note: null };
+  if (stage.merged && status.state === "closed") return { status, note: PR_STAGE_COPY.closedMerged };
+  if (stage.cancelled && open) return { status, note: PR_STAGE_COPY.openCancelled };
+  if (!stage.merged && !stage.cancelled && status.state === "merged")
+    return { status, note: PR_STAGE_COPY.mergedOutside };
+  if (!stage.merged && !stage.cancelled && status.state === "closed")
+    return { status, note: PR_STAGE_COPY.closedUnmerged };
+  return { status, note: null };
+}

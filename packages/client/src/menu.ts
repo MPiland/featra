@@ -18,8 +18,26 @@ export interface MenuMark {
 }
 
 export type MenuNode =
-  | { kind: "item"; id: string; label: string; shortcut?: string; disabled?: boolean; onSelect: () => void }
-  | { kind: "check"; id: string; label: string; shortcut?: string; checked: boolean; onSelect: () => void }
+  | {
+      kind: "item";
+      id: string;
+      label: string;
+      shortcut?: string;
+      disabled?: boolean;
+      /** An action that can't be undone, such as Abandon (STORY-79): drawn in the danger colour, as its button was. */
+      danger?: boolean;
+      onSelect: () => void;
+    }
+  /** A toggle, such as a card's Hold (STORY-79): disabled while its last turn is in flight. */
+  | {
+      kind: "check";
+      id: string;
+      label: string;
+      shortcut?: string;
+      checked: boolean;
+      disabled?: boolean;
+      onSelect: () => void;
+    }
   /** One of a set of choices, such as a project in the project switcher. */
   | {
       kind: "radio";

@@ -112,7 +112,7 @@
 }
 
 .rv-merged {
-  color: var(--ok);
+  color: var(--tone);
   font-weight: var(--weight-semibold);
 }
 
@@ -157,8 +157,8 @@
 .rv-asked-badge {
   padding: var(--space-px) var(--space-2);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--warn) 14%, transparent);
-  color: var(--warn);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
@@ -173,6 +173,6 @@
   gap: var(--space-1);
   margin: 0;
   padding: 0 0 0 var(--space-2-5);
-  border-left: 2px solid var(--warn);
+  border-left: 2px solid var(--tone);
   list-style: none;
 }

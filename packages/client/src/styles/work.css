@@ -28,7 +28,7 @@
 
 .work-problems summary {
   cursor: pointer;
-  color: var(--warn);
+  color: var(--tone);
 }
 
 .work-problems ul {
@@ -259,26 +259,10 @@
   background: var(--tx3);
 }
 
-.tone-done {
-  --tone: var(--ok);
-}
-.tone-review {
-  --tone: var(--pur);
-}
-.tone-active {
-  --tone: var(--warn);
-}
-.tone-cancelled {
-  --tone: var(--tx3);
-}
-
+/* Each tone's --tone is set in tones.css, the one place a status colour is chosen (STORY-79). */
 .st .dot,
 .pbar i[class] {
   background: var(--tone, var(--tx3));
-}
-
-.st.tone-review {
-  color: var(--pur);
 }
 
 .prog {
@@ -369,19 +353,19 @@
 }
 
 .scope-added {
-  color: var(--warn);
+  color: var(--tone);
 }
 
 .badge-review {
   margin-left: var(--space-2);
   padding: var(--space-px) var(--space-1-5);
-  border: 1px solid var(--warn);
+  border: 1px solid var(--tone);
   border-radius: var(--radius-sm);
-  color: var(--warn);
+  color: var(--tone);
   font-size: var(--text-xs);
   line-height: 16px;
 }
 
 .scope-bugs {
-  color: var(--bad);
+  color: var(--tone);
 }

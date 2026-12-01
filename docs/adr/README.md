@@ -85,3 +85,4 @@ What becomes easier or harder, and what we must now do.
 | [0051](0051-design-tokens-ui-font-and-markdown.md)               | Design tokens, a bundled UI font and rendered markdown in the chat                                       | proposed |
 | [0052](0052-the-standard-composer.md)                            | The standard composer: one box, a row of menus, labelled choices                                         | proposed |
 | [0053](0053-one-set-of-controls.md)                              | One set of controls: Button, Dropdown and one field style                                                | proposed |
+| [0054](0054-evidence-first-on-the-card.md)                       | Evidence first on the card: the ladder, criteria standing, gaps, one action bar, one tone map            | proposed |

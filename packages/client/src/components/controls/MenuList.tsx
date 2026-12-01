@@ -16,6 +16,9 @@ export interface MenuListProps {
 
 const ITEM_ROLES = { item: "menuitem", check: "menuitemcheckbox", radio: "menuitemradio" } as const;
 
+/** An item or a check item that can't be run now: it stays in the menu, marked disabled. */
+const disabledNode = (node: MenuNode) => (node.kind === "item" || node.kind === "check") && node.disabled === true;
+
 /** An item's marks, drawn after its label; screen readers hear them in the item's name instead (`markedName`). */
 function Marks({ marks }: { marks: readonly MenuMark[] }) {
   if (!marks.length) return null;
@@ -116,14 +119,15 @@ function MenuNodes(p: MenuListProps) {
               role={ITEM_ROLES[node.kind]}
               aria-checked={node.kind === "item" ? undefined : node.checked}
               aria-label={node.kind === "radio" ? markedName(node.label, node.marks) : undefined}
-              aria-disabled={node.kind === "item" && node.disabled ? true : undefined}
+              aria-disabled={disabledNode(node) ? true : undefined}
+              data-variant={node.kind === "item" && node.danger ? "danger" : undefined}
               className="mi"
               data-control="menuitem"
               tabIndex={-1}
               data-id={node.id}
               onMouseEnter={hover}
               onClick={() => {
-                if (!(node.kind === "item" && node.disabled)) p.onRun(node);
+                if (!disabledNode(node)) p.onRun(node);
               }}
             >
               {node.kind !== "item" && <span className="mcheck">{node.checked && <CheckIcon />}</span>}

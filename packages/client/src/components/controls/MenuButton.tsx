@@ -26,6 +26,8 @@ export interface MenuButtonProps {
    * the tooltip. Without it the trigger is a control of its own (the project switcher, the composer's pickers).
    */
   variant?: ButtonVariant;
+  /** With `variant`: the children are the button's words, not an icon (a card's More, STORY-79). */
+  words?: boolean;
 }
 
 /**
@@ -46,6 +48,7 @@ export function MenuButton({
   children,
   openOnChecked,
   variant,
+  words = false,
 }: MenuButtonProps) {
   const [open, setOpen] = useState(false);
   /** Ids of the open submenus, outermost first. */
@@ -184,7 +187,11 @@ export function MenuButton({
 
   return (
     <div className="menuwrap">
-      {variant ? (
+      {variant && words ? (
+        <Button {...trigger} variant={variant} label={label} tip={tip}>
+          {children}
+        </Button>
+      ) : variant ? (
         <Button {...trigger} variant={variant} icon={children} label={label} tip={tip} />
       ) : (
         <button {...trigger} type="button" aria-label={label} data-tip={tip} data-control="menu">

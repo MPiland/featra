@@ -1,6 +1,9 @@
 import type { CardEdit, CardView } from "../../card-pane.ts";
 import { CARD_COPY } from "../../card-pane.ts";
-import { CheckIcon, CircleIcon } from "../icons.tsx";
+import { LADDER_LABELS, type AcStanding } from "@featra/work-format/evidence-ladder";
+import { standingTone } from "@featra/work-format/status-tones";
+import { EVIDENCE_COPY } from "../../card-evidence.ts";
+import { CheckIcon } from "../icons.tsx";
 import { InlineText, type InlineRefusal } from "../controls/InlineText.tsx";
 import { AcEvidence } from "./AcEvidence.tsx";
 import { AcProof } from "./AcProof.tsx";
@@ -53,18 +56,37 @@ export function TextSection(
   );
 }
 
+/**
+ * Where a criterion stands (STORY-79): proven by its passing test is a tick; ticked without one is Reported, a claim in
+ * the attention tone, never a tick; open is an empty box.
+ */
+function Standing({ standing }: { standing: AcStanding }) {
+  if (standing === "proven")
+    return (
+      <span className={`chk tone-${standingTone(standing)}`} aria-hidden="true">
+        <CheckIcon />
+      </span>
+    );
+  if (standing === "open") return <span className="box0" aria-hidden="true" />;
+  return (
+    <span className={`ac-reported tone-${standingTone(standing)}`} data-tip={EVIDENCE_COPY.reportedTip}>
+      {LADDER_LABELS.reported}
+    </span>
+  );
+}
+
 export function AcSection({ view, save }: SectionProps) {
-  const done = view.acs.filter((a) => a.done).length;
+  const { done, total } = view.ladder.proven;
   return (
     <section className="card-sec" aria-label={CARD_COPY.acs}>
-      <Heading title={CARD_COPY.acs} count={CARD_COPY.count(done, view.acs.length, "done")} />
+      <Heading title={CARD_COPY.acs} count={EVIDENCE_COPY.proven(done, total)} />
       {view.acs.length === 0 && <p className="meta">{CARD_COPY.none}</p>}
       <ol className="card-items">
         {view.acs.map((ac, i) => (
           // An AC has no id of its own: its place is what an edit names.
           // oxlint-disable-next-line react/no-array-index-key
-          <li key={i} className={ac.done ? "ac" : "ac todo"}>
-            <Check done={ac.done} />
+          <li key={i} className="ac" data-standing={ac.standing}>
+            <Standing standing={ac.standing} />
             <div className="ac-body">
               <InlineText
                 label={`AC ${i + 1}`}
@@ -106,22 +128,5 @@ export function TaskSection({ view, save }: SectionProps) {
         ))}
       </ul>
     </section>
-  );
-}
-
-const MARKS = ["reported", "verified", "proven", "accepted"] as const satisfies readonly (keyof CardView["evidence"])[];
-
-/** The evidence marks, each lit when it holds. */
-export function Evidence({ evidence }: { evidence: CardView["evidence"] }) {
-  return (
-    <ul className="ev" aria-label={CARD_COPY.evidence}>
-      {MARKS.map((key) => (
-        <li key={key} className={evidence[key] ? "y" : undefined}>
-          {evidence[key] ? <CheckIcon /> : <CircleIcon />}
-          <span>{CARD_COPY.marks[key]}</span>
-          <span className="sr-only">{evidence[key] ? ": yes" : ": no"}</span>
-        </li>
-      ))}
-    </ul>
   );
 }

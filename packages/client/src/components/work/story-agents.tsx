@@ -51,9 +51,10 @@ export const StoryAgentsContext = createContext<StoryAgents>(NONE);
 /**
  * A story's agent in its row or its card pane: Start on a New or Ready story of a started feature (no confirmation: it
  * only makes a worktree), Queued while it waits for a slot, and once started the agent, its model and a link that opens
- * the session. A refusal shows in one sentence under the button and the button stays.
+ * the session. A refusal shows in one sentence under the button and the button stays. The card pane splits it
+ * (STORY-79): `part` "start" is Start alone, for its action bar; "agent" the rest, for its line under the title.
  */
-export function StoryAgent({ id }: { id: string }) {
+export function StoryAgent({ id, part }: { id: string; part?: "start" | "agent" }) {
   const agents = useContext(StoryAgentsContext);
   const { busy, error, run } = useAction();
   const row = agents.row(id);
@@ -72,14 +73,17 @@ export function StoryAgent({ id }: { id: string }) {
       actions={agents.stops}
     />
   );
-  if (agents.queued(id)) {
+  const queued = agents.queued(id);
+  const starts = !queued && featureActive && isStartable(story.stage);
+  if (part === (starts ? "agent" : "start")) return null;
+  if (queued) {
     return (
       <span className="story-agent meta">
         <span role="status">{WORK_COPY.queued}</span> {stop}
       </span>
     );
   }
-  if (featureActive && isStartable(story.stage)) {
+  if (starts) {
     return (
       <span className="story-agent">
         <Button

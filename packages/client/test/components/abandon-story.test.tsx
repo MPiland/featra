@@ -8,6 +8,7 @@ import { ABANDON_COPY, ABANDON_MESSAGES, CANCELLED, type AbandonWarning } from "
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { variantOf } from "./action-groups.ts";
+import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 
 afterEach(cleanup);
 
@@ -31,7 +32,12 @@ const RISKY: AbandonWarning = {
 };
 
 const story = (app: App) => app.cardsIn(PROJECT.dir).find((c) => c.id === "STORY-5");
-const abandonButton = (pane: HTMLElement) => within(pane).queryByRole("button", { name: "Abandon STORY-5" });
+// STORY-79 AC4 moved Abandon into the card's More menu, as a danger item; focus comes back to More.
+const moreButton = (pane: HTMLElement) => within(pane).queryByRole("button", { name: EVIDENCE_COPY.moreOf("STORY-5") });
+async function abandonItem(app: App, pane: HTMLElement) {
+  await app.user.click(moreButton(pane)!);
+  return within(pane).findByRole("menuitem", { name: EVIDENCE_COPY.abandon });
+}
 
 async function openPane(host: Host = {}, status?: string) {
   const app = renderApp({ cards: cards(status), ...host });
@@ -43,7 +49,7 @@ async function openPane(host: Host = {}, status?: string) {
 
 async function ask(host: Host = {}) {
   const opened = await openPane(host);
-  await opened.app.user.click(abandonButton(opened.pane)!);
+  await opened.app.user.click(await abandonItem(opened.app, opened.pane));
   const dialog = await screen.findByRole("alertdialog", { name: ABANDON_COPY.abandon });
   return { ...opened, dialog };
 }
@@ -51,8 +57,9 @@ async function ask(host: Host = {}) {
 describe("STORY-78 AC2: Abandon and Discard card are danger", () => {
   it("Abandon and Discard card are danger, behind the same question as before", async () => {
     const { app, pane } = await openPane();
-    expect(variantOf(abandonButton(pane))).toBe("danger");
-    await app.user.click(abandonButton(pane)!);
+    const item = await abandonItem(app, pane);
+    expect(variantOf(item)).toBe("danger");
+    await app.user.click(item);
     const dialog = await screen.findByRole("alertdialog", { name: ABANDON_COPY.abandon });
     expect(variantOf(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }))).toBe("danger");
     expect(variantOf(within(dialog).getByRole("button", { name: ABANDON_COPY.cancel }))).toBe("secondary");
@@ -77,18 +84,20 @@ describe("the warning (AC1)", () => {
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: ABANDON_COPY.cancel }));
   });
 
-  it("is a plain question when nothing would be lost; Escape closes it, focus back on Abandon", async () => {
+  it("is a plain question when nothing would be lost; Escape closes it, focus back on More", async () => {
     const { app, pane, dialog } = await ask();
     expect(within(dialog).queryByText(ABANDON_COPY.loses)).toBeNull();
     await app.user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(abandonButton(pane)));
+    await waitFor(() => expect(document.activeElement).toBe(moreButton(pane)));
     expect(app.calls.some((c) => c.startsWith("abandonStory"))).toBe(false);
   });
 
   it("isn't offered on a done story", async () => {
-    const { pane } = await openPane({}, "Done");
-    expect(abandonButton(pane)).toBeNull();
+    const { app, pane } = await openPane({}, "Done");
+    const more = moreButton(pane);
+    if (more) await app.user.click(more);
+    expect(within(pane).queryByRole("menuitem", { name: EVIDENCE_COPY.abandon })).toBeNull();
   });
 });
 
@@ -115,12 +124,12 @@ describe("the choice (AC2)", () => {
     expect((await within(pane).findByRole("status")).textContent).toBe(note);
   });
 
-  it("says why it was refused, and puts focus back on Abandon", async () => {
+  it("says why it was refused, and puts focus back on More", async () => {
     const why = ABANDON_MESSAGES.changed("STORY-5");
     const { app, pane, dialog } = await ask({ review: { abandonStory: async () => ({ ok: false, error: why }) } });
     await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
     expect((await within(pane).findByRole("alert")).textContent).toBe(why);
-    await waitFor(() => expect(document.activeElement).toBe(abandonButton(pane)));
+    await waitFor(() => expect(document.activeElement).toBe(moreButton(pane)));
     expect(story(app)?.status).toBe("In Progress");
   });
 });
