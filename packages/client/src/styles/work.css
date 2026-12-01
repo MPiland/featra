@@ -259,26 +259,10 @@
   background: var(--tx3);
 }
 
-.tone-done {
-  --tone: var(--ok);
-}
-.tone-review {
-  --tone: var(--pur);
-}
-.tone-active {
-  --tone: var(--warn);
-}
-.tone-cancelled {
-  --tone: var(--tx3);
-}
-
+/* Each tone's --tone is set in tones.css, the one place a status colour is chosen (STORY-79). */
 .st .dot,
 .pbar i[class] {
   background: var(--tone, var(--tx3));
-}
-
-.st.tone-review {
-  color: var(--pur);
 }
 
 .prog {

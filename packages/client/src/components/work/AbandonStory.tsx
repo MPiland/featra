@@ -10,38 +10,36 @@ export interface AbandonActions {
   abandon: (id: string, keep: boolean, token: string) => Promise<MergeResult>;
 }
 
-export interface AbandonStoryProps {
+export interface AbandonOptions {
   id: string;
-  abandonable: boolean;
   actions: AbandonActions;
   /** Called once the card is discarded, so the pane around it can close. */
   onDiscarded: () => void;
+  /** Where focus goes back to when the question closes or the abandon is refused: what opened it. */
+  focusBack: () => void;
 }
 
 /**
- * Abandon for a story that isn't merged or done (STORY-58), in its card pane only: it can't be undone, so it asks
- * first, in the inline question a draft's Reject uses. The question says what would be lost (uncommitted files,
+ * Abandon for a story that isn't merged or done (STORY-58), offered from the card's More menu (STORY-79): it can't be
+ * undone, so `ask` puts the inline question a draft's Reject uses, which says what would be lost (uncommitted files,
  * commits not pushed, the PR it closes) and what goes, and offers Keep as Cancelled or Discard card. A refusal shows in
- * one sentence and focus goes back to Abandon; once abandoned, what couldn't be removed is said in its place.
+ * one sentence and focus goes back to what opened it; once abandoned, what couldn't be removed is said in its place.
  */
-export function AbandonStory({ id, abandonable, actions, onDiscarded }: AbandonStoryProps) {
+export function useAbandon({ id, actions, onDiscarded, focusBack }: AbandonOptions) {
   const [warning, setWarning] = useState<AbandonWarning | null>(null);
   const [busy, setBusy] = useState<"checking" | "abandoning" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [remains, setRemains] = useState<string[]>([]);
-  const button = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
 
   useEffect(() => {
     if (warning === null && busy === null && back.current) {
       back.current = false;
-      button.current?.focus();
+      focusBack();
     }
-  }, [warning, busy]);
+  }, [warning, busy, focusBack]);
 
-  if (!abandonable && busy === null && warning === null && !error && remains.length === 0) return null;
-
-  /** Says why, and puts focus back on Abandon. */
+  /** Says why, and puts focus back on what opened it. */
   const refused = (why: unknown) => {
     setError(why instanceof Error ? why.message : String(why));
     back.current = true;
@@ -86,59 +84,51 @@ export function AbandonStory({ id, abandonable, actions, onDiscarded }: AbandonS
   };
 
   const lines = warning ? warningLines(warning) : null;
-  return (
-    <span className="story-action">
-      {warning === null && (abandonable || busy !== null) && (
-        <Button
-          ref={button}
-          variant="danger"
-          disabled={busy !== null}
-          label={ABANDON_COPY.abandonOf(id)}
-          onClick={() => void ask()}
-        >
-          {busy === "checking" ? ABANDON_COPY.checking : ABANDON_COPY.abandon}
-        </Button>
-      )}
-      {warning && lines && (
-        <ConfirmAsk
-          label={ABANDON_COPY.abandon}
-          cancel={ABANDON_COPY.cancel}
-          onCancel={close}
-          actions={
-            <>
-              <Button aria-disabled={busy !== null} onClick={() => void go(true)}>
-                {busy === "abandoning" ? ABANDON_COPY.abandoning : ABANDON_COPY.keep}
-              </Button>
-              <Button variant="danger" aria-disabled={busy !== null} onClick={() => void go(false)}>
-                {ABANDON_COPY.discard}
-              </Button>
-            </>
-          }
-        >
-          <p>{ABANDON_COPY.ask(id)}</p>
-          {atRisk(warning) && (
-            <>
-              <p>{ABANDON_COPY.loses}</p>
-              <ul className="meta">
-                {lines.risks.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          <p className="meta">{lines.removes}</p>
-        </ConfirmAsk>
-      )}
-      {error && (
-        <span className="card-error" role="alert">
-          {error}
-        </span>
-      )}
-      {remains.length > 0 && (
-        <span className="meta" role="status">
-          {remains.join(" ")}
-        </span>
-      )}
-    </span>
-  );
+  const panel =
+    warning || error || remains.length > 0 || busy === "checking" ? (
+      <span className="story-action">
+        {busy === "checking" && <span role="status">{ABANDON_COPY.checking}</span>}
+        {warning && lines && (
+          <ConfirmAsk
+            label={ABANDON_COPY.abandon}
+            cancel={ABANDON_COPY.cancel}
+            onCancel={close}
+            actions={
+              <>
+                <Button aria-disabled={busy !== null} onClick={() => void go(true)}>
+                  {busy === "abandoning" ? ABANDON_COPY.abandoning : ABANDON_COPY.keep}
+                </Button>
+                <Button variant="danger" aria-disabled={busy !== null} onClick={() => void go(false)}>
+                  {ABANDON_COPY.discard}
+                </Button>
+              </>
+            }
+          >
+            <p>{ABANDON_COPY.ask(id)}</p>
+            {atRisk(warning) && (
+              <>
+                <p>{ABANDON_COPY.loses}</p>
+                <ul className="meta">
+                  {lines.risks.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="meta">{lines.removes}</p>
+          </ConfirmAsk>
+        )}
+        {error && (
+          <span className="card-error" role="alert">
+            {error}
+          </span>
+        )}
+        {remains.length > 0 && (
+          <span className="meta" role="status">
+            {remains.join(" ")}
+          </span>
+        )}
+      </span>
+    ) : null;
+  return { busy: busy !== null, ask: () => void ask(), panel };
 }

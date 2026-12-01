@@ -6,11 +6,7 @@
   gap: var(--space-1-5);
   margin-top: var(--space-0-5);
   font-size: var(--text-sm);
-  color: var(--tx3);
-}
-
-.proof-passed {
-  color: var(--ok);
+  /* Its colour is its tone's (tones.css). */
 }
 
 .proof > svg,
@@ -25,36 +21,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ev {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-sm);
-  color: var(--tx3);
-}
-
-.ev li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-.ev .y {
-  color: var(--ok);
-}
-
-.proof-failed {
-  color: var(--bad);
-}
-
-.proof-missing {
-  color: var(--warn);
 }
 
 .checks-status {

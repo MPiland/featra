@@ -1,0 +1,92 @@
+/* Evidence first on the card (STORY-79): the ladder stepper, a row's ladder pips, the gaps, a Reported criterion and
+   the one action bar with its More menu. Colours come from tones.css. */
+
+/* The ladder as a stepper: each step joined to the next by a short line, the current one in bold. */
+.ladder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.ladder-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.ladder-step + .ladder-step::before {
+  content: "";
+  width: var(--space-3);
+  height: var(--space-px);
+  margin-right: var(--space-1);
+  background: var(--line);
+}
+
+.ladder-step[aria-current="step"] {
+  font-weight: var(--weight-semibold);
+}
+
+/* A Work row's ladder: four small pips before the title, a hollow one for a step not held. */
+.ladder-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+
+.ladder-pips i {
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  border-radius: var(--radius-round);
+  background: var(--tone);
+}
+
+.ladder-pips i.tone-idle {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--space-px) var(--tx3);
+}
+
+/* What the card is missing, one line a step, each with its action. */
+.ev-gaps ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--tx2);
+}
+
+/* A criterion ticked with no passing test: the word Reported where a tick would be. */
+.ac-reported {
+  flex: none;
+  margin-top: var(--space-0-5);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+
+/* More opens its menu under itself, on its right edge: it is the bar's last control. */
+.card-more .menu.card-more-menu {
+  top: calc(100% + var(--space-1));
+  right: 0;
+  left: auto;
+}
+
+.card-more-button svg {
+  width: var(--space-3);
+  height: var(--space-3);
+}

@@ -16,7 +16,9 @@ import { useCard } from "./useCard.ts";
 import { DockedAside } from "./DockedAside.tsx";
 import type { EvidenceBridge } from "../../evidence.ts";
 import { EvidenceContext } from "./AcEvidence.tsx";
-import { AcSection, Evidence, TaskSection, TextSection, type SaveEdit } from "./CardSections.tsx";
+import { AcSection, TaskSection, TextSection, type SaveEdit } from "./CardSections.tsx";
+import { LadderStepper } from "./EvidenceLadder.tsx";
+import { EvidenceGaps } from "./EvidenceGaps.tsx";
 
 export interface CardPaneProps {
   work: CardBridge & EvidenceBridge;
@@ -111,6 +113,14 @@ export function CardPane({
             nowLabel={CARD_COPY.now}
             onSave={(to, from) => save({ field: "title", from, to }, (v) => v.title)}
           />
+          <LadderStepper ladder={view.ladder} />
+          <EvidenceGaps
+            gaps={view.gaps}
+            runners={{
+              "run-checks": readOnly ? undefined : () => work.rerunChecks(dir, id),
+              "create-pr": () => work.createPr(dir, id),
+            }}
+          />
           {/* Its properties, one row each: the name in a label column, the value (or its control) beside it. */}
           <div className="card-props">
             <span className="card-prop-name" aria-hidden={!readOnly}>
@@ -142,46 +152,44 @@ export function CardPane({
               </>
             )}
           </div>
-          <Evidence evidence={view.evidence} />
           {view.notMerged && <NotMerged reason={view.notMerged} />}
           {view.mergedInto && <p className="meta">{MERGE_COPY.mergedInto(view.mergedInto)}</p>}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>
-          {view.draftChat && !readOnly && (
-            <div className="draft-actions card-actions" data-actions="card">
-              <SendBack
-                key={id}
-                unavailable={hasChat(view.draftChat) ? null : CARD_COPY.sendBackGone}
-                onSend={(reason) => {
-                  review.clear();
-                  return work.sendBack(dir, id, reason);
-                }}
-              />
-              <DraftReview
-                key={`review-${id}`}
-                id={id}
-                stories={view.draftStories ?? view.stories.length}
-                onApprove={() => work.approve(dir, id)}
-                onReject={() => work.reject(dir, id)}
-                onRejected={onClose}
-                action={review}
-              />
-            </div>
-          )}
-          {/* Outside the draft's actions: it shows even when the card stopped being a draft while Approve ran (BUG-31). */}
-          {review.error && (
-            <p ref={reviewAlert} className="card-error" role="alert" tabIndex={-1}>
-              {review.error}
-            </p>
-          )}
-          <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onClose={onClose} />
-          {view.startable && (
-            <div className="draft-actions card-actions" data-actions="card">
+          <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onClose={onClose}>
+            {view.draftChat && !readOnly && (
+              <>
+                <DraftReview
+                  key={`review-${id}`}
+                  id={id}
+                  stories={view.draftStories ?? view.stories.length}
+                  onApprove={() => work.approve(dir, id)}
+                  onReject={() => work.reject(dir, id)}
+                  onRejected={onClose}
+                  action={review}
+                />
+                <SendBack
+                  key={id}
+                  unavailable={hasChat(view.draftChat) ? null : CARD_COPY.sendBackGone}
+                  onSend={(reason) => {
+                    review.clear();
+                    return work.sendBack(dir, id, reason);
+                  }}
+                />
+              </>
+            )}
+            {view.startable && (
               <StartFeature
                 key={`start-${id}`}
                 onStart={() => work.start(dir, id)}
                 onStarted={() => pane.current?.focus()}
               />
-            </div>
+            )}
+          </CardStageActions>
+          {/* Outside the bar: it shows even when the card stopped being a draft while Approve ran (BUG-31). */}
+          {review.error && (
+            <p ref={reviewAlert} className="card-error" role="alert" tabIndex={-1}>
+              {review.error}
+            </p>
           )}
           {error && (
             <p className="card-error" role="alert">

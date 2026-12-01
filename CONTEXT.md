@@ -83,6 +83,14 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
   - **Verified** — the PR's CI checks passed.
   - **Proven** — the AC's linked test passed.
   - **Accepted** — the user signed off.
+- **Evidence ladder** — the four evidence states in order, as a card shows them: a stepper under the card's title and
+  pips before a story's title in Work. Each step is held by its own mark; the highest held is the level (ADR 0054).
+- **Standing** — where one criterion stands: **proven** (its linked test passed), **reported** (ticked, with no
+  passing test: a claim) or **open**.
+- **Gap** — a step a story or bug in review doesn't hold yet: one sentence on what's missing, and the action that
+  supplies it when there is one (Run checks, Create PR, Accept, Send back).
+- **Status tone** — the one colour a kind of status is drawn in: done, review, active, attention, failed, idle or
+  cancelled. Each tone means one thing and has its own colour.
 
 ## Projects
 

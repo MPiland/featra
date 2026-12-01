@@ -102,6 +102,11 @@
   color: var(--tx3);
 }
 
+/* An item that can't be undone, such as a card's Abandon (STORY-79): the danger colour its button had. */
+.mi[data-variant="danger"]:not([aria-disabled="true"]) {
+  color: var(--bad);
+}
+
 /* The project switcher's menu: under the switcher, as wide as the sidebar allows. */
 .menu.proj-menu {
   top: calc(100% + 4px);

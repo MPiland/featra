@@ -8,6 +8,7 @@ import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
 import { draftedBy, needsReview } from "./card-draft-guard.ts";
 import { evidenceState } from "./evidence.ts";
+import { evidenceLadder, type AcProof } from "./evidence-ladder.ts";
 import { acceptedFeature, featureAcceptRefusal } from "./feature-end.ts";
 import { parseId } from "./ids.ts";
 import { locationLabel, type OwnerLocation } from "./ownership.ts";
@@ -71,6 +72,10 @@ function storyRow(
   const tone = stageTone(card.status, config);
   const held = marks.holds.get(card.id);
   const notMerged = notMergedOf(card);
+  const ev = evidenceState(card);
+  const proofs = card.acs.map((ac, i): AcProof =>
+    ev.provenAcs.includes(i + 1) ? "passed" : ac.test ? "linked" : "none",
+  );
   return {
     id: card.id,
     type: card.type === "bug" ? "bug" : "story",
@@ -84,7 +89,8 @@ function storyRow(
     agent: card.agent,
     model: card.model,
     session: card.sessions.at(-1) ?? null,
-    ...(evidenceState(card).reported ? { reported: true as const } : {}),
+    ...(ev.reported ? { reported: true as const } : {}),
+    ladder: evidenceLadder(ev, proofs),
     stopped: stoppedIn(card, tone),
     awaiting: editable.has(card.id) && awaitingAcceptance(card, config),
     mergeable: marks.mergeable.has(card.id),

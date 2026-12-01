@@ -1,0 +1,35 @@
+/*
+ * The tone map (STORY-79, ADR 0054): the one place a status colour is chosen. Each tone means one thing and has its own
+ * token, as work-format's TONE_COLOURS lists them; apps/desktop/test/tone-colours.test.ts holds the two together and
+ * checks that no two tones share a colour. An element draws its tone with var(--tone).
+ */
+.tone-done {
+  --tone: var(--ok);
+}
+.tone-review {
+  --tone: var(--pur);
+}
+.tone-active {
+  --tone: var(--active);
+}
+.tone-attention {
+  --tone: var(--warn);
+}
+.tone-failed {
+  --tone: var(--bad);
+}
+.tone-idle {
+  --tone: var(--tx3);
+}
+.tone-cancelled {
+  --tone: var(--cancel);
+}
+
+/* Text drawn in its tone: a PR's state and checks, a criterion's proof and standing, a step of the evidence ladder. */
+.pr-state,
+.pr-checks,
+.proof,
+.ac-reported,
+.ladder-step {
+  color: var(--tone, var(--tx3));
+}

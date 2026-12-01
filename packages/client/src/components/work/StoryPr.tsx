@@ -31,6 +31,8 @@ export function StoryPr({ view, onCreate }: { view: CardView; onCreate: () => Pr
       ) : (
         <p className="meta">{CARD_COPY.none}</p>
       )}
+      {/* Why the PR's state and the story's stage differ, so they never contradict each other (STORY-79). */}
+      {view.pr && pr?.stageNote && <p className="meta">{pr.stageNote}</p>}
       {!view.pr && pr?.note && <p className="meta">{pr.note}</p>}
       {view.pr && pr?.report && (pr.report.note || pr.report.reasons.length > 0) && (
         <div role="group" aria-label={PR_COPY.report}>

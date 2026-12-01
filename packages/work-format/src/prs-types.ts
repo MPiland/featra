@@ -30,6 +30,8 @@ export interface CardPr {
   note: string | null;
   /** What CI's test report proved for the PR's head (STORY-57), once read; absent until then. */
   report?: CiProof;
+  /** Why the PR's state and the story's stage differ (STORY-79, pr-stage.ts); absent when they agree. */
+  stageNote?: string;
 }
 
 /** What the card says of the criteria CI's test report didn't prove (STORY-57). */
@@ -121,6 +123,7 @@ export function normalizeCardPr(raw: unknown): CardPr | undefined {
     opening: raw.opening === true,
     note: typeof raw.note === "string" && raw.note ? raw.note : null,
     ...(report ? { report } : {}),
+    ...(typeof raw.stageNote === "string" && raw.stageNote ? { stageNote: raw.stageNote } : {}),
   };
 }
 

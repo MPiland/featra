@@ -5,6 +5,7 @@
  */
 import type { CheckOutcome } from "./checks.ts";
 import { GITHUB_COPY, prRepoPage, type GithubUse, type PrChecks, type PrState, type PrStatus } from "./prs-types.ts";
+import { prBesideStage } from "./pr-stage.ts";
 import type { Card } from "./types.ts";
 import type { WorkList } from "./work-list-types.ts";
 import { isRecord } from "./utils/guards.ts";
@@ -184,7 +185,10 @@ export function withPrStatus(list: WorkList, statusOf: (id: string, pr: string) 
       features: epic.features.map((feature) => ({
         ...feature,
         stories: feature.stories.map((row) => {
-          const prStatus = row.pr ? statusOf(row.id, row.pr) : undefined;
+          const read = row.pr ? statusOf(row.id, row.pr) : undefined;
+          // Beside its stage (STORY-79): a merged story's PR never reads as open.
+          const stage = { merged: row.merged, cancelled: row.tone === "cancelled" };
+          const prStatus = read ? prBesideStage(read, stage).status : null;
           return prStatus ? { ...row, prStatus } : row;
         }),
       })),

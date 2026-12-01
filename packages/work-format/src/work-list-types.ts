@@ -4,6 +4,7 @@
  * parser.
  */
 import { normalizePrStatus, type PrStatus } from "./prs-types.ts";
+import { normalizeLadder, type EvidenceLadder } from "./evidence-ladder.ts";
 import type { BurnUp, BurnUpPoint } from "./burn-up.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
@@ -50,6 +51,8 @@ export interface StoryRow {
   session: string | null;
   /** An agent's progress report is the latest word on it (ADR 0004): the row shows Reported. Left out otherwise. */
   reported?: true;
+  /** The evidence ladder that leads the row (STORY-79): the highest step held, and the proven criteria. */
+  ladder: EvidenceLadder;
   /** The user stopped its agent (STORY-53): the row shows Stopped and offers Resume. */
   stopped: boolean;
   /** Waiting in Acceptance for the user (STORY-23): the row, the card and the session offer Accept and Send back. */
@@ -173,6 +176,7 @@ const story = (r: Record<string, unknown>): StoryRow => ({
   model: textOrNull(r.model),
   session: textOrNull(r.session),
   ...(r.reported === true ? { reported: true as const } : {}),
+  ladder: normalizeLadder(r.ladder),
   stopped: r.stopped === true,
   awaiting: r.awaiting === true,
   mergeable: r.mergeable === true,

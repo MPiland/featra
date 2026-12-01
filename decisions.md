@@ -3754,3 +3754,35 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - The Dropdown works as a native select: a 500 ms typed word, a repeated letter cycles, typing, Home and End change it while closed; Choose… for a missing value; `invalid`; a list at most min(480px, 90vw) that opens upward without room.
   - The one-primary check reads the parsed JSX with vite's `parseAst` (`test/primary-groups.ts`): per group, a run-time variant counts, and two primaries share a group only when one shows if X and the other unless X. Merge stays secondary beside Accept and primary alone (Dev Lead).
   - New project, Open folder and Settings show their shortcuts. The Work toolbar is one 28 px height.
+
+## 2026-11-30 — STORY-79 evidence first on the card (developer)
+
+- **Where it is worked out**: the ladder, each criterion's standing and the gaps come from work-format (`evidence-ladder.ts`) on the server, through `buildCardView` and `buildWorkList`. The client only draws them. The tone of a state is presentation, in work-format's tone map (`status-tones.ts`). ADR 0054.
+- **Each step by its own mark**: a step is held only by its own mark (ADR 0004). A Verified story whose session never reported shows Reported unheld. The level is the highest step held.
+- **Every tick without a pass is Reported**: the card doesn't record who ticked a criterion, so any tick without a passing linked test is a claim. The count is of proven criteria ("0 of 2 proven").
+- **Gaps only in review**: a story or bug in In Review or Acceptance says what each missing step needs.
+  - Run checks and Create PR are buttons in the gap. They call the same bridge calls as the Checks and PR sections, whose own buttons stay.
+  - Accept and Send back point to the action bar and aren't drawn twice.
+- **One bar**: main action, then the draft's review or a feature's Start, then the story's agent, Preview, Browser and Review, then More.
+  - More holds Hold (a check item) and Abandon… (a danger item). Abandon's question and outcome show under the bar, and focus comes back to More.
+  - The design review stays its own block. The row keeps its Hold button.
+- **Tones**: one token and one meaning each (done, review, active, attention, failed, idle, cancelled). `tones.css` is the only place a tone's colour is set.
+  - Active is a new teal `--active`, so in progress is no longer the warning colour.
+  - A merged PR is done green, no longer purple. Cancelled has its own `--cancel`.
+  - Dark `--tx3` is #8e8e94 (was #8a8a90), so idle text meets 4.5:1 on a row (it was 4.40).
+- **PR beside the stage**: a story Featra merged shows a stale open PR as merged, on the card and the row. A PR merged, closed or still open against the stage keeps its state, and the card says why in one line.
+- **Found while building**:
+  - A criterion's line carried the class `ac-reported`, the same class as its Reported word, so the whole line would have taken the attention tone. It now says its standing in `data-standing`.
+  - A doc comment had a vertical tab where a backtick-quoted word was, written through PowerShell's escape. Fixed.
+- **Spec-changed tests**:
+  - `proof-run.test` expects `standing: "proven"` on a criterion's view.
+  - `card-pane.test`'s count is "0 of 2 proven" (was "1 of 2 done").
+  - `work-list.test`'s story title cell begins with the ladder's screen-reader text.
+  - `hold-story.test` and `abandon-story.test` work the card's Hold and Abandon through More; focus comes back to More.
+  - `e2e/hold-story`, `e2e/abandon-story` do the same; `e2e/work-layout` measures the ladder (`.ladder`, was `.ev`).
+- **Open for the Dev Lead**:
+  - Should a gap for a missing evidence file (the agent's screenshot or log) be added, and what supplies it?
+  - In In Review (not Acceptance), a Proven gap with no linked test has no action: Send back is only offered in Acceptance.
+  - Should a feature's Start be the bar's primary when the feature has no review yet?
+  - A PR merged outside Featra: say it (as now), or offer to record the story merged?
+  - Run checks and Create PR show both in the gap and in their sections. Keep both, or only the gap's?

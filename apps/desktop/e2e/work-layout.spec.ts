@@ -127,7 +127,8 @@ test("At 1280×800 the Work list and a story's card fit their rows, with fewer c
       const box = (el: Element) => el.getBoundingClientRect();
       const body = root.querySelector(".card-body") as HTMLElement;
       const props = [...root.querySelectorAll(".card-props .dropdown-button")];
-      const evidence = root.querySelector(".ev") as HTMLElement;
+      // STORY-79: the evidence marks are the ladder stepper now.
+      const evidence = root.querySelector(".ladder") as HTMLElement;
       const marks = [...evidence.querySelectorAll("li")];
       const rows = [...root.querySelectorAll(".card-actions")].filter((r) => r.querySelector("button"));
       return {

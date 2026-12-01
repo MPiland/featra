@@ -1,6 +1,7 @@
 /* The app's stylesheet, by area. Order matters: tokens first, then each area. */
 @import "./tokens.css";
 @import "./base.css";
+@import "./tones.css";
 @import "./shell.css";
 @import "./titlebar.css";
 @import "./tooltip.css";
@@ -18,6 +19,7 @@
 @import "./bugs.css";
 @import "./card-pane.css";
 @import "./card-proof.css";
+@import "./card-evidence.css";
 @import "./browser.css";
 @import "./annotate.css";
 @import "./evidence.css";

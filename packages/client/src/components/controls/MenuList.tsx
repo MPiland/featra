@@ -117,6 +117,7 @@ function MenuNodes(p: MenuListProps) {
               aria-checked={node.kind === "item" ? undefined : node.checked}
               aria-label={node.kind === "radio" ? markedName(node.label, node.marks) : undefined}
               aria-disabled={node.kind === "item" && node.disabled ? true : undefined}
+              data-variant={node.kind === "item" && node.danger ? "danger" : undefined}
               className="mi"
               data-control="menuitem"
               tabIndex={-1}

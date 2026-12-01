@@ -1,13 +1,19 @@
+import { useCallback, useRef, type ReactNode } from "react";
+import { MERGE_COPY } from "@featra/work-format/merge-copy";
 import type { CardBridge, CardView } from "../../card-pane.ts";
+import { EVIDENCE_COPY } from "../../card-evidence.ts";
+import type { MenuNode } from "../../menu.ts";
 import { BrowserButton } from "../browser/BrowserButton.tsx";
+import { MenuButton } from "../controls/MenuButton.tsx";
+import { ChevronDownIcon } from "../icons.tsx";
 import { AcceptStory } from "./AcceptStory.tsx";
 import { DesignReview } from "./DesignReview.tsx";
-import { HoldStory } from "./HoldStory.tsx";
 import { PreviewStory } from "./PreviewStory.tsx";
 import { MergeStory } from "./MergeStory.tsx";
-import { AbandonStory } from "./AbandonStory.tsx";
+import { useAbandon } from "./AbandonStory.tsx";
 import { ReviewButton } from "./ReviewButton.tsx";
 import { StoryAgent } from "./story-agents.tsx";
+import { useAction } from "./useAction.ts";
 
 export interface CardStageActionsProps {
   work: CardBridge;
@@ -17,30 +23,110 @@ export interface CardStageActionsProps {
   readOnly: boolean;
   /** The card went away (a story abandoned and discarded): the pane closes. */
   onClose: () => void;
+  /** A draft's review and a feature's Start, which keep their own groups inside the bar, after its main action. */
+  children?: ReactNode;
 }
 
 /**
- * What the card pane offers for where a story or feature is in its flow: a story's agent, Accept and Send back,
- * Merge, Hold and Abandon; its design review (STORY-73); Preview, when the project's proof offers it (STORY-25), and
- * Browser, when there is something to serve (STORY-74); a feature's review screen (STORY-69), where it is approved and
- * merged (STORY-70).
+ * The card's one action bar (STORY-79): the stage's main action first (a story's Accept, or Merge; a draft's Approve; a
+ * feature's Start), then the secondary ones (Send back, the story's agent, Preview, Browser, a feature's review screen),
+ * then More, which holds Hold and Abandon. Each action keeps its own behaviour and confirmation; Abandon's question and
+ * a refusal show under the bar, and focus comes back to More. A story's design review (STORY-73) stays a block of its
+ * own below.
  */
-export function CardStageActions({ work, dir, id, view, readOnly, onClose }: CardStageActionsProps) {
+export function CardStageActions({ work, dir, id, view, readOnly, onClose, children }: CardStageActionsProps) {
+  const isStory = view.type === "story";
+  const moreRef = useRef<HTMLSpanElement>(null);
+  const hold = useAction();
+  const focusMore = useCallback(() => moreRef.current?.querySelector("button")?.focus(), []);
+  const abandon = useAbandon({
+    id,
+    actions: {
+      check: (story) => work.abandonCheck(dir, story),
+      abandon: (story, keep, token) => work.abandonStory(dir, story, keep, token),
+    },
+    onDiscarded: onClose,
+    focusBack: focusMore,
+  });
+  const ends = isStory && (!readOnly || view.abandonable === true);
+  const more: MenuNode[] = [];
+  if (ends && view.held !== undefined) {
+    const held = view.held;
+    more.push({
+      kind: "check",
+      id: `${id}-hold`,
+      label: MERGE_COPY.hold,
+      checked: held,
+      onSelect: () => void hold.run(() => work.holdStory(dir, id, !held)),
+    });
+  }
+  if (ends && view.abandonable === true)
+    more.push({
+      kind: "item",
+      id: `${id}-abandon`,
+      label: EVIDENCE_COPY.abandon,
+      danger: true,
+      disabled: abandon.busy,
+      onSelect: abandon.ask,
+    });
   return (
     <>
-      {view.type === "story" && (
-        <div className="draft-actions card-agent" data-actions="card">
-          <StoryAgent id={id} />
-        </div>
+      <div
+        className="draft-actions card-actions card-bar"
+        role="group"
+        aria-label={EVIDENCE_COPY.actions}
+        data-actions="card"
+      >
+        {view.awaiting === true && !readOnly && (
+          <AcceptStory
+            key={`accept-${id}`}
+            id={id}
+            actions={{
+              accept: (story) => work.acceptStory(dir, story),
+              sendBack: (story, reason, addCriterion) => work.sendBackStory(dir, story, reason, addCriterion),
+            }}
+          />
+        )}
+        {ends && (
+          <MergeStory
+            key={`merge-${id}`}
+            id={id}
+            mergeable={view.mergeable === true}
+            besideAccept={view.awaiting === true && !readOnly}
+            merge={(story) => work.mergeStory(dir, story)}
+          />
+        )}
+        {children}
+        {isStory && <StoryAgent id={id} />}
+        {view.preview && (
+          <PreviewStory key={`preview-${id}`} id={id} preview={(story) => work.previewStory(dir, story)} />
+        )}
+        {view.browser && <BrowserButton id={id} />}
+        {/* A feature is approved and merged on its review screen (STORY-70): its card links there. */}
+        {view.type === "feature" && <ReviewButton id={id} status={view.status} />}
+        {more.length > 0 && (
+          <span ref={moreRef} className="card-more">
+            <MenuButton
+              id={`${id}-more`}
+              label={EVIDENCE_COPY.moreOf(id)}
+              nodes={more}
+              className="card-more-button"
+              menuClassName="card-more-menu"
+              variant="secondary"
+              words
+            >
+              {EVIDENCE_COPY.more}
+              <ChevronDownIcon />
+            </MenuButton>
+          </span>
+        )}
+      </div>
+      {hold.error && (
+        <p className="card-error" role="alert">
+          {hold.error}
+        </p>
       )}
-      {(view.preview || view.browser) && (
-        <div className="draft-actions card-actions" data-actions="card">
-          {view.preview && (
-            <PreviewStory key={`preview-${id}`} id={id} preview={(story) => work.previewStory(dir, story)} />
-          )}
-          {view.browser && <BrowserButton id={id} />}
-        </div>
-      )}
+      {abandon.panel}
       {view.designReview && (
         <div className="draft-actions card-actions" data-actions="card">
           <DesignReview
@@ -56,51 +142,6 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose }: Car
                   }
             }
           />
-        </div>
-      )}
-      {view.awaiting && !readOnly && (
-        <div className="draft-actions card-actions" data-actions="card">
-          <AcceptStory
-            key={`accept-${id}`}
-            id={id}
-            actions={{
-              accept: (story) => work.acceptStory(dir, story),
-              sendBack: (story, reason, addCriterion) => work.sendBackStory(dir, story, reason, addCriterion),
-            }}
-          />
-        </div>
-      )}
-      {view.type === "story" && (!readOnly || view.abandonable === true) && (
-        <div className="draft-actions card-actions" data-actions="card">
-          <MergeStory
-            key={`merge-${id}`}
-            id={id}
-            mergeable={view.mergeable === true}
-            besideAccept={view.awaiting === true && !readOnly}
-            merge={(story) => work.mergeStory(dir, story)}
-          />
-          <HoldStory
-            key={`hold-${id}`}
-            id={id}
-            held={view.held}
-            hold={(story, held) => work.holdStory(dir, story, held)}
-          />
-          <AbandonStory
-            key={`abandon-${id}`}
-            id={id}
-            abandonable={view.abandonable === true}
-            actions={{
-              check: (story) => work.abandonCheck(dir, story),
-              abandon: (story, keep, token) => work.abandonStory(dir, story, keep, token),
-            }}
-            onDiscarded={onClose}
-          />
-        </div>
-      )}
-      {view.type === "feature" && (
-        // A feature is approved and merged on its review screen (STORY-70): its card links there.
-        <div className="draft-actions card-actions" data-actions="card">
-          <ReviewButton id={id} status={view.status} />
         </div>
       )}
     </>

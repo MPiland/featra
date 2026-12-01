@@ -13,6 +13,7 @@ import { AcceptStory } from "./AcceptStory.tsx";
 import { HoldStory } from "./HoldStory.tsx";
 import { MergeStory } from "./MergeStory.tsx";
 import { PrChip } from "./PrChip.tsx";
+import { LadderPips } from "./EvidenceLadder.tsx";
 import { StoryAgent, StoryAgentsContext } from "./story-agents.tsx";
 import { shownCells } from "../../work-columns.ts";
 import { useWorkColumns } from "./work-columns-context.tsx";
@@ -60,6 +61,8 @@ export function Story({ story }: { story: StoryRow }) {
   const name = (
     <span key="name" role="cell" className="pn">
       <span className="pn-title">
+        {/* The evidence ladder leads the row (STORY-79). */}
+        <LadderPips ladder={story.ladder} />
         {story.type === "bug" && (
           <span className="row-bug" role="img" aria-label={WORK_COPY.bug}>
             <BugIcon />
@@ -86,7 +89,6 @@ export function Story({ story }: { story: StoryRow }) {
         <HoldStory id={story.id} held={story.held} hold={agents.hold} />
         {story.held && <span className="meta">· {MERGE_COPY.held}</span>}
         {story.merged && <span className="meta">· {MERGE_COPY.merged}</span>}
-        {story.reported && <span className="meta">· {WORK_COPY.reported}</span>}
         {prInMeta && pr}
       </span>
     </span>
