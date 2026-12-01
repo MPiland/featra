@@ -2,7 +2,7 @@
 id: STORY-78
 type: story
 title: One set of buttons, fields and menus
-status: In Progress
+status: In Review
 parent: FEAT-21
 order: 3
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-78-one-set-of-controls
-pr: null
+pr: https://github.com/MPiland/featra/pull/105
 created: 2026-11-29T22:30:00Z
 history:
   - at: 2026-11-29T22:30:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-01T00:25:25Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:story-78
 ---
 
 ## Description
