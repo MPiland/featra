@@ -20,49 +20,9 @@
   font-size: var(--text-sm);
 }
 
-.browser-button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--tx2);
-  cursor: pointer;
-}
-
-.browser-button:hover:not(:disabled) {
-  background: var(--row);
-}
-
-.browser-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.browser-address,
-.browser-size,
-.browser-device,
-.browser-field input {
-  height: 26px;
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--menu);
-  color: var(--tx);
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
+/* Its buttons are ghost and small Buttons (button.css), its fields small text fields (fields.css). */
 .browser-address {
   flex: 1 1 160px;
-  min-width: 0;
-}
-
-.browser-address[aria-invalid="true"] {
-  border-color: var(--bad);
 }
 
 .browser-size {
@@ -75,12 +35,6 @@
   align-items: center;
   gap: var(--space-1);
   color: var(--tx2);
-}
-
-.browser-devices .review-draft {
-  height: 26px;
-  margin-left: 0;
-  font-size: var(--text-sm);
 }
 
 .browser-hint,

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ABANDON_COPY, ABANDON_MESSAGES, CANCELLED, type AbandonWarning } from "@featra/work-format";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
+import { variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
 
@@ -46,6 +47,17 @@ async function ask(host: Host = {}) {
   const dialog = await screen.findByRole("alertdialog", { name: ABANDON_COPY.abandon });
   return { ...opened, dialog };
 }
+
+describe("STORY-78 AC2: Abandon and Discard card are danger", () => {
+  it("Abandon and Discard card are danger, behind the same question as before", async () => {
+    const { app, pane } = await openPane();
+    expect(variantOf(abandonButton(pane))).toBe("danger");
+    await app.user.click(abandonButton(pane)!);
+    const dialog = await screen.findByRole("alertdialog", { name: ABANDON_COPY.abandon });
+    expect(variantOf(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }))).toBe("danger");
+    expect(variantOf(within(dialog).getByRole("button", { name: ABANDON_COPY.cancel }))).toBe("secondary");
+  });
+});
 
 describe("the warning (AC1)", () => {
   it("names what would be lost and asks to confirm, focus on Cancel", async () => {

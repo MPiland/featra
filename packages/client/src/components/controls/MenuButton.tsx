@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MenuNode } from "../../menu.ts";
 import { focusedElement, isInside } from "../../utils/dom.ts";
+import { Button, type ButtonVariant } from "./Button.tsx";
 import { MenuList } from "./MenuList.tsx";
 
 export interface MenuButtonProps {
@@ -20,6 +21,11 @@ export interface MenuButtonProps {
   children: ReactNode;
   /** A menu of choices: it opens on the checked one (the first, with several), not on its first item. */
   openOnChecked?: boolean;
+  /**
+   * Draw the trigger as an icon-only Button of this variant (the title bar's Menu), its children the icon and its label
+   * the tooltip. Without it the trigger is a control of its own (the project switcher, the composer's pickers).
+   */
+  variant?: ButtonVariant;
 }
 
 /**
@@ -39,6 +45,7 @@ export function MenuButton({
   tip,
   children,
   openOnChecked,
+  variant,
 }: MenuButtonProps) {
   const [open, setOpen] = useState(false);
   /** Ids of the open submenus, outermost first. */
@@ -158,29 +165,32 @@ export function MenuButton({
     e.stopPropagation();
   };
 
+  const trigger = {
+    ref: button,
+    className: open ? `${className} on` : className,
+    "aria-haspopup": "menu" as const,
+    "aria-expanded": open,
+    "aria-controls": open ? id : undefined,
+    onPointerDown: () => {
+      if (!open) pointerOpener.current = focusedElement();
+    },
+    onClick: () => (open ? closeAll(false) : openMenu()),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+      e.preventDefault();
+      openMenu(e.key === "ArrowUp" ? "end" : "start");
+    },
+  };
+
   return (
     <div className="menuwrap">
-      <button
-        ref={button}
-        type="button"
-        className={open ? `${className} on` : className}
-        aria-label={label}
-        data-tip={tip}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onPointerDown={() => {
-          if (!open) pointerOpener.current = focusedElement();
-        }}
-        onClick={() => (open ? closeAll(false) : openMenu())}
-        onKeyDown={(e) => {
-          if (open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
-          e.preventDefault();
-          openMenu(e.key === "ArrowUp" ? "end" : "start");
-        }}
-      >
-        {children}
-      </button>
+      {variant ? (
+        <Button {...trigger} variant={variant} icon={children} label={label} tip={tip} />
+      ) : (
+        <button {...trigger} type="button" aria-label={label} data-tip={tip} data-control="menu">
+          {children}
+        </button>
+      )}
       {open && (
         // Catches keys bubbling up from the menus below; the menus carry the roles.
         <div ref={root} role="presentation" onKeyDown={onKey}>

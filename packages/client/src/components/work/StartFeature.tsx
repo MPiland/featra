@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CARD_COPY, type ReviewResult } from "../../card-pane.ts";
+import { Button } from "../controls/Button.tsx";
 
 export interface StartFeatureProps {
   onStart: () => Promise<ReviewResult>;
@@ -33,10 +34,10 @@ export function StartFeature({ onStart, onStarted }: StartFeatureProps) {
 
   return (
     <>
-      <div className="draft-review">
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void run()}>
+      <div className="draft-review" data-actions="review">
+        <Button variant="primary" disabled={busy} onClick={() => void run()}>
           {CARD_COPY.start}
-        </button>
+        </Button>
       </div>
       {error && (
         <p className="card-error" role="alert">

@@ -120,7 +120,7 @@ describe("AC3: Review draft in Work opens that chat with the draft pane", () => 
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
     await screen.findByRole("region", { name: "Work list" });
     const row = document.querySelector(`[data-card="${FEATURE}"]`) as HTMLElement;
-    expect(document.querySelector('[data-card="FEAT-1"] button.review-draft')).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review draft FEAT-1" })).toBeNull();
     await app.user.click(within(row).getByRole("button", { name: `Review draft ${FEATURE}` }));
     const chat = await screen.findByRole("region", { name: "Dev Lead" });
     const found = await screen.findByRole("complementary", { name: `${FEATURE} card` });

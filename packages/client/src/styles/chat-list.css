@@ -235,6 +235,6 @@
   font-size: var(--text-sm);
 }
 
-.chat-notice .btn {
+.chat-notice .button {
   margin-left: var(--space-2);
 }

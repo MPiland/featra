@@ -9,6 +9,7 @@ import { BUG_COPY, type BugPlacements } from "@featra/work-format/bug-copy";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
+import { choose, dropdownValue, optionsOf } from "./dropdown-steps.ts";
 
 afterEach(cleanup);
 
@@ -55,19 +56,20 @@ describe("AC1, AC3: the Dev Lead's report_bug card", () => {
     expect(within(card).getByText(BUG_COPY.asked)).toBeTruthy();
     expect(within(card).getByText("It never returns.")).toBeTruthy();
     expect(within(card).getByText(BUG_COPY.causedBy("STORY-5"))).toBeTruthy();
-    const place = within(card).getByRole("combobox", { name: BUG_COPY.placement }) as HTMLSelectElement;
-    expect(place.value).toBe("task:STORY-5");
-    expect(place.selectedOptions[0]?.textContent).toBe(`${BUG_COPY.task("STORY-5", "Spawn five")} (Proposed)`);
+    const place = within(card).getByLabelText(BUG_COPY.placement);
+    expect(dropdownValue(place)).toBe("task:STORY-5");
+    expect(place.textContent).toBe(`${BUG_COPY.task("STORY-5", "Spawn five")} (Proposed)`);
+    // The place is chosen from Featra's dropdown (STORY-78), a button too, before Create and Cancel.
     expect(
       within(card)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual([BUG_COPY.create, BUG_COPY.cancel]);
+    ).toEqual([`${BUG_COPY.task("STORY-5", "Spawn five")} (Proposed)`, BUG_COPY.create, BUG_COPY.cancel]);
   });
 
   it("creates it where the user placed it, or cancels it", async () => {
     const { app, card } = await asked();
-    await app.user.selectOptions(within(card).getByRole("combobox", { name: BUG_COPY.placement }), "project");
+    await choose(app.user, within(card).getByLabelText(BUG_COPY.placement), "project");
     await app.user.click(within(card).getByRole("button", { name: BUG_COPY.create }));
     expect(app.calls).toContain("chat.approve:chat-1:bug-1:allow:project");
     cleanup();
@@ -96,26 +98,22 @@ describe("AC1, AC3: New bug in Work", () => {
   it("proposes a place again when the suspected cause changes, and files where the user confirmed", async () => {
     const forFeature: BugPlacements = { ...PLACEMENTS, proposed: "feature:FEAT-2" };
     const { app, region, form } = await newBug({ bugPlacements: { "": PLACEMENTS, "FEAT-2": forFeature } });
-    const place = () => within(form).getByRole<HTMLSelectElement>("combobox", { name: BUG_COPY.placement });
-    await waitFor(() => expect(place().value).toBe("task:STORY-5"));
+    const place = () => within(form).getByLabelText(BUG_COPY.placement);
+    await waitFor(() => expect(dropdownValue(place())).toBe("task:STORY-5"));
     await app.user.type(within(form).getByRole("textbox", { name: BUG_COPY.title }), "Lost focus");
     await app.user.type(within(form).getByRole("textbox", { name: BUG_COPY.description }), "Tab skips the field.");
-    const cause = within(form).getByRole("combobox", { name: BUG_COPY.cause });
+    const cause = within(form).getByLabelText(BUG_COPY.cause);
     // Features, then each feature's stories and bugs in the Work list's order, then the project bugs.
-    expect(
-      within(cause)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual([
+    expect(await optionsOf(app.user, cause)).toEqual([
       BUG_COPY.noCause,
       "FEAT-2 Delegation",
       "BUG-3 Saves twice",
       "STORY-5 Spawn five",
       "BUG-1 Crash on start",
     ]);
-    await app.user.selectOptions(cause, "FEAT-2");
+    await choose(app.user, cause, "FEAT-2");
     expect(app.calls).toContain(`proposeBug:${PROJECT.dir}:FEAT-2`);
-    await waitFor(() => expect(place().value).toBe("feature:FEAT-2"));
+    await waitFor(() => expect(dropdownValue(place())).toBe("feature:FEAT-2"));
     await app.user.click(within(form).getByRole("button", { name: BUG_COPY.create }));
     expect(app.calls).toContain(
       `fileBug:${PROJECT.dir}:${JSON.stringify({ title: "Lost focus", description: "Tab skips the field.", cause: "FEAT-2" })}:feature:FEAT-2`,
@@ -151,9 +149,12 @@ describe("AC1, AC3: New bug in Work", () => {
   });
 });
 
-/** New bug's Place it select, or null when there are no places to pick from. */
-const place = (form: HTMLElement) =>
-  within(form).queryByRole<HTMLSelectElement>("combobox", { name: BUG_COPY.placement });
+/** New bug's Place it dropdown, or null when there are no places to pick from. */
+const place = (form: HTMLElement) => within(form).queryByLabelText(BUG_COPY.placement);
+const placeValue = (form: HTMLElement) => {
+  const field = place(form);
+  return field && dropdownValue(field);
+};
 
 describe("New bug's proposal and focus (STORY-13 review)", () => {
   const unread = { ok: false as const, error: "Can't read the cards." };
@@ -161,13 +162,13 @@ describe("New bug's proposal and focus (STORY-13 review)", () => {
   it("asks for the places again with no earlier error or places left over (ruling 4)", async () => {
     const { app, form } = await newBug({ bugPlacements: { "": [unread, PLACEMENTS], "FEAT-2": unread } });
     expect((await within(form).findByRole("alert")).textContent).toBe(unread.error);
-    const cause = within(form).getByRole("combobox", { name: BUG_COPY.cause });
-    await app.user.selectOptions(cause, "FEAT-2");
-    await app.user.selectOptions(cause, "");
-    await waitFor(() => expect(place(form)?.value).toBe("task:STORY-5"));
+    const cause = within(form).getByLabelText(BUG_COPY.cause);
+    await choose(app.user, cause, "FEAT-2");
+    await choose(app.user, cause, "");
+    await waitFor(() => expect(placeValue(form)).toBe("task:STORY-5"));
     expect(within(form).queryByRole("alert")).toBeNull();
     // A cause the server can't place leaves no earlier places to pick from.
-    await app.user.selectOptions(cause, "FEAT-2");
+    await choose(app.user, cause, "FEAT-2");
     expect((await within(form).findByRole("alert")).textContent).toBe(unread.error);
     expect(place(form)).toBeNull();
     expect(within(form).getByRole<HTMLButtonElement>("button", { name: BUG_COPY.create }).disabled).toBe(true);
@@ -183,11 +184,11 @@ describe("New bug's proposal and focus (STORY-13 review)", () => {
         { ok: true, kind: "card", id: "BUG-1" },
       ],
     });
-    await waitFor(() => expect(place(form)?.value).toBe("task:STORY-5"));
+    await waitFor(() => expect(placeValue(form)).toBe("task:STORY-5"));
     await app.user.type(within(form).getByRole("textbox", { name: BUG_COPY.title }), "Lost focus");
     await app.user.click(within(form).getByRole("button", { name: BUG_COPY.create }));
     expect((await within(form).findByRole("alert")).textContent).toBe(gone);
-    await waitFor(() => expect(place(form)?.value).toBe("project"));
+    await waitFor(() => expect(placeValue(form)).toBe("project"));
     expect(app.calls.filter((c) => c === `proposeBug:${PROJECT.dir}:`)).toHaveLength(2);
     expect(within(form).getByRole("alert").textContent).toBe(gone);
     await app.user.click(within(form).getByRole("button", { name: BUG_COPY.create }));
@@ -196,12 +197,12 @@ describe("New bug's proposal and focus (STORY-13 review)", () => {
 
   it("starts again from the proposal after Cancel, not the place picked before (ruling 4)", async () => {
     const { app, region, form } = await newBug();
-    await waitFor(() => expect(place(form)?.value).toBe("task:STORY-5"));
-    await app.user.selectOptions(place(form)!, "project");
+    await waitFor(() => expect(placeValue(form)).toBe("task:STORY-5"));
+    await choose(app.user, place(form)!, "project");
     await app.user.click(within(form).getByRole("button", { name: BUG_COPY.cancel }));
     await app.user.click(within(region).getByRole("button", { name: BUG_COPY.newBug }));
     const again = await within(region).findByRole("form", { name: BUG_COPY.newBug });
-    await waitFor(() => expect(place(again)?.value).toBe("task:STORY-5"));
+    await waitFor(() => expect(placeValue(again)).toBe("task:STORY-5"));
   });
 
   it("returns focus to New bug after Create and after Cancel (ruling 12)", async () => {

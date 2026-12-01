@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { FEATURE_END_COPY, type FeatureApproval } from "@featra/work-format/feature-end-copy";
 import type { MergeResult } from "../../card-pane.ts";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 export interface FeatureEndActions {
   approve: () => Promise<MergeResult>;
@@ -39,22 +40,21 @@ export function FeatureEnd({
   const reason = step !== "merged" && !action.busy ? (approval.reason ?? approval.note ?? null) : null;
   const approving = step === "approve";
   return (
-    <div className="rv-end" role="group" aria-label={FEATURE_END_COPY.approve}>
+    <div className="rv-end" data-actions="review" role="group" aria-label={FEATURE_END_COPY.approve}>
       {step === "merged" ? (
         <span className="rv-merged" role="status">
           {FEATURE_END_COPY.merged(base)}
         </span>
       ) : (
-        <button
-          type="button"
-          className="btn primary"
+        <Button
+          variant="primary"
           disabled={action.busy || !approval.ready}
-          aria-label={approving ? FEATURE_END_COPY.approveOf(id) : FEATURE_END_COPY.mergeOf(id, base)}
+          label={approving ? FEATURE_END_COPY.approveOf(id) : FEATURE_END_COPY.mergeOf(id, base)}
           aria-describedby={reason ? reasonId : undefined}
           onClick={() => void action.run(run(approving ? actions.approve : actions.merge))}
         >
           {action.busy ? FEATURE_END_COPY.merging : approving ? FEATURE_END_COPY.approve : FEATURE_END_COPY.merge(base)}
-        </button>
+        </Button>
       )}
       {step !== "merged" && children}
       {reason && (

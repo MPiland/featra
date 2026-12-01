@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { BROWSER_COPY, type BrowserBridge, type BrowserState } from "../../browser.ts";
 import { addressToUrl } from "../../browser-devices.ts";
+import { Button } from "../controls/Button.tsx";
 import { BackIcon, ForwardIcon, ReloadIcon } from "../icons.tsx";
 
 export interface AddressBarProps {
@@ -11,18 +12,7 @@ export interface AddressBarProps {
 
 function BarButton(props: { label: string; enabled: boolean; onClick: () => void; children: ReactNode }) {
   const { label, enabled, onClick, children } = props;
-  return (
-    <button
-      type="button"
-      className="browser-button"
-      aria-label={label}
-      title={label}
-      disabled={!enabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
+  return <Button variant="ghost" size="sm" icon={children} label={label} disabled={!enabled} onClick={onClick} />;
 }
 
 /**
@@ -60,7 +50,7 @@ export function AddressBar({ host, pageKey, state }: AddressBarProps) {
         <ReloadIcon />
       </BarButton>
       <input
-        className="browser-address"
+        className="text-field sm browser-address"
         aria-label={BROWSER_COPY.address}
         aria-invalid={bad}
         aria-describedby={bad ? hintId : undefined}

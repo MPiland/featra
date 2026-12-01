@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isToggleSidebarShortcut, matchShortcut, shortcutLabel, type KeyInput } from "../src/shortcuts.ts";
+import {
+  ariaKeys,
+  isToggleSidebarShortcut,
+  matchShortcut,
+  shortcutLabel,
+  shortcutOf,
+  type KeyInput,
+} from "../src/shortcuts.ts";
 
 const key = (over: Partial<KeyInput>): KeyInput => ({
   key: "b",
@@ -152,5 +159,28 @@ describe("STORY-19 AC4: project shortcuts", () => {
     expect(shortcutLabel("newProject", "linux")).toBe("Ctrl+Shift+N");
     expect(shortcutLabel("openFolder", "win32")).toBe("Ctrl+O");
     expect(shortcutLabel("projectSettings", "win32")).toBe("Ctrl+Shift+,");
+  });
+});
+
+describe("a button's shortcut (STORY-78 AC5)", () => {
+  it("names the keys as aria-keyshortcuts does, from the PC label and from the Mac one", () => {
+    expect(ariaKeys("Ctrl+B")).toBe("Control+B");
+    expect(ariaKeys("Ctrl+Shift+W")).toBe("Control+Shift+W");
+    expect(ariaKeys("Alt+Left")).toBe("Alt+ArrowLeft");
+    expect(ariaKeys("Alt+Right")).toBe("Alt+ArrowRight");
+    expect(ariaKeys("Ctrl+-")).toBe("Control+-");
+    expect(ariaKeys("F11")).toBe("F11");
+    expect(ariaKeys("⌘B")).toBe("Meta+B");
+    expect(ariaKeys("⇧⌘N")).toBe("Shift+Meta+N");
+    expect(ariaKeys("⌃⌘F")).toBe("Control+Meta+F");
+    expect(ariaKeys("⌘[")).toBe("Meta+[");
+  });
+
+  it("is the menu's label and its keys on each platform, and none where there is none", () => {
+    expect(shortcutOf("toggleSidebar", "win32")).toEqual({ label: "Ctrl+B", keys: "Control+B" });
+    expect(shortcutOf("toggleSidebar", "darwin")).toEqual({ label: "⌘B", keys: "Meta+B" });
+    expect(shortcutOf("back", "linux")).toEqual({ label: "Alt+Left", keys: "Alt+ArrowLeft" });
+    expect(shortcutOf("quit", "win32")).toBeUndefined();
+    expect(shortcutOf("quit", "darwin")).toEqual({ label: "⌘Q", keys: "Meta+Q" });
   });
 });

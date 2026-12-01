@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ROLES_COPY } from "../../roles-page.ts";
 import type { RoleEditResult } from "../../roles-bridge.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** The New role button, which opens a name field; Create makes a custom role of that name. */
 export function NewRole({ onCreate }: { onCreate: (name: string) => Promise<RoleEditResult> }) {
@@ -23,15 +24,12 @@ export function NewRole({ onCreate }: { onCreate: (name: string) => Promise<Role
     else setError(result.error);
   };
   if (!open) {
-    return (
-      <button type="button" className="btn" onClick={() => setOpen(true)}>
-        {ROLES_COPY.newRole}
-      </button>
-    );
+    return <Button onClick={() => setOpen(true)}>{ROLES_COPY.newRole}</Button>;
   }
   return (
-    <form className="role-new" onSubmit={(e) => void submit(e)}>
+    <form className="role-new" data-actions="new-role" onSubmit={(e) => void submit(e)}>
       <input
+        className="text-field"
         aria-label={ROLES_COPY.name}
         aria-invalid={error !== null}
         value={name}
@@ -43,12 +41,10 @@ export function NewRole({ onCreate }: { onCreate: (name: string) => Promise<Role
           close();
         }}
       />
-      <button type="submit" className="btn primary" disabled={!name.trim()}>
+      <Button type="submit" variant="primary" disabled={!name.trim()}>
         {ROLES_COPY.create}
-      </button>
-      <button type="button" className="btn" onClick={close}>
-        {ROLES_COPY.cancel}
-      </button>
+      </Button>
+      <Button onClick={close}>{ROLES_COPY.cancel}</Button>
       {error && (
         <p role="alert" className="setting-error">
           {error}

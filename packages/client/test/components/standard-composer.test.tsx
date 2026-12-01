@@ -60,7 +60,8 @@ describe("AC2: Send is a round icon button with a name; Stop takes its place whi
   it("is an icon with a name and a tooltip, and no text", async () => {
     const { box } = await chatting();
     const send = within(box).getByRole("button", { name: CHAT_COPY.send });
-    expect(send.className).toBe("composer-send tip-above tip-end");
+    expect(send.className).toBe("button icon composer-send tip-above tip-end");
+    expect(send.getAttribute("data-variant")).toBe("primary");
     expect(send.getAttribute("data-tip")).toBe(CHAT_COPY.send);
     expect(send.querySelector('svg[data-icon="send"]')).toBeTruthy();
     expect(send.textContent).toBe("");

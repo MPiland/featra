@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CARD_COPY, type ReviewResult } from "../../card-pane.ts";
 import { ConfirmAsk } from "./ConfirmAsk.tsx";
 import type { Action } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 export interface DraftReviewProps {
   id: string;
@@ -58,14 +59,12 @@ export function DraftReview({ id, stories, onApprove, onReject, onRejected, acti
   return (
     <>
       {!asking && (
-        <div className="draft-review">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void run(onApprove)}>
+        <div className="draft-review" data-actions="review">
+          <Button variant="primary" disabled={busy} onClick={() => void run(onApprove)}>
             {CARD_COPY.approve}
-          </button>
-          <button
+          </Button>
+          <Button
             ref={reject}
-            type="button"
-            className="btn"
             disabled={busy}
             onClick={() => {
               action.clear();
@@ -73,7 +72,7 @@ export function DraftReview({ id, stories, onApprove, onReject, onRejected, acti
             }}
           >
             {CARD_COPY.reject}
-          </button>
+          </Button>
         </div>
       )}
       {asking && (
@@ -82,9 +81,9 @@ export function DraftReview({ id, stories, onApprove, onReject, onRejected, acti
           cancel={CARD_COPY.rejectCancel}
           onCancel={closeAsk}
           actions={
-            <button type="button" className="btn" aria-disabled={busy} onClick={() => void run(onReject, onRejected)}>
+            <Button variant="danger" aria-disabled={busy} onClick={() => void run(onReject, onRejected)}>
               {CARD_COPY.rejectConfirm}
-            </button>
+            </Button>
           }
         >
           <p>{CARD_COPY.rejectAsk(id, stories)}</p>

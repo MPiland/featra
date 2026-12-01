@@ -113,3 +113,34 @@ export function shortcutLabel(id: ShortcutId, platform: string): string | undefi
 export function toggleSidebarShortcutLabel(platform: string): string {
   return shortcutLabel("toggleSidebar", platform) ?? "";
 }
+
+/** A button's shortcut: what its tooltip shows, and the keys as `aria-keyshortcuts` names them. */
+export interface Shortcut {
+  label: string;
+  keys: string;
+}
+
+const KEY_NAMES: Record<string, string> = {
+  Ctrl: "Control",
+  Left: "ArrowLeft",
+  Right: "ArrowRight",
+  "⌘": "Meta",
+  "⇧": "Shift",
+  "⌃": "Control",
+  "⌥": "Alt",
+};
+
+/** A shortcut's label in `aria-keyshortcuts` form: "Ctrl+Shift+W" is "Control+Shift+W", "⇧⌘N" is "Shift+Meta+N". */
+export function ariaKeys(label: string): string {
+  const parts =
+    label.includes("+") && label.length > 1
+      ? label.split("+")
+      : [...label.matchAll(/[⌘⇧⌃⌥]|[^⌘⇧⌃⌥]+/g)].map((m) => m[0]);
+  return parts.map((p) => KEY_NAMES[p] ?? p).join("+");
+}
+
+/** The shortcut a button shows in its tooltip, or undefined when it has none on this platform. */
+export function shortcutOf(id: ShortcutId, platform: string): Shortcut | undefined {
+  const label = shortcutLabel(id, platform);
+  return label === undefined ? undefined : { label, keys: ariaKeys(label) };
+}

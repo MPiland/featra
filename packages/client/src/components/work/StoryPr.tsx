@@ -1,6 +1,7 @@
 import { CARD_COPY, PR_COPY, type CardView, type ReviewResult } from "../../card-pane.ts";
 import { PrChip } from "./PrChip.tsx";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /**
  * The card's PR section (STORY-11): the PR chip once the story has a PR; while it has none, Create PR when GitHub is
@@ -16,9 +17,9 @@ export function StoryPr({ view, onCreate }: { view: CardView; onCreate: () => Pr
       <h3 className="sh">
         <span>{CARD_COPY.pr}</span>
         {!view.pr && pr?.create && (
-          <button type="button" className="review-draft" disabled={opening} onClick={() => void run(onCreate)}>
+          <Button size="sm" disabled={opening} onClick={() => void run(onCreate)}>
             {PR_COPY.create}
-          </button>
+          </Button>
         )}
       </h3>
       {view.pr ? (

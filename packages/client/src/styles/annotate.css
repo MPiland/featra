@@ -2,11 +2,6 @@
  * Annotate in the Browser pane (STORY-75, ADR 0048): the hint while it is on, and the annotations under the page,
  * numbered as their markers on it. The page's view covers the viewport above, so the list takes its own room below.
  */
-.browser-pane .review-draft[aria-pressed="true"] {
-  border-color: var(--accbg);
-  background: var(--accbg);
-  color: var(--on-acc);
-}
 
 .browser-annotating {
   flex: 0 0 auto;
@@ -109,14 +104,7 @@
 
 .annotation-comment textarea {
   min-height: 56px;
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--menu);
-  color: var(--tx);
-  font: inherit;
   font-size: var(--text-base);
-  resize: vertical;
 }
 
 .annotation-shot {
@@ -188,11 +176,8 @@
   color: var(--tx2);
 }
 
-.annotation-send select {
+.annotation-send .dropdown {
   flex: 1 1 140px;
-  height: 28px;
-  padding: 0 var(--space-2);
-  font-size: var(--text-base);
 }
 
 .annotation-send .card-error {
@@ -206,9 +191,10 @@
   flex: 0 0 auto;
   align-items: center;
   gap: var(--space-2);
-  /* One height driving or paused, so the page doesn't move when the user takes the pane (STORY-83). */
+  /* One height driving or paused, so the page doesn't move when the user takes the pane (STORY-83). The height holds
+     Hand back's 28px button with no padding above or below it, so the bar never grows when it shows. */
   min-height: 36px;
-  padding: var(--space-1) var(--space-3);
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line);
   background: var(--row);
   font-size: var(--text-sm);
@@ -229,11 +215,4 @@
 .browser-agent-text {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.browser-agent .btn {
-  flex: 0 0 auto;
-  padding: var(--space-0-5) var(--space-2-5);
-  font-size: var(--text-sm);
-  line-height: 18px;
 }

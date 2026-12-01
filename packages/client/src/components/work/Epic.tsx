@@ -15,7 +15,13 @@ export function Epic({ epic }: { epic: EpicRow }) {
     <section className={open ? "epicblk" : "epicblk closed"} aria-labelledby={heading} data-card={epic.id ?? undefined}>
       <div className="epich">
         <h2 id={heading}>
-          <button type="button" className="row-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button
+            type="button"
+            className="row-toggle"
+            data-control="disclosure"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
             <ChevronRightIcon />
             <span>{title}</span>
           </button>

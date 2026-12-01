@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ABANDON_COPY, atRisk, warningLines, type AbandonWarning } from "@featra/work-format/abandon-copy";
 import type { AbandonCheck, MergeResult } from "../../card-pane.ts";
 import { ConfirmAsk } from "./ConfirmAsk.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** What Abandon calls: the warning for story `id`, then the abandon the user confirmed with its token. */
 export interface AbandonActions {
@@ -88,16 +89,15 @@ export function AbandonStory({ id, abandonable, actions, onDiscarded }: AbandonS
   return (
     <span className="story-action">
       {warning === null && (abandonable || busy !== null) && (
-        <button
+        <Button
           ref={button}
-          type="button"
-          className="btn"
+          variant="danger"
           disabled={busy !== null}
-          aria-label={ABANDON_COPY.abandonOf(id)}
+          label={ABANDON_COPY.abandonOf(id)}
           onClick={() => void ask()}
         >
           {busy === "checking" ? ABANDON_COPY.checking : ABANDON_COPY.abandon}
-        </button>
+        </Button>
       )}
       {warning && lines && (
         <ConfirmAsk
@@ -106,12 +106,12 @@ export function AbandonStory({ id, abandonable, actions, onDiscarded }: AbandonS
           onCancel={close}
           actions={
             <>
-              <button type="button" className="btn" aria-disabled={busy !== null} onClick={() => void go(true)}>
+              <Button aria-disabled={busy !== null} onClick={() => void go(true)}>
                 {busy === "abandoning" ? ABANDON_COPY.abandoning : ABANDON_COPY.keep}
-              </button>
-              <button type="button" className="btn" aria-disabled={busy !== null} onClick={() => void go(false)}>
+              </Button>
+              <Button variant="danger" aria-disabled={busy !== null} onClick={() => void go(false)}>
                 {ABANDON_COPY.discard}
-              </button>
+              </Button>
             </>
           }
         >

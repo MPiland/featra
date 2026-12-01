@@ -1,5 +1,6 @@
 import type { InitResult } from "../project-setup.ts";
 import { SETUP_PAGE_COPY } from "../setup-page.ts";
+import { Button } from "./controls/Button.tsx";
 
 export interface SetupResultProps {
   result: Extract<InitResult, { ok: true }>;
@@ -43,10 +44,10 @@ export function SetupResult({ result, workflowError, onDone }: SetupResultProps)
           ))}
         </dl>
       </div>
-      <div className="setup-actions">
-        <button type="button" className="btn primary" onClick={onDone}>
+      <div className="setup-actions" data-actions="setup">
+        <Button variant="primary" onClick={onDone}>
           {SETUP_PAGE_COPY.done}
-        </button>
+        </Button>
       </div>
     </>
   );

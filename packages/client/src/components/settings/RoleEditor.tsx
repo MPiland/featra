@@ -5,6 +5,7 @@ import { EFFORT_OPTIONS, modelOptions, ROLES_COPY } from "../../roles-page.ts";
 import type { RoleEdit, RoleEditResult } from "../../roles-bridge.ts";
 import { Dropdown } from "../controls/Dropdown.tsx";
 import { InlineText, type InlineRefusal } from "../controls/InlineText.tsx";
+import { Button } from "../controls/Button.tsx";
 
 export interface RoleEditorProps {
   role: Role;
@@ -95,43 +96,34 @@ export function RoleEditor({ role, onEdit }: RoleEditorProps) {
         </p>
       )}
       {provider && <p className="settings-intro">{ROLES_COPY.providerHelp}</p>}
-      <div className="role-actions">
+      <div className="role-actions" data-actions="role">
         {provider && (
-          <button type="button" className="btn primary" onClick={() => void act("customize")}>
+          <Button variant="primary" onClick={() => void act("customize")}>
             {ROLES_COPY.customize}
-          </button>
+          </Button>
         )}
         {source.kind === "built-in" && source.edited && (
-          <button type="button" className="btn" onClick={() => void act("reset")}>
-            {ROLES_COPY.reset}
-          </button>
+          <Button onClick={() => void act("reset")}>{ROLES_COPY.reset}</Button>
         )}
-        {!provider && (
-          <button type="button" className="btn" onClick={() => void act("duplicate")}>
-            {ROLES_COPY.duplicate}
-          </button>
-        )}
+        {!provider && <Button onClick={() => void act("duplicate")}>{ROLES_COPY.duplicate}</Button>}
         {source.kind === "custom" &&
           (confirming ? (
             <span role="group" aria-label={ROLES_COPY.confirmDelete} className="role-confirm">
-              <button
-                type="button"
-                className="btn danger"
+              <Button
+                variant="danger"
                 onClick={() => {
                   setConfirming(false);
                   void act("delete");
                 }}
               >
                 {ROLES_COPY.delete}
-              </button>
-              <button type="button" className="btn" onClick={() => setConfirming(false)}>
-                {ROLES_COPY.cancel}
-              </button>
+              </Button>
+              <Button onClick={() => setConfirming(false)}>{ROLES_COPY.cancel}</Button>
             </span>
           ) : (
-            <button type="button" className="btn danger" onClick={() => setConfirming(true)}>
+            <Button variant="danger" onClick={() => setConfirming(true)}>
               {ROLES_COPY.delete}
-            </button>
+            </Button>
           ))}
       </div>
     </section>

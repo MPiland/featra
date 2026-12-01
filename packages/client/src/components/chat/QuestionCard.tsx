@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ChatItem } from "@featra/work-format/chat";
 import { validAnswers, type Answers, type Question } from "@featra/work-format/questions";
 import { CHAT_COPY } from "../../chats.ts";
+import { Button } from "../controls/Button.tsx";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
@@ -99,10 +100,10 @@ export function QuestionForm({ questions, onAnswer }: QuestionFormProps) {
           )}
         </fieldset>
       ))}
-      <div className="chat-approval-actions">
-        <button type="submit" className="btn primary" disabled={busy || !complete}>
+      <div className="chat-approval-actions" data-actions="prompt">
+        <Button type="submit" variant="primary" disabled={busy || !complete}>
           {CHAT_COPY.submit}
-        </button>
+        </Button>
       </div>
       {error && (
         <p className="chat-error" role="alert">

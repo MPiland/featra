@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import { isRecord } from "@featra/work-format/guards";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
+import { Button } from "../controls/Button.tsx";
 
 /** The story and feature branch a `request_merge` card names; null when its input isn't one. */
 export function mergeAsk(input: unknown): { story: string; into: string } | null {
@@ -34,13 +35,13 @@ export function MergeRequestPrompt({
     <div className="chat-approval" role="group" aria-label={MERGE_COPY.ask(story, into)}>
       <p className="meta">{MERGE_COPY.asked}</p>
       <h3>{MERGE_COPY.ask(story, into)}</h3>
-      <div className="chat-approval-actions">
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void answer({ choice: "allow" })}>
+      <div className="chat-approval-actions" data-actions="prompt">
+        <Button variant="primary" disabled={busy} onClick={() => void answer({ choice: "allow" })}>
           {MERGE_COPY.merge}
-        </button>
-        <button type="button" className="btn" disabled={busy} onClick={() => void answer({ choice: "deny" })}>
+        </Button>
+        <Button disabled={busy} onClick={() => void answer({ choice: "deny" })}>
           {MERGE_COPY.decline}
-        </button>
+        </Button>
       </div>
       {error && (
         <p className="chat-error" role="alert">

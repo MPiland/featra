@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { evidenceState, recordEvidence, SEND_BACK_MAX, setStatus, type Card } from "@featra/work-format";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf, workList, type CardSpec } from "../work-fixtures.ts";
+import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
 
@@ -80,6 +81,16 @@ describe("AC1: Accept and Send back for a story in Acceptance", () => {
     expect(rowSendBack).toBe(rowAccept);
     const [sessionSendBack, sessionAccept] = classes(await openSession(app));
     expect(sessionSendBack).toBe(sessionAccept);
+  });
+
+  it("Accept is the one primary in its row, pane and session; Send back is secondary (STORY-78 AC2)", async () => {
+    const app = await waiting();
+    await waitFor(() => expect(accept(rowOf())).toBeTruthy());
+    for (const scope of [rowOf(), await openPane(app), await openSession(app)]) {
+      expect(variantOf(accept(scope))).toBe("primary");
+      expect(variantOf(sendBack(scope))).toBe("secondary");
+    }
+    expect(actionGroupProblems()).toEqual([]);
   });
 
   it("are not offered on a story in another stage", async () => {

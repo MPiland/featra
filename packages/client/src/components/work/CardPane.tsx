@@ -147,7 +147,7 @@ export function CardPane({
           {view.mergedInto && <p className="meta">{MERGE_COPY.mergedInto(view.mergedInto)}</p>}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>
           {view.draftChat && !readOnly && (
-            <div className="draft-actions card-actions">
+            <div className="draft-actions card-actions" data-actions="card">
               <SendBack
                 key={id}
                 unavailable={hasChat(view.draftChat) ? null : CARD_COPY.sendBackGone}
@@ -175,7 +175,7 @@ export function CardPane({
           )}
           <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onClose={onClose} />
           {view.startable && (
-            <div className="draft-actions card-actions">
+            <div className="draft-actions card-actions" data-actions="card">
               <StartFeature
                 key={`start-${id}`}
                 onStart={() => work.start(dir, id)}
@@ -225,12 +225,12 @@ export function CardPane({
       onClose={onClose}
       actions={
         onOpen && openedFrom ? (
-          <button type="button" className="card-link" onClick={() => onOpen(openedFrom)}>
+          <button type="button" className="card-link" data-control="link" onClick={() => onOpen(openedFrom)}>
             {CARD_COPY.backTo(openedFrom)}
           </button>
         ) : (
           back && (
-            <button type="button" className="card-link" onClick={back.go}>
+            <button type="button" className="card-link" data-control="link" onClick={back.go}>
               {back.label}
             </button>
           )

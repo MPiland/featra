@@ -79,6 +79,7 @@ export function RolesPage({ bridge, projects, title }: RolesPageProps) {
                 <button
                   type="button"
                   className={role.id === selected?.id ? "role-row on" : "role-row"}
+                  data-control="row"
                   aria-current={role.id === selected?.id ? "true" : undefined}
                   onClick={() => setChosen(role.id)}
                 >

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BROWSER_COPY } from "../../browser.ts";
 import { VIEWPORT, clampViewport, type Device } from "../../browser-devices.ts";
 import type { DeviceMetrics } from "../../browser.ts";
+import { Button } from "../controls/Button.tsx";
 
 function SizeInput(props: { label: string; value: string; onChange: (v: string) => void }) {
   return (
@@ -9,6 +10,7 @@ function SizeInput(props: { label: string; value: string; onChange: (v: string) 
       {props.label}
       <input
         type="number"
+        className="text-field sm"
         required
         min={VIEWPORT.min}
         max={VIEWPORT.max}
@@ -55,7 +57,14 @@ export function AddDeviceForm(props: { from: DeviceMetrics; onAdd: (d: Device) =
     >
       <label className="browser-field">
         {BROWSER_COPY.name}
-        <input ref={nameRef} required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <input
+          ref={nameRef}
+          className="text-field sm"
+          required
+          maxLength={60}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </label>
       <SizeInput label={BROWSER_COPY.width} value={width} onChange={setWidth} />
       <SizeInput label={BROWSER_COPY.height} value={height} onChange={setHeight} />
@@ -63,6 +72,7 @@ export function AddDeviceForm(props: { from: DeviceMetrics; onAdd: (d: Device) =
         {BROWSER_COPY.dpr}
         <input
           type="number"
+          className="text-field sm"
           required
           min={0.5}
           max={5}
@@ -75,12 +85,12 @@ export function AddDeviceForm(props: { from: DeviceMetrics; onAdd: (d: Device) =
         <input type="checkbox" checked={mobile} onChange={(e) => setMobile(e.target.checked)} />
         {BROWSER_COPY.mobile}
       </label>
-      <button type="submit" className="review-draft" disabled={!name.trim()}>
+      <Button type="submit" size="sm" disabled={!name.trim()}>
         {BROWSER_COPY.add}
-      </button>
-      <button type="button" className="review-draft" onClick={onCancel}>
+      </Button>
+      <Button size="sm" onClick={onCancel}>
         {BROWSER_COPY.cancel}
-      </button>
+      </Button>
     </form>
   );
 }

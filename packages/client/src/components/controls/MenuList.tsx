@@ -81,6 +81,7 @@ function MenuNodes(p: MenuListProps) {
                 type="button"
                 role="menuitem"
                 className={expanded ? "mi open" : "mi"}
+                data-control="menuitem"
                 tabIndex={-1}
                 data-id={node.id}
                 aria-haspopup="menu"
@@ -117,6 +118,7 @@ function MenuNodes(p: MenuListProps) {
               aria-label={node.kind === "radio" ? markedName(node.label, node.marks) : undefined}
               aria-disabled={node.kind === "item" && node.disabled ? true : undefined}
               className="mi"
+              data-control="menuitem"
               tabIndex={-1}
               data-id={node.id}
               onMouseEnter={hover}

@@ -10,6 +10,7 @@ import {
   browserShot,
   inBrowserPage,
 } from "./browser-page.ts";
+import { oneSet } from "./controls.ts";
 import { project } from "./draft-project.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize } from "./ux-shot.ts";
@@ -117,7 +118,11 @@ test("Annotate: pick, comment, draw a region, edit from a marker, delete, and be
 
     // Annotation 2 deletes; the list closes up.
     await list.getByRole("button", { name: "Annotation 2: Tighten this copy" }).click();
-    await browser.getByRole("button", { name: "Delete", exact: true }).click();
+    // STORY-78: Delete is a danger action, and the open annotation's controls are the app's one set.
+    const remove = browser.getByRole("button", { name: "Delete", exact: true });
+    await expect(remove).toHaveAttribute("data-variant", "danger");
+    await oneSet(page);
+    await remove.click();
     await expect(list.getByRole("listitem")).toHaveCount(1);
 
     // Closing with an unsent annotation asks first; Cancel keeps it.
@@ -125,6 +130,12 @@ test("Annotate: pick, comment, draw a region, edit from a marker, delete, and be
     const ask = page.getByRole("alertdialog", { name: "Close browser" });
     await expect(ask).toContainText("Close the browser? Your annotation will be lost.");
     await browserShot(app, page, "feat10-annotate-close-warning");
+    // STORY-78: the dialog's buttons are the app's one set; discarding is its danger.
+    await oneSet(page);
+    await expect(ask.getByRole("button", { name: "Close and discard", exact: true })).toHaveAttribute(
+      "data-variant",
+      "danger",
+    );
     await ask.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(ask).toHaveCount(0);
     await expect(list.getByRole("listitem")).toHaveCount(1);

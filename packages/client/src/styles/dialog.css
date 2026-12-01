@@ -44,40 +44,6 @@
   margin-top: var(--space-3-5);
 }
 
-.btn {
-  padding: var(--space-1-5) var(--space-3-5);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--menu-line);
-  background: var(--row);
-  color: var(--tx);
-  cursor: pointer;
-}
-
-.btn:hover {
-  background: var(--row2);
-}
-
-/* The confirm of a destructive action. */
-.btn.danger {
-  color: var(--bad);
-}
-
-/* The confirm of a dialog that creates something. */
-.btn.primary {
-  background: var(--accbg);
-  border-color: var(--accbg);
-  color: var(--on-acc);
-}
-
-.btn.primary:hover {
-  filter: brightness(1.08);
-}
-
-.btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 /* A dialog's fields: each label over its field. */
 .form {
   display: flex;

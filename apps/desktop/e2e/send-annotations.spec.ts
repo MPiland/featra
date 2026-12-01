@@ -7,7 +7,9 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { openStoryBrowser } from "./browser-journey.ts";
 import { browserBox, browserClick, browserShot, inBrowserPage } from "./browser-page.ts";
+import { oneSet } from "./controls.ts";
 import { project } from "./draft-project.ts";
+import { choose, dropdown, optionsOf } from "./dropdown.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 
@@ -82,10 +84,14 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     await expect(list.getByRole("listitem")).toHaveCount(2);
 
     // Send is tied to the story's session.
-    const target = browser.getByRole("combobox", { name: "Send to" });
+    const target = dropdown(browser, "Send to");
     const send = browser.getByRole("button", { name: "Send", exact: true });
-    await expect(target.locator("option:checked")).toHaveText(new RegExp(`^${id}`));
+    await expect(target.locator(".dropdown-value")).toHaveText(new RegExp(`^${id}`));
     await expect(send).toBeEnabled();
+    // STORY-78: Send to is a Dropdown, Send the pane's primary, and the pane's controls are the app's one set.
+    await expect(target).toHaveAttribute("aria-haspopup", "listbox");
+    await expect(send).toHaveAttribute("data-variant", "primary");
+    await oneSet(page);
     await browserShot(app, page, "feat10-send-control");
 
     // Send: the session opens with one chip of both annotations, the box empty, and nothing is sent yet.
@@ -196,9 +202,9 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     await expect(note).toBeFocused();
     await note.fill("Ask the Dev Lead about this");
     await again.getByRole("button", { name: "Done", exact: true }).click();
-    const picker = again.getByRole("combobox", { name: "Send to" });
-    const lead = await picker.locator("option").filter({ hasNotText: id }).first().getAttribute("value");
-    await picker.selectOption(lead ?? "");
+    const picker = dropdown(again, "Send to");
+    const lead = (await optionsOf(picker)).find((o) => o.value && !o.label.includes(id))?.value;
+    await choose(picker, { value: lead ?? "" });
     await again.getByRole("button", { name: "Send", exact: true }).click();
     const leadChat = page.getByRole("region", { name: "Dev Lead" });
     await expect(leadChat.getByRole("button", { name: "Annotations · 1" })).toBeVisible();

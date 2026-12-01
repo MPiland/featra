@@ -10,6 +10,7 @@ import { PROOF_PAGE_COPY as COPY } from "../../../src/proof-bridge.ts";
 import { PROJECT, renderApp } from "../../harness.tsx";
 import { NO_PROOF } from "../../checks-server.ts";
 import { main, openSettings, WORK } from "./helpers.tsx";
+import { quiet } from "../action-groups.ts";
 
 afterEach(cleanup);
 
@@ -87,6 +88,8 @@ describe("the dev server and the tests' screenshots", () => {
   it("asks to confirm a command changed outside Featra, which doesn't run until then", async () => {
     const { section, user, calls } = await open({ ...SET, devServerCommand: "npm run dev", unconfirmed: true });
     expect(within(section).getByText(`${COPY.changed}:`)).toBeTruthy();
+    // STORY-78: an action in the text, not a way somewhere, so a small ghost Button.
+    expect(quiet(within(section).getByRole("button", { name: COPY.confirm }))).toEqual(["ghost", "sm"]);
     await user.click(within(section).getByRole("button", { name: COPY.confirm }));
     await waitFor(() => expect(calls).toContain(`proof.set:${PROJECT.dir}:{"confirm":true}`));
     await waitFor(() => expect(within(section).queryByRole("button", { name: COPY.confirm })).toBeNull());

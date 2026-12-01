@@ -1,6 +1,7 @@
 import { CARD_COPY } from "../../card-pane.ts";
 import type { CardView, ReviewResult } from "../../card-pane.ts";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /**
  * A story's checks on this computer (STORY-56): whether they are running, how the last run ended with the failing
@@ -30,9 +31,9 @@ export function StoryChecks({
       <h3 className="sh">
         <span>{CARD_COPY.checks.title}</span>
         {!readOnly && (
-          <button type="button" className="review-draft" disabled={busy || running} onClick={() => void run(onRerun)}>
+          <Button size="sm" disabled={busy || running} onClick={() => void run(onRerun)}>
             {CARD_COPY.checks.rerun}
-          </button>
+          </Button>
         )}
       </h3>
       <p className={failed ? "checks-status bad" : "checks-status"} role="status">

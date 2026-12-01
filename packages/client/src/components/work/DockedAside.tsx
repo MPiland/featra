@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Button, ButtonSizeContext } from "../controls/Button.tsx";
 import { CloseIcon } from "../icons.tsx";
 
 export interface DockedAsideProps {
@@ -67,16 +68,24 @@ export function DockedAside(props: DockedAsideProps) {
       tabIndex={-1}
       onKeyDown={onKey}
     >
-      <div className="card-bar">
-        <span className="card-id">{id}</span>
-        <span className="pane-actions">
-          {actions}
-          <button type="button" className="card-close" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
-            <CloseIcon />
-          </button>
-        </span>
-      </div>
-      {children}
+      <ButtonSizeContext value="sm">
+        <div className="card-bar">
+          <span className="card-id">{id}</span>
+          <span className="pane-actions" data-actions="pane">
+            {actions}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="card-close"
+              tipAt="end"
+              icon={<CloseIcon />}
+              label={closeLabel}
+              onClick={onClose}
+            />
+          </span>
+        </div>
+        {children}
+      </ButtonSizeContext>
     </aside>
   );
 }

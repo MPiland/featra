@@ -87,13 +87,20 @@ export function InlineText(props: InlineTextProps) {
   if (readOnly) return <div className={classes}>{value || <span className="meta">{placeholder}</span>}</div>;
   if (!editing) {
     return (
-      <button ref={button} type="button" className={classes} aria-label={`${label}: ${value}`} onClick={start}>
+      <button
+        ref={button}
+        type="button"
+        className={classes}
+        data-control="inline-text"
+        aria-label={`${label}: ${value}`}
+        onClick={start}
+      >
         {value || <span className="meta">{placeholder}</span>}
       </button>
     );
   }
   const field = {
-    className: `${classes} editing`,
+    className: `text-field ${classes} editing`,
     "aria-label": label,
     "aria-busy": saving,
     "aria-invalid": refusal !== null,

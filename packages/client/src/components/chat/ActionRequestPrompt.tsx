@@ -3,6 +3,7 @@ import { ACTION_COPY, type ActionRequest } from "@featra/work-format/action-requ
 import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import { CHAT_COPY } from "../../chats.ts";
 import { DenyWithReason } from "./DenyWithReason.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** Puts text on the clipboard (the host's `app.copyText`); App provides it. Default: nothing is copied. */
 export const CopyTextContext = createContext<(text: string) => void>(() => {});
@@ -55,23 +56,18 @@ export function ActionRequestPrompt({
             {step.command !== undefined && (
               <div className="action-request-command">
                 <code>{step.command}</code>
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label={ACTION_COPY.copyLabel(i + 1)}
-                  onClick={() => copy(i + 1, step.command ?? "")}
-                >
+                <Button label={ACTION_COPY.copyLabel(i + 1)} onClick={() => copy(i + 1, step.command ?? "")}>
                   {copied === i + 1 ? ACTION_COPY.copied : ACTION_COPY.copy}
-                </button>
+                </Button>
               </div>
             )}
           </li>
         ))}
       </ol>
-      <div className="chat-approval-actions">
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void answer({ choice: "allow" })}>
+      <div className="chat-approval-actions" data-actions="prompt">
+        <Button variant="primary" disabled={busy} onClick={() => void answer({ choice: "allow" })}>
           {ACTION_COPY.done}
-        </button>
+        </Button>
         <DenyWithReason
           label={ACTION_COPY.reason}
           hint={ACTION_COPY.reasonHint}

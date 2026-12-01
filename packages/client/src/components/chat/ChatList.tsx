@@ -3,6 +3,7 @@ import { chatName, EMPTY_CHAT_LIST, type ChatList as Chats } from "@featra/work-
 import { groupChats, nestChats } from "@featra/work-format/chat-nest";
 import { CHAT_COPY, type ChatBridge, type ChatRoleRef } from "../../chats.ts";
 import type { OpenChat } from "./ChatView.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** The project's chat list, as the server last sent it; empty without a project. */
 function useChatList(chats: ChatBridge, dir: string | null): Chats {
@@ -69,6 +70,7 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive }: RowProps)
       <button
         type="button"
         className={chat.id === current ? "nav chat-row on" : "nav chat-row"}
+        data-control="nav"
         aria-current={chat.id === current ? "page" : undefined}
         data-chat={chat.id}
         data-nested={nested ? "" : undefined}
@@ -84,14 +86,13 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive }: RowProps)
         )}
       </button>
       {chat.subagent && !chat.running && onArchive && (
-        <button
-          type="button"
-          className="btn chat-archive"
-          aria-label={CHAT_COPY.archiveSubagent(chatName(chat))}
+        <Button
+          className="chat-archive"
+          label={CHAT_COPY.archiveSubagent(chatName(chat))}
           onClick={() => onArchive(chat.id)}
         >
           {CHAT_COPY.archive}
-        </button>
+        </Button>
       )}
     </li>
   );

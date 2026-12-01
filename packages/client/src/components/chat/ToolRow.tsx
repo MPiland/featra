@@ -23,7 +23,13 @@ export function ToolRow({
   const head = toolHead(item);
   return (
     <div className={failed || item.denied ? "chat-tool bad" : "chat-tool"}>
-      <button type="button" className="chat-tool-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className="chat-tool-head"
+        data-control="disclosure"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         <span className="chat-tool-name">{head.name}</span>
         {head.summary && <span className="chat-tool-summary">{head.summary}</span>}
         {mark && <span className="chat-tool-mark">{mark}</span>}
