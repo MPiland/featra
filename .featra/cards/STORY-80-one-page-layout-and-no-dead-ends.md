@@ -54,3 +54,5 @@ As a builder, every page I open has the same frame, and nothing in the main navi
 From the whole-app critique of 2026-11-29 (P1 4, P2 8).
 
 Spec-changed tests (the navigation lost Artifacts and Plugins, Settings lost its Save buttons, screens are shot in both themes by uxShot): harness ENTRIES, app.test (sidebar list, the placeholder test now checks none is reachable), menu.test (Go menu), menu-commands.test, SettingsView.test (.page-header), ProjectChecks.test and ProjectProof.test (save by leaving the field or Enter), e2e shell, contrast and menu (Plugins became Settings by Ctrl+,), e2e card-evidence, ci-proven, local-checks and proof-setup.ts (Enter instead of Save), e2e card-evidence and one-set-of-controls shots (one uxShot, no -light suffix: name and name-dark).
+
+The journey's first CI runs (46684700121, 46689651227) found two things. A long Settings page's scrollbar moved its column 7px left of the Inbox's; fixed in page.css with a regression test in page-layout.test. And the reopened setup page is shown in Work (STORY-42), so the journey leaves it with Skip before opening Work, as a user does.

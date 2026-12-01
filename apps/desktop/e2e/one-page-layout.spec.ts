@@ -96,7 +96,8 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
     expect(await column(page)).toEqual(inboxColumn);
     await uxShot(page, "feat21-page-setup");
 
-    // AC1: a feature's review, from its row in Work.
+    // AC1: a feature's review, from its row in Work. The setup page is shown in Work (STORY-42): Skip leaves it.
+    await setup.getByRole("button", { name: "Skip" }).click();
     await nav.getByRole("button", { name: "Work" }).click();
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const review = page.getByRole("region", { name: "Review FEAT-2" });
