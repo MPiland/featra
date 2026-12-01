@@ -2,7 +2,7 @@
 id: STORY-78
 type: story
 title: One set of buttons, fields and menus
-status: In Review
+status: Done
 parent: FEAT-21
 order: 3
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:story-78
+  - at: 2026-12-01T02:47:48Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-01T02:47:48Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
