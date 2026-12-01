@@ -3808,6 +3808,7 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Dark screenshots**: `uxShot` and `browserShot` take each screen again with the dark theme emulated, as `<name>-dark`, so every journey's screens come in both themes. The card-evidence and controls journeys drop their own theme loop and the `-light` suffix: their shots are `feat21-card-evidence-<state>` and `-dark`, `feat21-controls-<surface>` and `-dark`. New: `feat21-page-{inbox,settings,setup,review}` and their `-dark`.
 - **Found while building**:
   - oxlint's react(refs) rule flags a ref read in a callback handed to children during render; `AutoSaveText` focuses its input by id for "Use this".
+  - Found by the e2e on Ubuntu: a long Settings page's scrollbar moved its centred column 7px left of the Inbox's. `.page` keeps its scrollbar's gutter on both edges (`scrollbar-gutter: stable both-edges`), so every page has one left edge; `page-layout.test` holds it.
   - A refused save's note (`controls.css .field-error`) is drawn in `--bad`: listed in `tone-colours.test` as a form's validation, as the dialog's and a field's own are.
 - **Spec-changed tests**:
   - The sidebar and Go menu lists drop Artifacts and Plugins: harness `ENTRIES`, `app.test`, `menu.test`, `menu-commands.test`, `e2e/shell`, `e2e/contrast`, `e2e/menu` (Plugins' check became Settings by Ctrl+,).

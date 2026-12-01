@@ -103,6 +103,11 @@ describe("AC1: the column's width is one token, set in one place", () => {
       expect(sheet(file), file).not.toMatch(/max-width:\s*720px|margin:\s*0 auto/);
     }
   });
+
+  it("keeps the column's left edge whether the page scrolls or not: the scrollbar's gutter is always kept", () => {
+    // Found by the e2e on Ubuntu: a long Settings page's scrollbar moved its centred column 7px left of the Inbox's.
+    expect(sheet("page.css")).toMatch(/\.page\s*\{[^}]*scrollbar-gutter:\s*stable both-edges;/);
+  });
 });
 
 describe("AC3: Artifacts and Plugins are hidden from the navigation until they're built", () => {

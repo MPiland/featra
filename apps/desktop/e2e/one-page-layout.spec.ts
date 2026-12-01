@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { newCard, serializeCard, setStatus } from "@featra/work-format";
-import { expect, test, type Page } from "./fixtures.ts";
+import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { pressShortcut } from "./keys.ts";
@@ -38,8 +38,10 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
   git(repo.dir, "add", "-A");
   git(repo.dir, "commit", "-q", "-m", "FEAT-2 in progress");
   git(repo.dir, "branch", "feature/2-review");
+  let running: ElectronApplication | undefined;
   try {
     const { app, page } = await launch(userData.dir, { FEATRA_PROJECT_DIR: repo.dir });
+    running = app;
     await atReviewSize(app, page);
     const nav = page.getByRole("navigation", { name: "Featra" });
 
@@ -106,6 +108,8 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
     expect(inboxColumn.width).toBeLessThan(workWidth);
     await app.close();
   } finally {
+    // Closed before its folders go: a running app holds them open on Windows.
+    await running?.close().catch(() => {});
     await repo.dispose();
     await userData.dispose();
   }

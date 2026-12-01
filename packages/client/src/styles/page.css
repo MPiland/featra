@@ -7,6 +7,8 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  /* A long page's scrollbar must not move the centred column: every page keeps the same left edge. */
+  scrollbar-gutter: stable both-edges;
   padding: var(--space-8) var(--space-8) var(--space-12);
 }
 
