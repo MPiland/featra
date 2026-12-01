@@ -2,7 +2,7 @@
 id: STORY-79
 type: story
 title: Evidence first on the card
-status: In Progress
+status: In Review
 parent: FEAT-21
 order: 4
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-79-evidence-first
-pr: null
+pr: https://github.com/MPiland/featra/pull/106
 created: 2026-11-29T22:30:00Z
 history:
   - at: 2026-11-29T22:30:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-01T04:52:59Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:story-79
 ---
 
 ## Description
