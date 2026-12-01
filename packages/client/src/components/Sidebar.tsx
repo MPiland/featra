@@ -3,7 +3,8 @@ import { CHAT_COPY } from "../chats.ts";
 import { INBOX_COPY } from "../inbox.ts";
 import type { ProjectRef } from "../projects.ts";
 import { VIEWS, type ViewDef, type ViewId } from "../views.ts";
-import { shortcutOf } from "../shortcuts.ts";
+import { shortcutOf, type Shortcut } from "../shortcuts.ts";
+import { ButtonSizeContext, buttonTip } from "./controls/Button.tsx";
 import { PlusIcon, ViewIcon } from "./icons.tsx";
 
 export interface SidebarProps {
@@ -26,17 +27,24 @@ export interface SidebarProps {
 }
 
 const NO_COUNTS: Record<string, number> = {};
+const NO_SHORTCUTS: Partial<Record<ViewId, Shortcut | undefined>> = {};
 
 function NavList({
   views,
   current,
   onOpen,
   counts = NO_COUNTS,
+  shortcuts = NO_SHORTCUTS,
+  tipAbove = false,
 }: {
   views: ViewDef[];
   current: ViewId | null;
   onOpen: (v: ViewId) => void;
   counts?: Partial<Record<ViewId, number>>;
+  /** A view's app shortcut, shown in its tooltip and set as `aria-keyshortcuts` (STORY-78 AC5). */
+  shortcuts?: Partial<Record<ViewId, Shortcut | undefined>>;
+  /** The list sits at the window's foot, so its tooltips go above. */
+  tipAbove?: boolean;
 }) {
   return (
     <ul className="navlist">
@@ -44,8 +52,10 @@ function NavList({
         <li key={v.id}>
           <button
             type="button"
-            className={v.id === current ? "nav on" : "nav"}
+            className={[v.id === current ? "nav on" : "nav", tipAbove ? "tip-above" : ""].filter(Boolean).join(" ")}
             data-control="nav"
+            data-tip={buttonTip({ shortcut: shortcuts[v.id] })}
+            aria-keyshortcuts={shortcuts[v.id]?.keys}
             aria-current={v.id === current ? "page" : undefined}
             onClick={() => onOpen(v.id)}
           >
@@ -98,9 +108,16 @@ export function Sidebar({
       </ul>
       <NavList views={VIEWS.filter((v) => v.placement === "top")} current={current} onOpen={onOpen} counts={counts} />
       <section key={project?.dir} className="chats" aria-label={CHAT_COPY.chats} data-project={project?.dir}>
-        {chats}
+        {/* A chat row's buttons (Archive) are a row's: small. */}
+        <ButtonSizeContext value="sm">{chats}</ButtonSizeContext>
       </section>
-      <NavList views={VIEWS.filter((v) => v.placement === "bottom")} current={current} onOpen={onOpen} />
+      <NavList
+        views={VIEWS.filter((v) => v.placement === "bottom")}
+        current={current}
+        onOpen={onOpen}
+        shortcuts={{ settings: shortcutOf("settings", platform) }}
+        tipAbove
+      />
     </nav>
   );
 }

@@ -1,10 +1,12 @@
 /**
  * STORY-78's checks on what the window shows: every button is a Featra Button with a variant and a size it is drawn at,
  * or a control of its own kind; no native select; one primary per action group; every icon-only button named and
- * with a tooltip. Read from the real layout in Electron, as readable lines; none is the goal.
+ * with a tooltip, and every shortcut shown in one. Read from the real layout in Electron, as readable lines; none is
+ * the goal.
  */
 import { BUTTON_SIZES, BUTTON_VARIANTS, CONTROL_KINDS } from "@featra/client/controls";
 import type { Page } from "@playwright/test";
+import { expect } from "./fixtures.ts";
 
 /** A Button's height at each size, in px (button.css). */
 const HEIGHTS = { sm: 28, md: 32 } as const;
@@ -22,6 +24,9 @@ export function controlProblems(page: Page): Promise<string[]> {
         `${el.className || el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}"`;
       for (const button of document.querySelectorAll("button")) {
         if (!shown(button)) continue;
+        // A shortcut shows in the tooltip (New chat's in its own hint).
+        if (button.hasAttribute("aria-keyshortcuts") && !button.getAttribute("data-tip") && !button.dataset.shortcut)
+          problems.push(`a shortcut with no tooltip: ${nameOf(button)}`);
         if (!button.classList.contains("button")) {
           const kind = button.getAttribute("data-control");
           if (!kind || !kinds.includes(kind)) problems.push(`not a Button: ${nameOf(button)}`);
@@ -63,3 +68,9 @@ export function controlProblems(page: Page): Promise<string[]> {
 /** How many Buttons the window shows: a guard against a check that passed because it found nothing. */
 export const buttonsShown = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll(".button")].filter((b) => b.getClientRects().length > 0).length);
+
+/** The window's controls pass, and there are Buttons on it to check. */
+export async function oneSet(page: Page) {
+  expect(await buttonsShown(page)).toBeGreaterThan(0);
+  expect(await controlProblems(page)).toEqual([]);
+}

@@ -174,6 +174,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           {below}
           {draftOnly && (
             <Button
+              variant="danger"
               onClick={() => {
                 setDraft(EMPTY_DRAFT);
                 setError(null);

@@ -7,6 +7,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { openStoryBrowser } from "./browser-journey.ts";
 import { browserBox, browserClick, browserShot, inBrowserPage } from "./browser-page.ts";
+import { oneSet } from "./controls.ts";
 import { project } from "./draft-project.ts";
 import { choose, dropdown, optionsOf } from "./dropdown.ts";
 import { freePort, setProof } from "./proof-setup.ts";
@@ -87,6 +88,10 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     const send = browser.getByRole("button", { name: "Send", exact: true });
     await expect(target.locator(".dropdown-value")).toHaveText(new RegExp(`^${id}`));
     await expect(send).toBeEnabled();
+    // STORY-78: Send to is a Dropdown, Send the pane's primary, and the pane's controls are the app's one set.
+    await expect(target).toHaveAttribute("aria-haspopup", "listbox");
+    await expect(send).toHaveAttribute("data-variant", "primary");
+    await oneSet(page);
     await browserShot(app, page, "feat10-send-control");
 
     // Send: the session opens with one chip of both annotations, the box empty, and nothing is sent yet.

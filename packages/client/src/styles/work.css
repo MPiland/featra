@@ -55,7 +55,8 @@
   flex-basis: 100%;
 }
 
-/* Filter chips: one row, each 24px tall. */
+/* Filter chips: one row, each 28px tall, the height of the small Button beside them (New bug), so the toolbar has one
+   height (STORY-78). */
 .wfilter {
   display: flex;
   flex-wrap: nowrap;
@@ -71,7 +72,7 @@
 
 .fchip {
   flex: none;
-  height: 24px;
+  height: 28px;
   padding: 0 var(--space-2-5);
   white-space: nowrap;
   border: 0;

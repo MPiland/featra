@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures.ts";
-import { buttonsShown, controlProblems } from "./controls.ts";
+import { oneSet } from "./controls.ts";
 import { dropdown, listOf } from "./dropdown.ts";
 import { githubApp, provenStory } from "./proven-story.ts";
 import { uxShot } from "./ux-shot.ts";
@@ -10,15 +10,11 @@ import { uxShot } from "./ux-shot.ts";
  * the agent and GitHub faked), with the busiest story there is: in review, proven, its automatic merge refused, so its
  * row and card carry every action. On each surface every button is a Featra Button with a variant, drawn at its size,
  * or a control of its own kind; no native select is left; each action group has one primary at most; every icon-only
- * button has a name and a tooltip (controls.ts). A dropdown is worked by keyboard alone.
+ * button has a name and a tooltip (controls.ts). A dropdown is worked by keyboard alone. The Browser pane, its Device
+ * and Send to dropdowns, an annotation's Delete and the Close browser dialog are checked the same way on their own
+ * journeys (browser-pane.spec.ts, annotate.spec.ts, send-annotations.spec.ts), which have its dev server.
  */
 const REFUSED = "X Pull request acme/app#1 is not mergeable: the base branch policy prohibits the merge.";
-
-/** The surface's controls pass, and there are Buttons on it to check. */
-async function oneSet(page: Page) {
-  expect(await buttonsShown(page)).toBeGreaterThan(0);
-  expect(await controlProblems(page)).toEqual([]);
-}
 
 /** A screen of the surface in each theme, for the design review. */
 async function shots(page: Page, surface: string) {

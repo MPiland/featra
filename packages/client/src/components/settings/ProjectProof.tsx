@@ -85,9 +85,9 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
             <div className="setting-help">
               <span>{COPY.changed}: </span>
               <code>{view[f]}</code>{" "}
-              <button type="button" className="link" data-control="link" onClick={() => void change({ confirm: true })}>
+              <Button variant="ghost" size="sm" onClick={() => void change({ confirm: true })}>
                 {COPY.confirm}
-              </button>
+              </Button>
             </div>
           )}
         </>

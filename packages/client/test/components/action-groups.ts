@@ -22,3 +22,9 @@ export function actionGroupProblems(root: ParentNode = document): string[] {
 
 /** A button's variant. */
 export const variantOf = (button: HTMLElement | null) => button?.getAttribute("data-variant");
+
+/** A button's variant and size, for a quiet action in text: ["ghost", "sm"]. */
+export const quiet = (button: HTMLElement | undefined) => [
+  button?.getAttribute("data-variant"),
+  button?.getAttribute("data-size"),
+];

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ChatSummary } from "@featra/work-format";
 import type { ProjectMenuActions } from "../project-menu.ts";
 import { PROJECT_LABELS, type ProjectsSnapshot } from "../projects.ts";
+import { shortcutOf } from "../shortcuts.ts";
 import type { WorkBridge } from "../work-list.ts";
 import type { WorkLayout } from "../work-layout.ts";
 import type { ChosenWidth } from "./work/PaneHandle.tsx";
@@ -65,8 +66,12 @@ export function WorkView({
       <p>No project is open.</p>
       {platform !== "web" && (
         <div className="placeholder-actions">
-          <Button onClick={actions.newProject}>{PROJECT_LABELS.newProject}</Button>
-          <Button onClick={actions.openFolder}>{PROJECT_LABELS.openFolder}</Button>
+          <Button onClick={actions.newProject} shortcut={shortcutOf("newProject", platform)}>
+            {PROJECT_LABELS.newProject}
+          </Button>
+          <Button onClick={actions.openFolder} shortcut={shortcutOf("openFolder", platform)}>
+            {PROJECT_LABELS.openFolder}
+          </Button>
         </div>
       )}
     </section>

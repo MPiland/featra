@@ -41,7 +41,9 @@ function AnnotationEditor(props: { host: Host; pageKey: string; annotation: Anno
         <AnnotationDetails annotation={a} />
       </details>
       <div className="annotation-actions" data-actions="annotations">
-        <Button onClick={() => host.removeAnnotation(pageKey, a.id)}>{ANNOTATE_COPY.delete}</Button>
+        <Button variant="danger" onClick={() => host.removeAnnotation(pageKey, a.id)}>
+          {ANNOTATE_COPY.delete}
+        </Button>
         <Button variant="primary" onClick={close}>
           {ANNOTATE_COPY.done}
         </Button>

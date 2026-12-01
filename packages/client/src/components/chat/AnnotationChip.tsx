@@ -76,7 +76,7 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
               {SEND_COPY.editShort}
             </Button>
           )}
-          <Button label={SEND_COPY.remove(n)} onClick={() => edits.onDelete(n)}>
+          <Button variant="danger" label={SEND_COPY.remove(n)} onClick={() => edits.onDelete(n)}>
             {SEND_COPY.deleteShort}
           </Button>
         </span>

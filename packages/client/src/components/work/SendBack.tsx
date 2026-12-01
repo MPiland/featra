@@ -17,7 +17,10 @@ export interface SendBackProps {
   unavailable: string | null;
   /** Its words where it is another action with the same form: "Not yet" on a review screen (STORY-71). */
   copy?: Partial<SendBackCopy>;
-  /** The opener's size, to match the actions beside it (Accept's in a row, the card pane's). Default: a form's. */
+  /**
+   * The opener's size, to match the actions beside it (Accept's in a row). Default: the ButtonSizeContext around it,
+   * so it is sm in the card pane like the actions beside it.
+   */
   size?: ButtonSize;
 }
 
@@ -49,15 +52,7 @@ const count = (n: number) => `${n.toLocaleString("en-US")} / ${SEND_BACK_MAX.toL
  * is empty or only spaces, or past the limit. A refusal is shown with the reason kept and focus back in the field, so it
  * can be sent again; if the chat has the message but history couldn't record it, the form closes and says so.
  */
-export function SendBack({
-  onSend,
-  unavailable,
-  criterion = false,
-  name,
-  into = null,
-  copy,
-  size = "md",
-}: SendBackProps) {
+export function SendBack({ onSend, unavailable, criterion = false, name, into = null, copy, size }: SendBackProps) {
   const words = { ...SEND_BACK_COPY, ...copy };
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");

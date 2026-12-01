@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { appDefaultText } from "../../settings-pages.ts";
+import { Button } from "./Button.tsx";
 
 /** What a row shows beside its label when a project overrides the app default. */
 export interface OverrideMark {
@@ -39,16 +40,15 @@ export function SettingRow({ id, label, help, status, override, children }: Sett
                 Overridden<span className="sr-only">. {appDefaultText(override.defaultLabel)}</span>
               </span>
               <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                className="link"
-                data-control="link"
-                aria-label={override.resetLabel}
+              <Button
+                variant="ghost"
+                size="sm"
+                label={override.resetLabel}
                 title={appDefaultText(override.defaultLabel)}
                 onClick={override.onReset}
               >
                 Reset
-              </button>
+              </Button>
             </span>
           )}
         </div>

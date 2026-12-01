@@ -13,6 +13,7 @@ import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import { stubLayout } from "./chip-layout.ts";
 import { choose, dropdownValue, listOf } from "./dropdown-steps.ts";
+import { variantOf } from "./action-groups.ts";
 import {
   LEAD,
   SAVED,
@@ -192,6 +193,10 @@ describe("AC2: Send puts the annotations in the chat's composer as one chip, and
     const app = await annotatedFromCard();
     await app.user.click(sendButton(app.pane));
     const form = await draftForm();
+    // STORY-78 AC2: Discard and each annotation's Delete are danger.
+    expect(variantOf(within(form).getByRole("button", { name: SEND_COPY.discard }))).toBe("danger");
+    await app.user.click(within(form).getByRole("button", { name: SEND_COPY.chip(2) }));
+    expect(variantOf(within(form).getByRole("button", { name: SEND_COPY.remove(1) }))).toBe("danger");
     await app.user.click(within(form).getByRole("button", { name: SEND_COPY.discard }));
     expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
     noSend(app.calls);

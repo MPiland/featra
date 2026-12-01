@@ -1,20 +1,17 @@
 /**
- * STORY-78 over the real source and stylesheets: one Button (AC1), no native select (AC3) and one field style (AC4).
+ * STORY-78 over the real source and stylesheets: one Button (AC1), one primary per group (AC2), no native select (AC3) and one field style
+ * (AC4).
  * The components' behaviour is proved by their own tests; this proves nothing in the app goes round them.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONTROL_KINDS } from "../src/controls.ts";
+import { openingTags, primaries, primaryProblems, type Source } from "./primary-groups.ts";
 import { declarations, readSheets } from "./styles-lint.ts";
 
 const SRC = join(import.meta.dirname, "../src");
 const BUTTON = "components/controls/Button.tsx";
-
-interface Source {
-  file: string;
-  text: string;
-}
 
 function sources(dir = SRC): Source[] {
   return readdirSync(dir).flatMap((name) => {
@@ -25,30 +22,22 @@ function sources(dir = SRC): Source[] {
   });
 }
 
-/** Every JSX element `<name …>` in a source, as its opening tag's text, braces and strings read past. */
-function tags(text: string, name: string): string[] {
-  const out: string[] = [];
-  const open = new RegExp(`<${name}(?=[\\s/>])`, "g");
-  for (const m of text.matchAll(open)) {
-    let depth = 0;
-    let end = m.index;
-    for (let i = m.index; i < text.length; i++) {
-      const c = text[i];
-      if (c === "{") depth++;
-      else if (c === "}") depth--;
-      else if (c === '"' && depth === 0) i = text.indexOf('"', i + 1);
-      else if (c === ">" && depth === 0) {
-        end = i + 1;
-        break;
-      }
-    }
-    out.push(text.slice(m.index, end));
-  }
-  return out;
-}
+const tags = openingTags;
 
 const all = sources();
 const tsx = all.filter((s) => s.file.endsWith(".tsx"));
+
+describe("the tag scan", () => {
+  it("reads the parsed JSX, so a brace or a > in a string of any quote can't end a tag", () => {
+    const text = [
+      "const x = <>",
+      `<button data-control="row" title='a > b' onClick={() => go("}")}>x</button>`,
+      '<button aria-label={`${n} > {`} data-control="chip">y</button>',
+      "</>;",
+    ].join("\n");
+    expect(tags(text, "button").map((t) => /data-control="([^"]+)"/.exec(t)?.[1])).toEqual(["row", "chip"]);
+  });
+});
 
 describe("one Button (AC1)", () => {
   it("every raw <button> outside Button is a control of its own, which says what it is", () => {
@@ -77,10 +66,11 @@ describe("one Button (AC1)", () => {
   });
 
   it("changes a Button's colours at once, so a theme switch or a new state never shows a colour half-way", () => {
-    // A half-way colour fails contrast while it lasts: a light theme's icon colour on the dark title bar.
+    // A half-way colour fails contrast while it lasts: a light theme's icon colour on the dark title bar. Every rule
+    // that styles a Button counts, in any stylesheet (an area's class shapes one, as Send's does).
     const button = readSheets()
-      .filter((s) => s.file === "button.css")
-      .flatMap(declarations);
+      .flatMap(declarations)
+      .filter((d) => /\.button\b/.test(d.selector));
     expect(button.length).toBeGreaterThan(0);
     expect(button.filter((d) => d.prop.startsWith("transition")).map((d) => `${d.selector} { ${d.prop} }`)).toEqual([]);
   });
@@ -93,24 +83,13 @@ describe("one Button (AC1)", () => {
   });
 });
 
-/** Sources whose primary is drawn into a group another source marks, each with where. */
-const PRIMARY_IN_CALLERS_GROUP: Readonly<Record<string, string>> = {
-  "components/work/AcceptStory.tsx": "the row, the card pane and the story's session each mark its group",
-};
-
 describe("one primary per group (AC2)", () => {
-  it("every source that draws a primary marks the action group it sits in", () => {
-    const problems = tsx.flatMap(({ file, text }) => {
-      const primaries = tags(text, "Button").filter((t) => /variant="primary"/.test(t));
-      if (primaries.length === 0 || file in PRIMARY_IN_CALLERS_GROUP) return [];
-      // A dialog's actions={…} sit in the dialog's own group (Dialog.tsx).
-      if (/data-actions=/.test(text) || /actions=\{\s*<Button[^>]*variant="primary"/.test(text)) return [];
-      return [file];
-    });
-    expect(problems).toEqual([]);
+  it("every primary sits in an action group, and no group has two that can show at once", () => {
+    // The check reads the parsed JSX: each primary's own group, a dialog's actions, a component drawn as a primary.
+    expect(primaries(tsx).length).toBeGreaterThan(20);
+    expect(primaryProblems(tsx)).toEqual([]);
   });
 });
-
 describe("no native select (AC3)", () => {
   it("no source draws a <select> or an <option>", () => {
     const found = tsx.filter(({ text }) => tags(text, "select").length + tags(text, "option").length > 0);

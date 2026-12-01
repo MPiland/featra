@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { quiet } from "../action-groups.ts";
 import { SettingRow, type RowAria, type SettingRowProps } from "../../../src/components/controls/SettingRow.tsx";
 
 afterEach(cleanup);
@@ -57,6 +58,8 @@ describe("SettingRow", () => {
     const reset = within(row).getByRole("button", { name: "Reset Line numbers to the app default" });
     expect(reset.textContent).toBe("Reset");
     expect(reset.getAttribute("title")).toBe("App default: On");
+    // STORY-78: an action in the text, not a way somewhere, so a small ghost Button.
+    expect(quiet(reset)).toEqual(["ghost", "sm"]);
     await user.click(reset);
     expect(resets).toBe(1);
   });

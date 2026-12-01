@@ -3,6 +3,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { PLAN, workList } from "../work-fixtures.ts";
+import { variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
 
@@ -191,6 +192,8 @@ describe("AC6: a stale copy is flagged with Apply to owner and Discard", () => {
         .getAllByRole("button")
         .map((b) => b.textContent),
     ).toEqual(["Apply to owner", "Discard"]);
+    // STORY-78 AC2: Discard throws the edit away, so it is danger.
+    expect(variantOf(within(item).getByRole("button", { name: "Discard" }))).toBe("danger");
   });
 
   it("flags the card's own row, and only that one", async () => {

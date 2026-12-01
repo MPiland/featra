@@ -55,7 +55,8 @@
     --tx3: #8a8a90;
     --acc: #7aa2ff;
     --accbg: #496de0;
-    --accbg-hover: #4063d4;
+    /* Under the pointer: more saturated, not darker or lighter. White needs 4.5:1 and the surfaces 3:1, which leaves the fill almost no room in luminance. */
+    --accbg-hover: #3a6af5;
     --ok: #6fcf97;
     --warn: #e7b65a;
     --bad: #f0918a;
@@ -85,7 +86,8 @@
   --tx3: #8a8a90;
   --acc: #7aa2ff;
   --accbg: #496de0;
-  --accbg-hover: #4063d4;
+  /* Under the pointer: more saturated, not darker or lighter. White needs 4.5:1 and the surfaces 3:1, which leaves the fill almost no room in luminance. */
+  --accbg-hover: #3a6af5;
   --ok: #6fcf97;
   --warn: #e7b65a;
   --bad: #f0918a;

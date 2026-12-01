@@ -38,29 +38,14 @@
   margin-left: auto;
 }
 
-/* "Overridden · Reset": quiet, inline with the label. */
+/* "Overridden · Reset": quiet, inline with the label. Reset is a small ghost button, as Confirm and Use are. */
 .override {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-1-5);
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
   color: var(--acc);
-}
-
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--acc);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.link:hover {
-  color: var(--tx);
 }
 
 /* Segmented control: a radio group drawn as joined buttons. The radios stay real, so the arrow keys work. */

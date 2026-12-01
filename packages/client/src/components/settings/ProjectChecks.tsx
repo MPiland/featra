@@ -79,14 +79,13 @@ export function ProjectChecks({ checks, dir }: { checks: ChecksBridge; dir: stri
             <div className="setting-help">
               <span>{COPY.changed}: </span>
               <code>{view[f]}</code>{" "}
-              <button
-                type="button"
-                className="link"
-                data-control="link"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => void change({ confirm: view.unconfirmed.filter((u) => u === f) })}
               >
                 {COPY.confirm}
-              </button>
+              </Button>
             </div>
           )}
           {view.proposals
@@ -95,14 +94,9 @@ export function ProjectChecks({ checks, dir }: { checks: ChecksBridge; dir: stri
               <div key={`${p.source}:${p.value}`} className="setting-help">
                 <span>{COPY.proposed(p.source)}: </span>
                 <code>{p.value}</code>{" "}
-                <button
-                  type="button"
-                  className="link"
-                  data-control="link"
-                  onClick={() => setDraft({ ...draft, [f]: p.value })}
-                >
+                <Button variant="ghost" size="sm" onClick={() => setDraft({ ...draft, [f]: p.value })}>
                   {COPY.use}
-                </button>
+                </Button>
               </div>
             ))}
         </>

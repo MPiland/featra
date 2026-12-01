@@ -19,7 +19,9 @@ export const CONTROL_KINDS = [
   "row", // a whole row that opens what it names
   "disclosure", // shows or hides what is under it
   "nav", // a page or a chat in a list
-  "link", // reads as a link in text
+  // goes somewhere: opens a card, a file or a URL. An action that reads quietly in text (Confirm, Reset, Use) is a
+  // ghost Button, not a link.
+  "link",
   "thumb", // a screenshot
   "chip", // a filter or a stage
   "inline-text", // text that edits in place

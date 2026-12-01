@@ -37,7 +37,7 @@ export function StaleCopies({ stale, onApply, onDiscard }: StaleCopiesProps) {
             <Button disabled={busy !== null} onClick={() => void run(s.key, onApply)}>
               {WORK_COPY.apply}
             </Button>
-            <Button disabled={busy !== null} onClick={() => void run(s.key, onDiscard)}>
+            <Button variant="danger" disabled={busy !== null} onClick={() => void run(s.key, onDiscard)}>
               {WORK_COPY.discard}
             </Button>
           </span>

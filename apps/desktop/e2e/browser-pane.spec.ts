@@ -4,7 +4,8 @@ import { launch, tempUserData } from "./app.ts";
 import { openStoryBrowser } from "./browser-journey.ts";
 import { browserPanesOpen, browserShot, browserTopRight, browserUrl, inBrowserPage } from "./browser-page.ts";
 import { project } from "./draft-project.ts";
-import { choose, dropdown } from "./dropdown.ts";
+import { oneSet } from "./controls.ts";
+import { choose, dropdown, listOf } from "./dropdown.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { atReviewSize } from "./ux-shot.ts";
 
@@ -74,6 +75,21 @@ test("Browser pane: a story's dev server shows beside its card, as any device, a
     await expect(browser.getByRole("separator", { name: "Resize width" })).toBeVisible();
     await expect.poll(() => browserTopRight(app)).toBeLessThan(100);
     await browserShot(app, page, "feat10-browser-responsive");
+
+    // STORY-78: the pane's controls are the app's one set, and Device is worked by keys alone. The arrow opens the list,
+    // typing a name finds it and Enter chooses; with the list closed, Home goes back to the first choice.
+    await oneSet(page);
+    await device.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(listOf(device)).toBeFocused();
+    await page.keyboard.type("iPhone SE");
+    await page.keyboard.press("Enter");
+    await expect(device).toBeFocused();
+    await expect(device).toHaveAttribute("data-value", "device:iPhone SE");
+    await expect.poll(() => inBrowserPage(app, "innerWidth")).toBe(375);
+    await page.keyboard.press("Home");
+    await expect(device).toHaveAttribute("data-value", "fit");
+    await expect(listOf(device)).toHaveCount(0);
 
     // Close: the view goes, and the dev server the pane started stops.
     await browser.getByRole("button", { name: "Close browser" }).click();

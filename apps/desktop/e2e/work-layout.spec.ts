@@ -117,9 +117,8 @@ test("At 1280×800 the Work list and a story's card fit their rows, with fewer c
     expect(geometry.metaRightInCell).toBe(true);
     expect(geometry.toolbarCentres).toBeLessThanOrEqual(1);
     expect(geometry.newBugRightInList).toBe(true);
-    // STORY-78: New bug is a small Button (28px) centred on the 24px filter chips, no longer a chip-sized .btn.
-    expect(new Set(geometry.chipHeights)).toEqual(new Set([24]));
-    expect(geometry.newBugHeight).toBe(28);
+    // STORY-78: the toolbar keeps one height, now a small Button's (28px): New bug and the filter chips match.
+    expect(new Set([...geometry.chipHeights, geometry.newBugHeight])).toEqual(new Set([28]));
 
     // AC5: the card's properties, evidence and actions each fit their row, at one size per kind of control.
     const pane = await card.evaluate((root) => {

@@ -48,7 +48,9 @@
   gap: var(--space-px);
 }
 
+/* Positioned: a nav row is the anchor of its tooltip (Settings shows its shortcut, tooltip.css). */
 .nav {
+  position: relative;
   display: flex;
   width: 100%;
   align-items: center;

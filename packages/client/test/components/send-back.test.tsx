@@ -48,6 +48,12 @@ describe("AC1: Send back… asks for a reason and can't be sent without one", ()
     expect(within(form).getByRole("textbox", { name: "Reason" })).toBeTruthy();
   });
 
+  it("is the pane's small size, like the actions beside it (STORY-78)", async () => {
+    const { pane } = await chatWithDraft();
+    const open = await within(pane).findByRole("button", { name: "Send back…" });
+    expect(open.getAttribute("data-size")).toBe("sm");
+  });
+
   it("can't be sent while the reason is empty or only whitespace, and sends nothing", async () => {
     const { app, pane } = await chatWithDraft();
     await app.user.click(await within(pane).findByRole("button", { name: "Send back…" }));

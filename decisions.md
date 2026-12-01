@@ -3748,3 +3748,9 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - A story's line of session, actions and PR wrapped at 1280 px with the card pane open, about 1 px over. A small Button's padding is 8 px a side (was 10), which gives the line room.
   - On the second run, the dark contrast check on macOS sampled a title bar icon at 2.31:1, part-way through a colour transition. The title bar's buttons never faded before; the new Button did. A Button now changes its colours at once (no transition), and the source scan fails on a transition in button.css; the check failed before the change.
   - The same run's Windows failures (`projects-need-you` waiting on the Inbox list, `shell` and `tray` hanging on a hidden window) are the known Windows shapes (BUG-50, the BUG-27 tray family). Nothing in this story touches them; they get the one rerun.
+- **Review fixes (PR #105)**:
+  - Every Delete and Discard is danger; `link` is navigation only (Confirm, Reset and Use this are ghost sm Buttons). A feature's Start is primary; a story row's Start is secondary.
+  - Dark `--accbg-hover` is #3a6af5, more saturated at the rest fill's luminance: white needs 4.5:1 and the menu 3:1, a window of about 0.172 to 0.183 in luminance. The suggested #5577e6 gives white 4.06:1.
+  - The Dropdown works as a native select: a 500 ms typed word, a repeated letter cycles, typing, Home and End change it while closed; Choose… for a missing value; `invalid`; a list at most min(480px, 90vw) that opens upward without room.
+  - The one-primary check reads the parsed JSX with vite's `parseAst` (`test/primary-groups.ts`): per group, a run-time variant counts, and two primaries share a group only when one shows if X and the other unless X. Merge stays secondary beside Accept and primary alone (Dev Lead).
+  - New project, Open folder and Settings show their shortcuts. The Work toolbar is one 28 px height.

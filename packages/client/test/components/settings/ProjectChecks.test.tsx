@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CHECKS_COPY, GITHUB_COPY, type ChecksView } from "@featra/work-format";
 import { PROJECT, renderApp } from "../../harness.tsx";
 import { main, openSettings, WORK } from "./helpers.tsx";
+import { quiet } from "../action-groups.ts";
 
 afterEach(cleanup);
 
@@ -54,6 +55,8 @@ describe("AC2: the user confirms or edits the proposed command", () => {
     expect(within(section).getByText("Proposed by the Dev Lead:")).toBeTruthy();
     const save = within(section).getByRole<HTMLButtonElement>("button", { name: "Save" });
     expect(save.disabled).toBe(true);
+    // STORY-78: an action in the text, not a way somewhere, so a small ghost Button.
+    expect(quiet(within(section).getAllByRole("button", { name: "Use this" })[0])).toEqual(["ghost", "sm"]);
     await user.click(within(section).getAllByRole("button", { name: "Use this" })[0] as HTMLElement);
     expect(input(section, "Check command").value).toBe("pnpm test");
     expect(calls.some((c) => c.startsWith("checks.set"))).toBe(false);
@@ -88,6 +91,8 @@ describe("AC3: a command that git changed in the project's config", () => {
     const { section, user, calls } = await open(CHANGED);
     expect(within(section).getByText("Changed in the project's config:")).toBeTruthy();
     expect(within(section).getByText("pnpm run evil", { selector: "code" })).toBeTruthy();
+    // STORY-78: an action in the text, not a way somewhere, so a small ghost Button.
+    expect(quiet(within(section).getByRole("button", { name: "Confirm" }))).toEqual(["ghost", "sm"]);
     await user.click(within(section).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"confirm":["command"]}`));
     await waitFor(() => expect(within(section).queryByRole("button", { name: "Confirm" })).toBeNull());

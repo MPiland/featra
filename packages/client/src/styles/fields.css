@@ -90,6 +90,11 @@ textarea.text-field {
   white-space: nowrap;
 }
 
+/* Its value is none of the choices: it asks for one, in the quieter text. */
+.dropdown-button[data-empty] {
+  color: var(--tx2);
+}
+
 /* A form's field under its own label: as wide as the form, the chosen label in regular text. */
 .dropdown.field .dropdown-button {
   justify-content: space-between;
@@ -125,6 +130,8 @@ textarea.text-field {
   right: 0;
   z-index: 10;
   min-width: 100%;
+  /* A long choice is cut short with an ellipsis; its option's title holds the whole label. */
+  max-width: min(480px, 90vw);
   max-height: min(320px, 60vh);
   margin: 0;
   padding: var(--space-1-5);
@@ -134,6 +141,12 @@ textarea.text-field {
   border: 1px solid var(--menu-line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow);
+}
+
+/* With no room below the button, it opens upward. */
+.dropdown-list.up {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 /* It opens from its left edge, which sits inside the pane or the form. */
@@ -146,7 +159,9 @@ textarea.text-field {
 .dropdown-list [role="option"] {
   padding: var(--space-1-5) var(--space-2-5);
   border-radius: var(--radius-md);
+  overflow: hidden;
   color: var(--tx);
+  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
