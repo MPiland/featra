@@ -44,6 +44,11 @@
   margin-top: var(--space-1);
 }
 
+/* The status is always there for a screen reader to hear "Saved"; empty, it takes no room. */
+.field-note:empty {
+  margin-top: 0;
+}
+
 .field-error {
   color: var(--bad);
 }

@@ -42,7 +42,8 @@ describe("AC1: Roles lists built-in, custom and provider roles", () => {
     await user.click(rowOf("QA"));
     const qa = editor("QA");
     const role = BUILT_IN_ROLES.find((r) => r.id === "qa")!;
-    expect(within(qa).getByRole("button", { name: `Prompt: ${role.prompt}` })).toBeTruthy();
+    // STORY-80: the prompt is a field that saves itself, as every Settings field is.
+    expect(within(qa).getByRole("textbox", { name: "Prompt" })).toHaveProperty("value", role.prompt);
     expect(within(qa).getByRole("button", { name: `Model: ${role.model}` })).toBeTruthy();
     expect(within(qa).getByRole("button", { name: /^Effort: / })).toBeTruthy();
     const mode = within(qa).getByText("auto · from Claude settings");
@@ -83,7 +84,6 @@ describe("AC2: a built-in is edited in the project, and Reset brings it back", (
     const { user, roles } = await openRoles();
     await user.click(rowOf("QA"));
     const qa = editor("QA");
-    await user.click(within(qa).getByRole("button", { name: /^Prompt: / }));
     const box = within(qa).getByRole("textbox", { name: "Prompt" });
     await user.clear(box);
     await user.type(box, "Be picky.");
@@ -126,10 +126,9 @@ describe("AC2: a built-in is edited in the project, and Reset brings it back", (
       { editResult: () => ({ ok: false, error: "Disk is full." }) },
     );
     await user.click(rowOf("QA"));
-    await user.click(within(editor("QA")).getByRole("button", { name: /^Prompt: / }));
     await user.type(within(editor("QA")).getByRole("textbox", { name: "Prompt" }), " more");
     await user.tab();
-    expect((await within(editor("QA")).findByRole("alert")).textContent).toMatch(/^Disk is full\.Now: You are QA/);
+    expect((await within(editor("QA")).findByRole("alert")).textContent).toBe("Disk is full.");
     expect(within(editor("QA")).getByRole("textbox", { name: "Prompt" })).toHaveProperty(
       "value",
       expect.stringContaining("more"),

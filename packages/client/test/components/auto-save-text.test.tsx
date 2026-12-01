@@ -2,13 +2,17 @@
  * STORY-80 AC4: the one way a Settings text field saves. The real AutoSaveText; only the save itself (the host) is a
  * stand-in that records what was sent and answers as told.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AUTOSAVE_COPY, AutoSaveText } from "../../src/components/controls/AutoSaveText.tsx";
 
 afterEach(cleanup);
+
+/** The field's one note, always there for a screen reader to watch: "" until a save answers (review, Low 7). */
+const note = () => screen.getByRole("status").textContent;
+const saidSaved = () => waitFor(() => expect(note()).toBe(AUTOSAVE_COPY.saved));
 
 /** A field over a stored value; a save that isn't refused stores what was sent, as the host does. */
 function Field({
@@ -56,17 +60,17 @@ describe("AC4: a Settings text field saves itself", () => {
     const { sent, user, field } = setUp();
     await user.type(field, " --run");
     expect(sent).toEqual([]);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(note()).toBe("");
     await user.tab();
     expect(sent).toEqual(["pnpm test --run"]);
-    expect((await screen.findByRole("status")).textContent).toBe(AUTOSAVE_COPY.saved);
+    await saidSaved();
     expect(field.value).toBe("pnpm test --run");
   });
 
   it("saves on Enter, once, even when the field is then left", async () => {
     const { sent, user, field } = setUp();
     await user.type(field, " --run{Enter}");
-    await screen.findByRole("status");
+    await saidSaved();
     await user.tab();
     expect(sent).toEqual(["pnpm test --run"]);
   });
@@ -76,7 +80,7 @@ describe("AC4: a Settings text field saves itself", () => {
     await user.type(field, "  {Enter}");
     await user.tab();
     expect(sent).toEqual([]);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(note()).toBe("");
   });
 
   it("an emptied field saves null, which clears the setting", async () => {
@@ -103,7 +107,7 @@ describe("AC4: a Settings text field saves itself", () => {
     expect(field.getAttribute("aria-invalid")).toBe("true");
     expect(field.getAttribute("aria-describedby")).toBe(alert.id);
     expect(field.value).toBe("pnpm test --run");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(note()).toBe("");
     expect(sent).toEqual(["pnpm test --run"]);
   });
 
@@ -118,8 +122,8 @@ describe("AC4: a Settings text field saves itself", () => {
   it("typing again clears the Saved note", async () => {
     const { user, field } = setUp();
     await user.type(field, "!{Enter}");
-    await screen.findByRole("status");
+    await saidSaved();
     await user.type(field, "!");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(note()).toBe("");
   });
 });

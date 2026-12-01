@@ -44,17 +44,23 @@ export interface PageHeaderProps {
   title: ReactNode;
   /** One line under the title. */
   description?: ReactNode;
+  /** On the left of the title's row, before it: a way back (a feature's review's Back). */
+  lead?: ReactNode;
   /** On the right: what belongs to the whole page (a picker, a button). */
   actions?: ReactNode;
   /** A page that takes focus when it opens puts it on its title. */
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/** A page's one header: its title, an optional description and optional actions on the right. */
-export function PageHeader({ id, title, description, actions, headingRef }: PageHeaderProps) {
+/**
+ * A page's one header, one row built the same on every page: an optional way back, the title with an optional
+ * description under it, and optional actions on the right.
+ */
+export function PageHeader({ id, title, description, lead, actions, headingRef }: PageHeaderProps) {
   // A div, not a <header>: inside the page a header would be a second banner landmark.
   return (
     <div className="page-header">
+      {lead && <div className="page-lead">{lead}</div>}
       <div className="page-heading">
         <h2 id={id} className="page-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
           {title}

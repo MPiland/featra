@@ -133,14 +133,14 @@ export function ReviewScreen({
   return (
     <EvidenceContext.Provider value={evidence}>
       <Page className="review-screen" label={REVIEW_COPY.reviewOf(id)} data-view="review">
-        <div className="rv-top" data-actions="review">
-          <Button size="sm" onClick={onBack}>
-            {REVIEW_COPY.back}
-          </Button>
-        </div>
         <PageHeader
           id="review-title"
           headingRef={heading}
+          lead={
+            <Button size="sm" onClick={onBack}>
+              {REVIEW_COPY.back}
+            </Button>
+          }
           title={review ? REVIEW_COPY.title(id, review.feature.title) : REVIEW_COPY.reviewOf(id)}
         />
         {error && (

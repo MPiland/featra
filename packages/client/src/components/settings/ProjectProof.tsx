@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
 import { DESIGN_REVIEW_COPY } from "@featra/work-format";
 import type { ProofMode } from "@featra/work-format/proof";
 import type { ChecksBridge } from "../../checks-bridge.ts";
-import { PROOF_PAGE_COPY as COPY, type ProofPatch, type ProofView } from "../../proof-bridge.ts";
+import { PROOF_PAGE_COPY as COPY, type ProofPatch } from "../../proof-bridge.ts";
 import { SegmentedControl } from "../controls/SegmentedControl.tsx";
 import { AutoSaveText } from "../controls/AutoSaveText.tsx";
 import { SettingRow } from "../controls/SettingRow.tsx";
 import { Switch } from "../controls/Switch.tsx";
 import { SettingsGroup } from "./SettingsGroup.tsx";
+import { useSection } from "./use-section.ts";
 import { Button } from "../controls/Button.tsx";
+
+const LOAD = (checks: ChecksBridge, dir: string) => checks.loadProof(dir);
 
 type Field = "devServerCommand" | "devServerInstall" | "devServerUrl" | "testScreenshots";
 
@@ -21,28 +23,12 @@ type Field = "devServerCommand" | "devServerInstall" | "devServerUrl" | "testScr
  * itself when it is left (STORY-80).
  */
 export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: string }) {
-  const [loaded, setLoaded] = useState<{ dir: string; view: ProofView } | null>(null);
-  const view = loaded && loaded.dir === dir ? loaded.view : null;
-
-  useEffect(() => {
-    let live = true;
-    void checks.loadProof(dir).then((next) => {
-      if (live) setLoaded({ dir, view: next });
-    });
-    return () => {
-      live = false;
-    };
-  }, [checks, dir]);
-
+  const { view, show, change: changed, saveField: saved } = useSection(checks, dir, LOAD);
   if (!view) return <p className="settings-intro">{COPY.loading}</p>;
 
-  const change = async (patch: ProofPatch) => setLoaded({ dir, view: await checks.setProof(dir, patch) });
+  const change = (patch: ProofPatch) => changed(checks.setProof(dir, patch));
   /** A field's save: why it was refused shows beside the field, not over the section. */
-  const saveField = async (patch: ProofPatch) => {
-    const next = await checks.setProof(dir, patch);
-    setLoaded({ dir, view: { ...next, error: null } });
-    return next.error;
-  };
+  const saveField = (patch: ProofPatch) => saved(checks.setProof(dir, patch));
   const field = (f: Field, label: string, help: string) => (
     <SettingRow id={`proof-${f}`} label={label} help={help}>
       {(aria) => (
@@ -93,7 +79,7 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
               describedBy={aria.describedBy}
               onChange={(proof) => {
                 // The choice shows at once; the saved view replaces it (or puts it back, with why).
-                setLoaded({ dir, view: { ...view, proof: proof || null } });
+                show({ ...view, proof: proof || null });
                 void change({ proof: proof || null });
               }}
             />
@@ -106,7 +92,7 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
               labelledBy={aria.labelledBy}
               describedBy={aria.describedBy}
               onChange={(designReview) => {
-                setLoaded({ dir, view: { ...view, designReview } });
+                show({ ...view, designReview });
                 void change({ designReview });
               }}
             />

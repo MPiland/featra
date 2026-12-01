@@ -65,9 +65,6 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
 
     // AC2: editing a built-in writes the project's file; Reset deletes it.
     await rows(page, "Built-in").filter({ hasText: "QA" }).click();
-    await editor(page, "QA")
-      .getByRole("button", { name: /^Prompt: / })
-      .click();
     await editor(page, "QA").getByRole("textbox", { name: "Prompt" }).fill("Be picky.");
     await editor(page, "QA").getByRole("textbox", { name: "Prompt" }).blur();
     await expect.poll(() => existsSync(roleFile("qa"))).toBe(true);
@@ -102,9 +99,6 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
 
     // AC5, AC6, AC7: a chat started afterwards runs with the role's prompt, in the mode Claude's settings name.
     await rows(page, "Built-in").filter({ hasText: "QA" }).click();
-    await editor(page, "QA")
-      .getByRole("button", { name: /^Prompt: / })
-      .click();
     await editor(page, "QA").getByRole("textbox", { name: "Prompt" }).fill("Be strict.");
     await editor(page, "QA").getByRole("textbox", { name: "Prompt" }).blur();
     await expect

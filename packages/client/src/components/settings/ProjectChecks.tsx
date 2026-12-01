@@ -1,16 +1,18 @@
-import { useEffect, useState } from "react";
-import type { ChecksBridge, ChecksPatch, ChecksView } from "../../checks-bridge.ts";
+import type { ChecksBridge, ChecksPatch } from "../../checks-bridge.ts";
 import { CHECKS_PAGE_COPY as COPY } from "../../checks-bridge.ts";
 import { SegmentedControl } from "../controls/SegmentedControl.tsx";
 import { AutoSaveText } from "../controls/AutoSaveText.tsx";
 import { SettingRow } from "../controls/SettingRow.tsx";
 import { SettingsGroup } from "./SettingsGroup.tsx";
+import { useSection } from "./use-section.ts";
 import { Button } from "../controls/Button.tsx";
 
 const WHERE = [
   { value: "ci", label: COPY.ci },
   { value: "local", label: COPY.local },
 ] as const;
+
+const LOAD = (checks: ChecksBridge, dir: string) => checks.load(dir);
 
 type Field = "command" | "testCommand" | "testReportArtifact" | "testReportFiles";
 
@@ -20,29 +22,12 @@ type Field = "command" | "testCommand" | "testReportArtifact" | "testReportFiles
  * proposed is only filled in by "Use this"; nothing is applied until the user leaves the field.
  */
 export function ProjectChecks({ checks, dir }: { checks: ChecksBridge; dir: string }) {
-  // The section is kept with the folder it was read from, so switching folders shows nothing until the new one loads.
-  const [loaded, setLoaded] = useState<{ dir: string; view: ChecksView } | null>(null);
-  const view = loaded && loaded.dir === dir ? loaded.view : null;
-
-  useEffect(() => {
-    let live = true;
-    void checks.load(dir).then((next) => {
-      if (live) setLoaded({ dir, view: next });
-    });
-    return () => {
-      live = false;
-    };
-  }, [checks, dir]);
-
+  const { view, change: changed, saveField: saved } = useSection(checks, dir, LOAD);
   if (!view) return <p className="settings-intro">{COPY.loading}</p>;
 
-  const change = async (patch: ChecksPatch) => setLoaded({ dir, view: await checks.set(dir, patch) });
+  const change = (patch: ChecksPatch) => changed(checks.set(dir, patch));
   /** A field's save: why it was refused shows beside the field, not over the section. */
-  const saveField = async (patch: ChecksPatch) => {
-    const next = await checks.set(dir, patch);
-    setLoaded({ dir, view: { ...next, error: null } });
-    return next.error;
-  };
+  const saveField = (patch: ChecksPatch) => saved(checks.set(dir, patch));
   const unconfirmed = (f: Field) => view.unconfirmed.some((u) => u === f);
   const field = (f: Field, label: string, help: string) => (
     <SettingRow id={`checks-${f}`} label={label} help={help}>

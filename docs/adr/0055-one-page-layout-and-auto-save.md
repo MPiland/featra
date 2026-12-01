@@ -22,7 +22,8 @@ The whole-app critique of 2026-11-29 (P1 4, P2 8) found four problems:
     (tokens.css). A page with a list of its own pages (Settings) passes `nav`. The list and the content then share
     that column as a grid, with the list `--page-nav-w` wide, so the column's left edge and width stay the same.
   - `PageHeader` is the one page header: a level-2 title, an optional one-line description, and optional actions
-    on its right. Settings' page header and Setup's heading wrap it. Review puts its Back row above it.
+    on its right, and an optional leading control (`lead`) on the title's row: Review's Back. Settings' page header
+    and Setup's heading wrap it. Its height is one control's, `--control-h`, the token buttons and fields use too.
   - Setup, Settings, Review and the Inbox use it. Work and the board stay full width and use neither.
   - No other sheet sets a page's max width or centres a column. `page-layout.test` holds this.
 - **The Inbox** has the page header, with the count of what's waiting as its description. When nothing is waiting it
@@ -38,6 +39,15 @@ The whole-app critique of 2026-11-29 (P1 4, P2 8) found four problems:
     alert. The field is marked invalid and keeps the typed text, so it can be fixed.
   - Settings has no Save button. Every validation and confirmation stays. A changed command still waits for Confirm
     before it runs, and a proposal's "Use this" fills the field and focuses it, then leaving it saves.
+  - One save at a time. An edit made, or a "Use this", while a save is on its way is kept and saved once that save
+    answers; an answer never overwrites text typed since. A value changed from outside replaces the field only when
+    nothing newer was typed, and clears a stale refusal.
+  - A pending edit is saved when the field unmounts (leaving the page) and on `beforeunload` and `pagehide`.
+  - Each field has one always-present, empty `role="status"` that is filled with "Saved", so screen readers hear it.
+  - A refused field save keeps the section's last good view (`settings/use-section.ts`): the bridges answer a refusal
+    with an empty view, which must never be shown. Only that field's note changes; an error over the section stays.
+  - Roles' name and prompt are `AutoSaveText` too (the prompt is `multiline`: Enter is a new line, Ctrl+Enter
+    saves): same behaviour, one implementation.
 
 ## Consequences
 
@@ -46,4 +56,7 @@ The whole-app critique of 2026-11-29 (P1 4, P2 8) found four problems:
   fails on one.
 - Each saved field keeps its own "Saved" note until it is edited again, so two saved fields show two notes.
 - The design review gets every screen in both themes. `uxShot` and `browserShot` take each screen again with the
-  dark theme emulated, as `<name>-dark`.
+  dark theme emulated, as `<name>-dark`. Once a light screen is taken, a failed dark capture fails the test, and the
+  e2e run's teardown fails if any light screen has no `-dark` twin.
+- A commit-style button (Save, Apply, Update, Confirm, Submit, OK, Done) in Settings is a regression. The one listed
+  exception is Confirm for a changed command.

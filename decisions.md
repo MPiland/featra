@@ -3816,3 +3816,12 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - `SettingsView.test` finds the header as `.page-header`.
   - `ProjectChecks.test`, `ProjectProof.test` save by leaving the field or Enter, not Save; "Saved" is scoped to its field.
   - `e2e/card-evidence`, `e2e/ci-proven`, `e2e/local-checks` and `proof-setup.ts` press Enter in the field instead of Save.
+- **PR #107 review (Opus review and the Dev Lead's screenshot review)**, each bug with a regression test that failed first:
+  - A refused field save blanked its section: the bridges answer a refusal with an empty view. Checks, Proof and Pull requests now use `settings/use-section.ts`, which keeps the last good view, leaves the typed text and shows why beside the field (`field-save-refused.test`, through the real `serverChecks`). A field's save changes only its own note; an error over the section stays.
+  - `AutoSaveText` saves one at a time: an edit or a "Use this" made while a save is on its way is saved once it answers, and an answer never overwrites newer text. A pending edit is saved on unmount, `beforeunload` and `pagehide`. A value changed from outside clears a stale refusal and `aria-invalid`, but never replaces newer typed text. Each field keeps one always-present, empty `role="status"` and fills it (`auto-save-timing.test`).
+  - Roles' name and prompt are `AutoSaveText` (the prompt `multiline`: Enter is a new line, Ctrl+Enter saves), not `InlineText`: same behaviour, one implementation.
+  - `--control-h` (32px, tokens.css) is the one control height: buttons, fields and dropdowns, and the page header's min-height.
+  - Review's Back is `PageHeader`'s `lead`, on the title's row, not a row of its own above it; `feat21-page-review` is retaken.
+  - AC5 is enforced: once a light screen is taken a failed dark capture fails the test (`inDark` throws, after putting the theme back), and the e2e teardown fails if a light screen has no `-dark` twin (`ux-shot.test`).
+  - `page-layout.test`: Artifacts' and Plugins' views render directly, and the no-Save check covers any commit-style button (Save, Apply, Update, Confirm, Submit, OK, Done) with Confirm for a changed command as the one listed exception.
+  - Spec-changed tests: `RolesPage.test`, `RolesPageEdit.test` and `e2e/roles` (the prompt and name are fields, no Prompt or Name button); `auto-save-text.test` (the status is always present, empty until Saved); `review-screen.test` and `page-layout.test` (Back inside the page header).

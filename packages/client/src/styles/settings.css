@@ -179,6 +179,22 @@ kbd {
   margin: var(--space-2-5) 0;
 }
 
+/* A role's name and prompt (STORY-80): the label over the field, which saves itself as every Settings field does. */
+.role-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.role-field .text-field {
+  width: 100%;
+}
+
+.role-prompt {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .role-choices,
 .role-actions,
 .role-new,
