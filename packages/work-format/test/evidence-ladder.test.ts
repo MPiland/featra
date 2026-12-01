@@ -34,10 +34,21 @@ describe("evidenceLadder", () => {
     expect(evidenceLadder(marks, []).level).toBe(level);
   });
 
-  it("holds each step by its own mark only: Verified without an agent's report leaves Reported unheld", () => {
+  // Spec change (review of STORY-79): the ladder is cumulative; it held each step by its own mark only before.
+  it("reaches every step up to the highest held: Verified without an agent's report still reaches Reported", () => {
     const ladder = evidenceLadder({ ...none, verified: true }, []);
-    expect(ladder.steps.find((s) => s.step === "reported")?.held).toBe(false);
+    expect(ladder.steps.find((s) => s.step === "reported")?.held).toBe(true);
     expect(ladder.level).toBe("verified");
+  });
+
+  it("reaches no step above the highest held", () => {
+    const ladder = evidenceLadder({ ...none, reported: true, proven: true }, []);
+    expect(ladder.steps).toEqual([
+      { step: "reported", held: true },
+      { step: "verified", held: true },
+      { step: "proven", held: true },
+      { step: "accepted", held: false },
+    ]);
   });
 
   it("counts the proven criteria", () => {
@@ -122,6 +133,11 @@ describe("evidenceGaps", () => {
       const gap = verifiedGap({ checks: checks({ idle: "No check command is set." }) });
       expect(gap).toMatchObject({ text: GAP_COPY.checksIdle("No check command is set."), action: null });
     });
+
+    it("ends the reason with one full stop, whether or not it had one", () => {
+      expect(GAP_COPY.checksIdle("No check command is set.")).toBe("Not verified: No check command is set.");
+      expect(GAP_COPY.checksIdle("No check command is set")).toBe("Not verified: No check command is set.");
+    });
   });
 
   describe("Verified, with checks in CI", () => {
@@ -148,6 +164,13 @@ describe("evidenceGaps", () => {
       expect(verifiedGap({ prState: { ...pr, status } })).toMatchObject({ text, action: null });
     });
 
+    it("says the PR's passing checks are being recorded, not that none passed, before Verified is written", () => {
+      const status = { state: "open" as const, checks: "passing" as const };
+      const gap = verifiedGap({ prState: { ...pr, status } });
+      expect(gap).toMatchObject({ text: GAP_COPY.prPassing, action: null });
+      expect(gap?.text).not.toBe(GAP_COPY.noCi);
+    });
+
     it("says no checks have passed when nothing is known", () => {
       expect(verifiedGap({})).toMatchObject({ text: GAP_COPY.noCi, action: null });
     });
@@ -171,9 +194,15 @@ describe("evidenceGaps", () => {
       expect(gap?.action).toBe("run-checks");
     });
 
-    it("offers Send back, while the story waits on the user, when no test is linked", () => {
-      const gap = evidenceGaps(facts({ marks, proofs: ["none"], awaiting: true, checks: checks({}) }))[0];
+    // Spec change (review of STORY-79): Send back follows whether the card can send back, not whether it waits on Accept.
+    it("offers Send back, when the card can send back, when no test is linked", () => {
+      const gap = evidenceGaps(facts({ marks, proofs: ["none"], canSendBack: true, checks: checks({}) }))[0];
       expect(gap).toMatchObject({ step: "proven", action: "send-back" });
+    });
+
+    it("offers no Send back when the card can't send back, even while it waits on the user", () => {
+      const gap = evidenceGaps(facts({ marks, proofs: ["none"], awaiting: true, checks: checks({}) }))[0];
+      expect(gap).toMatchObject({ step: "proven", action: null });
     });
 
     it("gives Run checks to the first gap only", () => {
@@ -188,6 +217,14 @@ describe("evidenceGaps", () => {
       { step: "accepted", text: GAP_COPY.notAccepted, action: "accept" },
     ]);
   });
+
+  it("says what a read-only card is missing, with no action, since it can't take one", () => {
+    const gaps = evidenceGaps(
+      facts({ marks: none, proofs: ["none"], checks: checks({}), awaiting: true, canSendBack: true, readOnly: true }),
+    );
+    expect(gaps.map((g) => g.step)).toEqual(["verified", "proven", "accepted"]);
+    expect(gaps.map((g) => g.action)).toEqual([null, null, null]);
+  });
 });
 
 describe("the ladder's checks for the client", () => {
@@ -201,7 +238,11 @@ describe("the ladder's checks for the client", () => {
   it("drop what isn't a ladder or a gap", () => {
     expect(
       normalizeLadder({ level: "proven", steps: [{ step: "verified", held: true }], proven: { done: -1 } }),
-    ).toEqual({ ...evidenceLadder({ ...none, verified: true }, []), level: null });
+    ).toEqual(evidenceLadder(none, []));
+    // A step held below the level the wire names is reached, as evidenceLadder has it (cumulative).
+    expect(normalizeLadder({ level: "verified", steps: [{ step: "verified", held: true }] })).toEqual(
+      evidenceLadder({ ...none, verified: true }, []),
+    );
     expect(normalizeLadder(null)).toEqual(evidenceLadder(none, []));
     expect(
       normalizeGaps([
@@ -239,5 +280,11 @@ describe("buildCardView's ladder (STORY-79)", () => {
     const v = view(base);
     expect(v.gaps.map((g) => g.step)).toEqual(["verified", "proven"]);
     expect(normalizeCardView(JSON.parse(JSON.stringify(v)))).toEqual(v);
+  });
+
+  it("points the Proven gap to Send back only where the card can send back", () => {
+    const proven = (v: ReturnType<typeof view>) => v.gaps.find((g) => g.step === "proven")?.action;
+    expect(proven(view(base))).toBeNull();
+    expect(proven(view(setStatus(base, "Acceptance", "session:abc", at(6))))).toBe("send-back");
   });
 });

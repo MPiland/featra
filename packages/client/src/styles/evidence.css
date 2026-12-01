@@ -37,7 +37,7 @@
 }
 
 .evidence-note {
-  color: var(--warn);
+  color: var(--tone);
 }
 
 /* Why a screenshot wasn't attached (STORY-25), with the dev server's last output folded away. */

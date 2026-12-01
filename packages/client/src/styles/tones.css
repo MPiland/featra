@@ -1,21 +1,51 @@
 /*
  * The tone map (STORY-79, ADR 0054): the one place a status colour is chosen. Each tone means one thing and has its own
- * token, as work-format's TONE_COLOURS lists them; apps/desktop/test/tone-colours.test.ts holds the two together and
- * checks that no two tones share a colour. An element draws its tone with var(--tone).
+ * token, as work-format's TONE_COLOURS lists them; apps/desktop/test/tone-colours.test.ts holds the two together, checks
+ * that no two tones share a colour, and that no other stylesheet names a status token but for its listed exceptions
+ * (an error message, a form's validation, a destructive action). An element draws its tone with var(--tone): one whose
+ * status changes takes a `.tone-*` class; one whose status is fixed by what it is is listed under its tone here.
  */
-.tone-done {
+.tone-done,
+.fp-key-done,
+.fp-line-done,
+.rv-merged {
   --tone: var(--ok);
 }
+/* In review. */
 .tone-review {
   --tone: var(--pur);
 }
 .tone-active {
   --tone: var(--active);
 }
-.tone-attention {
+/*
+ * Worth a look: a draft or chat waiting on the user (the Review badge, STORY-8 ruling 9), work added after the baseline,
+ * a stale copy, what didn't merge, a note, a warning, a paused agent.
+ */
+.tone-attention,
+.badge-review,
+.scope-added,
+.stale-copy,
+.stale-mark,
+.work-problems summary,
+.not-merged,
+.design-review-note,
+.evidence-note,
+.chat-warning,
+.rv-asked-badge,
+.rv-asked-list,
+.role-full,
+.browser-agent.paused .browser-agent-dot {
   --tone: var(--warn);
 }
-.tone-failed {
+/* Something failed or is broken: failing checks, a failed tool or turn, a bug and the open bugs. */
+.tone-failed,
+.checks-status.bad,
+.chat-tool-mark,
+.chat-tool.bad .chat-tool-name,
+.chat-notice.bad,
+.row-bug,
+.scope-bugs {
   --tone: var(--bad);
 }
 .tone-idle {

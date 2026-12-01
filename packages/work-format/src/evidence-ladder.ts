@@ -30,18 +30,28 @@ export const AC_PROOFS: readonly AcProof[] = ["passed", "failed", "missing", "li
 export interface EvidenceLadder {
   /** The highest step the card holds, or null when it holds none. */
   level: LadderStep | null;
-  /** Every step in order, and whether the card holds it. Each is held by its own mark only. */
+  /** Every step in order, and whether the card has reached it: each step up to the highest mark held counts as reached. */
   steps: { step: LadderStep; held: boolean }[];
   /** How many criteria are proven, of how many. */
   proven: { done: number; total: number };
 }
 
-/** The ladder of a card with these marks and these criteria's proofs. */
+/** Every step, each reached when it is at or below `level`. */
+function stepsTo(level: LadderStep | null): EvidenceLadder["steps"] {
+  const top = level === null ? -1 : LADDER_STEPS.indexOf(level);
+  return LADDER_STEPS.map((step, i) => ({ step, held: i <= top }));
+}
+
+/**
+ * The ladder of a card with these marks and these criteria's proofs. The ladder is cumulative (ADR 0054): a card
+ * Verified, Proven or Accepted has reached every step below it, even one whose own mark it lacks (a stage the user moved
+ * isn't Reported, but a Verified card has passed that step).
+ */
 export function evidenceLadder(marks: LadderMarks, proofs: readonly AcProof[]): EvidenceLadder {
-  const steps = LADDER_STEPS.map((step) => ({ step, held: marks[step] }));
+  const level = LADDER_STEPS.findLast((step) => marks[step]) ?? null;
   return {
-    level: steps.findLast((s) => s.held)?.step ?? null,
-    steps,
+    level,
+    steps: stepsTo(level),
     proven: { done: proofs.filter((p) => p === "passed").length, total: proofs.length },
   };
 }
@@ -71,13 +81,14 @@ export interface EvidenceGap {
 
 export const GAP_COPY = {
   checksRunning: "Not verified: checks are running.",
-  checksIdle: (why: string) => `Not verified: ${why}`,
+  checksIdle: (why: string) => `Not verified: ${why.trim().replace(/\.+$/, "")}.`,
   checksFailed: "Not verified: the last checks failed.",
   checksNotRun: "Not verified: checks haven't run.",
   noPr: "Not verified: there's no PR yet.",
   prOpening: "Not verified: the PR is opening.",
   prFailing: "Not verified: the PR's checks failed.",
   prPending: "Not verified: the PR's checks are running.",
+  prPassing: "Not verified yet: the PR's checks passed and are being recorded.",
   noCi: "Not verified: no checks have passed.",
   notProven: (parts: string) => `Not proven: ${parts}.`,
   proofParts: {
@@ -101,6 +112,10 @@ export interface GapFacts {
   checks?: CardChecks;
   prState?: CardPr;
   awaiting: boolean;
+  /** Send back is open to it (waiting on the user, no design review pending): the Proven gap can point to it. */
+  canSendBack?: boolean;
+  /** The card can't be edited where it is (read-only): its gaps still say what is missing, but offer no action. */
+  readOnly?: boolean;
 }
 
 const gap = (text: string, action: GapAction | null = null): EvidenceGap => ({ step: "verified", text, action });
@@ -115,6 +130,7 @@ function verifiedGap({ checks, prState }: GapFacts): EvidenceGap {
   if (prState?.create) return gap(GAP_COPY.noPr, "create-pr");
   if (prState?.status?.checks === "failing") return gap(GAP_COPY.prFailing);
   if (prState?.status?.checks === "pending") return gap(GAP_COPY.prPending);
+  if (prState?.status?.checks === "passing") return gap(GAP_COPY.prPassing);
   return gap(GAP_COPY.noCi);
 }
 
@@ -126,14 +142,14 @@ function provenGap(f: GapFacts): EvidenceGap {
     .map(([p, n]) => GAP_COPY.proofParts[p](n));
   const runnable = f.proofs.some((p) => p !== "passed" && p !== "none");
   const idle = f.checks && !f.checks.running && !f.checks.idle;
-  const action: GapAction | null = idle && runnable ? "run-checks" : f.awaiting ? "send-back" : null;
+  const action: GapAction | null = idle && runnable ? "run-checks" : f.canSendBack ? "send-back" : null;
   return { step: "proven", text: GAP_COPY.notProven(parts.join(", ")), action };
 }
 
 /**
  * What a story or bug in review is missing on the ladder, step by step: Verified (its checks), Proven (its criteria
  * without a passing test) and Accepted (while it waits on the user). Reported isn't asked for: it is an agent's word.
- * A run-checks action never comes twice; the first gap that offers it keeps it.
+ * A run-checks action never comes twice; the first gap that offers it keeps it. A read-only card's gaps offer none.
  */
 export function evidenceGaps(f: GapFacts): EvidenceGap[] {
   if ((f.type !== "story" && f.type !== "bug") || !f.inReview) return [];
@@ -142,7 +158,7 @@ export function evidenceGaps(f: GapFacts): EvidenceGap[] {
   if (!f.marks.proven && f.proofs.some((p) => p !== "passed")) gaps.push(provenGap(f));
   if (!f.marks.accepted && f.awaiting) gaps.push({ step: "accepted", text: GAP_COPY.notAccepted, action: "accept" });
   const runs = gaps.findIndex((g) => g.action === "run-checks");
-  for (const [i, g] of gaps.entries()) if (g.action === "run-checks" && i !== runs) g.action = null;
+  for (const [i, g] of gaps.entries()) if (f.readOnly || (g.action === "run-checks" && i !== runs)) g.action = null;
   return gaps;
 }
 
@@ -157,10 +173,11 @@ export function normalizeLadder(raw: unknown): EvidenceLadder {
       .filter(isRecord)
       .flatMap((s) => (s.held === true && isOneOf(LADDER_STEPS, s.step) ? [s.step] : [])),
   );
+  const level = isOneOf(LADDER_STEPS, r.level) && held.has(r.level) ? r.level : null;
   const proven = isRecord(r.proven) ? r.proven : {};
   return {
-    level: isOneOf(LADDER_STEPS, r.level) && held.has(r.level) ? r.level : null,
-    steps: LADDER_STEPS.map((step) => ({ step, held: held.has(step) })),
+    level,
+    steps: stepsTo(level),
     proven: { done: count(proven.done), total: count(proven.total) },
   };
 }

@@ -30,10 +30,10 @@
   gap: var(--space-2);
   margin: 0;
   padding: var(--space-1-5) var(--space-2-5);
-  border-left: 2px solid var(--warn);
+  border-left: 2px solid var(--tone);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
-  color: var(--warn);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: var(--tone);
   font-size: var(--text-sm);
   line-height: 18px;
 }

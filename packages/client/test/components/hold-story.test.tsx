@@ -20,6 +20,7 @@ const cards = (status = "In Review") => ({
 });
 type Host = Parameters<typeof renderApp>[0];
 type App = ReturnType<typeof renderApp>;
+const noop = (): void => {};
 
 const rowOf = () => screen.getByRole("row", { name: /Spawn five/ });
 const story = (app: App) => app.cardsIn(PROJECT.dir).find((c) => c.id === "STORY-5") as Card;
@@ -109,6 +110,22 @@ describe("STORY-61 AC1: Hold is a toggle on a story in its Work row and its card
     expect((await within(pane).findByRole("alert")).textContent).toBe(error);
     expect((await holdItem(app, pane)).getAttribute("aria-disabled")).toBeNull();
   });
+
+  // Regression (review of STORY-79): the pane's Hold lost its busy guard when it moved into More.
+  it("is disabled in the card pane while a turn is in flight, so a second press sends nothing", async () => {
+    let release = noop;
+    const app = await shown({
+      review: { holdStory: () => new Promise((done) => (release = () => done({ ok: true }))) },
+    });
+    const pane = await openPane(app);
+    await app.user.click(await holdItem(app, pane));
+    const item = await holdItem(app, pane);
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    await app.user.click(item);
+    expect(app.calls.filter((c) => c.startsWith("holdStory:"))).toEqual([`holdStory:${PROJECT.dir}:STORY-5:true`]);
+    release();
+    await waitFor(() => expect(item.getAttribute("aria-disabled")).toBeNull());
+  });
 });
 
 describe("STORY-61 AC2: Merge still works on a held story", () => {
@@ -134,13 +151,19 @@ describe("STORY-61 AC4: a held story is easy to spot on its row", () => {
   });
 });
 
-describe("FEAT-8 design review: Held is the row's mark only", () => {
-  it("shows Hold pressed in the card pane with no Held mark there", async () => {
+// Spec change (review of STORY-79): with Hold moved into More, the card pane's header says Held beside the stage, so a
+// held story is easy to spot there too. FEAT-8's design review had kept the mark to the row while Hold was a button.
+describe("STORY-79 review: Held shows beside the stage in the card pane", () => {
+  it("shows Hold checked in More and a Held mark beside the stage while held, and no mark once let go", async () => {
     const app = await shown();
     await app.user.click(hold(rowOf()) as HTMLElement);
     await within(rowOf()).findByText(`· ${MERGE_COPY.held}`, { exact: false });
     const pane = await openPane(app);
     await expectChecked(app, pane, "true");
-    expect(within(pane).queryByText(`· ${MERGE_COPY.held}`, { exact: false })).toBeNull();
+    const mark = within(pane).getByText(MERGE_COPY.held, { exact: true, selector: ".card-held" });
+    const stage = within(pane).getByRole("button", { name: /^Status: / });
+    expect(mark.parentElement).toBe(stage.closest(".card-prop-status"));
+    await app.user.click(hold(rowOf()) as HTMLElement);
+    await waitFor(() => expect(within(pane).queryByText(MERGE_COPY.held, { selector: ".card-held" })).toBeNull());
   });
 });

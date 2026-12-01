@@ -29,7 +29,7 @@ export interface CardStageActionsProps {
 
 /**
  * The card's one action bar (STORY-79): the stage's main action first (a story's Accept, or Merge; a draft's Approve; a
- * feature's Start), then the secondary ones (Send back, the story's agent, Preview, Browser, a feature's review screen),
+ * feature's Start), then the secondary ones (Send back, a story's Start, Preview, Browser, a feature's review screen),
  * then More, which holds Hold and Abandon. Each action keeps its own behaviour and confirmation; Abandon's question and
  * a refusal show under the bar, and focus comes back to More. A story's design review (STORY-73) stays a block of its
  * own below.
@@ -57,6 +57,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
       id: `${id}-hold`,
       label: MERGE_COPY.hold,
       checked: held,
+      disabled: hold.busy,
       onSelect: () => void hold.run(() => work.holdStory(dir, id, !held)),
     });
   }
@@ -97,7 +98,8 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
           />
         )}
         {children}
-        {isStory && <StoryAgent id={id} />}
+        {/* A story's Start; its agent, model and Session are on the line under the title. */}
+        {isStory && <StoryAgent id={id} part="start" />}
         {view.preview && (
           <PreviewStory key={`preview-${id}`} id={id} preview={(story) => work.previewStory(dir, story)} />
         )}

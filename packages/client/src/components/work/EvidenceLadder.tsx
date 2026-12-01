@@ -26,17 +26,25 @@ export function LadderStepper({ ladder }: { ladder: EvidenceLadder }) {
 }
 
 /**
- * The ladder on a story's Work row (STORY-79): four pips before its title, lit in their tones, that say the steps held
- * to a screen reader, and the highest with the proven count on hover.
+ * The ladder on a story's Work row (STORY-79): four pips before its title, lit in their tones (a claim, Reported alone,
+ * also has its own shape, so it isn't told by colour only), and the highest with the proven count on hover. The steps
+ * reached and the proven count are said in words too, under `id`: the row's open button names it as its description,
+ * so keyboard and screen reader users hear it.
  */
-export function LadderPips({ ladder }: { ladder: EvidenceLadder }) {
+export function LadderPips({ ladder, id }: { ladder: EvidenceLadder; id?: string }) {
   const { level, proven } = ladder;
   return (
     <span className="ladder-pips" data-tip={EVIDENCE_COPY.rowTip(level, proven.done, proven.total)}>
       {ladder.steps.map(({ step }) => (
         <i key={step} className={`tone-${stepTone(ladder, step)}`} aria-hidden="true" />
       ))}
-      <span className="sr-only">{EVIDENCE_COPY.rowHeld(ladder.steps.filter((s) => s.held).map((s) => s.step))}</span>
+      <span id={id} className="sr-only">
+        {EVIDENCE_COPY.rowHeld(
+          ladder.steps.filter((s) => s.held).map((s) => s.step),
+          proven.done,
+          proven.total,
+        )}
+      </span>
     </span>
   );
 }

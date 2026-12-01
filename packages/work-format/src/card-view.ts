@@ -2,7 +2,7 @@
  * A card as the card pane shows it (ADR 0017): its text, evidence marks, each AC's proof, and the status and parent
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
-import { awaitingAcceptance } from "./acceptance.ts";
+import { awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
@@ -84,10 +84,21 @@ export function buildCardView(
   const proofs = card.acs.map((_, i) => proof(i));
   const awaiting = awaitingAcceptance(card, ctx.config);
   const inReview = stageTone(card.status, ctx.config) === "review";
-  const gaps = evidenceGaps({ type: card.type, inReview, marks, proofs, checks, prState, awaiting });
   const runs = provenRuns(card);
   const draftChat = card.type === "feature" && needsReview(card) ? draftedBy(card) : null;
   const readOnly = readOnlyReason(owned, checkedOut, ctx.config.baseBranch);
+  const canSendBack = readOnly === null && sendBackRefusal(card, card.id, ctx.config) === null;
+  const gaps = evidenceGaps({
+    type: card.type,
+    inReview,
+    marks,
+    proofs,
+    checks,
+    prState,
+    awaiting,
+    canSendBack,
+    readOnly: readOnly !== null,
+  });
   const held = holdOf(owned, ctx.config, readOnly === null);
   const notMerged = card.type === "story" ? notMergedOf(card) : null;
   const mergedInto = card.history.findLast((e) => e.field === "merged")?.to ?? null;

@@ -1,22 +1,34 @@
 import { CARD_COPY, PR_COPY, type CardView, type ReviewResult } from "../../card-pane.ts";
 import { PrChip } from "./PrChip.tsx";
-import { useAction } from "./useAction.ts";
+import { useAction, type Action } from "./useAction.ts";
 import { Button } from "../controls/Button.tsx";
 
 /**
  * The card's PR section (STORY-11): the PR chip once the story has a PR; while it has none, Create PR when GitHub is
  * usable and the story is in review in its worktree, "Opening PR…" while Featra pushes and opens it, and why the last
- * try failed; and what CI's test report didn't prove for the PR's head (STORY-57).
+ * try failed; and what CI's test report didn't prove for the PR's head (STORY-57). `action` is Create PR's state when the
+ * card shares it with a gap (STORY-79); while the gap offers it (`offer` false), the button and its refusal show there.
  */
-export function StoryPr({ view, onCreate }: { view: CardView; onCreate: () => Promise<ReviewResult> }) {
-  const { busy, error, run } = useAction();
+export function StoryPr({
+  view,
+  onCreate,
+  action,
+  offer = true,
+}: {
+  view: CardView;
+  onCreate: () => Promise<ReviewResult>;
+  action?: Action;
+  offer?: boolean;
+}) {
+  const own = useAction();
+  const { busy, error, run } = action ?? own;
   const pr = view.prState;
   const opening = busy || pr?.opening === true;
   return (
     <section className="card-sec" aria-label={CARD_COPY.pr}>
       <h3 className="sh">
         <span>{CARD_COPY.pr}</span>
-        {!view.pr && pr?.create && (
+        {!view.pr && pr?.create && offer && (
           <Button size="sm" disabled={opening} onClick={() => void run(onCreate)}>
             {PR_COPY.create}
           </Button>
@@ -46,7 +58,7 @@ export function StoryPr({ view, onCreate }: { view: CardView; onCreate: () => Pr
           )}
         </div>
       )}
-      {error && (
+      {offer && error && (
         <p className="card-error" role="alert">
           {error}
         </p>

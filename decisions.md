@@ -3786,3 +3786,14 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - Should a feature's Start be the bar's primary when the feature has no review yet?
   - A PR merged outside Featra: say it (as now), or offer to record the story merged?
   - Run checks and Create PR show both in the gap and in their sections. Keep both, or only the gap's?
+
+## 2026-11-30 — STORY-79 review fixes (developer)
+
+- **Answers from the review**: a gap needs no missing-evidence-file step; in In Review the Proven gap offers Send back only where the card can send back; a feature's Start is the bar's primary; no new action for a PR merged outside Featra (a retry is on the roadmap).
+- **Cumulative ladder**: supersedes "each step by its own mark". The level is the highest step marked and every step up to it is held, so a Verified story reads Reported too. ADR 0054 updated.
+- **One action, one place, one busy state**: while a gap offers Run checks or Create PR, the Checks or PR section leaves out its own button; both share one `useAction`, so a run in flight can't be started twice. Supersedes "whose own buttons stay".
+- **Hold in More** is disabled while its turn is in flight (a check item can be disabled now); the card's header says Held beside the stage.
+- **Tones**: every fixed status colour goes through `tones.css` (an element listed under its tone, drawn with `var(--tone)`). `tone-colours.test` scans every client sheet; the exceptions are error messages, form validation and destructive actions, each with a reason. The Review badge keeps `--warn` (STORY-8 ruling 9) through the attention tone.
+- **Header**: the title rendered at body size because `button.inline-text { font: inherit }` outranked `.card-title`; the rule is `.inline-text.card-title` now. The agent and model sit on a line under the title, out of the bar. The ladder keeps to one line, a long check command wraps, and the pane never scrolls sideways; the e2e journey measures all three.
+- **Row ladder**: the row's open button is described by the ladder's text (steps held and the proven count); the Reported pip is square.
+- **Copy**: one full stop on a checks-idle reason; CI-mode Verified says passing checks are being recorded; a read-only card's gaps name no action.

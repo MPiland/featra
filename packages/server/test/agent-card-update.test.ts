@@ -147,25 +147,33 @@ describe("AC2: the owner copy, history, and the feature list", () => {
     expect(w.repo.git(five(), "log", "--format=%s", "-1")).not.toContain("STORY-5");
   });
 
+  // Spec change (STORY-79 review): a row says Reported through its evidence ladder, whose Reported step is held, in
+  // place of its own `reported` flag.
   it("shows on the Work list at once, marked Reported, and pushes it to a watcher", async () => {
     const list = (await w.window.ask("work.watch", { dir: w.repo.main })).result;
     const card = await w.card("STORY-5", five());
     expect(rowOf(list, "STORY-5")).toMatchObject({
       stage: card.status,
-      reported: true,
       tasks: count(card.tasks),
       criteria: count(card.acs),
     });
-    expect(rowOf(list, "STORY-7")).not.toHaveProperty("reported");
+    expect(reportedOf(rowOf(list, "STORY-5"))).toBe(true);
+    expect(reportedOf(rowOf(list, "STORY-7"))).toBe(false);
     await update(session, { addTasks: ["Pushed task"] });
     const push = await w.window.socket.next(
       (f) =>
         f.event === "work.list" &&
         (rowOf(f.data, "STORY-5")?.tasks as { total: number })?.total === card.tasks.length + 1,
     );
-    expect(rowOf(push.data, "STORY-5")).toMatchObject({ reported: true });
+    expect(reportedOf(rowOf(push.data, "STORY-5"))).toBe(true);
   });
 });
+
+/** Whether a Work row's evidence ladder holds its Reported step. */
+function reportedOf(row: unknown): boolean | undefined {
+  const steps = (row as { ladder?: { steps: { step: string; held: boolean }[] } } | undefined)?.ladder?.steps;
+  return steps?.find((s) => s.step === "reported")?.held;
+}
 
 const sixText = () => readFile(join(six(), ".featra", "cards", "STORY-6-card.md"), "utf8");
 

@@ -10,15 +10,14 @@ export const EVIDENCE_COPY = {
   /** After a step's name, for a screen reader: whether the card holds it. */
   yes: ": yes",
   no: ": no",
-  /** A Work row's ladder, as a screen reader hears it: each step held, in order. */
-  rowHeld: (held: readonly LadderStep[]) =>
-    `Evidence: ${held.length ? held.map((s) => LADDER_LABELS[s]).join(", ") : "none"}`,
+  /** A Work row's ladder, as a screen reader hears it: each step reached, in order, and the proven count. */
+  rowHeld: (held: readonly LadderStep[], done: number, total: number) =>
+    `Evidence: ${held.length ? held.map((s) => LADDER_LABELS[s]).join(", ") : "none"} · ${done} of ${total} proven`,
   /** A Work row's ladder on hover: the highest step, and how many criteria are proven. */
   rowTip: (level: LadderStep | null, done: number, total: number) =>
     `${level ? LADDER_LABELS[level] : "No evidence"} · ${done} of ${total} proven`,
   proven: (done: number, total: number) => `${done} of ${total} proven`,
-  /** A criterion ticked with no passing linked test: a claim, not done. */
-  reported: "Reported",
+  /** A criterion ticked with no passing linked test (shown as the ladder's Reported): a claim, not done. */
   reportedTip: "Ticked, with no passing test yet",
   gaps: "Missing evidence",
   /** What a gap whose action sits in the action bar points to. */

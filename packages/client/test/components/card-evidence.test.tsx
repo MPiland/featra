@@ -6,7 +6,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { GAP_COPY } from "@featra/work-format/evidence-ladder";
+import { GAP_COPY, LADDER_LABELS } from "@featra/work-format/evidence-ladder";
 import { PR_STAGE_COPY } from "@featra/work-format/pr-stage";
 import {
   ABANDON_COPY,
@@ -66,7 +66,7 @@ async function openPane(status: string, host: Host = {}, change?: (c: Card) => C
 }
 
 describe("AC1: the ladder leads the card's header and the story's Work row", () => {
-  it("draws the title, then the ladder as a stepper with the highest step held as current", async () => {
+  it("draws the title, then the ladder as a stepper, with no step current while none is reached", async () => {
     const { pane } = await openPane("In Review");
     const title = within(pane).getByRole("button", { name: "Title: Spawn five" });
     const ladder = within(pane).getByRole("list", { name: EVIDENCE_COPY.ladder });
@@ -92,7 +92,7 @@ describe("AC1: the ladder leads the card's header and the story's Work row", () 
     const pips = rowOf().querySelector<HTMLElement>(".ladder-pips") as HTMLElement;
     const title = within(rowOf()).getByRole("button", { name: "Spawn five" });
     expect(pips.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(pips.textContent).toBe(EVIDENCE_COPY.rowHeld([]));
+    expect(pips.textContent).toBe(EVIDENCE_COPY.rowHeld([], 0, 2));
     expect(pips.getAttribute("data-tip")).toBe(EVIDENCE_COPY.rowTip(null, 0, 2));
   });
 });
@@ -102,7 +102,7 @@ describe("AC2: a criterion ticked without a passing linked test is Reported", ()
     const { pane } = await openPane("In Review");
     const section = within(pane).getByRole("region", { name: "Acceptance criteria" });
     const ticked = within(section).getByText("Spawns five").closest("li") as HTMLElement;
-    expect(within(ticked).getByText(EVIDENCE_COPY.reported).getAttribute("data-tip")).toBe(EVIDENCE_COPY.reportedTip);
+    expect(within(ticked).getByText(LADDER_LABELS.reported).getAttribute("data-tip")).toBe(EVIDENCE_COPY.reportedTip);
     expect(ticked.getAttribute("data-standing")).toBe("reported");
     expect(section.textContent).toContain(EVIDENCE_COPY.proven(0, 2));
   });
@@ -111,7 +111,7 @@ describe("AC2: a criterion ticked without a passing linked test is Reported", ()
     const { pane } = await openPane("In Review", {}, proven);
     const section = within(pane).getByRole("region", { name: "Acceptance criteria" });
     const ticked = within(section).getByText("Spawns five").closest("li") as HTMLElement;
-    expect(within(ticked).queryByText(EVIDENCE_COPY.reported)).toBeNull();
+    expect(within(ticked).queryByText(LADDER_LABELS.reported)).toBeNull();
     expect(section.textContent).toContain(EVIDENCE_COPY.proven(1, 2));
   });
 });

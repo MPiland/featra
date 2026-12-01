@@ -32,10 +32,14 @@
 }
 
 .checks-status.bad {
-  color: var(--bad);
+  color: var(--tone);
 }
 
+/* The check command wraps inside its own line, anywhere, so a long one never widens the pane. */
 .checks-status code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--tx3);
   font-size: var(--text-sm);
 }
@@ -73,5 +77,5 @@
 }
 
 .design-review-note {
-  color: var(--warn);
+  color: var(--tone);
 }

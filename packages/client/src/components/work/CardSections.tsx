@@ -1,6 +1,6 @@
 import type { CardEdit, CardView } from "../../card-pane.ts";
 import { CARD_COPY } from "../../card-pane.ts";
-import type { AcStanding } from "@featra/work-format/evidence-ladder";
+import { LADDER_LABELS, type AcStanding } from "@featra/work-format/evidence-ladder";
 import { standingTone } from "@featra/work-format/status-tones";
 import { EVIDENCE_COPY } from "../../card-evidence.ts";
 import { CheckIcon } from "../icons.tsx";
@@ -70,7 +70,7 @@ function Standing({ standing }: { standing: AcStanding }) {
   if (standing === "open") return <span className="box0" aria-hidden="true" />;
   return (
     <span className={`ac-reported tone-${standingTone(standing)}`} data-tip={EVIDENCE_COPY.reportedTip}>
-      {EVIDENCE_COPY.reported}
+      {LADDER_LABELS.reported}
     </span>
   );
 }

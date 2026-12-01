@@ -89,7 +89,6 @@ function storyRow(
     agent: card.agent,
     model: card.model,
     session: card.sessions.at(-1) ?? null,
-    ...(ev.reported ? { reported: true as const } : {}),
     ladder: evidenceLadder(ev, proofs),
     stopped: stoppedIn(card, tone),
     awaiting: editable.has(card.id) && awaitingAcceptance(card, config),

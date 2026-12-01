@@ -1,12 +1,13 @@
 /* Evidence first on the card (STORY-79): the ladder stepper, a row's ladder pips, the gaps, a Reported criterion and
    the one action bar with its More menu. Colours come from tones.css. */
 
-/* The ladder as a stepper: each step joined to the next by a short line, the current one in bold. */
+/* The ladder as a stepper: each step joined to the next by a short line, the current one in bold. It keeps to one line
+   at the pane's default width (400px): the steps sit close and the joining lines are short. */
 .ladder {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -22,7 +23,7 @@
 
 .ladder-step + .ladder-step::before {
   content: "";
-  width: var(--space-3);
+  width: var(--space-2);
   height: var(--space-px);
   margin-right: var(--space-1);
   background: var(--line);
@@ -49,6 +50,11 @@
 .ladder-pips i.tone-idle {
   background: transparent;
   box-shadow: inset 0 0 0 var(--space-px) var(--tx3);
+}
+
+/* A claim (Reported alone) is a square pip, not a round one: its shape says it, not only its colour. */
+.ladder-pips i.tone-attention {
+  border-radius: 0;
 }
 
 /* What the card is missing, one line a step, each with its action. */
@@ -79,26 +85,39 @@
   line-height: var(--leading-tight);
 }
 
-/* The action bar keeps one line in a narrow pane: the agent and model's name gives way first, as on the story's row;
-   its Session and the bar's actions stay whole. */
-.card-action-bar > .story-agent {
+/* The story's line under the title (STORY-79): its agent and model, its Session and Stop. The name gives way first. */
+.card-head > .story-agent {
   display: flex;
-  flex: 1 1 0;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  margin-left: 0;
+  font-size: var(--text-sm);
 }
 
-.card-action-bar > .story-agent > * {
+.card-head > .story-agent > * {
   flex: none;
 }
 
-.card-action-bar > .story-agent > .story-agent-name {
+.card-head > .story-agent > .story-agent-name {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The stage, and Held beside it while the story is held back from auto-merge. */
+.card-prop-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.card-held {
+  flex: none;
+  font-size: var(--text-sm);
 }
 
 /* More opens its menu under itself, on its right edge: it is the bar's last control. */

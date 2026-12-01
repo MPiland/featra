@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 import type { FeatureRow, StoryRow, Tone } from "@featra/work-format/work-list";
 import { featureStatusLabel, PROGRESS_COPY, WORK_COPY } from "../../work-list.ts";
 import { BugIcon, ChevronRightIcon, ProgressIcon } from "../icons.tsx";
@@ -53,6 +53,7 @@ export function Story({ story }: { story: StoryRow }) {
   const shown = selected === story.id;
   const agents = useContext(StoryAgentsContext);
   const columns = useWorkColumns();
+  const evidenceId = useId();
   // Send back's form opens below the row, across its width, not in the name cell.
   const [below, setBelow] = useState<HTMLElement | null>(null);
   const pr = story.pr ? <PrChip url={story.pr} status={story.prStatus} compact /> : null;
@@ -62,7 +63,7 @@ export function Story({ story }: { story: StoryRow }) {
     <span key="name" role="cell" className="pn">
       <span className="pn-title">
         {/* The evidence ladder leads the row (STORY-79). */}
-        <LadderPips ladder={story.ladder} />
+        <LadderPips ladder={story.ladder} id={evidenceId} />
         {story.type === "bug" && (
           <span className="row-bug" role="img" aria-label={WORK_COPY.bug}>
             <BugIcon />
@@ -74,6 +75,7 @@ export function Story({ story }: { story: StoryRow }) {
           data-control="row"
           aria-expanded={shown}
           aria-controls={shown ? paneId : undefined}
+          aria-describedby={evidenceId}
           onClick={() => open(story.id)}
         >
           {story.title}

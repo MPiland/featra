@@ -111,6 +111,24 @@ test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap
     await expect(gaps).toContainText("Not verified: the last checks failed.", { timeout: 30_000 });
     await expect(gaps).toContainText("Not proven: 2 with no linked test.");
     await shots(page, "gaps");
+    // The title is a heading at the large size, the ladder keeps to one line in either theme, and the long failing
+    // check command wraps in its own line, so the pane never scrolls sideways.
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const look = await card.locator(".card-body").evaluate((body) => {
+        const title = body.querySelector(".card-title");
+        const tops = [...body.querySelectorAll(".ladder-step")].map((s) => Math.round(s.getBoundingClientRect().top));
+        return {
+          title: title ? getComputedStyle(title).fontSize : "",
+          large: getComputedStyle(document.documentElement).getPropertyValue("--text-lg").trim(),
+          lines: new Set(tops).size,
+          sideways: body.scrollWidth - body.clientWidth,
+        };
+      });
+      expect(look.title).toBe(look.large);
+      expect({ lines: look.lines, sideways: look.sideways }).toEqual({ lines: 1, sideways: 0 });
+    }
+    await page.emulateMedia({ colorScheme: null });
     writeFileSync(join(folder, "ok.txt"), "ok\n");
     await gaps.getByRole("button", { name: "Run checks" }).click();
     await expect(ladder).toContainText("Verified: yes", { timeout: 30_000 });

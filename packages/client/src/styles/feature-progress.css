@@ -85,7 +85,7 @@
 }
 
 .fp-key-done {
-  --key: var(--ok);
+  --key: var(--tone);
 }
 
 .fp-chart {
@@ -117,7 +117,7 @@
 }
 
 .fp-line-done {
-  stroke: var(--ok);
+  stroke: var(--tone);
 }
 
 .fp-days {
