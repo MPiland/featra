@@ -85,7 +85,7 @@ describe("approving where main's checkout isn't ready", () => {
     f.repo.git(f.repo.main, "checkout", "-q", "--detach");
     const at = f.head();
     await expect(f.review.approve(f.repo.main, feature)).rejects.toThrow(
-      "Main's checkout is detached. Check out main first.",
+      "The project isn't on any branch. Switch it to main first.",
     );
     expect(f.head()).toBe(at);
     expect((await f.read(feature)).status).toBe("draft");

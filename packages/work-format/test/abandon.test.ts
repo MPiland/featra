@@ -169,7 +169,7 @@ describe("the warning (AC1)", () => {
     expect(atRisk(w)).toBe(true);
     const lines = warningLines(w);
     expect(lines.risks).toEqual([
-      "7 uncommitted files: a.ts, b.ts, c.ts, d.ts, e.ts and 2 more",
+      "7 files with changes not committed: a.ts, b.ts, c.ts, d.ts, e.ts and 2 more",
       "1 commit only on this branch: abc1234 Add a",
       "PR #12 closes",
     ]);

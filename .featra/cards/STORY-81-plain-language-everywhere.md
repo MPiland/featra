@@ -58,6 +58,7 @@ As a builder who isn't an engineer, I can read every screen without knowing tool
 - [x] Minor list: Work titles on hover, "No stories yet", review heading, Back, one focus mark in menus
 - [x] E2E journey with new shots feat21-plain-chat-tools and feat21-plain-evidence-tip
 - [x] ADR 0056 and decisions.md
+- [x] Review of PR #108: command labels by program, narrow hidden-detail rules, notices and prompts through shownText, the copy-table gate, tooltip placement, quiet tool rows
 
 ## Notes
 
@@ -72,3 +73,5 @@ From the whole-app critique of 2026-11-29 (heuristic 2 and the minor observation
   - The Reported tip now comes from EVIDENCE_WORDS: client card-evidence.
   - "0 of 0 tasks done" is now "No tasks yet": work-format rollup.
   - The review heading is "FEAT-2 <title>": client review-screen; e2e one-page-layout, review-feature, approve-feature.
+- Review of PR #108 (M1-M7, L1-L3, S1, S2) fixed on the same branch; each bug has a regression test that failed first: plain-chat (M1, M6, S2), tool-label (M2, L1), hidden-detail (M3, M4, M5), plain-words (M7), evidence-words (L3, wired through the app), tip-placement (S1).
+  - Spec-changed by the review: hidden-detail's session cases ("Started session for you.", "Resumed (session id: ...)."); server claude-rules and work-format chat-rules (an MCP tool named in words); the plain-chat reply fixture and e2e fake-agent-plain (the id labelled "session id"); the reworded notes in work-format abandon, story-hold; client abandon-story, draft-review, merge-story; mcp request-merge; server draft-review-branches, draft-review-reject, draft-writer-safe, feature-start-refusals, story-checks-linked, story-merge-github, story-merge-local, story-prs-open, story-spawn-edge.

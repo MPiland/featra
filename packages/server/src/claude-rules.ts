@@ -6,7 +6,7 @@
  * is dropped, since Allow for this chat never widens more than a rule.
  */
 import type { PermissionUpdate } from "@anthropic-ai/claude-agent-sdk";
-import { SHELL_TOOLS } from "@featra/work-format";
+import { everyCall, ruleToolName, SHELL_TOOLS } from "@featra/work-format";
 import type { SuggestedRule } from "./provider.ts";
 
 export type AddRules = Extract<PermissionUpdate, { type: "addRules" }>;
@@ -14,7 +14,7 @@ type RuleValue = AddRules["rules"][number];
 
 /** A rule's content as the button's description says it. */
 export function ruleText({ toolName, ruleContent }: RuleValue): string {
-  if (!ruleContent) return `Every ${toolName} call`;
+  if (!ruleContent) return everyCall(toolName);
   if (SHELL_TOOLS.includes(toolName)) {
     const prefix = /^(.*?)(?::\*| \*)$/.exec(ruleContent)?.[1];
     return prefix ? `${prefix} commands` : `This command: ${ruleContent}`;
@@ -22,7 +22,7 @@ export function ruleText({ toolName, ruleContent }: RuleValue): string {
   if (toolName === "WebFetch" && ruleContent.startsWith("domain:")) {
     return `Fetches from ${ruleContent.slice("domain:".length)}`;
   }
-  return `${toolName}: ${ruleContent}`;
+  return `${ruleToolName(toolName)}: ${ruleContent}`;
 }
 
 /** Claude's suggested allow rules, each for this session only; none when it suggests no allow rule. */

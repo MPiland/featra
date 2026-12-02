@@ -142,9 +142,16 @@
   overflow: auto;
 }
 
+/* A tool call is quieter than the reply around it (STORY-81 review S2): one plain line in the secondary text colour,
+   with no frame, that opens on a click. A call waiting on the user, and an agent's question, keep the frame and the
+   weight: they ask for something. */
 .chat-tool {
-  border: 1px solid var(--line);
   border-radius: var(--radius-md);
+}
+
+.chat-tool.asks,
+.chat-question {
+  border: 1px solid var(--line);
 }
 
 .chat-tool-head {
@@ -153,14 +160,29 @@
   width: 100%;
   padding: var(--space-1-5) var(--space-2-5);
   border: 0;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--tx);
+  color: var(--tx2);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
+button.chat-tool-head:hover {
+  background: var(--row);
+}
+
 .chat-tool-name {
+  font-weight: var(--weight-regular);
+}
+
+.chat-tool.asks .chat-tool-head,
+.chat-question .chat-tool-head {
+  color: var(--tx);
+}
+
+.chat-tool.asks .chat-tool-name,
+.chat-question .chat-tool-name {
   font-weight: var(--weight-semibold);
 }
 

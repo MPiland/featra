@@ -10,7 +10,7 @@ export const PLAIN_REPLY = [
   "id: STORY-12",
   "status: In Review",
   "---",
-  `Done: session ${PLAIN_SESSION} wrote /home/me/app/.claude/worktrees/story-12/src/app.ts and logged to /tmp/featra-run/out.log.`,
+  `Done (session id: ${PLAIN_SESSION}): wrote /home/me/app/.claude/worktrees/story-12/src/app.ts and logged to /tmp/featra-run/out.log.`,
 ].join("\n");
 
 export async function* plainTurn({ assistant, toolResult, say, success, next }) {

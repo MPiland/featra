@@ -113,7 +113,9 @@ describe("a PR merged on GitHub outside Featra (AC2)", () => {
     expect(m.treeExists()).toBe(true);
     expect(await readFile(join(w.tree, "draft.txt"), "utf8")).toBe("unsaved\n");
     expect(m.hasBranch(STORY_BRANCH)).toBe(true);
-    expect(m.logs).toContainEqual(expect.stringMatching(/^STORY-1 merged on GitHub: The worktree .+ has uncommitted/));
+    expect(m.logs).toContainEqual(
+      expect.stringMatching(/^STORY-1 merged on GitHub: The story's folder .+ has changes not committed yet/),
+    );
     expect(m.logs).toContain(`STORY-1 merged on GitHub: ${REMOVE_NOTES.branch(STORY_BRANCH)}`);
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AnnotationSummary } from "@featra/work-format/annotations";
 import { SEND_COPY } from "../../annotation-send.ts";
+import { ShownParts } from "../MoreDetails.tsx";
 import { AnnotationChip } from "./AnnotationChip.tsx";
 import type { LoadImage } from "./sent-images.ts";
 import { Thumb } from "./Thumb.tsx";
@@ -24,15 +25,26 @@ function SentShot({ n, path, load }: { n: number; path: string; load: LoadImage 
 
 /**
  * The user's message in the thread (STORY-76): what they typed, then the screenshots of the annotations sent with it
- * and their chip, whose card is read-only. The details the agent was given are never shown as text.
+ * and their chip, whose card is read-only. The details the agent was given are never shown as text. A story's notice
+ * comes this way too: machine detail is left out of it, with Details (STORY-81).
  */
 export function UserMessage(props: { text: string; annotations?: readonly AnnotationSummary[]; load: LoadImage }) {
   const { text, annotations = [], load } = props;
   const shots = annotations.flatMap((a) => (a.screenshot ? [{ n: a.number, path: a.screenshot }] : []));
-  if (!annotations.length) return <div className="chat-msg user">{text}</div>;
+  if (!annotations.length) {
+    return (
+      <div className="chat-msg user">
+        <ShownParts text={text} />
+      </div>
+    );
+  }
   return (
     <div className="chat-user">
-      {text.trim() && <div className="chat-msg user">{text}</div>}
+      {text.trim() && (
+        <div className="chat-msg user">
+          <ShownParts text={text} />
+        </div>
+      )}
       {shots.length > 0 && (
         <ul className="chat-user-shots" aria-label={SEND_COPY.screenshots}>
           {shots.map((s) => (

@@ -4,6 +4,7 @@ import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import { CHAT_COPY } from "../../chats.ts";
 import { DenyWithReason } from "./DenyWithReason.tsx";
 import { Button } from "../controls/Button.tsx";
+import { Shown } from "../MoreDetails.tsx";
 
 /** Puts text on the clipboard (the host's `app.copyText`); App provides it. Default: nothing is copied. */
 export const CopyTextContext = createContext<(text: string) => void>(() => {});
@@ -46,13 +47,13 @@ export function ActionRequestPrompt({
       {story && <p className="meta">{CHAT_COPY.askedFor(story)}</p>}
       {subagent && <p className="meta">{CHAT_COPY.askedBySubagent(subagent)}</p>}
       <h3 className="action-request-title">{title}</h3>
-      {why && <p className="action-request-why">{why}</p>}
+      {why && <Shown className="action-request-why" text={why} />}
       <ol className="action-request-steps">
         {steps.map((step, i) => (
           // The steps never change for the card's life and may repeat their text: their place is who they are.
           // oxlint-disable-next-line react/no-array-index-key
           <li key={i}>
-            <p>{step.text}</p>
+            <Shown text={step.text} />
             {step.command !== undefined && (
               <div className="action-request-command">
                 <code>{step.command}</code>

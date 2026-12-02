@@ -30,6 +30,13 @@ describe("toolLabel: built-in tools", () => {
     ["Bash", { command: "npm run build" }, "Built the project", "Build the project"],
     ["Bash", { command: "git add -A" }, "Ran a command", "Run a command"],
     ["Bash", { command: "ls -la" }, "Ran a command", "Run a command"],
+    ["BashOutput", {}, "Checked a command", "Check a command"],
+    ["KillBash", {}, "Stopped a command", "Stop a command"],
+    ["KillShell", {}, "Stopped a command", "Stop a command"],
+    ["TaskOutput", {}, "Checked a subagent", "Check a subagent"],
+    ["ListMcpResourcesTool", {}, "Listed connected resources", "List connected resources"],
+    ["ReadMcpResourceTool", {}, "Read a connected resource", "Read a connected resource"],
+    ["SlashCommand", { command: "/review" }, "Ran a saved command", "Run a saved command"],
     ["Glob", { pattern: "**/*.ts" }, "Searched for files", "Search for files"],
     ["Grep", { pattern: "TODO" }, "Searched the code", "Search the code"],
     ["WebFetch", { url: "https://example.com/docs" }, "Opened example.com", "Open example.com"],
@@ -42,6 +49,32 @@ describe("toolLabel: built-in tools", () => {
     ["AskUserQuestion", {}, "Asked a question", "Ask a question"],
   ])("%s %j reads %s", (name, input, done, ask) => {
     expect(toolLabel(name, input)).toMatchObject({ done, ask });
+  });
+});
+
+describe("toolLabel: a command reads by the program that runs, not a word anywhere in it (review M2)", () => {
+  it.each([
+    ["rm -rf test-results", "Ran a command", "Run a command"],
+    ["rm -rf dist build", "Ran a command", "Run a command"],
+    ["ls tests", "Ran a command", "Run a command"],
+    ["grep -r test src", "Ran a command", "Run a command"],
+    ["echo lint && git status", "Ran a command", "Run a command"],
+    ["cd apps/desktop && pnpm test", "Ran tests", "Run tests"],
+    ["CI=1 npx playwright test e2e/a.spec.ts", "Ran tests", "Run tests"],
+    ["env NODE_ENV=test pnpm run test:unit", "Ran tests", "Run tests"],
+    ["cargo test --all", "Ran tests", "Run tests"],
+    ["python -m pytest -q", "Ran tests", "Run tests"],
+    ["uv run pytest", "Ran tests", "Run tests"],
+    ["pip install -r requirements.txt", "Installed dependencies", "Install dependencies"],
+    ["yarn add react", "Installed dependencies", "Install dependencies"],
+    ["pnpm exec tsc -p . --noEmit", "Ran checks", "Run checks"],
+    ["npm run typecheck", "Ran checks", "Run checks"],
+    ["pnpm build:app", "Built the project", "Build the project"],
+    ["go build ./...", "Built the project", "Build the project"],
+    ["pnpm dev", "Ran a command", "Run a command"],
+    ["", "Ran a command", "Run a command"],
+  ])("%j reads %s", (command, done, ask) => {
+    expect(toolLabel("Bash", { command })).toMatchObject({ done, ask });
   });
 });
 

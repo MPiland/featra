@@ -63,7 +63,7 @@ describe("each criterion's linked test (AC5)", () => {
     await w.start();
     await w.toReview("In Review", linked("test/missing.test.ts::nope"));
     expect(w.state()?.failedAcs).toEqual([1]);
-    expect(w.state()?.last?.output).toContain("test/missing.test.ts is not in this worktree");
+    expect(w.state()?.last?.output).toContain("test/missing.test.ts isn't in the story's folder");
   });
 
   it("leaves a test the card names only in prose alone", async () => {

@@ -44,7 +44,7 @@ export const ABANDON_COPY = {
   /** The lead-in to what would be lost. */
   loses: "This can't be undone:",
   files: (files: readonly string[]) =>
-    `${plural(files.length, "uncommitted file", "uncommitted files")}: ${fileList(files)}`,
+    `${plural(files.length, "file with changes not committed", "files with changes not committed")}: ${fileList(files)}`,
   unpushed: (commits: readonly string[]) =>
     `${plural(commits.length, "commit", "commits")} only on this branch: ${fileList(commits)}`,
   pr: (url: string) => `PR ${prLabel(url)} closes`,

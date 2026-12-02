@@ -42,11 +42,11 @@ export interface RemovedStory {
 }
 
 export const REMOVE_NOTES = {
-  folder: (path: string) => `The worktree ${path} is still there.`,
+  folder: (path: string) => `The story's folder ${path} is still there.`,
   branch: (branch: string) => `The branch ${branch} is still there.`,
   remote: (branch: string) => `The remote branch ${branch} is still there.`,
   unmerged: (branch: string) => `The remote branch ${branch} has commits that aren't merged, so it's still there.`,
-  kept: (path: string) => `The worktree ${path} has uncommitted changes, so it's still there.`,
+  kept: (path: string) => `The story's folder ${path} has changes not committed yet, so it's still there.`,
 } as const;
 
 /** What git says when Windows still holds a file in a folder it removes. */

@@ -27,8 +27,8 @@ export type FoundPr = ReadPr;
 
 /** What the card says when a step fails. Short, and the first line of what git or `gh` said, when it said one. */
 export const PR_NOTES = {
-  branch: "The story's branch name can't be pushed safely.",
-  push: "Couldn't push the story's branch",
+  branch: "The story's branch name isn't safe to send to GitHub.",
+  push: "Couldn't send the story's branch to GitHub",
   open: "Couldn't open the PR",
 } as const;
 

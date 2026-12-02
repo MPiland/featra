@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { ChatItem } from "@featra/work-format/chat";
+import { shownText } from "@featra/work-format/hidden-detail";
 import { validAnswers, type Answers, type Question } from "@featra/work-format/questions";
 import { CHAT_COPY } from "../../chats.ts";
 import { Button } from "../controls/Button.tsx";
+import { MoreDetails } from "../MoreDetails.tsx";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
@@ -74,8 +76,9 @@ export function QuestionForm({ questions, onAnswer }: QuestionFormProps) {
         <fieldset key={q.question} className="chat-question-set" disabled={busy}>
           <legend>
             {q.header && <span className="chat-question-header">{q.header}</span>}
-            {q.question}
+            {shownText(q.question).text}
           </legend>
+          {shownText(q.question).hidden && <MoreDetails text={q.question} />}
           {q.options.map((option) => (
             <label key={option.label} className="chat-question-option">
               <input
@@ -144,7 +147,7 @@ export function QuestionCard({
         <dl className="chat-question-answers" aria-label={CHAT_COPY.answered}>
           {question.questions.map((q) => (
             <div key={q.question}>
-              <dt>{q.question}</dt>
+              <dt>{shownText(q.question).text}</dt>
               <dd>{(question.answers[q.question] ?? []).join(", ")}</dd>
             </div>
           ))}

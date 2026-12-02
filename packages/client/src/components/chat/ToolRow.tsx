@@ -22,8 +22,10 @@ export function ToolRow({
   const failed = item.result?.isError === true;
   const mark = toolMark(item);
   const head = toolHead(item);
+  const pending = item.approval?.status === "pending" ? item.approval : null;
+  const asks = pending !== null;
   return (
-    <div className={failed || item.denied ? "chat-tool bad" : "chat-tool"}>
+    <div className={["chat-tool", failed || item.denied ? "bad" : "", asks ? "asks" : ""].filter(Boolean).join(" ")}>
       <button
         type="button"
         className="chat-tool-head"
@@ -36,14 +38,14 @@ export function ToolRow({
         {mark && <span className="chat-tool-mark">{mark}</span>}
       </button>
       {item.denied && item.reason && <p className="chat-tool-reason">{item.reason}</p>}
-      {item.approval?.status === "pending" && (
+      {pending && (
         <ApprovalPrompt
           name={item.name}
           input={item.input}
-          forChat={item.approval.forChat}
-          covers={item.approval.covers ?? null}
-          story={item.approval.story ?? null}
-          subagent={item.approval.subagent ?? null}
+          forChat={pending.forChat}
+          covers={pending.covers ?? null}
+          story={pending.story ?? null}
+          subagent={pending.subagent ?? null}
           onAnswer={(answer) => onAnswer(item.id, answer)}
         />
       )}

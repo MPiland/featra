@@ -4,6 +4,7 @@
  * prefixes MCP tools with its server's name (`mcp__featra__update_card` on Claude), and the label never shows that
  * name. An unknown tool reads as words made from its name. The raw name and input stay in the row's details.
  */
+import { commandKind, type CommandKind } from "./command-kind.ts";
 import { isRecord } from "./utils/guards.ts";
 
 export interface ToolLabel {
@@ -73,22 +74,18 @@ function fileTool(done: string, ask: string, group: string, input: unknown, key 
   return label(`${done} ${what}`, `${ask} ${what}`, group);
 }
 
-/** What a shell command is for, by its words: tests, installs, checks or builds; any other is "a command". */
-const COMMANDS: readonly [RegExp, string, string][] = [
-  [/\b(test|tests|vitest|jest|pytest|playwright|mocha)\b/, "Ran tests", "Run tests"],
-  [
-    /\b(npm|pnpm|yarn|bun|pip|pip3|cargo|uv)\s+(install|i|add|ci|sync)\b/,
-    "Installed dependencies",
-    "Install dependencies",
-  ],
-  [/\b(lint|oxlint|eslint|typecheck|tsc|format|oxfmt|prettier|check)\b/, "Ran checks", "Run checks"],
-  [/\b(build|compile|package)\b/, "Built the project", "Build the project"],
-];
+/** A shell command reads by what its program is for (command-kind.ts), never the command line. */
+const COMMANDS: Readonly<Record<CommandKind, readonly [string, string]>> = {
+  tests: ["Ran tests", "Run tests"],
+  install: ["Installed dependencies", "Install dependencies"],
+  checks: ["Ran checks", "Run checks"],
+  build: ["Built the project", "Build the project"],
+  command: ["Ran a command", "Run a command"],
+};
 
 function commandLabel(input: unknown): ToolLabel {
-  const command = text(input, "command")?.toLowerCase() ?? "";
-  const found = COMMANDS.find(([pattern]) => pattern.test(command));
-  return found ? label(found[1], found[2]) : label("Ran a command", "Run a command");
+  const [done, ask] = COMMANDS[commandKind(text(input, "command") ?? "")];
+  return label(done, ask);
 }
 
 /** "Updated STORY-12", or `fallback` when the input names no card. */
@@ -123,6 +120,11 @@ const KNOWN: Readonly<Record<string, (input: unknown) => ToolLabel>> = {
   Bash: commandLabel,
   BashOutput: () => label("Checked a command", "Check a command"),
   KillShell: () => label("Stopped a command", "Stop a command"),
+  KillBash: () => label("Stopped a command", "Stop a command"),
+  TaskOutput: () => label("Checked a subagent", "Check a subagent"),
+  ListMcpResourcesTool: () => label("Listed connected resources", "List connected resources"),
+  ReadMcpResourceTool: () => label("Read a connected resource", "Read a connected resource"),
+  SlashCommand: () => label("Ran a saved command", "Run a saved command"),
   Glob: () => label("Searched for files", "Search for files", "search"),
   Grep: () => label("Searched the code", "Search the code", "search"),
   WebFetch: pageLabel,
@@ -215,3 +217,9 @@ export function toolLabel(name: string, input: unknown): ToolLabel {
   const known = Object.hasOwn(KNOWN, base) ? KNOWN[base] : undefined;
   return known ? known(input) : unknownLabel(base);
 }
+
+/** A tool as a rule for Allow for this chat names it: its own name when it has no prefix, else its words. */
+export const ruleToolName = (name: string) => (baseToolName(name) === name ? name : `"${toolLabel(name, {}).ask}"`);
+
+/** A rule that allows every call to a tool: `Every "Create issue" call`, never its prefixed name. */
+export const everyCall = (name: string) => `Every "${toolLabel(name, {}).ask}" call`;

@@ -34,12 +34,12 @@ import type { Scan } from "./work-scan.ts";
 
 export const REVIEW_MESSAGES = {
   notProject: "This folder isn't a Featra project in git.",
-  noMain: (base: string) => `Main isn't checked out on ${base}. Switch it back to ${base}, then try again.`,
-  detached: (base: string) => `Main's checkout is detached. Check out ${base} first.`,
+  noMain: (base: string) => `The project isn't on ${base}. Switch it back to ${base}, then try again.`,
+  detached: (base: string) => `The project isn't on any branch. Switch it to ${base} first.`,
   empty: (base: string) => `${base} has no commits yet. Make a first commit, then try again.`,
   noBranch: (base: string) => `There's no ${base} branch. Create it, or set baseBranch in .featra/config.yaml.`,
   midOperation: (what: string) => `Main is in the middle of a ${what}. Finish or abort it, then try again.`,
-  notOwned: (id: string) => `${id} isn't in main's checkout.`,
+  notOwned: (id: string) => `${id} isn't in the project's main folder.`,
   storyElsewhere: (story: string, where: string, id: string) => `${story} is in ${where}; move it out of ${id} first.`,
   storyTracked: (story: string, id: string) => `${story} is already in git; move it out of ${id} first.`,
   tracked: (id: string, paths: readonly string[]) =>

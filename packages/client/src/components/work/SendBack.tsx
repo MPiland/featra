@@ -34,7 +34,7 @@ export interface SendBackCopy {
   cancel: string;
 }
 
-const SEND_BACK_COPY: SendBackCopy = {
+export const SEND_BACK_COPY: SendBackCopy = {
   open: CARD_COPY.sendBack,
   form: CARD_COPY.sendBackForm,
   reason: CARD_COPY.sendBackReason,

@@ -69,7 +69,7 @@ export function readHosts(raw: unknown, max = MAX_HOSTS): string[] {
 /** How the user answered the allow-host question. */
 export type HostAnswer = "once" | "always" | "no";
 
-const ANSWER_LABELS = { once: "Allow once", always: "Always allow", no: "Don't allow" } as const;
+export const ANSWER_LABELS = { once: "Allow once", always: "Always allow", no: "Don't allow" } as const;
 
 /**
  * The question card asked before an agent opens a host that isn't allowed: the app asks, so it costs no tokens. When

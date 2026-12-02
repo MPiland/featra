@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ChatItem } from "@featra/work-format/chat";
 import { CHAT_COPY } from "../../chats.ts";
 import { Button } from "../controls/Button.tsx";
+import { Shown } from "../MoreDetails.tsx";
 
 type LogItem = Extract<ChatItem, { kind: "log" }>;
 
@@ -22,7 +23,7 @@ export function LogRow({ item, onUndo }: { item: LogItem; onUndo: (entry: string
       <span>
         {CHAT_COPY.loggedTo} {item.file}
       </span>
-      <span className="chat-log-summary">{item.summary}</span>
+      <Shown as="span" className="chat-log-summary" text={item.summary} />
       {item.undone ? (
         <span>{CHAT_COPY.undone}</span>
       ) : (

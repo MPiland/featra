@@ -21,15 +21,39 @@ describe("shownText: front matter", () => {
     const text = "Intro\n\n---\nThis is prose, not YAML\nMore prose\n---\n\nEnd";
     expect(shownText(text)).toEqual({ text, hidden: false });
   });
+
+  it("keeps key: value lines between two rules mid-text, which are the agent's own words, not a card's (review M4)", () => {
+    const text = "Summary\n\n---\nTests: 42 passed\nLint: clean\n---\n\nNext steps";
+    expect(shownText(text)).toEqual({ text, hidden: false });
+  });
+
+  it("takes out a card's keys between two rules mid-text, without a fence", () => {
+    expect(shownText("Moved it.\n\n---\nid: STORY-3\ntype: story\n---\n\nNext.")).toEqual({
+      text: "Moved it.\n\nNext.",
+      hidden: true,
+    });
+  });
 });
 
 describe("shownText: session ids", () => {
   it.each([
-    ["Started session 3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6 for you.", "Started for you."],
+    ["Started session 3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6 for you.", "Started session for you."],
+    ["Your session 3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6 ended.", "Your session ended."],
     ["Session id: 3F2A9C1E-1B2C-4D5E-8F90-A1B2C3D4E5F6", ""],
-    ["Resumed (3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6).", "Resumed."],
+    ["Resumed (session id: 3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6).", "Resumed."],
   ])("%s reads %j", (text, shown) => {
     expect(shownText(text)).toEqual({ text: shown, hidden: true });
+  });
+
+  it("keeps an id that no session names, and any id in code (review M5)", () => {
+    for (const text of [
+      "The row id is 3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6 in the table.",
+      "Resumed (3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6).",
+      "Run `claude --resume session 3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6`.",
+      "```\nsession 3f2a9c1e-1b2c-4d5e-8f90-a1b2c3d4e5f6\n```",
+    ]) {
+      expect(shownText(text)).toEqual({ text, hidden: false });
+    }
   });
 });
 
@@ -63,5 +87,14 @@ describe("shownText: plain text", () => {
   it("leaves text with nothing to take out exactly as it is, indentation and all", () => {
     const text = "Done:\n\n    code  block\n- item";
     expect(shownText(text)).toEqual({ text, hidden: false });
+  });
+
+  it("changes only what it takes out: code and hard breaks stay byte for byte (review M3)", () => {
+    const code = '```ts\nrun();\nif (a  ===  b) x = c ? d : e;\nlog("/tmp/x/y.log");\n```';
+    const text = `Edited /repo/.claude/worktrees/story-2/src/a.ts  \nthen ran \`run()\` here:\n\n${code}\n\nDone ( ok ).`;
+    expect(shownText(text)).toEqual({
+      text: `Edited src/a.ts  \nthen ran \`run()\` here:\n\n${code}\n\nDone ( ok ).`,
+      hidden: true,
+    });
   });
 });
