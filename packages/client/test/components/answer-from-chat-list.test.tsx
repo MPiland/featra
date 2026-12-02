@@ -185,10 +185,11 @@ describe("AC4: a question one choice can't answer shows Open chat instead of opt
 });
 
 describe("AC5: the card is reached by keyboard, closes on Escape and pointer leave, and focus returns to the row", () => {
-  it("is reached with Tab from the row, and Escape closes it with focus back on the row", async () => {
+  // The Dev Lead's keyboard decision (review of PR #109): Tab goes row to row; ArrowRight enters the card.
+  it("is entered with ArrowRight from the row, and Escape closes it with focus back on the row", async () => {
     const app = await asking([COLOUR]);
     focusRow();
-    await app.user.tab();
+    await app.user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(button("Blue"));
     await app.user.keyboard("{Escape}");
     expect(card()).toBeNull();

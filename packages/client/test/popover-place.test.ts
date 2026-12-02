@@ -59,4 +59,19 @@ describe("answer-card.css: fixed to the window, on the menus' surface", () => {
   it("is never wider than the window", () => {
     expect(value("max-width")).toMatch(/^calc\(100vw - /);
   });
+
+  // Review of PR #109: the chat's chip took --row, which on the dark menu surface is darker than the card itself.
+  it("draws the question's label chip in the menus' hover fill, which stands out on their surface in both themes", () => {
+    const chip = all.findLast((d) => d.selector === ".answer-card .chat-question-header" && d.prop === "background");
+    expect(chip?.value).toBe("var(--menu-hover)");
+    const tokens = readSheets()
+      .filter((s) => s.file === "tokens.css")
+      .flatMap(declarations);
+    const themes = new Set(tokens.map((d) => d.selector));
+    for (const theme of themes) {
+      const of = (prop: string) => tokens.find((d) => d.selector === theme && d.prop === prop)?.value;
+      if (of("--menu") === undefined) continue;
+      expect(of("--menu-hover")).not.toBe(of("--menu"));
+    }
+  });
 });

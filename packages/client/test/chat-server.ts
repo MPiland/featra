@@ -50,6 +50,8 @@ export interface ChatHost extends BrowserToolsHost {
   undoError?: string;
   /** What `chat.answer` refuses with, if anything. */
   answerError?: string;
+  /** `chat.answer` answers only once this settles: an answer still on its way (STORY-86). */
+  answerHold?: Promise<void>;
   /** What `chat.configure` refuses with, if anything. */
   configureError?: string;
   /** The providers `chat.list` reports. Default: Claude, installed. */
@@ -174,6 +176,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     },
     answer: async (id, tool, answers) => {
       calls.push(`chat.answer:${id}:${tool}:${JSON.stringify(answers)}`);
+      await host.answerHold;
       return host.answerError ?? null;
     },
     undoLog: async (id, entry) => {

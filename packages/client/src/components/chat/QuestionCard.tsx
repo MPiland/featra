@@ -12,6 +12,7 @@ import {
 import { CHAT_COPY } from "../../chats.ts";
 import { Button } from "../controls/Button.tsx";
 import { MoreDetails } from "../MoreDetails.tsx";
+import { QuestionWords } from "./QuestionWords.tsx";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
@@ -63,8 +64,7 @@ export function QuestionForm({ questions, onAnswer }: QuestionFormProps) {
       {questions.map((q, at) => (
         <fieldset key={q.question} className="chat-question-set" disabled={busy}>
           <legend>
-            {q.header && <span className="chat-question-header">{q.header}</span>}
-            {shownText(q.question).text}
+            <QuestionWords q={q} />
           </legend>
           {shownText(q.question).hidden && <MoreDetails text={q.question} />}
           {q.options.map((option) => (

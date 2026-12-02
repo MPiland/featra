@@ -45,6 +45,12 @@
   gap: var(--space-1-5);
 }
 
+/* The chat's label chip takes --row, which on the menus' dark surface is darker than the card: the menus' hover fill
+   stands out on their surface in both themes. */
+.answer-card .chat-question-header {
+  background: var(--menu-hover);
+}
+
 .answer-card .chat-error {
   font-size: var(--text-sm);
 }

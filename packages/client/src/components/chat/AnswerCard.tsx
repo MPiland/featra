@@ -1,19 +1,13 @@
-import { useState, type RefObject } from "react";
-import { shownText } from "@featra/work-format/hidden-detail";
-import {
-  EMPTY_DRAFT,
-  oneStepAnswers,
-  oneStepQuestion,
-  type Answers,
-  type Question,
-} from "@featra/work-format/questions";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { EMPTY_DRAFT, oneStepAnswers, oneStepQuestion, type Answers } from "@featra/work-format/questions";
 import { CHAT_COPY, type ChatBridge } from "../../chats.ts";
 import { popoverPlace, type Box } from "../../tip-placement.ts";
 import { Button } from "../controls/Button.tsx";
+import { QuestionWords } from "./QuestionWords.tsx";
 import type { PendingQuestion } from "./usePendingQuestions.ts";
 
 interface AnswerCardProps {
-  /** The card's id: its row names it in `aria-controls`. */
+  /** The card's id: its row names it in `aria-controls`, and its question (`${id}-question`) in `aria-describedby`. */
   id: string;
   chat: { id: string; name: string };
   question: PendingQuestion;
@@ -26,6 +20,10 @@ interface AnswerCardProps {
   onAnswered: () => void;
   /** Set to the card while it shows: the chat list keeps it open while focus is in it. */
   cardRef: RefObject<HTMLElement | null>;
+  /** The user entered the card (ArrowRight on the row): until then its controls stay out of the tab order. */
+  entered: boolean;
+  /** Puts focus back on the row: the card goes away with focus in it (its question went). */
+  onGone: () => void;
 }
 
 /** Puts the card beside the sidebar (or the row, outside one), level with the row, inside the window. */
@@ -41,26 +39,44 @@ function placeBeside(row: HTMLElement, card: HTMLElement): void {
   card.style.top = `${place.top}px`;
 }
 
-/** The question's words as the user reads them (STORY-81), after its short label when the agent gave one. */
-function QuestionText({ q }: { q: Question }) {
-  return (
-    <p className="answer-card-question">
-      {q.header && <span className="chat-question-header">{q.header}</span>}
-      {shownText(q.question).text}
-    </p>
-  );
-}
-
 /**
  * A chat's question, answered from the chat list (STORY-86): the chat's name, the question, and its options as
  * buttons, with a reply box when the question takes the user's own words (Enter sends). A question one choice can't
  * answer (several questions, or a choice of several) shows Open chat instead.
  */
-export function AnswerCard({ id, chat, question, anchor, answer, onOpenChat, onAnswered, cardRef }: AnswerCardProps) {
+export function AnswerCard(props: AnswerCardProps) {
+  const { id, chat, question, anchor, answer, onOpenChat, onAnswered, cardRef, entered, onGone } = props;
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const one = oneStepQuestion(question.questions);
+  const self = useRef<HTMLDivElement | null>(null);
+  // Tab goes row to row: the card's controls take Tab only once the user has entered it.
+  const reach = entered ? undefined : -1;
+
+  // Placed before it is painted, so it never shows anywhere else first, and again whenever the window changes size.
+  useLayoutEffect(() => {
+    const el = self.current;
+    const place = () => {
+      const row = anchor();
+      if (el && row) placeBeside(row, el);
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [anchor]);
+
+  // Going away with focus in it (its question went), focus goes back to the row rather than to the page.
+  const gone = useRef(onGone);
+  useLayoutEffect(() => {
+    gone.current = onGone;
+  });
+  useLayoutEffect(() => {
+    const el = self.current;
+    return () => {
+      if (el?.contains(document.activeElement)) gone.current();
+    };
+  }, []);
 
   async function send(answers: Answers | null) {
     if (!answers || busy) return;
@@ -74,10 +90,9 @@ export function AnswerCard({ id, chat, question, anchor, answer, onOpenChat, onA
   return (
     <div
       ref={(el) => {
+        // An inline callback runs on every render: it only keeps the element.
+        self.current = el;
         cardRef.current = el;
-        // Placed as it is attached, before it is painted: it never shows anywhere else first.
-        const row = anchor();
-        if (el && row) placeBeside(row, el);
       }}
       id={id}
       className="answer-card"
@@ -88,13 +103,16 @@ export function AnswerCard({ id, chat, question, anchor, answer, onOpenChat, onA
       {question.subagent && <p className="meta">{CHAT_COPY.askedBySubagent(question.subagent)}</p>}
       {one ? (
         <>
-          <QuestionText q={one} />
+          <p id={`${id}-question`} className="answer-card-question">
+            <QuestionWords q={one} />
+          </p>
           <div className="answer-card-options" data-actions="answer-card">
             {one.options.map((option) => (
               <Button
                 key={option.label}
                 size="sm"
                 disabled={busy}
+                tabIndex={reach}
                 tip={option.description || undefined}
                 onClick={() => void send(oneStepAnswers(one, { ...EMPTY_DRAFT, picked: [option.label] }))}
               >
@@ -110,6 +128,7 @@ export function AnswerCard({ id, chat, question, anchor, answer, onOpenChat, onA
               placeholder={CHAT_COPY.reply}
               value={reply}
               disabled={busy}
+              tabIndex={reach}
               onChange={(e) => setReply(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key !== "Enter") return;
@@ -121,11 +140,15 @@ export function AnswerCard({ id, chat, question, anchor, answer, onOpenChat, onA
         </>
       ) : (
         <>
-          {question.questions.map((q) => (
-            <QuestionText key={q.question} q={q} />
-          ))}
+          <div id={`${id}-question`}>
+            {question.questions.map((q) => (
+              <p key={q.question} className="answer-card-question">
+                <QuestionWords q={q} />
+              </p>
+            ))}
+          </div>
           <div className="answer-card-actions" data-actions="answer-card">
-            <Button size="sm" variant="primary" onClick={onOpenChat}>
+            <Button size="sm" variant="primary" tabIndex={reach} onClick={onOpenChat}>
               {CHAT_COPY.openChat}
             </Button>
           </div>

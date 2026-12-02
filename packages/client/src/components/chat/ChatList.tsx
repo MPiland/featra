@@ -81,7 +81,7 @@ type Hover = ReturnType<typeof useHoverCard> & { answering?: Answering };
 function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: RowProps) {
   const question = hover.answering?.questions.get(chat.id);
   const shown = hover.open === chat.id && question !== undefined;
-  const { row, item } = hover.props(chat.id, question !== undefined);
+  const { row, item } = hover.props(chat.id);
   const cardId = `answer-card-${chat.id}`;
   return (
     <li {...item}>
@@ -95,9 +95,11 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
         aria-haspopup={question ? "dialog" : undefined}
         aria-expanded={question ? shown : undefined}
         aria-controls={shown ? cardId : undefined}
+        aria-describedby={shown ? `${cardId}-question` : undefined}
         onPointerEnter={row.onPointerEnter}
         onPointerDown={row.onPointerDown}
         onFocus={row.onFocus}
+        onKeyDown={row.onKeyDown}
         onClick={() => {
           row.onClick();
           onOpen(chat.id);
@@ -114,17 +116,20 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
       </button>
       {shown && hover.answering && (
         <AnswerCard
+          key={question.id}
           id={cardId}
           chat={{ id: chat.id, name: chatName(chat) }}
           question={question}
           anchor={hover.anchor}
           cardRef={hover.card}
+          entered={hover.entered}
+          onGone={hover.toRow}
           answer={hover.answering.answer}
           onOpenChat={() => {
             hover.close();
             onOpen(chat.id);
           }}
-          onAnswered={() => hover.close(true)}
+          onAnswered={() => hover.answered(chat.id)}
         />
       )}
       {chat.subagent && !chat.running && onArchive && (
@@ -164,7 +169,7 @@ function Subagents({
 /** The sidebar's chats, one group per provider the user has installed; a chat waiting on the user has a dot. */
 export function ChatList({ list, current, onOpen, onArchive, answering }: ChatListProps) {
   // One answer card at a time across the whole list (STORY-86).
-  const hover: Hover = { ...useHoverCard(), answering };
+  const hover: Hover = { ...useHoverCard((id) => answering?.questions.has(id) === true), answering };
   const listed = new Set(list.chats.map((c) => c.id));
   return groupChats(list).map(({ provider, chats }) => {
     // A story session sits under its Dev Lead's chat, or under a group named after its feature when that chat is gone.

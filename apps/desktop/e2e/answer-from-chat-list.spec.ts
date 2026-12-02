@@ -80,13 +80,14 @@ test("a chat's question is answered from the chat list: by hover, by keyboard, w
     await expect(row(page, "one question")).toBeFocused();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // AC5: keyboard focus shows the card, Escape closes it with focus back on the row.
+    // AC5: keyboard focus shows the card; ArrowRight enters it (Tab goes row to row, the Dev Lead's decision), and
+    // Escape closes it with focus back on the row.
     await page.mouse.move(700, 400);
     await askAgain(page, "one question", "one question again");
     await row(page, "one question").focus();
     const focused = card(page, "one question");
     await expect(focused).toBeVisible();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
     await expect(focused.getByRole("button", { name: "Blue" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(focused).toHaveCount(0);

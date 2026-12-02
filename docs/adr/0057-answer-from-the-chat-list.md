@@ -27,11 +27,16 @@ chat's card or the Inbox does, and clear the same waiting marks.
   buttons, and a reply box unless the question takes only its options. Several questions, or a choice of several,
   show the questions and Open chat.
 - **One hover card at a time** (`useHoverCard`). It opens after the pointer rests 400 ms on a row, or at once on
-  keyboard focus (a press opens the chat, not the card). It closes on Escape, when focus leaves the row and its card,
-  200 ms after the pointer leaves both (unless focus is in the card), and after an answer. Focus goes back to the row.
+  keyboard focus (a press opens the chat, not the card). It closes on Escape (from anywhere while it is open, so a
+  card opened by hover can be dismissed: WCAG 1.4.13), when focus leaves the row and its card, 200 ms after the
+  pointer leaves both (unless focus is in the card), when the list scrolls, after its own answer, and when its chat no
+  longer has the question. Focus goes back to the row. The open delay and the close grace are separate timers, each
+  for one chat, so passing over other rows never cancels an open card's close.
+- **Quiet for the keyboard.** Tab goes row to row. The row is described by the question (`aria-describedby`), and the
+  card's controls stay out of the tab order until ArrowRight on the row enters the card (Enter already opens the chat).
 - **Placed beside the sidebar, inside the window.** The card is `position: fixed`, so the sidebar's scrolling list
   never clips it. `popoverPlace` in `tip-placement.ts` sets it after the sidebar, level with the row, moved to stay
-  inside the window. It uses the menus' surface tokens, not a look of its own.
+  inside the window, and again when the window changes size. It uses the menus' surface tokens, not a look of its own.
 
 ## Consequences
 
