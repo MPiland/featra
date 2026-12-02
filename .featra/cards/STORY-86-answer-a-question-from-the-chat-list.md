@@ -2,7 +2,7 @@
 id: STORY-86
 type: story
 title: Answer a question from the chat list
-status: In Review
+status: Done
 parent: FEAT-21
 order: 7
 origin: added
@@ -35,6 +35,16 @@ history:
     from: In Progress
     to: In Review
     by: session:story-86
+  - at: 2026-12-02T14:22:20Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-02T14:22:20Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
