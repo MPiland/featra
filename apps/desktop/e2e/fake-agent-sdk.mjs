@@ -6,7 +6,8 @@
  * - "tool": a Read that runs, then a Bash `npm test` that needs approval, so it goes to canUseTool and waits on the
  *   user's answer. "twice" in the text asks for a second, identical Bash call after it.
  * - "question": an AskUserQuestion call (a choice of one and a choice of several), asked through canUseTool; its result
- *   is the answers the user gave, as Claude hands them to the agent, and the reply says them back.
+ *   is the answers the user gave, as Claude hands them to the agent, and the reply says them back. "one question"
+ *   asks the choice of one alone (STORY-86).
  * - "decide", "draft" and "report" are in fake-agent-mcp-turns.mjs.
  * - "plain words ..." (STORY-81): tool calls and a reply carrying front matter, a session id and machine paths
  *   (fake-agent-plain.mjs).
@@ -222,7 +223,7 @@ export function query({ prompt, options }) {
       } else if (said.includes("tool")) {
         yield* toolTurn(options, turn.signal, said.includes("twice"));
       } else if (said.includes("question")) {
-        yield* questionTurn(helpers, options, turn.signal);
+        yield* questionTurn(helpers, options, turn.signal, said.includes("one question"));
       } else if (said.includes("slow")) {
         yield* slow([], "Thinking it over");
       } else {

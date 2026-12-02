@@ -35,6 +35,37 @@ export function tipPlace(anchor: Box, bounds: Box): TipPlace {
   return { x, y: below < TIP_ROOM_H && above > below ? "above" : "below" };
 }
 
+/** The room a popover (the chat list's answer card, STORY-86) keeps from its anchor and the window's edges. */
+export const POPOVER_GAP = 8;
+
+/**
+ * Where a popover of `size` goes beside `anchor`, drawn inside `bounds`: after the anchor when it fits there, else
+ * before it, else as far in as the bounds allow; level with the anchor's top, moved up so its foot stays inside, but
+ * never above the bounds' top. `POPOVER_GAP` apart from the anchor and the edges.
+ */
+export function popoverPlace(
+  anchor: Box,
+  size: { width: number; height: number },
+  bounds: Box,
+): { left: number; top: number } {
+  const inside = {
+    left: bounds.left + POPOVER_GAP,
+    top: bounds.top + POPOVER_GAP,
+    right: bounds.right - POPOVER_GAP,
+    bottom: bounds.bottom - POPOVER_GAP,
+  };
+  const after = anchor.right + POPOVER_GAP;
+  const before = anchor.left - POPOVER_GAP - size.width;
+  const left =
+    after + size.width <= inside.right
+      ? after
+      : before >= inside.left
+        ? before
+        : Math.max(inside.left, inside.right - size.width);
+  const top = Math.max(inside.top, Math.min(anchor.top, inside.bottom - size.height));
+  return { left, top };
+}
+
 const clips = (style: CSSStyleDeclaration) =>
   [style.overflow, style.overflowX, style.overflowY].some((o) => o !== "" && o !== "visible");
 

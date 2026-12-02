@@ -1,0 +1,56 @@
+/* A chat's question, answered from the chat list (STORY-86): a card beside the sidebar, level with the chat's row, on
+   the menus' raised surface. Fixed to the window, so the sidebar's scrolling list doesn't clip it; AnswerCard places
+   it inside the window (popoverPlace). Its question reads as the chat's card does: the short label, then the words. */
+.answer-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  width: 20rem;
+  max-width: calc(100vw - var(--space-4));
+  padding: var(--space-3);
+  background: var(--menu);
+  color: var(--tx);
+  border: 1px solid var(--menu-line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+  white-space: normal;
+}
+
+.answer-card p {
+  margin: 0;
+}
+
+.answer-card-chat {
+  overflow: hidden;
+  color: var(--tx2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answer-card-question {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.answer-card-options,
+.answer-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+/* The chat's label chip takes --row, which on the menus' dark surface is darker than the card: the menus' hover fill
+   stands out on their surface in both themes. */
+.answer-card .chat-question-header {
+  background: var(--menu-hover);
+}
+
+.answer-card .chat-error {
+  font-size: var(--text-sm);
+}
