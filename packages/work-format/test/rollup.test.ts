@@ -38,7 +38,7 @@ describe("featureProgress", () => {
 
   it("labels are counts, never percentages", () => {
     expect(progressLabel(1, 1, "stories")).toBe("1 of 1 story done");
-    expect(progressLabel(0, 0, "tasks")).toBe("0 of 0 tasks done");
+    expect(progressLabel(0, 0, "tasks")).toBe("No tasks yet");
     expect(progressLabel(3, 10, "stories")).not.toMatch(/%/);
   });
 });

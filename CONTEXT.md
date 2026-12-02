@@ -83,6 +83,14 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
   - **Verified** — the PR's CI checks passed.
   - **Proven** — the AC's linked test passed.
   - **Accepted** — the user signed off.
+- **Evidence ladder** — the four evidence states in order, as a card shows them: a stepper under the card's title and
+  pips before a story's title in Work. The level is the highest step marked, and the ladder is cumulative: every step up to it is held (ADR 0054).
+- **Standing** — where one criterion stands: **proven** (its linked test passed), **reported** (ticked, with no
+  passing test: a claim) or **open**.
+- **Gap** — a step a story or bug in review doesn't hold yet: one sentence on what's missing, and the action that
+  supplies it when there is one (Run checks, Create PR, Accept, Send back).
+- **Status tone** — the one colour a kind of status is drawn in: done, review, active, attention, failed, idle or
+  cancelled. Each tone means one thing and has its own colour, set only in `tones.css`.
 
 ## Projects
 
@@ -113,8 +121,11 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
 - **Ask** — the permission mode where every tool that needs approval asks first: the call waits in the chat until the
   user answers **Allow**, **Allow for this chat** or **Deny** (with an optional reason the agent is sent). Allow for
   this chat lasts while the chat's agent runs: a shell command by its exact command, any other tool by its name.
-- **Composer controls** — Role, Model, Effort and Mode, picked from the composer in the provider's own names. A change
-  applies from the next turn. Full access is offered only to a chat that started in it.
+- **Composer controls** — Role, Model, Effort and Mode, picked from the composer. Each choice has a value, the
+  provider's own name that a turn starts with, and a label the composer shows in sentence case ("Opus", "Ask"); the
+  provider's adapter owns both, and a name with no label shows as it is. A change applies from the next turn. Full access
+  is offered only to a chat that started in it. They sit in one small row under the composer's box: the **model menu**
+  (the model and the effort level together, "Opus · High"), Mode, Role and the context meter (STORY-82).
 - **Context meter** — the tokens a chat uses of its model's window, read from the session's own events (no extra
   tokens). Without a window from the provider it shows the tokens alone; hidden until the first turn reports usage.
 - **Approval** — a tool request the chat waits on; the chat shows the waiting dot. One left unanswered (Stop, the chat

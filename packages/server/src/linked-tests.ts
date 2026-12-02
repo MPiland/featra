@@ -93,7 +93,8 @@ export async function runLinkedTests(deps: LinkedDeps): Promise<LinkedRun> {
     if (deps.stale()) return NONE;
     const refs = runnable.filter((r) => r.file === file);
     if (!existsSync(join(root, file))) {
-      for (const ref of refs) verdicts.set(refKey(ref), { kind: "failed", why: `${file} is not in this worktree.` });
+      for (const ref of refs)
+        verdicts.set(refKey(ref), { kind: "failed", why: `${file} isn't in the story's folder.` });
       continue;
     }
     const ran = await runFile(file, refs, deps, template);

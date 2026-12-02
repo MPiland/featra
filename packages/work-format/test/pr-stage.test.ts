@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { prBesideStage, PR_STAGE_COPY } from "../src/pr-stage.ts";
+import { withPrStatus } from "../src/prs.ts";
+import { buildCardView, CANCELLED, mergedStory, setStatus, type Card } from "../src/index.ts";
+import type { PrState, PrStatus } from "../src/prs-types.ts";
+import type { WorkList } from "../src/work-list-types.ts";
+import { at, config, feature, story } from "./fixtures.ts";
+
+const pr = (state: PrState): PrStatus => ({ state, checks: "passing" });
+const live = { merged: false, cancelled: false };
+const merged = { merged: true, cancelled: false };
+const cancelled = { merged: false, cancelled: true };
+
+describe("prBesideStage", () => {
+  it.each([
+    ["open", merged, "merged", null],
+    ["draft", merged, "merged", null],
+    ["merged", merged, "merged", null],
+    ["closed", merged, "closed", PR_STAGE_COPY.closedMerged],
+    ["open", live, "open", null],
+    ["draft", live, "draft", null],
+    ["merged", live, "merged", PR_STAGE_COPY.mergedOutside],
+    ["closed", live, "closed", PR_STAGE_COPY.closedUnmerged],
+    ["open", cancelled, "open", PR_STAGE_COPY.openCancelled],
+    ["draft", cancelled, "draft", PR_STAGE_COPY.openCancelled],
+    ["closed", cancelled, "closed", null],
+    ["merged", cancelled, "merged", null],
+  ] as const)("a %s PR beside %o shows %s, with note %s", (state, stage, shown, note) => {
+    expect(prBesideStage(pr(state), stage)).toEqual({ status: { state: shown, checks: "passing" }, note });
+  });
+
+  it("leaves a PR not read yet alone", () => {
+    expect(prBesideStage(null, merged)).toEqual({ status: null, note: null });
+  });
+});
+
+const worktree = { kind: "worktree" as const, branch: "story-4", path: "/w/story-4" };
+const cardPr = (state: PrState) => ({ status: pr(state), create: false, opening: false, note: null });
+const viewOf = (card: Card, state: PrState) =>
+  buildCardView(
+    { card, owner: worktree, shownFrom: worktree, path: "x.md" },
+    true,
+    { config, cards: [feature("FEAT-2"), card] },
+    undefined,
+    cardPr(state),
+  );
+
+describe("a story's card never contradicts its PR (STORY-79)", () => {
+  const base = { ...story("STORY-4", "FEAT-2", { status: "In Review" }), pr: "https://github.com/o/r/pull/4" };
+
+  it("shows a merged story's stale open PR as merged", () => {
+    const card = mergedStory(base, "feature/x", "user", at(3));
+    expect(viewOf(card, "open").prState).toEqual(cardPr("merged"));
+  });
+
+  it("says why a cancelled story's PR is still open", () => {
+    const card = setStatus(base, CANCELLED, "user", at(3));
+    expect(viewOf(card, "open").prState?.stageNote).toBe(PR_STAGE_COPY.openCancelled);
+  });
+
+  it("leaves a story and PR that agree as they are", () => {
+    expect(viewOf(base, "open").prState).toEqual(cardPr("open"));
+  });
+
+  it("shows a merged story's stale open PR as merged in its Work row too", () => {
+    const row = { id: "STORY-4", pr: base.pr, merged: true, tone: "done" };
+    const list = { epics: [{ features: [{ stories: [row] }] }], stale: [], problems: [] } as unknown as WorkList;
+    const out = withPrStatus(list, () => pr("open"));
+    expect(out.epics[0]?.features[0]?.stories[0]?.prStatus).toEqual(pr("merged"));
+  });
+});

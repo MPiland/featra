@@ -1,0 +1,106 @@
+/* The app's one button (STORY-78, ADR 0053): components/controls/Button.tsx. Four variants (data-variant) at two
+   sizes (data-size): md is 32px, for dialogs, forms and pages; sm is 28px, for rows, the card pane and toolbars.
+   An icon-only button is square. Every button is its tooltip's anchor (tooltip.css) and shows the one focus ring.
+   Variants and sizes are :where()'d to the weight of .button alone, so an area's class can shape a button (Send is
+   round) without out-ranking its states. */
+.button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-none);
+  white-space: nowrap;
+  cursor: pointer;
+  /* No transition: a state or a theme shows at once, never a half-way colour that fails contrast while it lasts. */
+}
+
+.button:where([data-size="sm"]) {
+  height: 28px;
+  /* 8px a side keeps a story's line of session, actions and PR on one row at 1280 px with the card pane open. */
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.button:where(.icon) {
+  width: 32px;
+  padding: 0;
+}
+
+.button:where(.icon[data-size="sm"]) {
+  width: 28px;
+}
+
+/* The one main action of its group. */
+.button:where([data-variant="primary"]) {
+  border-color: var(--accbg);
+  background: var(--accbg);
+  color: var(--on-acc);
+}
+
+.button:where([data-variant="primary"]):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--accbg-hover);
+  background: var(--accbg-hover);
+}
+
+/* Any other action: a light face with a hairline border. */
+.button:where([data-variant="secondary"]) {
+  border-color: color-mix(in srgb, var(--tx) 18%, transparent);
+  background: var(--menu);
+}
+
+.button:where([data-variant="secondary"]):hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
+  background: var(--menu-hover);
+}
+
+/* A toggle turned on (Hold, Annotate, Browser tools): the accent's border and text on a light wash of it. */
+.button:where([data-variant="secondary"][aria-pressed="true"]) {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 12%, var(--menu));
+  color: var(--acc);
+}
+
+/* A quiet tool: no face until hovered, open or on. */
+.button:where([data-variant="ghost"]) {
+  color: var(--tx2);
+}
+
+.button:where([data-variant="ghost"]):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--row);
+  color: var(--tx);
+}
+
+.button:where([data-variant="ghost"].on),
+.button:where([data-variant="ghost"][aria-pressed="true"]),
+.button:where([data-variant="ghost"][aria-expanded="true"]) {
+  background: var(--row2);
+  color: var(--tx);
+}
+
+/* A risky action (Abandon, Delete, Discard): the bad colour, never filled, so it never reads as the main one. */
+.button:where([data-variant="danger"]) {
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  background: var(--menu);
+  color: var(--bad);
+}
+
+.button:where([data-variant="danger"]):hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--bad) 10%, var(--menu));
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}

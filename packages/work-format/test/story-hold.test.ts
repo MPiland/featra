@@ -91,7 +91,7 @@ describe("STORY-61 AC1: Hold is a toggle on a story while auto-merge is on, each
       owner: { kind: "feature", branch: "feature/1-x" },
       shownFrom: { kind: "feature", branch: "feature/1-x" },
     });
-    expect(holdRefusal(onFeature, "STORY-1", config, true)).toBe("STORY-1 has no worktree.");
+    expect(holdRefusal(onFeature, "STORY-1", config, true)).toBe("STORY-1 has no folder of its own.");
     expect(holdOf(onFeature, config, true)).toBeUndefined();
     expect(holdRefusal(undefined, "STORY-1", config, true)).toBe(HOLD_MESSAGES.gone);
     expect(holdRefusal(owned(inReview()), "STORY-1", off, true)).toBe(HOLD_MESSAGES.off);

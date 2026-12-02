@@ -10,6 +10,8 @@ export interface InlineTextProps {
   /** The field's name, read with its value ("User story: As a builder, …"). */
   label: string;
   value: string;
+  /** How the value reads when not editing, where it differs (STORY-81: machine detail left out); editing shows `value`. */
+  shown?: string;
   /** Shown when the value is empty. */
   placeholder?: string;
   multiline?: boolean;
@@ -30,6 +32,7 @@ export interface InlineTextProps {
  */
 export function InlineText(props: InlineTextProps) {
   const { label, value, placeholder, multiline, readOnly, className, nowLabel, onSave } = props;
+  const read = props.shown ?? value;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [from, setFrom] = useState(value);
@@ -84,16 +87,23 @@ export function InlineText(props: InlineTextProps) {
   };
 
   const classes = ["inline-text", className].filter(Boolean).join(" ");
-  if (readOnly) return <div className={classes}>{value || <span className="meta">{placeholder}</span>}</div>;
+  if (readOnly) return <div className={classes}>{read || <span className="meta">{placeholder}</span>}</div>;
   if (!editing) {
     return (
-      <button ref={button} type="button" className={classes} aria-label={`${label}: ${value}`} onClick={start}>
-        {value || <span className="meta">{placeholder}</span>}
+      <button
+        ref={button}
+        type="button"
+        className={classes}
+        data-control="inline-text"
+        aria-label={`${label}: ${read}`}
+        onClick={start}
+      >
+        {read || <span className="meta">{placeholder}</span>}
       </button>
     );
   }
   const field = {
-    className: `${classes} editing`,
+    className: `text-field ${classes} editing`,
     "aria-label": label,
     "aria-busy": saving,
     "aria-invalid": refusal !== null,

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MenuNode } from "../../menu.ts";
 import { focusedElement, isInside } from "../../utils/dom.ts";
+import { Button, type ButtonVariant } from "./Button.tsx";
 import { MenuList } from "./MenuList.tsx";
 
 export interface MenuButtonProps {
@@ -18,15 +19,37 @@ export interface MenuButtonProps {
   tip?: string;
   /** What the button shows. */
   children: ReactNode;
+  /** A menu of choices: it opens on the checked one (the first, with several), not on its first item. */
+  openOnChecked?: boolean;
+  /**
+   * Draw the trigger as an icon-only Button of this variant (the title bar's Menu), its children the icon and its label
+   * the tooltip. Without it the trigger is a control of its own (the project switcher, the composer's pickers).
+   */
+  variant?: ButtonVariant;
+  /** With `variant`: the children are the button's words, not an icon (a card's More, STORY-79). */
+  words?: boolean;
 }
 
 /**
  * A button that opens a menu, with cascading submenus (WAI-ARIA menu button pattern).
- * Keyboard: Up/Down/Home/End move, Right/Enter/Space open a submenu, Left closes it, Enter/Space run an item,
+ * Keyboard: Down (or Enter/Space) on the button opens the menu on its first item, Up on its last.
+ * In the menu: Up/Down/Home/End move, Right/Enter/Space open a submenu, Left closes it, Enter/Space run an item,
  * Escape steps back one level (and from the top, closes and refocuses the button), Tab closes.
  * Mouse: hovering an item focuses it and opens its submenu.
  */
-export function MenuButton({ id, label, menuLabel, nodes, className, menuClassName, tip, children }: MenuButtonProps) {
+export function MenuButton({
+  id,
+  label,
+  menuLabel,
+  nodes,
+  className,
+  menuClassName,
+  tip,
+  children,
+  openOnChecked,
+  variant,
+  words = false,
+}: MenuButtonProps) {
   const [open, setOpen] = useState(false);
   /** Ids of the open submenus, outermost first. */
   const [path, setPath] = useState<string[]>([]);
@@ -58,10 +81,12 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [open]);
 
-  const openMenu = () => {
+  const openMenu = (at: "start" | "end" = "start") => {
     returnTo.current = pointerOpener.current ?? button.current;
     pointerOpener.current = null;
-    focusNext.current = nodes[0]?.id ?? null;
+    const items = leaves(nodes);
+    const checked = openOnChecked ? items.find((n) => n.kind === "radio" && n.checked) : undefined;
+    focusNext.current = (at === "end" ? items.at(-1) : (checked ?? items[0]))?.id ?? null;
     setPath([]);
     setOpen(true);
   };
@@ -84,8 +109,7 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
     setPath((p) => [...p.slice(0, depth), subId]);
     if (focusFirst) {
       const sub = findSub(nodes, subId);
-      const first = sub?.items.find((n) => n.kind !== "separator");
-      focusNext.current = first?.id ?? null;
+      focusNext.current = sub ? (leaves(sub.items)[0]?.id ?? null) : null;
     }
   };
 
@@ -144,30 +168,36 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
     e.stopPropagation();
   };
 
+  const trigger = {
+    ref: button,
+    className: open ? `${className} on` : className,
+    "aria-haspopup": "menu" as const,
+    "aria-expanded": open,
+    "aria-controls": open ? id : undefined,
+    onPointerDown: () => {
+      if (!open) pointerOpener.current = focusedElement();
+    },
+    onClick: () => (open ? closeAll(false) : openMenu()),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+      e.preventDefault();
+      openMenu(e.key === "ArrowUp" ? "end" : "start");
+    },
+  };
+
   return (
     <div className="menuwrap">
-      <button
-        ref={button}
-        type="button"
-        className={open ? `${className} on` : className}
-        aria-label={label}
-        data-tip={tip}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onPointerDown={() => {
-          if (!open) pointerOpener.current = focusedElement();
-        }}
-        onClick={() => (open ? closeAll(false) : openMenu())}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            openMenu();
-          }
-        }}
-      >
-        {children}
-      </button>
+      {variant && words ? (
+        <Button {...trigger} variant={variant} label={label} tip={tip}>
+          {children}
+        </Button>
+      ) : variant ? (
+        <Button {...trigger} variant={variant} icon={children} label={label} tip={tip} />
+      ) : (
+        <button {...trigger} type="button" aria-label={label} data-tip={tip} data-control="menu">
+          {children}
+        </button>
+      )}
       {open && (
         // Catches keys bubbling up from the menus below; the menus carry the roles.
         <div ref={root} role="presentation" onKeyDown={onKey}>
@@ -191,13 +221,17 @@ export function MenuButton({ id, label, menuLabel, nodes, className, menuClassNa
 function findNode(nodes: readonly MenuNode[], id: string): MenuNode | undefined {
   for (const n of nodes) {
     if (n.id === id) return n;
-    if (n.kind === "submenu") {
+    if (n.kind === "submenu" || n.kind === "group") {
       const found = findNode(n.items, id);
       if (found) return found;
     }
   }
   return undefined;
 }
+
+/** The items focus can land on, in order: a group's items count as its menu's own. */
+const leaves = (nodes: readonly MenuNode[]): MenuNode[] =>
+  nodes.flatMap((n) => (n.kind === "group" ? leaves(n.items) : n.kind === "separator" ? [] : [n]));
 
 function findSub(nodes: readonly MenuNode[], id: string) {
   const n = findNode(nodes, id);

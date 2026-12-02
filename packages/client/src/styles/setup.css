@@ -1,63 +1,45 @@
 /*
- * The project setup page (STORY-42): in Work, in the settings page's look. A centred column of sections, each a
+ * The project setup page (STORY-42): in Work, a page (page.css, STORY-80) in the settings page's look. Sections, each a
  * heading and a card of rows; the actions at the end, the primary one rightmost.
  */
-.setup-page {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 32px 32px 48px;
-}
-
-.setup-content {
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.setup-head h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-  font-weight: 600;
-}
-
 .setup-section {
-  margin: 0 0 28px;
+  margin: 0 0 var(--space-6);
 }
 
 .setup-section > h3 {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 600;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
   color: var(--tx);
 }
 
 .setup-section-intro {
-  margin: -4px 0 12px;
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 /* Workflow's own groups sit under the section heading. */
 .setup-section .settings-group h4 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 600;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
   color: var(--tx2);
 }
 
 .setup-item-control {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 /* Why a checkbox can't be changed: required, or the file is already there. */
 .setup-tag {
-  padding: 1px 8px;
+  padding: var(--space-px) var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--tx2);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 18px;
 }
 
@@ -73,13 +55,8 @@
   cursor: default;
 }
 
-.checkbox:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
 .setup-error {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--bad);
 }
 
@@ -90,27 +67,27 @@
 .setup-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  padding-top: 16px;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--line);
 }
 
 /* The result: what was created and kept, as compact wrapping path lists. */
 .setup-result {
-  margin: 8px 0 24px;
-  padding: 12px 16px;
+  margin: var(--space-2) 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
 }
 
 .setup-result dl {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
 }
 
 .setup-result dl > div {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .setup-result dt {
@@ -122,7 +99,7 @@
 .setup-result dd {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
 }
 

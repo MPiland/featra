@@ -11,6 +11,7 @@ import type { SendTo } from "./AnnotationSend.tsx";
 import type { BrowserHostValue } from "./browser-context.tsx";
 import { BrowserViewport } from "./BrowserViewport.tsx";
 import { DeviceToolbar } from "./DeviceToolbar.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** Where the pane's dev server is: installing its dependencies, starting, serving at its URL, or not started, and why. */
 type Serving = { url: string | null; error: string | null; installing: boolean };
@@ -167,15 +168,14 @@ export function BrowserPane(props: BrowserPaneProps) {
       }}
       width={width}
       actions={
-        <button
-          type="button"
-          className="review-draft"
+        <Button
+          size="sm"
           aria-pressed={annotating}
           disabled={serving.url === null && !navigated}
           onClick={() => host.annotate(key, !annotating)}
         >
           {ANNOTATE_COPY.annotate}
-        </button>
+        </Button>
       }
     >
       <AddressBar host={pageHost} pageKey={key} state={state} />
@@ -187,9 +187,9 @@ export function BrowserPane(props: BrowserPaneProps) {
           cancel={ANNOTATE_COPY.keep}
           onCancel={closeAsk.cancel}
           actions={
-            <button type="button" className="btn danger" onClick={closeAsk.confirm}>
+            <Button variant="danger" onClick={closeAsk.confirm}>
               {ANNOTATE_COPY.closeAnyway}
-            </button>
+            </Button>
           }
         >
           <p>{ANNOTATE_COPY.closeAsk(Math.max(1, annotations.list.length))}</p>

@@ -75,7 +75,8 @@ const showing = (n: number): Shown =>
       : { text: String(n) };
 
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
-const approval = (page: Page) => page.getByRole("log", { name: "Chat" }).getByRole("group", { name: "Approve Bash" });
+const approval = (page: Page) =>
+  page.getByRole("log", { name: "Chat" }).getByRole("group", { name: "Approve: Run tests" });
 
 /** Starts a Developer chat in the current project that asks to run a tool, and waits for its approval. */
 async function agentAsks(page: Page) {

@@ -13,10 +13,10 @@ afterEach(cleanup);
 const BASH = { command: "npm test" };
 const composer = () => screen.getByRole("textbox", { name: CHAT_COPY.composer });
 const log = () => screen.getByRole("log", { name: CHAT_COPY.transcript });
-const prompt = () => within(log()).getByRole("group", { name: `${CHAT_COPY.approve} Bash` });
+const prompt = () => within(log()).getByRole("group", { name: CHAT_COPY.approveTool("Run tests") });
 const button = (name: string) => within(prompt()).getByRole("button", { name });
 const reason = () => within(prompt()).getByRole("textbox", { name: CHAT_COPY.denyReason });
-const head = () => within(log()).getByRole("button", { name: /^Bash/ });
+const head = () => within(log()).getByRole("button", { name: /^Ran tests/ });
 const dot = () => screen.getByRole("region", { name: CHAT_COPY.chats }).querySelector(".chat-dot");
 
 const call: ChatEvent = { type: "tool", id: "t1", name: "Bash", input: BASH };
@@ -53,7 +53,7 @@ describe("AC1: a tool call that needs permission shows inline", () => {
     ).toEqual([CHAT_COPY.allow, CHAT_COPY.allowForChat, CHAT_COPY.deny]);
     expect(button(CHAT_COPY.allowForChat).getAttribute("title")).toBe(COVERS);
     expect(reason().getAttribute("placeholder")).toBe(CHAT_COPY.denyReasonHint);
-    expect(head().textContent).toBe(`Bashnpm test${CHAT_COPY.needsApproval}`);
+    expect(head().textContent).toBe(`Ran tests${CHAT_COPY.needsApproval}`);
   });
 
   it("sends Allow, and shows the call allowed once the server says so", async () => {
@@ -62,7 +62,7 @@ describe("AC1: a tool call that needs permission shows inline", () => {
     expect(calls).toContain("chat.approve:chat-1:t1:allow");
     chats.emit("chat-1", { type: "tool-allowed", id: "t1", name: "Bash", input: BASH, scope: "once" });
     expect(within(log()).queryByRole("group")).toBeNull();
-    expect(head().textContent).toBe(`Bashnpm test${CHAT_COPY.allowed}`);
+    expect(head().textContent).toBe(`Ran tests${CHAT_COPY.allowed}`);
   });
 
   it("sends Allow for this chat, and shows each call it covers", async () => {
@@ -70,7 +70,7 @@ describe("AC1: a tool call that needs permission shows inline", () => {
     await user.click(button(CHAT_COPY.allowForChat));
     expect(calls).toContain("chat.approve:chat-1:t1:allow-chat");
     chats.emit("chat-1", { type: "tool-allowed", id: "t1", name: "Bash", input: BASH, scope: "chat" });
-    expect(head().textContent).toBe(`Bashnpm test${CHAT_COPY.allowedForChat}`);
+    expect(head().textContent).toBe(`Ran tests${CHAT_COPY.allowedForChat}`);
   });
 
   it("sends Deny with the reason typed, and shows the call denied with it", async () => {
@@ -85,7 +85,7 @@ describe("AC1: a tool call that needs permission shows inline", () => {
       input: BASH,
       reason: "Run the unit tests only.",
     });
-    expect(head().textContent).toBe(`Bashnpm test${CHAT_COPY.denied}`);
+    expect(head().textContent).toBe(`Ran tests${CHAT_COPY.denied}`);
     expect(within(log()).getByText("Run the unit tests only.")).toBeTruthy();
   });
 
@@ -125,13 +125,13 @@ describe("a request that ended unanswered", () => {
     const { chats } = await asked();
     chats.emit("chat-1", { type: "approval-cancelled", id: "t1" });
     expect(within(log()).queryByRole("group")).toBeNull();
-    expect(head().textContent).toBe(`Bashnpm test${CHAT_COPY.cancelled}`);
+    expect(head().textContent).toBe(`Ran tests${CHAT_COPY.cancelled}`);
   });
 
   it("is marked stopped when the user stopped the turn", async () => {
     const { chats } = await asked();
     chats.emit("chat-1", { type: "approval-cancelled", id: "t1" }, { type: "turn-end", outcome: "stopped" });
-    expect(head().textContent).toBe(`Bashnpm test${CHAT_COPY.toolStopped}`);
+    expect(head().textContent).toBe(`Ran tests${CHAT_COPY.toolStopped}`);
   });
 });
 

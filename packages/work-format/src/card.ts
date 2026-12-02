@@ -37,7 +37,7 @@ const ORIGINS: readonly Origin[] = ["planned", "added", "bug"];
 const H_DESCRIPTION = "Description";
 const H_ACS = "Acceptance criteria";
 const H_TASKS = "Tasks";
-const H_NOTES = "Notes";
+export const H_NOTES = "Notes";
 const KNOWN_HEADINGS = new Set([H_DESCRIPTION, H_ACS, H_TASKS, H_NOTES]);
 
 export class CardParseError extends Error {

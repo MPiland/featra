@@ -21,6 +21,7 @@ import {
   projectCards,
   rowOf,
 } from "./browser-steps.tsx";
+import { choose, dropdownValue, optionsOf } from "./dropdown-steps.ts";
 
 afterEach(cleanup);
 describe("AC1: the Browser pane docks beside the card or chat, and resizes and closes like the other panes", () => {
@@ -177,7 +178,7 @@ describe("AC3: the address bar, back, forward and reload", () => {
 describe("AC4: the device toolbar", () => {
   it("shows the page as a preset device: its size, pixel ratio and touch", async () => {
     const app = await openBrowser();
-    await app.user.selectOptions(device(app.pane), "iPhone SE");
+    await choose(app.user, device(app.pane), "iPhone SE");
     await waitFor(() =>
       expect(app.browser.layout()?.device).toMatchObject({ width: 375, height: 667, dpr: 2, mobile: true }),
     );
@@ -186,7 +187,7 @@ describe("AC4: the device toolbar", () => {
 
   it("Responsive takes a width and height by its fields and its handles", async () => {
     const app = await openBrowser();
-    await app.user.selectOptions(device(app.pane), BROWSER_COPY.responsive);
+    await choose(app.user, device(app.pane), BROWSER_COPY.responsive);
     const width = within(app.pane).getByRole("spinbutton", { name: BROWSER_COPY.width });
     await app.user.clear(width);
     await app.user.type(width, "500{Enter}");
@@ -211,26 +212,26 @@ describe("AC4: the device toolbar", () => {
     await app.user.type(height, "1920");
     await app.user.click(within(form).getByRole("button", { name: BROWSER_COPY.add }));
     await waitFor(() => expect(app.browser.layout()?.device).toMatchObject({ width: 1080, height: 1920 }));
-    expect((device(app.pane) as HTMLSelectElement).value).toBe("device:Kiosk");
+    expect(dropdownValue(device(app.pane))).toBe("device:Kiosk");
     await app.user.click(within(app.pane).getByRole("button", { name: BROWSER_COPY.removeDevice }));
     await waitFor(() => expect(app.browser.layout()?.device).toBeNull());
-    expect(within(device(app.pane)).queryByRole("option", { name: "Kiosk" })).toBeNull();
+    expect(await optionsOf(app.user, device(app.pane))).not.toContain("Kiosk");
   });
 
   it("remembers the choice and the added devices per project", async () => {
     const app = await openBrowser();
-    await app.user.selectOptions(device(app.pane), "Pixel 8");
+    await choose(app.user, device(app.pane), "Pixel 8");
     await waitFor(() => expect(lastSaved(app)?.browserDevices?.[PROJECT.dir]?.choice).toEqual({ device: "Pixel 8" }));
     const saved = lastSaved(app)!;
     cleanup();
     const again = await openBrowser({ state: saved });
-    expect((device(again.pane) as HTMLSelectElement).value).toBe("device:Pixel 8");
+    expect(dropdownValue(device(again.pane))).toBe("device:Pixel 8");
     await waitFor(() => expect(again.browser.layout()?.device).toMatchObject({ width: 412, height: 915 }));
   });
 
   it("starts another project at Fit, and keeps the first project's choice", async () => {
     const first = await openBrowser();
-    await first.user.selectOptions(device(first.pane), "Pixel 8");
+    await choose(first.user, device(first.pane), "Pixel 8");
     await waitFor(() => expect(lastSaved(first)?.browserDevices?.[PROJECT.dir]?.choice).toEqual({ device: "Pixel 8" }));
     const saved = lastSaved(first)!;
     cleanup();
@@ -247,7 +248,7 @@ describe("AC4: the device toolbar", () => {
     const card = await cardFromWork(app);
     await app.user.click(within(card).getByRole("button", { name: BROWSER_COPY.open }));
     const pane = await browserPane();
-    expect((device(pane) as HTMLSelectElement).value).toBe("fit");
+    expect(dropdownValue(device(pane))).toBe("fit");
     await waitFor(() => expect(app.browser.layout()?.device).toBeNull());
     expect(app.calls).toContain(`browserStart:${WEBSITE.dir}:${STORY}`);
     expect(

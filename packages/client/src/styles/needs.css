@@ -8,7 +8,7 @@
   width: 9px;
   height: 9px;
   border: 2px solid var(--side);
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--accbg);
 }
 
@@ -17,7 +17,7 @@
 .mmarks {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin-left: auto;
 }
 

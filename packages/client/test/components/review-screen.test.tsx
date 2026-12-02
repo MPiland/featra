@@ -86,7 +86,7 @@ describe("Review on an active feature (STORY-69 AC1)", () => {
     const button = await screen.findByRole("button", { name: "Review FEAT-2" });
     await app.user.click(button);
     const shown = await screenOf();
-    expect(within(shown).getByRole("heading", { name: "Review FEAT-2: Delegation" })).toBeTruthy();
+    expect(within(shown).getByRole("heading", { name: "FEAT-2 Delegation" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Work list" })).toBeNull();
     await app.user.click(within(shown).getByRole("button", { name: "Back" }));
     await screen.findByRole("region", { name: "Work list" });
@@ -204,9 +204,10 @@ describe("the review screen's header (STORY-69, from the screenshot review)", ()
     await toWork(app);
     await app.user.click(await screen.findByRole("button", { name: "Review FEAT-2" }));
     const back = within(await screenOf()).getByRole("button", { name: "Back" });
-    expect(back.classList.contains("review-draft")).toBe(true);
-    expect(ruleOf("card-review.css", ".review-draft")).toMatch(/margin-left: 8px/);
-    expect(back.parentElement?.classList.contains("rv-top")).toBe(true);
-    expect(ruleOf("review.css", ".rv-top .review-draft")).toMatch(/margin-left: 0/);
+    expect(back.classList.contains("button")).toBe(true);
+    expect(ruleOf("button.css", ".button")).toMatch(/display: inline-flex/);
+    expect(ruleOf("button.css", ".button")).not.toMatch(/margin/);
+    // STORY-80 review: Back leads the page's header, on the title's row, as every page header is built.
+    expect(back.parentElement?.classList.contains("page-lead")).toBe(true);
   });
 });

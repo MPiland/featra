@@ -13,17 +13,16 @@
   display: inline-flex;
   align-items: center;
   height: 24px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--row);
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
-.annotation-chip-open,
-.annotation-chip-clear {
+.annotation-chip-open {
   height: 100%;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: none;
   color: inherit;
   font: inherit;
@@ -31,7 +30,7 @@
 }
 
 .annotation-chip-open {
-  padding: 0 10px;
+  padding: 0 var(--space-2-5);
   white-space: nowrap;
 }
 
@@ -39,27 +38,17 @@
   color: var(--tx);
 }
 
+/* Clear is a ghost icon Button (button.css), shaped to the chip: as tall as it and round. */
 .annotation-chip-clear {
-  display: grid;
-  place-items: center;
   width: 24px;
-  margin-left: -6px;
-  padding: 0;
+  height: 100%;
+  margin-left: calc(-1 * var(--space-1-5));
+  border-radius: var(--radius-pill);
 }
 
 .annotation-chip-clear svg.i {
   width: 12px;
   height: 12px;
-}
-
-.annotation-chip-clear:hover {
-  color: var(--tx);
-}
-
-.annotation-chip-open:focus-visible,
-.annotation-chip-clear:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
 }
 
 .annotation-chip-card {
@@ -69,9 +58,9 @@
   width: min(420px, 100%);
   max-height: 320px;
   overflow: auto;
-  padding: 5px;
+  padding: var(--space-1-5);
   border: 1px solid var(--menu-line);
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   background: var(--menu);
   box-shadow: var(--shadow);
   color: var(--tx);
@@ -98,7 +87,7 @@
 .annotation-chip-card ol {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -107,9 +96,9 @@
 .annotation-chip-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 6px;
-  border-radius: 6px;
+  gap: var(--space-2);
+  padding: var(--space-1-5);
+  border-radius: var(--radius-md);
 }
 
 .annotation-chip-row:hover {
@@ -121,7 +110,7 @@
   width: 64px;
   height: 44px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   object-position: left top;
   background: var(--bg);
@@ -131,23 +120,23 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .annotation-chip-what {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 /* The element's kind, in the tag style roles use (.role-tag). */
 .annotation-kind {
   flex: none;
-  padding: 1px 8px;
-  border-radius: 10px;
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-xl);
   background: var(--row);
   color: var(--tx2);
 }
@@ -176,7 +165,7 @@
 .annotation-chip-actions {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 /* The thread: what the user typed, the screenshots sent with it, and the chip, at the message's side. */
@@ -184,16 +173,16 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-self: flex-end;
-  max-width: 72ch;
+  max-width: 85%;
 }
 
 .chat-user .annotation-chip-wrap {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 /* In the thread the card takes its room in the transcript, under the chip, rather than floating over what follows:
@@ -208,7 +197,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -219,7 +208,7 @@
   width: 120px;
   height: 80px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   object-position: left top;
   background: var(--bg);

@@ -1,47 +1,11 @@
 /* The feature progress pane (STORY-24): a card pane's frame, with the feature's facts and one line per story. */
 
-/* Its opener on a feature row: an icon button beside the title; Review (STORY-69) is one too. */
-.row-progress,
-.row-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-left: 6px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--tx3);
-  vertical-align: middle;
-  cursor: pointer;
-}
-
-.row-progress:hover,
-.row-icon:hover,
-.row-progress[aria-expanded="true"] {
-  background: var(--row);
-  color: var(--acc);
-}
-
-.row-progress:focus-visible,
-.row-icon:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
-}
-
-/* Beside Review draft in a chat's header, the next button sits next to the one before. */
-.chat-head .review-draft + .review-draft,
-.chat-head .review-draft + .browser-tools-switch,
-.chat-head .browser-tools-switch + .review-draft {
-  margin-left: 8px;
-}
 .fp-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .fp-facts dt {
@@ -59,19 +23,19 @@
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .fp-story {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .fp-name {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .fp-name .card-id {
@@ -82,8 +46,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  font-size: 12px;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
   color: var(--tx2);
 }
 
@@ -92,22 +56,22 @@
 .fp-days {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--tx2);
 }
 
 .fp-legend {
   justify-content: flex-start;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 
 .fp-key::before {
   content: "";
   display: inline-block;
   width: 14px;
-  margin-right: 6px;
+  margin-right: var(--space-1-5);
   vertical-align: middle;
   border-top: 2px solid var(--key);
 }
@@ -121,7 +85,7 @@
 }
 
 .fp-key-done {
-  --key: var(--ok);
+  --key: var(--tone);
 }
 
 .fp-chart {
@@ -153,10 +117,10 @@
 }
 
 .fp-line-done {
-  stroke: var(--ok);
+  stroke: var(--tone);
 }
 
 .fp-days {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--tx3);
 }

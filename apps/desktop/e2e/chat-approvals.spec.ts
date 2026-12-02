@@ -10,8 +10,8 @@ import { launch, tempProject, tempUserData } from "./app.ts";
  */
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
-const prompt = (page: Page) => log(page).getByRole("group", { name: "Approve Bash" });
-const bashRows = (page: Page) => log(page).getByRole("button", { name: /^Bash/ });
+const prompt = (page: Page) => log(page).getByRole("group", { name: "Approve: Run tests" });
+const bashRows = (page: Page) => log(page).getByRole("button", { name: /^Ran tests/ });
 const dot = (page: Page) => page.getByRole("region", { name: "Chats" }).locator(".chat-dot");
 
 test("the agent asks to run a tool: the chat waits with a dot, Deny sends a reason, and Allow for this chat covers the next call", async () => {
@@ -35,7 +35,7 @@ test("the agent asks to run a tool: the chat waits with a dot, Deny sends a reas
     await composer(page).fill("use a tool");
     await composer(page).press("Enter");
     await expect(prompt(page)).toContainText('"command": "npm test"');
-    await expect(bashRows(page)).toHaveText(["Bashnpm testNeeds approval"]);
+    await expect(bashRows(page)).toHaveText(["Ran testsNeeds approval"]);
     await expect(dot(page)).toHaveAttribute("data-waiting", "approval");
     await expect(log(page)).not.toContainText("Done.");
 
@@ -44,7 +44,7 @@ test("the agent asks to run a tool: the chat waits with a dot, Deny sends a reas
     await prompt(page).getByRole("textbox", { name: "Reason" }).press("Enter");
     await expect(log(page)).toContainText("Done.");
     await expect(prompt(page)).toHaveCount(0);
-    await expect(bashRows(page)).toHaveText(["Bashnpm testDenied"]);
+    await expect(bashRows(page)).toHaveText(["Ran testsDenied"]);
     await expect(log(page)).toContainText("Run the unit tests only.");
     await bashRows(page).first().click();
     await expect(log(page)).toContainText(denyMessage("Run the unit tests only."));
@@ -56,9 +56,9 @@ test("the agent asks to run a tool: the chat waits with a dot, Deny sends a reas
     await expect(dot(page)).toHaveAttribute("data-waiting", "approval");
     await prompt(page).getByRole("button", { name: "Allow for this chat" }).click();
     await expect(bashRows(page)).toHaveText([
-      "Bashnpm testDenied",
-      "Bashnpm testAllowed for this chat",
-      "Bashnpm testAllowed for this chat",
+      "Ran testsDenied",
+      "Ran testsAllowed for this chat",
+      "Ran testsAllowed for this chat",
     ]);
     await expect(prompt(page)).toHaveCount(0);
     await expect(dot(page)).toHaveAttribute("data-waiting", "reply");

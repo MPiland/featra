@@ -77,7 +77,8 @@ describe("AC2: the pane shows the whole card", () => {
       .map((m) => m.textContent);
     expect(marks).toEqual(["Reported: no", "Verified: no", "Proven: no", "Accepted: no"]);
     const acs = within(view.getByRole("region", { name: "Acceptance criteria" }));
-    expect(acs.getByText("1 of 2 done")).toBeTruthy();
+    // STORY-79 AC2: the count is of proven criteria; AC 1 is ticked with no passing test, so it is Reported, not done.
+    expect(acs.getByText("0 of 2 proven")).toBeTruthy();
     expect(acs.getByRole("button", { name: "AC 1: Opens the folder" })).toBeTruthy();
     expect(acs.getByText("No result yet")).toBeTruthy();
     expect(acs.getByText("e2e/open.spec.ts")).toBeTruthy();

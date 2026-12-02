@@ -2,24 +2,19 @@
  * Annotate in the Browser pane (STORY-75, ADR 0048): the hint while it is on, and the annotations under the page,
  * numbered as their markers on it. The page's view covers the viewport above, so the list takes its own room below.
  */
-.browser-pane .review-draft[aria-pressed="true"] {
-  border-color: var(--accbg);
-  background: var(--accbg);
-  color: #fff;
-}
 
 .browser-annotating {
   flex: 0 0 auto;
   margin: 0;
-  padding: 6px 12px;
+  padding: var(--space-1-5) var(--space-3);
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .browser-pane .draft-ask {
   flex: 0 0 auto;
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--space-2-5) var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 
@@ -34,35 +29,35 @@
 
 .annotations-title {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: baseline;
   margin: 0;
-  padding: 8px 12px 4px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .annotation-list {
   flex: 1 1 auto;
   min-height: 0;
   margin: 0;
-  padding: 0 8px 8px;
+  padding: 0 var(--space-2) var(--space-2);
   overflow-y: auto;
   list-style: none;
 }
 
 .annotation-row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   width: 100%;
-  padding: 6px 4px;
+  padding: var(--space-1-5) var(--space-1);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--tx);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
 }
@@ -72,24 +67,18 @@
   background: var(--row);
 }
 
-.annotation-row:focus-visible,
-.annotation-comment textarea:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
-}
-
 .annotation-n {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 5px;
-  border-radius: 10px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-xl);
   background: var(--accbg);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--on-acc);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
 }
 
 .annotation-text {
@@ -101,28 +90,21 @@
 .annotation-editor {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 6px 4px 10px 32px;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-1) var(--space-2-5) var(--space-8);
 }
 
 .annotation-comment {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .annotation-comment textarea {
   min-height: 56px;
-  padding: 6px 8px;
-  border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent);
-  border-radius: 6px;
-  background: var(--menu);
-  color: var(--tx);
-  font: inherit;
-  font-size: 13px;
-  resize: vertical;
+  font-size: var(--text-base);
 }
 
 .annotation-shot {
@@ -130,22 +112,22 @@
   max-width: 100%;
   max-height: 160px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: contain;
 }
 
 .annotation-more summary {
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
 .annotation-details {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 4px 10px;
-  margin: 6px 0 0;
-  font-size: 12px;
+  gap: var(--space-1) var(--space-2-5);
+  margin: var(--space-1-5) 0 0;
+  font-size: var(--text-sm);
 }
 
 .annotation-element {
@@ -164,7 +146,7 @@
 
 .annotation-details pre {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--text-xs);
   white-space: pre-wrap;
 }
 
@@ -174,7 +156,7 @@
 
 .annotation-actions {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   justify-content: flex-end;
 }
 
@@ -183,22 +165,19 @@
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: var(--space-1-5) var(--space-2);
   align-items: center;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--line);
 }
 
 .annotation-send-to {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--tx2);
 }
 
-.annotation-send select {
+.annotation-send .dropdown {
   flex: 1 1 140px;
-  height: 28px;
-  padding: 0 8px;
-  font-size: 13px;
 }
 
 .annotation-send .card-error {
@@ -211,35 +190,29 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 8px;
-  /* One height driving or paused, so the page doesn't move when the user takes the pane (STORY-83). */
+  gap: var(--space-2);
+  /* One height driving or paused, so the page doesn't move when the user takes the pane (STORY-83). The height holds
+     Hand back's 28px button with no padding above or below it, so the bar never grows when it shows. */
   min-height: 36px;
-  padding: 4px 12px;
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--line);
   background: var(--row);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .browser-agent-dot {
   flex: 0 0 auto;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--acc);
 }
 
 .browser-agent.paused .browser-agent-dot {
-  background: var(--warn);
+  background: var(--tone);
 }
 
 .browser-agent-text {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.browser-agent .btn {
-  flex: 0 0 auto;
-  padding: 2px 10px;
-  font-size: 12px;
-  line-height: 18px;
 }

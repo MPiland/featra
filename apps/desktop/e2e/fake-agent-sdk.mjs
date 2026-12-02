@@ -6,8 +6,11 @@
  * - "tool": a Read that runs, then a Bash `npm test` that needs approval, so it goes to canUseTool and waits on the
  *   user's answer. "twice" in the text asks for a second, identical Bash call after it.
  * - "question": an AskUserQuestion call (a choice of one and a choice of several), asked through canUseTool; its result
- *   is the answers the user gave, as Claude hands them to the agent, and the reply says them back.
+ *   is the answers the user gave, as Claude hands them to the agent, and the reply says them back. "one question"
+ *   asks the choice of one alone (STORY-86).
  * - "decide", "draft" and "report" are in fake-agent-mcp-turns.mjs.
+ * - "plain words ..." (STORY-81): tool calls and a reply carrying front matter, a session id and machine paths
+ *   (fake-agent-plain.mjs).
  * - "drive_browser ..." (STORY-40) drives the Browser pane through the Featra MCP's browser tools (fake-agent-browser.mjs).
  * - "decide": starts the Featra MCP from options.mcpServers over stdio, as Claude does, and calls its log_decision tool
  *   (STORY-47). Without the MCP (it is off in the project) the reply says so. The tool call is real; only the agent is
@@ -54,6 +57,7 @@ import { browserTurn } from "./fake-agent-browser.mjs";
 import { designLeadTurn, designStoryTurn } from "./fake-agent-design.mjs";
 import { evidenceTurn } from "./fake-agent-evidence.mjs";
 import { decideTurn, draftTurn, reportTurn } from "./fake-agent-mcp-turns.mjs";
+import { plainTurn } from "./fake-agent-plain.mjs";
 import { proofTurn } from "./fake-agent-proof.mjs";
 import {
   markChangesHandledTurn,
@@ -180,7 +184,9 @@ export function query({ prompt, options }) {
       turn = new AbortController();
       // A story session's first message is the card, which holds any word: only its marker routes it, never a keyword.
       const brief = text.startsWith("You are working on");
-      const said = brief ? "" : text;
+      // So does the app's notice to the Dev Lead, which quotes a story's words ("I get a drafted feature"): it is echoed.
+      const notice = text.startsWith("[Featra notice");
+      const said = brief || notice ? "" : text;
       if (images > 0) {
         yield* say(`Got ${images} images.`);
         yield success(`Got ${images} images.`);
@@ -194,6 +200,8 @@ export function query({ prompt, options }) {
         yield* reportTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_STORY_TURN === "slow") {
         yield* slow(["The worktree is clean."], "Starting the story.");
+      } else if (said.startsWith("plain words")) {
+        yield* plainTurn(helpers);
       } else if (said.startsWith("drive_browser")) {
         yield* browserTurn(helpers, options, said, turn.signal);
       } else if (said.includes("design findings") || said.includes("design clear")) {
@@ -215,7 +223,7 @@ export function query({ prompt, options }) {
       } else if (said.includes("tool")) {
         yield* toolTurn(options, turn.signal, said.includes("twice"));
       } else if (said.includes("question")) {
-        yield* questionTurn(helpers, options, turn.signal);
+        yield* questionTurn(helpers, options, turn.signal, said.includes("one question"));
       } else if (said.includes("slow")) {
         yield* slow([], "Thinking it over");
       } else {

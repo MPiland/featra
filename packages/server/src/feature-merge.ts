@@ -54,7 +54,7 @@ export interface FeatureMergeDeps extends GithubPrDeps {
 
 export const MERGE_NOTES = {
   checkedOut: (branch: string, base: string) =>
-    `${branch} is still checked out, so its cards stay there. Check out ${base}.`,
+    `${branch} is still open in the project, so its cards stay there. Switch the project to ${base}.`,
   failed: "Couldn't merge.",
 } as const;
 

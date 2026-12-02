@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { getBridge } from "./bridge.ts";
 import { applyTheme } from "./theme.ts";
+// The UI font is bundled with the app (Inter, OFL-1.1, ADR 0051): no font is fetched, and every OS shows the same.
+import "@fontsource-variable/inter/index.css";
 import "./styles/index.css";
 
 const bridge = getBridge();

@@ -4,9 +4,9 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: var(--space-2) var(--space-6);
   min-height: 60px;
-  padding: 10px 16px;
+  padding: var(--space-2-5) var(--space-4);
 }
 
 .setting-row + .setting-row {
@@ -22,15 +22,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-2-5);
   color: var(--tx);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 
 .setting-help {
-  margin: 2px 0 0;
+  margin: var(--space-0-5) 0 0;
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .setting-control {
@@ -38,37 +38,37 @@
   margin-left: auto;
 }
 
-/* "Overridden · Reset": quiet, inline with the label. */
+/* A field's own note under it (STORY-80): a quiet "Saved", or why a save was refused. */
+.field-note {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+/* The status is always there for a screen reader to hear "Saved"; empty, it takes no room. */
+.field-note:empty {
+  margin-top: 0;
+}
+
+.field-error {
+  color: var(--bad);
+}
+
+/* "Overridden · Reset": quiet, inline with the label. Reset is a small ghost button, as Confirm and Use are. */
 .override {
   display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 400;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
   color: var(--acc);
-}
-
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--acc);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.link:hover {
-  color: var(--tx);
 }
 
 /* Segmented control: a radio group drawn as joined buttons. The radios stay real, so the arrow keys work. */
 .segmented {
   display: inline-flex;
-  padding: 2px;
+  padding: var(--space-0-5);
   border: 1px solid var(--menu-line);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--side);
 }
 
@@ -86,8 +86,8 @@
 }
 
 .segment span {
-  padding: 4px 12px;
-  border-radius: 6px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
   color: var(--tx2);
   white-space: nowrap;
 }
@@ -99,7 +99,7 @@
 .segment input:checked + span {
   background: var(--menu);
   color: var(--tx);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   box-shadow: 0 0 0 1px var(--menu-line);
 }
 
@@ -108,8 +108,8 @@
 }
 
 .segment input:focus-visible + span {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
+  outline: var(--focus-ring);
+  outline-offset: var(--space-px);
 }
 
 /* Switch: on is the accent colour with the thumb to the right. */
@@ -119,7 +119,7 @@
   height: 22px;
   padding: 0;
   border: 1px solid var(--tx3);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--row);
   cursor: pointer;
   transition: background 0.15s;
@@ -131,7 +131,7 @@
   left: 3px;
   width: 14px;
   height: 14px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--tx2);
   transition: transform 0.15s;
 }
@@ -153,137 +153,9 @@
   cursor: default;
 }
 
-.switch:focus-visible,
-.dropdown-button:focus-visible,
-.dropdown-list:focus-visible,
-.link:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .switch,
   .switch-thumb {
     transition: none;
   }
-}
-
-/* The app's dropdown: a button and a list box in the menu's style. */
-.dropdown {
-  position: relative;
-}
-
-.dropdown-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px 0 12px;
-  border: 1px solid var(--menu-line);
-  border-radius: 8px;
-  background: var(--row);
-  color: var(--tx);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.dropdown-button:hover {
-  background: var(--row2);
-}
-
-.dropdown-button svg.i {
-  color: var(--tx2);
-}
-
-.dropdown-list {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 10;
-  min-width: 100%;
-  margin: 0;
-  padding: 5px;
-  list-style: none;
-  background: var(--menu);
-  border: 1px solid var(--menu-line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-}
-
-.dropdown-list [role="option"] {
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--tx);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.dropdown-list [role="option"].active {
-  background: var(--menu-hover);
-}
-
-.dropdown-list [role="option"][aria-selected="true"] {
-  font-weight: 600;
-}
-
-/* A one-line text field: search, a name, a folder path. */
-.text-field {
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--menu-line);
-  border-radius: 8px;
-  background: var(--menu);
-  color: var(--tx);
-  font: inherit;
-  min-width: 0;
-}
-
-.text-field::placeholder {
-  color: var(--tx3);
-}
-
-.text-field:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
-
-/* A short number, such as the PR refresh interval in minutes. */
-.text-field.number-field {
-  width: 88px;
-}
-
-/* A compact dropdown (STORY-62): a property's value beside its label, quiet until hovered, 28px tall. */
-.dropdown.compact .dropdown-button {
-  gap: 6px;
-  max-width: 100%;
-  height: 28px;
-  padding: 0 6px 0 8px;
-  border-color: transparent;
-  border-radius: 6px;
-  background: none;
-  font-weight: 400;
-}
-
-.dropdown.compact .dropdown-button:hover,
-.dropdown.compact .dropdown-button[aria-expanded="true"] {
-  border-color: var(--line);
-  background: var(--row);
-}
-
-.dropdown-value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dropdown.compact svg.i {
-  flex: none;
-}
-
-/* It opens from its left edge, which sits inside the pane. */
-.dropdown.compact .dropdown-list {
-  right: auto;
-  left: 0;
 }

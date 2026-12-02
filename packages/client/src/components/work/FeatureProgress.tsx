@@ -41,7 +41,7 @@ function StoryLine({ story, waiting, onOpen }: { story: StoryRow; waiting: boole
             <BugIcon />
           </span>
         )}
-        <button type="button" className="card-link fp-open" onClick={onOpen}>
+        <button type="button" className="card-link fp-open" data-control="link" onClick={onOpen}>
           <span className="card-id">{story.id}</span> {story.title}
         </button>
         {waiting && <span className="badge-review">{CHAT_COPY.waiting}</span>}
@@ -137,7 +137,13 @@ export function FeatureProgress(props: FeatureProgressProps) {
       onClose={onClose}
       actions={
         feature && (
-          <button type="button" className="card-link" aria-label={PROGRESS_COPY.cardOf(id)} onClick={onCard}>
+          <button
+            type="button"
+            className="card-link"
+            data-control="link"
+            aria-label={PROGRESS_COPY.cardOf(id)}
+            onClick={onCard}
+          >
             {PROGRESS_COPY.card}
           </button>
         )

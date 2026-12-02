@@ -105,6 +105,8 @@ describe("an ended subagent stays nested until the user archives it", () => {
     expect(within(list).queryByRole("button", archiveName)).toBeNull();
     app.chats.endSubagent(sub);
     expect(await within(list).findByText(CHAT_COPY.ended)).toBeTruthy();
+    // STORY-78: a row's button, so the sidebar's small size.
+    expect(within(list).getByRole("button", archiveName).getAttribute("data-size")).toBe("sm");
     await app.user.click(within(list).getByRole("button", archiveName));
     expect(app.calls).toContain(`chat.archive:${sub}`);
     await expect.poll(() => screen.queryByRole("list", { name: CHAT_COPY.subagentsOf("Developer") })).toBeNull();

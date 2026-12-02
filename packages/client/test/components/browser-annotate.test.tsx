@@ -12,6 +12,7 @@ import { BROWSER_COPY } from "../../src/browser.ts";
 import { PROJECT } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { STORY, browserPane, key, openBrowser, projectCards } from "./browser-steps.tsx";
+import { variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
 
@@ -177,6 +178,8 @@ describe("AC4: a marker's annotation edits or deletes", () => {
     await app.browser.annotations(
       state([annotation({ comment: "Red" }), annotation({ id: "a2", comment: "Bigger" })], "a1"),
     );
+    // STORY-78 AC2: Delete is danger.
+    expect(variantOf(within(app.pane).getByRole("button", { name: ANNOTATE_COPY.delete }))).toBe("danger");
     await app.user.click(within(app.pane).getByRole("button", { name: ANNOTATE_COPY.delete }));
     expect(app.browser.log.at(-1)).toBe(`remove:${app.k}:a1`);
     await app.browser.annotations(state([annotation({ id: "a2", comment: "Bigger" })]));
@@ -247,7 +250,7 @@ describe("AC5: closing the pane with unsent annotations asks first", () => {
     await app.browser.annotations(state([annotation()]));
     await app.user.click(within(app.pane).getByRole("button", { name: BROWSER_COPY.close }));
     const discard = within(ask()!).getByRole("button", { name: ANNOTATE_COPY.closeAnyway });
-    expect(discard.classList.contains("danger")).toBe(true);
+    expect(discard.getAttribute("data-variant")).toBe("danger");
     expect(document.activeElement).toBe(within(ask()!).getByRole("button", { name: ANNOTATE_COPY.keep }));
     await app.user.keyboard("{Enter}");
     expect(ask()).toBeNull();

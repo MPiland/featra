@@ -12,6 +12,8 @@ import { PROJECT, renderApp } from "../harness.tsx";
 import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import { stubLayout } from "./chip-layout.ts";
+import { choose, dropdownValue, listOf } from "./dropdown-steps.ts";
+import { variantOf } from "./action-groups.ts";
 import {
   LEAD,
   SAVED,
@@ -37,10 +39,11 @@ const noSend = (calls: string[]) => expect(calls.some((c) => c.startsWith("chat.
 
 describe("AC1: Send goes to the session tied to the preview, and a picker changes it", () => {
   it("is tied to the story's session, and offers every other chat in the project", async () => {
-    const { pane } = await annotatedFromCard();
-    expect(target(pane).value).toBe(SESSION);
-    const options = within(target(pane)).getAllByRole<HTMLOptionElement>("option");
-    expect(options.map((o) => [o.value, o.textContent])).toEqual([
+    const { pane, user } = await annotatedFromCard();
+    expect(dropdownValue(target(pane))).toBe(SESSION);
+    await user.click(target(pane));
+    const options = within(listOf(target(pane))).getAllByRole("option");
+    expect(options.map((o) => [o.getAttribute("data-value"), o.textContent])).toEqual([
       [LEAD, "Dev Lead"],
       [SESSION, `${STORY} Spawn five`],
     ]);
@@ -48,7 +51,7 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
 
   it("goes to the chat picked instead, which opens with the annotations in its composer", async () => {
     const app = await annotatedFromCard();
-    await app.user.selectOptions(target(app.pane), LEAD);
+    await choose(app.user, target(app.pane), LEAD);
     await app.user.click(sendButton(app.pane));
     const chat = await screen.findByRole("region", { name: "Dev Lead" });
     await waitFor(() => expect(chip(chat, 2)).toBeTruthy());
@@ -65,8 +68,11 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
     await app.user.click(await within(card).findByRole("button", { name: BROWSER_COPY.open }));
     const pane = await browserPane();
     await app.browser.annotations(two());
-    expect(target(pane).value).toBe("");
-    expect(within(target(pane)).getByRole("option", { name: SEND_COPY.choose })).toBeTruthy();
+    expect(dropdownValue(target(pane))).toBe("");
+    expect(target(pane).textContent).toBe(SEND_COPY.choose);
+    await app.user.click(target(pane));
+    expect(within(listOf(target(pane))).getByRole("option", { name: SEND_COPY.choose })).toBeTruthy();
+    await app.user.keyboard("{Escape}");
     expect(sendButton(pane).disabled).toBe(true);
   });
 });
@@ -187,6 +193,10 @@ describe("AC2: Send puts the annotations in the chat's composer as one chip, and
     const app = await annotatedFromCard();
     await app.user.click(sendButton(app.pane));
     const form = await draftForm();
+    // STORY-78 AC2: Discard and each annotation's Delete are danger.
+    expect(variantOf(within(form).getByRole("button", { name: SEND_COPY.discard }))).toBe("danger");
+    await app.user.click(within(form).getByRole("button", { name: SEND_COPY.chip(2) }));
+    expect(variantOf(within(form).getByRole("button", { name: SEND_COPY.remove(1) }))).toBe("danger");
     await app.user.click(within(form).getByRole("button", { name: SEND_COPY.discard }));
     expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
     noSend(app.calls);

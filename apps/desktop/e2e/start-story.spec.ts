@@ -5,6 +5,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { atReviewSize, uxShot } from "./ux-shot.ts";
 
 /**
  * STORY-9: the user starts a story of a started feature from its row in Work. The real app, its real local server, the
@@ -23,6 +24,7 @@ test("Start on a story row makes its worktree, nests the session in the sidebar,
       [PATH_KEY]: bin.path,
     });
     running = app;
+    await atReviewSize(app, page);
     const draft = await draftInNewChat(page, "FEAT-2");
     await draft.getByRole("button", { name: "Approve", exact: true }).click();
     await expect.poll(() => git(repo.dir, "status", "--porcelain"), { timeout: 30_000 }).toBe("");
@@ -57,7 +59,23 @@ test("Start on a story row makes its worktree, nests the session in the sidebar,
 
     // The link opens the session, whose first message is the card.
     await row.getByRole("button", { name: `Open the session of ${id}` }).click();
-    await expect(page.getByRole("log", { name: "Chat" })).toContainText(`You are working on ${id}`);
+    const log = page.getByRole("log", { name: "Chat" });
+    await expect(log).toContainText(`You are working on ${id}`);
+
+    // STORY-77 AC5: that brief is collapsed to the story's title, and the full text is one click away.
+    const brief = log.locator("details.chat-brief");
+    const summary = brief.locator("summary");
+    await expect(summary).toHaveText(`Brief: ${id} Draft a feature`);
+    await expect(brief).not.toHaveAttribute("open");
+    await expect(brief.locator(".chat-brief-text")).toBeHidden();
+    await uxShot(page, "feat21-chat-brief-collapsed", brief);
+    await summary.click();
+    await expect(brief).toHaveAttribute("open");
+    await expect(brief.locator(".chat-brief-text")).toBeVisible();
+    await expect(brief.locator(".chat-brief-text")).toContainText(
+      `You are working on ${id}, "Draft a feature". Its card:`,
+    );
+    await uxShot(page, "feat21-chat-brief-open", brief);
     await app.close();
   } finally {
     await running?.close().catch(() => {});

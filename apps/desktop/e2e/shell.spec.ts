@@ -12,7 +12,8 @@ import { labelOf, pressShortcut } from "./keys.ts";
 
 const zoomFactor = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor());
-const ENTRIES = ["Work", "Inbox", "Artifacts", "Plugins", "Settings"];
+// Artifacts and Plugins are hidden until they're built (STORY-80).
+const ENTRIES = ["Work", "Inbox", "Settings"];
 
 /**
  * STORY-18 journey: the window, its title bar and sidebar, the app menu by keyboard, and a collapsed sidebar and
@@ -36,6 +37,17 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
     // Sidebar: the project switcher (STORY-19), New chat (STORY-5), then every entry, which opens its view.
     await expect(sidebar.getByRole("button")).toHaveText([/No project$/, "New chat", ...ENTRIES]);
     await expect(sidebar.getByRole("button").first()).toHaveAccessibleName("Switch project: No project");
+    // STORY-78 AC5: a button with a shortcut shows it in its tooltip and names it for assistive tech.
+    for (const [name, id] of [
+      ["New Project…", "newProject"],
+      ["Open Folder…", "openFolder"],
+    ] as const) {
+      const button = page.getByRole("main").getByRole("button", { name });
+      await expect(button).toHaveAttribute("data-tip", labelOf(id));
+      await expect(button).toHaveAttribute("aria-keyshortcuts", /.+/);
+    }
+    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveAttribute("data-tip", labelOf("settings"));
+    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-keyshortcuts", /.+/);
     await sidebar.getByRole("button", { name: "Inbox" }).click();
     await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Inbox");
     await bar.getByRole("button", { name: "Back" }).click();

@@ -71,7 +71,8 @@ export const FEATURE_END_MESSAGES = {
   landed: "Merged on GitHub. Approve to finish.",
   settleLater: (base: string) => `Merged. Featra will mark it Done on ${base}.`,
   prClosed: "Its PR is closed.",
-  remoteAhead: (branch: string) => `${branch} has commits on GitHub that this computer doesn't. Pull it.`,
+  remoteAhead: (branch: string) =>
+    `${branch} has commits on GitHub that this computer doesn't. Bring it up to date from GitHub first.`,
   running: "Checks are running.",
   failed: "Checks failed.",
   pending: "Checks haven't passed on its latest commit yet.",

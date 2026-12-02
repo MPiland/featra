@@ -4,52 +4,68 @@
 .mmark {
   margin-left: auto;
   min-width: 18px;
-  padding: 0 6px;
-  border-radius: 9px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-lg);
   background: var(--accbg);
-  color: #ffffff;
-  font-size: 0.8em;
-  font-weight: 600;
+  color: var(--on-acc);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   line-height: 18px;
   text-align: center;
 }
 
-.inbox {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px;
+/* The Inbox is a page (page.css, STORY-80). Empty, it says what will come here, centred in the column. */
+.inbox-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--space-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-xl);
+  color: var(--tx2);
+  text-align: center;
 }
 
-.inbox-empty {
+.inbox-empty > svg {
   color: var(--tx3);
+}
+
+.inbox-empty p {
+  margin: 0;
+}
+
+.inbox-empty-title {
+  color: var(--tx);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
 }
 
 .inbox-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .inbox-item {
-  padding: 12px;
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .inbox-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: var(--space-2-5);
+  margin-bottom: var(--space-2);
 }
 
 .inbox-kind {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .inbox-tool,

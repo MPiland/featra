@@ -3,6 +3,7 @@ import { SEND_COPY } from "../../annotation-send.ts";
 import { CloseIcon } from "../icons.tsx";
 import { cardPlace, revealBelow, visibleSpan, type CardPlace } from "./chip-place.ts";
 import { Thumb } from "./Thumb.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** An annotation as its card shows it: its number, comment, the element's kind and text, and its screenshot. */
 export interface ChipRow {
@@ -67,25 +68,17 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
         )}
       </div>
       {edits && (
-        <span className="annotation-chip-actions">
+        <span className="annotation-chip-actions" data-actions="annotation">
           {editing ? (
-            <button type="button" className="btn" onClick={() => setEditing(false)}>
-              {SEND_COPY.done}
-            </button>
+            <Button onClick={() => setEditing(false)}>{SEND_COPY.done}</Button>
           ) : (
-            <button
-              ref={editButton}
-              type="button"
-              className="btn"
-              aria-label={SEND_COPY.edit(n)}
-              onClick={() => setEditing(true)}
-            >
+            <Button ref={editButton} label={SEND_COPY.edit(n)} onClick={() => setEditing(true)}>
               {SEND_COPY.editShort}
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn" aria-label={SEND_COPY.remove(n)} onClick={() => edits.onDelete(n)}>
+          <Button variant="danger" label={SEND_COPY.remove(n)} onClick={() => edits.onDelete(n)}>
             {SEND_COPY.deleteShort}
-          </button>
+          </Button>
         </span>
       )}
     </li>
@@ -160,6 +153,7 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
         <button
           type="button"
           className="annotation-chip-open"
+          data-control="disclosure"
           aria-expanded={open}
           aria-controls={card}
           onClick={() => setOpen(true)}
@@ -167,9 +161,14 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
           {SEND_COPY.chip(rows.length)}
         </button>
         {edits && (
-          <button type="button" className="annotation-chip-clear" aria-label={SEND_COPY.clear} onClick={edits.onClear}>
-            <CloseIcon />
-          </button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="annotation-chip-clear"
+            icon={<CloseIcon />}
+            label={SEND_COPY.clear}
+            onClick={edits.onClear}
+          />
         )}
       </span>
       <div

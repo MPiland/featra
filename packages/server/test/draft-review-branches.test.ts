@@ -30,7 +30,7 @@ describe("a repository whose default branch is master", () => {
     const feature = await f.draft();
     f.repo.git(f.repo.main, "checkout", "-q", "-b", "other");
     await expect(f.review.approve(f.repo.main, feature)).rejects.toThrow(
-      "Main isn't checked out on master. Switch it back to master, then try again.",
+      "The project isn't on master. Switch it back to master, then try again.",
     );
   });
 });
@@ -56,7 +56,7 @@ describe("the default branch order", () => {
     writeFileSync(join(f.repo.main, ".featra", "config.yaml"), "version: 1\nbaseBranch: main\n");
     // The user said main; main's checkout is on trunk, so Approve asks for main.
     await expect(f.review.approve(f.repo.main, feature)).rejects.toThrow(
-      "Main isn't checked out on main. Switch it back to main, then try again.",
+      "The project isn't on main. Switch it back to main, then try again.",
     );
   });
 

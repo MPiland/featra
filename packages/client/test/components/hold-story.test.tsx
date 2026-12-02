@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { isHeld, MERGE_COPY, mergedStory, recordEvidence, setStatus, type Card } from "@featra/work-format";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
+import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 
 afterEach(cleanup);
 
@@ -19,6 +20,7 @@ const cards = (status = "In Review") => ({
 });
 type Host = Parameters<typeof renderApp>[0];
 type App = ReturnType<typeof renderApp>;
+const noop = (): void => {};
 
 const rowOf = () => screen.getByRole("row", { name: /Spawn five/ });
 const story = (app: App) => app.cardsIn(PROJECT.dir).find((c) => c.id === "STORY-5") as Card;
@@ -36,6 +38,17 @@ async function shown(host: Host = {}) {
   await waitFor(() => expect(hold(rowOf())).toBeTruthy());
   return app;
 }
+/** STORY-79: the card pane's Hold is a check item in its More menu. Opens the menu and returns the item. */
+const holdItem = async (app: App, pane: HTMLElement) => {
+  await app.user.click(within(pane).getByRole("button", { name: EVIDENCE_COPY.moreOf("STORY-5") }));
+  return within(pane).findByRole("menuitemcheckbox", { name: MERGE_COPY.hold });
+};
+/** Waits until the pane's Hold item reads `checked`, then closes the menu. */
+const expectChecked = async (app: App, pane: HTMLElement, checked: "true" | "false") => {
+  const item = await holdItem(app, pane);
+  await waitFor(() => expect(item.getAttribute("aria-checked")).toBe(checked));
+  await app.user.keyboard("{Escape}");
+};
 const openPane = async (app: App) => {
   await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
   return screen.findByRole("complementary", { name: "STORY-5 card" });
@@ -62,14 +75,15 @@ describe("STORY-61 AC1: Hold is a toggle on a story in its Work row and its card
     ]);
   });
 
+  // STORY-79 AC4 moved the pane's Hold into its More menu, as a check item: checked stands for pressed.
   it("toggles from the card pane too, which shows it pressed while held", async () => {
     const app = await shown();
     const pane = await openPane(app);
-    await app.user.click(hold(pane) as HTMLElement);
-    await waitFor(() => expect(pressed(pane)).toBe("true"));
+    await app.user.click(await holdItem(app, pane));
+    await expectChecked(app, pane, "true");
     expect(app.calls).toContain(`holdStory:${PROJECT.dir}:STORY-5:true`);
-    await app.user.click(hold(pane) as HTMLElement);
-    await waitFor(() => expect(pressed(pane)).toBe("false"));
+    await app.user.click(await holdItem(app, pane));
+    await expectChecked(app, pane, "false");
     expect(app.calls).toContain(`holdStory:${PROJECT.dir}:STORY-5:false`);
   });
 
@@ -92,9 +106,25 @@ describe("STORY-61 AC1: Hold is a toggle on a story in its Work row and its card
     const error = "Auto-merge is off for this project.";
     const app = await shown({ review: { holdStory: async () => ({ ok: false, error }) } });
     const pane = await openPane(app);
-    await app.user.click(hold(pane) as HTMLElement);
+    await app.user.click(await holdItem(app, pane));
     expect((await within(pane).findByRole("alert")).textContent).toBe(error);
-    expect((hold(pane) as HTMLButtonElement).disabled).toBe(false);
+    expect((await holdItem(app, pane)).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  // Regression (review of STORY-79): the pane's Hold lost its busy guard when it moved into More.
+  it("is disabled in the card pane while a turn is in flight, so a second press sends nothing", async () => {
+    let release = noop;
+    const app = await shown({
+      review: { holdStory: () => new Promise((done) => (release = () => done({ ok: true }))) },
+    });
+    const pane = await openPane(app);
+    await app.user.click(await holdItem(app, pane));
+    const item = await holdItem(app, pane);
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    await app.user.click(item);
+    expect(app.calls.filter((c) => c.startsWith("holdStory:"))).toEqual([`holdStory:${PROJECT.dir}:STORY-5:true`]);
+    release();
+    await waitFor(() => expect(item.getAttribute("aria-disabled")).toBeNull());
   });
 });
 
@@ -121,13 +151,19 @@ describe("STORY-61 AC4: a held story is easy to spot on its row", () => {
   });
 });
 
-describe("FEAT-8 design review: Held is the row's mark only", () => {
-  it("shows Hold pressed in the card pane with no Held mark there", async () => {
+// Spec change (review of STORY-79): with Hold moved into More, the card pane's header says Held beside the stage, so a
+// held story is easy to spot there too. FEAT-8's design review had kept the mark to the row while Hold was a button.
+describe("STORY-79 review: Held shows beside the stage in the card pane", () => {
+  it("shows Hold checked in More and a Held mark beside the stage while held, and no mark once let go", async () => {
     const app = await shown();
     await app.user.click(hold(rowOf()) as HTMLElement);
     await within(rowOf()).findByText(`· ${MERGE_COPY.held}`, { exact: false });
     const pane = await openPane(app);
-    await waitFor(() => expect(pressed(pane)).toBe("true"));
-    expect(within(pane).queryByText(`· ${MERGE_COPY.held}`, { exact: false })).toBeNull();
+    await expectChecked(app, pane, "true");
+    const mark = within(pane).getByText(MERGE_COPY.held, { exact: true, selector: ".card-held" });
+    const stage = within(pane).getByRole("button", { name: /^Status: / });
+    expect(mark.parentElement).toBe(stage.closest(".card-prop-status"));
+    await app.user.click(hold(rowOf()) as HTMLElement);
+    await waitFor(() => expect(within(pane).queryByText(MERGE_COPY.held, { selector: ".card-held" })).toBeNull());
   });
 });

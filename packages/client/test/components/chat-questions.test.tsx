@@ -64,7 +64,7 @@ describe("AC1: an AskUserQuestion call shows as a card with each question, its o
     expect(options.map((o) => o.closest("label")?.textContent)).toEqual(["BlueCalm", "RedLoud"]);
     expect(other(COLOUR).getAttribute("placeholder")).toBe(CHAT_COPY.other);
     expect(other(FEATURES)).toBeTruthy();
-    expect(within(log()).queryByRole("group", { name: `${CHAT_COPY.approve} AskUserQuestion` })).toBeNull();
+    expect(within(log()).queryByRole("group", { name: CHAT_COPY.approveTool("Ask a question") })).toBeNull();
   });
 
   // Re-review of PR #99: Featra's allow-host question takes Allow once, Always allow or Don't allow, nothing else.
@@ -174,8 +174,8 @@ describe("AC3: an answered card collapses to the chosen answers", () => {
     const { chats } = await asking([COLOUR]);
     chats.emit("chat-1", { type: "turn-end", outcome: "stopped" });
     expect(within(log()).queryByRole("form")).toBeNull();
-    expect(within(log()).getByRole("button", { name: /^AskUserQuestion/ }).textContent).toBe(
-      `AskUserQuestion${COLOUR.question}${CHAT_COPY.toolStopped}`,
+    expect(within(log()).getByRole("button", { name: /^Asked a question/ }).textContent).toBe(
+      `Asked a question${COLOUR.question}${CHAT_COPY.toolStopped}`,
     );
   });
 });

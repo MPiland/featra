@@ -3,14 +3,10 @@
 .proof {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--tx3);
-}
-
-.proof-passed {
-  color: var(--ok);
+  gap: var(--space-1-5);
+  margin-top: var(--space-0-5);
+  font-size: var(--text-sm);
+  /* Its colour is its tone's (tones.css). */
 }
 
 .proof > svg,
@@ -27,62 +23,36 @@
   white-space: nowrap;
 }
 
-.ev {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  color: var(--tx3);
-}
-
-.ev li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.ev .y {
-  color: var(--ok);
-}
-
-.proof-failed {
-  color: var(--bad);
-}
-
-.proof-missing {
-  color: var(--warn);
-}
-
 .checks-status {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   margin: 0;
 }
 
 .checks-status.bad {
-  color: var(--bad);
+  color: var(--tone);
 }
 
+/* The check command wraps inside its own line, anywhere, so a long one never widens the pane. */
 .checks-status code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--tx3);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 /* The tail of a failing run scrolls inside the pane and keeps its line breaks. */
 .checks-output {
   max-height: 240px;
-  margin: 8px 0 0;
-  padding: 8px;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -92,8 +62,8 @@
 .design-review {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
 }
 
 .design-review p {
@@ -107,5 +77,5 @@
 }
 
 .design-review-note {
-  color: var(--warn);
+  color: var(--tone);
 }

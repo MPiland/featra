@@ -11,14 +11,14 @@
 .chat-question-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 0 10px 10px;
+  gap: var(--space-3);
+  padding: 0 var(--space-2-5) var(--space-2-5);
 }
 
 .chat-question-set {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -26,46 +26,46 @@
 }
 
 .chat-question-set legend {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
   padding: 0;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
 
 .chat-question-header {
-  margin-right: 8px;
-  padding: 1px 6px;
-  border-radius: 4px;
+  margin-right: var(--space-2);
+  padding: var(--space-px) var(--space-1-5);
+  border-radius: var(--radius-sm);
   background: var(--row);
   color: var(--tx2);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .chat-question-option {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0 8px;
+  gap: 0 var(--space-2);
   align-items: baseline;
 }
 
 .chat-question-desc {
   grid-column: 2;
   color: var(--tx2);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .chat-question-answers {
   margin: 0;
-  padding: 0 10px 8px;
+  padding: 0 var(--space-2-5) var(--space-2);
 }
 
 .chat-question-answers dt {
   color: var(--tx3);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .chat-question-answers dd {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-1-5);
   overflow-wrap: anywhere;
 }

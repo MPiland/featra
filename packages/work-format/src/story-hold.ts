@@ -23,7 +23,7 @@ export const HOLD_MESSAGES = {
   cancelled: (id: string) => `${id} is cancelled.`,
   notStarted: (id: string) => `${id} isn't started yet.`,
   /** Past its first stages and not merged, but its card isn't in a worktree of its own: nothing would merge. */
-  noWorktree: (id: string) => `${id} has no worktree.`,
+  noWorktree: (id: string) => `${id} has no folder of its own.`,
   off: "Auto-merge is off for this project.",
   readOnly: "Can't edit it here.",
 } as const;

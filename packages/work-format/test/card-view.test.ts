@@ -43,7 +43,7 @@ describe("buildCardView", () => {
       ],
       tasks: [{ text: "Pane", done: true }],
       pr: "#15",
-      owner: "worktree story-4",
+      owner: "the story's branch story-4",
       readOnly: null,
       parent: "FEAT-2",
     });
@@ -58,19 +58,19 @@ describe("buildCardView", () => {
 });
 
 describe("readOnlyReason", () => {
-  it("is read-only when the owner isn't checked out, naming the branch to check out", () => {
+  it("is read-only when the owner isn't checked out, naming the branch to switch the project to", () => {
     const feat = { kind: "feature" as const, branch: "feature/2" };
     expect(readOnlyReason({ ...owned, owner: feat, shownFrom: feat }, false, "main")).toBe(
-      "Check out feature/2 to edit it.",
+      "Switch the project to feature/2 to edit it.",
     );
     expect(readOnlyReason({ ...owned, owner: { kind: "main" }, shownFrom: { kind: "main" } }, false, "trunk")).toBe(
-      "Check out trunk to edit it.",
+      "Switch the project to trunk to edit it.",
     );
   });
 
   it("is read-only when the owner has no copy, and editable at a checked-out owner", () => {
     expect(readOnlyReason({ ...owned, shownFrom: { kind: "main" } }, true, "main")).toBe(
-      "Its owner, worktree story-4, has no copy.",
+      "Its owner, the story's branch story-4, has no copy.",
     );
     expect(readOnlyReason(owned, true, "main")).toBeNull();
   });
@@ -81,7 +81,7 @@ describe("readOnlyReason", () => {
       shownFrom: { kind: "feature" as const, branch: "feature/2" },
       ownerUnread: true as const,
     };
-    expect(readOnlyReason(shown, true, "main")).toBe("Its owner's copy, in worktree story-4, can't be read.");
+    expect(readOnlyReason(shown, true, "main")).toBe("Its owner's copy, in the story's branch story-4, can't be read.");
   });
 });
 

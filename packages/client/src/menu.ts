@@ -2,7 +2,7 @@ import type { EditCommand } from "./bridge.ts";
 import { CHAT_COPY } from "./chats.ts";
 import { PROJECT_LABELS } from "./projects.ts";
 import { shortcutLabel, type ShortcutId } from "./shortcuts.ts";
-import { viewDef, VIEWS, type ViewId } from "./views.ts";
+import { NAV_VIEWS, viewDef, type ViewId } from "./views.ts";
 
 /**
  * A mark after an item's label, such as a count: `text` is what shows (none for a dot), `spoken` what a screen reader
@@ -18,8 +18,26 @@ export interface MenuMark {
 }
 
 export type MenuNode =
-  | { kind: "item"; id: string; label: string; shortcut?: string; disabled?: boolean; onSelect: () => void }
-  | { kind: "check"; id: string; label: string; shortcut?: string; checked: boolean; onSelect: () => void }
+  | {
+      kind: "item";
+      id: string;
+      label: string;
+      shortcut?: string;
+      disabled?: boolean;
+      /** An action that can't be undone, such as Abandon (STORY-79): drawn in the danger colour, as its button was. */
+      danger?: boolean;
+      onSelect: () => void;
+    }
+  /** A toggle, such as a card's Hold (STORY-79): disabled while its last turn is in flight. */
+  | {
+      kind: "check";
+      id: string;
+      label: string;
+      shortcut?: string;
+      checked: boolean;
+      disabled?: boolean;
+      onSelect: () => void;
+    }
   /** One of a set of choices, such as a project in the project switcher. */
   | {
       kind: "radio";
@@ -31,6 +49,8 @@ export type MenuNode =
       onSelect: () => void;
     }
   | { kind: "submenu"; id: string; label: string; items: MenuNode[] }
+  /** A labelled section of the same menu (WAI-ARIA group), such as the composer's models, then its effort levels. */
+  | { kind: "group"; id: string; label: string; items: MenuNode[] }
   | { kind: "separator"; id: string };
 
 export interface MenuActions {
@@ -76,7 +96,7 @@ export interface MenuContext {
 }
 
 /** The views the Go menu opens: the sidebar's, except Settings, which is in File. */
-const GO_VIEWS: readonly ViewId[] = VIEWS.map((v) => v.id).filter((id) => id !== "settings");
+const GO_VIEWS: readonly ViewId[] = NAV_VIEWS.map((v) => v.id).filter((id) => id !== "settings");
 
 const sep = (id: string): MenuNode => ({ kind: "separator", id });
 
@@ -223,7 +243,7 @@ export function listShortcuts(menu: readonly MenuNode[]): ShortcutEntry[] {
   const out: ShortcutEntry[] = [];
   const walk = (area: string, nodes: readonly MenuNode[]) => {
     for (const n of nodes) {
-      if (n.kind === "submenu") walk(area, n.items);
+      if (n.kind === "submenu" || n.kind === "group") walk(area, n.items);
       else if (n.kind !== "separator" && n.shortcut)
         out.push({ area, name: n.label.replace(/…$/, ""), keys: n.shortcut });
     }

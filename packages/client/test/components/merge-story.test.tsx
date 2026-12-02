@@ -9,6 +9,7 @@ import { isMerged, MERGE_COPY, recordEvidence, setStatus, type Card } from "@fea
 import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
+import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
 
@@ -62,6 +63,25 @@ describe("AC1: Merge on a Verified story", () => {
     expect(within(rowOf()).getByRole("button", { name: "Accept STORY-5" })).toBeTruthy();
   });
 
+  it("is primary on its own in the row, pane and session (STORY-78 AC2)", async () => {
+    const app = await reviewed();
+    await waitFor(() => expect(merge(rowOf())).toBeTruthy());
+    for (const scope of [rowOf(), await openPane(app), await openSession(app)]) {
+      expect(variantOf(merge(scope))).toBe("primary");
+    }
+    expect(actionGroupProblems()).toEqual([]);
+  });
+
+  it("is secondary beside Accept, which stays the one primary (STORY-78 AC2)", async () => {
+    const app = await reviewed({}, "Acceptance");
+    await waitFor(() => expect(merge(rowOf())).toBeTruthy());
+    for (const scope of [rowOf(), await openPane(app), await openSession(app)]) {
+      expect(variantOf(merge(scope))).toBe("secondary");
+      expect(variantOf(within(scope).getByRole("button", { name: "Accept STORY-5" }))).toBe("primary");
+    }
+    expect(actionGroupProblems()).toEqual([]);
+  });
+
   it("is not offered on a story that isn't Verified, or isn't in review", async () => {
     const app = await reviewed({}, "In Review", false);
     await within(rowOf()).findByText("In Review");
@@ -89,7 +109,7 @@ describe("Merging (AC2, AC5)", () => {
   });
 
   it("says what a merge left behind in place of the button", async () => {
-    const remains = ["The worktree /wt/story-5 is still there."];
+    const remains = ["The story's folder /wt/story-5 is still there."];
     const app = await reviewed({ review: { mergeStory: async () => ({ ok: true, remains }) } });
     const session = await openSession(app);
     await app.user.click(await within(session).findByRole("button", { name: "Merge STORY-5" }));

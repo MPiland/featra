@@ -28,10 +28,9 @@ export const ROLES_COPY = {
   providerHelp: "Customize copies it into the project, where it can be edited.",
   loading: "Loading roles…",
   problems: "Can't read some role files",
-  now: (value: string) => `Now: ${value}`,
 } as const;
 
-const EFFORT_LABELS: Record<Effort, string> = {
+export const EFFORT_LABELS: Record<Effort, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",

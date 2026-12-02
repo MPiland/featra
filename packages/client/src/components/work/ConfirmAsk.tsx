@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Button } from "../controls/Button.tsx";
 
 export interface ConfirmAskProps {
   /** The dialog's name: the action it confirms. */
@@ -64,11 +65,11 @@ export function ConfirmAsk({ label, children, actions, cancel: cancelText, onCan
       }}
     >
       <div id={question}>{children}</div>
-      <div className="send-back-actions">
+      <div className="send-back-actions" data-actions="confirm">
         {actions}
-        <button ref={cancel} type="button" className="btn" onClick={onCancel}>
+        <Button ref={cancel} onClick={onCancel}>
           {cancelText}
-        </button>
+        </Button>
       </div>
     </div>
   );

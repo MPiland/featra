@@ -5,6 +5,7 @@ import { CHAT_COPY, type ChatBridge, type ChatRoleRef, type ChatUpdate } from ".
 import { BrowserToolsSwitch } from "./BrowserToolsSwitch.tsx";
 import { Composer } from "./Composer.tsx";
 import { ComposerControls } from "./ComposerControls.tsx";
+import { labelOf } from "./composer-menus.ts";
 import { ContextMeter } from "./ContextMeter.tsx";
 import { useChatControls } from "./use-chat-controls.ts";
 import { Transcript } from "./Transcript.tsx";
@@ -14,6 +15,7 @@ import { AcceptStory } from "../work/AcceptStory.tsx";
 import { MergeStory, type MergeAction } from "../work/MergeStory.tsx";
 import { NotMerged } from "../work/NotMerged.tsx";
 import { StoryStop, type StopActions, type StopState } from "../work/StoryStop.tsx";
+import { Button } from "../controls/Button.tsx";
 
 /** The chat the user opened: its id and the role it started from. */
 export interface OpenChat {
@@ -59,7 +61,9 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
   const settings = controls.state?.settings;
   // Once a setting has been changed here, the header shows what the chat now runs with.
   const mine = (key: keyof NonNullable<typeof settings>) => (controls.changed.has(key) ? settings?.[key] : undefined);
-  const modeChoice = controls.state?.controls.modes.find((m) => m.value === mine("mode"));
+  // The header names them as the composer's menus do: by their labels (STORY-82).
+  const choices = controls.state?.controls;
+  const modeChoice = choices?.modes.find((m) => m.value === mine("mode"));
   const mode = update.mode ?? ASK_MODE;
   const fullAccess = modeChoice ? modeChoice.fullAccess === true : mode.fullAccess;
   const roleName = controls.roles.find((r) => r.id === mine("role"))?.name ?? chat.role.name;
@@ -73,11 +77,12 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
   };
   return (
     <section className="chat" aria-label={roleName} data-chat={chat.id}>
-      <header className="chat-head">
+      <header className="chat-head" data-actions="chat">
         <span className="chat-role">{roleName}</span>
         {!chat.subagent && (
           <span className="chat-meta">
-            {mine("model") ?? model ?? chat.role.model} · {mine("effort") ?? chat.role.effort} ·{" "}
+            {labelOf(choices?.models, mine("model") ?? model ?? chat.role.model)} ·{" "}
+            {labelOf(choices?.efforts, mine("effort") ?? chat.role.effort)} ·{" "}
             <span className="chat-mode" title={modeChoice ? undefined : (modeWhere(mode) ?? undefined)}>
               {modeChoice ? modeChoice.label : modeLabel(mode)}
             </span>
@@ -86,17 +91,16 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
         {headerExtra}
         {!chat.subagent && <BrowserToolsSwitch chats={chats} id={chat.id} onError={setActionError} />}
         {chat.subagent?.stoppable && (
-          <button
-            type="button"
-            className="review-draft"
-            aria-label={CHAT_COPY.stopSubagent(roleName)}
+          <Button
+            size="sm"
+            label={CHAT_COPY.stopSubagent(roleName)}
             onClick={() => {
               setActionError(null);
               void chats.stop(chat.id).then(setActionError);
             }}
           >
             {CHAT_COPY.stop}
-          </button>
+          </Button>
         )}
         {chat.story && story && (
           <StoryStop
@@ -124,10 +128,10 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
         }}
       />
       {chat.story && story && (
-        <div className="chat-accept">
+        <div className="chat-accept" data-actions="story">
           {story.awaiting && <AcceptStory id={chat.story} actions={story.acceptance} />}
           {story.notMerged && <NotMerged reason={story.notMerged} />}
-          <MergeStory id={chat.story} mergeable={story.mergeable} merge={story.merge} />
+          <MergeStory id={chat.story} mergeable={story.mergeable} merge={story.merge} besideAccept={story.awaiting} />
         </div>
       )}
       {readOnly && (
@@ -142,7 +146,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
           fullAccess={fullAccess}
           // A story session's agent is watched; its composer shows only with a draft Send put there (STORY-76).
           draftOnly={readOnly}
-          above={
+          below={
             readOnly ? undefined : (
               <>
                 <ComposerControls model={controls} onError={setActionError} />

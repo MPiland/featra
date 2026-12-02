@@ -1,9 +1,10 @@
 import { useContext, type MouseEvent } from "react";
 import type { CardViewAc } from "@featra/work-format/card-view";
 import { runLabel } from "@featra/work-format/review";
+import { proofTone } from "@featra/work-format/status-tones";
 import { CARD_COPY } from "../../card-pane.ts";
 import { CheckIcon, CircleIcon } from "../icons.tsx";
-import { ExternalLinkContext } from "./PrChip.tsx";
+import { ExternalLinkContext } from "../external-link.ts";
 
 /**
  * A criterion's proof, shared by the card pane and the review screen (STORY-69): its result, its linked test, and the
@@ -17,7 +18,7 @@ export function AcProof({ ac }: { ac: CardViewAc }) {
     if (ci) openExternal(ci);
   };
   return (
-    <div className={`proof proof-${ac.proof}`}>
+    <div className={`proof proof-${ac.proof} tone-${proofTone(ac.proof)}`}>
       {ac.proof === "passed" ? <CheckIcon /> : <CircleIcon />}
       <span>{CARD_COPY.proof[ac.proof]}</span>
       {ac.test && <code title={ac.test}>{ac.test}</code>}

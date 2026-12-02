@@ -241,6 +241,7 @@ export function WorkList(props: {
                       key={f.id}
                       type="button"
                       className={filter === f.id ? "fchip on" : "fchip"}
+                      data-control="chip"
                       aria-pressed={filter === f.id}
                       onClick={() => setFilter(f.id)}
                     >

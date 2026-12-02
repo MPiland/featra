@@ -53,7 +53,7 @@ test.describe("AC4: theme follows the OS and meets WCAG AA", () => {
         // Every rendered text and icon: in every view, with each menu and submenu open, in both dialogs, and
         // with the sidebar collapsed.
         const problems: string[] = [];
-        for (const name of ["Work", "Inbox", "Artifacts", "Plugins", "Settings"]) {
+        for (const name of ["Work", "Inbox", "Settings"]) {
           await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name }).click();
           problems.push(...(await failures(page)));
         }

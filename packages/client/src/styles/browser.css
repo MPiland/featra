@@ -13,56 +13,16 @@
   flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-3);
   border-bottom: 1px solid var(--line);
   background: var(--side);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
-.browser-button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--tx2);
-  cursor: pointer;
-}
-
-.browser-button:hover:not(:disabled) {
-  background: var(--row);
-}
-
-.browser-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.browser-address,
-.browser-size,
-.browser-device,
-.browser-field input {
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent);
-  border-radius: 6px;
-  background: var(--menu);
-  color: var(--tx);
-  font: inherit;
-  font-size: 12px;
-}
-
+/* Its buttons are ghost and small Buttons (button.css), its fields small text fields (fields.css). */
 .browser-address {
   flex: 1 1 160px;
-  min-width: 0;
-}
-
-.browser-address[aria-invalid="true"] {
-  border-color: var(--bad);
 }
 
 .browser-size {
@@ -73,14 +33,8 @@
 .browser-check {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--tx2);
-}
-
-.browser-devices .review-draft {
-  height: 26px;
-  margin-left: 0;
-  font-size: 12px;
 }
 
 .browser-hint,
@@ -90,7 +44,7 @@
 }
 
 .browser-note {
-  padding: 6px 12px;
+  padding: var(--space-1-5) var(--space-3);
   border-bottom: 1px solid var(--line);
 }
 
@@ -99,28 +53,18 @@
   flex: 1 0 100%;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .browser-field {
   display: inline-flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   color: var(--tx2);
 }
 
 .browser-field input[type="number"] {
   width: 80px;
-}
-
-.browser-address:focus-visible,
-.browser-size:focus-visible,
-.browser-device:focus-visible,
-.browser-field input:focus-visible,
-.browser-button:focus-visible,
-.browser-handle:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
 }
 
 /* Where the page shows: the host's view covers it, or the device's frame in it. */
@@ -159,7 +103,7 @@
 .browser-handle::after {
   content: "";
   position: absolute;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--tx3);
   opacity: 0.6;
 }

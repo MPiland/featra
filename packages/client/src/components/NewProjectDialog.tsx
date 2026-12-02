@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import type { FeatraBridge } from "../bridge.ts";
 import { projectNameError, type ProjectsSnapshot } from "../projects.ts";
 import { Dialog } from "./Dialog.tsx";
+import { Button } from "./controls/Button.tsx";
 
 export interface NewProjectDialogProps {
   projects: FeatraBridge["projects"];
@@ -51,9 +52,9 @@ export function NewProjectDialog({ projects, location: start, onCreated, onClose
       initialFocus={nameField}
       onSubmit={() => void create()}
       actions={
-        <button type="submit" className="btn primary" disabled={!ready}>
+        <Button type="submit" variant="primary" disabled={!ready}>
           Create
-        </button>
+        </Button>
       }
     >
       <label htmlFor={`${id}-name`}>Name</label>
@@ -83,9 +84,7 @@ export function NewProjectDialog({ projects, location: start, onCreated, onClose
             setHostError(null);
           }}
         />
-        <button type="button" className="btn" onClick={() => void choose()}>
-          Choose…
-        </button>
+        <Button onClick={() => void choose()}>Choose…</Button>
       </div>
       <p id={`${id}-error`} className="form-error" role="alert">
         {error}

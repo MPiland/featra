@@ -3,6 +3,10 @@ import { chatName, EMPTY_CHAT_LIST, type ChatList as Chats } from "@featra/work-
 import { groupChats, nestChats } from "@featra/work-format/chat-nest";
 import { CHAT_COPY, type ChatBridge, type ChatRoleRef } from "../../chats.ts";
 import type { OpenChat } from "./ChatView.tsx";
+import { Button } from "../controls/Button.tsx";
+import { AnswerCard } from "./AnswerCard.tsx";
+import { useHoverCard } from "./useHoverCard.ts";
+import type { PendingQuestion } from "./usePendingQuestions.ts";
 
 /** The project's chat list, as the server last sent it; empty without a project. */
 function useChatList(chats: ChatBridge, dir: string | null): Chats {
@@ -51,6 +55,14 @@ interface ChatListProps {
   onOpen: (id: string) => void;
   /** Removes an ended subagent's row (STORY-55). */
   onArchive?: (id: string) => void;
+  /** The questions chats wait on, to answer from the list (STORY-86); none shows no card. */
+  answering?: Answering;
+}
+
+/** What the chat list answers a question with: the questions waiting, by chat, and the chat's own answer call. */
+export interface Answering {
+  questions: ReadonlyMap<string, PendingQuestion>;
+  answer: ChatBridge["answer"];
 }
 
 type Chat = Chats["chats"][number];
@@ -61,18 +73,37 @@ interface RowProps {
   nested?: boolean;
   onOpen: (id: string) => void;
   onArchive?: (id: string) => void;
+  hover: Hover;
 }
 
-function ChatRow({ chat, current, nested = false, onOpen, onArchive }: RowProps) {
+type Hover = ReturnType<typeof useHoverCard> & { answering?: Answering };
+
+function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: RowProps) {
+  const question = hover.answering?.questions.get(chat.id);
+  const shown = hover.open === chat.id && question !== undefined;
+  const { row, item } = hover.props(chat.id);
+  const cardId = `answer-card-${chat.id}`;
   return (
-    <li>
+    <li {...item}>
       <button
         type="button"
         className={chat.id === current ? "nav chat-row on" : "nav chat-row"}
+        data-control="nav"
         aria-current={chat.id === current ? "page" : undefined}
         data-chat={chat.id}
         data-nested={nested ? "" : undefined}
-        onClick={() => onOpen(chat.id)}
+        aria-haspopup={question ? "dialog" : undefined}
+        aria-expanded={question ? shown : undefined}
+        aria-controls={shown ? cardId : undefined}
+        aria-describedby={shown ? `${cardId}-question` : undefined}
+        onPointerEnter={row.onPointerEnter}
+        onPointerDown={row.onPointerDown}
+        onFocus={row.onFocus}
+        onKeyDown={row.onKeyDown}
+        onClick={() => {
+          row.onClick();
+          onOpen(chat.id);
+        }}
       >
         <span className="chat-row-title">{chatName(chat)}</span>
         {chat.queued && <span className="meta">{CHAT_COPY.queued}</span>}
@@ -83,15 +114,32 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive }: RowProps)
           </span>
         )}
       </button>
+      {shown && hover.answering && (
+        <AnswerCard
+          key={question.id}
+          id={cardId}
+          chat={{ id: chat.id, name: chatName(chat) }}
+          question={question}
+          anchor={hover.anchor}
+          cardRef={hover.card}
+          entered={hover.entered}
+          onGone={hover.toRow}
+          answer={hover.answering.answer}
+          onOpenChat={() => {
+            hover.close();
+            onOpen(chat.id);
+          }}
+          onAnswered={() => hover.answered(chat.id)}
+        />
+      )}
       {chat.subagent && !chat.running && onArchive && (
-        <button
-          type="button"
-          className="btn chat-archive"
-          aria-label={CHAT_COPY.archiveSubagent(chatName(chat))}
+        <Button
+          className="chat-archive"
+          label={CHAT_COPY.archiveSubagent(chatName(chat))}
           onClick={() => onArchive(chat.id)}
         >
           {CHAT_COPY.archive}
-        </button>
+        </Button>
       )}
     </li>
   );
@@ -104,13 +152,14 @@ function Subagents({
   current,
   onOpen,
   onArchive,
-}: Pick<RowProps, "current" | "onOpen" | "onArchive"> & { of: Chat; subagents: Chat[] | undefined }) {
+  hover,
+}: Pick<RowProps, "current" | "onOpen" | "onArchive" | "hover"> & { of: Chat; subagents: Chat[] | undefined }) {
   if (!subagents?.length) return null;
   return (
     <li role="none">
       <ul className="navlist chat-children" aria-label={CHAT_COPY.subagentsOf(chatName(of))}>
         {subagents.map((s) => (
-          <ChatRow key={s.id} chat={s} current={current} nested onOpen={onOpen} onArchive={onArchive} />
+          <ChatRow key={s.id} chat={s} current={current} nested onOpen={onOpen} onArchive={onArchive} hover={hover} />
         ))}
       </ul>
     </li>
@@ -118,7 +167,9 @@ function Subagents({
 }
 
 /** The sidebar's chats, one group per provider the user has installed; a chat waiting on the user has a dot. */
-export function ChatList({ list, current, onOpen, onArchive }: ChatListProps) {
+export function ChatList({ list, current, onOpen, onArchive, answering }: ChatListProps) {
+  // One answer card at a time across the whole list (STORY-86).
+  const hover: Hover = { ...useHoverCard((id) => answering?.questions.has(id) === true), answering };
   const listed = new Set(list.chats.map((c) => c.id));
   return groupChats(list).map(({ provider, chats }) => {
     // A story session sits under its Dev Lead's chat, or under a group named after its feature when that chat is gone.
@@ -126,13 +177,14 @@ export function ChatList({ list, current, onOpen, onArchive }: ChatListProps) {
     const { branches, groups, subagents } = nestChats(chats, listed);
     const row = (chat: Chat, nested = false) => (
       <Fragment key={chat.id}>
-        <ChatRow chat={chat} current={current} nested={nested} onOpen={onOpen} />
+        <ChatRow chat={chat} current={current} nested={nested} onOpen={onOpen} hover={hover} />
         <Subagents
           of={chat}
           subagents={subagents.get(chat.id)}
           current={current}
           onOpen={onOpen}
           onArchive={onArchive}
+          hover={hover}
         />
       </Fragment>
     );

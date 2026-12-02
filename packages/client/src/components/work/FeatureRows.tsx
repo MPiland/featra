@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 import type { FeatureRow, StoryRow, Tone } from "@featra/work-format/work-list";
 import { featureStatusLabel, PROGRESS_COPY, WORK_COPY } from "../../work-list.ts";
 import { BugIcon, ChevronRightIcon, ProgressIcon } from "../icons.tsx";
@@ -13,9 +13,12 @@ import { AcceptStory } from "./AcceptStory.tsx";
 import { HoldStory } from "./HoldStory.tsx";
 import { MergeStory } from "./MergeStory.tsx";
 import { PrChip } from "./PrChip.tsx";
+import { LadderPips } from "./EvidenceLadder.tsx";
+import { EvidenceWord } from "./EvidenceWord.tsx";
 import { StoryAgent, StoryAgentsContext } from "./story-agents.tsx";
 import { shownCells } from "../../work-columns.ts";
 import { useWorkColumns } from "./work-columns-context.tsx";
+import { Button } from "../controls/Button.tsx";
 
 export const ticks = (c: { done: number; total: number }) => (c.total ? `${c.done} / ${c.total}` : WORK_COPY.none);
 
@@ -23,7 +26,9 @@ export function Status({ tone, label }: { tone: Tone; label: string }) {
   return (
     <span className={`st tone-${tone}`}>
       <span className="dot" aria-hidden="true" />
-      <span className="st-label">{label}</span>
+      <span className="st-label" title={label}>
+        {label}
+      </span>
     </span>
   );
 }
@@ -51,6 +56,7 @@ export function Story({ story }: { story: StoryRow }) {
   const shown = selected === story.id;
   const agents = useContext(StoryAgentsContext);
   const columns = useWorkColumns();
+  const evidenceId = useId();
   // Send back's form opens below the row, across its width, not in the name cell.
   const [below, setBelow] = useState<HTMLElement | null>(null);
   const pr = story.pr ? <PrChip url={story.pr} status={story.prStatus} compact /> : null;
@@ -59,6 +65,8 @@ export function Story({ story }: { story: StoryRow }) {
   const name = (
     <span key="name" role="cell" className="pn">
       <span className="pn-title">
+        {/* The evidence ladder leads the row (STORY-79). */}
+        <LadderPips ladder={story.ladder} id={evidenceId} />
         {story.type === "bug" && (
           <span className="row-bug" role="img" aria-label={WORK_COPY.bug}>
             <BugIcon />
@@ -67,8 +75,12 @@ export function Story({ story }: { story: StoryRow }) {
         <button
           type="button"
           className="row-open"
+          data-control="row"
           aria-expanded={shown}
           aria-controls={shown ? paneId : undefined}
+          aria-describedby={evidenceId}
+          // Cut short in a narrow column, the whole title shows on hover (STORY-81).
+          title={story.title}
           onClick={() => open(story.id)}
         >
           {story.title}
@@ -77,14 +89,13 @@ export function Story({ story }: { story: StoryRow }) {
         <StaleMark id={story.id} />
       </span>
       {/* Its session, actions and marks: one line under the title, on the title's left edge, that never wraps. */}
-      <span className="story-meta">
+      <span className="story-meta" data-actions="row">
         <StoryAgent id={story.id} />
         {story.awaiting && <AcceptStory id={story.id} actions={agents.acceptance} into={below} />}
-        <MergeStory id={story.id} mergeable={story.mergeable} merge={agents.merge} />
+        <MergeStory id={story.id} mergeable={story.mergeable} merge={agents.merge} besideAccept={story.awaiting} />
         <HoldStory id={story.id} held={story.held} hold={agents.hold} />
-        {story.held && <span className="meta">· {MERGE_COPY.held}</span>}
-        {story.merged && <span className="meta">· {MERGE_COPY.merged}</span>}
-        {story.reported && <span className="meta">· {WORK_COPY.reported}</span>}
+        {story.held && <EvidenceWord word={MERGE_COPY.held} before="· " className="meta" />}
+        {story.merged && <EvidenceWord word={MERGE_COPY.merged} before="· " className="meta" />}
         {prInMeta && pr}
       </span>
     </span>
@@ -136,9 +147,9 @@ export function Feature({ feature }: { feature: FeatureRow }) {
       <div className={open ? "frow open" : "frow"} role="row" data-card={feature.id ?? undefined}>
         <span aria-hidden="true" />
         <span role="cell" className="fn">
-          <button type="button" className="row-toggle" aria-expanded={open} onClick={toggle}>
+          <button type="button" className="row-toggle" data-control="disclosure" aria-expanded={open} onClick={toggle}>
             <ChevronRightIcon />
-            <span>{title}</span>
+            <span title={title}>{title}</span>
           </button>
           {feature.review && (
             <span className="badge-review" role="img" aria-label={`${feature.id} draft, needs review`}>
@@ -146,42 +157,36 @@ export function Feature({ feature }: { feature: FeatureRow }) {
             </span>
           )}
           {feature.review && feature.draftedBy && (
-            <button
-              type="button"
-              className="review-draft"
-              aria-label={WORK_COPY.reviewDraftOf(feature.id ?? "")}
+            <Button
+              size="sm"
+              label={WORK_COPY.reviewDraftOf(feature.id ?? "")}
               onClick={() => review(feature.draftedBy ?? "", feature.id ?? "")}
             >
               {WORK_COPY.reviewDraft}
-            </button>
+            </Button>
           )}
           {(feature.status === "approved" || feature.ending) && feature.id && (
             // A feature has no story to open it from: this opens its card, where Start is (STORY-52), or Accept and
             // Merge to main once its end applies (STORY-14).
-            <button
-              type="button"
-              className="review-draft"
-              aria-label={WORK_COPY.openFeatureOf(feature.id)}
-              onClick={() => openCard(feature.id ?? "")}
-            >
+            <Button size="sm" label={WORK_COPY.openFeatureOf(feature.id)} onClick={() => openCard(feature.id ?? "")}>
               {WORK_COPY.openFeature}
-            </button>
+            </Button>
           )}
           <ReviewButton id={feature.id} status={feature.status} icon />
           {feature.id && openProgress && (
             // Its progress pane (STORY-24): counts, scope, branch and each story, docked like the card pane. An icon,
             // so the name cell still reads as the feature's title.
-            <button
-              type="button"
-              className="row-progress"
-              aria-label={PROGRESS_COPY.rowOf(feature.id)}
-              title={PROGRESS_COPY.open}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="row-icon row-progress"
+              icon={<ProgressIcon />}
+              label={PROGRESS_COPY.rowOf(feature.id)}
+              tip={PROGRESS_COPY.open}
               aria-expanded={showing}
               aria-controls={showing ? paneId : undefined}
               onClick={() => (showing && close ? close() : openProgress(feature.id ?? ""))}
-            >
-              <ProgressIcon />
-            </button>
+            />
           )}
           <StaleMark id={feature.id} />
           {/* With the Progress column hidden (the pane open, or a narrow list), the progress joins the name cell at its

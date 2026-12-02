@@ -9,14 +9,13 @@ import type { ChatEvent, Question } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { INBOX_COPY } from "../../src/inbox.ts";
 import { PROJECT, renderApp, sidebar } from "../harness.tsx";
+import { approval, call, started } from "./inbox-helpers.tsx";
 import { openSettings } from "./settings/helpers.tsx";
 
 afterEach(cleanup);
 
 const MINUTE = 60_000;
 const BASH = { command: "npm test" };
-const call: ChatEvent = { type: "tool", id: "t1", name: "Bash", input: BASH };
-const approval: ChatEvent = { type: "approval", id: "t1", name: "Bash", input: BASH, forChat: true };
 const COLOUR: Question = {
   question: "Which colour?",
   header: "Colour",
@@ -35,17 +34,6 @@ const main = () => screen.getByRole("main");
 const inbox = () => within(main()).queryByRole("region", { name: INBOX_COPY.list });
 const openInbox = (user: { click: (el: Element) => Promise<void> }) => user.click(inboxEntry());
 
-/** A Developer chat named "test it", started through the UI. */
-async function started(opts: Parameters<typeof renderApp>[0] = {}) {
-  const app = renderApp(opts);
-  await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
-  const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
-  await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-  await screen.findByRole("region", { name: "Developer" });
-  await app.user.type(screen.getByRole("textbox", { name: CHAT_COPY.composer }), "test it{Enter}");
-  return app;
-}
-
 describe("AC1: a request unanswered for the wait also appears in the Inbox with its chat and card", () => {
   it("is in the chat at once and in the Inbox only after the wait, with its chat's name and the card", async () => {
     const app = await started({ chatCards: { developer: "STORY-9" } });
@@ -60,7 +48,8 @@ describe("AC1: a request unanswered for the wait also appears in the Inbox with 
     const item = within(list).getByRole("listitem");
     expect(within(item).getByRole("button", { name: "test it" })).toBeTruthy();
     expect(within(item).getByText("STORY-9")).toBeTruthy();
-    expect(within(item).getByText("Bash")).toBeTruthy();
+    expect(within(item).getByText("Run tests")).toBeTruthy();
+    expect(within(item).queryByText("Bash")).toBeNull();
     expect(within(item).getByText(/"command": "npm test"/)).toBeTruthy();
   });
 

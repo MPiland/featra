@@ -9,6 +9,9 @@ import { DiffLine, ExternalLink, ReviewItemCard } from "./ReviewItem.tsx";
 import { StoryChecks } from "./StoryChecks.tsx";
 import { StoryPr } from "./StoryPr.tsx";
 import { useReview } from "./useReview.ts";
+import { Button } from "../controls/Button.tsx";
+import { BackIcon } from "../icons.tsx";
+import { Page, PageHeader } from "../Page.tsx";
 
 type Actions = Pick<
   WorkBridge,
@@ -130,15 +133,18 @@ export function ReviewScreen({
   const evidence = useMemo(() => ({ dir, work, revision: review }), [dir, work, review]);
   return (
     <EvidenceContext.Provider value={evidence}>
-      <section className="review-screen" aria-label={REVIEW_COPY.reviewOf(id)} data-view="review">
-        <div className="rv-top">
-          <button type="button" className="review-draft" onClick={onBack}>
-            {REVIEW_COPY.back}
-          </button>
-        </div>
-        <h2 className="rv-h" ref={heading} tabIndex={-1}>
-          {review ? REVIEW_COPY.title(id, review.feature.title) : REVIEW_COPY.reviewOf(id)}
-        </h2>
+      <Page className="review-screen" label={REVIEW_COPY.reviewOf(id)} data-view="review">
+        <PageHeader
+          id="review-title"
+          headingRef={heading}
+          lead={
+            <Button variant="ghost" size="sm" onClick={onBack}>
+              <BackIcon />
+              {REVIEW_COPY.back}
+            </Button>
+          }
+          title={review ? REVIEW_COPY.title(id, review.feature.title) : REVIEW_COPY.reviewOf(id)}
+        />
         {error && (
           <p className="work-error" role="alert">
             {error}
@@ -149,7 +155,7 @@ export function ReviewScreen({
         ) : (
           <p className="meta">{loading ? REVIEW_COPY.loading : REVIEW_COPY.gone}</p>
         )}
-      </section>
+      </Page>
     </EvidenceContext.Provider>
   );
 }

@@ -7,9 +7,11 @@ import { cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DESIGN_REVIEW_COPY, type ProofView } from "@featra/work-format";
 import { PROOF_PAGE_COPY as COPY } from "../../../src/proof-bridge.ts";
+import { AUTOSAVE_COPY } from "../../../src/components/controls/AutoSaveText.tsx";
 import { PROJECT, renderApp } from "../../harness.tsx";
 import { NO_PROOF } from "../../checks-server.ts";
 import { main, openSettings, WORK } from "./helpers.tsx";
+import { quiet } from "../action-groups.ts";
 
 afterEach(cleanup);
 
@@ -59,19 +61,20 @@ describe("AC1: the project's proof is a setting", () => {
 });
 
 describe("the dev server and the tests' screenshots", () => {
-  it("saves only what changed, and an emptied field clears it", async () => {
+  it("STORY-80: each field saves itself when it is left, and an emptied field clears it", async () => {
     const { section, user, calls } = await open(SET);
-    const save = within(section).getByRole<HTMLButtonElement>("button", { name: COPY.save });
-    expect(save.disabled).toBe(true);
+    expect(within(section).queryByRole("button", { name: "Save" })).toBeNull();
     expect(input(section, COPY.command).value).toBe("pnpm dev --port {port}");
     await user.clear(input(section, COPY.url));
+    await user.tab();
+    await waitFor(() => expect(calls).toContain(`proof.set:${PROJECT.dir}:{"devServerUrl":null}`));
     await user.type(input(section, COPY.shots), "test-results/shots");
-    await user.click(save);
-    await waitFor(() =>
-      expect(calls).toContain(`proof.set:${PROJECT.dir}:{"devServerUrl":null,"testScreenshots":"test-results/shots"}`),
-    );
-    expect(await within(section).findByText(COPY.saved)).toBeTruthy();
-    expect(save.disabled).toBe(true);
+    expect(calls.filter((c) => c.includes("testScreenshots"))).toEqual([]);
+    await user.tab();
+    await waitFor(() => expect(calls).toContain(`proof.set:${PROJECT.dir}:{"testScreenshots":"test-results/shots"}`));
+    // The quiet note sits beside the field it saved.
+    const row = input(section, COPY.shots).closest<HTMLElement>(".setting-row")!;
+    expect(await within(row).findByText(AUTOSAVE_COPY.saved)).toBeTruthy();
   });
 
   it("keeps a field being typed when the proof's own save answers", async () => {
@@ -81,12 +84,14 @@ describe("the dev server and the tests' screenshots", () => {
     await waitFor(() => expect(calls).toContain(`proof.set:${PROJECT.dir}:{"proof":"screenshots"}`));
     await waitFor(() => expect(mode(section, "Screenshots").checked).toBe(true));
     expect(input(section, COPY.command).value).toBe("node serve.mjs {port}");
-    expect(within(section).getByRole<HTMLButtonElement>("button", { name: COPY.save }).disabled).toBe(false);
+    expect(calls.filter((c) => c.includes("devServerCommand"))).toEqual([]);
   });
 
   it("asks to confirm a command changed outside Featra, which doesn't run until then", async () => {
     const { section, user, calls } = await open({ ...SET, devServerCommand: "npm run dev", unconfirmed: true });
     expect(within(section).getByText(`${COPY.changed}:`)).toBeTruthy();
+    // STORY-78: an action in the text, not a way somewhere, so a small ghost Button.
+    expect(quiet(within(section).getByRole("button", { name: COPY.confirm }))).toEqual(["ghost", "sm"]);
     await user.click(within(section).getByRole("button", { name: COPY.confirm }));
     await waitFor(() => expect(calls).toContain(`proof.set:${PROJECT.dir}:{"confirm":true}`));
     await waitFor(() => expect(within(section).queryByRole("button", { name: COPY.confirm })).toBeNull());
@@ -96,8 +101,7 @@ describe("the dev server and the tests' screenshots", () => {
     const { section, user, calls } = await open(SET);
     expect(input(section, COPY.install).value).toBe("");
     expect(within(section).getByText(COPY.installHint)).toBeTruthy();
-    await user.type(input(section, COPY.install), "pnpm install");
-    await user.click(within(section).getByRole("button", { name: COPY.save }));
+    await user.type(input(section, COPY.install), "pnpm install{Enter}");
     await waitFor(() => expect(calls).toContain(`proof.set:${PROJECT.dir}:{"devServerInstall":"pnpm install"}`));
   });
 

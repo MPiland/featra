@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 /* On the board, the columns scroll on their own; Work scrolls only when its header and notices leave them no room. */
@@ -14,7 +14,7 @@
 .stage-board {
   flex: 1 0 240px;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   min-height: 0;
   overflow: auto hidden;
@@ -26,7 +26,7 @@
   flex-direction: column;
   min-width: 152px;
   min-height: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--side);
 }
 
@@ -34,11 +34,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
-  padding: 8px 10px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: var(--space-2) var(--space-2-5);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
 }
 
 .bcol-count {
@@ -50,10 +50,10 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-height: 0;
   margin: 0;
-  padding: 0 6px 6px;
+  padding: 0 var(--space-1-5) var(--space-1-5);
   overflow: hidden auto;
   list-style: none;
 }
@@ -61,10 +61,10 @@
 .bcard {
   position: relative;
   display: grid;
-  gap: 4px;
-  padding: 8px;
+  gap: var(--space-1);
+  padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 
@@ -89,7 +89,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .bcard-open:focus-visible {
@@ -97,8 +97,8 @@
 }
 
 .bcard-open:focus-visible::after {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
+  outline: var(--focus-ring);
+  outline-offset: var(--space-px);
 }
 
 .bcard-open .card-id {
@@ -109,8 +109,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  font-size: 12px;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
   color: var(--tx2);
 }
 
@@ -130,8 +130,8 @@
 }
 
 .bcard-feature {
-  padding: 0 6px;
-  border-radius: 4px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-sm);
   background: var(--row2);
   color: var(--tx2);
   line-height: 18px;

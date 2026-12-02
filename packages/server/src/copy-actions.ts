@@ -54,7 +54,10 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
     const { scan, stale, copy, root } = found;
     const ownerRoot = scan.collected.roots.get(locationKey(stale.owner));
     if (!ownerRoot) {
-      return { ok: false, error: `The owner, ${locationLabel(stale.owner)}, isn't checked out. Check it out first.` };
+      return {
+        ok: false,
+        error: `The owner, ${locationLabel(stale.owner)}, isn't open in the project. Switch the project to it first.`,
+      };
     }
     const ownerCopy = scan.resolution.cards.find(
       (c) => c.card.id === stale.cardId && sameLocation(c.shownFrom, stale.owner),

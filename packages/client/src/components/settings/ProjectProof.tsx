@@ -1,92 +1,52 @@
-import { useEffect, useState } from "react";
 import { DESIGN_REVIEW_COPY } from "@featra/work-format";
 import type { ProofMode } from "@featra/work-format/proof";
 import type { ChecksBridge } from "../../checks-bridge.ts";
-import { PROOF_PAGE_COPY as COPY, type ProofPatch, type ProofView } from "../../proof-bridge.ts";
+import { PROOF_PAGE_COPY as COPY, type ProofPatch } from "../../proof-bridge.ts";
 import { SegmentedControl } from "../controls/SegmentedControl.tsx";
+import { AutoSaveText } from "../controls/AutoSaveText.tsx";
 import { SettingRow } from "../controls/SettingRow.tsx";
 import { Switch } from "../controls/Switch.tsx";
 import { SettingsGroup } from "./SettingsGroup.tsx";
+import { useSection } from "./use-section.ts";
+import { Button } from "../controls/Button.tsx";
+
+const LOAD = (checks: ChecksBridge, dir: string) => checks.loadProof(dir);
 
 type Field = "devServerCommand" | "devServerInstall" | "devServerUrl" | "testScreenshots";
-const FIELDS = ["devServerCommand", "devServerInstall", "devServerUrl", "testScreenshots"] as const satisfies Field[];
-const EMPTY: Record<Field, string> = {
-  devServerCommand: "",
-  devServerInstall: "",
-  devServerUrl: "",
-  testScreenshots: "",
-};
-const draftOf = (view: ProofView): Record<Field, string> => ({
-  devServerCommand: view.devServerCommand ?? "",
-  devServerInstall: view.devServerInstall ?? "",
-  devServerUrl: view.devServerUrl ?? "",
-  testScreenshots: view.testScreenshots ?? "",
-});
 
 /**
  * Project settings' Proof section (STORY-25): the project's proof (the answer to the question asked when its first
  * feature was shaped), the dev server Featra starts for screenshots and Preview, and where the project's tests write
  * screenshots. A dev-server or install command (the install a feature's Browser pane checkout runs, STORY-74) changed
  * through git runs only once the user confirms it here. Next to the proof, whether the Dev Lead reviews a story's
- * screenshots before it moves to Acceptance (STORY-73): on by default when the proof captures them.
+ * screenshots before it moves to Acceptance (STORY-73): on by default when the proof captures them. Each field saves
+ * itself when it is left (STORY-80).
  */
 export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: string }) {
-  const [loaded, setLoaded] = useState<{ dir: string; view: ProofView } | null>(null);
-  const [draft, setDraft] = useState<Record<Field, string>>(EMPTY);
-  const [saved, setSaved] = useState(false);
-  const view = loaded && loaded.dir === dir ? loaded.view : null;
-
-  /** Shows a save's answer; only the fields that save sent take the saved value, so one being typed is kept. */
-  const show = (next: ProofView, sent: ProofPatch) => {
-    setLoaded({ dir, view: next });
-    const stored = draftOf(next);
-    setDraft((now) => ({ ...now, ...Object.fromEntries(FIELDS.filter((f) => f in sent).map((f) => [f, stored[f]])) }));
-  };
-  useEffect(() => {
-    let live = true;
-    void checks.loadProof(dir).then((next) => {
-      if (!live) return;
-      setLoaded({ dir, view: next });
-      setDraft(draftOf(next));
-    });
-    return () => {
-      live = false;
-    };
-  }, [checks, dir]);
-
+  const { view, show, change: changed, saveField: saved } = useSection(checks, dir, LOAD);
   if (!view) return <p className="settings-intro">{COPY.loading}</p>;
 
-  const change = async (patch: ProofPatch) => {
-    setSaved(false);
-    const next = await checks.setProof(dir, patch);
-    show(next, patch);
-    setSaved(next.error === null);
-  };
-  const dirty = FIELDS.filter((f) => draft[f].trim() !== (view[f] ?? ""));
-  const save = () => change(Object.fromEntries(dirty.map((f) => [f, draft[f].trim() === "" ? null : draft[f].trim()])));
-
+  const change = (patch: ProofPatch) => changed(checks.setProof(dir, patch));
+  /** A field's save: why it was refused shows beside the field, not over the section. */
+  const saveField = (patch: ProofPatch) => saved(checks.setProof(dir, patch));
   const field = (f: Field, label: string, help: string) => (
     <SettingRow id={`proof-${f}`} label={label} help={help}>
       {(aria) => (
         <>
-          <input
-            type="text"
-            className="text-field"
+          <AutoSaveText
             id={`proof-${f}-input`}
-            aria-labelledby={aria.labelledBy}
-            aria-describedby={aria.describedBy}
-            value={draft[f]}
-            spellCheck={false}
-            onChange={(e) => setDraft({ ...draft, [f]: e.target.value })}
+            value={view[f] ?? ""}
+            aria={aria}
+            onSave={(text) => saveField({ [f]: text })}
           />
           {((f === "devServerCommand" && view.unconfirmed) ||
             (f === "devServerInstall" && view.installUnconfirmed)) && (
             <div className="setting-help">
               <span>{COPY.changed}: </span>
               <code>{view[f]}</code>{" "}
-              <button type="button" className="link" onClick={() => void change({ confirm: true })}>
+              <Button variant="ghost" size="sm" onClick={() => void change({ confirm: true })}>
                 {COPY.confirm}
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -119,7 +79,7 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
               describedBy={aria.describedBy}
               onChange={(proof) => {
                 // The choice shows at once; the saved view replaces it (or puts it back, with why).
-                setLoaded({ dir, view: { ...view, proof: proof || null } });
+                show({ ...view, proof: proof || null });
                 void change({ proof: proof || null });
               }}
             />
@@ -132,7 +92,7 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
               labelledBy={aria.labelledBy}
               describedBy={aria.describedBy}
               onChange={(designReview) => {
-                setLoaded({ dir, view: { ...view, designReview } });
+                show({ ...view, designReview });
                 void change({ designReview });
               }}
             />
@@ -142,16 +102,6 @@ export function ProjectProof({ checks, dir }: { checks: ChecksBridge; dir: strin
         {field("devServerInstall", COPY.install, COPY.installHint)}
         {field("devServerUrl", COPY.url, COPY.urlHint)}
         {field("testScreenshots", COPY.shots, COPY.shotsHint)}
-        <div className="setting-row">
-          <button type="button" className="btn primary" disabled={dirty.length === 0} onClick={() => void save()}>
-            {COPY.save}
-          </button>
-          {saved && dirty.length === 0 && (
-            <span role="status" className="setting-help">
-              {COPY.saved}
-            </span>
-          )}
-        </div>
       </SettingsGroup>
     </section>
   );

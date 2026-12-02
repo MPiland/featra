@@ -127,8 +127,10 @@ test("A held story doesn't merge on its own until Hold is turned off", async () 
     await uxShot(page, "feat-8-hold-on-proven-not-merged", row);
 
     // AC3: Hold turned off in the card pane, the story merges on its own.
-    const paneHold = card.getByRole("button", { name: `Hold ${id}` });
-    await expect(paneHold).toHaveAttribute("aria-pressed", "true");
+    // STORY-79: the pane's Hold is a check item in its More menu.
+    await card.getByRole("button", { name: `More actions for ${id}` }).click();
+    const paneHold = card.getByRole("menuitemcheckbox", { name: "Hold" });
+    await expect(paneHold).toHaveAttribute("aria-checked", "true");
     await paneHold.click();
     await expect(row).toContainText("Merged", { timeout: 30_000 });
     await uxShot(page, "feat-8-hold-off-merged-on-its-own", row);

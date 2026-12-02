@@ -113,7 +113,7 @@ describe("the Work list from owner copies (STORY-3 AC4)", () => {
         key: "main|.featra/cards/STORY-1-card.md",
         cardId: "STORY-1",
         where: "main",
-        owner: "worktree claude/story-1-work",
+        owner: "the story's branch claude/story-1-work",
         path: ".featra/cards/STORY-1-card.md",
       },
     ]);

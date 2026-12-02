@@ -1,6 +1,7 @@
 import { CARD_COPY, type AcceptActions } from "../../card-pane.ts";
 import { SendBack } from "./SendBack.tsx";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /**
  * Accept and Send back for a story waiting in Acceptance (STORY-23): at the end of its session, in its card pane and in
@@ -20,15 +21,15 @@ export function AcceptStory({
   const { busy, error, run } = useAction();
   return (
     <span className="story-action">
-      <button
-        type="button"
-        className="review-draft"
+      <Button
+        variant="primary"
+        size="sm"
         disabled={busy}
-        aria-label={CARD_COPY.acceptOf(id)}
+        label={CARD_COPY.acceptOf(id)}
         onClick={() => void run(() => actions.accept(id))}
       >
         {CARD_COPY.accept}
-      </button>
+      </Button>
       {error && (
         <span className="card-error" role="alert">
           {error}
@@ -36,7 +37,7 @@ export function AcceptStory({
       )}
       <SendBack
         criterion
-        button="review-draft"
+        size="sm"
         into={into}
         name={CARD_COPY.sendBackOf(id)}
         unavailable={null}

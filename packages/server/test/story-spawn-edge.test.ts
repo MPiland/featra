@@ -73,7 +73,7 @@ describe("a branch left from an earlier start", () => {
     );
     const reply = await start("STORY-7");
     expect(reply).toMatchObject({ ok: false });
-    expect(String(reply.error)).toContain("featra/story-7-spawn-seven is checked out in another worktree.");
+    expect(String(reply.error)).toContain("featra/story-7-spawn-seven is open in another folder.");
     expect(existsSync(folder("STORY-7-spawn-seven"))).toBe(false);
   });
 });

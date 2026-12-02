@@ -26,6 +26,8 @@ export const CHAT_COPY = {
   transcript: "Chat",
   working: "Working…",
   thinking: "Thinking",
+  /** A story session's opening brief, collapsed to the story it names (STORY-77). */
+  brief: (id: string, title: string) => `Brief: ${id} ${title}`,
   watching: "Watching the story's agent.",
   denied: "Denied",
   toolStopped: "Stopped",
@@ -34,6 +36,8 @@ export const CHAT_COPY = {
   allowed: "Allowed",
   allowedForChat: "Allowed for this chat",
   approve: "Approve",
+  /** An approval's group, named by what the call asks to do (STORY-81): "Approve: Run tests". */
+  approveTool: (ask: string) => `Approve: ${ask}`,
   allow: "Allow",
   allowForChat: "Allow for this chat",
   deny: "Deny",
@@ -44,6 +48,14 @@ export const CHAT_COPY = {
   answered: "Answered",
   submit: "Submit",
   other: "Other",
+  /** The chat list's card for a chat's question (STORY-86), named by the chat. */
+  answerCard: (chat: string) => `Question from ${chat}`,
+  /** The card's box for the user's own words. */
+  reply: "Reply",
+  /** A question the card can't answer in one step is answered in its chat. */
+  openChat: "Open chat",
+  /** The raw tool name, kept in a row's details (STORY-81). */
+  tool: "Tool",
   input: "Input",
   result: "Result",
   noResult: "No result yet.",
@@ -57,6 +69,8 @@ export const CHAT_COPY = {
   role: "Role",
   model: "Model",
   effort: "Effort",
+  /** The model menu's name and tooltip: it holds the model and the effort level (STORY-82). */
+  modelMenu: "Model and effort",
   mode: "Mode",
   context: "Context",
   fullAccess: "full access",

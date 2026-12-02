@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { createPortal } from "react-dom";
 import { SEND_BACK_MAX } from "@featra/work-format";
 import { CARD_COPY, type SendBackResult } from "../../card-pane.ts";
+import { Button, type ButtonSize } from "../controls/Button.tsx";
 
 export interface SendBackProps {
   /** Sends the reason; answers with why not, or that the chat has it (and whether history recorded it). */
@@ -16,8 +17,11 @@ export interface SendBackProps {
   unavailable: string | null;
   /** Its words where it is another action with the same form: "Not yet" on a review screen (STORY-71). */
   copy?: Partial<SendBackCopy>;
-  /** The opener's class, to match the actions beside it (Accept's in a row). Default: the dialog button. */
-  button?: string;
+  /**
+   * The opener's size, to match the actions beside it (Accept's in a row). Default: the ButtonSizeContext around it,
+   * so it is sm in the card pane like the actions beside it.
+   */
+  size?: ButtonSize;
 }
 
 /** The words the button and its form show. */
@@ -30,7 +34,7 @@ export interface SendBackCopy {
   cancel: string;
 }
 
-const SEND_BACK_COPY: SendBackCopy = {
+export const SEND_BACK_COPY: SendBackCopy = {
   open: CARD_COPY.sendBack,
   form: CARD_COPY.sendBackForm,
   reason: CARD_COPY.sendBackReason,
@@ -48,15 +52,7 @@ const count = (n: number) => `${n.toLocaleString("en-US")} / ${SEND_BACK_MAX.toL
  * is empty or only spaces, or past the limit. A refusal is shown with the reason kept and focus back in the field, so it
  * can be sent again; if the chat has the message but history couldn't record it, the form closes and says so.
  */
-export function SendBack({
-  onSend,
-  unavailable,
-  criterion = false,
-  name,
-  into = null,
-  copy,
-  button = "btn",
-}: SendBackProps) {
+export function SendBack({ onSend, unavailable, criterion = false, name, into = null, copy, size }: SendBackProps) {
   const words = { ...SEND_BACK_COPY, ...copy };
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -125,12 +121,11 @@ export function SendBack({
   if (!open)
     return (
       <div className="send-back">
-        <button
+        <Button
           ref={opener}
-          type="button"
-          className={button}
+          size={size}
           disabled={unavailable !== null}
-          aria-label={name}
+          label={name}
           aria-describedby={unavailable ? hint : undefined}
           onClick={() => {
             setNotice(null);
@@ -138,7 +133,7 @@ export function SendBack({
           }}
         >
           {words.open}
-        </button>
+        </Button>
         {unavailable && (
           <span id={hint} className="meta">
             {unavailable}
@@ -158,6 +153,7 @@ export function SendBack({
       </label>
       <textarea
         id={`${hint}-reason`}
+        className="text-field"
         ref={field}
         rows={3}
         value={reason}
@@ -180,13 +176,11 @@ export function SendBack({
           {error}
         </p>
       )}
-      <div className="send-back-actions">
-        <button type="submit" className="btn primary" disabled={!reason.trim() || sending}>
+      <div className="send-back-actions" data-actions="send-back">
+        <Button type="submit" variant="primary" disabled={!reason.trim() || sending}>
           {words.send}
-        </button>
-        <button type="button" className="btn" onClick={close}>
-          {words.cancel}
-        </button>
+        </Button>
+        <Button onClick={close}>{words.cancel}</Button>
       </div>
     </form>
   );

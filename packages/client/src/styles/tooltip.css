@@ -1,0 +1,62 @@
+/* A control's tooltip (`data-tip`), shown on hover and on keyboard focus, never over the menu a control has open.
+   Below the control and centred on it; `.tip-above` shows it above, for a control at the window's foot, and `.tip-end`
+   lines it up with the control's right edge, for one near the window's. Any other control's tooltip is placed as it
+   shows (tip-placement.ts) so it stays inside the window and its scroll container: `data-tip-x` lines it up with the
+   control's start or end edge, `data-tip-y` puts it above. It is at most 20rem wide (TIP_MAX_W) and wraps past that.
+   The control is the tooltip's anchor: it is positioned (`position: relative`, or more). */
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--tip-bg);
+  color: var(--tip-tx);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  width: max-content;
+  max-width: 20rem;
+  white-space: pre-wrap;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.tip-above[data-tip]:hover::after,
+.tip-above[data-tip]:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
+
+.tip-end[data-tip]:hover::after,
+.tip-end[data-tip]:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+[data-tip-x="start"][data-tip]:hover::after,
+[data-tip-x="start"][data-tip]:focus-visible::after {
+  left: 0;
+  right: auto;
+  transform: none;
+}
+
+[data-tip-x="end"][data-tip]:hover::after,
+[data-tip-x="end"][data-tip]:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+[data-tip-y="above"][data-tip]:hover::after,
+[data-tip-y="above"][data-tip]:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
+
+[aria-expanded="true"][data-tip]::after {
+  content: none;
+}

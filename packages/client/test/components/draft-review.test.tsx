@@ -7,6 +7,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
+import { actionGroupProblems, variantOf } from "./action-groups.ts";
 import { BUILT, button, chatWithDraft, drafted, FEATURE, gone, type Host } from "./draft-fixture.ts";
 
 afterEach(cleanup);
@@ -35,6 +36,18 @@ describe("where Approve and Reject are offered", () => {
     await within(pane).findByRole("button", { name: "Send back…" });
     expect(button(pane, "Approve").disabled).toBe(false);
     expect(button(pane, "Reject").disabled).toBe(false);
+  });
+
+  it("Approve is the one primary; Reject asks first, and its Delete is danger (STORY-78 AC2)", async () => {
+    const { app, pane } = await chatWithDraft();
+    await within(pane).findByRole("button", { name: "Send back…" });
+    expect(variantOf(button(pane, "Approve"))).toBe("primary");
+    expect(variantOf(button(pane, "Reject"))).toBe("secondary");
+    expect(actionGroupProblems()).toEqual([]);
+    await app.user.click(button(pane, "Reject"));
+    const ask = await within(pane).findByRole("alertdialog", { name: "Reject" });
+    expect(variantOf(within(ask).getByRole("button", { name: "Delete" }))).toBe("danger");
+    expect(variantOf(within(ask).getByRole("button", { name: "Cancel" }))).toBe("secondary");
   });
 
   it("are not on a story of the draft", async () => {
@@ -81,11 +94,11 @@ describe("AC1 and AC3: Approve", () => {
     let tries = 0;
     const { app, pane } = await chatWithDraft({
       review: {
-        approve: async () => (++tries === 1 ? { ok: false, error: "Main isn't checked out on main." } : { ok: true }),
+        approve: async () => (++tries === 1 ? { ok: false, error: "The project isn't on main." } : { ok: true }),
       },
     });
     await app.user.click(await within(pane).findByRole("button", { name: "Approve" }));
-    expect((await within(pane).findByRole("alert")).textContent).toBe("Main isn't checked out on main.");
+    expect((await within(pane).findByRole("alert")).textContent).toBe("The project isn't on main.");
     expect(button(pane, "Approve").disabled).toBe(false);
     expect(button(pane, "Reject").disabled).toBe(false);
     await app.user.click(button(pane, "Approve"));

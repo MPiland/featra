@@ -32,6 +32,9 @@
     "./approvals": "./src/approvals.ts",
     "./questions": "./src/questions.ts",
     "./tool-summary": "./src/tool-summary.ts",
+    "./tool-label": "./src/tool-label.ts",
+    "./hidden-detail": "./src/hidden-detail.ts",
+    "./tool-runs": "./src/tool-runs.ts",
     "./merge-copy": "./src/merge-copy.ts",
     "./abandon-copy": "./src/abandon-copy.ts",
     "./bug-copy": "./src/bug-copy.ts",
@@ -47,7 +50,11 @@
     "./annotation-sources": "./src/annotation-sources.ts",
     "./browser-agent": "./src/browser-agent.ts",
     "./browser-hosts": "./src/browser-hosts.ts",
-    "./project-switches": "./src/project-switches.ts"
+    "./project-switches": "./src/project-switches.ts",
+    "./story-brief": "./src/story-brief.ts",
+    "./evidence-ladder": "./src/evidence-ladder.ts",
+    "./status-tones": "./src/status-tones.ts",
+    "./pr-stage": "./src/pr-stage.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

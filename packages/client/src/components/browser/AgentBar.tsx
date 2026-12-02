@@ -1,5 +1,6 @@
 import type { AgentBrowserState } from "@featra/work-format/browser-agent";
 import { BROWSER_COPY } from "../../browser.ts";
+import { Button } from "../controls/Button.tsx";
 
 /**
  * The bar over the Browser pane's page while an agent drives it (STORY-40): that it does, or, once the user has taken
@@ -16,9 +17,9 @@ export function AgentBar({ state, onHandBack }: { state: AgentBrowserState; onHa
         {paused ? BROWSER_COPY.agentPaused : BROWSER_COPY.agentDriving}
       </span>
       {paused && (
-        <button type="button" className="btn" onClick={onHandBack}>
+        <Button size="sm" onClick={onHandBack}>
           {BROWSER_COPY.handBack}
-        </button>
+        </Button>
       )}
     </div>
   );

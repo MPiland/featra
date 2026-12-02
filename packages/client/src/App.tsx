@@ -11,6 +11,7 @@ import { CHAT_COPY, type ChatRoleRef } from "./chats.ts";
 import { ChatList, useChats } from "./components/chat/ChatList.tsx";
 import { ChatPane } from "./components/chat/ChatPane.tsx";
 import { NewChatDialog } from "./components/chat/NewChatDialog.tsx";
+import { usePendingQuestions } from "./components/chat/usePendingQuestions.ts";
 import { InboxView } from "./components/inbox/InboxView.tsx";
 import { useInboxApp } from "./components/inbox/useInboxApp.ts";
 import { AppDialogs } from "./components/AppDialogs.tsx";
@@ -32,6 +33,7 @@ import { buildAppMenu, listShortcuts, type MenuActions } from "./menu.ts";
 import { canGoBack, canGoForward, currentView, entryChat, entryView, initialNav, leaveChats } from "./navigation.ts";
 import { useAppNav } from "./use-app-nav.ts";
 import { firstSettingsPage, type SettingsPage } from "./settings-pages.ts";
+import { placeTips } from "./tip-placement.ts";
 import { viewDef } from "./views.ts";
 import { sameBoardProjects, withWorkLayout, workLayoutOf, type WorkLayout } from "./work-layout.ts";
 import { DEFAULT_ZOOM, zoomIn, zoomOut } from "./zoom.ts";
@@ -104,6 +106,12 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
   // Requests of every open project that have waited past the Inbox wait (STORY-7), and a notification for each as it
   // arrives. Opening one switches to its project first.
   const inbox = useInboxApp(bridge, settings.app.inboxWaitMinutes, projectDir, projectActions.switchTo, openChat);
+  // The questions the project's chats wait on, answered from the chat list (STORY-86).
+  const questions = usePendingQuestions(
+    bridge.inbox,
+    projectDir,
+    chatList.chats.some((c) => c.waiting === "question"),
+  );
   const startedChat = (id: string, role: ChatRoleRef) => {
     setDialog(null);
     remember(id, role);
@@ -185,6 +193,8 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
   useShortcuts(bridge.platform, actions);
 
   usePrFocus(bridge.work);
+  // Each tooltip stays inside the window and its scroll container (STORY-81 review S1).
+  useEffect(() => placeTips(document), []);
 
   useEffect(() => {
     document.title = `Featra · ${title}`;
@@ -220,6 +230,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                 current={chatId}
                 onOpen={openChat}
                 onArchive={(id) => void bridge.chats.archive(id)}
+                answering={{ questions, answer: bridge.chats.answer }}
               />
             }
             counts={{ inbox: inbox.items.length }}

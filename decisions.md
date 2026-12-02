@@ -3653,3 +3653,207 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - The layout is polish, so it is STORY-82 in FEAT-21, built right after STORY-77. Attachments and the mic are new capabilities, so they are FEAT-22, built after FEAT-21.
 - Dictation uses the operating system's own dictation: no audio recorded by Featra, no download, no model. Linux has none, so the mic isn't shown there.
 - STORY-40 browser answers: an agent asking to open a page with no pane open opens one; story agents get the tools from the project setting, with the chat switch able to override it; the "Agent is using the browser" bar stays until the agent's turn ends (STORY-83 in FEAT-10).
+
+## 2026-11-30 — STORY-77 design tokens and a readable chat (developer)
+
+- **Scales** (ADR 0051): spacing on a 4 px grid with 1, 2, 6, 10 and 14 px steps (14 px is the Work grid's gap, which `work-columns.ts` also counts); type 11, 12, 13, 14, 16 and 20 px; line heights 1, 1.25, 1.45 and 1.6; weights 400, 500 and 600; radii 2, 4, 6, 8, 12 px, a pill and a circle. Values off the scale moved to the nearest step: 3 to 4 px and 5 to 6 px radius, 7 and 9 to 8 px, 10 to 12 px radius, 15 to 16 px type, 18 to 16 px spacing and 20 px type, 28 to 24 px.
+- A pixel line height that sizes a box (an 18, 20 or 28 px row) stays a length; only unitless ones must be tokens.
+- `--on-acc` (white) is the one white outside the palettes: text and icons on the accent, a badge and the close button's red, in both themes.
+- **Lint**: `client/test/styles-lint.test.ts` reads the real stylesheets and fails on a raw px padding, margin, gap, font size or radius, a raw white, a numeric weight, a unitless line height, an outline that isn't the focus ring, and a `var()` no stylesheet declares. It found `--muted` (now `--tx3`) and `--work-grid` read without a default (now declared on `.work-list`).
+- **Focus**: one `:focus-visible` rule in `base.css` gives every control the 2 px accent ring; the per-control copies are gone. `outline: none` stays only where the ring is drawn elsewhere (a board card's `::after`) or on a container Tab never reaches (the card pane).
+- **Composer frame**: `--field-line` (#84848a light, #737379 dark), 3:1 or more on `--bg` and `--side`; `--line` stays for dividers. The composer's top border is gone; it sits in the column.
+- **Reading column**: `--read-w` 760 px for the transcript and the composer; the user's messages are at most 85% of it. The log keeps a stable gutter on both sides so the column stays centred.
+- **Font**: Inter variable from `@fontsource-variable/inter` (OFL-1.1), bundled by Vite; the OS font is only a fallback. Licence recorded in ADR 0051; listing the client bundle's licences in the app's notices is on the roadmap.
+- **Markdown**: `react-markdown` with `remark-gfm`; no raw HTML, no images fetched (alt text instead), only https links, opened in the OS browser. Single tildes aren't strikethrough, so Windows short paths (`RUNNER~1`) stay as written.
+- **Brief**: detected by `storyBrief` in work-format, from the same `briefOpening` that `storyFirstMessage` writes, so the two can't drift. Collapsed as "Brief: STORY-N Title".
+- **Spec-changed test**: review-screen.test.tsx read `margin-left: 8px` from card-review.css; it now reads `var(--space-2)`, the same 8 px. badge-contrast.test.ts read the first `:root` block of tokens.css, so the scales sit after the palettes; its block reader moved to `test/token-colours.ts`, shared with field-contrast.test.ts.
+- **Review fixes (PR #103)**:
+  - The lint reads rules, not just lines. It sees the selector, a last declaration with no `;` and capitalised properties, and it flags:
+    - a raw rem or em on a scaled property;
+    - a raw length in a custom property outside tokens.css (only `--work-grid` is allowed, since it mirrors `WORK_GRID`);
+    - a weight or bare line height inside `font`;
+    - every spelling of white;
+    - `outline: none` and the outline longhands. Only the rules in `OUTLINE_OFF`, each with its reason, may switch the outline off.
+  - `styles-geometry.test.ts` works the tokens out, calc and all, and holds the measures the move had shifted: the Work list's caret (−28) and story titles (18), the pane handle, a read-only value, and the segment ring's 1 px offset.
+  - The transcript's scrollbar is `--scrollbar-w` (10 px) on every OS, and the composer pads by the log's padding plus it, so the two line up at any width.
+  - Table cells keep their words whole, so a wide table scrolls.
+  - A reply's headings start at h3, under the page's own.
+  - `ExternalLinkContext` has its own module.
+
+## 2026-11-30 — STORY-82 a standard composer (developer)
+
+- **Box**: one framed box (`.composer-box`, `--field-line`, `--radius-xl`) holds the text, then a foot with a slot at each end. Send is a 28 px round icon button (an arrow up, `--accbg`) at the foot's right; while a turn runs, Stop (a square, `--tx` fill) takes its place, the same size. Each has its name and a tooltip above it (`data-tip`). Featra's own look; no other ADE's styling.
+- **FEAT-22 slots**: `data-slot="start"` (for +) is empty; `data-slot="end"` holds only Send, and the mic goes before it. No placeholder buttons.
+- **Focus**: the box draws the text's ring over its frame (`:has(textarea:focus-visible)`, `--focus-inset`) and carries `data-focus-frame`; the text's own outline is off (a new `OUTLINE_OFF` entry, with its reason). A button in the box carries `data-focus-frame` too, so the journeys read its own ring.
+- **Text**: grows with what is typed (`field-sizing: content`), from 3 lines (8 for a story session's draft) to 40% of the window, then scrolls. The hand resize handle is gone; it sat on top of Send.
+- **Row**: one line under the box, sharing the column: the model menu, Mode, Role, then the context meter at the end. `white-space: nowrap`; a long name ends in an ellipsis rather than wrapping. A story session's draft-only composer has Discard there instead.
+- **Model menu**: one button, "sonnet · high", named "Model: sonnet · high" (it names the effort alone when the provider has no models). Its menu, "Model and effort", lists the provider's models, then its effort levels in their own labelled section; each item changes one setting (`chat.configure` gets one key). The section is called Effort, as everywhere else in the app (the header, Settings > Roles). Provider-neutral: the lists and names are the provider's, as before.
+- **Menus**: Mode and Role are `MenuButton` menus with radio items, not `Dropdown` list boxes, so all three behave alike and a menu can have sections. `MenuNode` gains a `group` kind (`role="group"` with a visible heading); its items are part of the menu for the arrow keys, Home and End. The row's menus open upward (`.menu.up`). Same behaviour as before: Role only when the chat's agent has another role, full access only for a chat that started in it, a refused change keeps the setting and says why.
+- **Spec-changed tests**: `chat-composer.test.tsx` and `composer.spec.ts` pick from menus (`menuitemradio`, was `option`), and effort from the model menu; the model and effort are read from one button, "Model: <model> · <effort>" (were two). `field-contrast.test.ts` reads the frame from `.composer-box` (was the textarea) and checks the text has none; `readable-chat.spec.ts` measures the box's border. `project-menu.test.ts`'s `shape` helper names the new node kind (type only).
+
+## 2026-11-30 — STORY-82 review fixes (developer)
+
+- **Labels**: each composer choice has a `value` (the provider's own name, which a turn starts with) and a `label` (what is shown, sentence case). The provider's adapter owns both (`claude-controls.ts`): models Default, Sonnet, Opus, Haiku, Sonnet 1M, Opus 1M; efforts Low to Max; modes Ask, Accept edits, Plan, Auto, Don't ask, Bypass permissions. A name with no label, like a role's own model, shows as itself. The row reads "Opus · High" and "Ask", and the chat header uses the same labels (`labelOf`). Replaces the earlier "provider's own names" note, which was not a user or Dev Lead decision.
+- **Focus after Send**: sending from the button puts focus back in the text, so the user keeps typing. Send and Stop are keyed buttons, so Stop never inherits Send's focus or a press that began on Send. Regression test first failed.
+- **Menu keys**: Up on a menu's button opens it on its last item; a radio menu that opts in (`openOnChecked`) opens on its checked item. The composer's menus opt in.
+- **Focus frame**: only the text carries `data-focus-frame`, and its value is the selector of the wrapper whose ring shows (`.composer-box`). Buttons show their own ring with no marker, so FEAT-22's + and mic need none.
+- **CSS**: the composer's rules live in `composer.css`; one shared `[data-tip]` tooltip rule (`tooltip.css`, below by default, `tip-above` and `tip-end` variants, also on `:focus-visible`) replaces the title bar's and the chat list's copies.
+- **ADR 0052** records the standard composer; ADR 0051 is amended to point to it.
+
+## 2026-11-30 — STORY-78 one set of buttons, fields and menus (developer)
+
+- **Button**: `Button` is every action button.
+  - Variants: primary, secondary (the default), ghost and danger.
+  - Sizes: md is 32 px (dialogs, forms, pages); sm is 28 px (rows, the card pane, toolbars). A docked pane passes sm down (`ButtonSizeContext`).
+  - The old faces are gone: `.btn`, `review-draft`, `browser-button` and `card-close`.
+  - The variant and size names, and the raw-button kinds, live in `src/controls.ts` (`@featra/client/controls`). Tests and journeys import them.
+- **Raw buttons**: a raw `<button>` is allowed only as a control of its own kind, named in `data-control`: row, disclosure, nav, link, thumb, chip, inline-text, menuitem, menu, switch or dropdown.
+- **Primary and danger**:
+  - Each `data-actions` group has one primary at most. Accept, Merge, Approve, Send, Create and Start are primary.
+  - Abandon, Discard card and Reject's Delete are danger. Reject's own button stays secondary; its confirmation asks first, as before.
+  - **Merge beside Accept is secondary** (row, card pane, chat), so Accept stays the one primary. Merge alone is primary. This is a developer call; the Dev Lead is asked to confirm it.
+- **Dropdown**: every native select is now Featra's `Dropdown`:
+  - the bug's Place it and Suspected cause;
+  - Send to;
+  - the browser's Device, a compact list with Custom and Presets headings.
+
+  Each keeps its options, value and label. A form's field (`labelledBy`) is named by its label and then its choice. Typeahead moves to the next choice that starts with a typed letter.
+
+- **Fields**:
+  - `.text-field` and `.dropdown-button` share one rule per state in `fields.css`: rest, hover, focus, disabled and error.
+  - Toolbar fields are `.text-field.sm` (28 px).
+  - Inline text, Send back's reason, the annotation comment and New role's name are now text fields.
+  - Only the composer and the segmented control frame their own.
+- **Tooltips**:
+  - An icon-only Button requires a `label`, which is its name and its tooltip.
+  - `shortcut` adds the keys to the tooltip and sets `aria-keyshortcuts`: the title bar's sidebar toggle shows "Toggle sidebar Ctrl+B", and New chat its keys.
+  - Allow for chat keeps its native `title` (the rule it covers), as its test expects.
+- **Primary contrast**: the primary fill meets 3:1 on the window, sidebar, rows and dialogs in both themes (`primary-contrast.test.ts`). This was carried over from the STORY-82 review.
+- **Spec-changed tests**: these tests change because the spec changed.
+  - Choosing from a dropdown:
+    - `file-bug`, `browser-pane`, `browser-pane-states`, `send-annotations` and `browser-steps`/`send-steps` choose from the Dropdown, by click or keys. They read `data-value`, where they read a select's value before.
+    - The e2e specs `file-bug`, `browser-pane`, `annotate-pages` and `send-annotations` do the same (`e2e/dropdown.ts`).
+    - `file-bug.test` lists the card's buttons with the place's dropdown first.
+  - Variants and classes:
+    - `browser-annotate` expects Discard to be danger.
+    - `review-screen` reads Back's `.button` rule; the `review-draft` margin checks went with that class.
+    - `standard-composer` expects Send's class `button icon composer-send tip-above tip-end` and the primary variant.
+    - `chat-draft` looks for Review draft by its name.
+  - Heights in `work-layout.spec`:
+    - the row's line of marks is at most 28 px (was 22);
+    - New bug is 28 px beside the 24 px chips (was one 24 px height for both).
+- **Found by the journey's first CI run** (on all three systems), and fixed at the root:
+  - Settings' Save (Checks and Proof) was a primary in no action group. Every primary now sits in a marked group: Save, project setup, roles, New role and Send to. The source scan now fails on a source that draws a primary with no group; the check failed on the old Checks source first.
+  - The Browser pane's agent bar grew from 36 to 37 px when Hand back showed (its 28 px Button plus the bar's 4 px padding). The bar keeps 36 px with no padding above or below, so it is one height driving or paused (STORY-83).
+  - A story's line of session, actions and PR wrapped at 1280 px with the card pane open, about 1 px over. A small Button's padding is 8 px a side (was 10), which gives the line room.
+  - On the second run, the dark contrast check on macOS sampled a title bar icon at 2.31:1, part-way through a colour transition. The title bar's buttons never faded before; the new Button did. A Button now changes its colours at once (no transition), and the source scan fails on a transition in button.css; the check failed before the change.
+  - The same run's Windows failures (`projects-need-you` waiting on the Inbox list, `shell` and `tray` hanging on a hidden window) are the known Windows shapes (BUG-50, the BUG-27 tray family). Nothing in this story touches them; they get the one rerun.
+- **Review fixes (PR #105)**:
+  - Every Delete and Discard is danger; `link` is navigation only (Confirm, Reset and Use this are ghost sm Buttons). A feature's Start is primary; a story row's Start is secondary.
+  - Dark `--accbg-hover` is #3a6af5, more saturated at the rest fill's luminance: white needs 4.5:1 and the menu 3:1, a window of about 0.172 to 0.183 in luminance. The suggested #5577e6 gives white 4.06:1.
+  - The Dropdown works as a native select: a 500 ms typed word, a repeated letter cycles, typing, Home and End change it while closed; Choose… for a missing value; `invalid`; a list at most min(480px, 90vw) that opens upward without room.
+  - The one-primary check reads the parsed JSX with vite's `parseAst` (`test/primary-groups.ts`): per group, a run-time variant counts, and two primaries share a group only when one shows if X and the other unless X. Merge stays secondary beside Accept and primary alone (Dev Lead).
+  - New project, Open folder and Settings show their shortcuts. The Work toolbar is one 28 px height.
+
+## 2026-11-30 — STORY-79 evidence first on the card (developer)
+
+- **Where it is worked out**: the ladder, each criterion's standing and the gaps come from work-format (`evidence-ladder.ts`) on the server, through `buildCardView` and `buildWorkList`. The client only draws them. The tone of a state is presentation, in work-format's tone map (`status-tones.ts`). ADR 0054.
+- **Each step by its own mark**: a step is held only by its own mark (ADR 0004). A Verified story whose session never reported shows Reported unheld. The level is the highest step held.
+- **Every tick without a pass is Reported**: the card doesn't record who ticked a criterion, so any tick without a passing linked test is a claim. The count is of proven criteria ("0 of 2 proven").
+- **Gaps only in review**: a story or bug in In Review or Acceptance says what each missing step needs.
+  - Run checks and Create PR are buttons in the gap. They call the same bridge calls as the Checks and PR sections, whose own buttons stay.
+  - Accept and Send back point to the action bar and aren't drawn twice.
+- **One bar**: main action, then the draft's review or a feature's Start, then the story's agent, Preview, Browser and Review, then More.
+  - More holds Hold (a check item) and Abandon… (a danger item). Abandon's question and outcome show under the bar, and focus comes back to More.
+  - The design review stays its own block. The row keeps its Hold button.
+- **Tones**: one token and one meaning each (done, review, active, attention, failed, idle, cancelled). `tones.css` is the only place a tone's colour is set.
+  - Active is a new teal `--active`, so in progress is no longer the warning colour.
+  - A merged PR is done green, no longer purple. Cancelled has its own `--cancel`.
+  - Dark `--tx3` is #8e8e94 (was #8a8a90), so idle text meets 4.5:1 on a row (it was 4.40).
+- **PR beside the stage**: a story Featra merged shows a stale open PR as merged, on the card and the row. A PR merged, closed or still open against the stage keeps its state, and the card says why in one line.
+- **Found while building**:
+  - A criterion's line carried the class `ac-reported`, the same class as its Reported word, so the whole line would have taken the attention tone. It now says its standing in `data-standing`.
+  - A doc comment had a vertical tab where a backtick-quoted word was, written through PowerShell's escape. Fixed.
+- **Spec-changed tests**:
+  - `proof-run.test` expects `standing: "proven"` on a criterion's view.
+  - `card-pane.test`'s count is "0 of 2 proven" (was "1 of 2 done").
+  - `work-list.test`'s story title cell begins with the ladder's screen-reader text.
+  - `hold-story.test` and `abandon-story.test` work the card's Hold and Abandon through More; focus comes back to More.
+  - `e2e/hold-story`, `e2e/abandon-story` do the same; `e2e/work-layout` measures the ladder (`.ladder`, was `.ev`).
+- **Open for the Dev Lead**:
+  - Should a gap for a missing evidence file (the agent's screenshot or log) be added, and what supplies it?
+  - In In Review (not Acceptance), a Proven gap with no linked test has no action: Send back is only offered in Acceptance.
+  - Should a feature's Start be the bar's primary when the feature has no review yet?
+  - A PR merged outside Featra: say it (as now), or offer to record the story merged?
+  - Run checks and Create PR show both in the gap and in their sections. Keep both, or only the gap's?
+
+## 2026-11-30 — STORY-79 review fixes (developer)
+
+- **Answers from the review**: a gap needs no missing-evidence-file step; in In Review the Proven gap offers Send back only where the card can send back; a feature's Start is the bar's primary; no new action for a PR merged outside Featra (a retry is on the roadmap).
+- **Cumulative ladder**: supersedes "each step by its own mark". The level is the highest step marked and every step up to it is held, so a Verified story reads Reported too. ADR 0054 updated.
+- **One action, one place, one busy state**: while a gap offers Run checks or Create PR, the Checks or PR section leaves out its own button; both share one `useAction`, so a run in flight can't be started twice. Supersedes "whose own buttons stay".
+- **Hold in More** is disabled while its turn is in flight (a check item can be disabled now); the card's header says Held beside the stage.
+- **Tones**: every fixed status colour goes through `tones.css` (an element listed under its tone, drawn with `var(--tone)`). `tone-colours.test` scans every client sheet; the exceptions are error messages, form validation and destructive actions, each with a reason. The Review badge keeps `--warn` (STORY-8 ruling 9) through the attention tone.
+- **Header**: the title rendered at body size because `button.inline-text { font: inherit }` outranked `.card-title`; the rule is `.inline-text.card-title` now. The agent and model sit on a line under the title, out of the bar. The ladder keeps to one line, a long check command wraps, and the pane never scrolls sideways; the e2e journey measures all three.
+- **Row ladder**: the row's open button is described by the ladder's text (steps held and the proven count); the Reported pip is square.
+- **Copy**: one full stop on a checks-idle reason; CI-mode Verified says passing checks are being recorded; a read-only card's gaps name no action.
+- **Found in CI**: at the app's minimum size the one-line ladder overflowed the card (e2e/card-pane); each step's label now gives way with an ellipsis. e2e/local-checks reruns through the gap's Run checks (spec change).
+
+## 2026-12-01 — STORY-80: one page layout and no dead ends (developer)
+
+- **One page** (ADR 0055): `Page` and `PageHeader` (components/Page.tsx, styles/page.css) are the one frame for Setup, Settings, Review and the Inbox: one centred column of `--page-w` (920px), and one header with a title, an optional description and optional actions. Settings' list of pages sits inside that column as a grid, so every page has the same left edge and width. Work and the board stay full width. Each area's own column (`.settings`, `.setup-page`, `.review-screen`, `.inbox` widths and centring) is gone.
+- **Inbox**: the page header with "n waiting" as its description; when empty, the Inbox icon, "Nothing is waiting for you." and "Questions and approvals from your agents show up here." No illustration. Rows got more padding.
+- **Artifacts and Plugins**: hidden from the sidebar and the Go menu by `inNav: false` in views.ts; their views and placeholders stay. ROADMAP.md says they return when built.
+- **Settings saves itself**: every text field is an `AutoSaveText`, which saves on blur or Enter when its trimmed text changed, never per keystroke. A quiet "Saved" shows under it; a refused save shows why under it and keeps the text. Escape reverts. The Checks and Proof sections lost their Save button; a proposal's "Use this" fills the field and focuses it. The PR refresh minutes use the same field, with its range check before anything is sent. Every validation and confirmation stays (a changed command still waits for Confirm).
+- **Dark screenshots**: `uxShot` and `browserShot` take each screen again with the dark theme emulated, as `<name>-dark`, so every journey's screens come in both themes. The card-evidence and controls journeys drop their own theme loop and the `-light` suffix: their shots are `feat21-card-evidence-<state>` and `-dark`, `feat21-controls-<surface>` and `-dark`. New: `feat21-page-{inbox,settings,setup,review}` and their `-dark`.
+- **Found while building**:
+  - oxlint's react(refs) rule flags a ref read in a callback handed to children during render; `AutoSaveText` focuses its input by id for "Use this".
+  - Found by the e2e on Ubuntu: a long Settings page's scrollbar moved its centred column 7px left of the Inbox's. `.page` keeps its scrollbar's gutter on both edges (`scrollbar-gutter: stable both-edges`), so every page has one left edge; `page-layout.test` holds it.
+  - A refused save's note (`controls.css .field-error`) is drawn in `--bad`: listed in `tone-colours.test` as a form's validation, as the dialog's and a field's own are.
+- **Spec-changed tests**:
+  - The sidebar and Go menu lists drop Artifacts and Plugins: harness `ENTRIES`, `app.test`, `menu.test`, `menu-commands.test`, `e2e/shell`, `e2e/contrast`, `e2e/menu` (Plugins' check became Settings by Ctrl+,).
+  - `app.test`'s placeholder loop went: no placeholder is reachable from the navigation now.
+  - `SettingsView.test` finds the header as `.page-header`.
+  - `ProjectChecks.test`, `ProjectProof.test` save by leaving the field or Enter, not Save; "Saved" is scoped to its field.
+  - `e2e/card-evidence`, `e2e/ci-proven`, `e2e/local-checks` and `proof-setup.ts` press Enter in the field instead of Save.
+- **PR #107 review (Opus review and the Dev Lead's screenshot review)**, each bug with a regression test that failed first:
+  - A refused field save blanked its section: the bridges answer a refusal with an empty view. Checks, Proof and Pull requests now use `settings/use-section.ts`, which keeps the last good view, leaves the typed text and shows why beside the field (`field-save-refused.test`, through the real `serverChecks`). A field's save changes only its own note; an error over the section stays.
+  - `AutoSaveText` saves one at a time: an edit or a "Use this" made while a save is on its way is saved once it answers, and an answer never overwrites newer text. A pending edit is saved on unmount, `beforeunload` and `pagehide`. A value changed from outside clears a stale refusal and `aria-invalid`, but never replaces newer typed text. Each field keeps one always-present, empty `role="status"` and fills it (`auto-save-timing.test`).
+  - Roles' name and prompt are `AutoSaveText` (the prompt `multiline`: Enter is a new line, Ctrl+Enter saves), not `InlineText`: same behaviour, one implementation.
+  - `--control-h` (32px, tokens.css) is the one control height: buttons, fields and dropdowns, and the page header's min-height.
+  - Review's Back is `PageHeader`'s `lead`, on the title's row, not a row of its own above it; `feat21-page-review` is retaken.
+  - AC5 is enforced: once a light screen is taken a failed dark capture fails the test (`inDark` throws, after putting the theme back), and the e2e teardown fails if a light screen has no `-dark` twin (`ux-shot.test`).
+  - `page-layout.test`: Artifacts' and Plugins' views render directly, and the no-Save check covers any commit-style button (Save, Apply, Update, Confirm, Submit, OK, Done) with Confirm for a changed command as the one listed exception.
+  - Spec-changed tests: `RolesPage.test`, `RolesPageEdit.test` and `e2e/roles` (the prompt and name are fields, no Prompt or Name button); `auto-save-text.test` (the status is always present, empty until Saved); `review-screen.test` and `page-layout.test` (Back inside the page header).
+
+## 2026-12-01 — STORY-81: plain language everywhere (developer)
+
+- **Tool labels** (ADR 0056): one pure, provider-neutral mapping in work-format, `toolLabel(name, input)`, gives what a call did ("Read app.ts", "Ran tests", "Updated STORY-12") and what it asks ("Run tests"). `baseToolName` strips any provider's server prefix, so `mcp__featra__update_card` reads as Featra's own tool. A command reads by what it does (tests, installs, checks, a build), else "Ran a command". An unknown tool reads in words from its name ("Created issue"), else "Used <name>". The chat's rows, the approval prompt's label, the Inbox and the desktop notification all use it. An open row shows the raw tool name, its input and result.
+- **Runs fold**: two or more finished, successful calls of one group in a row (read, edit, write, search, web) read as one line, "Read 3 files", which opens to each row. Failed, waiting, running and commands never fold.
+- **Hidden detail** (ADR 0056): `shownText` leaves out front matter, session ids, temp paths, and a worktree's prefix (the path inside the story's folder stays). A reply and a card's story and notes show what's left; a Details disclosure (`MoreDetails`, styled as Thinking) shows the text as written. The editor edits the text as written.
+- **Product words**: merge notes say "bring it up to date with GitHub", "send it to GitHub" and "switch the project to"; worktrees are "the story's folder" or "the story's branch"; Settings says "Give each story its own folder"; PR hints say "merge into the feature" and "merge into main". `plain-words.test` reads every copy object the UI shows and fails on a git command or git word.
+- **Evidence words**: one definition each in `EVIDENCE_WORDS` (evidence-ladder.ts), shown by the shared `[data-tip]` tooltip on the ladder's steps and on Reported, Held and Merged (`EvidenceWord`), which carry a dotted underline. The Reported tip replaced card-evidence's own `reportedTip`. Hover-only on the inline words: they aren't focusable controls, and the ladder's steps already say their state to a screen reader.
+- **Minor list**:
+  - Work: a story's title, a feature's and an epic's, and a status label carry their whole text as `title`, so a cut-short one reads whole on hover (the cells clip, so the `[data-tip]` tooltip, drawn inside its anchor, can't be used there).
+  - "0 of 0": `progressLabel` says "No stories yet" (tasks, features) when there is nothing to count, and `Progress` draws no bar.
+  - Review's heading is "FEAT-2 Delegation": the page is named "Review FEAT-2", so the heading no longer says Review again.
+  - Back is a ghost, small button with its arrow, set back by its padding so the arrow lines up with the page's edge.
+  - Menus: the item under the pointer is filled; one reached from the keyboard has the focus ring alone (`.mi:focus:not(:focus-visible)`), so the switcher's open menu never shows a ring on a fill.
+- **E2E**: `plain-language.spec.ts` with a new fake turn (`fake-agent-plain.mjs`, routed on "plain words"). New shots `feat21-plain-chat-tools` and `feat21-plain-evidence-tip` (and `-dark`); `feat21-page-review` and the Work shots are retaken by their journeys.
+- **"Tool said:"** only appears in e2e fake agents' own text, never in the app, so it was left alone.
+- **Spec-changed tests**: the chat's tool rows and approval names (`chat`, `chat-approvals`, `chat-questions`, `story-approval`, `inbox` and their e2e, plus `nested-subagents`, `projects-need-you`, `taskbar-badge`), the notifier's body (`notifier`, `notifier-request`, `e2e/inbox`), the worktree and check-out wording (`card-view`, `owner-copies`, `ownership`, `work-list`, `abandon`, `SettingsView`, `work-list`, server `card-actions`, `copy-actions`, `feature-start`, `work-scan-unread`, `work-scan`, `ws-work`, `draft-review-scope`, e2e `card-pane`, `work-list`), the Reported tip (`card-evidence`), `rollup` ("No tasks yet") and the review heading (`review-screen`, e2e `one-page-layout`, `review-feature`, `approve-feature`).
+- **Review fixes (PR #108)**: a command's label comes from the program that runs (`command-kind.ts`), not a word anywhere in it; `shownText` changes only what it takes out and never code, counts a YAML block as front matter only at the start, in a yaml fence or with a card's keys, and takes a session id only where "session" names it; a story's notice, a question, an asked action and a logged entry go through it too; Allow for this chat names an MCP tool in words; `plain-words.test` now finds every copy table in the source (ROW_COPY, BROWSER_AGENT_COPY, DETAILS_COPY and CONTAINER_STATUS_LABELS were missed before), with an allowlist for the agents' tables, and the git words left in merge, PR, spawn, draft and preview notes were reworded; the shared tooltip is placed to stay inside its scroll container (`tip-placement.ts`); tool rows are quiet (regular weight, secondary colour, no frame) except a call waiting on the user and a question.
+- **Spec-changed tests (review)**: the session-id cases in `hidden-detail` ("Started session for you.", "Resumed (session id: …)."), `claude-rules` and `chat-rules` (rules name an MCP tool in words), the plain-chat reply fixture and `fake-agent-plain` (the id is labelled "session id"), and the reworded notes: work-format `abandon`, `story-hold`; client `abandon-story`, `draft-review`, `merge-story`; mcp `request-merge`; server `draft-review-branches`, `draft-review-reject`, `draft-writer-safe`, `feature-start-refusals`, `story-checks-linked`, `story-merge-github`, `story-merge-local`, `story-prs-open`, `story-spawn-edge`.
+
+## 2026-12-01 — STORY-86: answer a question from the chat list (developer)
+
+- **Where the question comes from** (ADR 0057): the chat list reads pending questions from the Inbox hub, watched at no wait for the open project, only while a chat in the list waits on a question. Approvals are left out: a tool approval is not a question. No server change.
+- **One answer path**: the card sends the chat's own `chat.answer`, with answers built by `answersOf`, moved from the chat's QuestionCard into `work-format/questions.ts` so both build them alike. The agent, the Inbox and the waiting dot see the same answer from the chat, the Inbox or the list.
+- **What the card offers**: a single question with a choice of one shows its options as small buttons (the option's description is its tooltip), and a reply box (Enter sends, a blank reply sends nothing) unless the question takes only its options. Several questions or a choice of several show the questions and Open chat. The question goes through `shownText`.
+- **When it shows**: after the pointer rests 400 ms on the row (a pass over the list opens nothing), or at once on keyboard focus; a press on the row opens the chat, not the card. It closes on Escape, when focus leaves the row and its card, 200 ms after the pointer leaves both (not while a reply is being typed), and after an answer. Focus returns to the row. One card at a time. A refused answer keeps the card open and says why.
+- **Look**: fixed beside the sidebar, level with the row, kept inside the window (`popoverPlace` in `tip-placement.ts`); the menus' surface, frame, shadow and radius tokens; shared Button and text field. Featra's own look.
+- **Copy**: "Question from <chat>" names the card for screen readers; "Reply" and "Open chat".
+- **E2E**: `answer-from-chat-list.spec.ts`, with the fake agent's new "one question" turn (the choice of one alone). New shot `feat21-hover-answer` (and `-dark`).
+- **Review fixes (PR #109)**: the open delay and the close grace are separate timers, each for one chat, so a card no longer stays open after the pointer crosses other rows; the card closes, with focus back on its row, when its chat no longer has the question, and doesn't open by itself for the next (the card is keyed by the question); Escape closes an open card from anywhere (WCAG 1.4.13), kept from the rest of the app only when focus is in the row or card; a slow answer closes only its own chat's card, and moves focus only from the card or the page; the card is placed again on window resize and closes when the sidebar scrolls; the label chip in the card takes `--menu-hover`, which stands out on `--menu` in both themes; the question's label and words are one component (`QuestionWords`), shared with the chat's card.
+- **Keyboard (the Dev Lead's decision)**: Tab goes row to row. A row still opens its card on focus and is described by the question (`aria-describedby`); the card's controls stay out of the tab order until ArrowRight on the row enters it (Enter opens the chat). Escape in the card goes back to the row.
+- **Spec-changed tests (review)**: AC5's keyboard test enters the card with ArrowRight instead of Tab, in the component test and the e2e.

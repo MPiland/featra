@@ -64,7 +64,9 @@ test("Abandon a story: it warns, closes the PR, removes its worktree and branche
 
     // AC1: an uncommitted file and the open PR are named before anything happens.
     await writeFile(join(folder, "notes.txt"), "not saved anywhere\n");
-    await card.getByRole("button", { name: `Abandon ${id}` }).click();
+    // STORY-79: Abandon is in the card's More menu.
+    await card.getByRole("button", { name: `More actions for ${id}` }).click();
+    await card.getByRole("menuitem", { name: "Abandon…" }).click();
     const ask = page.getByRole("alertdialog", { name: "Abandon" });
     await expect(ask).toContainText(`Abandon ${id}?`);
     await expect(ask.getByRole("listitem").filter({ hasText: "notes.txt" })).toBeVisible();

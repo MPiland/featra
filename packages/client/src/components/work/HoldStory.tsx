@@ -1,6 +1,7 @@
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
 import type { ReviewResult } from "../../card-pane.ts";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** What Hold calls: the story's id, and whether it is to be held. */
 export type HoldAction = (id: string, held: boolean) => Promise<ReviewResult>;
@@ -16,16 +17,15 @@ export function HoldStory({ id, held, hold }: { id: string; held: boolean | unde
   return (
     <span className="story-action">
       {held !== undefined && (
-        <button
-          type="button"
-          className="review-draft"
+        <Button
+          size="sm"
           disabled={busy}
           aria-pressed={held}
-          aria-label={MERGE_COPY.holdOf(id)}
+          label={MERGE_COPY.holdOf(id)}
           onClick={() => void run(() => hold(id, !held))}
         >
           {MERGE_COPY.hold}
-        </button>
+        </Button>
       )}
       {error && (
         <span className="card-error" role="alert">

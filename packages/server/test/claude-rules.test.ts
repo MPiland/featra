@@ -50,6 +50,7 @@ describe("ruleText", () => {
     expect(ruleText({ toolName: "Bash", ruleContent: "git status" })).toBe("This command: git status");
     expect(ruleText({ toolName: "WebFetch", ruleContent: "domain:example.com" })).toBe("Fetches from example.com");
     expect(ruleText({ toolName: "Edit", ruleContent: "src/**" })).toBe("Edit: src/**");
-    expect(ruleText({ toolName: "mcp__gh__create_issue" })).toBe("Every mcp__gh__create_issue call");
+    expect(ruleText({ toolName: "mcp__gh__create_issue" })).toBe('Every "Create issue" call');
+    expect(ruleText({ toolName: "mcp__gh__create_issue", ruleContent: "repo:x" })).toBe('"Create issue": repo:x');
   });
 });

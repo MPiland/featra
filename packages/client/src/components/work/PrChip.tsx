@@ -1,9 +1,8 @@
-import { createContext, useContext, type MouseEvent } from "react";
+import { useContext, type MouseEvent } from "react";
 import { httpsLink, prLabel, type PrStatus } from "@featra/work-format/prs";
+import { prChecksTone, prStateTone } from "@featra/work-format/status-tones";
 import { PR_COPY } from "../../card-pane.ts";
-
-/** Opens a link in the OS browser (the host's `app.openExternal`); App provides it. Default: nothing opens. */
-export const ExternalLinkContext = createContext<(url: string) => void>(() => {});
+import { ExternalLinkContext } from "../external-link.ts";
 
 /**
  * A story's PR chip (STORY-11): the PR number as a link to the PR, its full URL on hover, then the PR's state and its
@@ -27,11 +26,15 @@ export function PrChip({ url, status, compact = false }: { url: string; status?:
       ) : (
         <span className="pr-number">{prLabel(url)}</span>
       )}
-      {status && <span className={`pr-state pr-${status.state}`}>{PR_COPY.state[status.state]}</span>}
+      {status && (
+        <span className={`pr-state pr-${status.state} tone-${prStateTone(status.state)}`}>
+          {PR_COPY.state[status.state]}
+        </span>
+      )}
       {checks &&
         (compact ? (
           <span
-            className={`pr-checks checks-${checks}`}
+            className={`pr-checks checks-${checks} tone-${prChecksTone(checks)}`}
             role="img"
             aria-label={PR_COPY.checks[checks]}
             title={PR_COPY.checks[checks]}
@@ -39,7 +42,7 @@ export function PrChip({ url, status, compact = false }: { url: string; status?:
             {PR_COPY.mark[checks]}
           </span>
         ) : (
-          <span className={`pr-checks checks-${checks}`}>{PR_COPY.checks[checks]}</span>
+          <span className={`pr-checks checks-${checks} tone-${prChecksTone(checks)}`}>{PR_COPY.checks[checks]}</span>
         ))}
     </span>
   );

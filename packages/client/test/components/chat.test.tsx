@@ -6,6 +6,8 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
+import { labelOf } from "../../src/components/chat/composer-menus.ts";
+import { CLAUDE_CONTROLS } from "../chat-server.ts";
 import { PROJECT, renderApp } from "../harness.tsx";
 
 afterEach(cleanup);
@@ -40,9 +42,13 @@ describe("AC5: New chat picks one of the five roles, each in Ask", () => {
     const { calls } = await startChat("Dev Lead");
     expect(calls).toContain(`chat.start:${PROJECT.dir}:dev-lead`);
     const chat = screen.getByRole("region", { name: "Dev Lead" });
-    expect(within(chat).getByText(CHAT_COPY.ask)).toBeTruthy();
+    // The header says Ask (the Mode menu under the box says it too, since STORY-82).
+    expect(within(chat.querySelector<HTMLElement>(".chat-head")!).getByText(CHAT_COPY.ask)).toBeTruthy();
     const lead = BUILT_IN_ROLES.find((r) => r.id === "dev-lead")!;
-    expect(chat.textContent).toContain(`Dev Lead${lead.model} · ${lead.effort} · ${CHAT_COPY.ask}`);
+    // The header names the model and effort by the labels the provider gave them (STORY-82).
+    await within(chat).findByRole("button", { name: /^Model:/ });
+    const shown = `${labelOf(CLAUDE_CONTROLS.models, lead.model)} · ${labelOf(CLAUDE_CONTROLS.efforts, lead.effort)}`;
+    expect(chat.textContent).toContain(`Dev Lead${shown} · ${CHAT_COPY.ask}`);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Dev Lead");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -126,7 +132,7 @@ describe("AC2: the composer, the streamed reply and Stop", () => {
 });
 
 describe("AC3: a tool call is one collapsed row that opens to its input and result", () => {
-  it("shows the tool and a summary, then the input and result when opened", async () => {
+  it("shows what the call did in words, then the raw tool, its input and result when opened", async () => {
     const { user, chats } = await startChat();
     await user.type(composer(), "read it{Enter}");
     chats.emit(
@@ -136,10 +142,11 @@ describe("AC3: a tool call is one collapsed row that opens to its input and resu
     );
     const row = within(log()).getByRole("button", { name: /Read/ });
     expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(row.textContent).toBe("Readsrc/app.ts");
+    expect(row.textContent).toBe("Read app.ts");
     expect(within(log()).queryByText("export {}")).toBeNull();
     await user.click(row);
     expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(within(log()).getByText("Read", { selector: "pre" })).toBeTruthy();
     expect(within(log()).getByText(/"file_path": "src\/app.ts"/)).toBeTruthy();
     expect(within(log()).getByText("export {}")).toBeTruthy();
     await user.click(row);
@@ -154,8 +161,8 @@ describe("AC3: a tool call is one collapsed row that opens to its input and resu
       { type: "tool", id: "t1", name: "Bash", input: { command: "npm test" } },
       { type: "tool-denied", id: "t1", name: "Bash", input: { command: "npm test" } },
     );
-    const row = within(log()).getByRole("button", { name: /Bash/ });
-    expect(row.textContent).toBe(`Bashnpm test${CHAT_COPY.denied}`);
+    const row = within(log()).getByRole("button", { name: /^Ran tests/ });
+    expect(row.textContent).toBe(`Ran tests${CHAT_COPY.denied}`);
   });
 });
 
@@ -168,8 +175,8 @@ describe("AC2, AC3: a call the user stopped", () => {
       { type: "tool", id: "t1", name: "Bash", input: { command: "npm test" } },
       { type: "turn-end", outcome: "stopped" },
     );
-    const row = within(log()).getByRole("button", { name: /Bash/ });
-    expect(row.textContent).toBe(`Bashnpm test${CHAT_COPY.toolStopped}`);
+    const row = within(log()).getByRole("button", { name: /^Ran tests/ });
+    expect(row.textContent).toBe(`Ran tests${CHAT_COPY.toolStopped}`);
   });
 });
 

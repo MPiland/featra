@@ -1,6 +1,7 @@
 import type { ReviewResult } from "../../card-pane.ts";
 import { WORK_COPY } from "../../work-list.ts";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** What Stop and Resume call: the story's id. Both are the user's own action, with no confirmation (STORY-53). */
 export interface StopActions {
@@ -36,26 +37,19 @@ export function StoryStop({ id, state, actions }: { id: string; state: StopState
         </span>
       )}{" "}
       {resume && (
-        <button
-          type="button"
-          className="review-draft"
+        <Button
+          size="sm"
           disabled={busy}
-          aria-label={WORK_COPY.resumeOf(id)}
+          label={WORK_COPY.resumeOf(id)}
           onClick={() => void run(() => actions.resume(id))}
         >
           {WORK_COPY.resume}
-        </button>
+        </Button>
       )}
       {active && !stopped && (
-        <button
-          type="button"
-          className="review-draft"
-          disabled={busy}
-          aria-label={WORK_COPY.stopOf(id)}
-          onClick={() => void run(() => actions.stop(id))}
-        >
+        <Button size="sm" disabled={busy} label={WORK_COPY.stopOf(id)} onClick={() => void run(() => actions.stop(id))}>
           {WORK_COPY.stop}
-        </button>
+        </Button>
       )}
       {error && (
         <span className="card-error" role="alert">

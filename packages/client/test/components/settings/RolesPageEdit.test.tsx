@@ -2,8 +2,9 @@
  * STORY-6 Settings > Project > Roles: custom and provider roles (AC3, AC4), through the real App and the socket-level fake
  * host. The first half of the page is in RolesPage.test.tsx; the shared set-up is in roles-fixtures.tsx.
  */
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { AUTOSAVE_COPY } from "../../../src/components/controls/AutoSaveText.tsx";
 import { PROJECT } from "../../harness.tsx";
 import { LIST, custom, editor, openRoles, rowOf } from "./roles-fixtures.tsx";
 
@@ -65,15 +66,30 @@ describe("AC3: custom roles are created, duplicated, renamed and deleted", () =>
       },
     );
     await user.click(rowOf("Mine"));
-    await user.click(within(editor("Mine")).getByRole("button", { name: "Name: Mine" }));
-    const field = within(editor("Mine")).getByRole("textbox", { name: "Name" });
+    // STORY-80: the name is a field that saves itself, as every Settings field is; Escape puts the name now back.
+    const field = within(editor("Mine")).getByRole<HTMLInputElement>("textbox", { name: "Name" });
     await user.clear(field);
     await user.type(field, "QA");
     await user.keyboard("{Enter}");
     expect(roles.edits.at(-1)?.edit).toEqual({ action: "rename", id: "mine", name: "QA" });
-    expect((await within(editor("Mine")).findByRole("alert")).textContent).toBe(
-      "A role is already called that.Now: Mine",
-    );
+    const alert = await within(editor("Mine")).findByRole("alert");
+    expect(alert.textContent).toBe("A role is already called that.");
+    expect(field.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(field.value).toBe("QA");
+    await user.keyboard("{Escape}");
+    expect(field.value).toBe("Mine");
+  });
+
+  it("saves a role's prompt when it is left, and says Saved beside it, as every Settings field does", async () => {
+    const { user, roles } = await openRoles({ [PROJECT.dir]: LIST }, { editResult: () => ({ ok: true, id: "mine" }) });
+    await user.click(rowOf("Mine"));
+    const prompt = within(editor("Mine")).getByRole<HTMLTextAreaElement>("textbox", { name: "Prompt" });
+    await user.type(prompt, "{Enter}Be brief.");
+    expect(roles.edits).toEqual([]);
+    await user.tab();
+    expect(roles.edits.at(-1)?.edit).toEqual({ action: "save", id: "mine", prompt: "Mine.\nBe brief." });
+    const status = within(prompt.parentElement!).getByRole("status");
+    await waitFor(() => expect(status.textContent).toBe(AUTOSAVE_COPY.saved));
   });
 
   it("does not offer Rename or Delete on a built-in", async () => {
@@ -82,6 +98,7 @@ describe("AC3: custom roles are created, duplicated, renamed and deleted", () =>
     const qa = editor("QA");
     expect(within(qa).queryByRole("button", { name: "Delete" })).toBeNull();
     expect(within(qa).queryByRole("button", { name: /^Name: / })).toBeNull();
+    expect(within(qa).queryByRole("textbox", { name: "Name" })).toBeNull();
     expect(within(qa).getByRole("heading", { name: "QA" })).toBeTruthy();
   });
 

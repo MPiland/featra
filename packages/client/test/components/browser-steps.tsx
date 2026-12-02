@@ -47,4 +47,6 @@ export async function openBrowser(host: Host = {}) {
 
 export const key = (app: App) => app.browser.current();
 export const lastSaved = (app: App) => app.saves.at(-1);
-export const device = (pane: HTMLElement) => within(pane).getByRole("combobox", { name: BROWSER_COPY.device });
+/** The device toolbar's dropdown (a compact one: its name is `"Device: <choice>`"). */
+export const device = (pane: HTMLElement) =>
+  within(pane).getByRole("button", { name: new RegExp(`^${BROWSER_COPY.device}: `) });

@@ -274,4 +274,5 @@ export const sidebar = () => document.getElementById("sidebar") as HTMLElement;
 export const isCollapsed = () => sidebar().hasAttribute("inert");
 export const toggle = () => within(titleBar()).getByRole("button", { name: "Toggle sidebar" });
 export const collapsedState = (sidebarCollapsed: boolean): UiState => ({ ...DEFAULT_UI_STATE, sidebarCollapsed });
-export const ENTRIES = ["Work", "Inbox", "Artifacts", "Plugins", "Settings"];
+/** The sidebar's views. Artifacts and Plugins are hidden until they're built (STORY-80). */
+export const ENTRIES = ["Work", "Inbox", "Settings"];

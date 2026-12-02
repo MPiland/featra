@@ -7,6 +7,7 @@ import type { HoldAction } from "./HoldStory.tsx";
 import type { MergeAction } from "./MergeStory.tsx";
 import { StoryStop, type StopActions } from "./StoryStop.tsx";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** What a story row needs to start the story's agent and to show it (STORY-9). */
 export interface StoryAgents {
@@ -50,9 +51,10 @@ export const StoryAgentsContext = createContext<StoryAgents>(NONE);
 /**
  * A story's agent in its row or its card pane: Start on a New or Ready story of a started feature (no confirmation: it
  * only makes a worktree), Queued while it waits for a slot, and once started the agent, its model and a link that opens
- * the session. A refusal shows in one sentence under the button and the button stays.
+ * the session. A refusal shows in one sentence under the button and the button stays. The card pane splits it
+ * (STORY-79): `part` "start" is Start alone, for its action bar; "agent" the rest, for its line under the title.
  */
-export function StoryAgent({ id }: { id: string }) {
+export function StoryAgent({ id, part }: { id: string; part?: "start" | "agent" }) {
   const agents = useContext(StoryAgentsContext);
   const { busy, error, run } = useAction();
   const row = agents.row(id);
@@ -71,25 +73,27 @@ export function StoryAgent({ id }: { id: string }) {
       actions={agents.stops}
     />
   );
-  if (agents.queued(id)) {
+  const queued = agents.queued(id);
+  const starts = !queued && featureActive && isStartable(story.stage);
+  if (part === (starts ? "agent" : "start")) return null;
+  if (queued) {
     return (
       <span className="story-agent meta">
         <span role="status">{WORK_COPY.queued}</span> {stop}
       </span>
     );
   }
-  if (featureActive && isStartable(story.stage)) {
+  if (starts) {
     return (
       <span className="story-agent">
-        <button
-          type="button"
-          className="review-draft"
+        <Button
+          size="sm"
           disabled={busy}
-          aria-label={WORK_COPY.startOf(id)}
+          label={WORK_COPY.startOf(id)}
           onClick={() => void run(() => agents.start(id))}
         >
           {WORK_COPY.start}
-        </button>
+        </Button>
         {error && (
           <span className="card-error" role="alert">
             {error}
@@ -106,14 +110,9 @@ export function StoryAgent({ id }: { id: string }) {
       {story.session !== null && agents.hasChat(story.session) && (
         <>
           {" · "}
-          <button
-            type="button"
-            className="review-draft"
-            aria-label={WORK_COPY.openSessionOf(id)}
-            onClick={() => agents.open(story.session ?? "")}
-          >
+          <Button size="sm" label={WORK_COPY.openSessionOf(id)} onClick={() => agents.open(story.session ?? "")}>
             {WORK_COPY.openSession}
-          </button>
+          </Button>
         </>
       )}{" "}
       {stop}

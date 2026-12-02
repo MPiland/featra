@@ -107,7 +107,7 @@ export function createBrowserPreview(deps: BrowserPreviewDeps) {
     // A server running already needs no checkout: the pane reuses it.
     if (servers.running(dir, id)) return { folder: look.top, temp: null };
     const made = await checkoutAt(git, look.top, look.tip, PREVIEW_PREFIX);
-    if (!made.ok) throw new ApiError(`Couldn't check out the feature branch: ${made.error}`);
+    if (!made.ok) throw new ApiError(`Couldn't get the feature's files ready: ${made.error}`);
     return { folder: made.checkout.folder, temp: made.checkout };
   }
 

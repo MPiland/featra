@@ -44,15 +44,15 @@ export const ABANDON_COPY = {
   /** The lead-in to what would be lost. */
   loses: "This can't be undone:",
   files: (files: readonly string[]) =>
-    `${plural(files.length, "uncommitted file", "uncommitted files")}: ${fileList(files)}`,
+    `${plural(files.length, "file with changes not committed", "files with changes not committed")}: ${fileList(files)}`,
   unpushed: (commits: readonly string[]) =>
     `${plural(commits.length, "commit", "commits")} only on this branch: ${fileList(commits)}`,
   pr: (url: string) => `PR ${prLabel(url)} closes`,
-  /** What always goes: the worktree and the branch, here and on the remotes that have it. */
+  /** What always goes: the story's folder (its worktree) and the branch, here and on the remotes that have it. */
   removes: (branch: string, remotes: readonly string[]) =>
     remotes.length > 0
-      ? `Its worktree and the branch ${branch} are removed, here and on ${remotes.join(", ")}.`
-      : `Its worktree and the branch ${branch} are removed.`,
+      ? `Its folder and the branch ${branch} are removed, here and on ${remotes.join(", ")}.`
+      : `Its folder and the branch ${branch} are removed.`,
   /** A story that has no branch yet: only its card changes. */
   cardOnly: "Only its card changes.",
   keep: "Keep as Cancelled",

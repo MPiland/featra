@@ -112,7 +112,7 @@ describe("MCP tools: per tool; any other tool: no rule", () => {
   it("keys an MCP tool by its name", () => {
     expect(key("mcp__gh__create_issue", { a: 1 })).toBe(key("mcp__gh__create_issue", { b: 2 }));
     expect(key("mcp__gh__create_issue", {})).not.toBe(key("mcp__gh__close_issue", {}));
-    expect(chatRule("mcp__gh__create_issue", {}, CWD)?.covers).toBe("Every mcp__gh__create_issue call");
+    expect(chatRule("mcp__gh__create_issue", {}, CWD)?.covers).toBe('Every "Create issue" call');
   });
 
   it("has no rule for a tool it doesn't know, so it is always asked about", () => {

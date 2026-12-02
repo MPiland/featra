@@ -125,7 +125,7 @@ describe("buildWorkList", () => {
       config,
     );
     expect(l.stale).toEqual([
-      { key: "main|p.md", cardId: "STORY-1", where: "main", owner: "worktree claude/story-1", path: "p.md" },
+      { key: "main|p.md", cardId: "STORY-1", where: "main", owner: "the story's branch claude/story-1", path: "p.md" },
     ]);
     expect(copyKey(loc, "p.md")).toBe("worktree:/wt/s1|p.md");
     expect(copyKey({ kind: "feature", branch: "feature/1" }, "p.md")).toBe("feature:feature/1|p.md");
@@ -180,10 +180,10 @@ const reportedBy = (by: string) => ({
   ],
 });
 
-describe("a story row's Reported mark (STORY-10)", () => {
+describe("a story row's Reported mark (STORY-10), on its ladder (STORY-79)", () => {
   it("is on the row when an agent's report is the latest word, and survives the socket", () => {
     const row = rowOf(reportedBy("session:abc"));
-    expect(row?.reported).toBe(true);
+    expect(row?.ladder.level).toBe("reported");
     const wire = normalizeWorkList(
       JSON.parse(
         JSON.stringify(
@@ -191,11 +191,11 @@ describe("a story row's Reported mark (STORY-10)", () => {
         ),
       ),
     );
-    expect(wire.epics[0]?.features[0]?.stories[0]?.reported).toBe(true);
+    expect(wire.epics[0]?.features[0]?.stories[0]?.ladder.level).toBe("reported");
   });
 
   it("is left off a story nobody reported on, and one the user moved after", () => {
-    expect(rowOf(story("STORY-1", "FEAT-1"))).not.toHaveProperty("reported");
-    expect(rowOf(moves(reportedBy("session:abc"), [9, "In Review", "user"]))).not.toHaveProperty("reported");
+    expect(rowOf(story("STORY-1", "FEAT-1"))?.ladder.level).toBeNull();
+    expect(rowOf(moves(reportedBy("session:abc"), [9, "In Review", "user"]))?.ladder.level).toBeNull();
   });
 });

@@ -82,3 +82,10 @@ What becomes easier or harder, and what we must now do.
 | [0048](0048-annotate-the-page.md)                                | Annotate: an overlay in an isolated world, reports read as untrusted, the list owned by the main process | proposed |
 | [0049](0049-send-annotations.md)                                 | Send annotations: attachments on the message, images per provider                                        | proposed |
 | [0050](0050-agents-drive-the-browser-pane.md)                    | Agents drive the Browser pane: tools over the Featra MCP, the user's pane, hosts asked first             | proposed |
+| [0051](0051-design-tokens-ui-font-and-markdown.md)               | Design tokens, a bundled UI font and rendered markdown in the chat                                       | proposed |
+| [0052](0052-the-standard-composer.md)                            | The standard composer: one box, a row of menus, labelled choices                                         | proposed |
+| [0053](0053-one-set-of-controls.md)                              | One set of controls: Button, Dropdown and one field style                                                | proposed |
+| [0054](0054-evidence-first-on-the-card.md)                       | Evidence first on the card: the ladder, criteria standing, gaps, one action bar, one tone map            | proposed |
+| [0055](0055-one-page-layout-and-auto-save.md)                    | One page layout, and Settings fields that save themselves                                                | proposed |
+| [0056](0056-plain-language-tool-labels-and-hidden-detail.md)     | Plain language: tool labels, hidden machine detail and evidence words                                    | proposed |
+| [0057](0057-answer-from-the-chat-list.md)                        | Answering a question from the chat list: the Inbox's questions, the chat's own answer                    | proposed |

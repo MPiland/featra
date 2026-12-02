@@ -40,7 +40,7 @@ export interface DraftWriterDeps {
 
 export const DRAFT_MESSAGES = {
   notProject: "This folder isn't a Featra project in git.",
-  noMain: "Main isn't checked out, and drafts live there. Check it out first.",
+  noMain: "The project isn't on its main branch, and drafts live there. Switch the project to it first.",
 } as const;
 
 const fileIn = (root: string, path: string) => join(root, ...path.split("/"));
@@ -118,7 +118,7 @@ export function createDraftWriter({ scan: scanDir, now, lane = createCardLane(),
       const jobs = plan.value.writes.map(({ card, created }): Job => {
         const owned = cards.find((c) => c.card.id === card.id);
         const root = created ? main : scan.collected.roots.get(locationKey(owned?.owner ?? MAIN));
-        if (!root) throw new ApiError(`${card.id} is owned by a branch that isn't checked out.`);
+        if (!root) throw new ApiError(`${card.id} is on a branch the project isn't switched to.`);
         const path = created || !owned ? `${CARDS_DIR}/${cardFileName(card)}` : owned.path;
         return { file: fileIn(root, path), text: serializeCard(card), created, id: card.id };
       });

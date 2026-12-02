@@ -9,7 +9,7 @@ export function StoriesSection({ stories, onOpen }: { stories: CardView["stories
       <ul className="card-stories" aria-label={CARD_COPY.stories}>
         {stories.map((s) => (
           <li key={s.id}>
-            <button type="button" className="card-link" onClick={() => onOpen(s.id)}>
+            <button type="button" className="card-link" data-control="link" onClick={() => onOpen(s.id)}>
               <span className="card-id">{s.id}</span> {s.title}
               <span className="meta"> · {s.status}</span>
             </button>

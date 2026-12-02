@@ -43,7 +43,7 @@ test("an approval left unanswered reaches the Inbox with a count and a notificat
     await composer(page).press("Enter");
     await expect
       .poll(() => notificationsShown(app))
-      .toEqual([{ title: "Featra", body: expect.stringContaining("approve Bash") }]);
+      .toEqual([{ title: "Featra", body: expect.stringContaining("Run tests?") }]);
     await expect(inboxEntry(page)).toHaveText("Inbox");
 
     // AC1, AC4: once it has waited, it is in the Inbox, and the sidebar counts it.
@@ -66,7 +66,7 @@ test("an approval left unanswered reaches the Inbox with a count and a notificat
     await inboxEntry(page).click();
     await expect(log(page)).toHaveCount(0);
     await clickLastNotification(app);
-    await expect(log(page).getByRole("group", { name: "Approve Bash" })).toBeVisible();
+    await expect(log(page).getByRole("group", { name: "Approve: Run tests" })).toBeVisible();
   } finally {
     await app.close();
     await userData.dispose();

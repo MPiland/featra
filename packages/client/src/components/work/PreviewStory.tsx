@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { PROOF_COPY } from "@featra/work-format/proof";
 import type { PreviewResult } from "../../card-pane.ts";
 import { useAction } from "./useAction.ts";
+import { Button } from "../controls/Button.tsx";
 
 /** Opens a story's dev server in a Featra window (the host's `app.openPreview`); App provides it. */
 export const OpenPreviewContext = createContext<(url: string, title: string) => void>(() => {});
@@ -16,9 +17,8 @@ export function PreviewStory({ id, preview }: { id: string; preview: (id: string
   const { busy, error, run } = useAction();
   return (
     <span className="story-action">
-      <button
-        type="button"
-        className="review-draft"
+      <Button
+        size="sm"
         disabled={busy}
         onClick={() =>
           void run(async () => {
@@ -29,7 +29,7 @@ export function PreviewStory({ id, preview }: { id: string; preview: (id: string
         }
       >
         {PROOF_COPY.preview}
-      </button>
+      </Button>
       {error && (
         <span className="card-error proof-error" role="alert">
           {error}
