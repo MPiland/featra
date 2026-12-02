@@ -99,6 +99,8 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
 
     // AC5, AC6, AC7: a chat started afterwards runs with the role's prompt, in the mode Claude's settings name.
     await rows(page, "Built-in").filter({ hasText: "QA" }).click();
+    // The reset prompt reaches the editor after the file goes: filling before it lands would type after it.
+    await expect(editor(page, "QA").getByRole("textbox", { name: "Prompt" })).not.toHaveValue("Be picky.");
     await editor(page, "QA").getByRole("textbox", { name: "Prompt" }).fill("Be strict.");
     await editor(page, "QA").getByRole("textbox", { name: "Prompt" }).blur();
     await expect
