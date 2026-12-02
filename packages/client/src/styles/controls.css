@@ -38,6 +38,21 @@
   margin-left: auto;
 }
 
+/* A field's own note under it (STORY-80): a quiet "Saved", or why a save was refused. */
+.field-note {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+/* The status is always there for a screen reader to hear "Saved"; empty, it takes no room. */
+.field-note:empty {
+  margin-top: 0;
+}
+
+.field-error {
+  color: var(--bad);
+}
+
 /* "Overridden · Reset": quiet, inline with the label. Reset is a small ghost button, as Confirm and Use are. */
 .override {
   display: inline-flex;

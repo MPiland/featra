@@ -120,8 +120,8 @@ describe("AC5: app menu", () => {
     expect(menus()).toHaveLength(2);
     await user.click(item("Inbox"));
     expect(viewTitle().textContent).toBe("Inbox");
-    await openPath(user, "Go");
-    await user.click(item("Artifacts"));
+    // Artifacts and Plugins aren't in Go until they're built (STORY-80): Settings, from its shortcut, is the third view.
+    await user.keyboard("{Control>},{/Control}");
     await openPath(user, "Go");
     expect(item(/^Back/).hasAttribute("aria-disabled")).toBe(false);
     expect(item(/^Forward/).getAttribute("aria-disabled")).toBe("true");
@@ -129,8 +129,8 @@ describe("AC5: app menu", () => {
     expect(viewTitle().textContent).toBe("Inbox");
     await openPath(user, "Go");
     await user.click(item(/^Forward/));
-    expect(viewTitle().textContent).toBe("Artifacts");
-    for (const view of ["Plugins", "Work"]) {
+    expect(viewTitle().textContent).toBe("Settings");
+    for (const view of ["Inbox", "Work"]) {
       await openPath(user, "Go");
       await user.click(item(view));
       expect(viewTitle().textContent).toBe(view);
@@ -141,11 +141,11 @@ describe("AC5: app menu", () => {
   it("Alt+Left and Alt+Right go back and forward from the keyboard", async () => {
     const { user } = renderApp();
     await openPath(user, "Go");
-    await user.click(item("Plugins"));
+    await user.click(item("Inbox"));
     await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
     expect(viewTitle().textContent).toBe("Work");
     await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
-    expect(viewTitle().textContent).toBe("Plugins");
+    expect(viewTitle().textContent).toBe("Inbox");
   });
 
   it("Help: About Featra shows the name, version and MIT licence in a modal dialog", async () => {

@@ -50,8 +50,9 @@ test("Confirm a check command, move a story to review: it fails with its output,
       .click();
     const checks = page.getByRole("region", { name: "Checks" });
     await expect(checks.getByRole("radio", { name: "This computer" })).toBeChecked();
+    // The field saves itself on Enter (STORY-80).
     await checks.getByRole("textbox", { name: "Check command" }).fill(CHECK);
-    await checks.getByRole("button", { name: "Save" }).click();
+    await checks.getByRole("textbox", { name: "Check command" }).press("Enter");
     await expect(checks.getByText("Saved")).toBeVisible();
 
     // AC3, AC4: moving the story to In Review runs the check in its worktree; it fails and the card shows why.

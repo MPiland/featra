@@ -107,7 +107,10 @@ Every story that adds or changes UI gets a visual design review of its rendered 
 (decisions.md, 2026-11-16). The story's e2e journey captures them: after the assertions that put a new or changed
 screen in the state to review, call `uxShot(page, "<feat>-<surface>-<state>", locator)` from `apps/desktop/e2e/ux-shot.ts`.
 It saves the whole window at its normal size to `apps/desktop/test-results/ux/<os>/<name>.png`, scrolling `locator`
-into view first. It asserts nothing and never fails a test, so add no assertions for it and don't move existing ones.
+into view first, then again with the dark theme emulated as `<name>-dark.png` (STORY-80), so don't take a dark shot
+yourself. It asserts nothing about the screen, so add no assertions for it and don't move existing ones. A light
+screen that can't be taken is logged and skipped, but once it is taken a failed dark capture fails the test, and the
+run's teardown fails if any light screen has no `-dark` twin, so the dark review is never silently short.
 Capture each state the story adds (off and on, before and after), and both the card pane and the Work list where the
 story changes them. Names must be unique across the suite.
 

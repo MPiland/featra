@@ -2,7 +2,7 @@ import type { EditCommand } from "./bridge.ts";
 import { CHAT_COPY } from "./chats.ts";
 import { PROJECT_LABELS } from "./projects.ts";
 import { shortcutLabel, type ShortcutId } from "./shortcuts.ts";
-import { viewDef, VIEWS, type ViewId } from "./views.ts";
+import { NAV_VIEWS, viewDef, type ViewId } from "./views.ts";
 
 /**
  * A mark after an item's label, such as a count: `text` is what shows (none for a dot), `spoken` what a screen reader
@@ -96,7 +96,7 @@ export interface MenuContext {
 }
 
 /** The views the Go menu opens: the sidebar's, except Settings, which is in File. */
-const GO_VIEWS: readonly ViewId[] = VIEWS.map((v) => v.id).filter((id) => id !== "settings");
+const GO_VIEWS: readonly ViewId[] = NAV_VIEWS.map((v) => v.id).filter((id) => id !== "settings");
 
 const sep = (id: string): MenuNode => ({ kind: "separator", id });
 

@@ -55,8 +55,6 @@ export const CHECKS_PAGE_COPY = {
   confirm: "Confirm",
   proposed: (source: string) => (source === "dev-lead" ? "Proposed by the Dev Lead" : "Found in package.json"),
   use: "Use this",
-  save: "Save",
-  saved: "Saved",
   loading: "Loading…",
 } as const;
 

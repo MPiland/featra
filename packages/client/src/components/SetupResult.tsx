@@ -1,6 +1,10 @@
 import type { InitResult } from "../project-setup.ts";
 import { SETUP_PAGE_COPY } from "../setup-page.ts";
 import { Button } from "./controls/Button.tsx";
+import { PageHeader } from "./Page.tsx";
+
+/** The id of the setup page's title, which names the page's content. */
+export const SETUP_TITLE_ID = "setup-title";
 
 export interface SetupResultProps {
   result: Extract<InitResult, { ok: true }>;
@@ -21,9 +25,7 @@ export function SetupResult({ result, workflowError, onDone }: SetupResultProps)
   ].filter((list) => list.paths.length > 0);
   return (
     <>
-      <div className="setup-head">
-        <h2 id="setup-title">{copy.title}</h2>
-      </div>
+      <PageHeader id={SETUP_TITLE_ID} title={copy.title} />
       {workflowError && (
         <p role="alert" className="setting-error">
           {SETUP_PAGE_COPY.cantSaveWorkflow}: {workflowError}

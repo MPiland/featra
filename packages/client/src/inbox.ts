@@ -30,7 +30,11 @@ export interface NotificationsBridge {
 }
 
 export const INBOX_COPY = {
+  title: "Inbox",
   empty: "Nothing is waiting for you.",
+  /** What the Inbox will hold, on its empty page (STORY-80). */
+  emptyHelp: "Questions and approvals from your agents show up here.",
+  count: (n: number) => `${n} waiting`,
   list: "Waiting for you",
   approval: "Approval",
   question: "Question",

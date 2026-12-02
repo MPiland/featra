@@ -42,9 +42,11 @@ export async function setProof(page: Page, mode: "Screenshots" | "Preview", url:
   const section = await proofSettings(page);
   await section.getByRole("radio", { name: mode }).check();
   await expect(section.getByRole("radio", { name: mode })).toBeChecked();
+  // Each field saves itself on Enter (STORY-80), and says Saved beside it.
   await section.getByRole("textbox", { name: "Dev-server command" }).fill(DEV_SERVER_COMMAND);
+  await section.getByRole("textbox", { name: "Dev-server command" }).press("Enter");
   await section.getByRole("textbox", { name: "Dev-server URL" }).fill(url);
-  await section.getByRole("button", { name: "Save" }).click();
-  await expect(section.getByText("Saved")).toBeVisible();
+  await section.getByRole("textbox", { name: "Dev-server URL" }).press("Enter");
+  await expect(section.getByText("Saved", { exact: true })).toHaveCount(2);
   return section;
 }

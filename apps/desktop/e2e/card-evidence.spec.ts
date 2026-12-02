@@ -26,14 +26,8 @@ const ACS = [
   { text: "It saves", done: false, test: null },
 ];
 
-/** A screen of the card in each theme, for the design review. */
-async function shots(page: Page, state: string) {
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await uxShot(page, `feat21-card-evidence-${state}-${scheme}`);
-  }
-  await page.emulateMedia({ colorScheme: null });
-}
+/** A screen of the card, for the design review: uxShot takes it in both themes (STORY-80). */
+const shots = (page: Page, state: string) => uxShot(page, `feat21-card-evidence-${state}`);
 
 test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap offers its action, More works by keyboard", async () => {
   const userData = await tempUserData();
@@ -69,8 +63,9 @@ test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap
       .getByRole("button", { name: "Workflow" })
       .click();
     const settings = page.getByRole("region", { name: "Checks" });
+    // The field saves itself on Enter (STORY-80).
     await settings.getByRole("textbox", { name: "Check command" }).fill(CHECK);
-    await settings.getByRole("button", { name: "Save" }).click();
+    await settings.getByRole("textbox", { name: "Check command" }).press("Enter");
     await expect(settings.getByText("Saved")).toBeVisible();
 
     // The story's session ticks its first criterion, with no test linked.

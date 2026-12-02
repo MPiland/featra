@@ -49,19 +49,21 @@ describe("AC1: where checks run", () => {
 });
 
 describe("AC2: the user confirms or edits the proposed command", () => {
-  it("shows each proposal and its source, fills the field on Use this, and applies nothing until Save", async () => {
+  it("shows each proposal and its source, fills the field on Use this, and applies nothing until the field is left", async () => {
     const { section, user, calls } = await open();
     expect(within(section).getByText("Found in package.json:")).toBeTruthy();
     expect(within(section).getByText("Proposed by the Dev Lead:")).toBeTruthy();
-    const save = within(section).getByRole<HTMLButtonElement>("button", { name: "Save" });
-    expect(save.disabled).toBe(true);
+    // STORY-80: the field saves itself; Settings has no Save button.
+    expect(within(section).queryByRole("button", { name: "Save" })).toBeNull();
     // STORY-78: an action in the text, not a way somewhere, so a small ghost Button.
     expect(quiet(within(section).getAllByRole("button", { name: "Use this" })[0])).toEqual(["ghost", "sm"]);
     await user.click(within(section).getAllByRole("button", { name: "Use this" })[0] as HTMLElement);
     expect(input(section, "Check command").value).toBe("pnpm test");
+    expect(document.activeElement).toBe(input(section, "Check command"));
     expect(calls.some((c) => c.startsWith("checks.set"))).toBe(false);
     await user.type(input(section, "Check command"), " --run");
-    await user.click(save);
+    expect(calls.some((c) => c.startsWith("checks.set"))).toBe(false);
+    await user.tab();
     await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"command":"pnpm test --run"}`));
     expect(await within(section).findByText("Saved")).toBeTruthy();
     expect(input(section, "Check command").value).toBe("pnpm test --run");
@@ -73,7 +75,7 @@ describe("AC2: the user confirms or edits the proposed command", () => {
     const { section, user, calls } = await open({ ...VIEW, testCommand: "npx vitest run {file}", proposals: [] });
     expect(input(section, "Linked test command").value).toBe("npx vitest run {file}");
     await user.clear(input(section, "Linked test command"));
-    await user.click(within(section).getByRole("button", { name: "Save" }));
+    await user.tab();
     await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"testCommand":null}`));
   });
 
@@ -123,20 +125,18 @@ describe("STORY-57 AC1: the test report CI uploads", () => {
     expect(within(section).getByText(/Off until set/)).toBeTruthy();
     await user.type(input(section, "CI test report"), "test-report-*");
     await user.type(input(section, "Report files"), "junit.xml");
-    await user.click(within(section).getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(calls).toContain(
-        `checks.set:${PROJECT.dir}:{"testReportArtifact":"test-report-*","testReportFiles":"junit.xml"}`,
-      ),
-    );
-    expect(await within(section).findByText("Saved")).toBeTruthy();
+    await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"testReportArtifact":"test-report-*"}`));
+    await user.tab();
+    await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"testReportFiles":"junit.xml"}`));
+    const row = input(section, "Report files").closest<HTMLElement>(".setting-row")!;
+    expect(await within(row).findByText("Saved")).toBeTruthy();
   });
 
   it("turns it off again when the artifact is emptied", async () => {
     const { section, user, calls } = await open({ ...VIEW, proposals: [], testReportArtifact: "test-report" });
     expect(input(section, "CI test report").value).toBe("test-report");
     await user.clear(input(section, "CI test report"));
-    await user.click(within(section).getByRole("button", { name: "Save" }));
+    await user.tab();
     await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"testReportArtifact":null}`));
   });
 });

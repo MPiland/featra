@@ -74,8 +74,9 @@ test("Name CI's test report, and a story's PR checks finishing prove its criteri
       .click();
     const checks = page.getByRole("region", { name: "Checks" });
     await expect(checks.getByRole("radio", { name: "CI" })).toBeChecked();
+    // The field saves itself on Enter (STORY-80).
     await checks.getByRole("textbox", { name: "CI test report" }).fill("test-report-*");
-    await checks.getByRole("button", { name: "Save" }).click();
+    await checks.getByRole("textbox", { name: "CI test report" }).press("Enter");
     await expect(checks.getByText("Saved")).toBeVisible();
     await expect.poll(() => readFile(join(repo.dir, ".featra", "config.yaml"), "utf8")).toContain("testReportArtifact");
     await nav.getByRole("button", { name: "Work" }).click();

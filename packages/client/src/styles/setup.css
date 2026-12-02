@@ -1,25 +1,7 @@
 /*
- * The project setup page (STORY-42): in Work, in the settings page's look. A centred column of sections, each a
+ * The project setup page (STORY-42): in Work, a page (page.css, STORY-80) in the settings page's look. Sections, each a
  * heading and a card of rows; the actions at the end, the primary one rightmost.
  */
-.setup-page {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--space-8) var(--space-8) var(--space-12);
-}
-
-.setup-content {
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.setup-head h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
-}
-
 .setup-section {
   margin: 0 0 var(--space-6);
 }

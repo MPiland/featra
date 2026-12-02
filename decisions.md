@@ -3798,3 +3798,30 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Row ladder**: the row's open button is described by the ladder's text (steps held and the proven count); the Reported pip is square.
 - **Copy**: one full stop on a checks-idle reason; CI-mode Verified says passing checks are being recorded; a read-only card's gaps name no action.
 - **Found in CI**: at the app's minimum size the one-line ladder overflowed the card (e2e/card-pane); each step's label now gives way with an ellipsis. e2e/local-checks reruns through the gap's Run checks (spec change).
+
+## 2026-12-01 — STORY-80: one page layout and no dead ends (developer)
+
+- **One page** (ADR 0055): `Page` and `PageHeader` (components/Page.tsx, styles/page.css) are the one frame for Setup, Settings, Review and the Inbox: one centred column of `--page-w` (920px), and one header with a title, an optional description and optional actions. Settings' list of pages sits inside that column as a grid, so every page has the same left edge and width. Work and the board stay full width. Each area's own column (`.settings`, `.setup-page`, `.review-screen`, `.inbox` widths and centring) is gone.
+- **Inbox**: the page header with "n waiting" as its description; when empty, the Inbox icon, "Nothing is waiting for you." and "Questions and approvals from your agents show up here." No illustration. Rows got more padding.
+- **Artifacts and Plugins**: hidden from the sidebar and the Go menu by `inNav: false` in views.ts; their views and placeholders stay. ROADMAP.md says they return when built.
+- **Settings saves itself**: every text field is an `AutoSaveText`, which saves on blur or Enter when its trimmed text changed, never per keystroke. A quiet "Saved" shows under it; a refused save shows why under it and keeps the text. Escape reverts. The Checks and Proof sections lost their Save button; a proposal's "Use this" fills the field and focuses it. The PR refresh minutes use the same field, with its range check before anything is sent. Every validation and confirmation stays (a changed command still waits for Confirm).
+- **Dark screenshots**: `uxShot` and `browserShot` take each screen again with the dark theme emulated, as `<name>-dark`, so every journey's screens come in both themes. The card-evidence and controls journeys drop their own theme loop and the `-light` suffix: their shots are `feat21-card-evidence-<state>` and `-dark`, `feat21-controls-<surface>` and `-dark`. New: `feat21-page-{inbox,settings,setup,review}` and their `-dark`.
+- **Found while building**:
+  - oxlint's react(refs) rule flags a ref read in a callback handed to children during render; `AutoSaveText` focuses its input by id for "Use this".
+  - Found by the e2e on Ubuntu: a long Settings page's scrollbar moved its centred column 7px left of the Inbox's. `.page` keeps its scrollbar's gutter on both edges (`scrollbar-gutter: stable both-edges`), so every page has one left edge; `page-layout.test` holds it.
+  - A refused save's note (`controls.css .field-error`) is drawn in `--bad`: listed in `tone-colours.test` as a form's validation, as the dialog's and a field's own are.
+- **Spec-changed tests**:
+  - The sidebar and Go menu lists drop Artifacts and Plugins: harness `ENTRIES`, `app.test`, `menu.test`, `menu-commands.test`, `e2e/shell`, `e2e/contrast`, `e2e/menu` (Plugins' check became Settings by Ctrl+,).
+  - `app.test`'s placeholder loop went: no placeholder is reachable from the navigation now.
+  - `SettingsView.test` finds the header as `.page-header`.
+  - `ProjectChecks.test`, `ProjectProof.test` save by leaving the field or Enter, not Save; "Saved" is scoped to its field.
+  - `e2e/card-evidence`, `e2e/ci-proven`, `e2e/local-checks` and `proof-setup.ts` press Enter in the field instead of Save.
+- **PR #107 review (Opus review and the Dev Lead's screenshot review)**, each bug with a regression test that failed first:
+  - A refused field save blanked its section: the bridges answer a refusal with an empty view. Checks, Proof and Pull requests now use `settings/use-section.ts`, which keeps the last good view, leaves the typed text and shows why beside the field (`field-save-refused.test`, through the real `serverChecks`). A field's save changes only its own note; an error over the section stays.
+  - `AutoSaveText` saves one at a time: an edit or a "Use this" made while a save is on its way is saved once it answers, and an answer never overwrites newer text. A pending edit is saved on unmount, `beforeunload` and `pagehide`. A value changed from outside clears a stale refusal and `aria-invalid`, but never replaces newer typed text. Each field keeps one always-present, empty `role="status"` and fills it (`auto-save-timing.test`).
+  - Roles' name and prompt are `AutoSaveText` (the prompt `multiline`: Enter is a new line, Ctrl+Enter saves), not `InlineText`: same behaviour, one implementation.
+  - `--control-h` (32px, tokens.css) is the one control height: buttons, fields and dropdowns, and the page header's min-height.
+  - Review's Back is `PageHeader`'s `lead`, on the title's row, not a row of its own above it; `feat21-page-review` is retaken.
+  - AC5 is enforced: once a light screen is taken a failed dark capture fails the test (`inDark` throws, after putting the theme back), and the e2e teardown fails if a light screen has no `-dark` twin (`ux-shot.test`).
+  - `page-layout.test`: Artifacts' and Plugins' views render directly, and the no-Save check covers any commit-style button (Save, Apply, Update, Confirm, Submit, OK, Done) with Confirm for a changed command as the one listed exception.
+  - Spec-changed tests: `RolesPage.test`, `RolesPageEdit.test` and `e2e/roles` (the prompt and name are fields, no Prompt or Name button); `auto-save-text.test` (the status is always present, empty until Saved); `review-screen.test` and `page-layout.test` (Back inside the page header).

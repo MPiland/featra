@@ -56,7 +56,5 @@ export const PROOF_PAGE_COPY = {
     "Where the project's tests write screenshots. A file named STORY-12-ac2.png attaches to STORY-12's second criterion.",
   changed: "Changed in the project's config",
   confirm: "Confirm",
-  save: "Save",
-  saved: "Saved",
   loading: "Loading…",
 } as const;

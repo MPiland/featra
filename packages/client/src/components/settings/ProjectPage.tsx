@@ -69,7 +69,12 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
 
   return (
     <div ref={page} aria-busy={!project}>
-      <PageHeader title={title}>
+      <PageHeader
+        title={title}
+        description={
+          <span title="Stored in the project's .featra/config.yaml">Saved in the project, shared through git.</span>
+        }
+      >
         <Dropdown
           name="Project"
           value={dir}
@@ -78,9 +83,6 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
         />
         {onSetUp && <Button onClick={() => onSetUp(dir)}>{SETUP_PAGE_COPY.reopen}</Button>}
       </PageHeader>
-      <p className="settings-intro">
-        <span title="Stored in the project's .featra/config.yaml">Saved in the project, shared through git.</span>
-      </p>
       {project?.error && (
         <p role="alert" className="setting-error">
           Can't read project settings: {project.error}

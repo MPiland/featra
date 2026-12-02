@@ -46,7 +46,7 @@ describe("AC1: App and Project scopes; the project picker starts on the current 
     const { user } = renderApp();
     await openSettings(user, WORK);
     expect(picker().textContent).toBe(`Project: ${PROJECT.name}`);
-    expect(picker().closest(".settings-header")!.querySelector("h2")!.textContent).toBe(WORK);
+    expect(picker().closest(".page-header")!.querySelector("h2")!.textContent).toBe(WORK);
     expect(picker().getAttribute("aria-haspopup")).toBe("listbox");
     await user.click(picker());
     const list = screen.getByRole("listbox", { name: "Project" });

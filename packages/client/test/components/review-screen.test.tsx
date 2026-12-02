@@ -207,6 +207,7 @@ describe("the review screen's header (STORY-69, from the screenshot review)", ()
     expect(back.classList.contains("button")).toBe(true);
     expect(ruleOf("button.css", ".button")).toMatch(/display: inline-flex/);
     expect(ruleOf("button.css", ".button")).not.toMatch(/margin/);
-    expect(back.parentElement?.classList.contains("rv-top")).toBe(true);
+    // STORY-80 review: Back leads the page's header, on the title's row, as every page header is built.
+    expect(back.parentElement?.classList.contains("page-lead")).toBe(true);
   });
 });

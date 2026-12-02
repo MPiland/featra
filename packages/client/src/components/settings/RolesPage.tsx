@@ -39,7 +39,7 @@ export function RolesPage({ bridge, projects, title }: RolesPageProps) {
   };
   return (
     <div aria-busy={!heard}>
-      <PageHeader title={title}>
+      <PageHeader title={title} description={`${ROLES_COPY.intro} ${ROLES_COPY.providerIntro}`}>
         <Dropdown
           name="Project"
           value={dir}
@@ -51,9 +51,6 @@ export function RolesPage({ bridge, projects, title }: RolesPageProps) {
         />
         <NewRole onCreate={(name) => edit({ action: "create", name })} />
       </PageHeader>
-      <p className="settings-intro">
-        {ROLES_COPY.intro} {ROLES_COPY.providerIntro}
-      </p>
       {heard?.error && (
         <p role="alert" className="setting-error">
           {heard.error}

@@ -157,8 +157,14 @@
   --radius-pill: 999px;
   --radius-round: 50%;
 
+  /* A control's height (STORY-78, ADR 0053): a button, a field and a dropdown, and the row a page's header keeps. */
+  --control-h: 32px;
+
   /* The chat's reading column: the transcript and the composer share it. */
   --read-w: 760px;
+  /* A page's column (Setup, Settings, Review, Inbox: page.css), and the page list Settings keeps inside it. */
+  --page-w: 920px;
+  --page-nav-w: 180px;
   /* The transcript's scrollbar: one width on every OS, so the composer can match its gutter. */
   --scrollbar-w: 10px;
   /* Room the title bar leaves for macOS's own window buttons. */

@@ -6,7 +6,8 @@ import type { AppSettings, SettingsSnapshot } from "../../settings.ts";
 import { SCOPE_TITLES, settingsPages, type SettingsPage, type SettingsScope } from "../../settings-pages.ts";
 import { AppearancePage } from "./AppearancePage.tsx";
 import { GeneralPage } from "./GeneralPage.tsx";
-import { PageHeader } from "./PageHeader.tsx";
+import { Page } from "../Page.tsx";
+import { PageHeader, SETTINGS_TITLE_ID } from "./PageHeader.tsx";
 import { RolesPage } from "./RolesPage.tsx";
 import { ProjectPage } from "./ProjectPage.tsx";
 import { ShortcutsPage } from "./ShortcutsPage.tsx";
@@ -36,61 +37,76 @@ export function SettingsView(props: SettingsViewProps) {
   const pages = settingsPages(snapshot);
   const current = pages.find((p) => p.id === page) ?? pages[0];
   return (
-    <div className="settings">
-      <nav className="settings-nav" aria-label="Settings pages">
-        {SCOPES.map((scope) => (
-          <div key={scope} className="settings-scope">
-            <p className="settings-scope-title" id={`settings-scope-${scope}`}>
-              {SCOPE_TITLES[scope]}
-            </p>
-            <ul aria-labelledby={`settings-scope-${scope}`}>
-              {pages
-                .filter((p) => p.scope === scope)
-                .map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className={p.id === current?.id ? "nav on" : "nav"}
-                      data-control="nav"
-                      aria-current={p.id === current?.id ? "page" : undefined}
-                      onClick={() => onPage(p.id)}
-                    >
-                      {p.title}
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
-        {version && <p className="settings-version">{versionText(version)}</p>}
-      </nav>
-      <section className="settings-page" aria-labelledby="settings-page-title">
-        <div className="settings-content">
-          {current?.id === "project" ? (
-            <ProjectPage
-              key={projectKey}
-              bridge={bridge}
-              snapshot={snapshot}
-              projects={projects}
-              title={current.title}
-              onSetUp={onSetUp}
-            />
-          ) : current?.id === "roles" ? (
-            <RolesPage key={projectKey} bridge={bridge} projects={projects} title={current.title} />
-          ) : (
-            current && (
-              <>
-                <PageHeader title={current.title} />
-                <AppPage id={current.id} snapshot={snapshot} onAppChange={onAppChange} shortcuts={shortcuts} />
-              </>
-            )
-          )}
-        </div>
-      </section>
-    </div>
+    <Page
+      nav={<SettingsNav pages={pages} current={current?.id} onPage={onPage} version={version} />}
+      mainClassName="settings-page"
+      labelledBy={SETTINGS_TITLE_ID}
+    >
+      {current?.id === "project" ? (
+        <ProjectPage
+          key={projectKey}
+          bridge={bridge}
+          snapshot={snapshot}
+          projects={projects}
+          title={current.title}
+          onSetUp={onSetUp}
+        />
+      ) : current?.id === "roles" ? (
+        <RolesPage key={projectKey} bridge={bridge} projects={projects} title={current.title} />
+      ) : (
+        current && (
+          <>
+            <PageHeader title={current.title} />
+            <AppPage id={current.id} snapshot={snapshot} onAppChange={onAppChange} shortcuts={shortcuts} />
+          </>
+        )
+      )}
+    </Page>
   );
 }
 
+/** The list of Settings pages, by scope, in the page's column; the app's version under it. */
+function SettingsNav({
+  pages,
+  current,
+  onPage,
+  version,
+}: {
+  pages: ReturnType<typeof settingsPages>;
+  current: SettingsPage | undefined;
+  onPage: (page: SettingsPage) => void;
+  version?: string | null;
+}) {
+  return (
+    <nav aria-label="Settings pages">
+      {SCOPES.map((scope) => (
+        <div key={scope} className="settings-scope">
+          <p className="settings-scope-title" id={`settings-scope-${scope}`}>
+            {SCOPE_TITLES[scope]}
+          </p>
+          <ul aria-labelledby={`settings-scope-${scope}`}>
+            {pages
+              .filter((p) => p.scope === scope)
+              .map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    className={p.id === current ? "nav on" : "nav"}
+                    data-control="nav"
+                    aria-current={p.id === current ? "page" : undefined}
+                    onClick={() => onPage(p.id)}
+                  >
+                    {p.title}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
+      {version && <p className="settings-version">{versionText(version)}</p>}
+    </nav>
+  );
+}
 /** An App page: the user's own settings. */
 function AppPage({
   id,

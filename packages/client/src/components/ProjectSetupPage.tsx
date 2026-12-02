@@ -7,8 +7,9 @@ import { Checkbox } from "./controls/Checkbox.tsx";
 import { SettingRow } from "./controls/SettingRow.tsx";
 import { ProjectWorkGroups } from "./settings/ProjectWorkGroups.tsx";
 import { SettingsGroup } from "./settings/SettingsGroup.tsx";
-import { SetupResult } from "./SetupResult.tsx";
 import { useSetupPage } from "./useSetupPage.tsx";
+import { Page, PageHeader } from "./Page.tsx";
+import { SETUP_TITLE_ID, SetupResult } from "./SetupResult.tsx";
 import { Button } from "./controls/Button.tsx";
 
 export interface ProjectSetupPageProps {
@@ -125,25 +126,20 @@ export function ProjectSetupPage({ bridge, dir, defaults, onSkip, onDone }: Proj
 
   return (
     // Work for this project, as the list would be: the same view and project marks.
-    <div className="setup-page" data-view="work" data-project={dir}>
-      <section
-        className="setup-content"
-        aria-labelledby="setup-title"
-        aria-busy={phase.kind === "loading" || (phase.kind === "offer" && phase.running)}
-      >
-        {content}
-      </section>
-    </div>
+    <Page
+      className="setup-page"
+      data-view="work"
+      data-project={dir}
+      labelledBy={SETUP_TITLE_ID}
+      busy={phase.kind === "loading" || (phase.kind === "offer" && phase.running)}
+    >
+      {content}
+    </Page>
   );
 }
 
 function Head({ intro }: { intro?: string }) {
-  return (
-    <div className="setup-head">
-      <h2 id="setup-title">{SETUP_PAGE_COPY.title}</h2>
-      {intro && <p className="settings-intro">{intro}</p>}
-    </div>
-  );
+  return <PageHeader id={SETUP_TITLE_ID} title={SETUP_PAGE_COPY.title} description={intro} />;
 }
 
 /** One thing setup can add: a checkbox, locked on when it is required or already there (with why beside it). */
