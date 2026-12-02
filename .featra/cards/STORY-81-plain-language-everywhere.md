@@ -2,16 +2,16 @@
 id: STORY-81
 type: story
 title: Plain language everywhere
-status: New
+status: In Progress
 parent: FEAT-21
 order: 6
 origin: planned
 role: developer
 agent: claude
-model: null
-reasoning: null
+model: opus
+reasoning: high
 sessions: []
-branch: null
+branch: claude/story-81-plain-language
 pr: null
 created: 2026-11-29T22:30:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-02T00:21:53Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
