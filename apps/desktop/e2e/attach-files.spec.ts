@@ -165,7 +165,10 @@ test("attach with +, paste and drop: chips above the text, a refusal before Send
     expect(imagesRow!.y + imagesRow!.height).toBeLessThanOrEqual(filesRow!.y);
     expect(Math.abs(imagesRow!.x + imagesRow!.width - (filesRow!.x + filesRow!.width))).toBeLessThan(1);
     // The files never size the bubble: its short text keeps to one line, as a message without files does.
-    const bubble = log.locator(".chat-user").filter({ has: sent }).locator(".chat-msg.user");
+    // (A locator in `has` is queried inside the outer one, so it names the list by its class, not from `log`.)
+    const sentMessage = log.locator(".chat-user").filter({ has: page.locator(".chat-user-files") });
+    const bubble = sentMessage.locator(".chat-msg.user");
+    await expect(bubble).toContainText("Here's the page and my notes.");
     const lines = await bubble.evaluate((el) => {
       const tops = new Set<number>();
       const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -178,7 +181,7 @@ test("attach with +, paste and drop: chips above the text, a refusal before Send
     });
     expect(lines).toBe(1);
     await oneSet(page);
-    await uxShot(page, "feat22-attach-thread", log.locator(".chat-user").filter({ has: sent }));
+    await uxShot(page, "feat22-attach-thread", sentMessage);
     await thumb.click();
     const viewer = page.getByRole("dialog", { name: "Pasted image" });
     await expect(viewer.getByRole("img", { name: "Pasted image" })).toBeVisible();
