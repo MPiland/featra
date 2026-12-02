@@ -2,7 +2,7 @@
 id: STORY-80
 type: story
 title: One page layout and no dead ends
-status: In Review
+status: Done
 parent: FEAT-21
 order: 5
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:story-80
+  - at: 2026-12-02T00:11:27Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-02T00:11:27Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
