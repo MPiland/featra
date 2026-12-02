@@ -70,8 +70,8 @@ The window is not trusted with paths or with the disk. Attachments must never be
   thumbnail or a file icon, the name with an ellipsis, and Remove. Refusals show as a short alert above the box until
   the next attach or Send. The draft keeps its files, in the window's drafts store, as it keeps its text. Its chips
   show even where no more can be attached. An image whose thumbnail can't be read shows a file icon instead.
-- **Thread.** A message's images sit on a row of their own, above its other files, both at the message's end. An
-  image that can't be read any more shows as a file chip by its name. While the image viewer is open, the app behind
+- **Thread.** A message's images sit on a row of their own, above its other files, both at the message's end. The
+  bubble keeps the width a message without files has: the files never size it. An image that can't be read any more shows as a file chip by its name. While the image viewer is open, the app behind
   it is inert.
 
 ## Consequences

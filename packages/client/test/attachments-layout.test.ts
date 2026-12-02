@@ -66,6 +66,23 @@ describe("AC4: attachments in the thread", () => {
     });
   });
 
+  it("keeps the bubble of a message with files as wide as one without, the files lined up under it", () => {
+    // The message's own max-width is a share of what holds it: the column for a plain message, so the box that holds
+    // a message with files spans the column too, and sizes the bubble by nothing it holds.
+    const bubble = rule("chat-reply.css", ".chat-msg.user");
+    expect(bubble["max-width"]).toBe("85%");
+    const box = rule("annotation-chip.css", ".chat-user");
+    expect(box).toMatchObject({ display: "flex", "flex-direction": "column", "align-items": "flex-end" });
+    expect(box["align-self"]).toBe("stretch");
+    expect(box["max-width"]).toBeUndefined();
+    expect(box.width).toBeUndefined();
+    for (const [file, row] of [
+      ["attachments.css", ".chat-user-files"],
+      ["annotation-chip.css", ".chat-user-shots"],
+    ] as const)
+      expect(rule(file, row)["max-width"]).toBe(bubble["max-width"]);
+  });
+
   it("fits the larger image to the window, whole", () => {
     expect(rule("dialog.css", ".image-full")).toMatchObject({
       "max-width": "100%",

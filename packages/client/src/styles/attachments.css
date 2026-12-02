@@ -52,6 +52,7 @@
 
 .chat-user-files {
   display: flex;
+  max-width: 85%;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;

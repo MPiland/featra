@@ -164,6 +164,19 @@ test("attach with +, paste and drop: chips above the text, a refusal before Send
     const [imagesRow, filesRow] = await Promise.all([sentImages.boundingBox(), sent.boundingBox()]);
     expect(imagesRow!.y + imagesRow!.height).toBeLessThanOrEqual(filesRow!.y);
     expect(Math.abs(imagesRow!.x + imagesRow!.width - (filesRow!.x + filesRow!.width))).toBeLessThan(1);
+    // The files never size the bubble: its short text keeps to one line, as a message without files does.
+    const bubble = log.locator(".chat-user").filter({ has: sent }).locator(".chat-msg.user");
+    const lines = await bubble.evaluate((el) => {
+      const tops = new Set<number>();
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top));
+      }
+      return tops.size;
+    });
+    expect(lines).toBe(1);
     await oneSet(page);
     await uxShot(page, "feat22-attach-thread", log.locator(".chat-user").filter({ has: sent }));
     await thumb.click();
