@@ -75,6 +75,8 @@ describe("AC2: front matter, session ids and temp or worktree paths stay out of 
     expect(shown).toBe("Done: wrote src/app.ts and out.log.");
     const details = within(reply).getByText(HIDDEN_COPY.details);
     expect(details.closest("details")?.open).toBe(false);
+    // A closed disclosure keeps nothing in the page's text: not read, copied or found until it opens.
+    expect(reply.textContent).not.toMatch(/status:|---/);
     await userEvent.click(details);
     expect(details.closest("details")?.open).toBe(true);
     expect(within(reply).getByText(/status: In Progress/).textContent).toBe(REPLY);
@@ -104,6 +106,7 @@ describe("AC2: front matter, session ids and temp or worktree paths stay out of 
     const read = within(section).getByRole("button", { name: /^Notes/ });
     expect(read.textContent).toContain("Ran in check.log; see notes.md.");
     expect(read.textContent).not.toMatch(/---|session|\/tmp|worktrees/);
+    expect(section.textContent).not.toMatch(/---|session|\/tmp|worktrees/);
     await app.user.click(within(section).getByText(HIDDEN_COPY.details));
     expect(within(section).getByText(/session:/).textContent).toBe(notes);
   });

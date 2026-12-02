@@ -2,7 +2,7 @@
 id: STORY-81
 type: story
 title: Plain language everywhere
-status: In Progress
+status: In Review
 parent: FEAT-21
 order: 6
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-81-plain-language
-pr: null
+pr: https://github.com/MPiland/featra/pull/108
 created: 2026-11-29T22:30:00Z
 history:
   - at: 2026-11-29T22:30:00Z
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-02T01:20:00Z
+    field: pr
+    from: null
+    to: https://github.com/MPiland/featra/pull/108
+    by: session:story-81
+  - at: 2026-12-02T01:20:00Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:story-81
 ---
 
 ## Description
@@ -55,6 +65,7 @@ From the whole-app critique of 2026-11-29 (heuristic 2 and the minor observation
 
 - "Tool said:" is only in the e2e fake agents' own text, never in the app; it was left alone.
 - Evidence tooltips are hover-only on the inline words (Held, Merged, Reported), which aren't focusable controls.
+- CI found that a closed Details still kept the text as written in the page's text (e2e plain-language, all three OSes). Details now renders that text only while open; plain-chat's AC2 tests gained a regression check that failed before the fix.
 - Tests changed because the spec changed (the words shown changed, not what is checked):
   - Tool rows, approval names and notifications: client chat, chat-approvals, chat-questions, story-approval, inbox; desktop notifier, notifier-request; e2e chat, chat-approvals, inbox, nested-subagents, projects-need-you, taskbar-badge.
   - Worktree and check-out wording: work-format card-view, owner-copies, ownership, work-list, abandon; client SettingsView, work-list; server card-actions, copy-actions, feature-start, work-scan-unread, work-scan, ws-work, draft-review-scope; e2e card-pane, work-list.
