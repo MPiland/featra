@@ -183,7 +183,9 @@ export function query({ prompt, options }) {
       turn = new AbortController();
       // A story session's first message is the card, which holds any word: only its marker routes it, never a keyword.
       const brief = text.startsWith("You are working on");
-      const said = brief ? "" : text;
+      // So does the app's notice to the Dev Lead, which quotes a story's words ("I get a drafted feature"): it is echoed.
+      const notice = text.startsWith("[Featra notice");
+      const said = brief || notice ? "" : text;
       if (images > 0) {
         yield* say(`Got ${images} images.`);
         yield success(`Got ${images} images.`);
