@@ -53,6 +53,7 @@ export function createChatManager({
   store = memoryChatStore(),
   storyLimit = async () => DEFAULT_CONFIG.maxStoryAgents,
   platform = process.platform,
+  readable,
 }: ChatManagerDeps): ChatManager {
   const chats = new Map<string, Chat>();
   // The desk tells only a chat that is open: one ended or closed has no requests left.
@@ -84,6 +85,7 @@ export function createChatManager({
     listChanged: (dir) => listChanged(dir),
     asked: (c, request) => notices.asked(c, request),
     subagent: (c, event) => subagents.handle(c, event),
+    ...(readable ? { readable } : {}),
   });
   const mirror = createStoryMirror(chats, (c, event) => record(c, event, true));
   const provider = (id: ProviderId) => providers.find((p) => p.id === id);

@@ -209,8 +209,11 @@ export interface ServerMethods extends SettingsMethods {
   /** Changes the chat's role, model, effort or permission mode from its next turn; answers with the new state. */
   "chat.configure": { params: { id: string; change: SettingsChange }; result: ChatControlState };
   /** Sends the user's message: starts a turn. */
-  "chat.send": { params: { id: string; text: string; annotations?: SentAnnotation[] }; result: null };
-  /** A sent annotation's screenshot as a PNG data URL, for the thread (STORY-76); null for any file not one. */
+  "chat.send": {
+    params: { id: string; text: string; annotations?: SentAnnotation[]; attachments?: string[] };
+    result: null;
+  };
+  /** An image Featra saved as a data URL, for the thread and the composer (STORY-76, STORY-84); null for any file not one. */
   "chat.image": { params: { path: string }; result: string | null };
   /** Interrupts the running turn. */
   "chat.stop": { params: { id: string }; result: null };

@@ -4,6 +4,7 @@
  */
 import type {
   Answers,
+  AttachmentRules,
   ChatControls,
   ChatEvent,
   ChatSettings,
@@ -12,6 +13,7 @@ import type {
   Role,
   TurnOutcome,
 } from "@featra/work-format";
+import type { ImageMime } from "@featra/work-format/attachment-files";
 
 /**
  * A rule the provider suggests for Allow for this chat (ADR 0018): an optional adapter capability. The provider applies
@@ -144,6 +146,11 @@ export interface SessionOptions {
    * parent was already allowed.
    */
   inherited?: readonly unknown[];
+  /**
+   * Folders outside the project the agent reads without asking (STORY-84, ADR 0058): the app's attachments folder,
+   * where the files a message names by path are. An adapter without such a setting leaves its agent to ask.
+   */
+  readable?: readonly string[];
 }
 
 /**
@@ -157,16 +164,19 @@ export interface WorktreeSpot {
   ignore: string | null;
 }
 
-/** An image sent with a user message (STORY-76): a PNG the user attached, read from the app's attachments folder. */
+/**
+ * An image sent with a user message: an annotation's PNG screenshot (STORY-76) or an image the user attached
+ * (STORY-84), read from the app's attachments folder.
+ */
 export interface ImageAttachment {
   /** Its file name, which the message's text uses for it. */
   name: string;
   /** Where it is: the message lists this when the image isn't sent itself. */
   path: string;
-  mime: "image/png";
+  mime: ImageMime;
   /** Its size in bytes. */
   bytes: number;
-  /** Its size in pixels, from its PNG header; null when the header isn't a PNG's. */
+  /** Its size in pixels, from its header; null when the header doesn't hold it. */
   width: number | null;
   height: number | null;
   /** Base64; null when it wasn't read, being over the agent's limits (ADR 0049), so it is listed by path instead. */
@@ -193,7 +203,8 @@ export interface ProviderSession {
    * Sends the user's message, starting the agent first if it isn't running. `text` is what the user typed, and may be
    * blank when annotations go with it (STORY-76). `images` go with it, in order: only ever what `images` below allows,
    * so an adapter without that capability is never given any. `details`, the annotations' details block, goes after
-   * them, apart from the user's text; an adapter that can't carry parts apart appends it to the text.
+   * them, apart from the user's text; an adapter that can't carry parts apart appends it to the text. It starts with
+   * the attachments block when files go with the message (STORY-84), so the agent reads those at their paths.
    */
   send: (text: string, images?: readonly ImageAttachment[], details?: string) => void;
   /**
@@ -241,6 +252,11 @@ export interface ProviderAdapter {
   resumes?: true;
   /** Where its story sessions' worktrees live; absent when the adapter can't run story sessions (STORY-9). */
   worktrees?: WorktreeSpot;
+  /**
+   * What its agent takes as attached files (STORY-84, ADR 0058): an optional capability. Absent, the composer offers no
+   * attachments and the server refuses any.
+   */
+  attachments?: AttachmentRules;
   /** What the composer can pick for a chat from `role`, under the provider's own names (STORY-22). */
   controls: (role: Role) => ChatControls;
   /** The settings a chat from `role` starts with. */

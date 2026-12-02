@@ -3,6 +3,7 @@
  * holds only what the user types; each annotation is kept beside it as its number, comment, marked screenshot and the
  * page it was made on, and goes with the message as such. What the agent reads of them is composed on the server.
  */
+import type { AttachedFile } from "@featra/work-format/attachment-files";
 import type { AnnotationPage, SentAnnotation } from "@featra/work-format/annotations";
 import type { Annotation, TakenAnnotations } from "./annotations.ts";
 
@@ -24,7 +25,12 @@ export interface ComposerDraft {
    * server, so the next Send numbers on past it.
    */
   highest?: number;
+  /** The files attached to it (STORY-84), each saved in the app's attachments; none when absent. */
+  files?: DraftFile[];
 }
+
+/** A file attached in the composer: one the host saved, so it has a path. */
+export type DraftFile = AttachedFile & { path: string };
 
 const px = (n: number) => String(Math.round(n));
 

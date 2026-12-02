@@ -14,6 +14,8 @@ import { CHAT_COPY } from "../../chats.ts";
 import { SendIcon, StopIcon } from "../icons.tsx";
 import { AnnotationChip, type ChipRow } from "./AnnotationChip.tsx";
 import { EMPTY_DRAFT, joinDrafts, useComposerDraft } from "./composer-drafts.ts";
+import { sentFiles } from "./composer-attach.ts";
+import { AttachButton, AttachmentChips, useComposerFiles, type ComposerAttach } from "./ComposerFiles.tsx";
 import { Button } from "../controls/Button.tsx";
 
 interface ComposerProps {
@@ -25,8 +27,10 @@ interface ComposerProps {
   running: boolean;
   /** A mode that lets the agent do anything without asking: marked beside the box, not only named in the header. */
   fullAccess?: boolean;
-  /** Sends the message and the annotations going with it; resolves with why it wasn't sent, or null. */
-  onSend: (text: string, annotations: SentAnnotation[]) => Promise<string | null>;
+  /** Sends the message, the annotations and the files going with it; resolves with why it wasn't sent, or null. */
+  onSend: (text: string, annotations: SentAnnotation[], files: string[]) => Promise<string | null>;
+  /** Attaching files (STORY-84): absent where the host can't save them or the chat's agent takes none. */
+  attach?: ComposerAttach;
   onStop: () => void;
   /** The session controls and the context meter, in one small row under the box (STORY-22, STORY-82). */
   below?: ReactNode;
@@ -49,11 +53,13 @@ const chipRows = (draft: ComposerDraft): ChipRow[] =>
 
 /**
  * One framed box (STORY-82): the text fills it, and Send sits inside at its bottom right; while a turn runs, Stop takes
- * Send's place. Enter sends, Shift+Enter adds a line. The box's foot keeps a slot at each end, for the + at the left and
- * the mic beside Send (FEAT-22), so adding them moves nothing. The session controls sit in a small row under the box.
+ * Send's place. Enter sends, Shift+Enter adds a line. The box's foot keeps a slot at each end: + at the left attaches
+ * files (STORY-84), shown as chips above the text, and the mic goes beside Send (FEAT-22). The session controls sit in a
+ * small row under the box.
  */
-export function Composer({ chatId, running, fullAccess, onSend, onStop, below, draftOnly }: ComposerProps) {
+export function Composer({ chatId, running, fullAccess, onSend, onStop, below, draftOnly, attach }: ComposerProps) {
   const { draft, setDraft, landed, seen } = useComposerDraft(chatId);
+  const files = useComposerFiles(attach, draft, setDraft);
   const [error, setError] = useState<string | null>(null);
   // A sent draft waits for the server's answer: a draft-only composer stays, to take it back if refused.
   const [sending, setSending] = useState(false);
@@ -66,8 +72,9 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
     seen();
   }, [landed, seen]);
   const { text, annotations } = draft;
-  // Annotations go on their own: the box may be left empty.
-  const empty = !text.trim() && annotations.length === 0;
+  const attached = draft.files ?? [];
+  // Annotations and files go on their own: the box may be left empty.
+  const empty = !text.trim() && annotations.length === 0 && attached.length === 0;
   // The server takes no more in one message: Send waits until some are deleted.
   const over = annotations.length > ANNOTATION_LIMITS.annotations;
 
@@ -77,13 +84,14 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
     // While it is on its way, a Send that lands numbers on past it, so a refused message can come back beside it.
     setDraft(annotations.length ? { ...EMPTY_DRAFT, highest: nextNumber(sent) - 1 } : EMPTY_DRAFT);
     setSending(true);
+    files.clearRefused();
     // Sent from the button or the keyboard, the user stays in the text to write the next message.
     field.current?.focus();
-    const why = await onSend(sent.text, sentAnnotations(sent));
+    const why = await onSend(sent.text, sentAnnotations(sent), sentFiles(sent));
     setSending(false);
     setError(why);
     if (why) setDraft((now) => joinDrafts(sent, now));
-    else setDraft((now) => (now.text || now.annotations.length ? now : EMPTY_DRAFT));
+    else setDraft((now) => (now.text || now.annotations.length || now.files?.length ? now : EMPTY_DRAFT));
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -94,10 +102,14 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
 
   if (draftOnly && empty && !error && !sending) return null;
   return (
+    // Files dropped anywhere on the composer attach (STORY-84); + and paste are the keyboard's ways to attach.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
       className={draftOnly ? "chat-composer draft-only" : "chat-composer"}
       data-actions="composer"
       aria-label={draftOnly ? SEND_COPY.draft : undefined}
+      onDragOver={files.onDragOver}
+      onDrop={files.onDrop}
       onSubmit={(e) => {
         e.preventDefault();
         void send();
@@ -126,9 +138,15 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           {SEND_COPY.tooMany(ANNOTATION_LIMITS.annotations)}
         </p>
       )}
+      {files.refused.map((why) => (
+        <p key={why} className="chat-warning" role="alert">
+          {why}
+        </p>
+      ))}
       {/* The box draws the frame, and the text's focus ring round it (the text names it in data-focus-frame); a button in
           the box shows its own ring. */}
       <div className="composer-box">
+        {attach && <AttachmentChips files={attached} load={attach.load} onRemove={files.remove} />}
         <textarea
           ref={field}
           data-focus-frame=".composer-box"
@@ -138,10 +156,12 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           value={text}
           onChange={(e) => setDraft((now) => ({ ...now, text: e.target.value }))}
           onKeyDown={onKeyDown}
+          onPaste={files.onPaste}
         />
         <div className="composer-foot">
-          {/* FEAT-22's + goes here; nothing shows until then. */}
-          <div className="composer-slot" data-slot="start" />
+          <div className="composer-slot" data-slot="start">
+            {attach && <AttachButton onClick={files.pick} />}
+          </div>
           {/* FEAT-22's mic goes here, before Send. */}
           <div className="composer-slot" data-slot="end">
             {/* Keyed: Stop is its own button, so it never takes over Send's focus or a press that began on Send. */}

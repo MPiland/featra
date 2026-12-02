@@ -1,9 +1,25 @@
 /**
  * A user message as the Claude adapter hands it to the Agent SDK (ADR 0018): its text, and from STORY-76 (ADR 0049) the
- * screenshots and details block of the annotations sent with it, as the Messages API takes them.
+ * screenshots and details block of the annotations sent with it, as the Messages API takes them; from STORY-84 (ADR
+ * 0058) the images attached to it and the attachments block naming its files.
  */
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { ATTACHMENT_MAX_BYTES, type AttachmentRules } from "@featra/work-format/attachment-files";
 import type { ImageAttachment, ImageLimits } from "./provider.ts";
+
+/** The Claude provider's name in the chat list, as the chat's problems and refusals name it too. */
+export const CLAUDE_NAME = "Claude Code";
+
+/**
+ * The files a Claude message takes (STORY-84, ADR 0058): what Claude Code's Read tool reads, which is text (a notebook
+ * among it), images and PDFs; nothing else. Each up to the 32 MB a Messages API request carries (a PDF is read in
+ * page ranges, text in line ranges, so no other limit applies). An image within `CLAUDE_IMAGES` goes as an image; a
+ * larger one, and every other file, is read at its path.
+ */
+export const CLAUDE_ATTACHMENTS: AttachmentRules = {
+  agent: CLAUDE_NAME,
+  kinds: { image: ATTACHMENT_MAX_BYTES, pdf: ATTACHMENT_MAX_BYTES, text: ATTACHMENT_MAX_BYTES },
+};
 
 /**
  * The images a Claude message takes (STORY-76, ADR 0049), within the API's limits on what it is sent: 5 MB an image as

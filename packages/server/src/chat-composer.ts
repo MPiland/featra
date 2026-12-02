@@ -58,7 +58,12 @@ export function applyState(
 /** The chat's controls and settings; refused for a chat with no agent (its role or provider is missing). */
 export function controlState(c: Chat, adapter: ProviderAdapter | undefined): ChatControlState {
   if (!adapter || !c.role || !c.settings) throw new ChatError(c.refusal ?? CHAT_MESSAGES.noProvider);
-  return { controls: offered(adapter, c.role, c.fullAccess), settings: c.settings };
+  const attachments = adapter.attachments;
+  return {
+    controls: offered(adapter, c.role, c.fullAccess),
+    settings: c.settings,
+    ...(attachments ? { attachments } : {}),
+  };
 }
 
 /**

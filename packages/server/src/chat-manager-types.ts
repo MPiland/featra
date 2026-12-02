@@ -4,6 +4,7 @@ import type {
   ActionOutcome,
   Answers,
   ApprovalAnswer,
+  AttachmentRules,
   ChatControlState,
   ChatEvent,
   ChatSummary,
@@ -16,6 +17,7 @@ import type {
   SettingsChange,
   TitleBy,
 } from "@featra/work-format";
+import type { SentFile } from "./chat-files.ts";
 import type { StoryStartOpts } from "./chat-stories.ts";
 import type { ChatStore } from "./chat-store.ts";
 import type { Timers } from "./inbox.ts";
@@ -129,6 +131,7 @@ export interface ChatManager {
     text: string,
     images?: readonly ImageAttachment[],
     annotations?: readonly SentAnnotation[],
+    files?: readonly SentFile[],
   ) => void;
   /** Interrupts the running turn, if any. */
   stop: (id: string) => Promise<void>;
@@ -140,6 +143,8 @@ export interface ChatManager {
   answer: (id: string, tool: string, answers: Answers) => void;
   /** The images a message to the chat may carry to its agent (STORY-76); undefined when it takes none, or has none. */
   imageLimits: (id: string) => ImageLimits | undefined;
+  /** What the chat's provider takes as attached files (STORY-84); undefined when it takes none, or there is no chat. */
+  attachmentRules: (id: string) => AttachmentRules | undefined;
   /** The chat's project folder, or null when there is no such chat. */
   dirOf: (id: string) => string | null;
   /** An open chat's working folder and how its entries name it as their session, or null when it isn't open. */
@@ -215,4 +220,6 @@ export interface ChatManagerDeps {
   storyLimit?: (dir: string) => Promise<number>;
   /** Whose rule project folders compare by (`projectKey`); this machine's by default. */
   platform?: string;
+  /** Folders outside the project every agent reads without asking (STORY-84): the attachments folder. None by default. */
+  readable?: readonly string[];
 }

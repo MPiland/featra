@@ -45,6 +45,8 @@
     "./changes": "./src/changes-types.ts",
     "./evidence-link": "./src/evidence-link.ts",
     "./attachments": "./src/attachments.ts",
+    "./attachment-files": "./src/attachment-files.ts",
+    "./attachment-block": "./src/attachment-block.ts",
     "./annotations": "./src/annotation-page.ts",
     "./annotation-details": "./src/annotation-details.ts",
     "./annotation-sources": "./src/annotation-sources.ts",

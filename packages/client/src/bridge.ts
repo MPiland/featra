@@ -14,6 +14,7 @@ import {
   type WorkSettingKey,
   type WorkSettings,
 } from "./settings.ts";
+import { ATTACHMENTS_IPC } from "./attachments-bridge.ts";
 import { BROWSER_IPC, noBrowser, type BrowserBridge } from "./browser.ts";
 import { noChats, type ChatBridge } from "./chats.ts";
 import { noChecks, type ChecksBridge } from "./checks-bridge.ts";
@@ -30,6 +31,7 @@ import { DEFAULT_WINDOW_STATE, type WindowState } from "./window-state.ts";
 export { THEME_CHOICES, type ThemeChoice };
 export * from "./annotations.ts";
 export * from "./annotations-wire.ts";
+export * from "./attachments-bridge.ts";
 export * from "./browser.ts";
 export * from "./browser-devices.ts";
 export * from "./chats.ts";
@@ -178,6 +180,7 @@ export const IPC = {
   notificationsAsked: "notifications:asked",
   notificationsOpenChat: "notifications:open-chat",
   ...BROWSER_IPC,
+  ...ATTACHMENTS_IPC,
 } as const;
 
 declare global {

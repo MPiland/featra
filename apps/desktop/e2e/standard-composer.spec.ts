@@ -60,10 +60,12 @@ test("the composer is one box with Send inside, Stop in its place while the agen
       .click();
     await expect(modelMenu(page)).toBeVisible();
 
-    // AC1, AC3, AC4: Send is in the box, off while it's empty, and the only button in it.
+    // AC1, AC3, AC4: Send is in the box and off while it's empty. The only other button in it is + in the left slot
+    // AC4 kept, which STORY-84 filled.
     const send = box(page).getByRole("button", { name: "Send" });
     await expect(send).toBeDisabled();
-    await expect(box(page).getByRole("button")).toHaveCount(1);
+    await expect(box(page).getByRole("button")).toHaveCount(2);
+    await expect(box(page).locator('[data-slot="start"]').getByRole("button")).toHaveAccessibleName("Attach files");
 
     // AC3: Shift+Enter adds a line; Enter sends.
     await composer(page).click();
@@ -131,8 +133,10 @@ test("the composer is one box with Send inside, Stop in its place while the agen
     expect(Math.abs(full.height - full.cap)).toBeLessThanOrEqual(1);
     expect(full.scrolls).toBe(true);
 
-    // AC2: Send is a round icon button that shows the accent ring when Tab reaches it.
+    // AC2: Send is a round icon button that shows the accent ring when Tab reaches it, after + (STORY-84).
     await composer(page).fill("slow");
+    await page.keyboard.press("Tab");
+    await expect(box(page).getByRole("button", { name: "Attach files" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(send).toBeFocused();
     const look = await send.evaluate((el) => {

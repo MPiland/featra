@@ -130,6 +130,12 @@ export const StopIcon = () => (
     <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
   </Icon>
 );
+/** A page with a folded corner: an attached file that isn't an image (STORY-84). */
+export const FileIcon = () => (
+  <Icon name="file">
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5" />
+  </Icon>
+);
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6L6 18" />

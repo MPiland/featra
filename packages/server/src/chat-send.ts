@@ -6,7 +6,8 @@
 import { CHAT_MESSAGES, errorMessage, type ChatEvent } from "@featra/work-format";
 import { ChatError } from "./chat-error.ts";
 import type { SentAnnotation } from "@featra/work-format/annotations";
-import { annotationMessage } from "./chat-images.ts";
+import { attachedImages, filesBlock, type SentFile } from "./chat-files.ts";
+import { annotationMessage, leftAfter } from "./chat-images.ts";
 import type { ImageAttachment } from "./provider.ts";
 import type { StoryRunner } from "./chat-stories.ts";
 import type { Chat } from "./chat-state.ts";
@@ -32,15 +33,16 @@ export function createSend({ chat, record, stories, log }: SendHost) {
       return () => void turning.delete(c.id);
     },
     /**
-     * Sends the user's message, starting the agent first if it isn't running. Its annotations (STORY-76) go apart from
-     * the text: their screenshots, those the agent takes, then the details block. The transcript shows the text as
-     * typed and the annotations' summaries.
+     * Sends the user's message, starting the agent first if it isn't running. Its files (STORY-84) and annotations
+     * (STORY-76) go apart from the text: the images the agent takes, then the attachments block and the details block.
+     * The transcript shows the text as typed, the files, and the annotations' summaries.
      */
     send(
       id: string,
       text: string,
       images: readonly ImageAttachment[] = [],
       annotations: readonly SentAnnotation[] = [],
+      files: readonly SentFile[] = [],
     ) {
       const c = chat(id);
       // A subagent's transcript is read-only (STORY-55).
@@ -49,9 +51,18 @@ export function createSend({ chat, record, stories, log }: SendHost) {
       if (c.events === null) throw new Error("Open the chat before sending to it.");
       const agent = c.agent;
       if (!agent) throw new ChatError(c.refusal ?? CHAT_MESSAGES.noProvider);
-      const { attached, details, summaries } = annotationMessage(annotations, images, agent.images);
-      const go = () => (details === null ? agent.send(text) : agent.send(text, attached, details));
-      record(c, summaries.length ? { type: "user", text, annotations: summaries } : { type: "user", text });
+      // The attached images (STORY-84) go first; annotations' screenshots take what the agent's limits leave.
+      const fileImages = attachedImages(files);
+      const shots = annotationMessage(annotations, images, leftAfter(agent.images, fileImages));
+      const parts = [filesBlock(files), shots.details].filter((p): p is string => p !== null);
+      const sent = [...fileImages, ...shots.attached];
+      const go = () => (parts.length === 0 ? agent.send(text) : agent.send(text, sent, parts.join("\n\n")));
+      record(c, {
+        type: "user",
+        text,
+        ...(files.length ? { attachments: files.map(({ name, path, kind }) => ({ name, path, kind })) } : {}),
+        ...(shots.summaries.length ? { annotations: shots.summaries } : {}),
+      });
       // A story session's turn, any turn, holds one of the project's story slots, or waits for one (STORY-9 AC5).
       if (c.summary.story) {
         stories.turn(c, go).catch((err: unknown) => {

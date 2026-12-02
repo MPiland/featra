@@ -26,6 +26,10 @@ export interface TestHooks {
   folderPicks: string[];
   /** Titles of the folder dialogs Featra opened. */
   folderDialogs: string[];
+  /** Files the next file dialogs return (STORY-84), a list per dialog; an empty queue is a cancelled dialog. */
+  filePicks: string[][];
+  /** How many file dialogs Featra opened. */
+  fileDialogs: number;
   /** The desktop notifications Featra showed (STORY-7), each with the click a user would make. */
   notifications: ShownNotification[];
   /** Whether Featra counts as focused, for the test to set; null leaves it to the window. */
@@ -75,6 +79,8 @@ export const testHooks: TestHooks = {
   previews: [],
   folderPicks: [],
   folderDialogs: [],
+  filePicks: [],
+  fileDialogs: 0,
   notifications: [],
   focused: null,
   badge: { calls: [] },

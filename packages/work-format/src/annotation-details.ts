@@ -85,7 +85,7 @@ export function detailsBlock(entries: readonly Entry[]): string {
 }
 
 /** The JSON of a fenced block at the start of `text`, and the text after it; null when there is none. */
-function takeFence(text: string): { json: unknown; rest: string } | null {
+export function takeFence(text: string): { json: unknown; rest: string } | null {
   const open = /^(`{3,})json\n/.exec(text);
   if (!open) return null;
   const fence = open[1] ?? "";

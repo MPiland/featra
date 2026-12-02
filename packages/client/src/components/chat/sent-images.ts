@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { ChatBridge } from "../../chats.ts";
 
 /** Reads a sent screenshot as a picture to show; null when it can't be. */
@@ -31,4 +32,19 @@ export function sentImages(chats: ChatBridge): LoadImage {
   };
   loaders.set(chats, load);
   return load;
+}
+
+/** The picture of the image Featra saved at `path`, once `load` has read it; null until then, or when it can't. */
+export function useSavedImage(path: string, load: LoadImage): string | null {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void load(path).then((url) => {
+      if (live) setSrc(url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [path, load]);
+  return src;
 }
