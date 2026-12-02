@@ -2,7 +2,7 @@
 id: STORY-86
 type: story
 title: Answer a question from the chat list
-status: In Progress
+status: In Review
 parent: FEAT-21
 order: 7
 origin: added
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-86-answer-from-chat-list
-pr: null
+pr: https://github.com/MPiland/featra/pull/109
 created: 2026-12-01T08:00:00Z
 history:
   - at: 2026-12-01T08:00:00Z
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-02T05:46:58Z
+    field: pr
+    from: null
+    to: https://github.com/MPiland/featra/pull/109
+    by: session:story-86
+  - at: 2026-12-02T05:46:58Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:story-86
 ---
 
 ## Description
