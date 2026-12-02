@@ -2,16 +2,16 @@
 id: STORY-84
 type: story
 title: Attach images and files
-status: New
+status: In Progress
 parent: FEAT-22
 order: 1
 origin: planned
 role: developer
 agent: claude
-model: null
-reasoning: null
+model: opus
+reasoning: high
 sessions: []
-branch: null
+branch: claude/story-84-attach-images-and-files
 pr: null
 created: 2026-11-30T00:00:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-02T15:39:24Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
