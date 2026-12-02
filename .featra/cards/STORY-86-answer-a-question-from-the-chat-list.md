@@ -2,16 +2,16 @@
 id: STORY-86
 type: story
 title: Answer a question from the chat list
-status: New
+status: In Progress
 parent: FEAT-21
 order: 7
 origin: added
 role: developer
 agent: claude
-model: null
-reasoning: null
+model: opus
+reasoning: high
 sessions: []
-branch: null
+branch: claude/story-86-answer-from-chat-list
 pr: null
 created: 2026-12-01T08:00:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-02T04:40:47Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
