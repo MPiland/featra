@@ -68,11 +68,14 @@ const QUESTIONS = [
   },
 ];
 
-/** An AskUserQuestion call, asked through canUseTool as the SDK asks; the tool's result says what the user chose. */
-export async function* questionTurn(h, options, signal) {
+/**
+ * An AskUserQuestion call, asked through canUseTool as the SDK asks; the tool's result says what the user chose. `one`
+ * asks the choice of one alone (STORY-86: a question the chat list answers in one step).
+ */
+export async function* questionTurn(h, options, signal, one = false) {
   const { assistant, toolResult, say, success, next, seq } = h;
   const id = `toolu_ask_${next()}`;
-  const input = { questions: QUESTIONS };
+  const input = { questions: one ? QUESTIONS.slice(0, 1) : QUESTIONS };
   yield assistant(`msg_${next()}`, [{ type: "tool_use", id, name: "AskUserQuestion", input }]);
   const decision = await options.canUseTool("AskUserQuestion", input, {
     signal,

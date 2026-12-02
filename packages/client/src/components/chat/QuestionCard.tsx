@@ -1,31 +1,19 @@
 import { useState } from "react";
 import type { ChatItem } from "@featra/work-format/chat";
 import { shownText } from "@featra/work-format/hidden-detail";
-import { validAnswers, type Answers, type Question } from "@featra/work-format/questions";
+import {
+  answersOf,
+  EMPTY_DRAFT,
+  validAnswers,
+  type Answers,
+  type Question,
+  type QuestionDraft as Draft,
+} from "@featra/work-format/questions";
 import { CHAT_COPY } from "../../chats.ts";
 import { Button } from "../controls/Button.tsx";
 import { MoreDetails } from "../MoreDetails.tsx";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
-
-/** What the user has picked for one question so far: some options, and their own words. */
-interface Draft {
-  picked: string[];
-  other: string;
-}
-
-const EMPTY: Draft = { picked: [], other: "" };
-
-/** The answers the drafts make, one per question; a single choice is the option or the user's own words. */
-function answersOf(questions: readonly Question[], drafts: readonly Draft[]): Answers {
-  return Object.fromEntries(
-    questions.map(({ question, multiSelect }, i) => {
-      const { picked, other } = drafts[i] ?? EMPTY;
-      const own = other.trim() ? [other.trim()] : [];
-      return [question, multiSelect ? [...picked, ...own] : own.length > 0 ? own : picked];
-    }),
-  );
-}
 
 interface QuestionFormProps {
   questions: readonly Question[];
@@ -39,7 +27,7 @@ interface QuestionFormProps {
  * reading order, so Tab reaches each; Enter in an Other field submits when the answers are complete.
  */
 export function QuestionForm({ questions, onAnswer }: QuestionFormProps) {
-  const [drafts, setDrafts] = useState<Draft[]>(() => questions.map(() => EMPTY));
+  const [drafts, setDrafts] = useState<Draft[]>(() => questions.map(() => EMPTY_DRAFT));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const answers = answersOf(questions, drafts);

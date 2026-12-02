@@ -33,6 +33,7 @@
 @import "./chat-reply.css";
 @import "./chat-story.css";
 @import "./chat-question.css";
+@import "./answer-card.css";
 @import "./annotation-chip.css";
 @import "./inbox.css";
 @import "./needs.css";

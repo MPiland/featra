@@ -11,6 +11,7 @@ import { CHAT_COPY, type ChatRoleRef } from "./chats.ts";
 import { ChatList, useChats } from "./components/chat/ChatList.tsx";
 import { ChatPane } from "./components/chat/ChatPane.tsx";
 import { NewChatDialog } from "./components/chat/NewChatDialog.tsx";
+import { usePendingQuestions } from "./components/chat/usePendingQuestions.ts";
 import { InboxView } from "./components/inbox/InboxView.tsx";
 import { useInboxApp } from "./components/inbox/useInboxApp.ts";
 import { AppDialogs } from "./components/AppDialogs.tsx";
@@ -105,6 +106,12 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
   // Requests of every open project that have waited past the Inbox wait (STORY-7), and a notification for each as it
   // arrives. Opening one switches to its project first.
   const inbox = useInboxApp(bridge, settings.app.inboxWaitMinutes, projectDir, projectActions.switchTo, openChat);
+  // The questions the project's chats wait on, answered from the chat list (STORY-86).
+  const questions = usePendingQuestions(
+    bridge.inbox,
+    projectDir,
+    chatList.chats.some((c) => c.waiting === "question"),
+  );
   const startedChat = (id: string, role: ChatRoleRef) => {
     setDialog(null);
     remember(id, role);
@@ -223,6 +230,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                 current={chatId}
                 onOpen={openChat}
                 onArchive={(id) => void bridge.chats.archive(id)}
+                answering={{ questions, answer: bridge.chats.answer }}
               />
             }
             counts={{ inbox: inbox.items.length }}

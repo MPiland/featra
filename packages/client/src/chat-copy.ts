@@ -48,6 +48,12 @@ export const CHAT_COPY = {
   answered: "Answered",
   submit: "Submit",
   other: "Other",
+  /** The chat list's card for a chat's question (STORY-86), named by the chat. */
+  answerCard: (chat: string) => `Question from ${chat}`,
+  /** The card's box for the user's own words. */
+  reply: "Reply",
+  /** A question the card can't answer in one step is answered in its chat. */
+  openChat: "Open chat",
   /** The raw tool name, kept in a row's details (STORY-81). */
   tool: "Tool",
   input: "Input",
