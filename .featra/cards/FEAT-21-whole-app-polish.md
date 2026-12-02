@@ -2,7 +2,7 @@
 id: FEAT-21
 type: feature
 title: Whole-app polish
-status: active
+status: done
 parent: EPIC-2
 order: 13
 origin: added
@@ -23,6 +23,16 @@ history:
     from: approved
     to: active
     by: dev-lead
+  - at: 2026-12-02T15:21:16Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-02T15:21:16Z
+    field: status
+    from: active
+    to: done
+    by: user
 ---
 
 ## Description

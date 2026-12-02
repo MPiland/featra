@@ -1,0 +1,53 @@
+---
+id: BUG-51
+type: bug
+title: Windows e2e review-draft's first Dev Lead chat misses 5 s
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: null
+pr: null
+created: 2026-12-02T14:22:53Z
+history:
+  - at: 2026-12-02T14:22:53Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+On E2E (Windows), `review-draft.spec.ts:29` sometimes fails: right after launch, the user picks Dev Lead in the
+New chat dialog and the "Dev Lead" chat region is not visible within the default 5 s. The same spec's line 36 (the
+draft's card pane, BUG-43) is already a known Windows flake.
+
+- Run 46825915647 (PR #109, STORY-86), attempt 1, job 143270820477: `review-draft.spec.ts:29`, region "Dev Lead"
+  not found in 5000 ms.
+- Attempt 2, job 143276322299: `review-draft.spec.ts:36`, "FEAT-2 card" pane not found in 5000 ms.
+- Attempt 3 passed. Ubuntu and macOS passed in attempt 1. STORY-86 does not touch the New chat or draft paths.
+
+This is the first chat opened after launch, like the first-answer waits BUG-44 fixed and the late page socket BUG-40
+fixed. It may be a cause left over from those, or a new one.
+
+## Acceptance criteria
+
+- [ ] The cause is found and recorded in Notes with timings from the kept traces. A regression test fails before the
+      fix.
+- [ ] `review-draft.spec.ts` passes 20 E2E (Windows) runs in a row, with its assertions and waits unchanged.
+
+## Tasks
+
+- [ ] Read the `e2e-windows-traces` of run 46825915647 (attempts 1 and 2) for the New chat and draft answers
+- [ ] Find the cause and fix it without weakening the test
+
+## Notes
+
+- Found during STORY-86 (PR #109). Rerun once as a known-flake shape while this card is open.
+- See BUG-40, BUG-43 and BUG-44.
