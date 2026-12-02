@@ -43,7 +43,7 @@
  *   With FEATRA_E2E_PROMPT_LOG set, each message's text blocks, joined, and its image count are appended to that file,
  *   one JSON line a message, so a journey can read what the agent was given.
  * - a message with attached files (STORY-84: an attachments block in its text) reads the files it lists at their paths,
- *   inside `options.additionalDirectories` only, and says what it got (fake-agent-files.mjs). Its prompt log line adds
+ *   where the session's hooks allow Read without asking, and says what it got (fake-agent-files.mjs). Its prompt log line adds
  *   each image block's media type (`media`) and each file read (`read`).
  * - anything else: streams "You said: <text>".
  *
@@ -182,7 +182,7 @@ export function query({ prompt, options }) {
       const content = message.message.content;
       const { text, images } = userContent(content);
       const files = Array.isArray(content) ? listedFiles(text) : null;
-      const given = files ? readListed(content, files, options) : null;
+      const given = files ? await readListed(content, files, options) : null;
       const prompts = process.env.FEATRA_E2E_PROMPT_LOG;
       if (prompts)
         appendFileSync(prompts, `${JSON.stringify(given ? { text, images, ...given } : { text, images })}\n`);

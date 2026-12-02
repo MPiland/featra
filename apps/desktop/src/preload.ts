@@ -89,10 +89,14 @@ const bridge: FeatraBridge = {
   chats: {
     ...serverChats(server),
     attach: {
-      pick: async () => readAttachedFiles(await ipcRenderer.invoke(IPC.attachmentsPick)),
-      add: async (files) =>
+      pick: async (fit) => readAttachedFiles(await ipcRenderer.invoke(IPC.attachmentsPick, fit)),
+      add: async (files, fit) =>
         readAttachedFiles(
-          await ipcRenderer.invoke(IPC.attachmentsAdd, await attachRequests(files, (f) => webUtils.getPathForFile(f))),
+          await ipcRenderer.invoke(
+            IPC.attachmentsAdd,
+            await attachRequests(files, (f) => webUtils.getPathForFile(f)),
+            fit,
+          ),
         ),
     },
   },

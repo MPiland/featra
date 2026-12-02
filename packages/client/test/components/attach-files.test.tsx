@@ -7,46 +7,14 @@
  */
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ATTACHMENT_COPY, type AttachedFile, type AttachmentRules } from "@featra/work-format/attachment-files";
+import { ATTACHMENT_COPY } from "@featra/work-format/attachment-files";
 import { ATTACHMENT_LIMITS } from "@featra/work-format/attachments";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { ATTACH_DIR, type AttachHost } from "../attach-fake.ts";
+import { ATTACH_DIR } from "../attach-fake.ts";
+import { binary, chatting, chipNames, chips, drop, paste, picked, png, RULES, text } from "../attach-chat.ts";
 import { renderApp } from "../harness.tsx";
 
 afterEach(cleanup);
-
-/** What the fake chat's agent takes: images, PDFs and text, text only up to 1 KB, to prove a size refusal. */
-const RULES: AttachmentRules = { agent: "Claude Code", kinds: { image: 5_000_000, pdf: 5_000_000, text: 1024 } };
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
-const png = (name = "shot.png") => new File([new Uint8Array(PNG)], name, { type: "image/png" });
-const text = (name: string, size = 5) => new File(["a".repeat(size)], name, { type: "text/plain" });
-const binary = (name: string) => new File([new Uint8Array([0x4d, 0x5a, 0x00, 0x01])], name);
-const picked = (name: string, kind: AttachedFile["kind"] = "text"): AttachedFile => ({
-  name,
-  kind,
-  bytes: 10,
-  path: `${ATTACH_DIR}/picked/${name}`,
-});
-
-/** A chat in the app; `null` for a host that can't save files (a browser tab). */
-async function chatting(attach: AttachHost | null = { rules: RULES }) {
-  const app = renderApp(attach ? { attach } : {});
-  await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
-  const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
-  await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-  const chat = await screen.findByRole("region", { name: "Developer" });
-  await within(chat).findByRole("button", { name: /^Model:/ });
-  const field = within(chat).getByRole<HTMLTextAreaElement>("textbox", { name: CHAT_COPY.composer });
-  const box = field.closest<HTMLElement>(".composer-box")!;
-  const form = field.closest("form")!;
-  return { ...app, chat, field, box, form };
-}
-
-const chips = (box: HTMLElement) => within(box).queryByRole("list", { name: ATTACHMENT_COPY.attachments });
-const chipNames = (box: HTMLElement) =>
-  [...(chips(box)?.querySelectorAll(".file-chip-name") ?? [])].map((n) => n.textContent);
-const paste = (field: HTMLElement, files: File[]) => fireEvent.paste(field, { clipboardData: { files } });
-const drop = (form: HTMLElement, files: File[]) => fireEvent.drop(form, { dataTransfer: { files, types: ["Files"] } });
 
 describe("AC1: + at the left inside the box opens the system picker; paste and drop attach too", () => {
   it("shows + in the box's left slot, an icon button with its name as its tooltip", async () => {
@@ -160,15 +128,21 @@ describe("AC3: Send sends the attached files with the message", () => {
 });
 
 describe("AC4: the sent message shows its attachments, and an image opens larger", () => {
-  it("lists the files under the text, and opens an image in a dialog that Escape closes", async () => {
+  it("lists the files under the text, images on a row above the rest, and opens an image that Escape closes", async () => {
     const { user, field, chat } = await chatting();
-    paste(field, [png(), text("log.txt")]);
+    paste(field, [text("log.txt"), png()]);
     await waitFor(() => expect(within(chat).getAllByRole("listitem").length).toBeGreaterThan(1));
     await user.type(field, "look{Enter}");
     const sent = await within(chat).findByRole("list", { name: ATTACHMENT_COPY.attachments });
+    const images = within(chat).getByRole("list", { name: ATTACHMENT_COPY.images });
     expect(sent.closest(".chat-user")).toBeTruthy();
-    expect(within(sent).getByText("log.txt")).toBeTruthy();
-    const open = await within(sent).findByRole("button", { name: ATTACHMENT_COPY.open("shot.png") });
+    expect(images.nextElementSibling).toBe(sent);
+    expect(
+      within(sent)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["log.txt"]);
+    const open = await within(images).findByRole("button", { name: ATTACHMENT_COPY.open("shot.png") });
     await user.click(open);
     const viewer = screen.getByRole("dialog", { name: "shot.png" });
     expect(within(viewer).getByRole("img", { name: "shot.png" }).getAttribute("src")).toMatch(/^data:image\/png/);

@@ -3,15 +3,19 @@
  * and says what it is, so the composer shows a chip and checks it against what the chat's provider takes before Send.
  * Electron's preload implements it; a browser tab has none, so its composer offers no attach.
  */
-import { ATTACHMENT_MAX_BYTES, SNIFF_BYTES, type AttachedFile } from "@featra/work-format/attachment-files";
+import { FEATRA_FILE_MAX_BYTES, SNIFF_BYTES, type AttachedFile } from "@featra/work-format/attachment-files";
+import type { ImageFit } from "@featra/work-format/image-fit";
 
 export type { AttachedFile };
 
 export interface AttachmentsBridge {
-  /** Opens the system file picker and saves the files chosen; none when it is closed. */
-  pick: () => Promise<AttachedFile[]>;
-  /** Saves files pasted or dropped on the composer. */
-  add: (files: readonly File[]) => Promise<AttachedFile[]>;
+  /**
+   * Opens the system file picker and saves the files chosen; none when it is closed. An image larger than `fit`, the
+   * most the chat's agent takes as an image, is also saved scaled down to it (ADR 0058).
+   */
+  pick: (fit?: ImageFit) => Promise<AttachedFile[]>;
+  /** Saves files pasted or dropped on the composer, as `pick` does. */
+  add: (files: readonly File[], fit?: ImageFit) => Promise<AttachedFile[]>;
 }
 
 /** IPC channel names shared by preload and main. */
@@ -38,7 +42,7 @@ export async function attachRequests(files: readonly File[], pathOf: (file: File
       const name = file.name || "Pasted image";
       const path = pathOf(file);
       if (path) return { name, path };
-      if (file.size > ATTACHMENT_MAX_BYTES)
+      if (file.size > FEATRA_FILE_MAX_BYTES)
         return { name, bytes: file.size, head: await bytesOf(file.slice(0, SNIFF_BYTES)) };
       return { name, data: await bytesOf(file) };
     }),

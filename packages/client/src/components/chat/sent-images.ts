@@ -34,10 +34,14 @@ export function sentImages(chats: ChatBridge): LoadImage {
   return load;
 }
 
-/** The picture of the image Featra saved at `path`, once `load` has read it; null until then, or when it can't. */
-export function useSavedImage(path: string, load: LoadImage): string | null {
-  const [src, setSrc] = useState<string | null>(null);
+/**
+ * The picture of the image Featra saved at `path`, once `load` has read it: undefined until then, and null when it
+ * can't be read (the file was swept, or the host has no reader), so the caller can show the file by its name instead.
+ */
+export function useSavedImage(path: string, load: LoadImage | undefined): string | null | undefined {
+  const [src, setSrc] = useState<string | null | undefined>(undefined);
   useEffect(() => {
+    if (!load) return undefined;
     let live = true;
     void load(path).then((url) => {
       if (live) setSrc(url);
@@ -46,5 +50,5 @@ export function useSavedImage(path: string, load: LoadImage): string | null {
       live = false;
     };
   }, [path, load]);
-  return src;
+  return load ? src : null;
 }

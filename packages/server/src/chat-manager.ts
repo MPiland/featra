@@ -10,7 +10,6 @@ import {
   DEFAULT_CONFIG,
   idleSummary,
   reduceRow,
-  retitle,
   type ChatEvent,
   type ChatSummary,
   type ProviderId,
@@ -18,7 +17,8 @@ import {
 import { projectKey } from "./allowed-projects.ts";
 import { createApprovalDesk } from "./approval-desk.ts";
 import { chatApprovals } from "./chat-approvals.ts";
-import { composerOf, configureChat, controlState } from "./chat-composer.ts";
+import { composerOf } from "./chat-composer.ts";
+import { chatControls } from "./chat-controls.ts";
 import { ChatError } from "./chat-error.ts";
 import type { ChatManager, ChatManagerDeps } from "./chat-manager-types.ts";
 import { createListWatchers, tellAll } from "./chat-list-watch.ts";
@@ -251,32 +251,7 @@ export function createChatManager({
     queuedStory: (dir, story) => stories.queuedFor(dir, story),
     start: chatStarter({ chats, roles, provider, agentFor, newId, now, save, listChanged }),
     open,
-    async controls(id) {
-      await open(id);
-      const c = chat(id);
-      return controlState(c, provider(c.summary.provider));
-    },
-    async configure(id, change) {
-      const c = chat(id);
-      // One change at a time: a change made while another waits on its role lookup applies after it, never under it.
-      const done = c.changing.then(async () => {
-        await open(id);
-        const rowChanged = await configureChat(c, provider(c.summary.provider), change, (rid) => roles.get(c.dir, rid));
-        save();
-        if (rowChanged) listChanged(c.dir);
-        return controlState(c, provider(c.summary.provider));
-      });
-      c.changing = done.catch(() => {});
-      return done;
-    },
-    retitle(id, title, by) {
-      const c = chat(id);
-      const summary = retitle(c.summary, title, by);
-      if (summary === c.summary) return;
-      c.summary = summary;
-      save();
-      listChanged(c.dir);
-    },
+    ...chatControls({ chat, open, provider, roles, save, listChanged }),
     send,
     ...control,
     // Stop on a subagent ends it alone; on any other chat it ends the turn.

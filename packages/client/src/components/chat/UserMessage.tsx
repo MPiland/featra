@@ -13,10 +13,24 @@ import { Thumb } from "./Thumb.tsx";
 
 export type { LoadImage };
 
-/** An image sent with the message: its thumbnail opens it larger, over the app (STORY-84). */
+/** A file sent with the message, by its name. */
+function FileChip({ name }: { name: string }) {
+  return (
+    <span className="file-chip" title={name}>
+      <FileIcon />
+      <span className="file-chip-name">{name}</span>
+    </span>
+  );
+}
+
+/**
+ * An image sent with the message: its thumbnail opens it larger, over the app (STORY-84). One that can't be read any
+ * more (swept after a week) shows as a file, by its name.
+ */
 function SentImage({ file, load }: { file: SentAttachment; load: LoadImage }) {
   const src = useSavedImage(file.path, load);
   const [open, setOpen] = useState(false);
+  if (src === null) return <FileChip name={file.name} />;
   if (!src) return null;
   return (
     <>
@@ -34,23 +48,34 @@ function SentImage({ file, load }: { file: SentAttachment; load: LoadImage }) {
   );
 }
 
-/** The files sent with the message (STORY-84): images as thumbnails that open larger, other files by name. */
+/**
+ * The files sent with the message (STORY-84): its images first, on a row of their own, as thumbnails that open larger;
+ * then its other files, by name, on the next. Both line up at the message's end.
+ */
 function SentFiles({ files, load }: { files: readonly SentAttachment[]; load: LoadImage }) {
+  const images = files.filter((f) => f.kind === "image");
+  const others = files.filter((f) => f.kind !== "image");
   return (
-    <ul className="chat-user-files" aria-label={ATTACHMENT_COPY.attachments}>
-      {files.map((f) => (
-        <li key={f.path} data-kind={f.kind}>
-          {f.kind === "image" ? (
-            <SentImage file={f} load={load} />
-          ) : (
-            <span className="file-chip" title={f.name}>
-              <FileIcon />
-              <span className="file-chip-name">{f.name}</span>
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      {images.length > 0 && (
+        <ul className="chat-user-files" data-row="images" aria-label={ATTACHMENT_COPY.images}>
+          {images.map((f) => (
+            <li key={f.path} data-kind={f.kind}>
+              <SentImage file={f} load={load} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <ul className="chat-user-files" aria-label={ATTACHMENT_COPY.attachments}>
+          {others.map((f) => (
+            <li key={f.path} data-kind={f.kind}>
+              <FileChip name={f.name} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

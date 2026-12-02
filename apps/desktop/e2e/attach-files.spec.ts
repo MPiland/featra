@@ -11,7 +11,8 @@ import { atReviewSize, uxShot } from "./ux-shot.ts";
  * STORY-84: attaching files in the composer, in the real app with its real local server. + opens the system file
  * picker (stubbed at Electron's dialog: Playwright can't drive the OS's), an image is pasted and files are dropped on
  * the composer, and each shows as a chip above the text; one is removed, and a file the agent can't read is refused
- * with its reason before Send. On Send the agent gets the image as an image and reads each other file at its path, as
+ * with its reason before Send. On Send the agent gets the image as an image, scaled down on this machine as it is wider
+ * than Claude takes (ADR 0058), and reads each other file at its path, as
  * Claude's own tools would (fake-agent-files.mjs: it reads only inside the folders it was given). The thread shows the
  * message's files, and its image opens larger; Escape closes it. Only the platform and the agent are faked.
  */
@@ -27,17 +28,20 @@ interface Given {
 const NOTES = "# Notes\n\nThe heading is too small.\n";
 const SCRIPT = "export const size = 32;\n";
 
-/** Pastes an image on the message box, as the OS's paste of a screenshot does: a PNG drawn in the page, unnamed. */
+/**
+ * Pastes an image on the message box, as the OS's paste of a screenshot does: a PNG drawn in the page, unnamed, and
+ * wider than Claude takes as an image (2000 pixels), as a screenshot of a wide display is.
+ */
 const paste = (page: Page) =>
   page.getByRole("textbox", { name: "Message" }).evaluate(async (box) => {
     const canvas = document.createElement("canvas");
-    canvas.width = 480;
+    canvas.width = 2400;
     canvas.height = 300;
     const g = canvas.getContext("2d")!;
     g.fillStyle = "#e8eef8";
-    g.fillRect(0, 0, 480, 300);
+    g.fillRect(0, 0, 2400, 300);
     g.fillStyle = "#2b5fd9";
-    g.fillRect(24, 24, 432, 56);
+    g.fillRect(24, 24, 2352, 56);
     g.fillStyle = "#1d2433";
     g.font = "bold 28px sans-serif";
     g.fillText("Plans", 40, 64);
@@ -136,22 +140,32 @@ test("attach with +, paste and drop: chips above the text, a refusal before Send
       { name: "spec.pdf", kind: "pdf", text: "%PDF-1.7" },
       { name: "size.ts", kind: "text", text: SCRIPT },
     ]);
-    // The files are the app's own copies, never written into the project.
+    // The files are the app's own copies, never written into the project. The wide image went as a copy scaled down to
+    // fit, saved beside it; the original is kept as pasted.
+    const saved = await readdir(join(userData.dir, "attachments"), { recursive: true });
+    expect(
+      saved
+        .filter((p) => p.endsWith("Pasted image"))
+        .map((p) => p.split(/[\\/]/).length)
+        .toSorted((a, b) => a - b),
+    ).toEqual([2, 3]);
     expect((await readdir(join(userData.dir, "attachments"))).length).toBeGreaterThanOrEqual(4);
     const inProject = await readdir(project.dir, { recursive: true });
     for (const name of ["notes.md", "spec.pdf", "size.ts", "Pasted image"])
       expect(inProject.some((p) => p.endsWith(name))).toBe(false);
 
-    // AC4: the sent message shows its files; its image opens larger, and Escape closes it, back on the thumbnail.
+    // AC4: the sent message shows its files, its images on a row of their own above the others; its image opens
+    // larger, and Escape closes it, back on the thumbnail.
     const sent = log.getByRole("list", { name: ATTACHMENT_COPY.attachments });
-    await expect(sent.getByRole("listitem")).toHaveCount(4);
-    await expect(sent).toContainText("notes.md");
-    await expect(sent).toContainText("spec.pdf");
-    await expect(sent).toContainText("size.ts");
-    const thumb = sent.getByRole("button", { name: ATTACHMENT_COPY.open("Pasted image") });
+    const sentImages = log.getByRole("list", { name: ATTACHMENT_COPY.images });
+    await expect(sent.getByRole("listitem")).toHaveText(["notes.md", "spec.pdf", "size.ts"]);
+    const thumb = sentImages.getByRole("button", { name: ATTACHMENT_COPY.open("Pasted image") });
     await expect(thumb.locator("img")).toBeVisible();
+    const [imagesRow, filesRow] = await Promise.all([sentImages.boundingBox(), sent.boundingBox()]);
+    expect(imagesRow!.y + imagesRow!.height).toBeLessThanOrEqual(filesRow!.y);
+    expect(Math.abs(imagesRow!.x + imagesRow!.width - (filesRow!.x + filesRow!.width))).toBeLessThan(1);
     await oneSet(page);
-    await uxShot(page, "feat22-attach-thread", sent);
+    await uxShot(page, "feat22-attach-thread", log.locator(".chat-user").filter({ has: sent }));
     await thumb.click();
     const viewer = page.getByRole("dialog", { name: "Pasted image" });
     await expect(viewer.getByRole("img", { name: "Pasted image" })).toBeVisible();

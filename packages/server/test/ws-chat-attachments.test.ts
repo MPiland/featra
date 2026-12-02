@@ -5,9 +5,9 @@
  * the attachments folder, by the real path its files are named by (AC3); the thread's user event carries the files (AC4); a file Claude can't take, or one Featra
  * didn't save, is refused (AC5, the server's own check); and a chat's controls carry the provider's rules.
  */
-import { realpathSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { HookInput, Options } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ChatEvent } from "@featra/work-format";
 import { ATTACHMENT_COPY } from "@featra/work-format/attachment-files";
@@ -82,6 +82,21 @@ afterAll(async () => {
 
 type Block = { type: string; text?: string; source?: { media_type: string; data: string } };
 
+/** What the session's PreToolUse hooks decide for a tool call, as Claude runs them: allow, deny, or none (it asks). */
+async function preToolUse(options: Options, tool: string, input: Record<string, unknown>) {
+  const decisions: string[] = [];
+  for (const matcher of options.hooks?.PreToolUse ?? []) {
+    for (const hook of matcher.hooks) {
+      const call = { hook_event_name: "PreToolUse", tool_name: tool, tool_input: input, tool_use_id: "t1" };
+      const base = { session_id: "s1", transcript_path: "", cwd: project.dir };
+      const out = await hook({ ...base, ...call } as HookInput, "t1", { signal: new AbortController().signal });
+      const decided = (out as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput;
+      if (decided?.permissionDecision) decisions.push(decided.permissionDecision);
+    }
+  }
+  return decisions[0] ?? null;
+}
+
 describe("chat.send with attached files", () => {
   it("sends images as images and names every file for the agent to read, and the thread shows them", async () => {
     const socket = await open();
@@ -110,8 +125,9 @@ describe("chat.send with attached files", () => {
 
       await until(() => claude.runs[0]?.heard.length === 1);
       const run = claude.runs[0]!;
-      // The agent may read the attachments folder without asking.
-      expect(run.options.additionalDirectories).toEqual([realpathSync.native(attachmentsDir(data.dir))]);
+      // The agent reads the attachments folder without asking, but it is none of the session's working folders.
+      expect(run.options.additionalDirectories).toBeUndefined();
+      expect(await preToolUse(run.options, "Read", { file_path: paths.text })).toBe("allow");
       const blocks = JSON.parse(run.heard[0]!) as Block[];
       expect(blocks.map((b) => b.type)).toEqual(["text", "image", "image", "text"]);
       expect(blocks[0]?.text).toBe("Look.");
@@ -134,6 +150,35 @@ describe("chat.send with attached files", () => {
       expect(blocks[3]?.text).toContain(
         `"path": ${JSON.stringify(paths.png)},\n      "kind": "image",\n      "attached": true`,
       );
+    } finally {
+      socket.close();
+    }
+  });
+
+  it("keeps the attached files read-only in Accept edits: an edit there is refused, one in the project goes by the mode", async () => {
+    const socket = await open();
+    const before = claude.runs.length;
+    try {
+      socket.send({ id: 1, method: "chat.start", params: { dir: project.dir, role: "developer" } });
+      const { id } = (await socket.next((f) => f.id === 1)).result as { id: string };
+      socket.send({ id: 2, method: "chat.configure", params: { id, change: { mode: "acceptEdits" } } });
+      await socket.next((f) => f.id === 2);
+      socket.send({ id: 3, method: "chat.send", params: { id, text: "Tidy it.", attachments: [paths.text] } });
+      expect(await socket.next((f) => f.id === 3)).toMatchObject({ ok: true });
+      await until(() => claude.runs[before]?.heard.length === 1);
+      const { options } = claude.runs[before]!;
+      expect(options.permissionMode).toBe("acceptEdits");
+      expect(options.additionalDirectories).toBeUndefined();
+      expect(await preToolUse(options, "Write", { file_path: paths.text, content: "x" })).toBe("deny");
+      expect(await preToolUse(options, "Edit", { file_path: paths.text, old_string: "a", new_string: "b" })).toBe(
+        "deny",
+      );
+      expect(await preToolUse(options, "MultiEdit", { file_path: paths.pdf, edits: [] })).toBe("deny");
+      expect(await preToolUse(options, "NotebookEdit", { notebook_path: paths.text, new_source: "" })).toBe("deny");
+      expect(await preToolUse(options, "Grep", { pattern: "line", path: attachmentsDir(data.dir) })).toBe("allow");
+      expect(await preToolUse(options, "Write", { file_path: join(project.dir, "a.md"), content: "x" })).toBeNull();
+      expect(await preToolUse(options, "Read", { file_path: join(project.dir, "a.md") })).toBeNull();
+      expect(await preToolUse(options, "Bash", { command: "ls" })).toBeNull();
     } finally {
       socket.close();
     }

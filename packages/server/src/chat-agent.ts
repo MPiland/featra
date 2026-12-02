@@ -23,7 +23,7 @@ export interface AgentFactoryHost {
   asked: (c: Chat, request: Omit<QuestionRequest, "chat">) => Refusal | null;
   /** A subagent the session spawned for itself (STORY-55): shown as a read-only chat nested under it. */
   subagent: (c: Chat, event: SubagentEvent) => void;
-  /** Folders outside the project every agent reads without asking (STORY-84): the attachments folder. */
+  /** Folders outside the project every agent reads without asking, never changing them (STORY-84): the attachments folder. */
   readable?: readonly string[];
 }
 

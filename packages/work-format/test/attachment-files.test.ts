@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ATTACHMENT_COPY,
-  ATTACHMENT_MAX_BYTES,
+  FEATRA_FILE_MAX_BYTES,
   attachmentRefusal,
   formatBytes,
   imageSize,
@@ -131,8 +131,8 @@ describe("attachmentRefusal: why a provider refuses a file, before Send (AC5)", 
   });
 
   it("never takes more than any provider can, whatever its rules say", () => {
-    const loose: AttachmentRules = { agent: "X", kinds: { text: ATTACHMENT_MAX_BYTES * 2 } };
-    expect(attachmentRefusal({ name: "a.txt", kind: "text", bytes: ATTACHMENT_MAX_BYTES + 1 }, loose)).toBe(
+    const loose: AttachmentRules = { agent: "X", kinds: { text: FEATRA_FILE_MAX_BYTES * 2 } };
+    expect(attachmentRefusal({ name: "a.txt", kind: "text", bytes: FEATRA_FILE_MAX_BYTES + 1 }, loose)).toBe(
       "a.txt is over 32 MB, the most X takes.",
     );
   });
@@ -164,8 +164,8 @@ describe("the rules, sizes and saved files as they cross the socket", () => {
   });
 
   it("saves only a kind some provider reads, within the most any takes", () => {
-    expect(savable("image", ATTACHMENT_MAX_BYTES)).toBe(true);
-    expect(savable("text", ATTACHMENT_MAX_BYTES + 1)).toBe(false);
+    expect(savable("image", FEATRA_FILE_MAX_BYTES)).toBe(true);
+    expect(savable("text", FEATRA_FILE_MAX_BYTES + 1)).toBe(false);
     expect(savable("other", 1)).toBe(false);
   });
 
@@ -192,6 +192,32 @@ describe("the rules, sizes and saved files as they cross the socket", () => {
     expect(safeFileName("bad\u0001name")).toBe("badname");
     expect(safeFileName("...")).toBe("file");
     expect(safeFileName("x".repeat(300))).toHaveLength(200);
+  });
+
+  it("keeps a name Windows reserves for a device from being one, whatever its case or extension", () => {
+    for (const name of ["CON", "nul", "aux.txt", "Com1.log", "LPT9", "prn .md", "com¹.txt"])
+      expect(safeFileName(name)).toBe(`_${name}`);
+    for (const name of ["console.txt", "auxiliary", "com10", "my-nul.txt", "lpt.md"])
+      expect(safeFileName(name)).toBe(name);
+  });
+
+  it("drops format characters, so a right-to-left override can't disguise a name", () => {
+    expect(safeFileName("invoice‮txt.exe")).toBe("invoicetxt.exe");
+    expect(safeFileName("a​b⁦c﻿.md")).toBe("abc.md");
+    expect(safeFileName("‮")).toBe("file");
+  });
+
+  it("reads the size an image must fit to go as one, leaving it out when malformed", () => {
+    const fit = { maxSide: 2000, maxBytes: 3_750_000 };
+    expect(normalizeAttachmentRules({ agent: "A", kinds: {}, image: fit })).toEqual({
+      agent: "A",
+      kinds: {},
+      image: fit,
+    });
+    expect(normalizeAttachmentRules({ agent: "A", kinds: {}, image: { maxSide: 0, maxBytes: 1 } })).toEqual({
+      agent: "A",
+      kinds: {},
+    });
   });
 });
 

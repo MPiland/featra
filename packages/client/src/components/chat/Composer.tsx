@@ -138,15 +138,16 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           {SEND_COPY.tooMany(ANNOTATION_LIMITS.annotations)}
         </p>
       )}
-      {files.refused.map((why) => (
-        <p key={why} className="chat-warning" role="alert">
-          {why}
+      {files.refused.map((r) => (
+        <p key={r.key} className="chat-warning" role="alert">
+          {r.why}
         </p>
       ))}
       {/* The box draws the frame, and the text's focus ring round it (the text names it in data-focus-frame); a button in
           the box shows its own ring. */}
       <div className="composer-box">
-        {attach && <AttachmentChips files={attached} load={attach.load} onRemove={files.remove} />}
+        {/* The draft's files show even where no more can be attached, so what Send sends is never hidden. */}
+        <AttachmentChips files={attached} load={attach?.load} onRemove={files.remove} />
         <textarea
           ref={field}
           data-focus-frame=".composer-box"

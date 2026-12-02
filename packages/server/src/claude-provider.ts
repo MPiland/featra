@@ -17,6 +17,7 @@ import {
   type TurnOutcome,
 } from "@featra/work-format";
 import { claudeCanUseTool } from "./claude-approvals.ts";
+import { attachmentsHooks } from "./claude-attachments-access.ts";
 import { claudeControls, claudeSettings, sdkMode, thinkingOption } from "./claude-controls.ts";
 import { createClaudeTranslator, FAILED } from "./claude-messages.ts";
 import { createClaudeSubagents } from "./claude-subagents.ts";
@@ -46,8 +47,6 @@ export interface ClaudeDeps {
   /** Loads the reader of Claude's session files; the SDK's own by default. */
   loadSessions?: () => Promise<SessionReader>;
 }
-
-export { CLAUDE_NAME };
 
 /** The agent's environment: the user's, without the flag that makes Electron run the server as Node. */
 export function agentEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -210,8 +209,8 @@ function startSession(
           starting.settings,
           inherited,
         ),
-        // The attachments folder, so the agent reads the files a message names there without asking (ADR 0058).
-        ...(readable.length > 0 ? { additionalDirectories: [...readable] } : {}),
+        // The attachments folder: the agent reads the files a message names there without asking, and never edits them.
+        ...attachmentsHooks(readable),
       };
       const queryFn = await loadQuery();
       if (closed || stoppedEarly()) return;

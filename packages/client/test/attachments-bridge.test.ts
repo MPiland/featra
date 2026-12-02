@@ -4,7 +4,7 @@
  * size and first bytes only, so it can be refused with its reason without being read whole.
  */
 import { describe, expect, it } from "vitest";
-import { ATTACHMENT_MAX_BYTES, SNIFF_BYTES } from "@featra/work-format/attachment-files";
+import { FEATRA_FILE_MAX_BYTES, SNIFF_BYTES } from "@featra/work-format/attachment-files";
 import { attachRequests } from "../src/attachments-bridge.ts";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -28,8 +28,8 @@ describe("attachRequests", () => {
   });
 
   it("sends only the size and start of a file larger than any provider takes", async () => {
-    const [request] = await attachRequests([huge("big.png", ATTACHMENT_MAX_BYTES + 1)], () => "");
-    expect(request).toEqual({ name: "big.png", bytes: ATTACHMENT_MAX_BYTES + 1, head: PNG });
+    const [request] = await attachRequests([huge("big.png", FEATRA_FILE_MAX_BYTES + 1)], () => "");
+    expect(request).toEqual({ name: "big.png", bytes: FEATRA_FILE_MAX_BYTES + 1, head: PNG });
     expect(request && "head" in request && request.head.length).toBeLessThanOrEqual(SNIFF_BYTES);
   });
 });

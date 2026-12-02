@@ -46,15 +46,17 @@ export function fakeAttach(calls: string[], host: AttachHost) {
     return { name, kind, bytes, path };
   };
   const bridge: AttachmentsBridge = {
-    pick: async () => {
+    pick: async (fit) => {
       calls.push("attach.pick");
+      if (fit) calls.push(`attach.fit:${JSON.stringify(fit)}`);
       if (host.error) throw new Error(host.error);
       const files = picks.shift() ?? [];
       for (const f of files) if (f.path) saved.set(f.path, { name: f.name, path: f.path, kind: f.kind });
       return files;
     },
-    add: async (files) => {
+    add: async (files, fit) => {
       calls.push(`attach.add:${files.map((f) => f.name).join(",")}`);
+      if (fit) calls.push(`attach.fit:${JSON.stringify(fit)}`);
       if (host.error) throw new Error(host.error);
       // A pasted file has no path on disk; the fake reads every one by its bytes.
       const requests = await attachRequests(files, () => "");

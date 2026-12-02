@@ -220,6 +220,6 @@ export interface ChatManagerDeps {
   storyLimit?: (dir: string) => Promise<number>;
   /** Whose rule project folders compare by (`projectKey`); this machine's by default. */
   platform?: string;
-  /** Folders outside the project every agent reads without asking (STORY-84): the attachments folder. None by default. */
+  /** Folders outside the project every agent reads without asking, never changing them (STORY-84): the attachments folder. None by default. */
   readable?: readonly string[];
 }

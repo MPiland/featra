@@ -1,13 +1,4 @@
-import {
-  app,
-  BrowserWindow,
-  clipboard,
-  ipcMain,
-  nativeTheme,
-  shell,
-  type IpcMainEvent,
-  type IpcMainInvokeEvent,
-} from "electron";
+import { app, clipboard, ipcMain, nativeTheme, shell } from "electron";
 import {
   EDIT_COMMANDS,
   IPC,
@@ -31,6 +22,7 @@ import { copyable } from "./copy-text.ts";
 import { loggedEndpoint } from "./endpoint-log.ts";
 import { openEvidenceFile, type EvidenceShell } from "./evidence-open.ts";
 import { openPreview } from "./dev-pages.ts";
+import { fromOurWindow } from "./our-window.ts";
 import { pickFolder } from "./folder-dialog.ts";
 import { closeToTraySupport, type Lifecycle } from "./lifecycle.ts";
 import type { Log } from "./log.ts";
@@ -67,8 +59,6 @@ export interface MainDeps {
 
 /** The folders the server may act on for the page: every project on the list. */
 export const allowedDirs = (snapshot: ProjectsSnapshot): string[] => snapshot.projects.map((p) => p.dir);
-
-const fromOurWindow = (e: IpcMainEvent | IpcMainInvokeEvent) => BrowserWindow.fromWebContents(e.sender);
 
 const notOpen = (dir: unknown): ProjectSettings => ({
   dir: toText(dir),

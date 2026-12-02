@@ -11,10 +11,10 @@ import type { Answers } from "./questions.ts";
 import type { SettingsMethods } from "./protocol-settings.ts";
 import type { EvidenceFile } from "./evidence-link.ts";
 import type { ChatControlState, SettingsChange } from "./chat-controls.ts";
-import type { ChatEvent, ChatSnapshot } from "./chat-events.ts";
+import type { ChatSnapshot } from "./chat-events.ts";
 import type { ChatList } from "./chat-list.ts";
 import type { SentAnnotation } from "./annotation-page.ts";
-import type { Inbox, InboxItem } from "./inbox.ts";
+import type { Inbox } from "./inbox.ts";
 import type { NeedsList } from "./project-needs.ts";
 import type { FeatureReview } from "./review-types.ts";
 import type { Role } from "./roles.ts";
@@ -263,30 +263,9 @@ export interface ServerMethods extends SettingsMethods {
   "needs.watch": { params: Record<string, never>; result: NeedsList };
 }
 
-/** Frames the server sends unasked, and the data each carries. */
-export interface ServerPushes {
-  /** The Work list changed: the whole new list, for the watch the frame names. */
-  "work.list": WorkList;
-  /** The watched card changed: the whole new view, or null when the card is gone. */
-  "card.view": CardView | null;
-  /** The watched feature's review screen changed: the whole new review, or null when the feature is gone. */
-  "review.view": FeatureReview | null;
-  /** A watched chat has a new event. */
-  "chat.event": ChatEvent;
-  /** A role file or a provider's agent file or settings changed: the whole new list. */
-  "roles.list": RoleList;
-  /** A row of the watched chat list changed, or a chat came or went: the whole new list. */
-  "chat.list": ChatList;
-  /** The Inbox changed: the whole new Inbox, for the watch the frame names. */
-  "inbox.list": Inbox;
-  /** A chat asked for an approval or an answer just now. */
-  "inbox.asked": InboxItem;
-  /** What a project needs from the user changed: the whole new list, for the watch the frame names. */
-  "needs.list": NeedsList;
-}
-
-// The framing and the shared params live in protocol-frames.ts and the setup shapes in protocol-setup.ts; both are
-// part of this module's surface.
+// The pushes live in protocol-pushes.ts, the framing and the shared params in protocol-frames.ts and the setup shapes in
+// protocol-setup.ts; all are part of this module's surface.
+export type { ServerPushes } from "./protocol-pushes.ts";
 export { normalizeInitResult, normalizeProjectSetup, type InitResult, type ProjectSetup } from "./protocol-setup.ts";
 export {
   dirParams,

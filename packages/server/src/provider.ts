@@ -147,8 +147,9 @@ export interface SessionOptions {
    */
   inherited?: readonly unknown[];
   /**
-   * Folders outside the project the agent reads without asking (STORY-84, ADR 0058): the app's attachments folder,
-   * where the files a message names by path are. An adapter without such a setting leaves its agent to ask.
+   * Folders outside the project the agent reads without asking and never changes (STORY-84, ADR 0058): the app's
+   * attachments folder, where the files a message names by path are. An adapter that can't keep them read-only for its
+   * agent leaves it to ask.
    */
   readable?: readonly string[];
 }

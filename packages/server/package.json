@@ -9,7 +9,8 @@
     "./host-messages": "./src/host-messages.ts",
     "./json-store": "./src/json-store.ts",
     "./config-writer": "./src/config-writer.ts",
-    "./project-switches": "./src/project-switches.ts"
+    "./project-switches": "./src/project-switches.ts",
+    "./claude-input": "./src/claude-input.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

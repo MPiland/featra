@@ -3,6 +3,7 @@
  * than its name; what its provider takes (`AttachmentRules`, which each adapter declares); and the short reason one is
  * refused before Send. Pure and light, so the window, the desktop and the server check a file the same way.
  */
+import { normalizeImageFit, type ImageFit } from "./image-fit.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** What an attached file is: an image the agent can see, a PDF or text it can read, or anything else. */
@@ -16,13 +17,14 @@ export type ImageMime = "image/png" | "image/jpeg" | "image/gif" | "image/webp";
 export const SNIFF_BYTES = 8192;
 
 /**
- * The most bytes one attached file may have, whatever its provider: the 32 MB a Messages API request carries, which no
- * file the agent reads in one piece can be larger than. The desktop saves nothing larger.
+ * Featra's own bound on one attached file, whatever its provider: the desktop copies nothing larger into the app's
+ * data folder, and the window sends no more of a larger one than its start. Set to the most any provider Featra runs
+ * takes; a provider's rules may take less, never more, and each adapter declares its own sizes in its `AttachmentRules`.
  */
-export const ATTACHMENT_MAX_BYTES = 32 * 1024 * 1024;
+export const FEATRA_FILE_MAX_BYTES = 32 * 1024 * 1024;
 
-/** Whether the desktop saves a file for the composer: one of a kind some provider reads, within `ATTACHMENT_MAX_BYTES`. */
-export const savable = (kind: AttachmentKind, bytes: number) => kind !== "other" && bytes <= ATTACHMENT_MAX_BYTES;
+/** Whether the desktop saves a file for the composer: one of a kind some provider reads, within Featra's bound. */
+export const savable = (kind: AttachmentKind, bytes: number) => kind !== "other" && bytes <= FEATRA_FILE_MAX_BYTES;
 
 const starts = (head: Uint8Array, bytes: readonly number[], at = 0) =>
   head.length >= at + bytes.length && bytes.every((b, i) => head[at + i] === b);
@@ -95,6 +97,8 @@ export function imageSize(bytes: Uint8Array, mime: ImageMime): { width: number; 
 export interface AttachmentRules {
   agent: string;
   kinds: Partial<Record<Exclude<AttachmentKind, "other">, number>>;
+  /** The most an image may be to go as an image; a larger one goes as a copy scaled down to fit. None: as it is. */
+  image?: ImageFit;
 }
 
 /** Rules read from the socket, or null. */
@@ -105,7 +109,8 @@ export function normalizeAttachmentRules(raw: unknown): AttachmentRules | null {
     const max = raw.kinds[kind];
     if (typeof max === "number" && Number.isFinite(max) && max > 0) kinds[kind] = max;
   }
-  return { agent: raw.agent, kinds };
+  const image = normalizeImageFit(raw.image);
+  return image ? { agent: raw.agent, kinds, image } : { agent: raw.agent, kinds };
 }
 
 /** A size as the refusal says it: "32 MB", "512 KB". */
@@ -119,12 +124,14 @@ export const ATTACHMENT_COPY = {
   attach: "Attach files",
   remove: (name: string) => `Remove ${name}`,
   attachments: "Attachments",
+  images: "Images",
   open: (name: string) => `Open ${name}`,
   kind: (name: string, agent: string) => `${name}: ${agent} can't read this kind of file.`,
   size: (name: string, max: number, agent: string) => `${name} is over ${formatBytes(max)}, the most ${agent} takes.`,
   count: (max: number) => `A message takes up to ${String(max)} files.`,
   failed: (name: string) => `${name} couldn't be attached.`,
   outside: "An attached file isn't one Featra saved.",
+  gone: (name: string) => `${name} is no longer available. Remove it and attach it again.`,
   unsupported: "This chat's agent takes no attachments.",
 } as const;
 
@@ -135,7 +142,7 @@ export function attachmentRefusal(
 ): string | null {
   const max = file.kind === "other" ? undefined : rules.kinds[file.kind];
   if (max === undefined) return ATTACHMENT_COPY.kind(file.name, rules.agent);
-  const most = Math.min(max, ATTACHMENT_MAX_BYTES);
+  const most = Math.min(max, FEATRA_FILE_MAX_BYTES);
   return file.bytes > most ? ATTACHMENT_COPY.size(file.name, most, rules.agent) : null;
 }
 
@@ -151,14 +158,24 @@ export interface AttachedFile {
   failed?: true;
 }
 
-/** A file's name as Featra saves it: its last part, without characters a file system refuses; "file" when none is left. */
+/** The names Windows keeps for devices, whatever their extension or case: "CON", "aux.txt", "com1.log". */
+const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\s*)$/i;
+
+/**
+ * A file's name as Featra saves it: its last part, without control or format characters (a right-to-left override
+ * can disguise "exe.txt" as "txt.exe") or those a file system refuses, and a device name Windows keeps prefixed with
+ * "_"; "file" when none is left.
+ */
 export function safeFileName(name: string): string {
   const last = name.split(/[\\/]/).pop() ?? "";
   const kept = Array.from(last)
-    .filter((c) => c.charCodeAt(0) >= 32 && !'<>:"|?*'.includes(c))
+    .filter((c) => c.charCodeAt(0) >= 32 && c !== "\u007f" && !/\p{Cf}/u.test(c) && !'<>:"|?*'.includes(c))
     .join("");
-  const clean = kept.replace(/^[.\s]+|[.\s]+$/g, "");
-  return clean.slice(0, 200) || "file";
+  const clean = Array.from(kept.replace(/^[.\s]+|[.\s]+$/g, ""))
+    .slice(0, 200)
+    .join("");
+  if (!clean) return "file";
+  return RESERVED.test(clean.split(".")[0] ?? "") ? `_${clean}` : clean;
 }
 
 /** Saved files read from the desktop; each that isn't one is left out. */

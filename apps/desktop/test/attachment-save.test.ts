@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ATTACHMENT_LIMITS } from "@featra/work-format/attachments";
-import { ATTACHMENT_MAX_BYTES } from "@featra/work-format/attachment-files";
+import { FEATRA_FILE_MAX_BYTES } from "@featra/work-format/attachment-files";
 import { ATTACHMENTS_KEEP_MS } from "../src/annotation-files.ts";
 import { readAttachRequests, saveAttachments } from "../src/attachment-save.ts";
 
@@ -61,14 +61,14 @@ describe("saveAttachments", () => {
       dataDir,
       [
         { name: "tool.exe", path: tool },
-        { name: "huge.png", bytes: ATTACHMENT_MAX_BYTES + 1, head: new Uint8Array(PNG) },
+        { name: "huge.png", bytes: FEATRA_FILE_MAX_BYTES + 1, head: new Uint8Array(PNG) },
       ],
       NOW,
       quiet,
     );
     expect(saved).toEqual([
       { name: "tool.exe", kind: "other", bytes: EXE.length, path: null },
-      { name: "huge.png", kind: "image", bytes: ATTACHMENT_MAX_BYTES + 1, path: null },
+      { name: "huge.png", kind: "image", bytes: FEATRA_FILE_MAX_BYTES + 1, path: null },
     ]);
     expect(await readdir(dataDir)).toEqual([]);
   });
@@ -126,13 +126,26 @@ describe("readAttachRequests: the window's requests, untrusted", () => {
     expect(read?.[2] && "head" in read[2] ? read[2].head.length : 0).toBeLessThan(head.length);
   });
 
-  it("refuses anything else", () => {
+  it("refuses a list that isn't one, or is longer than a message takes", () => {
     expect(readAttachRequests("a.md")).toBeNull();
-    expect(readAttachRequests([null])).toBeNull();
-    expect(readAttachRequests([{ name: "a.md", path: "relative/a.md" }])).toBeNull();
-    expect(readAttachRequests([{ name: 1, data: new Uint8Array() }])).toBeNull();
-    expect(readAttachRequests([{ name: "a", bytes: -1, head: new Uint8Array() }])).toBeNull();
     const many = Array.from({ length: ATTACHMENT_LIMITS.count + 1 }, () => ({ name: "a", data: new Uint8Array() }));
     expect(readAttachRequests(many)).toBeNull();
+  });
+
+  it("refuses each bad request on its own, with why, and keeps the rest", () => {
+    const read = readAttachRequests([
+      null,
+      { name: "a.md", path: "relative/a.md" },
+      { name: 1, data: new Uint8Array() },
+      { name: "b", bytes: -1, head: new Uint8Array() },
+      { name: "c.png", data: new Uint8Array(PNG) },
+    ]);
+    expect(read?.map((r) => ("bad" in r ? `${r.name}: ${r.bad}` : r.name))).toEqual([
+      "file: not a request",
+      "a.md: no path, bytes or size",
+      "file: bad name",
+      "b: no path, bytes or size",
+      "c.png",
+    ]);
   });
 });
