@@ -17,6 +17,25 @@ export const LADDER_LABELS: Readonly<Record<LadderStep, string>> = {
   accepted: "Accepted",
 };
 
+/**
+ * What each evidence word means (STORY-81, ADR 0004): one definition per word, the tooltip wherever the word shows, so
+ * a builder who isn't an engineer can tell Verified from Proven.
+ */
+export const EVIDENCE_WORDS = {
+  Reported: "Claimed done, by a tick or an agent's report. No passing test backs it yet.",
+  Verified: "The PR's checks passed.",
+  Proven: "Its linked test passed, so the criterion is shown to work.",
+  Accepted: "You reviewed it and signed it off.",
+  Held: "Kept from merging on its own. You merge it when you're ready.",
+  Merged: "Its work is in the feature now.",
+} as const;
+
+export type EvidenceWord = keyof typeof EVIDENCE_WORDS;
+
+/** The definition of `word` when it is an evidence word, else null. */
+const MEANINGS: ReadonlyMap<string, string> = new Map(Object.entries(EVIDENCE_WORDS));
+export const evidenceMeaning = (word: string): string | null => MEANINGS.get(word) ?? null;
+
 /** The evidence marks (ADR 0004): each step, held or not. */
 export type LadderMarks = Readonly<Record<LadderStep, boolean>>;
 

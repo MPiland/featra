@@ -45,7 +45,10 @@ describe("card.update writes to the owner copy", () => {
   it("writes a story owned by a worktree to that worktree's file, not main's", async () => {
     const mainBefore = await repo.read(repo.main, "STORY-1");
     const r = await edit("STORY-1", { field: "description", from: story1.description, to: "As a builder, I edit." });
-    expect(r).toMatchObject({ ok: true, view: { description: "As a builder, I edit.", owner: "worktree story-1" } });
+    expect(r).toMatchObject({
+      ok: true,
+      view: { description: "As a builder, I edit.", owner: "the story's branch story-1" },
+    });
     expect(parseCard(await repo.read(tree, "STORY-1")).description).toBe("As a builder, I edit.");
     expect(await repo.read(repo.main, "STORY-1")).toBe(mainBefore);
   });
@@ -99,9 +102,12 @@ describe("card.update refuses", () => {
     // STORY-1 is now owned by feature/1, which no working tree has checked out.
     const before = await repo.read(repo.main, "STORY-1");
     const view = cardViewIn(await scanner.scan(repo.main), "STORY-1");
-    expect(view).toMatchObject({ owner: "feature branch feature/1", readOnly: "Check out feature/1 to edit it." });
+    expect(view).toMatchObject({
+      owner: "feature branch feature/1",
+      readOnly: "Switch the project to feature/1 to edit it.",
+    });
     const r = await edit("STORY-1", { field: "title", from: "STORY-1", to: "x" });
-    expect(r).toMatchObject({ ok: false, error: "Check out feature/1 to edit it." });
+    expect(r).toMatchObject({ ok: false, error: "Switch the project to feature/1 to edit it." });
     expect(await repo.read(repo.main, "STORY-1")).toBe(before);
   });
 
@@ -118,7 +124,7 @@ describe("a pane edit of a card a worktree owns (STORY-49)", () => {
   it("appends the by:user content entry to the worktree's copy, and main's file is untouched", async () => {
     const mainBefore = await repo.read(repo.main, "STORY-1");
     const r = await edit("STORY-1", { field: "title", from: story1.title, to: "Renamed in the pane" });
-    expect(r).toMatchObject({ ok: true, view: { title: "Renamed in the pane", owner: "worktree story-1" } });
+    expect(r).toMatchObject({ ok: true, view: { title: "Renamed in the pane", owner: "the story's branch story-1" } });
     const mine = parseCard(await repo.read(tree, "STORY-1"));
     expect(mine.history.at(-1)).toMatchObject({ field: "content", to: "title", by: "user" });
     expect(mine.history.at(-1)?.from).toBe(JSON.stringify({ title: story1.title }));

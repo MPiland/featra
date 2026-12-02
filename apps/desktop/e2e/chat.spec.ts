@@ -53,15 +53,15 @@ test("a Developer chat streams replies, shows tool rows, asks before a tool that
     // AC3 and AC5: each tool is one collapsed row; the one that needs approval asks, and the user denies it.
     await composer(page).fill("use a tool");
     await composer(page).press("Enter");
-    await log(page).getByRole("group", { name: "Approve Bash" }).getByRole("button", { name: "Deny" }).click();
+    await log(page).getByRole("group", { name: "Approve: Run tests" }).getByRole("button", { name: "Deny" }).click();
     await expect(log(page)).toContainText("Done.");
     const read = log(page).getByRole("button", { name: /^Read/ });
-    await expect(read).toHaveText("ReadREADME.md");
+    await expect(read).toHaveText("Read README.md");
     await expect(read).toHaveAttribute("aria-expanded", "false");
     await read.click();
     await expect(log(page)).toContainText("# Demo project");
-    const bash = log(page).getByRole("button", { name: /^Bash/ });
-    await expect(bash).toHaveText("Bashnpm testDenied");
+    const bash = log(page).getByRole("button", { name: /^Ran tests/ });
+    await expect(bash).toHaveText("Ran testsDenied");
     await bash.click();
     await expect(log(page)).toContainText(denyMessage());
 

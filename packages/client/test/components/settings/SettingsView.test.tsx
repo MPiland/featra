@@ -190,7 +190,7 @@ describe("AC4: every setting is reachable and changeable by keyboard", () => {
 
     await user.click(navButton(WORK, "Project"));
     await projectLoaded();
-    const worktrees = switchFor("Use a worktree per story");
+    const worktrees = switchFor("Give each story its own folder");
     worktrees.focus();
     await user.keyboard(" ");
     await within(row(worktrees)).findByText("Overridden");
@@ -198,7 +198,7 @@ describe("AC4: every setting is reachable and changeable by keyboard", () => {
     expect(projectFiles.get(PROJECT.dir)).toEqual({ worktrees: false });
     // Reset sits by the label, before the switch: Shift+Tab reaches it.
     await user.tab({ shift: true });
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Reset Use a worktree per story/ }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Reset Give each story its own folder/ }));
     await user.keyboard("{Enter}");
     await waitFor(() => expect(within(row(worktrees)).queryByText("Overridden")).toBeNull());
     expect(projectFiles.get(PROJECT.dir)).toEqual({});

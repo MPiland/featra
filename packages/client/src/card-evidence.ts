@@ -17,8 +17,6 @@ export const EVIDENCE_COPY = {
   rowTip: (level: LadderStep | null, done: number, total: number) =>
     `${level ? LADDER_LABELS[level] : "No evidence"} · ${done} of ${total} proven`,
   proven: (done: number, total: number) => `${done} of ${total} proven`,
-  /** A criterion ticked with no passing linked test (shown as the ladder's Reported): a claim, not done. */
-  reportedTip: "Ticked, with no passing test yet",
   gaps: "Missing evidence",
   /** What a gap whose action sits in the action bar points to. */
   sendBackHint: "Send back to ask for tests.",

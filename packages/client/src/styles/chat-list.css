@@ -114,18 +114,32 @@
   background-color: var(--tx3);
 }
 
-.chat-think {
+/* The agent's thinking, and the text as written behind Details where a view left machine detail out (STORY-81). */
+.chat-think,
+.more-details {
   color: var(--tx3);
 }
 
-.chat-think summary {
+.chat-think summary,
+.more-details summary {
   cursor: pointer;
 }
 
-.chat-think p {
+.chat-think p,
+.more-details pre {
   margin: var(--space-1) 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.more-details {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.more-details pre {
+  max-height: 240px;
+  overflow: auto;
 }
 
 .chat-tool {
@@ -157,6 +171,10 @@
   color: var(--tx2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-tool-mark {
+  margin-left: auto;
 }
 
 .chat-tool-mark,

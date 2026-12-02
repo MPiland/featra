@@ -80,7 +80,7 @@ describe("a story owned somewhere else", () => {
     await inWorktree(feature);
     const at = f.head();
     await expect(f.review.approve(f.repo.main, feature)).rejects.toThrow(
-      `STORY-91 is in worktree story-91; move it out of ${feature} first.`,
+      `STORY-91 is in the story's branch story-91; move it out of ${feature} first.`,
     );
     expect(f.head()).toBe(at);
     expect((await f.read(feature)).status).toBe("draft");
@@ -91,7 +91,7 @@ describe("a story owned somewhere else", () => {
     await inWorktree(feature);
     const before = await f.files();
     await expect(f.review.reject(f.repo.main, feature)).rejects.toThrow(
-      `STORY-91 is in worktree story-91; move it out of ${feature} first.`,
+      `STORY-91 is in the story's branch story-91; move it out of ${feature} first.`,
     );
     expect(await f.files()).toEqual(before);
   });

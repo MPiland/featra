@@ -38,14 +38,15 @@ function setup(state: { enabled?: boolean; focused?: boolean } = {}) {
 }
 
 describe("AC3: notifications", () => {
-  it("shows one for an approval as it arrives when Featra isn't focused, naming the chat and the tool", () => {
+  it("shows one for an approval as it arrives when Featra isn't focused, naming the chat and, in words, what the call asks", () => {
     const { notifier, shown } = setup();
     notifier.asked(approval);
     expect(shown).toHaveLength(1);
     expect(shown[0]?.title).toBe("Featra");
     expect(shown[0]?.body).toBe(notificationBody(approval));
     expect(shown[0]?.body).toContain("Fix the build");
-    expect(shown[0]?.body).toContain("Bash");
+    expect(shown[0]?.body).toContain("Run tests");
+    expect(shown[0]?.body).not.toContain("Bash");
   });
 
   it("shows one for a question too", () => {

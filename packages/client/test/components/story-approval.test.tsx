@@ -25,7 +25,7 @@ describe("AC3: an approval a story session still needs", () => {
       story: "STORY-5",
     });
     const log = screen.getByRole("log", { name: CHAT_COPY.transcript });
-    const prompt = await within(log).findByRole("group", { name: `${CHAT_COPY.approve} Bash` });
+    const prompt = await within(log).findByRole("group", { name: CHAT_COPY.approveTool("Run a command") });
     expect(within(prompt).getByText("Asked by the session of STORY-5")).toBeTruthy();
     await app.user.click(within(prompt).getByRole("button", { name: CHAT_COPY.allow }));
     expect(app.calls).toContain("chat.approve:chat-1:c1:allow");

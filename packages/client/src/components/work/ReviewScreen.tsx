@@ -10,6 +10,7 @@ import { StoryChecks } from "./StoryChecks.tsx";
 import { StoryPr } from "./StoryPr.tsx";
 import { useReview } from "./useReview.ts";
 import { Button } from "../controls/Button.tsx";
+import { BackIcon } from "../icons.tsx";
 import { Page, PageHeader } from "../Page.tsx";
 
 type Actions = Pick<
@@ -137,7 +138,8 @@ export function ReviewScreen({
           id="review-title"
           headingRef={heading}
           lead={
-            <Button size="sm" onClick={onBack}>
+            <Button variant="ghost" size="sm" onClick={onBack}>
+              <BackIcon />
               {REVIEW_COPY.back}
             </Button>
           }

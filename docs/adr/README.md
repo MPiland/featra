@@ -87,3 +87,4 @@ What becomes easier or harder, and what we must now do.
 | [0053](0053-one-set-of-controls.md)                              | One set of controls: Button, Dropdown and one field style                                                | proposed |
 | [0054](0054-evidence-first-on-the-card.md)                       | Evidence first on the card: the ladder, criteria standing, gaps, one action bar, one tone map            | proposed |
 | [0055](0055-one-page-layout-and-auto-save.md)                    | One page layout, and Settings fields that save themselves                                                | proposed |
+| [0056](0056-plain-language-tool-labels-and-hidden-detail.md)     | Plain language: tool labels, hidden machine detail and evidence words                                    | proposed |

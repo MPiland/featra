@@ -37,6 +37,8 @@ export interface Progress {
 export function progressLabel(done: number, total: number, unit: ProgressMode | "features"): string {
   const [one, many] =
     unit === "stories" ? ["story", "stories"] : unit === "tasks" ? ["task", "tasks"] : ["feature", "features"];
+  // Nothing to count yet reads as that, not "0 of 0" (STORY-81).
+  if (total === 0) return `No ${many} yet`;
   return `${done} of ${total} ${total === 1 ? one : many} done`;
 }
 

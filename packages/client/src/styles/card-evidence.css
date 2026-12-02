@@ -91,6 +91,18 @@
   color: var(--tx2);
 }
 
+/* An evidence word (STORY-81): its definition shows in the shared tooltip, and a dotted underline says it has one. The
+   word is the tooltip's anchor. */
+.evidence-word {
+  position: relative;
+  cursor: help;
+}
+
+.evidence-word:not(.ladder-step) {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
 /* A criterion ticked with no passing test: the word Reported where a tick would be. */
 .ac-reported {
   flex: none;

@@ -6,7 +6,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { GAP_COPY, LADDER_LABELS } from "@featra/work-format/evidence-ladder";
+import { EVIDENCE_WORDS, GAP_COPY, LADDER_LABELS } from "@featra/work-format/evidence-ladder";
 import { PR_STAGE_COPY } from "@featra/work-format/pr-stage";
 import {
   ABANDON_COPY,
@@ -102,7 +102,7 @@ describe("AC2: a criterion ticked without a passing linked test is Reported", ()
     const { pane } = await openPane("In Review");
     const section = within(pane).getByRole("region", { name: "Acceptance criteria" });
     const ticked = within(section).getByText("Spawns five").closest("li") as HTMLElement;
-    expect(within(ticked).getByText(LADDER_LABELS.reported).getAttribute("data-tip")).toBe(EVIDENCE_COPY.reportedTip);
+    expect(within(ticked).getByText(LADDER_LABELS.reported).getAttribute("data-tip")).toBe(EVIDENCE_WORDS.Reported);
     expect(ticked.getAttribute("data-standing")).toBe("reported");
     expect(section.textContent).toContain(EVIDENCE_COPY.proven(0, 2));
   });

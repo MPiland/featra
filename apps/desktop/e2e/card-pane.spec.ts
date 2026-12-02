@@ -97,7 +97,7 @@ test.describe("STORY-4: the card pane", () => {
       expect(Math.abs(paneBox!.height - main!.height)).toBeLessThanOrEqual(2);
 
       // AC2: the card's parts, read from the worktree that owns it.
-      await expect(pane.getByText("Saved to worktree claude/story-2-pane")).toBeVisible();
+      await expect(pane.getByText("Saved to the story's branch claude/story-2-pane")).toBeVisible();
       await expect(pane.getByRole("region", { name: "Acceptance criteria" })).toBeVisible();
       await expect(pane.getByRole("list", { name: "Evidence" })).toBeVisible();
 
@@ -105,7 +105,7 @@ test.describe("STORY-4: the card pane", () => {
       await pane.getByRole("button", { name: `User story: ${STORY_TEXT}` }).click();
       const field = pane.getByRole("textbox", { name: "User story" });
       await field.fill("As a builder, I edit a card in place.");
-      await pane.getByText("Saved to worktree claude/story-2-pane").click();
+      await pane.getByText("Saved to the story's branch claude/story-2-pane").click();
       await expect(
         pane.getByRole("button", { name: "User story: As a builder, I edit a card in place." }),
       ).toBeVisible();
@@ -200,7 +200,7 @@ async function openStory(page: Page, expand = true) {
   if (expand) await list.getByRole("button", { name: "Cards and the feature list" }).click();
   await list.getByRole("button", { name: "Card pane" }).click();
   const pane = page.getByRole("complementary", { name: "STORY-2 card" });
-  await expect(pane.getByText("Saved to worktree claude/story-2-pane")).toBeVisible();
+  await expect(pane.getByText("Saved to the story's branch claude/story-2-pane")).toBeVisible();
   return pane;
 }
 

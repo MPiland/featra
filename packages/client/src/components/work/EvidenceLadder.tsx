@@ -1,4 +1,4 @@
-import { LADDER_LABELS, type EvidenceLadder } from "@featra/work-format/evidence-ladder";
+import { evidenceMeaning, LADDER_LABELS, type EvidenceLadder } from "@featra/work-format/evidence-ladder";
 import { stepTone } from "@featra/work-format/status-tones";
 import { EVIDENCE_COPY } from "../../card-evidence.ts";
 import { CheckIcon, CircleIcon } from "../icons.tsx";
@@ -13,7 +13,8 @@ export function LadderStepper({ ladder }: { ladder: EvidenceLadder }) {
       {ladder.steps.map(({ step, held }) => (
         <li
           key={step}
-          className={`ladder-step tone-${stepTone(ladder, step)}`}
+          className={`ladder-step evidence-word tone-${stepTone(ladder, step)}`}
+          data-tip={evidenceMeaning(LADDER_LABELS[step]) ?? undefined}
           aria-current={ladder.level === step ? "step" : undefined}
         >
           {held ? <CheckIcon /> : <CircleIcon />}

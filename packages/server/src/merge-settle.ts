@@ -32,9 +32,9 @@ export interface MergeResult {
 }
 
 export const SETTLE_NOTES = {
-  feature: (branch: string) => `${branch} couldn't take the card. Pull it, then merge again.`,
+  feature: (branch: string) => `${branch} couldn't take the card. Bring it up to date with GitHub, then merge again.`,
   ahead: (branch: string, commits: number) =>
-    `${branch} is ${commits === 1 ? "one commit" : `${commits} commits`} ahead of GitHub; push it.`,
+    `${branch} has ${commits === 1 ? "one commit" : `${commits} commits`} GitHub doesn't have yet; send ${commits === 1 ? "it" : "them"} to GitHub.`,
 } as const;
 
 /** The branch story `card` merges into: its feature's, while that isn't merged itself; null when there is none. */

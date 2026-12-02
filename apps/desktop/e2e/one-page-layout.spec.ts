@@ -101,7 +101,7 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
     await nav.getByRole("button", { name: "Work" }).click();
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const review = page.getByRole("region", { name: "Review FEAT-2" });
-    await expect(review.getByRole("heading", { name: "Review FEAT-2: Review" })).toBeVisible();
+    await expect(review.getByRole("heading", { name: "FEAT-2 Review" })).toBeVisible();
     expect(await column(page)).toEqual(inboxColumn);
     await uxShot(page, "feat21-page-review");
 
