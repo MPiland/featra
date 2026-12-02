@@ -69,7 +69,7 @@ test("Approve a feature on its review screen: off until CI passes, then one clic
     await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const screen = page.getByRole("region", { name: "Review FEAT-2" });
-    await expect(screen.getByRole("heading", { name: "Review FEAT-2: Ship" })).toBeVisible();
+    await expect(screen.getByRole("heading", { name: "FEAT-2 Ship" })).toBeVisible();
 
     // Every story is finished, so the feature's PR to main opens on its own, before any Accept: its CI runs first.
     await expect.poll(async () => (await gh.load()).prs[0]?.url, { timeout: 30_000 }).toBe(PR);

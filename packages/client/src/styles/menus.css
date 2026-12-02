@@ -30,8 +30,10 @@
   cursor: pointer;
 }
 
+/* The item under the pointer is filled; the one reached from the keyboard has the focus ring alone, never a ring on a
+   fill, so an open menu shows one mark of where you are (STORY-81). */
 .mi:hover,
-.mi:focus {
+.mi:focus:not(:focus-visible) {
   background: var(--menu-hover);
 }
 

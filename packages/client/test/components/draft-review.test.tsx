@@ -94,11 +94,11 @@ describe("AC1 and AC3: Approve", () => {
     let tries = 0;
     const { app, pane } = await chatWithDraft({
       review: {
-        approve: async () => (++tries === 1 ? { ok: false, error: "Main isn't checked out on main." } : { ok: true }),
+        approve: async () => (++tries === 1 ? { ok: false, error: "The project isn't on main." } : { ok: true }),
       },
     });
     await app.user.click(await within(pane).findByRole("button", { name: "Approve" }));
-    expect((await within(pane).findByRole("alert")).textContent).toBe("Main isn't checked out on main.");
+    expect((await within(pane).findByRole("alert")).textContent).toBe("The project isn't on main.");
     expect(button(pane, "Approve").disabled).toBe(false);
     expect(button(pane, "Reject").disabled).toBe(false);
     await app.user.click(button(pane, "Approve"));

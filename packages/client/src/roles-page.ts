@@ -30,7 +30,7 @@ export const ROLES_COPY = {
   problems: "Can't read some role files",
 } as const;
 
-const EFFORT_LABELS: Record<Effort, string> = {
+export const EFFORT_LABELS: Record<Effort, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",

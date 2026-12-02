@@ -1,10 +1,13 @@
 import type { CardEdit, CardView } from "../../card-pane.ts";
 import { CARD_COPY } from "../../card-pane.ts";
 import { LADDER_LABELS, type AcStanding } from "@featra/work-format/evidence-ladder";
+import { shownText } from "@featra/work-format/hidden-detail";
 import { standingTone } from "@featra/work-format/status-tones";
 import { EVIDENCE_COPY } from "../../card-evidence.ts";
 import { CheckIcon } from "../icons.tsx";
 import { InlineText, type InlineRefusal } from "../controls/InlineText.tsx";
+import { MoreDetails } from "../MoreDetails.tsx";
+import { EvidenceWord } from "./EvidenceWord.tsx";
 import { AcEvidence } from "./AcEvidence.tsx";
 import { AcProof } from "./AcProof.tsx";
 
@@ -40,18 +43,23 @@ export function TextSection(
   props: SectionProps & { field: "description" | "notes"; title: string; placeholder: string },
 ) {
   const { view, save, field, title, placeholder } = props;
+  // Front matter, session ids and temp or worktree paths are left out of what reads (STORY-81); Details and the editor
+  // keep the text as written.
+  const shown = shownText(view[field]);
   return (
     <section className="card-sec" aria-label={title}>
       <Heading title={title} />
       <InlineText
         label={title}
         value={view[field]}
+        shown={shown.text}
         placeholder={placeholder}
         multiline
         readOnly={view.readOnly !== null}
         nowLabel={CARD_COPY.now}
         onSave={(to, from) => save({ field, from, to }, (v) => v[field])}
       />
+      {shown.hidden && <MoreDetails text={view[field]} />}
     </section>
   );
 }
@@ -68,11 +76,7 @@ function Standing({ standing }: { standing: AcStanding }) {
       </span>
     );
   if (standing === "open") return <span className="box0" aria-hidden="true" />;
-  return (
-    <span className={`ac-reported tone-${standingTone(standing)}`} data-tip={EVIDENCE_COPY.reportedTip}>
-      {LADDER_LABELS.reported}
-    </span>
-  );
+  return <EvidenceWord word={LADDER_LABELS.reported} className={`ac-reported tone-${standingTone(standing)}`} />;
 }
 
 export function AcSection({ view, save }: SectionProps) {

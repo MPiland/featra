@@ -109,7 +109,7 @@ describe("Merging (AC2, AC5)", () => {
   });
 
   it("says what a merge left behind in place of the button", async () => {
-    const remains = ["The worktree /wt/story-5 is still there."];
+    const remains = ["The story's folder /wt/story-5 is still there."];
     const app = await reviewed({ review: { mergeStory: async () => ({ ok: true, remains }) } });
     const session = await openSession(app);
     await app.user.click(await within(session).findByRole("button", { name: "Merge STORY-5" }));

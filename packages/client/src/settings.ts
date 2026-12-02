@@ -95,7 +95,7 @@ export const WORK_SETTINGS: readonly WorkSettingDef[] = [
     label: "Auto-merge stories",
     help: "A story merges into its feature once it's Verified and Proven.",
   },
-  { key: "worktrees", kind: "toggle", label: "Use a worktree per story" },
+  { key: "worktrees", kind: "toggle", label: "Give each story its own folder" },
   {
     key: "mcp",
     kind: "toggle",

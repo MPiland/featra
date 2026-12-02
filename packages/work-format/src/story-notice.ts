@@ -4,6 +4,7 @@
  * (`message_session`). Pure and provider neutral: the app writes every notice, so none costs a model call.
  */
 import type { ChatEvent, TurnOutcome } from "./chat-events.ts";
+import { shownText } from "./hidden-detail.ts";
 import { parseId } from "./ids.ts";
 import type { Answers, Question } from "./questions.ts";
 import { isMerged } from "./history.ts";
@@ -122,7 +123,11 @@ export function oneLine(text: string, max = NOTICE_SUMMARY_MAX): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
-/** The last reply block of the turn `events` ends with: what the agent said last, before the user's next message. */
+/**
+ * The last reply block of the turn `events` ends with: what the agent said last, before the user's next message, as the
+ * user reads it (STORY-81): its front matter, session ids and machine paths are left out before it is made one line,
+ * since a one-line summary has no Details. The reply as written stays in the story's own chat.
+ */
 export function lastMessage(events: readonly ChatEvent[]): string {
   const turn: string[] = [];
   let block: string | null = null;
@@ -132,7 +137,7 @@ export function lastMessage(events: readonly ChatEvent[]): string {
     block ??= e.block;
     if (e.block === block) turn.unshift(e.delta);
   }
-  return oneLine(turn.join(""));
+  return oneLine(shownText(turn.join("")).text);
 }
 
 /** What a notice says of a turn that ended `outcome`: why it failed, when it did and said, else its last message. */
@@ -140,7 +145,7 @@ export function turnSummary(events: readonly ChatEvent[], outcome: TurnOutcome):
   if (outcome === "failed") {
     for (const e of events.toReversed()) {
       if (e.type === "user") break;
-      if (e.type === "problem" && e.problem.type === "failed") return oneLine(e.problem.message);
+      if (e.type === "problem" && e.problem.type === "failed") return oneLine(shownText(e.problem.message).text);
     }
   }
   return lastMessage(events);

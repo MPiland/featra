@@ -20,7 +20,7 @@ export const MERGE_MESSAGES = {
   gone: "That card is gone.",
   notStory: (id: string) => `${id} isn't a story.`,
   merged: (id: string) => `${id} is already merged.`,
-  noWorktree: (id: string) => `${id} has no worktree to merge.`,
+  noWorktree: (id: string) => `${id} has no folder of its own to merge.`,
   noFeature: (id: string) => `${id} has no feature branch to merge into.`,
   readOnly: "Can't edit it here.",
   notReady: (id: string, status: string) => `${id} is ${status}. A story merges from review on.`,
@@ -34,7 +34,7 @@ export const MERGE_MESSAGES = {
     `GitHub says ${id}'s PR conflicts, but Featra couldn't tell which files. Check the PR.`,
   working: (id: string) => `${id} is working. Stop it or wait for its turn to end.`,
   dirty: (id: string, files: readonly string[]) =>
-    `${id} has uncommitted changes: ${fileList(files)}. Commit them first.`,
+    `${id} has changes not committed yet: ${fileList(files)}. Commit them first.`,
   stale: (id: string) => `${id}'s checks haven't passed on its latest commit yet.`,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,

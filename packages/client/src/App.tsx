@@ -32,6 +32,7 @@ import { buildAppMenu, listShortcuts, type MenuActions } from "./menu.ts";
 import { canGoBack, canGoForward, currentView, entryChat, entryView, initialNav, leaveChats } from "./navigation.ts";
 import { useAppNav } from "./use-app-nav.ts";
 import { firstSettingsPage, type SettingsPage } from "./settings-pages.ts";
+import { placeTips } from "./tip-placement.ts";
 import { viewDef } from "./views.ts";
 import { sameBoardProjects, withWorkLayout, workLayoutOf, type WorkLayout } from "./work-layout.ts";
 import { DEFAULT_ZOOM, zoomIn, zoomOut } from "./zoom.ts";
@@ -185,6 +186,8 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
   useShortcuts(bridge.platform, actions);
 
   usePrFocus(bridge.work);
+  // Each tooltip stays inside the window and its scroll container (STORY-81 review S1).
+  useEffect(() => placeTips(document), []);
 
   useEffect(() => {
     document.title = `Featra · ${title}`;

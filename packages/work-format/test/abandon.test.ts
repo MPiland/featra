@@ -169,11 +169,11 @@ describe("the warning (AC1)", () => {
     expect(atRisk(w)).toBe(true);
     const lines = warningLines(w);
     expect(lines.risks).toEqual([
-      "7 uncommitted files: a.ts, b.ts, c.ts, d.ts, e.ts and 2 more",
+      "7 files with changes not committed: a.ts, b.ts, c.ts, d.ts, e.ts and 2 more",
       "1 commit only on this branch: abc1234 Add a",
       "PR #12 closes",
     ]);
-    expect(lines.removes).toBe("Its worktree and the branch claude/story-1-x are removed, here and on origin.");
+    expect(lines.removes).toBe("Its folder and the branch claude/story-1-x are removed, here and on origin.");
   });
 
   it("is a plain question when nothing would be lost", () => {
@@ -181,7 +181,7 @@ describe("the warning (AC1)", () => {
     expect(atRisk(w)).toBe(false);
     expect(warningLines(w)).toEqual({
       risks: [],
-      removes: "Its worktree and the branch claude/story-1-x are removed.",
+      removes: "Its folder and the branch claude/story-1-x are removed.",
     });
     expect(warningLines(warning({ branch: null })).removes).toBe(ABANDON_COPY.cardOnly);
   });

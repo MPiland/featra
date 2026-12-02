@@ -112,7 +112,7 @@ test("Review a feature: summary, proof and run links, Files changed, then the De
     // AC1: Review on the active feature's row opens its review screen in place of the list.
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const screen = page.getByRole("region", { name: "Review FEAT-2" });
-    await expect(screen.getByRole("heading", { name: "Review FEAT-2: Review" })).toBeVisible();
+    await expect(screen.getByRole("heading", { name: "FEAT-2 Review" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Work list" })).toHaveCount(0);
 
     // AC2: each story's user story and stage, and the files and lines it changed, from git.

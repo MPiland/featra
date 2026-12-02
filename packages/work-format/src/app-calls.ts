@@ -8,16 +8,13 @@ import { REPORT_BUG_TOOL } from "./bug-copy.ts";
 import type { ChatItem } from "./chat-state.ts";
 import { REQUEST_ACTION_TOOL } from "./action-request.ts";
 import { REQUEST_MERGE_TOOL } from "./merge-copy.ts";
+import { baseToolName } from "./tool-label.ts";
 import { isRecord } from "./utils/guards.ts";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
 /** The tools whose calls the app shows as its own card. */
 export const APP_CARD_TOOLS: ReadonlySet<string> = new Set([REQUEST_ACTION_TOOL, REQUEST_MERGE_TOOL, REPORT_BUG_TOOL]);
-
-/** Whether `name` is an agent's name for Featra's MCP tool `tool`: the provider prefixes it with the server's name. */
-const callsTool = (name: string, tool: string) =>
-  name.endsWith(`__${tool}`) || name.endsWith(`.${tool}`) || name.endsWith(`/${tool}`);
 
 /** The app's card for a tool call: the row the app's own request made, which asked the user. */
 const isCard = (item: ToolItem) =>
@@ -46,7 +43,7 @@ export function cardCalls(items: readonly ChatItem[]): ReadonlySet<string> {
       const row = items[i];
       if (row?.kind === "user") return;
       if (row === undefined) continue;
-      if (row.kind !== "tool" || taken.has(row.id) || row.name === card.name || !callsTool(row.name, card.name)) {
+      if (row.kind !== "tool" || taken.has(row.id) || row.name === card.name || baseToolName(row.name) !== card.name) {
         continue;
       }
       if (!sameAsk(row.input, card.input)) continue;

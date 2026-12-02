@@ -1,4 +1,4 @@
-import { REQUEST_ACTION_TOOL, actionAsk, normalizeInboxItem, type InboxItem } from "@featra/work-format";
+import { REQUEST_ACTION_TOOL, actionAsk, normalizeInboxItem, toolLabel, type InboxItem } from "@featra/work-format";
 
 /** What the notifier needs from Electron and the app, so its rules run in tests without either. */
 export interface NotifierDeps {
@@ -23,7 +23,8 @@ export function notificationBody(item: InboxItem): string {
   // An agent's request to the user (STORY-68) says what it asks, as a question does, not "approve request_action".
   const action = request.type === "approval" && request.name === REQUEST_ACTION_TOOL ? actionAsk(request.input) : null;
   if (action) return `${item.chatName}: ${cut(action.title)}`;
-  if (request.type === "approval") return `${item.chatName}: approve ${request.name}`;
+  // An approval says what the call asks to do, in words (STORY-81), never the raw tool name.
+  if (request.type === "approval") return `${item.chatName}: ${toolLabel(request.name, request.input).ask}?`;
   return `${item.chatName}: ${cut(request.questions[0]?.question ?? "")}`;
 }
 

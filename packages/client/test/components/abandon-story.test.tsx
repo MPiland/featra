@@ -76,7 +76,7 @@ describe("the warning (AC1)", () => {
       .getAllByRole("listitem")
       .map((li) => li.textContent);
     expect(risks).toEqual([
-      "1 uncommitted file: notes.txt",
+      "1 file with changes not committed: notes.txt",
       "1 commit only on this branch: abc1234 Add a",
       "PR #12 closes",
     ]);

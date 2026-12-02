@@ -86,7 +86,7 @@ describe("Review on an active feature (STORY-69 AC1)", () => {
     const button = await screen.findByRole("button", { name: "Review FEAT-2" });
     await app.user.click(button);
     const shown = await screenOf();
-    expect(within(shown).getByRole("heading", { name: "Review FEAT-2: Delegation" })).toBeTruthy();
+    expect(within(shown).getByRole("heading", { name: "FEAT-2 Delegation" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Work list" })).toBeNull();
     await app.user.click(within(shown).getByRole("button", { name: "Back" }));
     await screen.findByRole("region", { name: "Work list" });

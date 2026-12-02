@@ -192,7 +192,7 @@ describe("AC6: a stale copy is flagged with Apply to owner and Discard", () => {
     renderApp({ work: staleWork });
     const item = within(await staleList()).getByRole("listitem");
     expect(item.textContent).toContain("STORY-2 · Edited outside its owner");
-    expect(item.textContent).toContain("Changed in main. The card is owned by worktree claude/story-2.");
+    expect(item.textContent).toContain("Changed in main. The card is owned by the story's branch claude/story-2.");
     expect(
       within(item)
         .getAllByRole("button")

@@ -211,7 +211,7 @@ describe("a story moving into review (AC2)", () => {
     await w.repo.commitOn(FEATURE_BRANCH, async () => {}, "elsewhere");
     w.repo.git(w.repo.main, "push", "-q", "origin", `${FEATURE_BRANCH}:${STORY_BRANCH}`);
     await w.move("In Review");
-    expect(prOf()?.note).toMatch(/^Couldn't push the story's branch/);
+    expect(prOf()?.note).toMatch(/^Couldn't send the story's branch to GitHub/);
     expect(await w.callsOf("api")).toEqual([]);
   });
 });

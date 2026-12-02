@@ -104,7 +104,11 @@ describe("card.watch and card.update (ADR 0017)", () => {
     try {
       socket.send({ id: 10, method: "card.watch", params: { dir: repo.main, id: "STORY-1" } });
       const answer = await socket.next((f) => f.id === 10);
-      expect(answer.result).toMatchObject({ id: "STORY-1", title: "Edited in main", owner: "worktree claude/story-1" });
+      expect(answer.result).toMatchObject({
+        id: "STORY-1",
+        title: "Edited in main",
+        owner: "the story's branch claude/story-1",
+      });
 
       const started = Date.now();
       await repo.write(tree, card("STORY-1", "story", "FEAT-1", "Ready", { title: "Edited outside", notes: "n" }));

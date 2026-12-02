@@ -88,7 +88,7 @@ describe("apply to owner", () => {
     const before = await repo.read(repo.main, "STORY-1");
     expect(await actions.apply(repo.main, KEY)).toEqual({
       ok: false,
-      error: "The owner, feature branch feature/1, isn't checked out. Check it out first.",
+      error: "The owner, feature branch feature/1, isn't open in the project. Switch the project to it first.",
     });
     expect(await repo.read(repo.main, "STORY-1")).toBe(before);
   });

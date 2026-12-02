@@ -48,7 +48,8 @@ describe("AC1: a request unanswered for the wait also appears in the Inbox with 
     const item = within(list).getByRole("listitem");
     expect(within(item).getByRole("button", { name: "test it" })).toBeTruthy();
     expect(within(item).getByText("STORY-9")).toBeTruthy();
-    expect(within(item).getByText("Bash")).toBeTruthy();
+    expect(within(item).getByText("Run tests")).toBeTruthy();
+    expect(within(item).queryByText("Bash")).toBeNull();
     expect(within(item).getByText(/"command": "npm test"/)).toBeTruthy();
   });
 

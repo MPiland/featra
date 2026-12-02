@@ -18,6 +18,7 @@ import type { EvidenceBridge } from "../../evidence.ts";
 import { EvidenceContext } from "./AcEvidence.tsx";
 import { AcSection, TaskSection, TextSection, type SaveEdit } from "./CardSections.tsx";
 import { LadderStepper } from "./EvidenceLadder.tsx";
+import { EvidenceWord } from "./EvidenceWord.tsx";
 import { EvidenceGaps, gapOffers, type GapRunners } from "./EvidenceGaps.tsx";
 import { StoryAgent } from "./story-agents.tsx";
 
@@ -145,7 +146,7 @@ export function CardPane({
                 />
               )}
               {/* Held back from auto-merge (STORY-61): said beside the stage, as on the story's row. */}
-              {view.held && <span className="meta card-held">{MERGE_COPY.held}</span>}
+              {view.held && <EvidenceWord word={MERGE_COPY.held} className="meta card-held" />}
             </span>
             {view.parentOptions.length > 0 && !readOnly && (
               <>

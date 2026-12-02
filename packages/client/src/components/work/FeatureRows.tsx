@@ -14,6 +14,7 @@ import { HoldStory } from "./HoldStory.tsx";
 import { MergeStory } from "./MergeStory.tsx";
 import { PrChip } from "./PrChip.tsx";
 import { LadderPips } from "./EvidenceLadder.tsx";
+import { EvidenceWord } from "./EvidenceWord.tsx";
 import { StoryAgent, StoryAgentsContext } from "./story-agents.tsx";
 import { shownCells } from "../../work-columns.ts";
 import { useWorkColumns } from "./work-columns-context.tsx";
@@ -25,7 +26,9 @@ export function Status({ tone, label }: { tone: Tone; label: string }) {
   return (
     <span className={`st tone-${tone}`}>
       <span className="dot" aria-hidden="true" />
-      <span className="st-label">{label}</span>
+      <span className="st-label" title={label}>
+        {label}
+      </span>
     </span>
   );
 }
@@ -76,6 +79,8 @@ export function Story({ story }: { story: StoryRow }) {
           aria-expanded={shown}
           aria-controls={shown ? paneId : undefined}
           aria-describedby={evidenceId}
+          // Cut short in a narrow column, the whole title shows on hover (STORY-81).
+          title={story.title}
           onClick={() => open(story.id)}
         >
           {story.title}
@@ -89,8 +94,8 @@ export function Story({ story }: { story: StoryRow }) {
         {story.awaiting && <AcceptStory id={story.id} actions={agents.acceptance} into={below} />}
         <MergeStory id={story.id} mergeable={story.mergeable} merge={agents.merge} besideAccept={story.awaiting} />
         <HoldStory id={story.id} held={story.held} hold={agents.hold} />
-        {story.held && <span className="meta">· {MERGE_COPY.held}</span>}
-        {story.merged && <span className="meta">· {MERGE_COPY.merged}</span>}
+        {story.held && <EvidenceWord word={MERGE_COPY.held} before="· " className="meta" />}
+        {story.merged && <EvidenceWord word={MERGE_COPY.merged} before="· " className="meta" />}
         {prInMeta && pr}
       </span>
     </span>
@@ -144,7 +149,7 @@ export function Feature({ feature }: { feature: FeatureRow }) {
         <span role="cell" className="fn">
           <button type="button" className="row-toggle" data-control="disclosure" aria-expanded={open} onClick={toggle}>
             <ChevronRightIcon />
-            <span>{title}</span>
+            <span title={title}>{title}</span>
           </button>
           {feature.review && (
             <span className="badge-review" role="img" aria-label={`${feature.id} draft, needs review`}>

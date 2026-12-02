@@ -44,7 +44,7 @@ export const WORK_GROUPS: readonly { title: string; keys: readonly WorkSettingKe
   { title: "Agents", keys: ["worktrees", "mcp", "browserTools", "knowledge", "maxStoryAgents"] },
 ];
 
-const THEME_LABELS: Record<ThemeChoice, string> = { system: "System", light: "Light", dark: "Dark" };
+export const THEME_LABELS: Record<ThemeChoice, string> = { system: "System", light: "Light", dark: "Dark" };
 export const THEME_OPTIONS: readonly ChoiceDef<ThemeChoice>[] = THEME_CHOICES.map((t) => ({
   value: t,
   label: THEME_LABELS[t],

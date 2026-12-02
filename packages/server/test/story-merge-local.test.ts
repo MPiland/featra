@@ -81,7 +81,7 @@ describe("a turn that runs mid-merge (review fix)", () => {
     m.onRetire = () => writeFile(join(w.tree, "late.txt"), "written as the session ended\n");
     const { remains } = await merge();
     expect(remains).toHaveLength(2);
-    expect(remains[0]).toMatch(/^The worktree .+ has uncommitted changes, so it's still there\.$/);
+    expect(remains[0]).toMatch(/^The story's folder .+ has changes not committed yet, so it's still there\.$/);
     expect(remains[1]).toBe(REMOVE_NOTES.branch(STORY_BRANCH));
     expect(m.treeExists()).toBe(true);
     expect(await readFile(join(w.tree, "late.txt"), "utf8")).toBe("written as the session ended\n");

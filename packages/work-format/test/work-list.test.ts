@@ -125,7 +125,7 @@ describe("buildWorkList", () => {
       config,
     );
     expect(l.stale).toEqual([
-      { key: "main|p.md", cardId: "STORY-1", where: "main", owner: "worktree claude/story-1", path: "p.md" },
+      { key: "main|p.md", cardId: "STORY-1", where: "main", owner: "the story's branch claude/story-1", path: "p.md" },
     ]);
     expect(copyKey(loc, "p.md")).toBe("worktree:/wt/s1|p.md");
     expect(copyKey({ kind: "feature", branch: "feature/1" }, "p.md")).toBe("feature:feature/1|p.md");

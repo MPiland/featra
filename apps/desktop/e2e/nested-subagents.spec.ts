@@ -31,7 +31,7 @@ test("a subagent nests under its session with a live read-only transcript, names
     const composer = page.getByRole("textbox", { name: "Message" });
     await composer.fill("spawn a subagent");
     await composer.press("Enter");
-    const prompt = log.getByRole("group", { name: "Approve Bash" });
+    const prompt = log.getByRole("group", { name: "Approve: Run tests" });
     await expect(prompt).toContainText("Asked by the subagent Review the diff");
 
     // AC1: it is nested under the session in the sidebar.

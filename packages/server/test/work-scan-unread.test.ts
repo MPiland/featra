@@ -47,7 +47,7 @@ afterAll(async () => {
 const storyOf = (list: WorkList) =>
   list.epics.flatMap((e) => e.features.flatMap((f) => f.stories)).find((s) => s.id === "STORY-1");
 
-const OWNER = "worktree claude/story-1-work";
+const OWNER = "the story's branch claude/story-1-work";
 const seen = async () => {
   const list = await scanner.list(repo.main);
   return { story: storyOf(list), problems: list.problems };
@@ -55,7 +55,7 @@ const seen = async () => {
 const FROM_FEATURE = {
   story: expect.objectContaining({ title: "On the feature branch", stage: "Ready" }),
   problems: [
-    expect.stringMatching(/^Can't read \.featra\/cards\/STORY-1-card\.md in worktree claude\/story-1-work: /),
+    expect.stringMatching(/^Can't read \.featra\/cards\/STORY-1-card\.md in the story's branch claude\/story-1-work: /),
     `STORY-1 can't be read in its owner (${OWNER}); showing feature branch feature/1.`,
   ],
 };

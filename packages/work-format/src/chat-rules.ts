@@ -3,6 +3,7 @@
  * Each rule is narrow and fails closed: a call it can't place gets no rule, so Allow for this chat isn't offered and
  * the call is always asked about.
  */
+import { everyCall } from "./tool-label.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** A rule Allow for this chat remembers: calls with the same `key` are the same permission; `covers` says what. */
@@ -130,6 +131,6 @@ export function chatRule(name: string, input: unknown, cwd: string, realPath?: R
     const host = url === null ? null : hostOf(url);
     return host === null ? null : { key: `${name}\u0000${host}`, covers: `Fetches from ${host}` };
   }
-  if (name.startsWith("mcp__")) return { key: name, covers: `Every ${name} call` };
+  if (name.startsWith("mcp__")) return { key: name, covers: everyCall(name) };
   return null;
 }

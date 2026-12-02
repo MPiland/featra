@@ -38,9 +38,9 @@ export const SPAWN_MESSAGES = {
   /** `remains` says what a failed start couldn't take back; empty when it left nothing. */
   failed: (id: string, why: string, remains: readonly string[] = []) =>
     [`Couldn't start ${id}.`, why, ...remains].join(" "),
-  inUse: (id: string, branch: string) => `${id}'s branch ${branch} is checked out in another worktree.`,
+  inUse: (id: string, branch: string) => `${id}'s branch ${branch} is open in another folder.`,
   cardAdded: (branch: string) => `Its card was added to ${branch}.`,
-  folderStays: (folder: string) => `The worktree ${folder} is still there.`,
+  folderStays: (folder: string) => `The story's folder ${folder} is still there.`,
 } as const;
 
 export interface StorySpawnDeps {

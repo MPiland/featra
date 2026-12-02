@@ -114,23 +114,44 @@
   background-color: var(--tx3);
 }
 
-.chat-think {
+/* The agent's thinking, and the text as written behind Details where a view left machine detail out (STORY-81). */
+.chat-think,
+.more-details {
   color: var(--tx3);
 }
 
-.chat-think summary {
+.chat-think summary,
+.more-details summary {
   cursor: pointer;
 }
 
-.chat-think p {
+.chat-think p,
+.more-details pre {
   margin: var(--space-1) 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+.more-details {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.more-details pre {
+  max-height: 240px;
+  overflow: auto;
+}
+
+/* A tool call is quieter than the reply around it (STORY-81 review S2): one plain line in the secondary text colour,
+   with no frame, that opens on a click. A call waiting on the user, and an agent's question, keep the frame and the
+   weight: they ask for something. */
 .chat-tool {
-  border: 1px solid var(--line);
   border-radius: var(--radius-md);
+}
+
+.chat-tool.asks,
+.chat-question {
+  border: 1px solid var(--line);
 }
 
 .chat-tool-head {
@@ -139,14 +160,29 @@
   width: 100%;
   padding: var(--space-1-5) var(--space-2-5);
   border: 0;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--tx);
+  color: var(--tx2);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
+button.chat-tool-head:hover {
+  background: var(--row);
+}
+
 .chat-tool-name {
+  font-weight: var(--weight-regular);
+}
+
+.chat-tool.asks .chat-tool-head,
+.chat-question .chat-tool-head {
+  color: var(--tx);
+}
+
+.chat-tool.asks .chat-tool-name,
+.chat-question .chat-tool-name {
   font-weight: var(--weight-semibold);
 }
 
@@ -157,6 +193,10 @@
   color: var(--tx2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-tool-mark {
+  margin-left: auto;
 }
 
 .chat-tool-mark,

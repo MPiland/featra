@@ -91,7 +91,7 @@ describe("ruling 1: a revision changes every card or none", () => {
     };
     const blind = createDraftWriter({ scan: moved, now: () => NOW });
     await expect(blind.draft(repo.main, "chat-1", revision("Shaping, revised"))).rejects.toThrow(
-      "STORY-3 is owned by a branch that isn't checked out.",
+      "STORY-3 is on a branch the project isn't switched to.",
     );
     expect(await snapshot()).toEqual(before);
   });

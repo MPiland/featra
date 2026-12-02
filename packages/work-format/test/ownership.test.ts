@@ -57,6 +57,6 @@ describe("locations", () => {
     expect(sameLocation(MAIN, { kind: "main" })).toBe(true);
     expect(sameLocation(FEATURE_BRANCH, WORKTREE)).toBe(false);
     expect(sameLocation(WORKTREE, { ...WORKTREE })).toBe(true);
-    expect(locationLabel(WORKTREE)).toBe("worktree feat/1-story-1");
+    expect(locationLabel(WORKTREE)).toBe("the story's branch feat/1-story-1");
   });
 });

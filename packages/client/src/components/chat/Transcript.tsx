@@ -5,12 +5,13 @@ import type { Answers } from "@featra/work-format/questions";
 import type { ChatItem } from "@featra/work-format/chat";
 import { assertNever } from "@featra/work-format/guards";
 import { storyBrief } from "@featra/work-format/story-brief";
+import { foldToolRuns } from "@featra/work-format/tool-runs";
 import { CHAT_COPY, noticeText } from "../../chats.ts";
 import { AgentReply } from "./AgentReply.tsx";
 import { LogRow } from "./LogRow.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { StoryBrief } from "./StoryBrief.tsx";
-import { ToolRow } from "./ToolRow.tsx";
+import { ToolRow, ToolRunRow } from "./ToolRow.tsx";
 import { UserMessage, type LoadImage } from "./UserMessage.tsx";
 import { Button } from "../controls/Button.tsx";
 
@@ -74,10 +75,11 @@ export function Transcript({
 }) {
   const end = useRef<HTMLDivElement>(null);
   const last = items.at(-1);
-  // An app card (request_action, request_merge, report_bug) says all the agent's own row for that call does.
+  // An app card (request_action, request_merge, report_bug) says all the agent's own row for that call does. Finished
+  // calls of one kind in a row read as one line (STORY-81).
   const shown = useMemo(() => {
     const hidden = cardCalls(items);
-    return hidden.size === 0 ? items : items.filter((i) => i.kind !== "tool" || !hidden.has(i.id));
+    return foldToolRuns(hidden.size === 0 ? items : items.filter((i) => i.kind !== "tool" || !hidden.has(i.id)));
   }, [items]);
   useEffect(() => {
     if (last) end.current?.scrollIntoView?.({ block: "end" });
@@ -85,9 +87,13 @@ export function Transcript({
   return (
     <div className="chat-log" role="log" aria-label={CHAT_COPY.transcript}>
       <div className="chat-column">
-        {shown.map((item) => (
-          <Item key={item.key} item={item} actions={actions} />
-        ))}
+        {shown.map((item) =>
+          item.kind === "tools" ? (
+            <ToolRunRow key={item.key} run={item} onAnswer={actions.onAnswer} />
+          ) : (
+            <Item key={item.key} item={item} actions={actions} />
+          ),
+        )}
         {running && <p className="chat-working">{CHAT_COPY.working}</p>}
         <div ref={end} />
       </div>

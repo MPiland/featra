@@ -64,7 +64,8 @@ export const REVIEW_COPY = {
   review: "Review",
   reviewOf: (id: string) => `Review ${id}`,
   back: "Back",
-  title: (id: string, title: string) => `Review ${id}: ${title}`,
+  /** The page's heading: the feature, once. The page is named "Review FEAT-2", so the heading doesn't say Review again. */
+  title: (id: string, title: string) => `${id} ${title}`,
   summary: "Summary",
   byLead: "Written by the Dev Lead",
   stories: "Stories",

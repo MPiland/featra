@@ -3,6 +3,7 @@ import { actionAsk, REQUEST_ACTION_TOOL } from "@featra/work-format/action-reque
 import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import { bugAsk, REPORT_BUG_TOOL } from "@featra/work-format/bug-copy";
 import { REQUEST_MERGE_TOOL } from "@featra/work-format/merge-copy";
+import { toolLabel } from "@featra/work-format/tool-label";
 import { CHAT_COPY } from "../../chats.ts";
 import { ActionRequestPrompt } from "./ActionRequestPrompt.tsx";
 import { DenyWithReason } from "./DenyWithReason.tsx";
@@ -59,7 +60,7 @@ export function ApprovalPrompt({
   if (action) return <ActionRequestPrompt {...action} story={story} subagent={subagent} onAnswer={onAnswer} />;
 
   return (
-    <div className="chat-approval" role="group" aria-label={`${CHAT_COPY.approve} ${name}`}>
+    <div className="chat-approval" role="group" aria-label={CHAT_COPY.approveTool(toolLabel(name, input).ask)}>
       {story && <p className="meta">{CHAT_COPY.askedFor(story)}</p>}
       {subagent && <p className="meta">{CHAT_COPY.askedBySubagent(subagent)}</p>}
       <h3>{CHAT_COPY.input}</h3>

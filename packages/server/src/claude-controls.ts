@@ -34,7 +34,7 @@ export function thinkingOption(model: string): Pick<Options, "thinking"> {
   return ADAPTIVE_THINKING.has(model) ? { thinking: { type: "adaptive", display: "summarized" } } : {};
 }
 
-const MODEL_LABELS: Readonly<Record<string, string>> = {
+export const MODEL_LABELS: Readonly<Record<string, string>> = {
   default: "Default",
   sonnet: "Sonnet",
   opus: "Opus",
@@ -43,7 +43,7 @@ const MODEL_LABELS: Readonly<Record<string, string>> = {
   "opus[1m]": "Opus 1M",
 };
 
-const EFFORT_LABELS: Readonly<Record<Effort, string>> = {
+export const EFFORT_LABELS: Readonly<Record<Effort, string>> = {
   low: "Low",
   medium: "Medium",
   high: "High",
@@ -52,7 +52,7 @@ const EFFORT_LABELS: Readonly<Record<Effort, string>> = {
 };
 
 /** Claude's `default` mode is Featra's Ask (CONTEXT.md): every tool that needs approval asks. */
-const MODE_LABELS: Readonly<Record<ClaudeMode, string>> = {
+export const MODE_LABELS: Readonly<Record<ClaudeMode, string>> = {
   default: "Ask",
   acceptEdits: "Accept edits",
   plan: "Plan",

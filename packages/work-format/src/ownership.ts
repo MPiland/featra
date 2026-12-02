@@ -72,7 +72,7 @@ export function locationLabel(loc: OwnerLocation): string {
     case "feature":
       return `feature branch ${loc.branch}`;
     case "worktree":
-      return `worktree ${loc.branch}`;
+      return `the story's branch ${loc.branch}`;
     default:
       return assertNever(loc);
   }

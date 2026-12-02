@@ -23,7 +23,7 @@ export function Epic({ epic }: { epic: EpicRow }) {
             onClick={() => setOpen(!open)}
           >
             <ChevronRightIcon />
-            <span>{title}</span>
+            <span title={title}>{title}</span>
           </button>
         </h2>
         {epic.id !== null && <span className="meta">{WORK_COPY.epic}</span>}

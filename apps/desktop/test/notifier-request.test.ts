@@ -39,9 +39,9 @@ describe("AC4: a request is told as it arrives, saying what it asks", () => {
     expect(body).toMatch(/^Ship the release: Approve the app .*…$/);
   });
 
-  it("names the tool, as for any approval, when the input isn't a request", () => {
+  it("says what the call asks, as for any approval, when the input isn't a request", () => {
     const odd = request("x");
     if (odd.request.type === "approval") odd.request = { ...odd.request, input: { command: "ls" } };
-    expect(notificationBody(odd)).toBe(`Ship the release: approve ${REQUEST_ACTION_TOOL}`);
+    expect(notificationBody(odd)).toBe("Ship the release: Ask you to do something?");
   });
 });

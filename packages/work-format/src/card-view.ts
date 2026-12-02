@@ -32,7 +32,7 @@ export function readOnlyReason(owned: OwnedCard, checkedOut: boolean, baseBranch
   if (!sameLocation(owned.shownFrom, owned.owner)) return `Its owner, ${locationLabel(owned.owner)}, has no copy.`;
   if (checkedOut) return null;
   const branch = owned.owner.kind === "main" ? baseBranch : owned.owner.branch;
-  return `Check out ${branch} to edit it.`;
+  return `Switch the project to ${branch} to edit it.`;
 }
 
 /** Each AC's proof: from its evidence, then the last local run (STORY-56) or CI's report (STORY-57) that didn't prove it. */

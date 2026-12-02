@@ -42,7 +42,7 @@ export const CHECKS_PAGE_COPY = {
   ci: "CI",
   local: "This computer",
   command: "Check command",
-  commandHint: "Runs in the story's worktree. For example: pnpm test",
+  commandHint: "Runs in the story's folder. For example: pnpm test",
   testCommand: "Linked test command",
   testHint:
     "Runs a criterion's linked tests, once per file. Use {file}, {namePattern} (or {name} for one test) and {report}: the runner must write a JUnit report there, or nothing is proven. Tests under e2e aren't run.",
@@ -62,9 +62,9 @@ export const CHECKS_PAGE_COPY = {
 export const PRS_PAGE_COPY = {
   title: "Pull requests",
   open: "Open story PRs automatically",
-  openHint: "When a story moves to review, push its branch and open its PR against the feature branch.",
+  openHint: "When a story moves to review, Featra opens its PR to merge into the feature.",
   openFeature: "Open feature PRs automatically",
-  openFeatureHint: "When you accept a feature, push its branch and open its PR to main.",
+  openFeatureHint: "When you accept a feature, Featra opens its PR to merge into main.",
   minutes: "Refresh open PRs every",
   minutesHint: "Minutes, from 1 to 60. Open PRs are also read when Featra regains focus.",
   minutesInvalid: "Use whole minutes from 1 to 60.",

@@ -54,7 +54,7 @@ export interface StoryPrsDeps extends CiReportDeps {
 }
 
 export const PR_REFUSALS = {
-  notReady: "Only a story in review, in its own worktree, can open a PR.",
+  notReady: "Only a story in review, with its own folder, can open a PR.",
   hasPr: "This story already has a PR.",
 } as const;
 

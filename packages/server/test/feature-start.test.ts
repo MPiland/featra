@@ -130,7 +130,7 @@ describe("AC3: after Start the feature and its stories are read from the feature
     const view = cardViewIn(scan, feature);
     expect(view?.status).toBe("active");
     expect(view?.owner).toBe(`feature branch ${BRANCH}`);
-    expect(view?.readOnly).toBe(`Check out ${BRANCH} to edit it.`);
+    expect(view?.readOnly).toBe(`Switch the project to ${BRANCH} to edit it.`);
     expect(view?.startable).toBeUndefined();
   });
 });

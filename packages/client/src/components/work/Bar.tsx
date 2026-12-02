@@ -72,11 +72,12 @@ export function Bar({ segments, total, breakdown = "" }: BarProps) {
   );
 }
 
+/** A count and its bar; with nothing to count yet, the words alone (STORY-81), never an empty bar. */
 export function Progress({ label, ...bar }: BarProps & { label: string }) {
   return (
     <span className="prog">
       <span className="pl">{label}</span>
-      <Bar {...bar} />
+      {bar.total > 0 && <Bar {...bar} />}
     </span>
   );
 }

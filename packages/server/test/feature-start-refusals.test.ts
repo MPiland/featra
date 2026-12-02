@@ -119,7 +119,7 @@ describe("a remote branch counts too", () => {
     git("update-ref", `refs/remotes/origin/${BRANCH}`, "HEAD");
     const before = snapshot();
     await expect(s.starts.start(f.repo.main, feature, "user")).rejects.toThrow(
-      `${feature} already has a remote branch, origin/${BRANCH}. Check it out instead.`,
+      `${feature} already has a remote branch, origin/${BRANCH}. Switch the project to it instead.`,
     );
     nothingChanged(before);
   });
@@ -129,7 +129,7 @@ describe("a remote branch counts too", () => {
     git("update-ref", "refs/remotes/upstream/feature/2-older-name", "HEAD");
     const before = snapshot();
     await expect(s.starts.start(f.repo.main, feature, "user")).rejects.toThrow(
-      `${feature} already has a remote branch, upstream/feature/2-older-name. Check it out instead.`,
+      `${feature} already has a remote branch, upstream/feature/2-older-name. Switch the project to it instead.`,
     );
     nothingChanged(before);
   });

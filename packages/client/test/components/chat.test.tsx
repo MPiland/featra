@@ -132,7 +132,7 @@ describe("AC2: the composer, the streamed reply and Stop", () => {
 });
 
 describe("AC3: a tool call is one collapsed row that opens to its input and result", () => {
-  it("shows the tool and a summary, then the input and result when opened", async () => {
+  it("shows what the call did in words, then the raw tool, its input and result when opened", async () => {
     const { user, chats } = await startChat();
     await user.type(composer(), "read it{Enter}");
     chats.emit(
@@ -142,10 +142,11 @@ describe("AC3: a tool call is one collapsed row that opens to its input and resu
     );
     const row = within(log()).getByRole("button", { name: /Read/ });
     expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(row.textContent).toBe("Readsrc/app.ts");
+    expect(row.textContent).toBe("Read app.ts");
     expect(within(log()).queryByText("export {}")).toBeNull();
     await user.click(row);
     expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(within(log()).getByText("Read", { selector: "pre" })).toBeTruthy();
     expect(within(log()).getByText(/"file_path": "src\/app.ts"/)).toBeTruthy();
     expect(within(log()).getByText("export {}")).toBeTruthy();
     await user.click(row);
@@ -160,8 +161,8 @@ describe("AC3: a tool call is one collapsed row that opens to its input and resu
       { type: "tool", id: "t1", name: "Bash", input: { command: "npm test" } },
       { type: "tool-denied", id: "t1", name: "Bash", input: { command: "npm test" } },
     );
-    const row = within(log()).getByRole("button", { name: /Bash/ });
-    expect(row.textContent).toBe(`Bashnpm test${CHAT_COPY.denied}`);
+    const row = within(log()).getByRole("button", { name: /^Ran tests/ });
+    expect(row.textContent).toBe(`Ran tests${CHAT_COPY.denied}`);
   });
 });
 
@@ -174,8 +175,8 @@ describe("AC2, AC3: a call the user stopped", () => {
       { type: "tool", id: "t1", name: "Bash", input: { command: "npm test" } },
       { type: "turn-end", outcome: "stopped" },
     );
-    const row = within(log()).getByRole("button", { name: /Bash/ });
-    expect(row.textContent).toBe(`Bashnpm test${CHAT_COPY.toolStopped}`);
+    const row = within(log()).getByRole("button", { name: /^Ran tests/ });
+    expect(row.textContent).toBe(`Ran tests${CHAT_COPY.toolStopped}`);
   });
 });
 

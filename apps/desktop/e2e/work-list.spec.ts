@@ -90,7 +90,9 @@ test.describe("STORY-3: the Work list from owner copies", () => {
       await write(repo.main, card("STORY-2", "story", "FEAT-1", "Ready", "Edited in main"));
       const flagged = stale(page).getByRole("listitem");
       await expect(flagged).toContainText("STORY-2 · Edited outside its owner");
-      await expect(flagged).toContainText("Changed in main. The card is owned by worktree claude/story-2-list.");
+      await expect(flagged).toContainText(
+        "Changed in main. The card is owned by the story's branch claude/story-2-list.",
+      );
       await expect(table.locator("[data-card=STORY-2]")).toContainText("Home feature list");
       await expect(table.getByText("Edited elsewhere")).toHaveCount(1);
       await expect(table.locator("[data-card=STORY-2]")).toContainText("Edited elsewhere");

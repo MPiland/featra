@@ -54,7 +54,9 @@ test("another project's waiting agent and draft to review show on the switcher a
       .click();
     await composer(page).fill("use a tool");
     await composer(page).press("Enter");
-    await expect(page.getByRole("log", { name: "Chat" }).getByRole("group", { name: "Approve Bash" })).toBeVisible();
+    await expect(
+      page.getByRole("log", { name: "Chat" }).getByRole("group", { name: "Approve: Run tests" }),
+    ).toBeVisible();
 
     // AC3: the current project's own waiting agent and review show no dot, once its needs have landed in the menu.
     const busyItem = projectMenu(page).getByRole("menuitemradio", { name: new RegExp(`^${busyName}`) });

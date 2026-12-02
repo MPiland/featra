@@ -36,6 +36,8 @@ export const CHAT_COPY = {
   allowed: "Allowed",
   allowedForChat: "Allowed for this chat",
   approve: "Approve",
+  /** An approval's group, named by what the call asks to do (STORY-81): "Approve: Run tests". */
+  approveTool: (ask: string) => `Approve: ${ask}`,
   allow: "Allow",
   allowForChat: "Allow for this chat",
   deny: "Deny",
@@ -46,6 +48,8 @@ export const CHAT_COPY = {
   answered: "Answered",
   submit: "Submit",
   other: "Other",
+  /** The raw tool name, kept in a row's details (STORY-81). */
+  tool: "Tool",
   input: "Input",
   result: "Result",
   noResult: "No result yet.",

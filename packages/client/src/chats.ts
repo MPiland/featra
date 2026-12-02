@@ -4,6 +4,7 @@
  * calls the server.
  */
 import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-request";
+import { toolLabel } from "@featra/work-format/tool-label";
 import type { SentAnnotation } from "@featra/work-format/annotations";
 import type { ApprovalAnswer } from "@featra/work-format/approvals";
 import type { Answers } from "@featra/work-format/questions";
@@ -109,11 +110,15 @@ export function noticeText(notice: ChatNotice): string {
 }
 
 /**
- * A tool row's head: the tool and a short summary. An agent's request to do something (STORY-68) reads as a Request,
- * and its title shows once: in the card while it waits, in the head after.
+ * A tool row's head: what the call did, in words (STORY-81), never the provider's raw tool name, which the row's
+ * details keep. A question keeps its words beside the label: they are the user's to read. An agent's request to do
+ * something (STORY-68) reads as a Request, and its title shows once: in the card while it waits, in the head after.
  */
 export function toolHead(item: Extract<ChatItem, { kind: "tool" }>): { name: string; summary: string } {
-  if (item.name !== REQUEST_ACTION_TOOL) return { name: item.name, summary: item.summary };
+  if (item.name !== REQUEST_ACTION_TOOL) {
+    const label = toolLabel(item.name, item.input);
+    return { name: label.done, summary: item.question || label.quotes ? item.summary : "" };
+  }
   return { name: ACTION_COPY.kind, summary: item.approval?.status === "pending" ? "" : item.summary };
 }
 

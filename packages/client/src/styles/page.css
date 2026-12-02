@@ -45,10 +45,12 @@
   margin: 0 0 var(--space-5);
 }
 
-/* What leads the header on the title's row: a feature's review has Back there. */
+/* What leads the header on the title's row: a feature's review has Back there, a quiet button with its arrow, set
+   back by its own padding so the arrow lines up with the page's edge (STORY-81). */
 .page-lead {
   display: flex;
   align-items: center;
+  margin-left: calc(-1 * var(--space-2));
 }
 
 .page-heading {

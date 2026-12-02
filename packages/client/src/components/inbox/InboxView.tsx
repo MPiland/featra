@@ -1,5 +1,6 @@
 import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-request";
 import type { InboxItem } from "@featra/work-format/inbox";
+import { toolLabel } from "@featra/work-format/tool-label";
 import type { ChatBridge } from "../../chats.ts";
 import { CHAT_COPY } from "../../chats.ts";
 import { INBOX_COPY } from "../../inbox.ts";
@@ -84,7 +85,7 @@ export function InboxView({ items, projects, chats, onOpenChat }: InboxViewProps
                 <div className="inbox-head">
                   <span className="inbox-kind">{inboxKind(item)}</span>
                   {item.request.type === "approval" && !isActionRequest(item) && (
-                    <span className="inbox-tool">{item.request.name}</span>
+                    <span className="inbox-tool">{toolLabel(item.request.name, item.request.input).ask}</span>
                   )}
                   <Button className="inbox-chat" onClick={() => onOpenChat(item.chat, item.project)}>
                     {item.chatName}

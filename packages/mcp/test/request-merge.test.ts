@@ -200,7 +200,7 @@ describe("request_merge through the Featra MCP", () => {
     expect(await refused(dev, { story: "STORY-9" })).toBe(
       "Not asked. STORY-9 is In Progress. A story merges from review on.",
     );
-    expect(await refused(dev, { story: "STORY-10" })).toBe("Not asked. STORY-10 has no worktree to merge.");
+    expect(await refused(dev, { story: "STORY-10" })).toBe("Not asked. STORY-10 has no folder of its own to merge.");
     expect(await refused(dev, { story: "FEAT-1" })).toBe(
       "Not asked. Give the story's id, such as STORY-9, as `story`.",
     );

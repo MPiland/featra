@@ -1,8 +1,10 @@
 import { memo, useContext, type MouseEvent, type ReactNode } from "react";
 import Markdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { shownText } from "@featra/work-format/hidden-detail";
 import { httpsLink } from "@featra/work-format/prs";
 import { ExternalLinkContext } from "../external-link.ts";
+import { MoreDetails } from "../MoreDetails.tsx";
 
 /** A link in a reply: an https one opens in the OS browser, as every link in the app does; any other is its text. */
 function ReplyLink({ href, children }: { href?: string; children?: ReactNode }) {
@@ -44,13 +46,18 @@ const COMPONENTS: Components = {
 /** `~one~` is not strikethrough: agents write paths such as RUNNER~1, and only `~~two~~` is meant. */
 const PLUGINS: Options["remarkPlugins"] = [[remarkGfm, { singleTilde: false }]];
 
-/** An agent's reply as formatted text (STORY-77): headings, lists, code, links and tables, never raw markdown. */
+/**
+ * An agent's reply as formatted text (STORY-77): headings, lists, code, links and tables, never raw markdown. Front
+ * matter, session ids and temp or worktree paths are left out of it, with the reply as written under Details (STORY-81).
+ */
 export const AgentReply = memo(function AgentReply({ text }: { text: string }) {
+  const shown = shownText(text);
   return (
     <div className="chat-msg agent md">
       <Markdown remarkPlugins={PLUGINS} components={COMPONENTS}>
-        {text}
+        {shown.text}
       </Markdown>
+      {shown.hidden && <MoreDetails text={text} />}
     </div>
   );
 });

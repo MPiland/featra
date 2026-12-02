@@ -30,7 +30,8 @@ export const START_MESSAGES = {
   notProject: "This folder isn't a Featra project in git.",
   noBranch: (base: string) => `There's no ${base} branch. Create it, or set baseBranch in .featra/config.yaml.`,
   exists: (id: string, branch: string) => `${id} already has a branch, ${branch}.`,
-  remoteExists: (id: string, branch: string) => `${id} already has a remote branch, ${branch}. Check it out instead.`,
+  remoteExists: (id: string, branch: string) =>
+    `${id} already has a remote branch, ${branch}. Switch the project to it instead.`,
   notApprovedOnBase: (id: string, base: string) => `${id} isn't approved on ${base} yet. Commit it there first.`,
   failed: (id: string, why: string) => `Couldn't start ${id}; nothing was changed. ${why}`,
 } as const;
