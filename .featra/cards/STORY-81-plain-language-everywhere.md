@@ -2,7 +2,7 @@
 id: STORY-81
 type: story
 title: Plain language everywhere
-status: In Review
+status: Done
 parent: FEAT-21
 order: 6
 origin: planned
@@ -35,6 +35,16 @@ history:
     from: In Progress
     to: In Review
     by: session:story-81
+  - at: 2026-12-02T04:29:12Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-02T04:29:12Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -48,6 +58,7 @@ As a builder who isn't an engineer, I can read every screen without knowing tool
 - [x] UI copy uses the product's words (merge into the feature, send back) instead of git commands (test: packages/client/test/plain-words.test.ts::AC3: UI copy uses the product's words, not git commands > has no git command or git word in any string the app shows; packages/client/test/plain-words.test.ts::AC3: UI copy uses the product's words, not git commands > says merge into the feature where a PR is opened; packages/server/test/plain-notes.test.ts::AC3: merge notes use the product's words > says what to do without push, pull or check out)
 - [x] Verified, Proven and the other evidence words explain themselves in a tooltip (test: packages/client/test/components/evidence-words.test.tsx::AC4: evidence words explain themselves in a tooltip > gives each step of the ladder its definition; packages/client/test/components/evidence-words.test.tsx::AC4: evidence words explain themselves in a tooltip > gives Held and Merged their definitions, with the text read before them in the same mark; apps/desktop/e2e/plain-language.spec.ts::STORY-81: a chat's tools read in words, machine detail stays behind Details, and evidence words explain themselves)
 - [x] Every surface passes the critique's minor list: Work truncation, the "0 of 0" row, the Review title, the Back chip, and the stacked focus rings in the switcher (test: packages/client/test/components/minor-list.test.tsx::AC5: the minor list > shows a Work title cut short whole on hover; packages/client/test/components/minor-list.test.tsx::AC5: the minor list > says a feature has no stories yet in words, with no empty bar, never 0 of 0; packages/client/test/components/minor-list.test.tsx::AC5: the minor list > names the feature once in the review's heading, under a quiet Back with its arrow; packages/client/test/components/minor-list.test.tsx::AC5: the minor list > marks a menu's item reached from the keyboard with the focus ring alone, never a ring on a fill; apps/desktop/e2e/plain-language.spec.ts::STORY-81: a chat's tools read in words, machine detail stays behind Details, and evidence words explain themselves)
+
 ## Tasks
 
 - [x] One provider-neutral tool-label mapping in work-format, used by the chat, approvals, the Inbox and notifications (ADR 0056)
