@@ -6,6 +6,7 @@ import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_UI_STATE,
   DEFAULT_WINDOW_STATE,
+  dictationBridge,
   normalizeWorkOverrides,
   type AppSettings,
   type FeatraBridge,
@@ -40,6 +41,8 @@ export type { HostOptions } from "./harness-options.ts";
 export { EDIT_AT } from "./card-server.ts";
 
 const noop = () => {};
+/** The accessible name of the focused element, as a host call that acts on it records it. */
+const focusedName = () => document.activeElement?.getAttribute("aria-label") ?? "";
 const ref = (dir: string): ProjectRef => ({ dir, name: dir.split("/").at(-1) ?? dir });
 
 /** Fakes only the host platform: in-memory stores (userData, the projects' config files) and recorded window calls. */
@@ -191,6 +194,11 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     edit: (command) => void calls.push(`edit:${command}:${(document.activeElement as HTMLElement | null)?.id ?? ""}`),
     app: fakeAppHost(calls),
     browser: browser.bridge,
+    // The OS's dictation starts where the cursor is (STORY-85): the call says which field had focus.
+    dictation:
+      host.dictateOn === undefined
+        ? undefined
+        : dictationBridge(host.dictateOn, () => void calls.push(`dictation.start:${focusedName()}`)),
   };
   /** What the host does when the window changes (the OS, F11 or the button): report the new state. */
   const setWindowState = (s: Partial<WindowState>) =>

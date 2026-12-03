@@ -16,6 +16,7 @@ import { AnnotationChip, type ChipRow } from "./AnnotationChip.tsx";
 import { EMPTY_DRAFT, joinDrafts, useComposerDraft } from "./composer-drafts.ts";
 import { sentFiles } from "./composer-attach.ts";
 import { AttachButton, AttachmentChips, useComposerFiles, type ComposerAttach } from "./ComposerFiles.tsx";
+import { DictateButton, DictationHint, useDictation } from "./ComposerDictation.tsx";
 import { Button } from "../controls/Button.tsx";
 
 interface ComposerProps {
@@ -54,8 +55,8 @@ const chipRows = (draft: ComposerDraft): ChipRow[] =>
 /**
  * One framed box (STORY-82): the text fills it, and Send sits inside at its bottom right; while a turn runs, Stop takes
  * Send's place. Enter sends, Shift+Enter adds a line. The box's foot keeps a slot at each end: + at the left attaches
- * files (STORY-84), shown as chips above the text, and the mic goes beside Send (FEAT-22). The session controls sit in a
- * small row under the box.
+ * files (STORY-84), shown as chips above the text, and the mic before Send starts the OS's dictation (STORY-85). The
+ * session controls sit in a small row under the box.
  */
 export function Composer({ chatId, running, fullAccess, onSend, onStop, below, draftOnly, attach }: ComposerProps) {
   const { draft, setDraft, landed, seen } = useComposerDraft(chatId);
@@ -64,6 +65,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
   // A sent draft waits for the server's answer: a draft-only composer stays, to take it back if refused.
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation(field);
   // A draft that landed brings the box into view and focus.
   useEffect(() => {
     if (!landed) return;
@@ -85,6 +87,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
     setDraft(annotations.length ? { ...EMPTY_DRAFT, highest: nextNumber(sent) - 1 } : EMPTY_DRAFT);
     setSending(true);
     files.clearRefused();
+    dictation.clear();
     // Sent from the button or the keyboard, the user stays in the text to write the next message.
     field.current?.focus();
     const why = await onSend(sent.text, sentAnnotations(sent), sentFiles(sent));
@@ -155,7 +158,10 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           placeholder={CHAT_COPY.placeholder}
           rows={draftOnly ? 8 : 3}
           value={text}
-          onChange={(e) => setDraft((now) => ({ ...now, text: e.target.value }))}
+          onChange={(e) => {
+            dictation.clear();
+            setDraft((now) => ({ ...now, text: e.target.value }));
+          }}
           onKeyDown={onKeyDown}
           onPaste={files.onPaste}
         />
@@ -163,8 +169,10 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           <div className="composer-slot" data-slot="start">
             {attach && <AttachButton onClick={files.pick} />}
           </div>
-          {/* FEAT-22's mic goes here, before Send. */}
           <div className="composer-slot" data-slot="end">
+            {/* The mic (STORY-85), before Send, where the OS has dictation; the line beside it says how to start it. */}
+            {dictation.available && <DictationHint hint={dictation.hint} />}
+            {dictation.available && <DictateButton onClick={dictation.dictate} />}
             {/* Keyed: Stop is its own button, so it never takes over Send's focus or a press that began on Send. */}
             {running && !draftOnly ? (
               <Button

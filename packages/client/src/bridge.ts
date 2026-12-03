@@ -15,6 +15,7 @@ import {
   type WorkSettings,
 } from "./settings.ts";
 import { ATTACHMENTS_IPC } from "./attachments-bridge.ts";
+import { DICTATION_IPC, type DictationBridge } from "./dictation.ts";
 import { BROWSER_IPC, noBrowser, type BrowserBridge } from "./browser.ts";
 import { noChats, type ChatBridge } from "./chats.ts";
 import { noChecks, type ChecksBridge } from "./checks-bridge.ts";
@@ -36,6 +37,7 @@ export * from "./browser.ts";
 export * from "./browser-devices.ts";
 export * from "./chats.ts";
 export * from "./checks-bridge.ts";
+export * from "./dictation.ts";
 export * from "./inbox.ts";
 export * from "./needs.ts";
 export * from "./project-setup.ts";
@@ -120,6 +122,8 @@ export interface FeatraBridge {
   readonly notifications: NotificationsBridge;
   /** The Browser pane: its dev server from the local server, its page from the host (STORY-74, ADR 0047). */
   readonly browser: BrowserBridge;
+  /** The OS's own dictation for the composer's mic (STORY-85, ADR 0059); absent where the OS has none. */
+  readonly dictation?: DictationBridge;
   edit: (command: EditCommand) => void;
   readonly app: {
     info: () => Promise<AppInfo>;
@@ -181,6 +185,7 @@ export const IPC = {
   notificationsOpenChat: "notifications:open-chat",
   ...BROWSER_IPC,
   ...ATTACHMENTS_IPC,
+  ...DICTATION_IPC,
 } as const;
 
 declare global {
