@@ -1,15 +1,17 @@
 /**
  * The release workflow's first job (STORY-65): `node tooling/release/plan.ts` reads the app's version and the run
- * from GitHub's environment, fails when a pushed tag doesn't match the version, and writes the plan to the job's
- * outputs (`version`, `tag`, `prerelease`, `publish`) for the jobs after it.
+ * from GitHub's environment, fails when a pushed tag doesn't match the version, or when CHANGELOG.md has nothing for
+ * the release to say (STORY-87), and writes the plan to the job's outputs (`version`, `tag`, `prerelease`, `publish`)
+ * for the jobs after it.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CHANGELOG_FILE, releaseChanges, REPO_ROOT } from "./changes.ts";
 import { planRelease, type ReleasePlan } from "./version.ts";
 
 /** apps/desktop/package.json: the one place the app's version is kept (ADR 0040). */
-export const APP_MANIFEST = join(import.meta.dirname, "..", "..", "apps", "desktop", "package.json");
+export const APP_MANIFEST = join(REPO_ROOT, "apps", "desktop", "package.json");
 
 export function appVersion(manifest = APP_MANIFEST): string {
   const parsed: unknown = JSON.parse(readFileSync(manifest, "utf8"));
@@ -31,6 +33,8 @@ function main(): void {
       { event: env.GITHUB_EVENT_NAME ?? "", refType: env.GITHUB_REF_TYPE ?? "", refName: env.GITHUB_REF_NAME ?? "" },
       appVersion(),
     );
+    // Before anything is built: a release whose changelog has nothing to say, or wasn't cut, fails here.
+    releaseChanges(readFileSync(join(REPO_ROOT, CHANGELOG_FILE), "utf8"), plan.version, plan.publish);
     process.stdout.write(planOutputs(plan));
     process.stdout.write(
       plan.publish
@@ -40,7 +44,9 @@ function main(): void {
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, planOutputs(plan));
   } catch (error) {
     // An annotation on the run's summary, as well as the log.
-    process.stdout.write(`::error::${error instanceof Error ? error.message : String(error)}\n`);
+    // GitHub reads an annotation's further lines from %0A.
+    const message = error instanceof Error ? error.message : String(error);
+    process.stdout.write(`::error::${message.replaceAll("\n", "%0A")}\n`);
     process.exitCode = 1;
   }
 }

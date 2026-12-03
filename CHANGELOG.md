@@ -1,0 +1,38 @@
+# Changelog
+
+What changed in each release, in plain words. New changes go under Unreleased until the next release.
+
+## [Unreleased]
+
+### Changed
+
+- Release notes now say in plain words what was added, changed, fixed or removed.
+
+## [0.1.0-rc.2] - 2026-12-03
+
+### Added
+
+- Download Featra as an installer for Windows, macOS or Linux.
+- See at a glance which projects need you, with a badge on the taskbar or Dock.
+- Agents can ask you to do something for them, and wait until you're done.
+- Answer an agent's question straight from the chat list.
+- Review a whole feature on one screen: each requirement with its proof, screenshots beside it, and a design check of those screenshots.
+- Ask for changes before approving, or approve to merge the feature into your main branch.
+- Choose what counts as proof for your project, and have screenshots captured for you.
+- Preview your app in a built-in browser, mark up parts of the page, and send those notes to the agent.
+- Agents can open and use the built-in browser themselves.
+- Attach images and files to a message.
+- Dictate a message with your voice (Windows and macOS).
+
+### Changed
+
+- A cleaner, more readable look across the whole app, with one consistent set of buttons, fields and menus.
+- A simpler message box with the usual controls in the usual places.
+- Cards show their proof first.
+- Every screen follows one layout, with no dead ends.
+- Plainer wording throughout.
+- The bar showing that an agent is working stays up until it has finished.
+
+### Fixed
+
+- Featra no longer hangs waiting on your system's proxy settings before it connects.
