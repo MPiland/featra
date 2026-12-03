@@ -2,7 +2,7 @@
 id: FEAT-22
 type: feature
 title: Attachments and dictation
-status: approved
+status: done
 parent: EPIC-2
 order: 14
 origin: added
@@ -17,6 +17,21 @@ history:
     field: status
     from: draft
     to: approved
+    by: user
+  - at: 2026-12-02T15:39:24Z
+    field: status
+    from: approved
+    to: active
+    by: dev-lead
+  - at: 2026-12-03T03:41:11Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-03T03:41:11Z
+    field: status
+    from: active
+    to: done
     by: user
 ---
 

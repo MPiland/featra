@@ -78,8 +78,11 @@ interface TestHooks {
   openedFiles: { how: "open" | "show"; file: string }[];
   previews: { url: string; title: string }[];
   copied: string[];
+  dictation: string[];
   folderPicks: string[];
   folderDialogs: string[];
+  filePicks: string[][];
+  fileDialogs: number;
   notifications: { title: string; body: string; click: () => void }[];
   focused: boolean | null;
   tray?: { emit: (event: string) => void; isDestroyed: () => boolean };
@@ -137,6 +140,9 @@ export const previews = (app: ElectronApplication) =>
 /** Text Featra put on the clipboard (a request's Copy on a command). */
 export const copiedText = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as MainGlobal).featraTest.copied);
+/** The actions Featra sent the OS to start its dictation (STORY-85), recorded instead of sent. */
+export const dictationSent = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as MainGlobal).featraTest.dictation);
 /** Queues the folders the next folder dialogs return (Playwright can't drive the OS picker); then they cancel. */
 export const queueFolderPicks = (app: ElectronApplication, ...dirs: string[]) =>
   app.evaluate((_e, picks) => {
@@ -145,6 +151,14 @@ export const queueFolderPicks = (app: ElectronApplication, ...dirs: string[]) =>
 /** Titles of the folder dialogs Featra opened. */
 export const folderDialogs = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as MainGlobal).featraTest.folderDialogs);
+/** Queues the files the next file dialog returns (STORY-84: + in the composer); after the queue, it is cancelled. */
+export const queueFilePicks = (app: ElectronApplication, ...files: string[]) =>
+  app.evaluate((_e, picks) => {
+    (globalThis as MainGlobal).featraTest.filePicks.push(picks);
+  }, files);
+/** How many file dialogs Featra opened. */
+export const fileDialogs = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as MainGlobal).featraTest.fileDialogs);
 export const trayExists = (app: ElectronApplication) =>
   app.evaluate(() => {
     const tray = (globalThis as MainGlobal).featraTest.tray;

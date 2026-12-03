@@ -201,7 +201,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
   }, [title]);
 
   return (
-    <HostProviders app={bridge.app} browser={browserHost}>
+    <HostProviders app={bridge.app} browser={browserHost} dictation={bridge.dictation}>
       <div className="shell" inert={dialog !== null || projectDialog !== null}>
         <TitleBar
           bridge={bridge}

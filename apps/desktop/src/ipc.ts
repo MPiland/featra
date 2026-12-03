@@ -1,13 +1,4 @@
-import {
-  app,
-  BrowserWindow,
-  clipboard,
-  ipcMain,
-  nativeTheme,
-  shell,
-  type IpcMainEvent,
-  type IpcMainInvokeEvent,
-} from "electron";
+import { app, clipboard, ipcMain, nativeTheme, shell } from "electron";
 import {
   EDIT_COMMANDS,
   IPC,
@@ -25,11 +16,14 @@ import {
 } from "@featra/client/bridge";
 import { normalizeZoom } from "@featra/client/zoom";
 import { httpsLink, isOneOf, toText } from "@featra/work-format";
+import { registerAttachmentsIpc } from "./attachments-ipc.ts";
 import { registerBrowserIpc } from "./browser-ipc.ts";
+import { registerDictationIpc } from "./dictation-ipc.ts";
 import { copyable } from "./copy-text.ts";
 import { loggedEndpoint } from "./endpoint-log.ts";
 import { openEvidenceFile, type EvidenceShell } from "./evidence-open.ts";
 import { openPreview } from "./dev-pages.ts";
+import { fromOurWindow } from "./our-window.ts";
 import { pickFolder } from "./folder-dialog.ts";
 import { closeToTraySupport, type Lifecycle } from "./lifecycle.ts";
 import type { Log } from "./log.ts";
@@ -66,8 +60,6 @@ export interface MainDeps {
 
 /** The folders the server may act on for the page: every project on the list. */
 export const allowedDirs = (snapshot: ProjectsSnapshot): string[] => snapshot.projects.map((p) => p.dir);
-
-const fromOurWindow = (e: IpcMainEvent | IpcMainInvokeEvent) => BrowserWindow.fromWebContents(e.sender);
 
 const notOpen = (dir: unknown): ProjectSettings => ({
   dir: toText(dir),
@@ -189,6 +181,8 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
   });
   // The Browser pane's page (STORY-74).
   registerBrowserIpc(app.getPath("userData"), (m) => log.info(m));
+  registerAttachmentsIpc(app.getPath("userData"), (m) => log.info(m));
+  registerDictationIpc();
   ipcMain.on(IPC.appClearCacheAndRestart, () => void clearCacheAndRestart(troubleshoot));
   ipcMain.on(IPC.appResetAppData, () => void resetAppData(troubleshoot));
   ipcMain.on(IPC.appQuit, () => lifecycle.quit());

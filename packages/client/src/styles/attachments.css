@@ -1,0 +1,89 @@
+/* STORY-84: files attached to a message. In the composer, each is a chip above the text, inside the box: a thumbnail for
+   an image or a file icon, its name (cut with an ellipsis), and Remove. In the thread, an image is a thumbnail that
+   opens larger (ImageViewer), and any other file a chip with its name. */
+.composer-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: var(--space-2) var(--space-2) 0;
+  list-style: none;
+}
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 240px;
+  min-width: 0;
+  padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--row);
+  color: var(--tx2);
+  font-size: var(--text-sm);
+}
+
+.file-chip img {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.file-chip svg.i {
+  flex: none;
+  color: var(--tx3);
+}
+
+.file-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In the thread, a file's chip has no Remove: its name ends the chip. */
+.chat-user-files .file-chip {
+  padding-right: var(--space-2);
+}
+
+.chat-user-files {
+  display: flex;
+  max-width: 85%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sent-image {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: zoom-in;
+}
+
+.sent-image:hover {
+  border-color: var(--tx3);
+}
+
+.sent-image img {
+  display: block;
+  width: 120px;
+  height: 80px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  object-position: left top;
+}
+
+.sent-image img[data-fit="contain"] {
+  object-fit: contain;
+}

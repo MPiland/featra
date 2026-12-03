@@ -2,6 +2,7 @@
  * What a chat's composer can change (STORY-22) and the context meter's numbers. Provider neutral: each adapter lists
  * its own models, effort levels and permission modes under the provider's own names, and the composer shows those.
  */
+import { normalizeAttachmentRules, type AttachmentRules } from "./attachment-files.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** One value a control offers: the provider's own name for it (`value`), and what the composer shows. */
@@ -31,10 +32,14 @@ export interface ChatSettings {
 export type SettingsChange = Partial<ChatSettings>;
 export const SETTING_KEYS = ["role", "model", "effort", "mode"] as const;
 
-/** A chat's controls and the settings it runs with now, as `chat.controls` and `chat.configure` answer. */
+/**
+ * A chat's controls and the settings it runs with now, as `chat.controls` and `chat.configure` answer; and what its
+ * provider takes as attachments (STORY-84), absent when it takes none.
+ */
 export interface ChatControlState {
   controls: ChatControls;
   settings: ChatSettings;
+  attachments?: AttachmentRules;
 }
 
 /** The chat's context, from the agent session's own events: tokens in use, and the model's window when it said. */
@@ -66,9 +71,11 @@ export function normalizeControlState(raw: unknown): ChatControlState | null {
   const settings = normalizeSettings(raw.settings);
   if (!settings) return null;
   const { models, efforts, modes } = raw.controls;
+  const attachments = normalizeAttachmentRules(raw.attachments);
   return {
     controls: { models: normalizeChoices(models), efforts: normalizeChoices(efforts), modes: normalizeChoices(modes) },
     settings,
+    ...(attachments ? { attachments } : {}),
   };
 }
 

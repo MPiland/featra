@@ -5,115 +5,24 @@ import {
   storySendBackParams,
   checksSetParams,
   starter,
-  type PushEvent,
-  type ServerMethod,
-  type ServerMethods,
-  type ServerPushes,
 } from "@featra/work-format";
-import type { AllowedProjects } from "./allowed-projects.ts";
-import type { AgentBridge } from "./agent-bridge.ts";
 import { ApiError } from "./api-error.ts";
 import { apiGuards } from "./api-guards.ts";
-import { createChatApi, type ChatApiDeps } from "./api-chat.ts";
+import type { Api, ApiDeps } from "./api-types.ts";
+import { createChatApi } from "./api-chat.ts";
 import { createBugApi } from "./api-bugs.ts";
-import { createEvidenceApi, type EvidenceApiDeps } from "./api-evidence.ts";
-import { createProofApi, type ProofApiDeps } from "./api-proof.ts";
+import { createEvidenceApi } from "./api-evidence.ts";
+import { createProofApi } from "./api-proof.ts";
 import { createStoryEndApi } from "./api-story-end.ts";
-import { createFeatureApi, type FeatureApiDeps } from "./api-feature.ts";
+import { createFeatureApi } from "./api-feature.ts";
 import { createProjectApi } from "./api-project.ts";
 import { createRoleApi } from "./api-roles.ts";
-import { createWatchApi, type WatchApiDeps } from "./api-watch.ts";
+import { createWatchApi } from "./api-watch.ts";
 import { createWorkApi } from "./api-work.ts";
-import type { BugFiling } from "./bug-filing.ts";
-import type { CardActions } from "./card-actions.ts";
-import { ChatError, type ChatManager } from "./chat-manager.ts";
-import type { CopyActions } from "./copy-actions.ts";
-import type { DraftActions } from "./draft-actions.ts";
-import type { DraftReview } from "./draft-review.ts";
-import type { FeatureStart } from "./feature-start.ts";
-import type { StorySpawn } from "./story-spawn.ts";
-import type { StoryAcceptance } from "./story-acceptance.ts";
-import type { StoryMerge } from "./story-merge.ts";
-import type { StoryAbandon } from "./story-abandon.ts";
-import type { StoryHold } from "./story-hold.ts";
-import type { CheckSettings } from "./check-settings.ts";
-import type { StoryChecks } from "./story-checks.ts";
-import type { StoryPrs } from "./story-prs.ts";
-import type { StoryStop } from "./story-stop.ts";
-import type { Git } from "./git.ts";
-import type { RoleRegistry } from "./role-registry.ts";
-import type { RoleWatches } from "./role-watch.ts";
-import type { WorkWatches } from "./work-watch.ts";
+import { ChatError } from "./chat-manager.ts";
 
 export { ApiError };
-
-export interface ApiDeps {
-  git: Git;
-  allowed: AllowedProjects;
-  watches: WorkWatches;
-  copies: CopyActions;
-  cards: CardActions;
-  drafts: DraftActions;
-  review: DraftReview;
-  starts: FeatureStart;
-  spawns: StorySpawn;
-  stops: StoryStop;
-  acceptance: StoryAcceptance;
-  /** Merges stories into their features (STORY-12). Without it `story.merge` is refused. */
-  merges?: Pick<StoryMerge, "merge">;
-  /** Abandons stories (STORY-58). Without it `story.abandonCheck` and `story.abandon` are refused. */
-  abandons?: Pick<StoryAbandon, "check" | "abandon">;
-  /** Holds stories back from auto-merge (STORY-61). Without it `story.hold` is refused. */
-  holds?: Pick<StoryHold, "hold">;
-  /** Accepts and merges features (STORY-14). Without it the `feature.*` ending methods are refused. */
-  features?: FeatureApiDeps["features"];
-  /** Asks for changes on features before Approve (STORY-71). Without it `feature.askChanges` is refused. */
-  changes?: FeatureApiDeps["changes"];
-  /** Files bugs from Work's New bug (STORY-13). Without it `bug.propose` and `bug.file` are refused. */
-  bugs?: Pick<BugFiling, "propose" | "file">;
-  /** Why a story's session takes no message from the user now: it is merging or being abandoned. */
-  busy?: (dir: string, id: string) => string | null;
-  checks: StoryChecks;
-  checkSettings: CheckSettings;
-  prs: Pick<StoryPrs, "prState" | "decorate" | "createPr" | "focus">;
-  chats: ChatManager;
-  roles: RoleRegistry;
-  roleWatches: RoleWatches;
-  /** Takes back what an agent logged; without it there is nothing to take back. */
-  agents?: Pick<AgentBridge, "undo" | "browserTools">;
-  needs?: ChatApiDeps["needs"];
-  /** Reads the images a message is sent with (STORY-76). */
-  images?: ChatApiDeps["images"];
-  /** Reads a sent screenshot for the thread (STORY-76). */
-  image?: ChatApiDeps["image"];
-  /** What each story of a feature changed, for its review screen (STORY-69). */
-  diffs?: WatchApiDeps["diffs"];
-  /** Evidence files read back to show next to their criteria (STORY-72). */
-  evidence?: EvidenceApiDeps["evidence"];
-  /** The project's proof (STORY-25): its settings, Preview, and the notes and Preview a card shows. */
-  proof?: ProofApiDeps["proof"] & { capture: WatchApiDeps["proof"]; design?: WatchApiDeps["design"] };
-}
-
-/** The socket a request came in on: how a watch pushes to it and ends with it. */
-export interface Connection {
-  push: <E extends PushEvent>(event: E, watch: number, data: ServerPushes[E]) => void;
-  /** Keeps `stop` until `unwatch(id)` or the socket closes, which calls it. */
-  keep: (id: number, stop: () => void) => void;
-  /** Stops and forgets the watch `id`; false when there is none. */
-  unwatch: (id: number) => boolean;
-}
-
-/**
- * Answers one request with that method's result (see `ServerMethods`). Params come from the socket and are checked
- * here; a refused request throws an ApiError. `id` is the request's id, which names a watch.
- */
-export type Api = (
-  method: ServerMethod,
-  params: unknown,
-  id: number,
-  connection: Connection,
-) => Promise<ServerMethods[ServerMethod]["result"]>;
-
+export type { Api, ApiDeps, Connection } from "./api-types.ts";
 export function createApi({
   git,
   allowed,
@@ -146,6 +55,7 @@ export function createApi({
   proof,
   images,
   image,
+  files,
 }: ApiDeps): Api {
   const { allow, project, card } = apiGuards(allowed);
   const workApi = createWorkApi({ watches, allowed, copies, prs, allow, project });
@@ -178,6 +88,7 @@ export function createApi({
     ...(busy ? { busy } : {}),
     ...(images ? { images } : {}),
     ...(image ? { image } : {}),
+    ...(files ? { files } : {}),
   });
 
   const answer: Api = async (method, params, id, connection) => {

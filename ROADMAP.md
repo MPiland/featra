@@ -136,6 +136,10 @@ epics in `.featra/cards/`.
   and also …" without picking Other and retyping the recommended option. The note goes to the agent with the choice.
   Raised by the user on 2026-11-23.
 
+- **A permission allowlist for the main window.** Featra's window refuses only the microphone and camera today
+  (STORY-85, ADR 0059) and grants Electron's other defaults. A full allowlist would grant only what the app uses
+  (clipboard writes, fullscreen, notifications) and refuse the rest. Raised in PR #112's review, 2026-12-03.
+
 ## Before public release
 
 - A trademark and registrar check on the name "Featra".

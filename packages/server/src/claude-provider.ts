@@ -17,6 +17,7 @@ import {
   type TurnOutcome,
 } from "@featra/work-format";
 import { claudeCanUseTool } from "./claude-approvals.ts";
+import { attachmentsHooks } from "./claude-attachments-access.ts";
 import { claudeControls, claudeSettings, sdkMode, thinkingOption } from "./claude-controls.ts";
 import { createClaudeTranslator, FAILED } from "./claude-messages.ts";
 import { createClaudeSubagents } from "./claude-subagents.ts";
@@ -24,7 +25,7 @@ import { loadSessionReader } from "./claude-sdk.ts";
 import { claudeHistory, type SessionReader } from "./claude-transcript.ts";
 import { createInputQueue, type InputQueue } from "./input-queue.ts";
 import type { McpServerSpec, ProviderAdapter, ProviderSession, SessionOptions } from "./provider.ts";
-import { CLAUDE_IMAGES, userMessage } from "./claude-input.ts";
+import { CLAUDE_ATTACHMENTS, CLAUDE_IMAGES, CLAUDE_NAME, userMessage } from "./claude-input.ts";
 
 /** A running query: the agent's messages, and how to stop its turn. */
 export type ClaudeQuery = AsyncIterable<unknown> & {
@@ -46,9 +47,6 @@ export interface ClaudeDeps {
   /** Loads the reader of Claude's session files; the SDK's own by default. */
   loadSessions?: () => Promise<SessionReader>;
 }
-
-/** The Claude provider's name in the chat list, as the chat's problems name it too. */
-export const CLAUDE_NAME = "Claude Code";
 
 /** The agent's environment: the user's, without the flag that makes Electron run the server as Node. */
 export function agentEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -123,6 +121,7 @@ export function createClaudeProvider({
     id: "claude",
     name: CLAUDE_NAME,
     installed: async () => (await locate()) !== null,
+    attachments: CLAUDE_ATTACHMENTS,
     controls: claudeControls,
     settings: claudeSettings,
     start: (options) => startSession(options, { loadQuery, locate, env }),
@@ -136,7 +135,7 @@ export function createClaudeProvider({
 }
 
 function startSession(
-  { cwd, role: startRole, approve, ask, emit, subagent, resume, mcp, inherited }: SessionOptions,
+  { cwd, role: startRole, approve, ask, emit, subagent, resume, mcp, inherited, readable = [] }: SessionOptions,
   { loadQuery, locate, env }: Omit<Required<ClaudeDeps>, "loadSessions">,
 ): ProviderSession {
   // A restored chat resumes its session; the agent's own report of its session id takes over once it starts.
@@ -198,17 +197,21 @@ function startSession(
     let running: ClaudeQuery;
     try {
       const attached = (await mcp?.()) ?? null;
-      const options = claudeOptions(
-        starting.role,
-        cwd,
-        claude,
-        canUseTool,
-        agentEnv(env),
-        translator.sessionId(),
-        attached,
-        starting.settings,
-        inherited,
-      );
+      const options: Options = {
+        ...claudeOptions(
+          starting.role,
+          cwd,
+          claude,
+          canUseTool,
+          agentEnv(env),
+          translator.sessionId(),
+          attached,
+          starting.settings,
+          inherited,
+        ),
+        // The attachments folder: the agent reads the files a message names there without asking, and never edits them.
+        ...attachmentsHooks(readable),
+      };
       const queryFn = await loadQuery();
       if (closed || stoppedEarly()) return;
       running = queryFn({ prompt: queue.iterable, options });

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadSessionReader } from "../src/claude-sdk.ts";
 import { claudeHistory, transcriptEvents, type SessionReader } from "../src/claude-transcript.ts";
 import { annotationMessage } from "../src/chat-images.ts";
+import { attachedImages, filesBlock, type SentFile } from "../src/chat-files.ts";
 import { CLAUDE_IMAGES, userMessage } from "../src/claude-input.ts";
 import type { ImageAttachment } from "../src/provider.ts";
 import { claudeHome, projectFolder, sessionLines } from "./claude-sessions.ts";
@@ -120,6 +121,34 @@ describe("claudeHistory: a session file read back as chat events", () => {
       { type: "user", text: "", annotations: message.summaries },
     ]);
     expect(message.summaries.map((s) => s.text)).toEqual(["Plans", ""]);
+  });
+
+  it("gives a prompt sent with files as its text and its files, with annotations too, never the block as text (STORY-84)", async () => {
+    const picture = { ...shot(3), name: "shot.png", path: "/data/attachments/a/shot.png" };
+    const files: SentFile[] = [
+      { name: "shot.png", path: picture.path, kind: "image", bytes: 10, image: picture },
+      { name: "notes.md", path: "/data/attachments/b/notes.md", kind: "text", bytes: 4, image: null },
+    ];
+    const listed = files.map(({ name, path, kind }) => ({ name, path, kind }));
+    const notes = annotationMessage(
+      [{ number: 1, comment: "Bigger", screenshot: shot(1).path, page: page("http://localhost:5173/") }],
+      [shot(1)],
+      CLAUDE_IMAGES,
+    );
+    const content = (text: string, parts: (string | null)[]) =>
+      userMessage(text, null, attachedImages(files), parts.filter((p) => p !== null).join("\n\n")).message
+        .content as unknown[];
+    const session = await sessionLines(project.dir)
+      .prompt(content("Read these.", [filesBlock(files)]))
+      .reply("m1", [sdk.text("Read.")])
+      .prompt(content("", [filesBlock(files), notes.details]))
+      .reply("m2", [sdk.text("Both.")])
+      .write();
+    const events = await claudeHistory(reader, session, project.dir);
+    expect(events?.filter((e) => e.type === "user")).toEqual([
+      { type: "user", text: "Read these.", attachments: listed },
+      { type: "user", text: "", attachments: listed, annotations: notes.summaries },
+    ]);
   });
   it("is null when Claude no longer has the session, or its project", async () => {
     expect(await claudeHistory(reader, randomUUID(), project.dir)).toBeNull();

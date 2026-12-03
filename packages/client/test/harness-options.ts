@@ -25,6 +25,8 @@ import type { RolesHost } from "./roles-server.ts";
 type BugAnswer = BugPlacements | Extract<BugProposal, { ok: false }>;
 
 export interface HostOptions extends ChatHost, RolesHost {
+  /** The OS whose dictation the host offers the mic (STORY-85), by the product's own rule. Default: none (Linux). */
+  dictateOn?: string;
   /** What the card server answers to Send back. Default: sent and recorded. */
   sendBack?: CardBridge["sendBack"];
   /** What the card server answers to Approve and Reject. Default: it changes the cards as the server does. */

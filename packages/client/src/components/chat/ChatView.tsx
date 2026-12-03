@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { EMPTY_CHAT } from "@featra/work-format/chat";
 import { ASK_MODE, modeLabel, modeWhere } from "@featra/work-format/modes";
 import { CHAT_COPY, type ChatBridge, type ChatRoleRef, type ChatUpdate } from "../../chats.ts";
 import { BrowserToolsSwitch } from "./BrowserToolsSwitch.tsx";
 import { Composer } from "./Composer.tsx";
+import type { ComposerAttach } from "./ComposerFiles.tsx";
 import { ComposerControls } from "./ComposerControls.tsx";
 import { labelOf } from "./composer-menus.ts";
 import { ContextMeter } from "./ContextMeter.tsx";
@@ -70,6 +71,12 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
   const error = update.error ?? actionError;
   const readOnly = chat.story !== undefined || chat.subagent !== undefined;
   const gone = items.some((item) => item.kind === "notice" && item.notice.type === "gone");
+  // + shows where the host saves files and the chat's agent takes them (STORY-84), checked by its provider's rules.
+  const rules = controls.state?.attachments;
+  const attach = useMemo<ComposerAttach | undefined>(
+    () => (chats.attach && rules ? { bridge: chats.attach, rules, load: sentImages(chats) } : undefined),
+    [chats, rules],
+  );
   const newChat = async () => {
     const started = await chats.start(dir, chat.role.id);
     if (started.ok) onStarted(started.id, chat.role);
@@ -154,7 +161,8 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
               </>
             )
           }
-          onSend={(text, annotations) => chats.send(chat.id, text, annotations)}
+          attach={attach}
+          onSend={(text, annotations, files) => chats.send(chat.id, text, annotations, files)}
           onStop={() => {
             setActionError(null);
             void chats.stop(chat.id).then(setActionError);

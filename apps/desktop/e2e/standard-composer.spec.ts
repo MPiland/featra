@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixtures.ts";
+import { DICTATION_COPY } from "@featra/client/bridge";
 import { BUILT_IN_ROLES } from "@featra/work-format";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
@@ -13,6 +14,8 @@ import { atReviewSize, REVIEW_SIZE, uxShot } from "./ux-shot.ts";
  */
 const DEVELOPER = BUILT_IN_ROLES.find((r) => r.id === "developer")!;
 
+/** Whether this OS has dictation, so STORY-85's mic sits in the box before Send (ADR 0059). */
+const dictates = ({ darwin: true, win32: true, linux: false } as Record<string, boolean>)[process.platform] ?? false;
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
 const box = (page: Page) => page.locator(".composer-box");
@@ -60,10 +63,12 @@ test("the composer is one box with Send inside, Stop in its place while the agen
       .click();
     await expect(modelMenu(page)).toBeVisible();
 
-    // AC1, AC3, AC4: Send is in the box, off while it's empty, and the only button in it.
+    // AC1, AC3, AC4: Send is in the box and off while it's empty. The only other buttons in it are + in the left slot
+    // AC4 kept, which STORY-84 filled, and, where the OS has dictation, STORY-85's mic before Send.
     const send = box(page).getByRole("button", { name: "Send" });
     await expect(send).toBeDisabled();
-    await expect(box(page).getByRole("button")).toHaveCount(1);
+    await expect(box(page).getByRole("button")).toHaveCount(dictates ? 3 : 2);
+    await expect(box(page).locator('[data-slot="start"]').getByRole("button")).toHaveAccessibleName("Attach files");
 
     // AC3: Shift+Enter adds a line; Enter sends.
     await composer(page).click();
@@ -131,8 +136,15 @@ test("the composer is one box with Send inside, Stop in its place while the agen
     expect(Math.abs(full.height - full.cap)).toBeLessThanOrEqual(1);
     expect(full.scrolls).toBe(true);
 
-    // AC2: Send is a round icon button that shows the accent ring when Tab reaches it.
+    // AC2: Send is a round icon button that shows the accent ring when Tab reaches it, after + (STORY-84) and the mic
+    // where the OS has dictation (STORY-85).
     await composer(page).fill("slow");
+    await page.keyboard.press("Tab");
+    await expect(box(page).getByRole("button", { name: "Attach files" })).toBeFocused();
+    if (dictates) {
+      await page.keyboard.press("Tab");
+      await expect(box(page).getByRole("button", { name: DICTATION_COPY.dictate })).toBeFocused();
+    }
     await page.keyboard.press("Tab");
     await expect(send).toBeFocused();
     const look = await send.evaluate((el) => {

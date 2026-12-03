@@ -23,10 +23,13 @@ export interface AgentFactoryHost {
   asked: (c: Chat, request: Omit<QuestionRequest, "chat">) => Refusal | null;
   /** A subagent the session spawned for itself (STORY-55): shown as a read-only chat nested under it. */
   subagent: (c: Chat, event: SubagentEvent) => void;
+  /** Folders outside the project every agent reads without asking, never changing them (STORY-84): the attachments folder. */
+  readable?: readonly string[];
 }
 
 /** Makes a chat's agent session, through its provider; the session starts its agent with the first message. */
-export function createAgentFactory({ mcp, decide, desk, record, listChanged, asked, subagent }: AgentFactoryHost) {
+export function createAgentFactory(host: AgentFactoryHost) {
+  const { mcp, decide, desk, record, listChanged, asked, subagent, readable = [] } = host;
   return function agentFor(
     c: Chat,
     adapter: ProviderAdapter,
@@ -48,6 +51,7 @@ export function createAgentFactory({ mcp, decide, desk, record, listChanged, ask
       subagent: (event) => subagent(c, event),
       resume: c.session,
       ...(inherited.length > 0 ? { inherited } : {}),
+      ...(readable.length > 0 ? { readable } : {}),
       ...(mcp ? { mcp: () => mcp.attach({ id: c.id, dir: c.dir }) } : {}),
       approve: (request, signal) => decide({ ...request, chat: c.id, cwd: c.cwd }, signal),
       ask: (request, signal) => {
