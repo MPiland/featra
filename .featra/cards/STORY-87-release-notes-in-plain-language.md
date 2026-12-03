@@ -2,7 +2,7 @@
 id: STORY-87
 type: story
 title: Release notes in plain language
-status: New
+status: In Progress
 parent: FEAT-23
 order: 1
 origin: planned
@@ -11,6 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-87-release-notes-in-plain-language
 created: 2026-12-03T00:00:00Z
 history:
   - at: 2026-12-03T00:00:00Z
@@ -18,6 +19,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-03T14:54:23Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
