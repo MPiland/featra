@@ -2,7 +2,7 @@
 id: STORY-84
 type: story
 title: Attach images and files
-status: In Review
+status: Done
 parent: FEAT-22
 order: 1
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-12-03T00:43:44Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-03T00:43:44Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
