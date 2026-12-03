@@ -3,22 +3,27 @@
  * no audio, downloads nothing and calls no model; the OS types the words into the focused box, at the cursor.
  *
  * How each OS's dictation starts, from what each lets an app do (ADR 0059):
- * - macOS: an app can start Dictation, by the same responder action as Edit > Start Dictation.
+ * - macOS: an app can start Dictation, by the same responder action as Edit > Start Dictation. Where Dictation is off
+ *   the action may do nothing that Featra can see, so the mic also says where to turn it on.
  * - Windows: no app can start voice typing (it opens only on the user's Win+H), so the mic says how.
  * - Linux, and a browser tab: no built-in dictation, so there is no mic.
  */
 
-/** How the mic starts dictation here: Featra asks the OS to (`start`), or it shows the line saying how (`hint`). */
-export type DictationWay = { kind: "start" } | { kind: "hint"; hint: string };
+/**
+ * How the mic starts dictation here: Featra asks the OS to (`start`), or the user does (`hint`). Either way the mic
+ * shows its one line: how to start it, or, where Featra starts it, where to turn it on if nothing happens.
+ */
+export type DictationWay = { kind: "start" | "hint"; hint: string };
 
 export const DICTATION_COPY = {
   dictate: "Dictate",
   windowsHint: "Press Win+H to dictate",
+  macHint: "Dictation off? Turn it on in Keyboard settings",
 } as const;
 
 /** The way dictation starts on `platform` (`process.platform`, or "web"); null where the OS has none. */
 export function dictationWay(platform: string): DictationWay | null {
-  if (platform === "darwin") return { kind: "start" };
+  if (platform === "darwin") return { kind: "start", hint: DICTATION_COPY.macHint };
   if (platform === "win32") return { kind: "hint", hint: DICTATION_COPY.windowsHint };
   return null;
 }

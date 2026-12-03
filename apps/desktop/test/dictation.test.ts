@@ -40,7 +40,7 @@ describe("guardWindowSession: Featra never hears the user itself (AC5)", () => {
 
   it("answers the window's permission requests with that rule", () => {
     let handler: ((contents: unknown, permission: string, decide: (granted: boolean) => void) => void) | undefined;
-    guardWindowSession({ setPermissionRequestHandler: (h) => void (handler = h) });
+    guardWindowSession({ setPermissionRequestHandler: (h) => void (handler = h), setPermissionCheckHandler: () => {} });
     const answer = (permission: string) => {
       const given: boolean[] = [];
       handler!(null, permission, (granted) => void given.push(granted));
@@ -48,6 +48,13 @@ describe("guardWindowSession: Featra never hears the user itself (AC5)", () => {
     };
     expect(answer("media")).toEqual([false]);
     expect(answer("fullscreen")).toEqual([true]);
+  });
+
+  it("answers the page's checks of what it has with that rule too, so the mic never reads as granted", () => {
+    let check: ((contents: unknown, permission: string) => boolean) | undefined;
+    guardWindowSession({ setPermissionRequestHandler: () => {}, setPermissionCheckHandler: (h) => void (check = h) });
+    expect(check!(null, "media")).toBe(false);
+    expect(check!(null, "fullscreen")).toBe(true);
   });
 
   it("has no code that records audio or calls a speech service, in the window or the desktop", () => {

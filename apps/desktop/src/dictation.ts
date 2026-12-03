@@ -28,14 +28,19 @@ export function startDictation(os: DictationOs): boolean {
  */
 export const windowMayHave = (permission: string): boolean => permission !== "media";
 
-/** The part of Electron's session that answers a page's permission requests. */
+/** The part of Electron's session that answers a page's permission requests, and its checks of what it has. */
 export interface PermissionSession {
   setPermissionRequestHandler: (
     handler: (contents: unknown, permission: string, decide: (granted: boolean) => void) => void,
   ) => void;
+  setPermissionCheckHandler: (handler: (contents: unknown, permission: string) => boolean) => void;
 }
 
-/** Makes `session`, the window's, refuse the microphone and camera (`windowMayHave`) and grant the rest. */
+/**
+ * Makes `session`, the window's, refuse the microphone and camera (`windowMayHave`) and grant the rest, both when a
+ * page asks for one and when it checks whether it has one, so a query for the mic never says granted.
+ */
 export function guardWindowSession(session: PermissionSession): void {
   session.setPermissionRequestHandler((_contents, permission, decide) => decide(windowMayHave(permission)));
+  session.setPermissionCheckHandler((_contents, permission) => windowMayHave(permission));
 }

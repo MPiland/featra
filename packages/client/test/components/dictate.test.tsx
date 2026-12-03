@@ -14,6 +14,7 @@ import { renderApp } from "../harness.tsx";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "mediaDevices");
 });
 
 /** A chat in the app, on a host whose OS is `os`; none for a host without dictation. */
@@ -64,7 +65,7 @@ describe("AC1: on Windows and macOS the mic sits in the box next to Send, with a
 });
 
 describe("AC2: a click focuses the box and starts the OS's dictation where an app can", () => {
-  it("puts the cursor back in the box where it was, then asks macOS to dictate there, saying nothing", async () => {
+  it("puts the cursor back in the box where it was, then asks macOS to dictate there, and says where to turn it on", async () => {
     const { user, field, mic, hint, calls } = await chatting("darwin");
     await user.type(field, "Fix the bug");
     field.setSelectionRange(8, 8);
@@ -72,7 +73,9 @@ describe("AC2: a click focuses the box and starts the OS's dictation where an ap
     expect(document.activeElement).toBe(field);
     expect(field.selectionStart).toBe(8);
     expect(starts(calls)).toEqual([`dictation.start:${CHAT_COPY.composer}`]);
-    expect(hint()?.textContent).toBe("");
+    // Featra can't see whether Dictation started, so the line says where to turn it on if it is off.
+    expect(hint()?.textContent).toBe("Dictation off? Turn it on in Keyboard settings");
+    expect(hint()?.getAttribute("aria-live")).toBe("polite");
   });
 });
 
@@ -97,6 +100,23 @@ describe("AC3: where the OS can't be started by an app, the mic says how in one 
     await user.click(within(box).getByRole("button", { name: CHAT_COPY.send }));
     expect(hint()?.textContent).toBe("");
     expect(field.value).toBe("");
+  });
+
+  it("reads the line out again on a second click, and holds it whole in its title for a narrow box", async () => {
+    for (const os of ["win32", "darwin"]) {
+      const { user, mic, hint } = await chatting(os);
+      await user.click(mic());
+      const first = hint()!.firstElementChild;
+      const text = first?.textContent;
+      expect(text, os).toBeTruthy();
+      expect(hint()!.title, os).toBe(text);
+      await user.click(mic());
+      const again = hint()!.firstElementChild;
+      expect(again, os).not.toBe(first);
+      expect(again?.textContent, os).toBe(text);
+      expect(hint()!.textContent, os).toBe(text);
+      cleanup();
+    }
   });
 
   it("keeps the chat's one status: the line is read out, but is no second status beside the chat's own", async () => {
@@ -145,6 +165,5 @@ describe("AC5: Featra records no audio, downloads nothing and calls no model", (
     }
     expect(getUserMedia).not.toHaveBeenCalled();
     expect(speech).not.toHaveBeenCalled();
-    Reflect.deleteProperty(navigator, "mediaDevices");
   });
 });

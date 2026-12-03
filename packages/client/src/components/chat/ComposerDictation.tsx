@@ -6,14 +6,20 @@ import { Button } from "../controls/Button.tsx";
 /** The host's dictation (STORY-85, ADR 0059), for every composer: none where the OS has no dictation. */
 export const DictationContext = createContext<DictationBridge | undefined>(undefined);
 
+/** The mic's line, and how many times it has been shown, so each click shows it anew. */
+export interface ShownHint {
+  text: string;
+  shown: number;
+}
+
 /**
- * The composer's mic: a click puts the cursor back in the box, where it was, then starts the OS's dictation there, or,
- * where the OS doesn't let an app start it, shows the line saying how. The OS types the words in at the cursor; nothing
- * is sent until Send. The line goes once the text changes, or with Send.
+ * The composer's mic: a click puts the cursor back in the box, where it was, then starts the OS's dictation there
+ * where the OS lets an app, and shows the OS's line: how to start it, or where to turn it on if it didn't start. The OS
+ * types the words in at the cursor; nothing is sent until Send. The line goes once the text changes, or with Send.
  */
 export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
   const host = use(DictationContext);
-  const [hint, setHint] = useState<string | null>(null);
+  const [hint, setHint] = useState<ShownHint | null>(null);
   return {
     available: host !== undefined,
     hint,
@@ -22,7 +28,8 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
       if (!host) return;
       field.current?.focus();
       if (host.way.kind === "start") host.start();
-      else setHint(host.way.hint);
+      const text = host.way.hint;
+      setHint((was) => ({ text, shown: (was?.shown ?? 0) + 1 }));
     },
   };
 }
@@ -43,13 +50,14 @@ export function DictateButton({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * How to start dictating here, in one short line beside the mic, read out as it appears. A polite live region, not a
- * `status`: the chat's status is its own warning, and the line is no second one beside it.
+ * The mic's one line beside it, read out as it appears. A polite live region, not a `status`: the chat's status is its
+ * own warning, and the line is no second one beside it. Each showing puts in a new node, so a second click reads it
+ * out again; its title holds it whole where a narrow box cuts it short.
  */
-export function DictationHint({ hint }: { hint: string | null }) {
+export function DictationHint({ hint }: { hint: ShownHint | null }) {
   return (
-    <span className="composer-hint" aria-live="polite">
-      {hint}
+    <span className="composer-hint" aria-live="polite" title={hint?.text}>
+      {hint && <span key={hint.shown}>{hint.text}</span>}
     </span>
   );
 }

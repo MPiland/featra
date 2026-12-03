@@ -22,7 +22,8 @@ So the question per OS is: can an app start the built-in dictation, and how?
   action to the first responder of application. This is used for emulating default macOS menu behaviors",
   <https://www.electronjs.org/docs/latest/api/menu>). Other Electron apps start Dictation this way, for example
   am-will/gooey-pi (`electron/main/system-dictation.ts`) and open-net-worth-ai/open-net-worth
-  (`desktop/src/main/dictation.ts`). If Dictation is off, macOS asks the user to turn it on; Featra adds nothing.
+  (`desktop/src/main/dictation.ts`). Where Dictation is off, or the responder chain doesn't handle the action, nothing
+  tells the app.
 - **Windows: an app can't start it.** Voice typing starts on the user's Win+H, with the cursor in a text box
   (Microsoft, "Use voice typing to talk instead of type on your PC", <https://www.microsoft.com/en-us/windows/tips/voice>
   and "Open the dictation toolbar", <https://support.microsoft.com/en-us/windows/hardware/input-devices/open-the-dictation-toolbar>).
@@ -36,31 +37,41 @@ So the question per OS is: can an app start the built-in dictation, and how?
 
 ## Decision
 
-- **One rule, in the client.** `dictationWay(platform)` (`packages/client/src/dictation.ts`) gives macOS `start`,
-  Windows a `hint` with its line, and every other OS nothing. The window gets the rule from its host: preload offers
-  `bridge.dictation` (`dictationBridge`) only where there is a way, and the browser bridge offers none. Where the host
-  offers none, the composer shows no mic.
+- **One rule, in the client.** `dictationWay(platform)` (`packages/client/src/dictation.ts`) gives macOS `start` with
+  the line "Dictation off? Turn it on in Keyboard settings", Windows `hint` with "Press Win+H to dictate", and every
+  other OS nothing. The window gets the rule from its host: preload offers `bridge.dictation` (`dictationBridge`) only
+  where there is a way, and the browser bridge offers none. Where the host offers none, the composer shows no mic.
 - **A small platform seam in desktop main.** `apps/desktop/src/dictation.ts`'s `startDictation(os)` sends the OS the
   `startDictation:` action where the rule says `start`, and nothing elsewhere. The renderer asks with `dictation:start`
-  (`registerDictationIpc`), and main answers only Featra's own windows (`fromOurWindow`). The OS call
-  (`Menu.sendActionToFirstResponder`) is the seam's only platform call, so tests fake only it. In an e2e run main
-  records the action (`featraTest.dictation`) instead of sending it, as Playwright can't answer the OS's dictation.
+  (`registerDictationIpc`, which takes the OS, the sender check and the send call, so each is tested). Main answers
+  only Featra's own windows (`fromOurWindow`). The OS call (`Menu.sendActionToFirstResponder`) is the seam's only
+  platform call, so tests fake only it. In an e2e run main records the action (`featraTest.dictation`) instead of
+  sending it (`dictationSender`), as Playwright can't answer the OS's dictation.
 - **The mic.** A ghost icon Button with the mic icon, in the box's end slot before Send, named and tooltipped
   "Dictate" (shared Button, `data-tip` above). A click focuses the box first, keeping the cursor where it was, so the
-  OS types at the cursor, then starts dictation or shows the line. The line is a polite live region beside the mic, not a second `status` beside the chat's own warning: it is small
-  secondary text, cut with an ellipsis in a narrow box. It goes away once the text changes or the message is sent.
+  OS types at the cursor. It then starts dictation where it can, and shows the OS's line either way. On macOS Featra
+  can't see whether Dictation started, so the line says where to turn it on.
+- **The line.** A polite live region beside the mic, not a second `status` beside the chat's own warning. It is small
+  secondary text, cut with an ellipsis in a narrow box, with the whole line as its title. Each click puts it in anew,
+  so a second click reads it out again. It goes away once the text changes or the message is sent.
 - **Nothing is sent on its own.** Dictated words arrive as typed input, so they go through the composer's usual
   onChange. Only Send, or Enter, sends.
-- **Featra never hears the user.** The window's session refuses the `media` permission (`guardWindowSession`), so no
-  page in it can open the microphone or camera. No window or desktop code records audio or calls a speech service; a
-  unit test reads the sources to keep it so.
+- **Featra never hears the user.** The window's session refuses the `media` permission (`guardWindowSession`), both
+  when a page asks for it and when it checks whether it has it, so no page in the window can open the microphone or
+  camera, or read them as granted. No window or desktop code records audio or calls a speech service; a unit test reads
+  the sources to keep it so.
 
 ## Consequences
 
 - On Windows the user presses Win+H themselves. If Windows later documents a way for an app to open voice typing, the
-  rule changes to `start` for Windows and the seam gains that call.
-- A command said to Windows voice typing (for example "press enter") is the OS pressing that key. Enter in the box
-  sends, as it does when typed.
+  rule changes for Windows and the seam gains that call.
+- A voice command said to the OS's dictation (for example "press enter") is the OS pressing that key for the user.
+  Enter in the box sends, as it does when typed: that is the user sending, not the app sending on its own.
 - On macOS the user sees Apple's prompts the first time (turn on Dictation, the shortcut, the language). Featra doesn't
-  check whether Dictation is on: macOS asks.
-- No page in Featra's window can use the microphone or camera. A later feature that needs them revisits this.
+  check whether Dictation is on, so the line always says where to turn it on.
+- **Not verified on a real Mac.** CI's macOS run proves the mic reaches Electron's menu call with `startDictation:`,
+  not that macOS then starts Dictation: no one on the project has a Mac, and Playwright can't answer the OS's
+  dictation. If it doesn't start, the line tells the user where to turn Dictation on, and the Edit menu's own Start
+  Dictation and the Dictation shortcut still work.
+- No page in Featra's window can use the microphone or camera. A later feature that needs them revisits this. A full
+  permission allowlist for the window is on the roadmap.

@@ -1,4 +1,4 @@
-import { DICTATION_COPY, dictationWay } from "@featra/client/bridge";
+import { DICTATION_COPY } from "@featra/client/bridge";
 import { expect, test, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { dictationSent, launch, tempProject, tempUserData } from "./app.ts";
@@ -6,12 +6,19 @@ import { atReviewSize, uxShot } from "./ux-shot.ts";
 
 /**
  * STORY-85: dictating a message, in the real app with its real local server, on the OS the run is on (ADR 0059). On
- * macOS the mic asks the OS to start Dictation: the call is recorded at Electron's edge instead of sent, as Playwright
- * can't hear or answer the OS's dictation. On Windows it says how to start voice typing. On Linux there is no mic. The
+ * macOS the mic asks the OS to start Dictation (the call is recorded at Electron's edge instead of sent, as Playwright
+ * can't hear or answer the OS's dictation) and says where to turn it on if it is off. On Windows it says how to start
+ * voice typing. On Linux there is no mic. The
  * dictated words are typed in as the OS types them, at the cursor, and nothing reaches the agent until Send. Only the
  * platform and the agent are faked.
  */
-const way = dictationWay(process.platform);
+/** What each OS's mic does, as ADR 0059 decided: none where the OS has no built-in dictation. */
+const EXPECTED: Record<string, { sends: string[]; hint: string } | undefined> = {
+  darwin: { sends: ["startDictation:"], hint: "Dictation off? Turn it on in Keyboard settings" },
+  win32: { sends: [], hint: "Press Win+H to dictate" },
+  linux: undefined,
+};
+const way = EXPECTED[process.platform];
 
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
 const box = (page: Page) => page.locator(".composer-box");
@@ -42,7 +49,7 @@ test("dictate: the mic in the composer starts the OS's dictation or says how, an
     await expect(page.getByRole("button", { name: /^Model:/ })).toBeVisible();
     await composer(page).fill("Fix the bug");
 
-    if (way === null) {
+    if (way === undefined) {
       // AC1: Linux has no built-in dictation, so there is no mic.
       await expect(mic(page)).toHaveCount(0);
       await expect(hint(page)).toHaveCount(0);
@@ -59,15 +66,11 @@ test("dictate: the mic in the composer starts the OS's dictation or says how, an
       await mic(page).click();
       await expect(composer(page)).toBeFocused();
       expect(await caret(page)).toBe(8);
-      if (way.kind === "start") {
-        await expect.poll(() => dictationSent(app)).toEqual(["startDictation:"]);
-        await expect(hint(page)).toHaveText("");
-      } else {
-        await expect(hint(page)).toHaveText(way.hint);
-        await expect(hint(page)).toHaveAttribute("aria-live", "polite");
-        expect(await dictationSent(app)).toEqual([]);
-        await uxShot(page, "feat22-dictate-hint", box(page));
-      }
+      await expect(hint(page)).toHaveText(way.hint);
+      await expect(hint(page)).toHaveAttribute("aria-live", "polite");
+      await expect(hint(page)).toHaveAttribute("title", way.hint);
+      await expect.poll(() => dictationSent(app)).toEqual(way.sends);
+      await uxShot(page, "feat22-dictate-hint", box(page));
     }
 
     // AC4: the dictated words land at the cursor, as the OS types them in, and nothing is sent until Send.

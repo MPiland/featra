@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixtures.ts";
-import { DICTATION_COPY, dictationWay } from "@featra/client/bridge";
+import { DICTATION_COPY } from "@featra/client/bridge";
 import { BUILT_IN_ROLES } from "@featra/work-format";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
@@ -15,7 +15,7 @@ import { atReviewSize, REVIEW_SIZE, uxShot } from "./ux-shot.ts";
 const DEVELOPER = BUILT_IN_ROLES.find((r) => r.id === "developer")!;
 
 /** Whether this OS has dictation, so STORY-85's mic sits in the box before Send (ADR 0059). */
-const dictates = dictationWay(process.platform) !== null;
+const dictates = ({ darwin: true, win32: true, linux: false } as Record<string, boolean>)[process.platform] ?? false;
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
 const box = (page: Page) => page.locator(".composer-box");
