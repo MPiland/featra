@@ -24,6 +24,7 @@ import type { ModeInfo } from "@featra/work-format/modes";
 import { normalizeRoles, type Role } from "@featra/work-format/roles";
 import type { ServerClient } from "./server-client.ts";
 import { serverBrowserTools, type BrowserToolsResult } from "./chat-browser-tools.ts";
+import type { AttachmentsBridge } from "./attachments-bridge.ts";
 import { CHAT_COPY } from "./chat-copy.ts";
 
 export type { BrowserToolsResult, ChatList, ChatRoleRef, ChatState, Role };
@@ -58,11 +59,19 @@ export interface ChatBridge {
   /** Calls back with the chat now and on every change; returns the stop. */
   watch: (id: string, listener: (update: ChatUpdate) => void) => () => void;
   /**
-   * Sends a message, with the annotations going with it (STORY-76): each one's comment, screenshot path and page.
-   * Resolves with why it wasn't sent, or null.
+   * Sends a message, with the annotations going with it (STORY-76): each one's comment, screenshot path and page; and
+   * the paths of the files attached to it (STORY-84). Resolves with why it wasn't sent, or null.
    */
-  send: (id: string, text: string, annotations?: readonly SentAnnotation[]) => Promise<string | null>;
-  /** A screenshot sent with a message, as a picture to show in the thread (STORY-76); null when it can't be read. */
+  send: (
+    id: string,
+    text: string,
+    annotations?: readonly SentAnnotation[],
+    attachments?: readonly string[],
+  ) => Promise<string | null>;
+  /**
+   * An image Featra saved, as a picture to show (STORY-76, STORY-84): a sent screenshot, or an attached image in the
+   * composer or the thread; null when it can't be read.
+   */
   image: (path: string) => Promise<string | null>;
   /** Interrupts the running turn; resolves with why it couldn't, or null. */
   stop: (id: string) => Promise<string | null>;
@@ -82,6 +91,8 @@ export interface ChatBridge {
   browserTools?: (id: string, on?: boolean) => Promise<BrowserToolsResult>;
   /** Calls back with the project's chat list now and on every change; returns the stop. */
   list: (dir: string, listener: (update: ChatListUpdate) => void) => () => void;
+  /** Saves the files the composer attaches (STORY-84), where the host can; none in a browser tab. */
+  attach?: AttachmentsBridge;
 }
 
 /** The state a server answered, read; or why it was unusable. */
@@ -183,9 +194,14 @@ export function serverChats(server: ServerClient): ChatBridge {
         },
       );
     },
-    send: (id, text, annotations = []) =>
+    send: (id, text, annotations = [], attachments = []) =>
       server
-        .call("chat.send", { id, text, ...(annotations.length ? { annotations: [...annotations] } : {}) })
+        .call("chat.send", {
+          id,
+          text,
+          ...(annotations.length ? { annotations: [...annotations] } : {}),
+          ...(attachments.length ? { attachments: [...attachments] } : {}),
+        })
         .then(() => null, errorMessage),
     image: (path) =>
       server.call("chat.image", { path }).then(

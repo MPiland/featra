@@ -22,6 +22,7 @@ import type { ModeInfo } from "@featra/work-format/modes";
 import type { ChatBridge, ChatListUpdate, ChatUpdate } from "../src/chats.ts";
 import { fakeBrowserTools, type BrowserToolsHost } from "./chat-browser-tools-fake.ts";
 import { fakeChatControls } from "./chat-controls-fake.ts";
+import { fakeAttach, type AttachHost } from "./attach-fake.ts";
 import { fakeInboxServer } from "./inbox-server.ts";
 
 export { CLAUDE_CONTROLS } from "./chat-controls-fake.ts";
@@ -62,6 +63,8 @@ export interface ChatHost extends BrowserToolsHost {
   chatNote?: string;
   /** The card each chat the fake server starts is for, by role id (STORY-7). Default: none. */
   chatCards?: Record<string, string>;
+  /** Attaching files (STORY-84): the host that saves them and the provider's rules. Default: none (a browser tab). */
+  attach?: AttachHost;
   /** The clock a chat's start is stamped with. Default: one second per chat from 2026-11-09T10:00:00Z. */
   now?: () => string;
 }
@@ -83,6 +86,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
   const now = host.now ?? (() => new Date(Date.UTC(2026, 10, 9, 10, 0, rows.size)).toISOString());
   const inbox = fakeInboxServer();
   const startGate = gate();
+  const attach = host.attach ? fakeAttach(calls, host.attach) : null;
   let listsSent = 0;
   const listOf = (dir: string): ChatListUpdate => ({
     list: { providers, chats: [...rows.values()].filter((r) => r.dir === dir).map((r) => r.summary) },
@@ -138,21 +142,29 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       return () => void set.delete(listener);
     },
     // What the server does with a message: records it, and the agent's turn starts.
-    send: async (id, text, annotations = []) => {
+    send: async (id, text, annotations = [], files = []) => {
       calls.push(`chat.send:${id}:${text}`);
       // The annotations it went with (STORY-76), as sent, when it had any.
       if (annotations.length) calls.push(`chat.send.annotations:${id}:${JSON.stringify(annotations)}`);
+      // The files attached to it (STORY-84), by their saved paths.
+      if (files.length) calls.push(`chat.send.attachments:${id}:${JSON.stringify(files)}`);
       await host.sendHold;
       if (host.sendError) return host.sendError;
       // The thread's summaries, by work-format's real rule: what the agent was given of each annotation.
       const summaries = annotations.map((a) => summaryOf({ ...forAgent(a), screenshot: a.screenshot }));
-      record(id, { type: "user", text, ...(summaries.length ? { annotations: summaries } : {}) });
+      const sent = files.flatMap((path) => attach?.saved.get(path) ?? []);
+      record(id, {
+        type: "user",
+        text,
+        ...(sent.length ? { attachments: sent } : {}),
+        ...(summaries.length ? { annotations: summaries } : {}),
+      });
       return null;
     },
     // A sent screenshot, from the pictures the test gave the server's attachments.
     image: async (path) => {
       calls.push(`chat.image:${path}`);
-      return host.images?.[path] ?? null;
+      return host.images?.[path] ?? attach?.images.get(path) ?? null;
     },
     stop: async (id) => {
       calls.push(`chat.stop:${id}`);
@@ -186,6 +198,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     // Each chat's settings, as the server keeps them, and its browser tools (STORY-40).
     ...fakeChatControls(calls, host, (id) => rows.get(id)?.summary.role),
     browserTools: fakeBrowserTools(calls, host),
+    ...(attach ? { attach: attach.bridge } : {}),
     list: (dir, listener) => {
       const watcher = { dir, listener };
       listWatchers.add(watcher);

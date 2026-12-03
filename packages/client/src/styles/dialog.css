@@ -77,3 +77,16 @@
   color: var(--bad);
   font-size: var(--text-sm);
 }
+
+/* An image at full size (ImageViewer): evidence (STORY-72) and attachments (STORY-84). */
+.image-viewer .dialog {
+  width: min(960px, calc(100vw - 32px));
+}
+
+.image-full {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 180px);
+  margin: 0 auto;
+  object-fit: contain;
+}

@@ -54,19 +54,6 @@
   white-space: pre-wrap;
 }
 
-/* The full-size screenshot: as wide as the window allows, and scrolled inside the dialog when taller. */
-.evidence-viewer .dialog {
-  width: min(960px, calc(100vw - 32px));
-}
-
-.evidence-full {
-  display: block;
-  max-width: 100%;
-  max-height: calc(100vh - 180px);
-  margin: 0 auto;
-  object-fit: contain;
-}
-
 /* A dev server that didn't start for Preview (STORY-25): its last output keeps its lines. */
 .proof-error {
   white-space: pre-wrap;

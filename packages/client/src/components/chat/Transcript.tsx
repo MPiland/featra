@@ -32,7 +32,14 @@ function Item({ item, actions }: { item: ChatItem; actions: TranscriptActions })
     case "user": {
       const brief = storyBrief(item.text);
       if (brief) return <StoryBrief id={brief.id} title={brief.title} text={item.text} />;
-      return <UserMessage text={item.text} annotations={item.annotations} load={actions.loadImage} />;
+      return (
+        <UserMessage
+          text={item.text}
+          annotations={item.annotations}
+          attachments={item.attachments}
+          load={actions.loadImage}
+        />
+      );
     }
     case "assistant":
       return <AgentReply text={item.text} />;

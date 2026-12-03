@@ -21,8 +21,10 @@ import { isRecord } from "@featra/work-format/guards";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import type { AgentBridge } from "./agent-bridge.ts";
 import { ApiError } from "./api-error.ts";
+import { readFiles, type SentFile } from "./chat-files.ts";
 import { readAttachments, readImage } from "./chat-images.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import type { AttachmentRules } from "@featra/work-format/attachment-files";
 import type { ImageAttachment, ImageLimits } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 import type { Connection } from "./api.ts";
@@ -53,6 +55,12 @@ export interface ChatApiDeps {
   images?: (paths: readonly string[], takes: ImageLimits | undefined) => Promise<ImageAttachment[]>;
   /** A sent screenshot as a data URL for the thread (STORY-76), from the attachments folder; by default the temp folder's. */
   image?: (path: string) => Promise<string | null>;
+  /** Reads the files a message is sent with (STORY-84), from the attachments folder; by default the temp folder's. */
+  files?: (
+    paths: readonly string[],
+    rules: AttachmentRules | undefined,
+    takes: ImageLimits | undefined,
+  ) => Promise<SentFile[]>;
 }
 
 export function createChatApi({
@@ -66,6 +74,7 @@ export function createChatApi({
   needs,
   images = (paths, takes) => readAttachments(undefined, paths, takes),
   image = (path) => readImage(undefined, path),
+  files = (paths, rules, takes) => readFiles(undefined, paths, rules, takes),
 }: ChatApiDeps) {
   /** A chat in an open project, by the `{ id }` its method was sent. */
   const chat = (params: unknown): string => {
@@ -111,7 +120,7 @@ export function createChatApi({
       }
       case "chat.send": {
         const p = chatSendParams(params);
-        if (!p) throw new ApiError("Expected { id, text, annotations? }.");
+        if (!p) throw new ApiError("Expected { id, text, annotations?, attachments? }.");
         const chatId = chat(params);
         await chats.open(chatId);
         const story = chats.info(chatId)?.storyId;
@@ -119,7 +128,9 @@ export function createChatApi({
         if (ending !== null) throw new ApiError(ending);
         const sent = p.annotations ?? [];
         const shots = sent.flatMap((a) => (a.screenshot === null ? [] : [a.screenshot]));
-        chats.send(chatId, p.text, await images(shots, chats.imageLimits(chatId)), sent);
+        const takes = chats.imageLimits(chatId);
+        const attached = await files(p.attachments ?? [], chats.attachmentRules(chatId), takes);
+        chats.send(chatId, p.text, await images(shots, takes), sent, attached);
         return null;
       }
       case "chat.image": {

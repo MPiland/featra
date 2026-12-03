@@ -8,9 +8,13 @@ export function chatLookups(
   chat: (id: string) => Chat,
   providers: readonly ProviderAdapter[],
   same: (a: string, b: string) => boolean,
-): Pick<ChatManager, "watch" | "dirOf" | "info" | "providers" | "storySession" | "imageLimits"> {
+): Pick<ChatManager, "watch" | "dirOf" | "info" | "providers" | "storySession" | "imageLimits" | "attachmentRules"> {
   return {
     imageLimits: (id) => chats.get(id)?.agent?.images,
+    attachmentRules: (id) => {
+      const c = chats.get(id);
+      return c ? providers.find((p) => p.id === c.summary.provider)?.attachments : undefined;
+    },
     watch(id, listener) {
       const c = chat(id);
       c.listeners.add(listener);

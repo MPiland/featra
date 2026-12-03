@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { ChatBridge } from "../../chats.ts";
 
 /** Reads a sent screenshot as a picture to show; null when it can't be. */
@@ -31,4 +32,23 @@ export function sentImages(chats: ChatBridge): LoadImage {
   };
   loaders.set(chats, load);
   return load;
+}
+
+/**
+ * The picture of the image Featra saved at `path`, once `load` has read it: undefined until then, and null when it
+ * can't be read (the file was swept, or the host has no reader), so the caller can show the file by its name instead.
+ */
+export function useSavedImage(path: string, load: LoadImage | undefined): string | null | undefined {
+  const [src, setSrc] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!load) return undefined;
+    let live = true;
+    void load(path).then((url) => {
+      if (live) setSrc(url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [path, load]);
+  return load ? src : null;
 }

@@ -1,5 +1,7 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { readAttachedFiles } from "@featra/work-format/attachment-files";
 import {
+  attachRequests,
   createServerClient,
   IPC,
   normalizeEndpoint,
@@ -83,7 +85,21 @@ const bridge: FeatraBridge = {
   },
   setup: serverSetup(server),
   work: serverWork(server),
-  chats: serverChats(server),
+  // Attaching files (STORY-84): main saves them; the path of a dropped file is read here, from the File, never the page.
+  chats: {
+    ...serverChats(server),
+    attach: {
+      pick: async (fit) => readAttachedFiles(await ipcRenderer.invoke(IPC.attachmentsPick, fit)),
+      add: async (files, fit) =>
+        readAttachedFiles(
+          await ipcRenderer.invoke(
+            IPC.attachmentsAdd,
+            await attachRequests(files, (f) => webUtils.getPathForFile(f)),
+            fit,
+          ),
+        ),
+    },
+  },
   roles: serverRoles(server),
   checks: serverChecks(server),
   inbox: serverInbox(server),

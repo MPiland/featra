@@ -4,11 +4,13 @@
  * when its adapter takes images and the image is within its limits; the details block after the user's text names every
  * one by its file's path and whether it was attached, so the agent can still open one that wasn't.
  */
+import { mkdirSync, realpathSync } from "node:fs";
 import { open, realpath, type FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, isAbsolute, join, relative } from "node:path";
 import { detailsBlock, forAgent } from "@featra/work-format/annotation-details";
 import { summaryOf, type AnnotationSummary, type SentAnnotation } from "@featra/work-format/annotations";
+import { imageSize, sniffKind, SNIFF_BYTES } from "@featra/work-format/attachment-files";
 import { ATTACHMENTS_DIR } from "@featra/work-format/attachments";
 import { ChatError } from "./chat-error.ts";
 import type { ImageAttachment, ImageLimits } from "./provider.ts";
@@ -23,6 +25,22 @@ export const IMAGE_MESSAGES = {
 /** The attachments folder the desktop writes into: in the data folder, or the temp folder without one. */
 export const attachmentsDir = (dataDir: string | undefined) => join(dataDir ?? tmpdir(), ATTACHMENTS_DIR);
 
+/**
+ * The attachments folder, made, by its real path: the folder every agent may read (STORY-84). A message names its
+ * files by their real paths, so the folder is named the same way (a temp folder can be an 8.3 name on Windows, and
+ * /var is /private/var on macOS). Its plain path, logged, when it can't be made.
+ */
+export function readableAttachments(dataDir: string | undefined, log: (message: string) => void): string {
+  const dir = attachmentsDir(dataDir);
+  try {
+    mkdirSync(dir, { recursive: true });
+    return realpathSync.native(dir);
+  } catch (err) {
+    log(`The attachments folder couldn't be made: ${String(err)}`);
+    return dir;
+  }
+}
+
 /** A PNG's signature, then its IHDR chunk's length and type: its width and height follow, at bytes 16 and 20. */
 const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
 
@@ -32,31 +50,56 @@ interface Opened {
   file: FileHandle;
 }
 
-/** One image path from the window, opened and its size read if it is a PNG file inside `base`; refused otherwise. */
-async function openOne(base: string, path: string): Promise<Opened> {
-  if (!isAbsolute(path) || extname(path).toLowerCase() !== ".png") throw new ChatError(IMAGE_MESSAGES.outside);
+/** A file the window named, opened: its real path, its size, and the handle its bytes are read through. */
+export interface OpenedFile {
+  real: string;
+  bytes: number;
+  file: FileHandle;
+}
+
+/** One path from the window, opened if it is a file inside `base`; refused with `outside` otherwise. */
+export async function openInside(base: string, path: string, outside: string): Promise<OpenedFile> {
+  if (!isAbsolute(path)) throw new ChatError(outside);
   let real: string;
   try {
     real = await realpath(path);
   } catch {
-    throw new ChatError(IMAGE_MESSAGES.outside);
+    throw new ChatError(outside);
   }
   const rel = relative(base, real);
-  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) throw new ChatError(IMAGE_MESSAGES.outside);
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) throw new ChatError(outside);
   const file = await open(real, "r").catch(() => {
-    throw new ChatError(IMAGE_MESSAGES.outside);
+    throw new ChatError(outside);
   });
   try {
     const stats = await file.stat();
-    if (!stats.isFile()) throw new ChatError(IMAGE_MESSAGES.outside);
-    const head = Buffer.alloc(24);
-    const { bytesRead } = await file.read(head, 0, head.length, 0);
-    const sized = bytesRead === head.length && head.subarray(0, PNG_HEAD.length).equals(PNG_HEAD);
+    if (!stats.isFile()) throw new ChatError(outside);
+    return { real, bytes: stats.size, file };
+  } catch (err) {
+    await file.close();
+    throw err;
+  }
+}
+
+/** The first bytes of an opened file, up to `length`. */
+export async function headOf(file: FileHandle, length: number): Promise<Buffer> {
+  const head = Buffer.alloc(length);
+  const { bytesRead } = await file.read(head, 0, length, 0);
+  return head.subarray(0, bytesRead);
+}
+
+/** One screenshot path from the window, opened and its size read if it is a PNG file inside `base`; refused otherwise. */
+async function openOne(base: string, path: string): Promise<Opened> {
+  if (extname(path).toLowerCase() !== ".png") throw new ChatError(IMAGE_MESSAGES.outside);
+  const { real, bytes, file } = await openInside(base, path, IMAGE_MESSAGES.outside);
+  try {
+    const head = await headOf(file, 24);
+    const sized = head.length === 24 && head.subarray(0, PNG_HEAD.length).equals(PNG_HEAD);
     const image: ImageAttachment = {
       name: basename(real),
       path: real,
       mime: "image/png",
-      bytes: stats.size,
+      bytes,
       width: sized ? head.readUInt32BE(16) : null,
       height: sized ? head.readUInt32BE(20) : null,
       data: null,
@@ -67,7 +110,6 @@ async function openOne(base: string, path: string): Promise<Opened> {
     throw err;
   }
 }
-
 /**
  * Whether each image, in order, goes to an agent that `takes` them: one within its bytes and sides (an image whose size
  * isn't known is not), while the count and the total bytes of those before it allow. Without the capability, none.
@@ -174,22 +216,33 @@ export function annotationMessage(
 export const THUMBNAIL_READ_BYTES = IMAGE_READ_BYTES;
 
 /**
- * A screenshot Featra saved, as a PNG data URL for the thread's thumbnail (STORY-76); null for any path that isn't a
- * PNG inside the attachments folder, a file gone, or one too large.
+ * An image Featra saved, as a data URL for the thread or the composer to show (STORY-76, STORY-84): a screenshot or an
+ * attached image of a type a message carries. Null for any path that isn't such an image inside the attachments
+ * folder, a file gone, or one too large.
  */
 export async function readImage(dataDir: string | undefined, path: string): Promise<string | null> {
-  let opened: Opened;
+  let opened: OpenedFile;
   try {
-    opened = await openOne(await realpath(attachmentsDir(dataDir)), path);
+    opened = await openInside(await realpath(attachmentsDir(dataDir)), path, IMAGE_MESSAGES.outside);
   } catch {
     return null;
   }
   try {
-    if (opened.image.width === null || opened.image.bytes > THUMBNAIL_READ_BYTES) return null;
-    return `data:image/png;base64,${(await opened.file.readFile()).toString("base64")}`;
+    if (opened.bytes > THUMBNAIL_READ_BYTES) return null;
+    const bytes = await opened.file.readFile();
+    const { mime } = sniffKind(bytes.subarray(0, SNIFF_BYTES));
+    if (!mime || !imageSize(bytes, mime)) return null;
+    return `data:${mime};base64,${bytes.toString("base64")}`;
   } catch {
     return null;
   } finally {
     await opened.file.close();
   }
+}
+
+/** What `takes` leaves for more images once `used` are carried: annotations' screenshots go after attached images. */
+export function leftAfter(takes: ImageLimits | undefined, used: readonly ImageAttachment[]): ImageLimits | undefined {
+  if (!takes || used.length === 0) return takes;
+  const bytes = used.reduce((sum, image) => sum + image.bytes, 0);
+  return { ...takes, maxCount: takes.maxCount - used.length, maxTotalBytes: takes.maxTotalBytes - bytes };
 }

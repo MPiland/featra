@@ -28,3 +28,17 @@ export async function pickFolder(win: BrowserWindow | null, ask: FolderDialog): 
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   return result.canceled ? null : (result.filePaths[0] ?? null);
 }
+
+/**
+ * The OS file picker for attaching files to a message (STORY-84), modal to the window: any number of files. Resolves
+ * to their paths, none when the user cancels. E2E runs take the next files the test queued instead.
+ */
+export async function pickFiles(win: BrowserWindow | null, title: string): Promise<string[]> {
+  if (e2e) {
+    testHooks.fileDialogs += 1;
+    return testHooks.filePicks.shift() ?? [];
+  }
+  const options: OpenDialogOptions = { title, properties: ["openFile", "multiSelections"] };
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  return result.canceled ? [] : result.filePaths;
+}

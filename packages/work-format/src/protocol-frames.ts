@@ -2,7 +2,8 @@
  * The local server's WebSocket framing (ADR 0015): the request, response and pushed frames, read defensively. The
  * methods and pushes they carry are in protocol.ts. Pure, so the server, the client and the tests share one copy.
  */
-import type { ServerMethods, ServerPushes } from "./protocol.ts";
+import type { ServerMethods } from "./protocol.ts";
+import type { ServerPushes } from "./protocol-pushes.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 export type PushEvent = keyof ServerPushes;

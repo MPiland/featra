@@ -26,7 +26,8 @@ import { createBugFiling } from "./bug-filing.ts";
 import { createStoryStop } from "./story-stop.ts";
 import { createCopyActions } from "./copy-actions.ts";
 import { createEvidenceFiles } from "./evidence-files.ts";
-import { readAttachments, readImage } from "./chat-images.ts";
+import { readFiles } from "./chat-files.ts";
+import { readableAttachments, readAttachments, readImage } from "./chat-images.ts";
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
@@ -100,6 +101,8 @@ export function createServices({
   });
   const roleWatches = createRoleWatches(roles, log, roleWatchFolder);
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());
+  // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
+  const attachments = readableAttachments(dataDir, log);
   // The bridge needs the chats and the chats need the bridge to give each agent the MCP, so the manager reaches it late.
   const chats = createChatManager({
     providers: [createClaudeProvider(claude)],
@@ -108,6 +111,7 @@ export function createServices({
     store,
     storyLimit: readMaxStoryAgents(dataDir),
     mcp: { attach: (chat) => agents.attach(chat), release: (chat) => agents.release(chat) },
+    readable: [attachments],
   });
   // The project's proof: its dev servers, the screenshots a move to review attaches, the proof question (STORY-25).
   const proof = createProofServices({
@@ -232,6 +236,7 @@ export function createServices({
     needs: async (listener) => needs.watch(listener),
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
     image: (path) => readImage(dataDir, path),
+    files: (paths, rules, takes) => readFiles(dataDir, paths, rules, takes),
     diffs,
     evidence: createEvidenceFiles({ scan: watches.shown, gitCommand, dataDir, log }),
     proof: { settings: proof.settings, capture: proof.capture, design, browser: proof.browser },

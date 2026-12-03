@@ -42,6 +42,9 @@
  * - a message with images (STORY-76: content blocks, text then base64 images): "Got N images.", whatever its text.
  *   With FEATRA_E2E_PROMPT_LOG set, each message's text blocks, joined, and its image count are appended to that file,
  *   one JSON line a message, so a journey can read what the agent was given.
+ * - a message with attached files (STORY-84: an attachments block in its text) reads the files it lists at their paths,
+ *   where the session's hooks allow Read without asking, and says what it got (fake-agent-files.mjs). Its prompt log line adds
+ *   each image block's media type (`media`) and each file read (`read`).
  * - anything else: streams "You said: <text>".
  *
  * Every assistant message reports its token use as the SDK does, growing by a thousand per user message (the first turn
@@ -56,6 +59,7 @@ import { appendFileSync } from "node:fs";
 import { browserTurn } from "./fake-agent-browser.mjs";
 import { designLeadTurn, designStoryTurn } from "./fake-agent-design.mjs";
 import { evidenceTurn } from "./fake-agent-evidence.mjs";
+import { filesTurn, listedFiles, readListed } from "./fake-agent-files.mjs";
 import { decideTurn, draftTurn, reportTurn } from "./fake-agent-mcp-turns.mjs";
 import { plainTurn } from "./fake-agent-plain.mjs";
 import { proofTurn } from "./fake-agent-proof.mjs";
@@ -175,9 +179,13 @@ export function query({ prompt, options }) {
 
   async function* run() {
     for await (const message of prompt) {
-      const { text, images } = userContent(message.message.content);
+      const content = message.message.content;
+      const { text, images } = userContent(content);
+      const files = Array.isArray(content) ? listedFiles(text) : null;
+      const given = files ? await readListed(content, files, options) : null;
       const prompts = process.env.FEATRA_E2E_PROMPT_LOG;
-      if (prompts) appendFileSync(prompts, `${JSON.stringify({ text, images })}\n`);
+      if (prompts)
+        appendFileSync(prompts, `${JSON.stringify(given ? { text, images, ...given } : { text, images })}\n`);
       turns += 1;
       sessionModel = String(options.model);
       yield { ...MAIN, type: "system", subtype: "init", session_id: session.id, model: options.model };
@@ -187,7 +195,9 @@ export function query({ prompt, options }) {
       // So does the app's notice to the Dev Lead, which quotes a story's words ("I get a drafted feature"): it is echoed.
       const notice = text.startsWith("[Featra notice");
       const said = brief || notice ? "" : text;
-      if (images > 0) {
+      if (given) {
+        yield* filesTurn(helpers, given);
+      } else if (images > 0) {
         yield* say(`Got ${images} images.`);
         yield success(`Got ${images} images.`);
       } else if (brief && process.env.FEATRA_E2E_REPORT === "evidence") {

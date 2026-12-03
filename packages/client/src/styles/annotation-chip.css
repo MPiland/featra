@@ -168,14 +168,15 @@
   gap: var(--space-1);
 }
 
-/* The thread: what the user typed, the screenshots sent with it, and the chip, at the message's side. */
+/* The thread: what the user typed, the files and screenshots sent with it, and the chip, at the message's side. The box
+   spans the column, so the message's own max-width is the share of the column a message without them gets: what it holds
+   never sizes the bubble (STORY-84). */
 .chat-user {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-1-5);
-  align-self: flex-end;
-  max-width: 85%;
+  align-self: stretch;
 }
 
 .chat-user .annotation-chip-wrap {
@@ -195,6 +196,7 @@
 
 .chat-user-shots {
   display: flex;
+  max-width: 85%;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-1-5);
