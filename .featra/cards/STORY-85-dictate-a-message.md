@@ -2,7 +2,7 @@
 id: STORY-85
 type: story
 title: Dictate a message
-status: In Review
+status: Done
 parent: FEAT-22
 order: 2
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-12-03T03:29:15Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-03T03:29:15Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
