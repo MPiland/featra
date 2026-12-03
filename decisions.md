@@ -3882,3 +3882,9 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **E2E**: `dictate.spec.ts` runs each CI OS's own path (macOS starts, Windows hints, Linux has none). New shots `feat22-dictate-composer` (Windows, macOS) and `feat22-dictate-hint` (Windows), each with `-dark`.
 - **Spec-changed tests**: STORY-82's `standard-composer.spec.ts` counted two buttons in the box and had Tab go from + to Send; where the OS has dictation the mic is a third button, between + and Send.
 - **Review fixes (PR #112)**: on macOS the mic still sends `startDictation:` and also shows "Dictation off? Turn it on in Keyboard settings", since Featra can't see whether Dictation started and nobody here has a Mac to check (ADR 0059 notes it unverified); `registerDictationIpc` takes the OS, the sender check and the send call, each tested, and `dictationSender` picks the OS or the e2e recorder; the window's session also refuses `media` on permission checks; each click puts the line in anew so it is read out again, and its title holds it whole; the e2e states each OS's expected behaviour in literals. A full permission allowlist for the window went to ROADMAP.md.
+
+## 2026-12-03 — Plain-language changelogs (the user)
+
+- **No story titles in changelogs**: release notes and changelogs say in plain words what was added, changed, fixed or removed, grouped under those headings, with no card titles, ids or PR numbers. The v0.1.0-rc.2 notes were rewritten that way on GitHub.
+- **Written per story**: each story's developer adds its line to CHANGELOG.md's Unreleased section, checked at review; release notes are built from that section. Featra calls no model for it.
+- **Featra's own rule too**: the Developer and Dev Lead role presets carry it, and new projects get a CHANGELOG.md. Shaped as FEAT-23 (STORY-87, STORY-88).
