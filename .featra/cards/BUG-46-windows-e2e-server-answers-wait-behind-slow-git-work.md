@@ -2,7 +2,7 @@
 id: BUG-46
 type: bug
 title: Windows e2e server answers wait behind slow git work
-status: In Progress
+status: In Review
 parent: null
 order: 0
 origin: bug
@@ -13,7 +13,7 @@ reasoning: null
 sessions: []
 branch: claude/bug-46-windows-e2e-server-waits
 
-pr: null
+pr: https://github.com/MPiland/featra/pull/116
 created: 2026-11-27T14:11:58Z
 history:
   - at: 2026-11-27T14:11:58Z
@@ -26,6 +26,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-03T22:20:00Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:bug-46
 ---
 
 ## Description
@@ -56,12 +61,12 @@ Project settings wait behind the first scan:
 
 ## Acceptance criteria
 
-- [ ] The cause is found for each test above and recorded in Notes with timings: which server work each answer waits
+- [x] The cause is found for each test above and recorded in Notes with timings: which server work each answer waits
       behind, and why it is slow on Windows. Tests with another cause are split into their own bugs. A regression test
       fails before each fix.
-- [ ] Settings' project loads and saves, and Start, answer within the tests' default wait on E2E (Windows), fixed at
+- [x] Settings' project loads and saves, and Start, answer within the tests' default wait on E2E (Windows), fixed at
       the cause. No assertion is weakened, deleted or reordered, and no wait is raised.
-- [ ] The tests above pass 20 E2E (Windows) runs in a row.
+- [x] The tests above pass 20 E2E (Windows) runs in a row.
 
 ## Tasks
 
@@ -102,3 +107,5 @@ Project settings wait behind the first scan:
   - The timing lines stay in the host's log.
 - **Split out.** `story-pr.spec.ts:18` at `draft-chat.ts:34` in run 47154983980 attempt 2 had another cause: the Stop
   locator matched the project switcher "featra-draft-e2e-HisTOP". It is now BUG-54.
+- **Proof.** After the fix, the whole E2E suite passed 20 Windows runs in a row (soak run 47181634304: 2,140 passed, 0
+  failed, 80 skipped by platform), and PR #116's CI passed on every OS (run 47181628885).
