@@ -2,7 +2,7 @@
 id: STORY-87
 type: story
 title: Release notes in plain language
-status: In Progress
+status: In Review
 parent: FEAT-23
 order: 1
 origin: planned
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-87-release-notes-in-plain-language
+pr: https://github.com/MPiland/featra/pull/115
 created: 2026-12-03T00:00:00Z
 history:
   - at: 2026-12-03T00:00:00Z
@@ -24,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-03T15:52:39Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: developer
 ---
 
 ## Description
