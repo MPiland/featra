@@ -13,12 +13,15 @@ describe("the changelog's guidance (STORY-87)", () => {
       expect(text).toMatch(/A story adds one plain-language line|Each story adds its line/);
       expect(text).toContain("Unreleased");
       expect(text).toContain("Shaping, release and test-only work adds no line");
+      expect(text).toContain("one line per entry");
     }
   });
 
   it("docs/releasing.md cuts the version in the version-bump pull request with the script the repo has", () => {
     const text = doc("docs", "releasing.md");
-    expect(text).toContain("pnpm release:cut 0.1.0-alpha.1");
+    // The builds after 0.1.0-rc.2 are 0.2.0-alpha.N, so SemVer tag order stays valid (the user's call, 2026-12-03).
+    expect(text).toContain("pnpm release:cut 0.2.0-alpha.1");
+    expect(text).toContain("today's date in UTC");
     expect(text).toContain("the workflow never pushes to it");
     const scripts = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")).scripts;
     expect(scripts["release:cut"]).toBe("node tooling/release/cut.ts");

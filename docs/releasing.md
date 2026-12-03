@@ -12,30 +12,36 @@ from it (ADR 0060). New changes go under `## [Unreleased]`, grouped under `### A
 - **Each story adds its line**: the story's developer adds one plain-language line per change a user would notice,
   in the story's own pull request, and review checks it. Say what a user can now do or what is different, as they
   would say it: "Attach images and files to a message", not the story's title.
-- **No card titles, ids or PR numbers**: an entry naming `EPIC-`, `FEAT-`, `STORY-` or `BUG-` ids, or a pull request
-  number (`#114`), fails the gate and CI (`packages/work-format/test/changelog.test.ts` checks the repo's changelog).
+- **Keep each entry on one line**: one line per entry, `- ` and the whole entry, however long. A wrapped or indented line, a nested
+  list, an empty entry, a `* ` bullet or a group other than the four fails the check, so nothing is lost when a release
+  is cut.
+- **No card titles, ids or PR numbers**: an entry naming a card id (`STORY-87`, `story_87`, `STORY 87`, and the same
+  for `EPIC`, `FEAT` and `BUG`), or a pull request or issue number (`#114`, `PR-114`, `GH-114`, `/pull/114`), fails the
+  gate and CI (`packages/work-format/test/changelog.test.ts` checks the repo's changelog).
 - **Shaping, release and test-only work adds no line**, nor does anything else a user wouldn't notice.
 
 ## Cut a release
 
-1. **Cut the version** on a branch for the version-bump pull request. Use SemVer: the next pre-releases are
-   `0.1.0-alpha.1`, `0.1.0-alpha.2` and on; `0.2.0` for a full release.
+1. **Cut the version** on a branch for the version-bump pull request. Use SemVer: the builds after `0.1.0-rc.2` are
+   `0.2.0-alpha.1`, `0.2.0-alpha.2` and on, then `0.2.0` for a full release. They aren't `0.1.0-alpha.N`, which SemVer
+   sorts before `0.1.0-rc.2`, so tag order stays the order of release.
 
    ```bash
-   pnpm release:cut 0.1.0-alpha.1
+   pnpm release:cut 0.2.0-alpha.1
    ```
 
    This sets the version in `apps/desktop/package.json`, the one place it is kept, and moves the Unreleased entries in
-   `CHANGELOG.md` under `## [0.1.0-alpha.1] - <today>`, leaving Unreleased empty. It fails, changing nothing, when
-   Unreleased has no entries: the changelog needs entries before there is anything to release. Commit both files, open
-   the pull request and merge it to main. Main stays protected: the workflow never pushes to it.
+   `CHANGELOG.md` under `## [0.2.0-alpha.1] - <date>`, with today's date in UTC, leaving Unreleased empty. It fails,
+   changing nothing, when Unreleased has no entries (the changelog needs entries before there is anything to release),
+   and when `CHANGELOG.md` has a line it can't read, naming each one. Commit both files, open the pull request and
+   merge it to main. Main stays protected: the workflow never pushes to it.
 
 2. **Tag that commit on main** with `v` and the version, and push the tag:
 
    ```bash
    git switch main && git pull
-   git tag v0.1.0-alpha.1
-   git push origin v0.1.0-alpha.1
+   git tag v0.2.0-alpha.1
+   git push origin v0.2.0-alpha.1
    ```
 
 3. **Watch the Release workflow** in the Actions tab. When it's green, the release is on the Releases page.
@@ -53,7 +59,8 @@ from it (ADR 0060). New changes go under `## [Unreleased]`, grouped under `### A
   point testers to the tester guide, say the build is unsigned, list what's new from the version's section of
   `CHANGELOG.md` under Added, Changed, Fixed and Removed, and give the checksums. "What's new since" names the last
   release tag this commit came from: a full release counts back to the last full release, past its release
-  candidates; a pre-release counts back to the last tag of any kind below it.
+  candidates, and lists their sections too, combined under each group; a pre-release counts back to the last tag of
+  any kind below it and lists only its own section.
 - **Publish** (`tooling/release/publish.ts`) runs only for a pushed tag, and only when every smoke test passed. It
   checks the tag on GitHub still names the commit the run built, then creates the release with `gh` as a draft holding
   the installers and `SHA256SUMS.txt`, and publishes it. A release is never public with files missing.
@@ -64,8 +71,9 @@ is the latest one.
 ## Dry runs
 
 Any run that isn't a pushed tag is a dry run: it builds and smoke-tests the installers and writes the notes and
-checksums (uploaded as the `release-notes` artifact), but publishes nothing. Before the version is cut, a dry run's
-notes list what is under Unreleased, so they show what the next release would say.
+checksums (uploaded as the `release-notes` artifact), but publishes nothing. A dry run's notes list what is under
+Unreleased, so they show what the next release would say; once the cut has left Unreleased empty, they list the
+version's own section.
 
 - A pull request that changes `release.yml`, `package.yml`, `tooling/release/` or the changelog's rules
   (`packages/work-format/src/changelog.ts`) dry-runs the release.

@@ -8,7 +8,8 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CHANGELOG_PREAMBLE, NO_ENTRIES } from "../../../packages/work-format/src/changelog.ts";
+import { NO_ENTRIES } from "../../../packages/work-format/src/changelog.ts";
+import { changelog } from "../../../packages/work-format/test/changelog-text.ts";
 import { cutVersion } from "../../release/cut.ts";
 import { releaseLinks } from "../../release/notes.ts";
 import { gitIn, prepareRelease, REPO_OVERRIDES, repoEnv, sha256, type PrepareInput } from "../../release/prepare.ts";
@@ -18,7 +19,6 @@ import { REPO } from "../run.ts";
 const HELLO = "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03";
 const EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const PREPARE = join(REPO, "tooling", "release", "prepare.ts");
-const changelog = (...lines: string[]) => [CHANGELOG_PREAMBLE, "", ...lines, ""].join("\n");
 /** A changelog whose Unreleased section has one entry. */
 const ONE_CHANGE = changelog("## [Unreleased]", "", "### Added", "", "- A change since the last release.");
 
@@ -119,9 +119,9 @@ describe("the notes job, end to end (STORY-87)", () => {
     await writeFile(join(repo, "apps", "desktop", "package.json"), '{ "version": "0.1.0-rc.2" }\n');
     commitAll("STORY-2: Unreleased lines");
     // The version-bump pull request: `pnpm release:cut`, merged to main, then tagged.
-    await cutVersion({ repo, version: "0.1.0-alpha.1", now: new Date("2026-12-04T10:00:00Z") });
-    commitAll("Release 0.1.0-alpha.1");
-    git("tag", "v0.1.0-alpha.1");
+    await cutVersion({ repo, version: "0.2.0-alpha.1", now: new Date("2026-12-04T10:00:00Z") });
+    commitAll("Release 0.2.0-alpha.1");
+    git("tag", "v0.2.0-alpha.1");
     const out = join(root, "release");
     // The job's own entry point, as release.yml runs it at the checkout's root.
     const run = spawnSync(process.execPath, [PREPARE], {
@@ -129,10 +129,10 @@ describe("the notes job, end to end (STORY-87)", () => {
       encoding: "utf8",
       env: {
         ...repoEnv(),
-        INSTALLERS: await installers({ "Featra-0.1.0-alpha.1-x64-setup.exe": "hello\n", "Featra.dmg": "" }),
+        INSTALLERS: await installers({ "Featra-0.2.0-alpha.1-x64-setup.exe": "hello\n", "Featra.dmg": "" }),
         OUT: out,
-        TAG: "v0.1.0-alpha.1",
-        VERSION: "0.1.0-alpha.1",
+        TAG: "v0.2.0-alpha.1",
+        VERSION: "0.2.0-alpha.1",
         PUBLISH: "true",
         GITHUB_SERVER_URL: "https://github.com",
         GITHUB_REPOSITORY: "o/r",
@@ -143,17 +143,17 @@ describe("the notes job, end to end (STORY-87)", () => {
     const notes = await readFile(join(out, "notes.md"), "utf8");
     expect(run.stdout).toBe(`${notes}\n`);
     expect(notes).toContain(
-      "\n\n### Added\n\n- Download Featra as an installer.\n\n### Fixed\n\n" +
+      "\n## What's new since v0.1.0-rc.2\n\n### Added\n\n- Download Featra as an installer.\n\n### Fixed\n\n" +
         "- Featra no longer hangs waiting on your proxy settings.\n\n## SHA-256 checksums\n",
     );
     expect(notes).not.toMatch(/STORY-|\(#\d+\)|Download from a release|Changes since/);
     expect(notes).toContain(
-      "## For testers\n\nStart with the [tester guide](https://github.com/o/r/blob/v0.1.0-alpha.1/",
+      "## For testers\n\nStart with the [tester guide](https://github.com/o/r/blob/v0.2.0-alpha.1/",
     );
     expect(notes).toContain("[GitHub Issues](https://github.com/o/r/issues)");
     expect(notes).toContain("## Unsigned build\n\nThese installers aren't signed yet");
-    expect(notes).toContain("[install guide](https://github.com/o/r/blob/v0.1.0-alpha.1/docs/install.md)");
-    const sums = `${HELLO}  Featra-0.1.0-alpha.1-x64-setup.exe\n${EMPTY}  Featra.dmg\n`;
+    expect(notes).toContain("[install guide](https://github.com/o/r/blob/v0.2.0-alpha.1/docs/install.md)");
+    const sums = `${HELLO}  Featra-0.2.0-alpha.1-x64-setup.exe\n${EMPTY}  Featra.dmg\n`;
     expect(await readFile(join(out, "SHA256SUMS.txt"), "utf8")).toBe(sums);
     expect(notes).toContain(
       `## SHA-256 checksums\n\nAlso in \`SHA256SUMS.txt\`, for \`sha256sum -c\`.\n\n\`\`\`\n${sums}\`\`\`\n`,

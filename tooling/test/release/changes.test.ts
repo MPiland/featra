@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CHANGELOG_PREAMBLE, NO_ENTRIES, noChanges } from "../../../packages/work-format/src/changelog.ts";
+import { NO_ENTRIES, noChanges } from "../../../packages/work-format/src/changelog.ts";
+import { changelog } from "../../../packages/work-format/test/changelog-text.ts";
 import { checkChangelog, releaseChanges } from "../../release/changes.ts";
 
-const changelog = (...lines: string[]) => [CHANGELOG_PREAMBLE, "", ...lines, ""].join("\n");
 const CUT = changelog(
   "## [Unreleased]",
   "",
@@ -17,15 +17,78 @@ const CUT = changelog(
   "- A new menu.",
 );
 
+/** Cut 0.2.0-rc.1, then rc.2, then 0.2.0, after the full release 0.1.0 and its candidate. */
+const FULL = changelog(
+  "## [Unreleased]",
+  "",
+  "## [0.2.0] - 2026-12-20",
+  "",
+  "### Fixed",
+  "",
+  "- Fixed after rc.2.",
+  "",
+  "## [0.2.0-rc.2] - 2026-12-15",
+  "",
+  "### Added",
+  "",
+  "- Added in rc.2.",
+  "",
+  "### Fixed",
+  "",
+  "- Fixed in rc.2.",
+  "",
+  "## [0.2.0-rc.1] - 2026-12-10",
+  "",
+  "### Added",
+  "",
+  "- Added in rc.1.",
+  "",
+  "## [0.1.0] - 2026-11-20",
+  "",
+  "### Added",
+  "",
+  "- In the last full release.",
+  "",
+  "## [0.1.0-rc.2] - 2026-11-10",
+  "",
+  "### Added",
+  "",
+  "- Before the last full release.",
+);
+
 describe("the entries a release lists (STORY-87)", () => {
-  it("are the version's own section once it was cut, for a release and a dry run alike", () => {
-    const changes = { ...noChanges(), Added: ["A new menu."] };
-    expect(releaseChanges(CUT, "0.2.0-alpha.1", true)).toEqual(changes);
-    expect(releaseChanges(CUT, "0.2.0-alpha.1", false)).toEqual(changes);
+  it("are the version's own section once it was cut", () => {
+    expect(releaseChanges(CUT, "0.2.0-alpha.1", true)).toEqual({ ...noChanges(), Added: ["A new menu."] });
   });
 
-  it("are the Unreleased entries for a dry run before the cut", () => {
-    expect(releaseChanges(CUT, "0.2.0-alpha.2", false)).toEqual({ ...noChanges(), Fixed: ["Not released yet."] });
+  it("are the Unreleased entries for a dry run, before the cut and after it while Unreleased has entries", () => {
+    const unreleased = { ...noChanges(), Fixed: ["Not released yet."] };
+    expect(releaseChanges(CUT, "0.2.0-alpha.2", false)).toEqual(unreleased);
+    expect(releaseChanges(CUT, "0.2.0-alpha.1", false)).toEqual(unreleased);
+  });
+
+  it("are the version's own section for a dry run once the cut left Unreleased empty", () => {
+    const cutOnly = changelog("## [Unreleased]", "", "## [0.2.0-alpha.1] - 2026-12-04", "", "### Added", "", "- A.");
+    expect(releaseChanges(cutOnly, "0.2.0-alpha.1", false)).toEqual({ ...noChanges(), Added: ["A."] });
+  });
+
+  it("for a full release, are every section since the last full release, combined under each group", () => {
+    expect(releaseChanges(FULL, "0.2.0", true)).toEqual({
+      ...noChanges(),
+      Added: ["Added in rc.2.", "Added in rc.1."],
+      Fixed: ["Fixed after rc.2.", "Fixed in rc.2."],
+    });
+    // A pre-release lists only its own section.
+    expect(releaseChanges(FULL, "0.2.0-rc.2", true)).toEqual({
+      ...noChanges(),
+      Added: ["Added in rc.2."],
+      Fixed: ["Fixed in rc.2."],
+    });
+    // The first full release lists everything before it.
+    expect(releaseChanges(FULL, "0.1.0", true).Added).toEqual([
+      "In the last full release.",
+      "Before the last full release.",
+    ]);
   });
 
   it("fail a release whose version wasn't cut, saying how to cut it", () => {

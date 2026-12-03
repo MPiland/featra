@@ -100,7 +100,8 @@ Run these before every commit. All must pass with no warnings. Lint and format u
 
 - A story adds one plain-language line to `CHANGELOG.md`'s `## [Unreleased]` section for each change a user would
   notice, under `### Added`, `### Changed`, `### Fixed` or `### Removed`. Say what changed as a user would, never the
-  card's title, id or a PR number: the gate fails those. See [releasing.md](releasing.md#the-changelog) and ADR 0060.
+  card's title, id or a PR number: the gate fails those. Write one line per entry, never wrapped or nested. See
+  [releasing.md](releasing.md#the-changelog) and ADR 0060.
 - Shaping, release and test-only work adds no line.
 
 ## Commits
