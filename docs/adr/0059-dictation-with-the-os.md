@@ -47,7 +47,7 @@ So the question per OS is: can an app start the built-in dictation, and how?
   records the action (`featraTest.dictation`) instead of sending it, as Playwright can't answer the OS's dictation.
 - **The mic.** A ghost icon Button with the mic icon, in the box's end slot before Send, named and tooltipped
   "Dictate" (shared Button, `data-tip` above). A click focuses the box first, keeping the cursor where it was, so the
-  OS types at the cursor, then starts dictation or shows the line. The line is a `status` beside the mic, small
+  OS types at the cursor, then starts dictation or shows the line. The line is a polite live region beside the mic, not a second `status` beside the chat's own warning: it is small
   secondary text, cut with an ellipsis in a narrow box. It goes away once the text changes or the message is sent.
 - **Nothing is sent on its own.** Dictated words arrive as typed input, so they go through the composer's usual
   onChange. Only Send, or Enter, sends.

@@ -42,10 +42,13 @@ export function DictateButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** How to start dictating here, in one short line beside the mic, read out as it appears. */
+/**
+ * How to start dictating here, in one short line beside the mic, read out as it appears. A polite live region, not a
+ * `status`: the chat's status is its own warning, and the line is no second one beside it.
+ */
 export function DictationHint({ hint }: { hint: string | null }) {
   return (
-    <span className="composer-hint" role="status">
+    <span className="composer-hint" aria-live="polite">
       {hint}
     </span>
   );

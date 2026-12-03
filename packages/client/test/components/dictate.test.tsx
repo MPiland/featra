@@ -28,7 +28,7 @@ async function chatting(os?: string) {
   const box = field.closest<HTMLElement>(".composer-box")!;
   const mic = () => within(box).getByRole("button", { name: DICTATION_COPY.dictate });
   const hint = () => box.querySelector<HTMLElement>(".composer-hint");
-  return { ...app, field, box, mic, hint };
+  return { ...app, chat, field, box, mic, hint };
 }
 
 const endSlot = (box: HTMLElement) => box.querySelector<HTMLElement>('[data-slot="end"]')!;
@@ -81,7 +81,7 @@ describe("AC3: where the OS can't be started by an app, the mic says how in one 
     const { user, field, mic, hint, calls } = await chatting("win32");
     await user.click(mic());
     expect(document.activeElement).toBe(field);
-    expect(hint()?.getAttribute("role")).toBe("status");
+    expect(hint()?.getAttribute("aria-live")).toBe("polite");
     expect(hint()?.textContent).toBe("Press Win+H to dictate");
     expect(hint()?.nextElementSibling).toBe(mic());
     expect(starts(calls)).toEqual([]);
@@ -97,6 +97,19 @@ describe("AC3: where the OS can't be started by an app, the mic says how in one 
     await user.click(within(box).getByRole("button", { name: CHAT_COPY.send }));
     expect(hint()?.textContent).toBe("");
     expect(field.value).toBe("");
+  });
+
+  it("keeps the chat's one status: the line is read out, but is no second status beside the chat's own", async () => {
+    const without = await chatting();
+    const statuses = within(without.chat).queryAllByRole("status").length;
+    cleanup();
+    for (const os of ["win32", "darwin"]) {
+      const { user, chat, mic } = await chatting(os);
+      expect(within(chat).queryAllByRole("status"), os).toHaveLength(statuses);
+      await user.click(mic());
+      expect(within(chat).queryAllByRole("status"), os).toHaveLength(statuses);
+      cleanup();
+    }
   });
 });
 

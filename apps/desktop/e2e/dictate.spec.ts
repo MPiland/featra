@@ -64,7 +64,7 @@ test("dictate: the mic in the composer starts the OS's dictation or says how, an
         await expect(hint(page)).toHaveText("");
       } else {
         await expect(hint(page)).toHaveText(way.hint);
-        await expect(hint(page)).toHaveAttribute("role", "status");
+        await expect(hint(page)).toHaveAttribute("aria-live", "polite");
         expect(await dictationSent(app)).toEqual([]);
         await uxShot(page, "feat22-dictate-hint", box(page));
       }
