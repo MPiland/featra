@@ -3888,3 +3888,9 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **No story titles in changelogs**: release notes and changelogs say in plain words what was added, changed, fixed or removed, grouped under those headings, with no card titles, ids or PR numbers. The v0.1.0-rc.2 notes were rewritten that way on GitHub.
 - **Written per story**: each story's developer adds its line to CHANGELOG.md's Unreleased section, checked at review; release notes are built from that section. Featra calls no model for it.
 - **Featra's own rule too**: the Developer and Dev Lead role presets carry it, and new projects get a CHANGELOG.md. Shaped as FEAT-23 (STORY-87, STORY-88).
+
+## 2026-12-03 — BUG-46: the card index stops blocking the server (developer)
+
+- **Cause**: the SQLite card index is written synchronously on the server's event loop. With SQLite's default rollback journal, each write made, synced and deleted a journal file. On the Windows runner, a write waited up to 2 s on that file ("The server was blocked for 2076 ms"), and every answer waited with it.
+- **Fix**: the index uses write-ahead logging with `synchronous = NORMAL`. Nothing is lost if a write doesn't survive a crash: the index is rebuilt from files and git. A scan that resolves the same owners writes nothing. A second app instance's owner rows can differ for a moment and are corrected by its next changed scan. Moving the index off the event loop (a worker) was not needed, so there is no ADR.
+- **Kept**: the server logs any page answer or work scan that takes 1 s or more, and any event-loop block of 0.5 s or more, to the host's log (`slow-log.ts`). Methods only, never params.

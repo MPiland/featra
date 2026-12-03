@@ -53,6 +53,10 @@ function open(file: string): DatabaseSync {
   try {
     const check = db.prepare("PRAGMA quick_check").get();
     if (check?.quick_check !== "ok") throw new Error("The index failed its check.");
+    // Write-ahead logging (BUG-46): a write appends to a log that stays, so a reader holding the file never holds it up
+    // and no journal file is made and deleted per write, which a virus scanner on Windows held for up to 2 s while
+    // the server, its event loop blocked, answered nothing. NORMAL skips the sync per write: the index loses nothing.
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
     db.exec(SCHEMA);
     const row = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get();
     if (!row) db.prepare("INSERT INTO meta (key, value) VALUES ('schema', ?)").run(String(INDEX_SCHEMA_VERSION));
@@ -63,6 +67,14 @@ function open(file: string): DatabaseSync {
     throw err;
   }
 }
+
+/** Owner rows as one string, in card order, so the same rows in another order compare equal. */
+const ownersKey = (rows: readonly OwnerRow[]): string =>
+  JSON.stringify(
+    rows
+      .map((r) => [r.cardId, r.type, r.parent, r.status, r.owner, r.path])
+      .toSorted(([a], [b]) => (a === b ? 0 : (a ?? "") < (b ?? "") ? -1 : 1)),
+  );
 
 /** Opens the index, rebuilding it when it is corrupt or from another schema version. */
 export function openCardIndex(file: string): CardIndex {
@@ -79,6 +91,21 @@ export function openCardIndex(file: string): CardIndex {
   const putOwner = db.prepare(
     "INSERT INTO owners (card_id, type, parent, status, owner, path) VALUES (?, ?, ?, ?, ?, ?)",
   );
+
+  const owners = (): OwnerRow[] =>
+    db
+      .prepare("SELECT card_id, type, parent, status, owner, path FROM owners ORDER BY card_id")
+      .all()
+      .map((r) => ({
+        cardId: String(r.card_id),
+        type: String(r.type),
+        parent: typeof r.parent === "string" ? r.parent : null,
+        status: String(r.status),
+        owner: String(r.owner),
+        path: String(r.path),
+      }));
+  /** The owners the index holds, as `ownersKey` says them. */
+  let written = ownersKey(owners());
 
   const inTransaction = (work: () => void) => {
     db.exec("BEGIN");
@@ -109,24 +136,16 @@ export function openCardIndex(file: string): CardIndex {
       return texts;
     },
     setOwners(rows) {
+      // A scan that resolved the same owners as the index holds writes nothing (BUG-46).
+      const next = ownersKey(rows);
+      if (next === written) return;
       inTransaction(() => {
         db.exec("DELETE FROM owners");
         for (const r of rows) putOwner.run(r.cardId, r.type, r.parent, r.status, r.owner, r.path);
       });
+      written = next;
     },
-    owners() {
-      return db
-        .prepare("SELECT card_id, type, parent, status, owner, path FROM owners ORDER BY card_id")
-        .all()
-        .map((r) => ({
-          cardId: String(r.card_id),
-          type: String(r.type),
-          parent: typeof r.parent === "string" ? r.parent : null,
-          status: String(r.status),
-          owner: String(r.owner),
-          path: String(r.path),
-        }));
-    },
+    owners,
     close: () => db.close(),
   };
 }

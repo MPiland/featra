@@ -65,11 +65,40 @@ Project settings wait behind the first scan:
 
 ## Tasks
 
-- [ ] Time the server's queue on a Windows runner for each failure from the kept traces
-- [ ] Fix the cause without weakening the tests
+- [x] Time the server's queue on a Windows runner for each failure from the kept traces
+- [x] Fix the cause without weakening the tests
 
 ## Notes
 
 - Found by BUG-40. Kept files: the `e2e-windows-traces` artifacts of runs 45888994492, 45935606968 and 45968240720 for
   the attempts above.
 - See BUG-44 (first scan's queue, Start) and BUG-42 (`story-pr.spec.ts:47`, closed by BUG-44).
+
+### Cause (BUG-46 session, 2026-12-03)
+
+- **Measured on the runner.** The server now logs slow answers, slow work scans and a blocked event loop to the host's
+  log. In a full-suite soak on this branch before the fix (run 47176290393), `stop-resume-story` failed and its
+  `main.log` read: "Work scan without git took 2163 ms", "The server was blocked for 2076 ms", then 1955 ms and
+  1860 ms. A scan without git reads a few card files and writes the SQLite index. Here the same scan takes 10 to 20 ms.
+  The only work in it that can block is the index's synchronous `node:sqlite` write.
+- **Why it blocks.** The index used SQLite's default rollback journal: every write made a journal file in
+  `.git/featra`, synced it and deleted it. On Windows, another program holding the file, such as a virus scanner
+  opening the new journal, makes SQLite wait. It waits inside the synchronous call, up to the 2 s busy timeout plus its
+  own Windows I/O retries. That holds the event loop, so every answer waits. Every scan rewrote the owners table, even
+  when nothing had changed, so each scan risked the wait.
+- **The failures.** All fit 2 s stalls in a row:
+  - Approve's 4.3 s (attempt 1 of run 47154983980) is about two scans' writes.
+  - Start waited behind Approve, then made its own branch past the poll.
+  - The draft tool's answer took 4.3 s: its scans rewrite the index.
+  - Settings' `proof.load` and `checks.load` each wait for a fresh scan, so they sat behind the first scans' stalls,
+    as did the bunched `chat.list` and `setupStatus` answers at 6.9 s.
+  - BUG-50's silent server has this shape too.
+- **The same stall on a desktop.** Locally, a second connection holding a read transaction on the index makes a scan
+  block for 2 s and then fail with "database is locked" (`card-index-writes.test.ts`, before the fix).
+- **The fix.**
+  - The index uses write-ahead logging (`journal_mode = WAL`, `synchronous = NORMAL`): there's no journal file per
+    write, and a reader never holds up a writer.
+  - A scan that resolves the same owners writes nothing.
+  - The timing lines stay in the host's log.
+- **Split out.** `story-pr.spec.ts:18` at `draft-chat.ts:34` in run 47154983980 attempt 2 had another cause: the Stop
+  locator matched the project switcher "featra-draft-e2e-HisTOP". It is now BUG-54.
