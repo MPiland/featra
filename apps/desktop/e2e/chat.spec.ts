@@ -69,7 +69,7 @@ test("a Developer chat streams replies, shows tool rows, asks before a tool that
     await composer(page).fill("slow");
     await composer(page).press("Enter");
     await expect(log(page)).toContainText("Thinking it over");
-    await page.getByRole("button", { name: "Stop" }).click();
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
     await expect(log(page).getByRole("status")).toHaveText("Stopped.");
     await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
 

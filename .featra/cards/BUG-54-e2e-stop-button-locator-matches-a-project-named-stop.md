@@ -2,7 +2,7 @@
 id: BUG-54
 type: bug
 title: E2E Stop button locator matches a project named with "stop"
-status: New
+status: In Review
 parent: null
 order: 0
 origin: bug
@@ -11,14 +11,19 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-46-windows-e2e-server-waits
+pr: https://github.com/MPiland/featra/pull/116
 created: 2026-12-03T19:00:00Z
 history:
   - at: 2026-12-03T19:00:00Z
     field: status
     from: null
     to: New
+    by: session:bug-46
+  - at: 2026-12-03T23:00:00Z
+    field: status
+    from: New
+    to: In Review
     by: session:bug-46
 ---
 
@@ -36,15 +41,20 @@ The same loose `{ name: "Stop" }` is in `draft-chat.ts:34`, `ask-changes.spec.ts
 
 ## Acceptance criteria
 
-- [ ] Every e2e locator for the composer's Stop button matches the name "Stop" exactly, so no project, chat or card name
+- [x] Every e2e locator for the composer's Stop button matches the name "Stop" exactly, so no project, chat or card name
       that contains "stop" can match it. The assertions stay as they are otherwise, and no wait is raised.
-- [ ] A test proves a project whose folder name contains "stop" doesn't satisfy, or break, the Stop locators.
+- [x] A test proves a project whose folder name contains "stop" doesn't satisfy, or break, the Stop locators.
 
 ## Tasks
 
-- [ ] Make the Stop locators exact, in one shared place if it fits
+- [x] Make the Stop locators exact, in one shared place if it fits
 
 ## Notes
 
 - Found by BUG-46. The kept files are in the `e2e-windows-traces` artifact of run 47154983980 attempt 2, `story-pr`
   test: its `error-context.md` and the app trace's socket frames.
+- Fixed on BUG-46's branch (PR #116), in its own commit. All seven locators take `exact: true`. The proof is
+  `tooling/test/e2e-locators.test.ts`: it scans every file under `apps/desktop/e2e` for a `{ name: "Stop" }` without
+  `exact: true`. Before the fix it failed and listed all seven. It also proves the scan flags a loose locator, including
+  one spread over lines. Playwright's exact match compares the whole name, so a project folder whose name contains
+  "stop" no longer satisfies the locator. That part is Playwright's behaviour and isn't re-tested here.
