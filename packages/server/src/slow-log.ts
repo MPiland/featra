@@ -6,8 +6,8 @@
 
 /** An answer or scan slower than this is logged. */
 export const SLOW_MS = 1000;
-/** The event loop is checked this often, and a check this late is logged as blocked. */
-export const STALL_EVERY_MS = 100;
+/** The event loop is checked this often (four times a second keeps an idle app idle), and a check this late is logged. */
+export const STALL_EVERY_MS = 250;
 export const STALL_MS = 500;
 
 /** Runs `work`, and logs `what` with its time when it took `SLOW_MS` or more, whether it succeeded or failed. */

@@ -171,6 +171,7 @@ export function startServer({
       if (request.id !== null) socket.send(JSON.stringify({ id: request.id, ok: false, error: request.error }));
       return; // with no id there is nothing to answer to
     }
+    // `parseRequest` let through only a method in SERVER_METHODS, so the log names one of ours, never client text.
     await respond(
       socket,
       request.id,

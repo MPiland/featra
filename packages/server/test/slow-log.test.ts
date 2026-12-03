@@ -50,4 +50,14 @@ describe("watchStalls", () => {
     expect(log).toHaveBeenCalledExactlyOnceWith("The server was blocked for 700 ms");
     stop();
   });
+
+  it("wakes the server at most four times a second for the whole life of the app", () => {
+    vi.useFakeTimers();
+    const clock = vi.fn<() => number>(() => 0);
+    const stop = watchStalls(() => {}, clock);
+    clock.mockClear();
+    vi.advanceTimersByTime(1000);
+    expect(clock.mock.calls.length).toBeLessThanOrEqual(4);
+    stop();
+  });
 });

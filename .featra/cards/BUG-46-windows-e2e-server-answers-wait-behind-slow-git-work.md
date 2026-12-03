@@ -100,6 +100,14 @@ Project settings wait behind the first scan:
   - BUG-50's silent server has this shape too.
 - **The same stall on a desktop.** Locally, a second connection holding a read transaction on the index makes a scan
   block for 2 s and then fail with "database is locked" (`card-index-writes.test.ts`, before the fix).
+- **What is inferred.** That a virus scanner is what held the journal on the runner is inferred, not reproduced: no test
+  makes Windows Defender hold a file. The runner's log shows 2 s blocks during scans that only wrote the index, the
+  local test shows the same 2 s block from another program holding the file, and after the fix the 20-run soak had no
+  block. The holder on the runner was never seen directly.
+- **Failing first.** Before the fix, `card-index-writes.test.ts` failed both tests: the unchanged scan still wrote
+  (`data_version` "expected 2 to be 1"), and the scan beside a reader failed with "Error: database is locked" after
+  about 2.6 s. The run's output was kept in the session's scratchpad (`red.txt`), not in the repository; this is its
+  summary.
 - **The fix.**
   - The index uses write-ahead logging (`journal_mode = WAL`, `synchronous = NORMAL`): there's no journal file per
     write, and a reader never holds up a writer.
@@ -109,3 +117,13 @@ Project settings wait behind the first scan:
   locator matched the project switcher "featra-draft-e2e-HisTOP". It is now BUG-54.
 - **Proof.** After the fix, the whole E2E suite passed 20 Windows runs in a row (soak run 47181634304: 2,140 passed, 0
   failed, 80 skipped by platform), and PR #116's CI passed on every OS (run 47181628885).
+- **Review fixes (PR #116).** Each was failing first in `card-index.test.ts` or `slow-log.test.ts`:
+  - Another program holding the file while the index opens made the old code delete it as corrupt; on Windows the
+    delete failed with "EPERM, Permission denied". Now a lock fails the open as "database is locked" and nothing is
+    deleted. Only a failed check, a corrupt file or another schema version rebuilds, deleting the logs first.
+  - Where write-ahead logging is refused (a network share, `\\wsl.localhost`), the index keeps a rollback journal and
+    logs it. Before, nothing was logged.
+  - Two connections: one wrote owners, another changed them, and the first skipped writing its owners again (it read
+    the other's). It now reads the owners again once `PRAGMA data_version` says another connection wrote.
+  - The stall check woke the server 10 times a second; it now checks four times a second, logging the same 0.5 s
+    blocks.
