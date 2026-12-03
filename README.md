@@ -35,6 +35,9 @@ The installers aren't signed yet, so Windows and macOS warn the first time Featr
 [docs/install.md](docs/install.md) shows how to open it on each platform, and what Featra needs: `git`, `gh` and
 `claude`. Releases are cut from a version tag ([docs/releasing.md](docs/releasing.md)).
 
+Testing a release candidate? Start with [docs/testers.md](docs/testers.md): what to try, known issues and how to
+give feedback.
+
 ## Development
 
 Requires Node 24+ and pnpm.

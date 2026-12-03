@@ -1,0 +1,47 @@
+# Trying Featra
+
+Thanks for testing Featra. It's an early release candidate, so expect rough edges. This page covers what you need,
+what to try and how to tell us what you found.
+
+## Before you start
+
+- **Install** Featra from the [Releases page](https://github.com/MPiland/featra/releases). The installers aren't
+  signed yet. [docs/install.md](install.md) shows how to open Featra anyway on Windows, macOS and Linux.
+- **Install and sign in to** `git`, `gh` (run `gh auth login`) and `claude`, Claude Code's CLI (run `claude` once and
+  sign in). Featra runs your own `claude`, so agents use your Claude plan. Featra itself calls no model and never
+  reads your credential files.
+- **Claude only for now.** Other agents come later.
+- **Use a test repository first**, one with a GitHub remote you can push to. Agents create branches, worktrees and
+  pull requests there.
+
+## What to try
+
+1. **Open a folder** from the project switcher and let Featra set it up. It adds `.featra/` and a few knowledge
+   files.
+2. **Start a chat with the Dev Lead** (New chat) and describe a small feature. The Dev Lead drafts it as a feature
+   with stories. Review the draft, edit it and approve it.
+3. **Watch the stories run.** Each story gets its own worktree, session and pull request. The Work list shows each
+   story's stage and its evidence: reported, verified (CI passed), proven (its tests passed) and accepted (you
+   signed off).
+4. **Answer questions** from agents in the chat or the Inbox, then **accept or send back** each story.
+5. **Attach and dictate.** Use + in the composer (or paste or drop) to send images and files. On macOS the mic starts
+   Dictation. On Windows, press Win+H to dictate. Linux has no mic.
+6. **Look around:** the card pane, the stage board, the burn-up, Settings and role presets.
+
+## Known issues
+
+- Settings can briefly show two loading lines (BUG-29), and can show a value that wasn't saved (BUG-32).
+- A git write can fail when git is busy with another write (BUG-34). Try again.
+- On macOS the mic's Dictation start isn't verified on a real Mac yet. If nothing happens, check that Dictation is on
+  in Keyboard settings and tell us.
+
+## Giving feedback
+
+Open an issue at [github.com/MPiland/featra/issues](https://github.com/MPiland/featra/issues):
+
+- **Bugs:** start the title with "Bug:". Include Featra's version (Settings, or Help > About Featra), your OS, what you
+  did, what you expected and what happened. A screenshot helps.
+- **Ideas and confusion:** start the title with "Idea:" or "Question:". If something was hard to find or understand,
+  that's useful too.
+
+Don't paste tokens, keys or private code into an issue.
