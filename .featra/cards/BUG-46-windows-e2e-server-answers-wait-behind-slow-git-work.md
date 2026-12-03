@@ -2,7 +2,7 @@
 id: BUG-46
 type: bug
 title: Windows e2e server answers wait behind slow git work
-status: New
+status: In Progress
 parent: null
 order: 0
 origin: bug
@@ -11,7 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-46-windows-e2e-server-waits
+
 pr: null
 created: 2026-11-27T14:11:58Z
 history:
@@ -20,6 +21,11 @@ history:
     from: null
     to: New
     by: session:bug-40
+  - at: 2026-12-03T17:11:58Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
