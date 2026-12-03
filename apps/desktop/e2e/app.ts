@@ -78,6 +78,7 @@ interface TestHooks {
   openedFiles: { how: "open" | "show"; file: string }[];
   previews: { url: string; title: string }[];
   copied: string[];
+  dictation: string[];
   folderPicks: string[];
   folderDialogs: string[];
   filePicks: string[][];
@@ -139,6 +140,9 @@ export const previews = (app: ElectronApplication) =>
 /** Text Featra put on the clipboard (a request's Copy on a command). */
 export const copiedText = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as MainGlobal).featraTest.copied);
+/** The actions Featra sent the OS to start its dictation (STORY-85), recorded instead of sent. */
+export const dictationSent = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as MainGlobal).featraTest.dictation);
 /** Queues the folders the next folder dialogs return (Playwright can't drive the OS picker); then they cancel. */
 export const queueFolderPicks = (app: ElectronApplication, ...dirs: string[]) =>
   app.evaluate((_e, picks) => {

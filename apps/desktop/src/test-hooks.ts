@@ -30,6 +30,8 @@ export interface TestHooks {
   filePicks: string[][];
   /** How many file dialogs Featra opened. */
   fileDialogs: number;
+  /** The actions Featra sent the OS to start its dictation (STORY-85), recorded instead of sent. */
+  dictation: string[];
   /** The desktop notifications Featra showed (STORY-7), each with the click a user would make. */
   notifications: ShownNotification[];
   /** Whether Featra counts as focused, for the test to set; null leaves it to the window. */
@@ -81,6 +83,7 @@ export const testHooks: TestHooks = {
   folderDialogs: [],
   filePicks: [],
   fileDialogs: 0,
+  dictation: [],
   notifications: [],
   focused: null,
   badge: { calls: [] },

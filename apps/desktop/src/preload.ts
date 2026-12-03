@@ -3,6 +3,7 @@ import { readAttachedFiles } from "@featra/work-format/attachment-files";
 import {
   attachRequests,
   createServerClient,
+  dictationBridge,
   IPC,
   normalizeEndpoint,
   normalizeAppSettings,
@@ -175,6 +176,8 @@ const bridge: FeatraBridge = {
       return () => void ipcRenderer.removeListener(IPC.browserAnnotations, handler);
     },
   },
+  // The mic (STORY-85, ADR 0059): main asks the OS to start its dictation, where the OS lets an app.
+  dictation: dictationBridge(process.platform, () => ipcRenderer.send(IPC.dictationStart)),
   edit: (command) => ipcRenderer.send(IPC.edit, command),
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo),

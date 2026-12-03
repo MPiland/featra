@@ -130,6 +130,13 @@ export const StopIcon = () => (
     <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />
   </Icon>
 );
+/** A microphone: dictate a message with the OS's dictation, in the composer (STORY-85). */
+export const MicIcon = () => (
+  <Icon name="mic">
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </Icon>
+);
 /** A page with a folded corner: an attached file that isn't an image (STORY-84). */
 export const FileIcon = () => (
   <Icon name="file">

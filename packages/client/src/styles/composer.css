@@ -61,6 +61,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Only the dictation hint gives way in a narrow box; the buttons keep their size. */
+.composer-slot > .button {
+  flex: none;
 }
 
 /* Send (a primary Button) and Stop (a secondary one) are round; Stop takes Send's place while the agent works. Their
@@ -71,6 +77,18 @@
   height: 28px;
   border-radius: var(--radius-round);
 }
+
+/* STORY-85: where the OS doesn't let an app start its dictation, one short line beside the mic says how. It stays one
+   line: a narrow box cuts it with an ellipsis rather than growing the foot. */
+.composer-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tx2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* STORY-22, STORY-82: the session controls and the context meter, in one small row under the composer's box. Nothing in
    it wraps: a long name is cut with an ellipsis, and the meter keeps its place at the row's end. */
 .composer-row {

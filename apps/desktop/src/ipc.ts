@@ -18,6 +18,7 @@ import { normalizeZoom } from "@featra/client/zoom";
 import { httpsLink, isOneOf, toText } from "@featra/work-format";
 import { registerAttachmentsIpc } from "./attachments-ipc.ts";
 import { registerBrowserIpc } from "./browser-ipc.ts";
+import { registerDictationIpc } from "./dictation-ipc.ts";
 import { copyable } from "./copy-text.ts";
 import { loggedEndpoint } from "./endpoint-log.ts";
 import { openEvidenceFile, type EvidenceShell } from "./evidence-open.ts";
@@ -181,6 +182,7 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
   // The Browser pane's page (STORY-74).
   registerBrowserIpc(app.getPath("userData"), (m) => log.info(m));
   registerAttachmentsIpc(app.getPath("userData"), (m) => log.info(m));
+  registerDictationIpc();
   ipcMain.on(IPC.appClearCacheAndRestart, () => void clearCacheAndRestart(troubleshoot));
   ipcMain.on(IPC.appResetAppData, () => void resetAppData(troubleshoot));
   ipcMain.on(IPC.appQuit, () => lifecycle.quit());

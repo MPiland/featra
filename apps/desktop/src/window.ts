@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { BrowserWindow, nativeTheme, session } from "electron";
 import { IPC, type WindowState } from "@featra/client/bridge";
 import { appIconPath } from "./app-icon.ts";
+import { guardWindowSession } from "./dictation.ts";
 import { e2e } from "./test-hooks.ts";
 
 /** `FEATRA_CLIENT_URL` loads the Vite dev server instead of the built client. */
@@ -19,9 +20,10 @@ export const WINDOW_PARTITION = "featra";
 /**
  * Before the window opens: its session connects directly, so the page never waits on the system's proxy settings.
  * The default session, which loads nothing, connects directly too, or Chromium fetches a proxy script for it at
- * startup (BUG-40, ADR 0046).
+ * startup (BUG-40, ADR 0046). The window's session never gives the page the microphone (STORY-85, ADR 0059).
  */
 export async function prepareWindowSession(): Promise<void> {
+  guardWindowSession(session.fromPartition(WINDOW_PARTITION));
   await Promise.all(
     [session.fromPartition(WINDOW_PARTITION), session.defaultSession].map((s) => s.setProxy({ mode: "direct" })),
   );
