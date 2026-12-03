@@ -2,7 +2,7 @@
 id: BUG-54
 type: bug
 title: E2E Stop button locator matches a project named with "stop"
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Review
     by: session:bug-46
+  - at: 2026-12-03T23:39:17Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-03T23:39:17Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -41,8 +51,7 @@ The same loose `{ name: "Stop" }` is in `draft-chat.ts:34`, `ask-changes.spec.ts
 
 ## Acceptance criteria
 
-- [x] Every e2e locator for the composer's Stop button matches the name "Stop" exactly, so no project, chat or card name
-      that contains "stop" can match it. The assertions stay as they are otherwise, and no wait is raised.
+- [x] Every e2e locator for the composer's Stop button matches the name "Stop" exactly, so no project, chat or card name that contains "stop" can match it. The assertions stay as they are otherwise, and no wait is raised.
 - [x] A test proves a project whose folder name contains "stop" doesn't satisfy, or break, the Stop locators.
 
 ## Tasks

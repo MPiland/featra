@@ -2,7 +2,7 @@
 id: BUG-46
 type: bug
 title: Windows e2e server answers wait behind slow git work
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,6 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-46-windows-e2e-server-waits
-
 pr: https://github.com/MPiland/featra/pull/116
 created: 2026-11-27T14:11:58Z
 history:
@@ -31,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-46
+  - at: 2026-12-03T23:39:13Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-03T23:39:13Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -61,11 +70,8 @@ Project settings wait behind the first scan:
 
 ## Acceptance criteria
 
-- [x] The cause is found for each test above and recorded in Notes with timings: which server work each answer waits
-      behind, and why it is slow on Windows. Tests with another cause are split into their own bugs. A regression test
-      fails before each fix.
-- [x] Settings' project loads and saves, and Start, answer within the tests' default wait on E2E (Windows), fixed at
-      the cause. No assertion is weakened, deleted or reordered, and no wait is raised.
+- [x] The cause is found for each test above and recorded in Notes with timings: which server work each answer waits behind, and why it is slow on Windows. Tests with another cause are split into their own bugs. A regression test fails before each fix.
+- [x] Settings' project loads and saves, and Start, answer within the tests' default wait on E2E (Windows), fixed at the cause. No assertion is weakened, deleted or reordered, and no wait is raised.
 - [x] The tests above pass 20 E2E (Windows) runs in a row.
 
 ## Tasks
