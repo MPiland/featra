@@ -2,7 +2,7 @@
 id: STORY-85
 type: story
 title: Dictate a message
-status: In Progress
+status: In Review
 parent: FEAT-22
 order: 2
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-85-dictate-a-message
-pr: null
+pr: https://github.com/MPiland/featra/pull/112
 created: 2026-11-30T00:00:00Z
 history:
   - at: 2026-11-30T00:00:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-03T02:33:02Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: developer
 ---
 
 ## Description
@@ -45,6 +50,7 @@ As a builder, I click the mic in the composer and speak my message, and the word
 - [x] Client: the per-OS rule (`dictationWay`), the host's `bridge.dictation`, the mic before Send in the box's end slot and its one-line hint
 - [x] Desktop: preload offers dictation where there is a way; main's seam sends macOS `startDictation:` over `dictation:start`; the window's session refuses `media`
 - [x] Unit, component, layout and e2e tests; spec-changed STORY-82 e2e updated
+- [x] PR #112 CI: the hint is no second `status` in the chat (roles.spec); regression test
 - [x] ADR 0059, the ADR index and decisions.md
 
 ## Notes
