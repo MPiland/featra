@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SLOW_MS, STALL_EVERY_MS, STALL_MS, timed, watchStalls } from "../src/slow-log.ts";
+
+/** BUG-46: the host's log says which answer or scan was slow, and when the server's event loop was blocked. */
+describe("timed", () => {
+  it("logs work that took SLOW_MS or more, by name and time, and nothing for quicker work", async () => {
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    const clock = () => t;
+    await timed(log, "quick answer", async () => (t += SLOW_MS - 1), clock);
+    expect(log).not.toHaveBeenCalled();
+    await expect(timed(log, "work.watch answer", async () => (t += SLOW_MS + 234), clock)).resolves.toBe(
+      2 * SLOW_MS + 233,
+    );
+    expect(log).toHaveBeenCalledWith(`work.watch answer took ${SLOW_MS + 234} ms`);
+  });
+
+  it("logs a slow failure too, and passes the failure on", async () => {
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    const failing = timed(
+      log,
+      "draft.approve answer",
+      async () => {
+        t = 2000;
+        throw new Error("no");
+      },
+      () => t,
+    );
+    await expect(failing).rejects.toThrow("no");
+    expect(log).toHaveBeenCalledWith("draft.approve answer took 2000 ms");
+  });
+});
+
+describe("watchStalls", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("logs a check that came STALL_MS or more late, with how late, and not a check on time", () => {
+    vi.useFakeTimers();
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    const stop = watchStalls(log, () => t);
+    t += STALL_EVERY_MS;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    t += STALL_EVERY_MS + STALL_MS - 1;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).not.toHaveBeenCalled();
+    t += STALL_EVERY_MS + 700;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).toHaveBeenCalledExactlyOnceWith("The server was blocked for 700 ms");
+    stop();
+  });
+});
