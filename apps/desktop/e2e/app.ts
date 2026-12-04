@@ -7,6 +7,7 @@ import { _electron as electron, type ElectronApplication, type Page } from "@pla
 import electronPath from "electron";
 import { foregroundWindow, grantForeground, windowsForegroundWindow, wslg } from "./foreground.ts";
 import { activateAsMacOs, mac, macFrontmostPid } from "./mac.ts";
+import { openHeldWindow } from "../src/test-hooks.ts";
 import { traceUntilClosed } from "./evidence.ts";
 
 // No trailing separator: on Windows a trailing backslash escapes the closing quote of the argument.
@@ -60,8 +61,10 @@ export async function launchExecutable(
   } as Record<string, string>;
   delete env.FEATRA_CLIENT_URL;
   delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ executablePath, args, env });
-  traceUntilClosed(app, userDataDir);
+  // The app holds its window until its trace has started, so the window's page gets the DOM snapshots (BUG-55).
+  const app = await electron.launch({ executablePath, args, env: { ...env, FEATRA_E2E_HOLD_WINDOW: "1" } });
+  await traceUntilClosed(app, userDataDir);
+  await app.evaluate(openHeldWindow);
   const page = await app.firstWindow();
   await page.getByRole("banner").waitFor();
   return { app, page };

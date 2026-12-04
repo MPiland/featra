@@ -18,7 +18,7 @@ import { agentBrowser, agentDone, agentOff, agentOn } from "./agent-browser-host
 import { capturePage, guardContents } from "./dev-pages.ts";
 import { createServerProcess, startAfter } from "./server-process.ts";
 import { createSettingsStore } from "./settings-store.ts";
-import { e2e, testHooks } from "./test-hooks.ts";
+import { e2e, testHooks, windowHold } from "./test-hooks.ts";
 import { createTray, destroyTray, trayAvailable } from "./tray.ts";
 import { createAppStateStore, createUiStateStore } from "./ui-state-store.ts";
 import { createWindow, prepareWindowSession, windowBackground } from "./window.ts";
@@ -74,6 +74,8 @@ if (!takeInstanceLock(app, userDataDir)) {
   });
   log.info(`Featra ${app.getVersion()} started (${process.platform})`);
   let win: BrowserWindow | undefined;
+  // An e2e launch opens the window once the test has started tracing the app (BUG-55); held from the start.
+  const windowHeld = windowHold(process.env);
   // The taskbar and Dock badge: the agents waiting on the user across every open project, as the server counts them.
   const badge = createOsBadge(
     () => win,
@@ -234,6 +236,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       lifecycle.manage(w);
       return w;
     };
+    await windowHeld;
     // macOS: clicking the Dock icon brings the hidden window back.
     app.on("activate", () => {
       if (win && !win.isDestroyed()) lifecycle.reveal(win);
