@@ -107,3 +107,8 @@ so testing it would mean faking the project's own logic. The e2e runs cover it.
   draft chat's answer missed 5 s; `main.log` ends at "Server: Page connected"). That is the server-goes-silent shape of
   BUG-50, fixed by BUG-46 on PR #116, which this branch's base doesn't have yet. It isn't related to this change, and
   the rerun (attempt 2) passed.
+- Review follow-up, PR CI run 47242980483 (head bdd4fd9, a test-only change): every job passed on attempt 4. Attempts
+  1-3 each failed one different E2E (Windows) test (`start-feature`, `proof-capture`, `auto-merge-fails`), each a UI or
+  git wait on the server missing 5 s, with `main.log` ending at "Server: Page connected". That is the same BUG-50 shape,
+  which also fails this base's Windows e2e without this change (runs 47154983980 and 47140713533), and BUG-46 on
+  PR #116 fixes it.
