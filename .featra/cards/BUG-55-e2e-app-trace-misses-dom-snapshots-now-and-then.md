@@ -147,3 +147,4 @@ CI run 47249597926 (the acceptance commit, card only) failed on E2E (Ubuntu) in 
   `closeLeftRunning e2e/evidence.ts:155`. A second test checks a running app is still closed.
 - E2E (Windows) in the same run failed at `proof-setup.ts:50` (no "Saved" after 5 s); `main.log` ends at "Server: Page
   connected". That is the BUG-50 shape again, not related.
+- PR CI run 47255570628 (head e1a7032, the fix): every job passed on the first attempt.
