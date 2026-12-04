@@ -3906,6 +3906,7 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **The cut refuses a changelog it can't read whole**: any check problem fails `release:cut` with each line named, since writing the changelog back would drop the line. It writes neither file unless it can write both.
 - **One line per entry**: a wrapped or indented line, a nested list, an empty entry or an indented heading is a check problem, not read, so the gate's round-trip test means something. The "joins wrapped lines" parse test changed with the spec.
 - **A wider id/PR check**: card ids as `STORY-87`, `story_87` or `STORY 87` (capitals only for the spaced form, so "a bug 2 people hit" passes); `#114` but not a colour like `#000000`; `PR-115`, `PR #115`, `GH-115`, `/pull/115`, `/issues/3`. The message says "a pull request or issue number". Plan reads the app's version and the changelog from its working folder (the checkout's root), so its failures are tested on made-up repositories.
+
 ## 2026-12-03 — BUG-46: the card index stops blocking the server (developer)
 
 - **Cause**: the SQLite card index is written synchronously on the server's event loop. With SQLite's default rollback journal, each write made, synced and deleted a journal file. On the Windows runner, a write waited up to 2 s on that file ("The server was blocked for 2076 ms"), and every answer waited with it.
