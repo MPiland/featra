@@ -3889,6 +3889,24 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Written per story**: each story's developer adds its line to CHANGELOG.md's Unreleased section, checked at review; release notes are built from that section. Featra calls no model for it.
 - **Featra's own rule too**: the Developer and Dev Lead role presets carry it, and new projects get a CHANGELOG.md. Shaped as FEAT-23 (STORY-87, STORY-88).
 
+## 2026-12-03 — STORY-87: release notes in plain language (developer)
+
+- **The changelog is the source of release notes** (ADR 0060): `CHANGELOG.md` at the root, Keep a Changelog's shape (`## [Unreleased]`, `## [<version>] - <date>`, `### Added`/`Changed`/`Fixed`/`Removed`, empty groups left out), seeded with v0.1.0-rc.2's published changes. The rules live in `packages/work-format/src/changelog.ts`, which imports nothing so `node tooling/release/*.ts` runs it without an install; STORY-88 reuses it. `tooling/tsconfig.json`'s `rootDir` is now the repo root so tooling can import it.
+- **The version is cut in the version-bump PR**: `pnpm release:cut <version>` sets `apps/desktop/package.json`'s version and moves Unreleased under `## [<version>] - <today, UTC>`, failing with "The changelog needs entries…" when Unreleased is empty. It accepts any SemVer version, since the next releases are named 0.1.0-alpha.N after 0.1.0-rc.2 and SemVer sorts alpha first. The workflow never writes to main.
+- **Plan checks the changelog before building**: a pushed tag whose version has no section (not cut), a changelog with no entries, or an entry with a card id or PR number fails Plan. A dry run before the cut lists Unreleased; once cut, the version's own section.
+- **The check runs in the gate**: a work-format unit test checks the repo's own `CHANGELOG.md`, so the content gate (Markdown-only commits) runs it too. It fails `EPIC-`/`FEAT-`/`STORY-`/`BUG-` ids (any case) and PR numbers (`#114`, `PR 114`, `pull request 114`), headings outside the four groups, loose lines, an undated version and a missing or repeated section.
+- **For testers is now built**: the v0.1.0-rc.2 notes' For testers section was written by hand on GitHub; the notes now build it, linking `docs/testers.md` at the tag and the repo's Issues page.
+- **Spec-changed tests**: STORY-65's merge-commit tests (`mergedPullRequests`, the PR-title notes and the local-merge listing) went with the code they tested; the notes job's tag, hook-variable and installer tests now assert "What's new since" instead of "Changes since".
+
+## 2026-12-03 — STORY-87: review fixes and the alpha naming
+
+- **The builds after 0.1.0-rc.2 are 0.2.0-alpha.N** (the user's call), starting at v0.2.0-alpha.1, not 0.1.0-alpha.N, which SemVer sorts before rc.2. SemVer tag order stays the order of release, so `previousTag` is unchanged: v0.2.0-alpha.1's notes say what's new since v0.1.0-rc.2. This replaces the 0.1.0-alpha.N naming in the entry above; `release:cut` still accepts any SemVer version.
+- **A full release lists everything since the last full release** (keeping 2026-11-19's rule): its notes combine its own section with its pre-releases' sections since the last full release, under each group. A pre-release lists only its own section.
+- **A dry run prefers Unreleased** while it has entries, and falls back to the version's section once the cut has emptied it (as docs/releasing.md and ADR 0060 say). The earlier "a dry run of a cut version lists its section" test changed with the spec.
+- **The cut refuses a changelog it can't read whole**: any check problem fails `release:cut` with each line named, since writing the changelog back would drop the line. It writes neither file unless it can write both.
+- **One line per entry**: a wrapped or indented line, a nested list, an empty entry or an indented heading is a check problem, not read, so the gate's round-trip test means something. The "joins wrapped lines" parse test changed with the spec.
+- **A wider id/PR check**: card ids as `STORY-87`, `story_87` or `STORY 87` (capitals only for the spaced form, so "a bug 2 people hit" passes); `#114` but not a colour like `#000000`; `PR-115`, `PR #115`, `GH-115`, `/pull/115`, `/issues/3`. The message says "a pull request or issue number". Plan reads the app's version and the changelog from its working folder (the checkout's root), so its failures are tested on made-up repositories.
+
 ## 2026-12-03 — BUG-46: the card index stops blocking the server (developer)
 
 - **Cause**: the SQLite card index is written synchronously on the server's event loop. With SQLite's default rollback journal, each write made, synced and deleted a journal file. On the Windows runner, a write waited up to 2 s on that file ("The server was blocked for 2076 ms"), and every answer waited with it.

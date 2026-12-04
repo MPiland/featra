@@ -91,3 +91,4 @@ What becomes easier or harder, and what we must now do.
 | [0057](0057-answer-from-the-chat-list.md)                        | Answering a question from the chat list: the Inbox's questions, the chat's own answer                    | proposed |
 | [0058](0058-attachments-in-the-composer.md)                      | Attachments in the composer: saved in the data folder, the provider's limits, its own message format     | proposed |
 | [0059](0059-dictation-with-the-os.md)                            | Dictation with the OS's own dictation: macOS starts it, Windows says Win+H, none on Linux                | proposed |
+| [0060](0060-the-changelog-is-the-source-of-release-notes.md)     | The changelog is the source of release notes, cut in the version-bump pull request                       | proposed |

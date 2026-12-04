@@ -3,7 +3,8 @@
 # release for the tag, with notes and checksums, only once every smoke test passed. 0.x releases are pre-releases.
 # Any other run is a dry run that builds and tests everything and publishes nothing: a manual run from the Actions tab
 # (`gh workflow run release.yml`, which needs this file on main), or a pull request that changes the release.
-# tooling/release/ holds the rules; docs/install.md says how to cut a release.
+# The notes' changes come from CHANGELOG.md (ADR 0060). tooling/release/ holds the rules; docs/releasing.md says how to
+# cut a release.
 name: Release
 
 on:
@@ -15,6 +16,7 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/package.yml
       - tooling/release/**
+      - packages/work-format/src/changelog.ts
 
 run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_name) || format('Release dry run ({0})', github.ref_name) }}
 
@@ -42,7 +44,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # Fails before anything is built when a pushed tag isn't the app's version.
+      # Fails before anything is built when a pushed tag isn't the app's version, or CHANGELOG.md has nothing to say.
       - name: Check the tag against the app's version
         id: plan
         run: node tooling/release/plan.ts
@@ -59,7 +61,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # The whole history and its tags: the notes list the pull requests merged since the last release.
+      # The whole history and its tags: the notes say what's new since the last release tag this commit came from.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

@@ -96,6 +96,14 @@ Run these before every commit. All must pass with no warnings. Lint and format u
   - never weaken an assertion.
 - Test files mirror the source file they test (`settings.ts` is tested by `settings.test.ts`).
 
+## Changelog
+
+- A story adds one plain-language line to `CHANGELOG.md`'s `## [Unreleased]` section for each change a user would
+  notice, under `### Added`, `### Changed`, `### Fixed` or `### Removed`. Say what changed as a user would, never the
+  card's title, id or a PR number: the gate fails those. Write one line per entry, never wrapped or nested. See
+  [releasing.md](releasing.md#the-changelog) and ADR 0060.
+- Shaping, release and test-only work adds no line.
+
 ## Commits
 
 - Small commits, each passing the gate, each about one thing.
@@ -109,6 +117,7 @@ Run these before every commit. All must pass with no warnings. Lint and format u
 - [ ] Boundaries respected: no React or Electron in `work-format`, and no platform calls outside adapters.
 - [ ] Errors are handled, IPC input is checked, and nothing sensitive is logged.
 - [ ] Each AC has a test, plus a journey test. No assertion was weakened.
+- [ ] A story with a change a user would notice adds its plain-language line under Unreleased in `CHANGELOG.md`.
 - [ ] An ADR is written or updated if the change is architecturally significant; `decisions.md` is updated for smaller
       decisions.
 - [ ] `docs/architecture.md` and `CONTEXT.md` still match the code.

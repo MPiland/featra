@@ -13,6 +13,7 @@
     "package": "pnpm --filter @featra/desktop package",
     "test:installed": "pnpm --filter @featra/desktop test:installed",
     "test:e2e:wsl": "node tooling/e2e/wsl.ts",
+    "release:cut": "node tooling/release/cut.ts",
     "test:watch": "vitest",
     "typecheck": "pnpm -r --if-present run typecheck",
     "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives --ignore-pattern \"**/lint-fixtures/**\"",

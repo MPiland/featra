@@ -79,6 +79,12 @@ Building the release workflow settled its shape:
 - **The app shows its version under Settings**, from `app.getVersion()`, the version the installer and the release
   are named with.
 
+## Amendment (STORY-87, 2026-12-03)
+
+- **Notes come from CHANGELOG.md, not merge commits** (ADR 0060). The notes say in plain words what was added,
+  changed, fixed or removed, from the version's section of the changelog, cut in the version-bump pull request. They
+  no longer list pull request or card titles. Plan also fails a release whose changelog has nothing to say.
+
 ## Consequences
 
 - One packaging config, kept beside the desktop app. Signing later adds identities to it rather than a new tool.
