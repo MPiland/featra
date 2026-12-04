@@ -2,7 +2,7 @@
 id: FEAT-23
 type: feature
 title: Plain-language changelogs
-status: active
+status: done
 parent: EPIC-4
 order: 3
 origin: added
@@ -18,6 +18,16 @@ history:
     from: approved
     to: active
     by: dev-lead
+  - at: 2026-12-04T14:13:45Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-04T14:13:45Z
+    field: status
+    from: active
+    to: done
+    by: user
 ---
 
 ## Description
