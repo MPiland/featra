@@ -3888,3 +3888,10 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **No story titles in changelogs**: release notes and changelogs say in plain words what was added, changed, fixed or removed, grouped under those headings, with no card titles, ids or PR numbers. The v0.1.0-rc.2 notes were rewritten that way on GitHub.
 - **Written per story**: each story's developer adds its line to CHANGELOG.md's Unreleased section, checked at review; release notes are built from that section. Featra calls no model for it.
 - **Featra's own rule too**: the Developer and Dev Lead role presets carry it, and new projects get a CHANGELOG.md. Shaped as FEAT-23 (STORY-87, STORY-88).
+
+## 2026-12-03 — BUG-55: an e2e app trace without DOM snapshots (developer)
+
+- **Cause**: Playwright gives its DOM-snapshot script only to pages already in the context when tracing starts, and to pages that start after. A Chromium page joins the context only once it has finished starting, after it copied the init scripts. The harness started the app's trace without waiting and the app opened its window meanwhile, so now and then the window's page fell between the two and its trace had no snapshots (CI run 47229406778: the page joined 58 ms after the trace began starting). Evidence and Playwright 1.64.1's code path are on the card.
+- **Fix: hold the window, not loosen the test**: an e2e launch sets `FEATRA_E2E_HOLD_WINDOW=1`; main waits on `windowHold` before it opens the window, and the harness opens it with `openHeldWindow` once `traceUntilClosed` has started tracing. The gate is a global in main that either side may set first, so the order of the app's startup and the test's call doesn't matter. Launches that don't ask (a user's, a second instance the tests start) never wait.
+- **Rejected**: reloading the window after tracing starts (every e2e launch would start its page twice), and checking for Playwright's snapshot global (an internal name).
+- **Test-only**: users never see it, so no CHANGELOG line.
