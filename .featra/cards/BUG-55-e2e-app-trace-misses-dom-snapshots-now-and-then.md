@@ -2,7 +2,7 @@
 id: BUG-55
 type: bug
 title: E2E app trace misses its DOM snapshots now and then
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-55
+  - at: 2026-12-04T02:10:24Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-04T02:10:24Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
