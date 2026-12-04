@@ -67,7 +67,7 @@ test("Not yet with a reason: Changes asked shows, the Dev Lead marks it handled,
     await page.getByRole("region", { name: "Chats" }).locator(".chat-row").first().click();
     const log = page.getByRole("log", { name: "Chat" });
     await expect(log).toContainText(`Changes asked on FEAT-2: ${REASON}`);
-    await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0, { timeout: 20_000 });
 
     // AC3: the Dev Lead marks the changes handled through the MCP, saying what it did.
     await expect(composer(page)).toBeEditable();

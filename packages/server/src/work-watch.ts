@@ -8,6 +8,7 @@
 import { watch } from "node:fs";
 import { setTimeout as pause } from "node:timers/promises";
 import { copyKey, EMPTY_WORK_LIST, errorMessage, type WorkList } from "@featra/work-format";
+import { timed } from "./slow-log.ts";
 import type { Scan, Scanner } from "./work-scan.ts";
 import { SHARED_RECURSIVE, targetsOf, watchTargets, type WatchFolder, type WatchSet } from "./work-watch-targets.ts";
 
@@ -93,9 +94,11 @@ export function createWorkWatches(
     const reuse = e.gitChanged ? undefined : e.last?.collected.git;
     e.gitChanged = false;
     try {
-      const scan = await scanner.scan(e.dir, reuse, (paths) => {
-        if (!e.closed) watchGit(e, paths.common, reuse !== undefined);
-      });
+      const scan = await timed(log, `Work scan ${reuse ? "without" : "with"} git`, () =>
+        scanner.scan(e.dir, reuse, (paths) => {
+          if (!e.closed) watchGit(e, paths.common, reuse !== undefined);
+        }),
+      );
       e.last = scan;
       return { scan, list: scan?.list ?? EMPTY_WORK_LIST, failed: false };
     } catch (err) {

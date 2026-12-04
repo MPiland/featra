@@ -48,15 +48,29 @@ const SCHEMA = `
   );
 `;
 
+/** A file that opened but isn't a usable index: it failed its check or is from another schema version. */
+class Unusable extends Error {}
+
+/** SQLITE_CORRUPT and SQLITE_NOTADB, as primary result codes. */
+const BROKEN = new Set([11, 26]);
+
+/**
+ * Whether the file is broken, so rebuilding it loses nothing. Anything else, a lock another program holds above all
+ * (SQLITE_BUSY, SQLITE_LOCKED), is passed on: deleting a locked file would lose that program's writes.
+ */
+const broken = (err: unknown): boolean =>
+  err instanceof Unusable ||
+  (err instanceof Error && "errcode" in err && typeof err.errcode === "number" && BROKEN.has(err.errcode & 0xff));
+
 function open(file: string): DatabaseSync {
   const db = new DatabaseSync(file, { timeout: 2000 });
   try {
     const check = db.prepare("PRAGMA quick_check").get();
-    if (check?.quick_check !== "ok") throw new Error("The index failed its check.");
+    if (check?.quick_check !== "ok") throw new Unusable("The index failed its check.");
     db.exec(SCHEMA);
     const row = db.prepare("SELECT value FROM meta WHERE key = 'schema'").get();
     if (!row) db.prepare("INSERT INTO meta (key, value) VALUES ('schema', ?)").run(String(INDEX_SCHEMA_VERSION));
-    else if (row.value !== String(INDEX_SCHEMA_VERSION)) throw new Error("The index is from another version.");
+    else if (row.value !== String(INDEX_SCHEMA_VERSION)) throw new Unusable("The index is from another version.");
     return db;
   } catch (err) {
     db.close();
@@ -64,21 +78,79 @@ function open(file: string): DatabaseSync {
   }
 }
 
-/** Opens the index, rebuilding it when it is corrupt or from another schema version. */
-export function openCardIndex(file: string): CardIndex {
+/**
+ * Write-ahead logging (BUG-46): a write appends to a log that stays, so a reader holding the file never holds it up and
+ * no journal file is made and deleted per write, which a virus scanner on Windows held for up to 2 s while the server,
+ * its event loop blocked, answered nothing. NORMAL skips the sync per write: it may lose the last writes on power loss;
+ * the index is rebuilt from files. A file system without shared memory (a network share, \\wsl.localhost) refuses
+ * the log, answering with the mode it keeps: the index then uses a rollback journal, synced per write.
+ */
+function setJournal(db: DatabaseSync, log: (message: string) => void) {
+  if (db.prepare("PRAGMA journal_mode = WAL").get()?.journal_mode === "wal") {
+    db.exec("PRAGMA synchronous = NORMAL");
+    return;
+  }
+  const mode = db.prepare("PRAGMA journal_mode = DELETE").get()?.journal_mode;
+  log(`The index can't use write-ahead logging on this file system; it uses ${String(mode)}.`);
+}
+
+/** Owner rows as one string, in card order, so the same rows in another order compare equal. */
+const ownersKey = (rows: readonly OwnerRow[]): string =>
+  JSON.stringify(
+    rows
+      .map((r) => [r.cardId, r.type, r.parent, r.status, r.owner, r.path])
+      .toSorted(([a], [b]) => (a === b ? 0 : (a ?? "") < (b ?? "") ? -1 : 1)),
+  );
+
+/**
+ * Opens the index, rebuilding it when it is corrupt or from another schema version. A file another program holds
+ * locked fails the open, deleting nothing; the next scan opens it again.
+ */
+export function openCardIndex(file: string, log: (message: string) => void = () => {}): CardIndex {
   mkdirSync(dirname(file), { recursive: true });
   let db: DatabaseSync;
   try {
     db = open(file);
-  } catch {
-    for (const f of [file, `${file}-journal`, `${file}-wal`, `${file}-shm`]) rmSync(f, { force: true });
+  } catch (err) {
+    if (!broken(err)) throw err;
+    // The logs go first: a log left beside a new main file would be replayed into it.
+    for (const f of [`${file}-wal`, `${file}-shm`, `${file}-journal`, file]) rmSync(f, { force: true });
     db = open(file);
+  }
+  try {
+    setJournal(db, log);
+  } catch (err) {
+    db.close();
+    throw err;
   }
   const getBlob = db.prepare("SELECT text FROM blobs WHERE sha = ?");
   const putBlob = db.prepare("INSERT OR REPLACE INTO blobs (sha, text) VALUES (?, ?)");
   const putOwner = db.prepare(
     "INSERT INTO owners (card_id, type, parent, status, owner, path) VALUES (?, ?, ?, ?, ?, ?)",
   );
+
+  const owners = (): OwnerRow[] =>
+    db
+      .prepare("SELECT card_id, type, parent, status, owner, path FROM owners ORDER BY card_id")
+      .all()
+      .map((r) => ({
+        cardId: String(r.card_id),
+        type: String(r.type),
+        parent: typeof r.parent === "string" ? r.parent : null,
+        status: String(r.status),
+        owner: String(r.owner),
+        path: String(r.path),
+      }));
+  /** Changes when another connection commits to the file; this connection's own commits leave it as it was. */
+  const version = () => Number(db.prepare("PRAGMA data_version").get()?.data_version);
+  /** The owners as this connection last read or wrote them, and the file's version then. */
+  let known = { key: ownersKey(owners()), version: version() };
+  /** The owners the file holds, as `ownersKey` says them: read again once another connection has written. */
+  const held = () => {
+    const now = version();
+    if (now !== known.version) known = { key: ownersKey(owners()), version: now };
+    return known.key;
+  };
 
   const inTransaction = (work: () => void) => {
     db.exec("BEGIN");
@@ -109,24 +181,18 @@ export function openCardIndex(file: string): CardIndex {
       return texts;
     },
     setOwners(rows) {
+      // A scan that resolved the same owners as the file holds writes nothing (BUG-46).
+      const next = ownersKey(rows);
+      if (next === held()) return;
+      let at = 0;
       inTransaction(() => {
         db.exec("DELETE FROM owners");
         for (const r of rows) putOwner.run(r.cardId, r.type, r.parent, r.status, r.owner, r.path);
+        at = version(); // read while this write holds the file, so no other commit falls between
       });
+      known = { key: next, version: at };
     },
-    owners() {
-      return db
-        .prepare("SELECT card_id, type, parent, status, owner, path FROM owners ORDER BY card_id")
-        .all()
-        .map((r) => ({
-          cardId: String(r.card_id),
-          type: String(r.type),
-          parent: typeof r.parent === "string" ? r.parent : null,
-          status: String(r.status),
-          owner: String(r.owner),
-          path: String(r.path),
-        }));
-    },
+    owners,
     close: () => db.close(),
   };
 }

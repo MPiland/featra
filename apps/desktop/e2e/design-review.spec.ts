@@ -94,7 +94,7 @@ async function toDevLead(page: Page, heard: string, text: string) {
   await page.getByRole("region", { name: "Chats" }).locator(".chat-row").first().click();
   const log = page.getByRole("log", { name: "Chat" });
   await expect(log).toContainText(heard, { timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0, { timeout: 20_000 });
   await expect(composer(page)).toBeEditable();
   await composer(page).fill(text);
   await page.getByRole("button", { name: "Send", exact: true }).click();

@@ -30,7 +30,7 @@ test("Send back needs a reason, puts it in the chat as the user's message, and r
     const draft = pane(page, "FEAT-2");
     await expect(draft).toBeVisible();
     // The drafting turn has ended before the user answers it.
-    await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
 
     // AC1: the form asks for a reason, and an empty or whitespace-only one can't be sent.
     await draft.getByRole("button", { name: "Send back…" }).click();

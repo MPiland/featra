@@ -68,9 +68,11 @@ export interface ScannerOptions {
    * (STORY-61). Left out, Featra's own default applies.
    */
   appAutoMerge?: () => Promise<boolean | undefined>;
+  /** The host's log, told when the index can't use write-ahead logging on the project's file system. */
+  log?: (message: string) => void;
 }
 
-export function createScanner(git: RepoGit, { appAutoMerge }: ScannerOptions = {}): Scanner {
+export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOptions = {}): Scanner {
   const deletions = new WeakMap<GitState, Map<string, boolean>>();
   /** The copies resolved, leaving out the cards their owner deleted. */
   const resolve = async (collected: Collected): Promise<Resolution> => {
@@ -88,7 +90,7 @@ export function createScanner(git: RepoGit, { appAutoMerge }: ScannerOptions = {
   const indexOf = ({ common }: { common: string }) => {
     let index = indexes.get(common);
     if (!index) {
-      index = openCardIndex(indexFile(common));
+      index = openCardIndex(indexFile(common), log);
       indexes.set(common, index);
     }
     return index;

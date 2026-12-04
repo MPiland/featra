@@ -31,6 +31,6 @@ export async function draftInNewChat(page: Page, id: string) {
   const draft = pane(page, id);
   await expect(draft).toBeVisible();
   // The drafting turn has ended before the user answers it.
-  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   return draft;
 }
