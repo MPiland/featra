@@ -75,7 +75,7 @@ export function createServices({
 }: ServiceOptions): Services {
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
   const appAutoMerge = readAppAutoMerge(dataDir);
-  const scanner = createScanner(repoGit, { appAutoMerge });
+  const scanner = createScanner(repoGit, { appAutoMerge, log });
   const watches = createWorkWatches(scanner, log);
   // One lane for every card write: a draft that allocates IDs and a card edit never interleave (ADR 0002).
   const lane = createCardLane();

@@ -68,3 +68,6 @@ server process looks stalled, or its timers and socket writes don't run.
 
 - Found by STORY-40 (PR #99). Kept files: the `e2e-windows-traces` artifacts of run 46426081400 (attempts 1 and 2).
 - See BUG-45 and BUG-46 (Windows server answers that come late).
+- BUG-46 (2026-12-03): its freeze matches these traces. The server's event loop was blocked about 2 s at a time by
+  synchronous writes to the SQLite card index, so every answer waited, and a run of them reads as a silent server. The
+  fix is in PR #116. Check this bug again once #116 merges; it stays open until then.
