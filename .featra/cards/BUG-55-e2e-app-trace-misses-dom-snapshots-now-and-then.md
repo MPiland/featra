@@ -122,3 +122,28 @@ so testing it would mean faking the project's own logic. The e2e runs cover it.
   git wait on the server missing 5 s, with `main.log` ending at "Server: Page connected". That is the same BUG-50 shape,
   which also fails this base's Windows e2e without this change (runs 47154983980 and 47140713533), and BUG-46 on
   PR #116 fixes it.
+
+### After acceptance: `app.process()` after the app has exited
+
+CI run 47249597926 (the acceptance commit, card only) failed on E2E (Ubuntu) in `settings.spec.ts:84` and
+`tray.spec.ts:122` with `TypeError: Cannot read properties of undefined (reading '_object')` at `app.process()` in
+`closeLeftRunning` (`evidence.ts`). Both tests quit the app and wait for its process to exit.
+
+- Cause, from Playwright v1.64.1's source: in process, `ElectronApplication.process()` is
+  `toImpl(this).process()`, and `toImpl` reads `_dispatcherByGuid.get(guid)!._object` (`src/inprocess.ts`). When the
+  process exits, the app's dispatcher queues `close` to the client and disposes itself at once
+  (`src/server/dispatchers/electronDispatcher.ts`). Messages reach the client on a later `setImmediate`. So for a turn of
+  the event loop the app is gone on the server, but its `close` event, which takes it out of `openApps`, hasn't run.
+  A fixture teardown in that gap calls `app.process()` and throws.
+- The window hold isn't the cause. It only acts before the window opens, and the teardown code (`openApps`, the
+  `close` listener, `closeLeftRunning`) is the same as before BUG-55. The race was there already; the gap is one
+  event-loop turn, so it seldom shows.
+- Fix: `traceUntilClosed` takes the app's process at launch, while Playwright still has the app, and keeps it in
+  `openApps`. `closeLeftRunning` checks that process and never calls `app.process()` late.
+- Failing first: `apps/desktop/test/e2e-evidence-close.test.ts` fakes Playwright's app the same way (its `process()`
+  throws once the process has exited, and `close` comes a turn later) and runs the real `traceUntilClosed` and
+  `closeLeftRunning`. Before the fix it failed with `promise rejected "TypeError: Cannot read properties of unde…"
+  instead of resolving`, caused by `TypeError: Cannot read properties of undefined (reading '_object')` at
+  `closeLeftRunning e2e/evidence.ts:155`. A second test checks a running app is still closed.
+- E2E (Windows) in the same run failed at `proof-setup.ts:50` (no "Saved" after 5 s); `main.log` ends at "Server: Page
+  connected". That is the BUG-50 shape again, not related.

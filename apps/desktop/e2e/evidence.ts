@@ -28,8 +28,12 @@ const SCREENSHOT_MS = 10_000;
 const CLOSE_MS = 15_000;
 let launches = 0;
 
-/** Each launched app not yet closed, with what saves its evidence. */
-const openApps = new Map<ElectronApplication, () => Promise<void>>();
+/**
+ * Each launched app not yet closed, with its process and what saves its evidence. The process is taken at launch:
+ * Playwright drops the app as soon as its process exits, and reports it closed only on a later turn of the event loop,
+ * so `app.process()` throws in between (BUG-55).
+ */
+const openApps = new Map<ElectronApplication, { proc: ChildProcess; keep: () => Promise<void> }>();
 
 /**
  * Screenshots taken while the test was still passing, when a spec closed its app: written only if the test then fails.
@@ -82,7 +86,7 @@ export function traceUntilClosed(app: ElectronApplication, userData: string): Pr
       afterTest,
       userData,
     ));
-  openApps.set(app, () => keep(true));
+  openApps.set(app, { proc: app.process(), keep: () => keep(true) });
   app.once("close", () => openApps.delete(app));
   const close = app.close.bind(app);
   app.close = async () => {
@@ -150,9 +154,8 @@ function kill(proc: ChildProcess): void {
  * that won't close can't cut off its trace. Then writes the screenshots a spec's own close took if the test failed.
  */
 export async function closeLeftRunning(): Promise<void> {
-  for (const [app, keep] of openApps) {
+  for (const [app, { proc, keep }] of openApps) {
     openApps.delete(app);
-    const proc = app.process();
     if (proc.exitCode !== null || proc.signalCode !== null) continue;
     await keep();
     let timer: NodeJS.Timeout | undefined;

@@ -34,6 +34,7 @@ vi.mock("@playwright/test", () => {
     context: () => ({ tracing }),
     once: () => app,
     close: async () => {},
+    process: () => ({}),
     evaluate: async (fn: (electron: unknown) => unknown) => fn({}),
     firstWindow: async () => {
       await fake.app.opened;
