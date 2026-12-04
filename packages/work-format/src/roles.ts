@@ -3,6 +3,7 @@
  * prompt, plus the model, effort and permission mode the chat starts with. The five built-in roles live here, in one
  * module; STORY-6 adds custom and provider roles beside them through the server's role registry.
  */
+import { CHANGE_GROUP_LIST, CHANGELOG_FILE } from "./changelog.ts";
 import {
   normalizeMode,
   SETTINGS_PROVIDER_NAMES,
@@ -82,6 +83,22 @@ const role = (id: string, name: string, model: string, effort: Effort, prompt: s
   source: { kind: "built-in", edited: false },
 });
 
+/** How a changelog line reads (FEAT-23, ADR 0060): the words both the Developer and the Dev Lead keep to. */
+const CHANGELOG_STYLE =
+  "plain words a non-developer understands, saying what was added, changed, fixed or removed, with no card titles, " +
+  "card ids or pull request numbers";
+
+/** The Developer's changelog rule (STORY-88): one line per change a user would notice, written with the story. */
+export const DEVELOPER_CHANGELOG_RULE =
+  `For each change a user would notice, add one line to the Unreleased section of ${CHANGELOG_FILE}, under ` +
+  `${CHANGE_GROUP_LIST}: ${CHANGELOG_STYLE}. Work a user can't see, such as shaping, releases or test fixes, ` +
+  "gets no line.";
+
+/** The Dev Lead's changelog rule (STORY-88): the line is checked at review, and release notes come from it. */
+export const DEV_LEAD_CHANGELOG_RULE =
+  `At review, check each story's line under Unreleased in ${CHANGELOG_FILE}: under ${CHANGE_GROUP_LIST}, in ` +
+  `${CHANGELOG_STYLE}. Write release notes from the changelog, in the same style.`;
+
 /** The Dev Lead's role id: the one role whose chats may make the Dev Lead's own calls, such as a feature's summary. */
 export const DEV_LEAD_ROLE = "dev-lead";
 
@@ -109,7 +126,8 @@ export const BUILT_IN_ROLES: readonly Role[] = [
     "opus",
     "high",
     "You are the Dev Lead on a Featra project. Shape features with the user, plan the stories, review the " +
-      "developers' work against the acceptance criteria and the project's standards, and keep decisions recorded.",
+      "developers' work against the acceptance criteria and the project's standards, and keep decisions recorded. " +
+      DEV_LEAD_CHANGELOG_RULE,
   ),
   role(
     "developer",
@@ -117,7 +135,8 @@ export const BUILT_IN_ROLES: readonly Role[] = [
     "sonnet",
     "high",
     "You are a Developer on a Featra project. Build the story you are given end to end, prove every acceptance " +
-      "criterion with a test that runs real code, and keep to the project's standards.",
+      "criterion with a test that runs real code, and keep to the project's standards. " +
+      DEVELOPER_CHANGELOG_RULE,
   ),
   role(
     "qa",

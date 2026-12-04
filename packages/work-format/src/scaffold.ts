@@ -1,3 +1,4 @@
+import { CHANGELOG_FILE, newChangelog } from "./changelog.ts";
 import { NEW_CONFIG } from "./config.ts";
 
 /**
@@ -49,6 +50,8 @@ export const FEATRA_SCAFFOLD: readonly ScaffoldEntry[] = [
   { kind: "folder", path: "docs/adr", seed: [{ name: "README.md", content: ADR_README }] },
   { kind: "file", path: "decisions.md", content: DECISIONS },
   { kind: "file", path: "open-questions.md", content: OPEN_QUESTIONS },
+  // Agents add a plain-language line per change under Unreleased (STORY-88, ADR 0060).
+  { kind: "file", path: CHANGELOG_FILE, content: newChangelog() },
 ];
 
 /** Whether `path` (relative, "/" separated) names an agent instruction file, in any folder and any case. */

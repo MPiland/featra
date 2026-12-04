@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { BUILT_IN_ROLES, DEV_LEAD_CHANGELOG_RULE, DEVELOPER_CHANGELOG_RULE } from "@featra/work-format";
 import { expect, test, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
@@ -62,6 +63,17 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
     await expect(rows(page, "Built-in")).toHaveCount(5);
     await expect(rows(page, "Built-in").first()).toContainText("acceptEdits · from Claude settings");
     await expect(rows(page, "Claude agents")).toHaveText([/reviewerClaude · project/]);
+
+    // STORY-88 AC1, AC2: the Developer and Dev Lead presets carry the changelog rule.
+    for (const [name, rule] of [
+      ["Developer", DEVELOPER_CHANGELOG_RULE],
+      ["Dev Lead", DEV_LEAD_CHANGELOG_RULE],
+    ] as const) {
+      const preset = BUILT_IN_ROLES.find((r) => r.name === name)!.prompt;
+      expect(preset).toContain(rule);
+      await rows(page, "Built-in").filter({ hasText: name }).click();
+      await expect(editor(page, name).getByRole("textbox", { name: "Prompt" })).toHaveValue(preset);
+    }
 
     // AC2: editing a built-in writes the project's file; Reset deletes it.
     await rows(page, "Built-in").filter({ hasText: "QA" }).click();

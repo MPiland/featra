@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { SETUP_ITEMS, type SetupItemId } from "@featra/work-format";
+import { changelogProblems, newChangelog } from "@featra/work-format/changelog";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { ApiError, type Connection } from "../src/api.ts";
 import { createGit } from "../src/git.ts";
@@ -22,7 +23,7 @@ async function folder(opts: { git?: boolean } = {}) {
   return f.dir;
 }
 
-const ALL: SetupItemId[] = ["featra", "context", "decisions", "openQuestions", "adr", "gitignore"];
+const ALL: SetupItemId[] = ["featra", "context", "decisions", "openQuestions", "adr", "changelog", "gitignore"];
 const nothingThere = ALL.map((id) => ({ id, exists: false }));
 const content = (id: SetupItemId) => {
   const entry = SETUP_ITEMS.find((i) => i.id === id)?.entry;
@@ -146,5 +147,29 @@ describe("AC5: never overwrites, never touches agent instruction files", () => {
     await setUpProject(dir, ALL, git);
     expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("# My Claude rules\n");
     expect((await filesIn(dir)).filter((f) => /(^|\/)agents\.md$/i.test(f))).toEqual([]);
+  });
+});
+
+describe("STORY-88 AC3: a new project gets a CHANGELOG.md, unless it has one", () => {
+  it("creates CHANGELOG.md with an empty Unreleased section in STORY-87's format", async () => {
+    const dir = await folder();
+    const result = await setUpProject(dir, ["changelog"], git);
+    expect(result).toEqual({ ok: true, created: [".git/", ".featra/config.yaml", "CHANGELOG.md"], kept: [] });
+    const text = await readFile(join(dir, "CHANGELOG.md"), "utf8");
+    expect(text).toBe(newChangelog());
+    expect(text).toContain("## [Unreleased]");
+    expect(changelogProblems(text)).toEqual([]);
+  });
+
+  it("keeps the project's own CHANGELOG.md byte for byte, whatever its format", async () => {
+    const repo = await folder({ git: true });
+    const ours = "# Our history\n\n* 1.0: first cut\n";
+    await writeFile(join(repo, "CHANGELOG.md"), ours);
+    expect(await setupPlan(repo, git)).toMatchObject({
+      items: expect.arrayContaining([{ id: "changelog", exists: true }]),
+    });
+    const result = await setUpProject(repo, ["changelog"], git);
+    expect(result).toEqual({ ok: true, created: [".featra/config.yaml"], kept: ["CHANGELOG.md"] });
+    expect(await readFile(join(repo, "CHANGELOG.md"), "utf8")).toBe(ours);
   });
 });
