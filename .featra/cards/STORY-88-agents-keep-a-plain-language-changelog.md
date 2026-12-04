@@ -2,7 +2,7 @@
 id: STORY-88
 type: story
 title: Agents keep a plain-language changelog
-status: New
+status: In Progress
 parent: FEAT-23
 order: 2
 origin: planned
@@ -11,6 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-88-agents-keep-a-plain-language-changelog
 created: 2026-12-03T00:00:00Z
 history:
   - at: 2026-12-03T00:00:00Z
@@ -18,6 +19,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-04T03:57:01Z
+    field: status
+    from: New
+    to: In Progress
+    by: dev-lead
 ---
 
 ## Description
