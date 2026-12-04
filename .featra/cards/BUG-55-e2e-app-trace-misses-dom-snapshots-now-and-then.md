@@ -90,6 +90,15 @@ the app's real `windowHold`. Before the harness fix it failed with
 `expected [ 'trace starting', 'window opened' ] to deeply equal [ 'trace starting', 'trace started', 'window opened' ]`:
 the window opened while the trace was still starting.
 
+Review follow-up: the fake app now opens its window by itself once the real `windowHold` settles, as the real app
+does; `firstWindow()` only waits for it. So the test also proves the hold is needed. With `FEATRA_E2E_HOLD_WINDOW: "1"`
+removed from `launchExecutable`'s env in `app.ts` (reverted afterwards) it failed with
+`expected [ 'window opened', …(2) ] to deeply equal [ 'trace starting', …(2) ]`
+(received `["window opened", "trace starting", "trace started"]`). With the hold kept but `traceUntilClosed` not
+waiting for the trace to start (reverted afterwards) it failed too: the window opened before "trace started".
+`main.ts`'s `await windowHeld` isn't covered by a unit test: `main.ts` runs on import and wires 20-odd project modules,
+so testing it would mean faking the project's own logic. The e2e runs cover it.
+
 ### Soak and CI
 
 - Soak run 47235844323 (`soak.yml`, Ubuntu, `failure-evidence.spec.ts`, `--repeat-each 100`): 200 of 200 passed, so

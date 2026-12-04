@@ -4,11 +4,12 @@ import { openHeldWindow, windowHold } from "../src/test-hooks.ts";
 /**
  * BUG-55: Playwright's Electron app is faked (the platform). Its "main process" is this test's own process, so the
  * app's real window hold (`windowHold`) and the harness's real release (`openHeldWindow`) meet in one `globalThis`.
- * Tracing finishes starting on a later turn of the event loop, as Playwright's does after its round trips.
+ * The fake app opens its window by itself as soon as that hold settles, as the real one does; the harness only waits
+ * for it, so a launch that drops the hold opens the window before tracing has started. Tracing finishes starting on a later turn of the event loop, as Playwright's does after its round trips.
  */
 const fake = vi.hoisted(() => {
   const events: string[] = [];
-  const app: { hold?: () => Promise<void> } = {};
+  const app: { opened?: Promise<unknown> } = {};
   return { events, app };
 });
 
@@ -35,8 +36,7 @@ vi.mock("@playwright/test", () => {
     close: async () => {},
     evaluate: async (fn: (electron: unknown) => unknown) => fn({}),
     firstWindow: async () => {
-      await fake.app.hold?.();
-      fake.events.push("window opened");
+      await fake.app.opened;
       return page;
     },
   };
@@ -44,9 +44,8 @@ vi.mock("@playwright/test", () => {
     test: { info: () => ({}) },
     _electron: {
       launch: async ({ env }: { env: Record<string, string> }) => {
-        // The app starts here: an app that holds its window waits for the test; one that doesn't opens it at once.
-        const held = windowHold(env);
-        fake.app.hold = () => held;
+        // The app starts here and opens its window on its own once its real hold settles: at once if it isn't held.
+        fake.app.opened = windowHold(env).then(() => fake.events.push("window opened"));
         return app;
       },
     },
