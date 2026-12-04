@@ -2,7 +2,7 @@
 id: BUG-55
 type: bug
 title: E2E app trace misses its DOM snapshots now and then
-status: In Progress
+status: In Review
 parent: null
 order: 0
 origin: bug
@@ -12,13 +12,18 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-55-trace-snapshots
-pr: null
+pr: https://github.com/MPiland/featra/pull/117
 created: 2026-12-03T23:59:14Z
 history:
   - at: 2026-12-03T23:59:14Z
     field: status
     from: null
     to: In Progress
+    by: session:bug-55
+  - at: 2026-12-04T00:52:57Z
+    field: status
+    from: In Progress
+    to: In Review
     by: session:bug-55
 ---
 
@@ -34,13 +39,13 @@ snapshot. The commit before, 40970ff, passed every job. Every other job of the r
 
 - [x] The root cause is found and recorded in Notes, with its evidence.
 - [x] A regression test fails before the fix (test: apps/desktop/test/e2e-launch.test.ts::an e2e launch's window and trace (BUG-55) > opens the app's window only once its trace has started, so the window's page gets the DOM-snapshot script, apps/desktop/test/e2e-launch.test.ts::the app's window hold (BUG-55) > opens the window when the test opens it after the app has held it, apps/desktop/test/e2e-launch.test.ts::the app's window hold (BUG-55) > opens the window at once when the test opened it before the app held it, apps/desktop/test/e2e-launch.test.ts::the app's window hold (BUG-55) > doesn't hold the window outside an e2e launch that asks for it)
-- [ ] The BUG-30 test passes 20 Ubuntu e2e runs in a row, with its assertions and waits unchanged (test: apps/desktop/e2e/failure-evidence.spec.ts::BUG-30: a test stopped while the app waits keeps a screenshot of its window and its trace with DOM snapshots)
+- [x] The BUG-30 test passes 20 Ubuntu e2e runs in a row, with its assertions and waits unchanged (test: apps/desktop/e2e/failure-evidence.spec.ts::BUG-30: a test stopped while the app waits keeps a screenshot of its window and its trace with DOM snapshots)
 
 ## Tasks
 
 - [x] Read the failed run's kept trace and Playwright 1.64.1's tracing code
 - [x] Hold the window in an e2e launch until the app's trace has started
-- [ ] Soak the spec on Ubuntu
+- [x] Soak the spec on Ubuntu
 
 ## Notes
 
@@ -84,3 +89,12 @@ A race between the harness starting the app's trace and the app opening its wind
 the app's real `windowHold`. Before the harness fix it failed with
 `expected [ 'trace starting', 'window opened' ] to deeply equal [ 'trace starting', 'trace started', 'window opened' ]`:
 the window opened while the trace was still starting.
+
+### Soak and CI
+
+- Soak run 47235844323 (`soak.yml`, Ubuntu, `failure-evidence.spec.ts`, `--repeat-each 100`): 200 of 200 passed, so
+  the BUG-30 test passed 100 runs in a row, each with a fresh launch.
+- PR CI run 47235847037: every job passed. In attempt 1, E2E (Windows) failed once in `merge-story.spec.ts` (the
+  draft chat's answer missed 5 s; `main.log` ends at "Server: Page connected"). That is the server-goes-silent shape of
+  BUG-50, fixed by BUG-46 on PR #116, which this branch's base doesn't have yet. It isn't related to this change, and
+  the rerun (attempt 2) passed.
