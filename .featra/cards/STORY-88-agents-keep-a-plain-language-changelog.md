@@ -2,7 +2,7 @@
 id: STORY-88
 type: story
 title: Agents keep a plain-language changelog
-status: In Review
+status: Done
 parent: FEAT-23
 order: 2
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-12-04T05:37:25Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-04T05:37:25Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description

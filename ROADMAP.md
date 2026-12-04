@@ -152,3 +152,5 @@ epics in `.featra/cards/`.
   `tooling/icon/icon.svg`, so the new mark replaces that file.
 - **Signed installers.** Sign and notarize the macOS app (Apple Developer ID) and sign the Windows installer, so they
   install without Gatekeeper or SmartScreen warnings. The first installers are unsigned (decisions.md, 2026-11-17).
+- **Offer missing setup items in Project settings.** Setup asks about CHANGELOG.md and the other knowledge files only
+  when a project is set up, so a project set up earlier is never offered a changelog (STORY-88).
