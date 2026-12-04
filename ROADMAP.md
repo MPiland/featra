@@ -80,6 +80,9 @@ epics in `.featra/cards/`.
   about 11 specs (chat, chat-log, composer, draft, inbox, review-draft, chat-approvals, chat-questions, chat-list,
   chat-restore, roles), so a fix like BUG-17's has to be made in each.
 
+- **Tell users when a built-in preset they've overridden changes.** An override's own prompt is kept as it is
+  (STORY-88), so it misses new rules, such as the changelog rule, without the user knowing.
+
 - **PR chip: required versus optional checks.** The chip reports every check while Verified uses only required checks,
   so a Verified story can show "Checks failing" from an optional check. Show which checks are required. From STORY-11.
 

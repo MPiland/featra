@@ -134,6 +134,24 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
       permissionMode: "acceptEdits",
       systemPrompt: { type: "preset", preset: "claude_code", append: "Be strict." },
     });
+
+    // STORY-88 AC1: a Developer chat the user starts runs with the built-in prompt, changelog rule included.
+    await pressShortcut(page, "newChat");
+    await page
+      .getByRole("dialog", { name: "New chat" })
+      .getByRole("button", { name: /^Developer/ })
+      .click();
+    const developer = page.getByRole("region", { name: "Developer", exact: true });
+    await developer.getByRole("textbox", { name: "Message" }).fill("hi");
+    await developer.getByRole("textbox", { name: "Message" }).press("Enter");
+    await expect(developer.getByRole("log", { name: "Chat" })).toContainText("You said: hi");
+    const started = (await readFile(agentLog, "utf8"))
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as { systemPrompt?: { append?: string } });
+    const append = started.at(-1)?.systemPrompt?.append ?? "";
+    expect(append).toBe(BUILT_IN_ROLES.find((r) => r.id === "developer")!.prompt);
+    expect(append).toContain(DEVELOPER_CHANGELOG_RULE);
   } finally {
     await app.close();
     await userData.dispose();

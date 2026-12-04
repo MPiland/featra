@@ -27,27 +27,57 @@ import {
 const prompt = (id: string) => BUILT_IN_ROLES.find((r) => r.id === id)?.prompt ?? "";
 
 describe("AC1: the Developer preset", () => {
-  it("tells the agent to add a line per user-visible change under Unreleased, in a group, in plain words", () => {
+  it("tells the agent to add a line per change someone using the product would notice, in plain words", () => {
     expect(prompt("developer")).toContain(DEVELOPER_CHANGELOG_RULE);
-    expect(DEVELOPER_CHANGELOG_RULE).toContain("one line to the Unreleased section of CHANGELOG.md");
-    expect(DEVELOPER_CHANGELOG_RULE).toContain("each change a user would notice");
-    for (const group of CHANGE_GROUPS) expect(DEVELOPER_CHANGELOG_RULE).toContain(group);
+    expect(DEVELOPER_CHANGELOG_RULE).toContain(
+      "add one line to it for each change someone using the product would notice",
+    );
     expect(DEVELOPER_CHANGELOG_RULE).toContain("plain words a non-developer understands");
     expect(DEVELOPER_CHANGELOG_RULE).toContain("no card titles, card ids or pull request numbers");
   });
 
-  it("leaves out work a user can't see", () => {
-    expect(DEVELOPER_CHANGELOG_RULE).toContain("Work a user can't see, such as shaping, releases or test fixes");
+  it("only when the project has a CHANGELOG.md, which it never creates (the user's call)", () => {
+    expect(DEVELOPER_CHANGELOG_RULE).toMatch(/^If the project has a CHANGELOG\.md, add one line to it/);
+    expect(DEVELOPER_CHANGELOG_RULE).toMatch(/Never create CHANGELOG\.md\.$/);
+  });
+
+  it("keeps to the file's own format, else Unreleased under Added, Changed, Fixed or Removed", () => {
+    expect(DEVELOPER_CHANGELOG_RULE).toContain(
+      "in the file's own format, or, if it has none, under Unreleased and one of Added, Changed, Fixed or Removed",
+    );
+    for (const group of CHANGE_GROUPS) expect(DEVELOPER_CHANGELOG_RULE).toContain(group);
+  });
+
+  it("leaves out work no one using the product would notice", () => {
+    expect(DEVELOPER_CHANGELOG_RULE).toContain(
+      "Work they wouldn't notice, such as shaping, releases or test fixes, gets no line.",
+    );
+    expect(DEVELOPER_CHANGELOG_RULE).not.toMatch(/\ba user\b/);
   });
 });
 
 describe("AC2: the Dev Lead preset", () => {
   it("checks the line at review and writes release notes from the changelog in the same style", () => {
     expect(prompt(DEV_LEAD_ROLE)).toContain(DEV_LEAD_CHANGELOG_RULE);
-    expect(DEV_LEAD_CHANGELOG_RULE).toMatch(/^At review, check each story's line under Unreleased in CHANGELOG\.md/);
+    expect(DEV_LEAD_CHANGELOG_RULE).toMatch(
+      /^At review, if the project has a CHANGELOG\.md, check the story's line in it/,
+    );
+    expect(DEV_LEAD_CHANGELOG_RULE).toContain(
+      "in the file's own format, or, if it has none, under Unreleased and one of Added, Changed, Fixed or Removed",
+    );
     for (const group of CHANGE_GROUPS) expect(DEV_LEAD_CHANGELOG_RULE).toContain(group);
     expect(DEV_LEAD_CHANGELOG_RULE).toContain("no card titles, card ids or pull request numbers");
     expect(DEV_LEAD_CHANGELOG_RULE).toContain("Write release notes from the changelog, in the same style.");
+  });
+
+  it("accepts a story with no line when someone using the product won't notice the change", () => {
+    expect(DEV_LEAD_CHANGELOG_RULE).toContain(
+      "or check that the story adds none because someone using the product won't notice the change.",
+    );
+  });
+
+  it("never creates CHANGELOG.md either", () => {
+    expect(DEV_LEAD_CHANGELOG_RULE).toMatch(/Never create CHANGELOG\.md\.$/);
   });
 
   it("only the Developer and the Dev Lead carry a changelog rule", () => {
@@ -61,7 +91,7 @@ describe("AC3: the changelog a new project starts with", () => {
   const text = entry?.kind === "file" ? entry.content : "";
 
   it("is in the scaffold and offered by setup", () => {
-    expect(entry).toEqual({ kind: "file", path: "CHANGELOG.md", content: newChangelog() });
+    expect(entry).toEqual({ kind: "file", path: "CHANGELOG.md", content: newChangelog(), anyCase: true });
     expect(SETUP_ITEMS.find((i) => i.id === "changelog")).toMatchObject({ entry, required: false });
   });
 

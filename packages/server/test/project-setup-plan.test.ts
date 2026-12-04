@@ -1,4 +1,5 @@
 /** STORY-42: one-screen setup on the server, with real git in temporary folders (ADR 0013). */
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -172,4 +173,32 @@ describe("STORY-88 AC3: a new project gets a CHANGELOG.md, unless it has one", (
     expect(result).toEqual({ ok: true, created: [".featra/config.yaml"], kept: ["CHANGELOG.md"] });
     expect(await readFile(join(repo, "CHANGELOG.md"), "utf8")).toBe(ours);
   });
+
+  it("a changelog named in another case is the project's changelog: kept, and no second one is added", async () => {
+    // Windows changes a folder's case rule only while it is empty, so git comes after, from setup itself.
+    const repo = await folder();
+    caseSensitive(repo);
+    const ours = "# changes\n";
+    await writeFile(join(repo, "changelog.md"), ours);
+    expect(await setupPlan(repo, git)).toMatchObject({
+      items: expect.arrayContaining([{ id: "changelog", exists: true }]),
+    });
+    const result = await setUpProject(repo, ["changelog"], git);
+    expect(result).toEqual({ ok: true, created: [".git/", ".featra/config.yaml"], kept: ["CHANGELOG.md"] });
+    expect(await filesIn(repo)).toEqual([".featra/config.yaml", "changelog.md"]);
+    expect(await readFile(join(repo, "changelog.md"), "utf8")).toBe(ours);
+  });
 });
+
+/**
+ * Makes `dir` tell names apart by case where the platform allows it (the platform, not product logic): Linux always
+ * does; Windows does per folder once asked (needs its Linux subsystem's support); macOS's default volume never does.
+ */
+function caseSensitive(dir: string) {
+  if (process.platform !== "win32") return;
+  try {
+    execFileSync("fsutil.exe", ["file", "setCaseSensitiveInfo", dir, "enable"], { stdio: "ignore" });
+  } catch {
+    // Not available here: the folder stays case-insensitive, where any case already finds the file.
+  }
+}

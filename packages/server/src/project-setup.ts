@@ -1,5 +1,5 @@
-import { mkdir, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import {
   errorMessage,
   FEATRA_DIR,
@@ -46,6 +46,19 @@ export async function initGit(dir: string, git: Git): Promise<ProjectSetup> {
   return setupStatus(dir, git);
 }
 
+/**
+ * Whether the file's folder holds a file of its name in any case, read by listing the folder, so a case-sensitive
+ * disk (Linux) finds `changelog.md` for `CHANGELOG.md` too. A folder that isn't there holds none.
+ */
+async function inAnyCase(file: string): Promise<boolean> {
+  const name = basename(file).toLowerCase();
+  const names = await readdir(dirname(file)).catch((err: unknown) => {
+    if (isRecord(err) && err.code === "ENOENT") return [];
+    throw err;
+  });
+  return names.some((n) => n.toLowerCase() === name);
+}
+
 /** Writes `content` to a new file; false when the file is already there (it is left as it was). */
 async function createFile(file: string, content: string): Promise<boolean> {
   await mkdir(dirname(file), { recursive: true });
@@ -75,7 +88,8 @@ export async function writeScaffold(
     if (agentFile) throw new Error(`Featra never writes ${agentFile}.`);
     const target = join(dir, ...entry.path.split("/"));
     if (entry.kind === "file") {
-      ((await createFile(target, entry.content)) ? created : kept).push(entry.path);
+      const theirs = entry.anyCase === true && (await inAnyCase(target));
+      (!theirs && (await createFile(target, entry.content)) ? created : kept).push(entry.path);
       continue;
     }
     const label = `${entry.path}/`;
@@ -96,6 +110,7 @@ export async function writeScaffold(
 export async function scaffoldExists(dir: string, entry: ScaffoldEntry): Promise<boolean> {
   const target = join(dir, ...entry.path.split("/"));
   if (entry.kind === "folder") return isDir(target);
+  if (entry.anyCase === true) return inAnyCase(target);
   return stat(target).then(
     () => true,
     () => false,

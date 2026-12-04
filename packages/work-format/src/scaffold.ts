@@ -7,7 +7,8 @@ import { NEW_CONFIG } from "./config.ts";
  * that is there is kept as it is.
  */
 export type ScaffoldEntry =
-  | { kind: "file"; path: string; content: string }
+  /** A file; `anyCase` when a file of that name in any case is already the project's own (`changelog.md`). */
+  | { kind: "file"; path: string; content: string; anyCase?: boolean }
   /** A folder; `seed` files are written only when init creates the folder itself, never into the user's own. */
   | { kind: "folder"; path: string; seed: { name: string; content: string }[] };
 
@@ -51,7 +52,7 @@ export const FEATRA_SCAFFOLD: readonly ScaffoldEntry[] = [
   { kind: "file", path: "decisions.md", content: DECISIONS },
   { kind: "file", path: "open-questions.md", content: OPEN_QUESTIONS },
   // Agents add a plain-language line per change under Unreleased (STORY-88, ADR 0060).
-  { kind: "file", path: CHANGELOG_FILE, content: newChangelog() },
+  { kind: "file", path: CHANGELOG_FILE, content: newChangelog(), anyCase: true },
 ];
 
 /** Whether `path` (relative, "/" separated) names an agent instruction file, in any folder and any case. */

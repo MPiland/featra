@@ -88,16 +88,27 @@ const CHANGELOG_STYLE =
   "plain words a non-developer understands, saying what was added, changed, fixed or removed, with no card titles, " +
   "card ids or pull request numbers";
 
-/** The Developer's changelog rule (STORY-88): one line per change a user would notice, written with the story. */
-export const DEVELOPER_CHANGELOG_RULE =
-  `For each change a user would notice, add one line to the Unreleased section of ${CHANGELOG_FILE}, under ` +
-  `${CHANGE_GROUP_LIST}: ${CHANGELOG_STYLE}. Work a user can't see, such as shaping, releases or test fixes, ` +
-  "gets no line.";
+/** Where a line goes: the project's own format first (the user's call: only a changelog that exists is kept). */
+const CHANGELOG_PLACE = `in the file's own format, or, if it has none, under Unreleased and one of ${CHANGE_GROUP_LIST}`;
+const NEVER_CREATE = `Never create ${CHANGELOG_FILE}.`;
 
-/** The Dev Lead's changelog rule (STORY-88): the line is checked at review, and release notes come from it. */
+/**
+ * The Developer's changelog rule (STORY-88): one line per change someone using the product would notice, written with
+ * the story, and only in a project that already keeps a changelog.
+ */
+export const DEVELOPER_CHANGELOG_RULE =
+  `If the project has a ${CHANGELOG_FILE}, add one line to it for each change someone using the product would ` +
+  `notice, ${CHANGELOG_PLACE}: ${CHANGELOG_STYLE}. Work they wouldn't notice, such as shaping, releases or test ` +
+  `fixes, gets no line. ${NEVER_CREATE}`;
+
+/**
+ * The Dev Lead's changelog rule (STORY-88): the story's line, or its having none, is checked at review, and release
+ * notes come from the changelog.
+ */
 export const DEV_LEAD_CHANGELOG_RULE =
-  `At review, check each story's line under Unreleased in ${CHANGELOG_FILE}: under ${CHANGE_GROUP_LIST}, in ` +
-  `${CHANGELOG_STYLE}. Write release notes from the changelog, in the same style.`;
+  `At review, if the project has a ${CHANGELOG_FILE}, check the story's line in it, ${CHANGELOG_PLACE}, in ` +
+  `${CHANGELOG_STYLE}; or check that the story adds none because someone using the product won't notice the ` +
+  `change. Write release notes from the changelog, in the same style. ${NEVER_CREATE}`;
 
 /** The Dev Lead's role id: the one role whose chats may make the Dev Lead's own calls, such as a feature's summary. */
 export const DEV_LEAD_ROLE = "dev-lead";
