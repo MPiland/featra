@@ -67,8 +67,11 @@ async function keepLogs(info: TestInfo, userData: string, n: number): Promise<vo
   }
 }
 
-/** Starts tracing a launched app on the profile in `userData`; its `close` saves the evidence first. */
-export function traceUntilClosed(app: ElectronApplication, userData: string): void {
+/**
+ * Starts tracing a launched app on the profile in `userData`; its `close` saves the evidence first. Settles once
+ * tracing has started, or failed to: only a window opened after that gets DOM snapshots (BUG-55).
+ */
+export function traceUntilClosed(app: ElectronApplication, userData: string): Promise<void> {
   const context = app.context();
   const started = context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   let saved: Promise<void> | undefined;
@@ -87,6 +90,10 @@ export function traceUntilClosed(app: ElectronApplication, userData: string): vo
     openApps.delete(app);
     await close();
   };
+  return started.then(
+    () => undefined,
+    () => undefined,
+  );
 }
 
 /** Saves a screenshot of each shown window, then the trace and the log, and names them on the test for the reporter. */

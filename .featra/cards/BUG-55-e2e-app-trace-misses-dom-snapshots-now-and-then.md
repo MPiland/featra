@@ -1,0 +1,86 @@
+---
+id: BUG-55
+type: bug
+title: E2E app trace misses its DOM snapshots now and then
+status: In Progress
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: claude/bug-55-trace-snapshots
+pr: null
+created: 2026-12-03T23:59:14Z
+history:
+  - at: 2026-12-03T23:59:14Z
+    field: status
+    from: null
+    to: In Progress
+    by: session:bug-55
+---
+
+## Description
+
+On PR #116 (head 6aeb332, which changed only two card files), CI run 47229406778 attempt 1, E2E (Ubuntu),
+`apps/desktop/e2e/failure-evidence.spec.ts:15` "BUG-30: a test stopped while the app waits keeps a screenshot of its
+window and its trace with DOM snapshots" failed at `expect(events).toContain('"type":"frame-snapshot"')`. The app's
+trace held the context options, screencast frames and the waitForSelector, click and screenshot actions, but no DOM
+snapshot. The commit before, 40970ff, passed every job. Every other job of the run passed.
+
+## Acceptance criteria
+
+- [x] The root cause is found and recorded in Notes, with its evidence.
+- [x] A regression test fails before the fix (test: apps/desktop/test/e2e-launch.test.ts::an e2e launch's window and trace (BUG-55) > opens the app's window only once its trace has started, so the window's page gets the DOM-snapshot script, apps/desktop/test/e2e-launch.test.ts::the app's window hold (BUG-55) > opens the window when the test opens it after the app has held it, apps/desktop/test/e2e-launch.test.ts::the app's window hold (BUG-55) > opens the window at once when the test opened it before the app held it, apps/desktop/test/e2e-launch.test.ts::the app's window hold (BUG-55) > doesn't hold the window outside an e2e launch that asks for it)
+- [ ] The BUG-30 test passes 20 Ubuntu e2e runs in a row, with its assertions and waits unchanged (test: apps/desktop/e2e/failure-evidence.spec.ts::BUG-30: a test stopped while the app waits keeps a screenshot of its window and its trace with DOM snapshots)
+
+## Tasks
+
+- [x] Read the failed run's kept trace and Playwright 1.64.1's tracing code
+- [x] Hold the window in an e2e launch until the app's trace has started
+- [ ] Soak the spec on Ubuntu
+
+## Notes
+
+### Root cause
+
+A race between the harness starting the app's trace and the app opening its window, which Playwright loses silently.
+
+- `launchExecutable` (`apps/desktop/e2e/app.ts`) called `traceUntilClosed` without waiting and went straight to
+  `firstWindow()`. `electron.launch` returns as the app becomes ready, and the app opens its window a few tens of ms
+  later, so the trace's start and the window's page start overlap.
+- Playwright 1.64.1 (`playwright-core/lib/coreBundle.js`): `Snapshotter._initialize` adds the DOM-snapshot script
+  (`frameSnapshotStreamer`) with `context.addInitScript`, which `CRBrowserContext.doAddInitScript` sends only to
+  `context.pages()`, and evaluates it in the frames of `context.pages()`. A Chromium page joins `pages()` only after
+  `FrameSession._initialize` has finished (`reportAsNew`). That initialisation copies `page.allInitScripts()` near its
+  start and then lets the page run. A window whose page is between those two points when tracing starts gets neither,
+  and its document never has the script.
+- Each snapshot then fails inside `_captureFrameSnapshot` (`window[streamer].captureSnapshot` is undefined), which
+  Playwright catches and logs only to its debug log. The trace keeps the actions and the screencast, with no
+  `frame-snapshot`. Nothing later fixes it: the page never navigates again.
+
+### Evidence
+
+- The run's `e2e-ubuntu-traces` artifact kept `electron-39.zip`. In its `trace.trace` the context options are at
+  monotonic 157,496 ms and the window's `page` event at 157,554 ms: the page joined the context 58 ms after the trace
+  began starting, while the snapshotter was being set up. The banner wait ends at 157,767 ms and the click starts at
+  157,770 ms, more than 200 ms after the page joined, and neither has a snapshot. A page that had the script would have
+  had them, so the page's document never got it (not a capture that came too early).
+- 40970ff passed with the same code: the race depends on how the runner schedules the app's startup.
+
+### Fix
+
+- The app holds its window in an e2e launch that asks for it (`FEATRA_E2E_HOLD_WINDOW=1`, `windowHold` in
+  `apps/desktop/src/test-hooks.ts`, awaited in `main.ts` before the window opens). The harness waits for the trace to
+  start (`traceUntilClosed` now settles then), then opens the window (`openHeldWindow`, run in main). Either side may
+  come first. Only after that does the window's page start, so Playwright gives it the script.
+- The BUG-30 test is unchanged; it still requires the DOM snapshots.
+
+### Failing first
+
+`apps/desktop/test/e2e-launch.test.ts` fakes Playwright's Electron app (the platform) and runs the real `launch` with
+the app's real `windowHold`. Before the harness fix it failed with
+`expected [ 'trace starting', 'window opened' ] to deeply equal [ 'trace starting', 'trace started', 'window opened' ]`:
+the window opened while the trace was still starting.
