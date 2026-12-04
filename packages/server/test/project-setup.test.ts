@@ -20,6 +20,7 @@ async function folder(opts: { git?: boolean } = {}) {
 
 const SCAFFOLD_FILES = [
   ".featra/config.yaml",
+  "CHANGELOG.md",
   "CONTEXT.md",
   "decisions.md",
   "docs/adr/README.md",
@@ -33,6 +34,7 @@ const ALL_CREATED = [
   "docs/adr/README.md",
   "decisions.md",
   "open-questions.md",
+  "CHANGELOG.md",
 ];
 
 describe("AC1: detecting git and .featra/", () => {
@@ -98,7 +100,7 @@ describe("AC1: git init", () => {
 });
 
 describe("AC2: Featra init scaffolds what is missing and never overwrites", () => {
-  it("creates .featra/config.yaml, CONTEXT.md, docs/adr/, decisions.md and open-questions.md", async () => {
+  it("creates .featra/config.yaml, CONTEXT.md, docs/adr/, decisions.md, open-questions.md and CHANGELOG.md", async () => {
     const repo = await folder({ git: true });
     expect(await initFeatra(repo, git)).toEqual({ ok: true, created: ALL_CREATED, kept: [] });
     expect(await filesIn(repo)).toEqual(SCAFFOLD_FILES);
@@ -126,7 +128,7 @@ describe("AC2: Featra init scaffolds what is missing and never overwrites", () =
     await writeFile(join(repo, "docs", "adr", "0001-ours.md"), "# 0001\n");
     expect(await initFeatra(repo, git)).toEqual({
       ok: true,
-      created: ["open-questions.md"],
+      created: ["open-questions.md", "CHANGELOG.md"],
       kept: [".featra/config.yaml", "CONTEXT.md", "docs/adr/", "decisions.md"],
     });
     expect(await readFile(join(repo, ".featra", "config.yaml"), "utf8")).toBe("progress: tasks\n");
@@ -143,7 +145,7 @@ describe("AC2: Featra init scaffolds what is missing and never overwrites", () =
     expect(await initFeatra(repo, git)).toEqual({
       ok: true,
       created: [],
-      kept: [".featra/config.yaml", "CONTEXT.md", "docs/adr/", "decisions.md", "open-questions.md"],
+      kept: [".featra/config.yaml", "CONTEXT.md", "docs/adr/", "decisions.md", "open-questions.md", "CHANGELOG.md"],
     });
     expect(await readFile(join(repo, "CONTEXT.md"), "utf8")).toBe("# Edited since\n");
   });

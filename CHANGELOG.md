@@ -4,6 +4,10 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ## [Unreleased]
 
+### Added
+
+- New projects get a changelog, and agents add a plain-language line to it for each change you'd notice.
+
 ### Changed
 
 - Release notes now say in plain words what was added, changed, fixed or removed.

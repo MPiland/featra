@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { newChangelog } from "@featra/work-format/changelog";
 import { expect, test, type Page } from "./fixtures.ts";
 import { launch, queueFolderPicks, tempUserData } from "./app.ts";
 import { pressShortcut } from "./keys.ts";
@@ -45,6 +46,9 @@ function git(dir: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd: dir, env, encoding: "utf8" }).trim();
 }
 
+/** A changelog the project already keeps, in its own format. */
+const OUR_CHANGELOG = "# History\n\n* 1.0: first cut\n";
+
 test.describe("STORY-42: set up a project on one screen", () => {
   test("a plain folder: untick one file, set up, see the result and the files, Done shows the list (AC1-AC5)", async () => {
     const profile = await tempUserData();
@@ -67,7 +71,14 @@ test.describe("STORY-42: set up a project on one screen", () => {
         await expect(row(page, name)).toContainText("Required");
       }
       await expect(row(page, "Git")).not.toContainText("Already a git repository");
-      for (const name of ["CONTEXT.md", "decisions.md", "open-questions.md", "docs/adr/", ".gitignore"]) {
+      for (const name of [
+        "CONTEXT.md",
+        "decisions.md",
+        "open-questions.md",
+        "docs/adr/",
+        "CHANGELOG.md",
+        ".gitignore",
+      ]) {
         await expect(box(page, name)).toBeChecked();
         await expect(box(page, name)).toBeEnabled();
       }
@@ -84,6 +95,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
         "decisions.md",
         "docs/adr/",
         "docs/adr/README.md",
+        "CHANGELOG.md",
         ".gitignore",
       ]);
       await expect(listed(page, "Kept")).toHaveCount(0);
@@ -98,6 +110,10 @@ test.describe("STORY-42: set up a project on one screen", () => {
       }
       expect(await exists(join(project.dir, "open-questions.md"))).toBe(false);
       expect(await readFile(join(project.dir, ".gitignore"), "utf8")).toContain("node_modules/");
+      // STORY-88 AC3: a CHANGELOG.md with an empty Unreleased section, in the changelog's own format.
+      const changelog = await readFile(join(project.dir, "CHANGELOG.md"), "utf8");
+      expect(changelog).toBe(newChangelog());
+      expect(changelog).toContain("## [Unreleased]");
 
       // AC5: the user's CLAUDE.md is as it was, and no AGENTS.md appeared.
       expect(await readFile(join(project.dir, "CLAUDE.md"), "utf8")).toBe("# My own agent rules\n");
@@ -127,12 +143,13 @@ test.describe("STORY-42: set up a project on one screen", () => {
     }
   });
 
-  test("an existing repository: a file it has is kept as it was, and no .gitignore is offered", async () => {
+  test("an existing repository: files it has, CHANGELOG.md too, are kept as they were, and no .gitignore is offered", async () => {
     const profile = await tempUserData();
     const project = await tempFolder("featra-repo-");
     git(project.dir, "init");
     await writeFile(join(project.dir, "CONTEXT.md"), "# My own context\n");
     await writeFile(join(project.dir, ".gitignore"), "secret/\n");
+    await writeFile(join(project.dir, "CHANGELOG.md"), OUR_CHANGELOG);
     try {
       const { app, page } = await launch(profile.dir);
       await queueFolderPicks(app, project.dir);
@@ -140,6 +157,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
       await expect(row(page, "Git")).toContainText("Already a git repository");
       await expect(row(page, "CONTEXT.md")).toContainText("Kept");
       await expect(box(page, "CONTEXT.md")).toBeDisabled();
+      await expect(row(page, "CHANGELOG.md")).toContainText("Kept");
       await expect(box(page, ".gitignore")).toHaveCount(0);
 
       await setupPage(page).getByRole("button", { name: "Set up", exact: true }).click();
@@ -150,9 +168,11 @@ test.describe("STORY-42: set up a project on one screen", () => {
         "docs/adr/",
         "docs/adr/README.md",
       ]);
-      await expect(listed(page, "Kept")).toHaveText(["CONTEXT.md"]);
+      await expect(listed(page, "Kept")).toHaveText(["CONTEXT.md", "CHANGELOG.md"]);
       expect(await readFile(join(project.dir, "CONTEXT.md"), "utf8")).toBe("# My own context\n");
       expect(await readFile(join(project.dir, ".gitignore"), "utf8")).toBe("secret/\n");
+      // STORY-88 AC3: the project's own changelog is left as it is.
+      expect(await readFile(join(project.dir, "CHANGELOG.md"), "utf8")).toBe(OUR_CHANGELOG);
       await app.close();
     } finally {
       await profile.dispose();

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { BUILT_IN_ROLES, DEV_LEAD_CHANGELOG_RULE, DEVELOPER_CHANGELOG_RULE } from "@featra/work-format";
 import { expect, test, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
@@ -63,6 +64,17 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
     await expect(rows(page, "Built-in").first()).toContainText("acceptEdits · from Claude settings");
     await expect(rows(page, "Claude agents")).toHaveText([/reviewerClaude · project/]);
 
+    // STORY-88 AC1, AC2: the Developer and Dev Lead presets carry the changelog rule.
+    for (const [name, rule] of [
+      ["Developer", DEVELOPER_CHANGELOG_RULE],
+      ["Dev Lead", DEV_LEAD_CHANGELOG_RULE],
+    ] as const) {
+      const preset = BUILT_IN_ROLES.find((r) => r.name === name)!.prompt;
+      expect(preset).toContain(rule);
+      await rows(page, "Built-in").filter({ hasText: name }).click();
+      await expect(editor(page, name).getByRole("textbox", { name: "Prompt" })).toHaveValue(preset);
+    }
+
     // AC2: editing a built-in writes the project's file; Reset deletes it.
     await rows(page, "Built-in").filter({ hasText: "QA" }).click();
     await editor(page, "QA").getByRole("textbox", { name: "Prompt" }).fill("Be picky.");
@@ -122,6 +134,24 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
       permissionMode: "acceptEdits",
       systemPrompt: { type: "preset", preset: "claude_code", append: "Be strict." },
     });
+
+    // STORY-88 AC1: a Developer chat the user starts runs with the built-in prompt, changelog rule included.
+    await pressShortcut(page, "newChat");
+    await page
+      .getByRole("dialog", { name: "New chat" })
+      .getByRole("button", { name: /^Developer/ })
+      .click();
+    const developer = page.getByRole("region", { name: "Developer", exact: true });
+    await developer.getByRole("textbox", { name: "Message" }).fill("hi");
+    await developer.getByRole("textbox", { name: "Message" }).press("Enter");
+    await expect(developer.getByRole("log", { name: "Chat" })).toContainText("You said: hi");
+    const started = (await readFile(agentLog, "utf8"))
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as { systemPrompt?: { append?: string } });
+    const append = started.at(-1)?.systemPrompt?.append ?? "";
+    expect(append).toBe(BUILT_IN_ROLES.find((r) => r.id === "developer")!.prompt);
+    expect(append).toContain(DEVELOPER_CHANGELOG_RULE);
   } finally {
     await app.close();
     await userData.dispose();

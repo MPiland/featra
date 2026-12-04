@@ -3,6 +3,7 @@
  * prompt, plus the model, effort and permission mode the chat starts with. The five built-in roles live here, in one
  * module; STORY-6 adds custom and provider roles beside them through the server's role registry.
  */
+import { CHANGE_GROUP_LIST, CHANGELOG_FILE } from "./changelog.ts";
 import {
   normalizeMode,
   SETTINGS_PROVIDER_NAMES,
@@ -82,6 +83,33 @@ const role = (id: string, name: string, model: string, effort: Effort, prompt: s
   source: { kind: "built-in", edited: false },
 });
 
+/** How a changelog line reads (FEAT-23, ADR 0060): the words both the Developer and the Dev Lead keep to. */
+const CHANGELOG_STYLE =
+  "plain words a non-developer understands, saying what was added, changed, fixed or removed, with no card titles, " +
+  "card ids or pull request numbers";
+
+/** Where a line goes: the project's own format first (the user's call: only a changelog that exists is kept). */
+const CHANGELOG_PLACE = `in the file's own format, or, if it has none, under Unreleased and one of ${CHANGE_GROUP_LIST}`;
+const NEVER_CREATE = `Never create ${CHANGELOG_FILE}.`;
+
+/**
+ * The Developer's changelog rule (STORY-88): one line per change someone using the product would notice, written with
+ * the story, and only in a project that already keeps a changelog.
+ */
+export const DEVELOPER_CHANGELOG_RULE =
+  `If the project has a ${CHANGELOG_FILE}, add one line to it for each change someone using the product would ` +
+  `notice, ${CHANGELOG_PLACE}: ${CHANGELOG_STYLE}. Work they wouldn't notice, such as shaping, releases or test ` +
+  `fixes, gets no line. ${NEVER_CREATE}`;
+
+/**
+ * The Dev Lead's changelog rule (STORY-88): the story's line, or its having none, is checked at review, and release
+ * notes come from the changelog.
+ */
+export const DEV_LEAD_CHANGELOG_RULE =
+  `At review, if the project has a ${CHANGELOG_FILE}, check the story's line in it, ${CHANGELOG_PLACE}, in ` +
+  `${CHANGELOG_STYLE}; or check that the story adds none because someone using the product won't notice the ` +
+  `change. Write release notes from the changelog, in the same style. ${NEVER_CREATE}`;
+
 /** The Dev Lead's role id: the one role whose chats may make the Dev Lead's own calls, such as a feature's summary. */
 export const DEV_LEAD_ROLE = "dev-lead";
 
@@ -109,7 +137,8 @@ export const BUILT_IN_ROLES: readonly Role[] = [
     "opus",
     "high",
     "You are the Dev Lead on a Featra project. Shape features with the user, plan the stories, review the " +
-      "developers' work against the acceptance criteria and the project's standards, and keep decisions recorded.",
+      "developers' work against the acceptance criteria and the project's standards, and keep decisions recorded. " +
+      DEV_LEAD_CHANGELOG_RULE,
   ),
   role(
     "developer",
@@ -117,7 +146,8 @@ export const BUILT_IN_ROLES: readonly Role[] = [
     "sonnet",
     "high",
     "You are a Developer on a Featra project. Build the story you are given end to end, prove every acceptance " +
-      "criterion with a test that runs real code, and keep to the project's standards.",
+      "criterion with a test that runs real code, and keep to the project's standards. " +
+      DEVELOPER_CHANGELOG_RULE,
   ),
   role(
     "qa",

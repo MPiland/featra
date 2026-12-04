@@ -33,6 +33,9 @@ export interface ChangelogProblem {
   message: string;
 }
 
+/** Where a project keeps its changelog, from the project's folder. */
+export const CHANGELOG_FILE = "CHANGELOG.md";
+
 /** The title and note a changelog starts with. */
 export const CHANGELOG_PREAMBLE = [
   "# Changelog",
@@ -72,7 +75,8 @@ const CARD_ID_ANY_CASE = /\b(?:EPIC|FEAT|STORY|BUG)[-_]\d+\b/i;
 const PR_NUMBER = /(?<![\w&/])#[1-9]\d*\b|\b(?:PR|GH)[\s_-]*#?\d+\b|\/(?:pull|issues)\/\d+\b|\bpull request\s*#?\d+\b/i;
 
 const isGroup = (name: string): name is ChangeGroup => (CHANGE_GROUPS as readonly string[]).includes(name);
-const groupList = `${CHANGE_GROUPS.slice(0, -1).join(", ")} or ${CHANGE_GROUPS.at(-1)}`;
+/** The groups in words: "Added, Changed, Fixed or Removed". */
+export const CHANGE_GROUP_LIST = `${CHANGE_GROUPS.slice(0, -1).join(", ")} or ${CHANGE_GROUPS.at(-1)}`;
 const notSection = (line: string) => `"${line}" isn't a section: ## [Unreleased] or ## [<version>] - <date>.`;
 
 interface Parsed {
@@ -133,11 +137,11 @@ function parse(text: string): Parsed {
     if (groupHeading) {
       const name = groupHeading[1] ?? "";
       group = isGroup(name) ? name : null;
-      if (!group) problems.push({ line: at, message: `"${name}" isn't a group: use ${groupList}.` });
+      if (!group) problems.push({ line: at, message: `"${name}" isn't a group: use ${CHANGE_GROUP_LIST}.` });
     } else if (entry) {
       const words = (entry[1] ?? "").trim();
       if (!group) {
-        problems.push({ line: at, message: `This entry isn't under a group: put it under ${groupList}.` });
+        problems.push({ line: at, message: `This entry isn't under a group: put it under ${CHANGE_GROUP_LIST}.` });
       } else if (words === "") {
         problems.push({ line: at, message: "This entry is empty: say what changed, or remove the line." });
       } else {
@@ -183,6 +187,10 @@ export function formatChangelog(changelog: Changelog): string {
   for (const section of changelog.sections) lines.push(sectionHeading(section), "", ...formatChanges(section.changes));
   return `${lines.join("\n").trimEnd()}\n`;
 }
+
+/** The changelog a new project starts with (STORY-88): the title and note, and an empty Unreleased section. */
+export const newChangelog = (): string =>
+  formatChangelog({ preamble: CHANGELOG_PREAMBLE, sections: [{ version: null, date: null, changes: noChanges() }] });
 
 /** What is wrong with one entry's words: a card id or a pull request or issue number. Null when it is fine. */
 export function entryProblem(entry: string): string | null {

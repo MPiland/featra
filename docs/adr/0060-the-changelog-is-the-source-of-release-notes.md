@@ -27,6 +27,12 @@ when main is protected and the release workflow, started by a tag, must not push
   workspace), and STORY-88 uses the same module for the changelog Featra gives new projects.
 - **Stories write the words.** Each story's developer adds one plain-language line per change a user would notice to
   Unreleased in the story's pull request; review checks it. Shaping, release and test-only work adds none.
+- **In other projects, only a changelog that exists** (the user's call, STORY-88). The built-in Developer and Dev Lead
+  presets carry the rule for any project Featra runs: add, and check at review, one plain-language line per change
+  someone using the product would notice, but only when the project already has a `CHANGELOG.md`, keeping to that
+  file's own format, or to Unreleased with Added, Changed, Fixed and Removed when it has none. A story with no such
+  change adds none. Agents never create the file. Project setup offers a new `CHANGELOG.md` in this format, with an
+  empty Unreleased section, and keeps one the project has, in any letter case.
 - **A check, in the gate.** An entry naming a card id (`STORY-87`, `story_87`, `STORY 87`, for each card type) or a
   pull request or issue number (`#114`, `PR-114`, `GH-114`, `/pull/114`), a heading or line out of the format (a
   wrapped line, a nested list, an empty entry, an unknown group), or a missing or repeated section fails. It runs as a work-format

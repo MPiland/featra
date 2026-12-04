@@ -7,7 +7,7 @@ import { box, button, help, result, shown, tag } from "./setup-helpers.tsx";
 
 afterEach(cleanup);
 
-const KNOWLEDGE = ["CONTEXT.md", "decisions.md", "open-questions.md", "docs/adr/"];
+const KNOWLEDGE = ["CONTEXT.md", "decisions.md", "open-questions.md", "docs/adr/", "CHANGELOG.md"];
 const sectionNames = (region: HTMLElement) =>
   within(region)
     .getAllByRole("heading", { level: 3 })
@@ -65,7 +65,7 @@ describe("AC3: one Set up does it all through the server", () => {
     await user.click(box("open-questions.md"));
     await user.click(await button("Set up"));
     await result();
-    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,adr,gitignore`]);
+    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,adr,changelog,gitignore`]);
   });
 
   it("asks for kept files too, so the result can list them as kept", async () => {
@@ -75,7 +75,7 @@ describe("AC3: one Set up does it all through the server", () => {
     });
     await user.click(await button("Set up"));
     await result();
-    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,openQuestions,adr`]);
+    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,openQuestions,adr,changelog`]);
   });
 
   it("writes the workflow settings changed on the page to the project, after setup", async () => {

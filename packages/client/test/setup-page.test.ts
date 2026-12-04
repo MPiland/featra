@@ -16,6 +16,7 @@ describe("setupRows", () => {
       "decisions:choice",
       "openQuestions:choice",
       "adr:choice",
+      "changelog:choice",
       "gitignore:choice",
     ]);
     expect(rows.repository[0]!.help).not.toBe("Already a git repository");
@@ -24,7 +25,13 @@ describe("setupRows", () => {
   it("a repository says so; existing files are kept; an existing .gitignore isn't listed", () => {
     const rows = setupRows(plan(true, ["context", "adr", "gitignore"]));
     expect(rows.repository[0]!.help).toBe("Already a git repository");
-    expect(states(rows.knowledge)).toEqual(["context:kept", "decisions:choice", "openQuestions:choice", "adr:kept"]);
+    expect(states(rows.knowledge)).toEqual([
+      "context:kept",
+      "decisions:choice",
+      "openQuestions:choice",
+      "adr:kept",
+      "changelog:choice",
+    ]);
   });
 
   it("an existing Featra folder is kept, not required", () => {
@@ -34,7 +41,13 @@ describe("setupRows", () => {
 
 describe("initialChoice", () => {
   it("ticks every choice, nothing required or kept", () => {
-    expect([...initialChoice(plan(true, ["decisions"]))]).toEqual(["context", "openQuestions", "adr", "gitignore"]);
+    expect([...initialChoice(plan(true, ["decisions"]))]).toEqual([
+      "context",
+      "openQuestions",
+      "adr",
+      "changelog",
+      "gitignore",
+    ]);
   });
 });
 
