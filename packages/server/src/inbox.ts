@@ -113,29 +113,34 @@ export function createInbox({ now, timers = systemTimers(), chat, same, log }: I
 
   const covers = (watching: string | null, dir: string) => watching === null || same(watching, dir);
   const inProject = (dir: string | null) => [...held.values()].filter((p) => dir === null || same(p.dir, dir));
-  const inboxOf = (dir: string | null, wait: number): Inbox => ({
+  const inboxOf = (dir: string | null, wait: number, at: number): Inbox => ({
     // The chat's name can change (its first message names it), so it is read when sent, not when asked.
-    items: dueItems(inProject(dir), wait, now()).map((i) =>
+    items: dueItems(inProject(dir), wait, at).map((i) =>
       Object.assign(i, { chatName: chat(i.chat)?.chatName ?? i.chatName }),
     ),
   });
 
-  /** Sets the timer for the next request to come due at the watcher's wait. */
-  function schedule(w: Watcher) {
+  /** Sets the timer for the next request to come due at the watcher's wait, counted from `at`. */
+  function schedule(w: Watcher, at: number) {
     cancel(w.timer);
-    const left = nextDueIn(inProject(w.dir), w.wait, now());
+    const left = nextDueIn(inProject(w.dir), w.wait, at);
     w.timer = left === null ? undefined : after(() => refresh(w), left);
   }
 
-  /** Sends the watcher its Inbox if it changed, and sets the timer for what comes due next. */
+  /**
+   * Sends the watcher its Inbox if it changed, and sets the timer for what comes due next. The clock is read once, so a
+   * request that comes due meanwhile is sent now or timed, never neither (BUG-53).
+   */
   function refresh(w: Watcher) {
-    const inbox = inboxOf(w.dir, w.wait);
+    const at = now();
+    const inbox = inboxOf(w.dir, w.wait, at);
     const ids = idsOf(inbox);
     if (ids !== w.sent) {
       w.sent = ids;
       tellAll([w.listener], inbox, log);
     }
-    schedule(w);
+    // The listener may have stopped its own watch as it was told: a stopped watch sets no timer.
+    if (watchers.has(w)) schedule(w, at);
   }
 
   const refreshAll = (dir: string) => {
@@ -182,9 +187,10 @@ export function createInbox({ now, timers = systemTimers(), chat, same, log }: I
     watch(dir, wait, listener) {
       const w: Watcher = { dir, wait, listener, sent: "", timer: undefined };
       watchers.add(w);
-      const inbox = inboxOf(dir, wait);
+      const at = now();
+      const inbox = inboxOf(dir, wait, at);
       w.sent = idsOf(inbox);
-      schedule(w);
+      schedule(w, at);
       return {
         inbox,
         stop() {

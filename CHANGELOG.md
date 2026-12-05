@@ -12,6 +12,10 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 - Release notes now say in plain words what was added, changed, fixed or removed.
 
+### Fixed
+
+- A request that had waited long enough sometimes never showed in the Inbox.
+
 ## [0.1.0-rc.2] - 2026-12-03
 
 ### Added

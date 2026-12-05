@@ -48,6 +48,24 @@ describe("a request the chat opens again", () => {
   });
 });
 
+describe("a watch its own listener stops", () => {
+  it("stops for good when the listener stops it as it is told (BUG-53)", () => {
+    const { clock, inbox } = hub({ c: A });
+    const pushes: Inbox[] = [];
+    const watch = inbox.watch("/a", WAIT, (i) => {
+      pushes.push(i);
+      watch.stop();
+    });
+    inbox.opened("c", approval("t1"));
+    clock.advance(MINUTE);
+    inbox.opened("c", approval("t2"));
+    clock.advance(WAIT - MINUTE);
+    expect(clock.timersSet()).toBe(0);
+    clock.advance(WAIT);
+    expect(pushes.map((p) => p.items.map((i) => i.request.id))).toEqual([["t1"]]);
+  });
+});
+
 describe("every open project in one watch", () => {
   it("lists requests of all projects, each with its project, when no folder is given", () => {
     const { clock, inbox } = hub({ a: A, b: B });
