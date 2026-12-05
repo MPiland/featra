@@ -6,63 +6,17 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Inbox, InboxRequest } from "@featra/work-format";
-import { createInbox, type ChatFacts, type Timers } from "../src/inbox.ts";
-import { START } from "./manual-clock.ts";
+import { createInbox, type ChatFacts } from "../src/inbox.ts";
+import { manualClock, START } from "./manual-clock.ts";
 
 const WAIT = 3000;
 const A: ChatFacts = { dir: "/a", chatName: "in a" };
 const approval = (id: string): InboxRequest => ({ type: "approval", id, name: "Bash", input: {}, forChat: true });
 
-/** A clock that, while `ticking`, moves on a millisecond after each read; and timers run by hand. */
-function steppingClock() {
-  let time = START;
-  let ticking = false;
-  let nextId = 1;
-  const pending = new Map<number, { at: number; run: () => void }>();
-  const timers: Timers = {
-    set(run, ms) {
-      const id = nextId++;
-      pending.set(id, { at: time + ms, run });
-      return id;
-    },
-    clear: (timer) => void pending.delete(timer as number),
-  };
-  const now = () => {
-    const read = time;
-    if (ticking) time += 1;
-    return read;
-  };
-  /** Runs `work` with the clock moving on a millisecond after each read. */
-  const stepping = (work: () => void) => {
-    ticking = true;
-    try {
-      work();
-    } finally {
-      ticking = false;
-    }
-  };
-  return {
-    now,
-    timers,
-    set: (at: number) => void (time = at),
-    stepping,
-    /** Runs the next timer `early` ms before its moment, as Node may, with the clock stepping while it runs. */
-    runNext(early = 0) {
-      const next = [...pending.entries()].toSorted((a, b) => a[1].at - b[1].at)[0];
-      if (!next) return false;
-      pending.delete(next[0]);
-      time = Math.max(time, next[1].at - early);
-      stepping(next[1].run);
-      return true;
-    },
-    pending: () => pending.size,
-  };
-}
-
 function hub() {
-  const clock = steppingClock();
+  const clock = manualClock();
   const inbox = createInbox({
-    now: clock.now,
+    now: () => clock.now().getTime(),
     timers: clock.timers,
     chat: (id) => (id === "c" ? A : null),
     same: (a, b) => a === b,
@@ -93,7 +47,7 @@ describe("a request that comes due while the Inbox reads the clock", () => {
     clock.set(START + WAIT - 1);
     const pushes: Inbox[] = [];
     let first: Inbox | undefined;
-    clock.stepping(() => {
+    clock.whileStepping(() => {
       first = inbox.watch(null, WAIT, (next) => pushes.push(next)).inbox;
     });
     while (clock.runNext()) {
