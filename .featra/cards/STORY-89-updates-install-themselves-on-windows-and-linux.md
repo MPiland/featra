@@ -2,7 +2,7 @@
 id: STORY-89
 type: story
 title: Updates install themselves on Windows and Linux
-status: In Progress
+status: In Review
 parent: FEAT-24
 order: 1
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-89-updates-install-themselves
-pr: null
+pr: https://github.com/MPiland/featra/pull/121
 created: 2026-12-05T14:07:33Z
 history:
   - at: 2026-12-05T14:07:33Z
@@ -24,6 +24,11 @@ history:
     field: status
     from: New
     to: In Progress
+    by: developer
+  - at: 2026-12-05T14:58:43Z
+    field: status
+    from: In Progress
+    to: In Review
     by: developer
 ---
 
