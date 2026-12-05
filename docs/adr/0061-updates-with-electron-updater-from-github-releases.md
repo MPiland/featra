@@ -33,8 +33,11 @@ them it takes.
   offered a newer alpha, beta, rc or stable release, and a stable install only a newer stable one.
 - **electron-updater's generic provider, pointed at the picked release.** Featra sets the feed URL to that release's
   download folder (`/releases/download/<tag>/`), where the updater reads `latest.yml` (Windows) or `latest-linux.yml`
-  (Linux) and the installer they name. Its own GitHub provider isn't used: it reads `/releases/latest`, which skips
-  pre-releases (every 0.x release so far), and it treats `rc` as a channel of its own rather than a maturity.
+  (Linux) and the installer they name. Its own GitHub provider isn't used. In 6.8.11 it does read `releases.atom`
+  and handles the alpha and beta channels, but it treats `rc` as a custom channel, it can't apply "same maturity or
+  higher" across channels, and it turns range requests off, so every update would be a full download.
+- **One range per request.** The generic provider is set with `useMultipleRangeRequest: false`: GitHub's release
+  downloads are served from storage that doesn't answer several ranges in one request.
 - **Every release publishes the update files.** Naming the publisher in electron-builder's config (`publish`, with
   `detectUpdateChannel` off so the feed is always `latest`) makes `pnpm package` write the feed files, the NSIS
   installer's block map and `resources/app-update.yml`; it uploads nothing. The package jobs upload them with the
@@ -48,7 +51,8 @@ them it takes.
 
 ### Options not taken
 
-- **electron-updater's GitHub provider.** It finds no update for 0.x pre-releases and can't express the maturity rule.
+- **electron-updater's GitHub provider.** It treats rc as a custom channel, can't express the maturity rule across
+  channels, and downloads every update in full.
 - **The GitHub REST API** for the release list: rate-limited to 60 calls an hour per address without a token.
 - **Update.Electron.org / Squirrel.Windows** (Electron's built-in `autoUpdater`): needs Squirrel installers, not NSIS,
   and on macOS a signed app.
@@ -63,5 +67,11 @@ them it takes.
   can't download.
 - macOS publishes no update files yet; STORY-92 tells Mac users where to download, and signing can switch macOS to the
   same updater later.
+- `releases.atom` lists only about the 10 newest releases. An install more than ten releases behind at its own
+  maturity could miss the one it should take; ROADMAP.md has paging through the feed or the API as a later item.
+- A download that fails removes the installer an earlier one left ready (electron-updater clears it), so Restart to
+  update goes away until the next check downloads again. After a restart without installing, the startup check finds
+  the installer electron-updater cached, matches its sha512, and reuses it rather than downloading it again.
+- electron-updater is loaded only when Featra really checks (a dynamic `import()`), so other runs never load it.
 - The feed's address is tied to the public repo (`UPDATE_REPO`); moving the repo means a release that still answers
   at the old address.

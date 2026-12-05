@@ -55,7 +55,16 @@ export function startUpdates(o: UpdateServiceOptions): UpdateService {
     if (!release) return;
     if (state.kind === "ready" && state.version === release.version) return;
     o.log(`Update: downloading Featra ${release.version}`);
-    await o.updater.download(release, `${o.repo}/releases/download/${encodeURIComponent(release.tag)}/`);
+    try {
+      await o.updater.download(release, `${o.repo}/releases/download/${encodeURIComponent(release.tag)}/`);
+    } catch (e) {
+      // electron-updater deletes the installer it had when a newer download fails, so an earlier ready is gone too.
+      if (state.kind !== "none") {
+        state = { kind: "none" };
+        o.onState(state);
+      }
+      throw e;
+    }
     state = { kind: "ready", version: release.version };
     o.log(`Update: Featra ${release.version} is ready`);
     o.onState(state);

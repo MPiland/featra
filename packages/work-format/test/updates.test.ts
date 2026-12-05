@@ -75,4 +75,9 @@ describe("the releases GitHub's releases.atom feed lists (STORY-89)", () => {
     expect(feedReleases("")).toEqual([]);
     expect(feedReleases("<html>rate limited</html>")).toEqual([]);
   });
+
+  it("skips an entry whose link has a malformed escape, keeping the rest (review of PR #121)", () => {
+    const atom = `<feed>${entry("v0.2.0%E0%A4%A")}${entry("v0.1.0")}</feed>`;
+    expect(feedReleases(atom)).toEqual([{ tag: "v0.1.0", version: "0.1.0" }]);
+  });
 });

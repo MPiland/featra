@@ -44,21 +44,30 @@ describe("which runs check for updates (STORY-89)", () => {
 /** electron-updater's updater as Featra drives it: what it was set to and called with. */
 function fakeLibrary(found: { isUpdateAvailable: boolean; updateInfo: { version: string } } | null) {
   const calls: string[] = [];
+  /** The feed options it was given, and its error listeners. */
+  const feeds: unknown[] = [];
+  const onError: ((e: Error) => void)[] = [];
   const lib: UpdaterLibrary & { errorListeners: number } = {
     autoDownload: true,
     autoInstallOnAppQuit: true,
     logger: null,
     errorListeners: 0,
-    setFeedURL: (url) => void calls.push(`feed:${url}`),
+    setFeedURL: (options) => {
+      feeds.push(options);
+      calls.push(`feed:${typeof options === "string" ? options : options.url}`);
+    },
     checkForUpdates: async () => {
       calls.push("check");
       return found;
     },
     downloadUpdate: async () => void calls.push("download"),
     quitAndInstall: (silent, runAfter) => void calls.push(`quitAndInstall:${silent}:${runAfter}`),
-    on: () => void (lib.errorListeners += 1),
+    on: (_event, listener) => {
+      lib.errorListeners += 1;
+      onError.push(listener);
+    },
   };
-  return { lib, calls };
+  return { lib, calls, feeds, emitError: (e: Error) => onError.forEach((l) => l(e)) };
 }
 
 describe("the updater over electron-updater (STORY-89)", () => {
@@ -110,5 +119,19 @@ describe("the updater over electron-updater (STORY-89)", () => {
     await updater.download(release, FOLDER);
     updater.install();
     expect(record).toEqual({ downloaded: [FOLDER], installs: 1 });
+  });
+
+  it("asks GitHub for one block range at a time, as its CDN won't serve several in one request (review of PR #121)", async () => {
+    const { lib, feeds } = fakeLibrary({ isUpdateAvailable: true, updateInfo: { version: "0.2.1" } });
+    await libraryUpdater(lib, () => {}).download(release, FOLDER);
+    expect(feeds).toEqual([{ provider: "generic", url: FOLDER, useMultipleRangeRequest: false }]);
+  });
+
+  it("logs an error electron-updater emits, instead of dropping it (review of PR #121)", () => {
+    const { lib, emitError } = fakeLibrary(null);
+    const log: string[] = [];
+    libraryUpdater(lib, (m) => void log.push(m));
+    emitError(new Error("No update filepath provided"));
+    expect(log).toEqual(["Updater error: No update filepath provided"]);
   });
 });

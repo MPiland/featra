@@ -73,7 +73,9 @@ function start(current: string, failDownloads = 0) {
     for (const s of schedule) s.check();
     return service!.check();
   };
-  return { service, downloads, states, log, schedule, tick, installs: () => installs };
+  /** The next `n` downloads fail. */
+  const failNext = (n: number) => void (failures = n);
+  return { service, downloads, states, log, schedule, tick, failNext, installs: () => installs };
 }
 
 describe("an installed Featra checking for updates (STORY-89)", () => {
@@ -165,5 +167,24 @@ describe("an installed Featra checking for updates (STORY-89)", () => {
     await Promise.all([run.service.check(), run.service.check()]);
     expect(asked).toHaveLength(1);
     expect(run.downloads).toHaveLength(1);
+  });
+
+  it("drops a ready update whose newer download failed, as electron-updater deletes the installer it had (review of PR #121)", async () => {
+    feed.body = atom("v0.2.1");
+    const run = start("0.2.0");
+    await run.service.check();
+    expect(run.service.state()).toEqual({ kind: "ready", version: "0.2.1" });
+    feed.body = atom("v0.2.2", "v0.2.1");
+    run.failNext(1);
+    await run.tick();
+    // A failed download clears electron-updater's downloaded file, so Restart to update would have nothing to install.
+    expect(run.service.state()).not.toEqual({ kind: "ready", version: "0.2.1" });
+    expect(run.service.state()).toEqual({ kind: "none" });
+    expect(run.states.at(-1)).toEqual({ kind: "none" });
+    run.service.install();
+    expect(run.installs()).toBe(0);
+    // The next check downloads the newest again, and the button comes back.
+    await run.tick();
+    expect(run.service.state()).toEqual({ kind: "ready", version: "0.2.2" });
   });
 });

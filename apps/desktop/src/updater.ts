@@ -56,7 +56,7 @@ export interface UpdaterLibrary {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
   logger: { info: (m?: unknown) => void; warn: (m?: unknown) => void; error: (m?: unknown) => void } | null;
-  setFeedURL: (url: string) => void;
+  setFeedURL: (options: string | { provider: "generic"; url: string; useMultipleRangeRequest?: boolean }) => void;
   checkForUpdates: () => Promise<{ isUpdateAvailable: boolean; updateInfo: { version: string } } | null>;
   downloadUpdate: () => Promise<unknown>;
   quitAndInstall: (isSilent?: boolean, isForceRunAfter?: boolean) => void;
@@ -72,11 +72,12 @@ export function libraryUpdater(lib: UpdaterLibrary, log: (message: string) => vo
   lib.autoInstallOnAppQuit = false;
   const line = (m?: unknown) => log(`Updater: ${String(m)}`);
   lib.logger = { info: line, warn: line, error: line };
-  // Its failures reach Featra as rejected promises; without a listener the emitted error would throw.
-  lib.on("error", () => {});
+  // Its failures also reach Featra as rejected promises; without a listener the emitted error would throw.
+  lib.on("error", (e) => log(`Updater error: ${e.message}`));
   return {
     async download(release: Release, folder: string) {
-      lib.setFeedURL(folder);
+      // GitHub's release downloads redirect to storage that serves one range per request, not several at once.
+      lib.setFeedURL({ provider: "generic", url: folder, useMultipleRangeRequest: false });
       const found = await lib.checkForUpdates();
       if (!found?.isUpdateAvailable) {
         throw new Error(`${folder} doesn't offer Featra ${release.version} to this install`);

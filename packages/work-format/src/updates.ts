@@ -53,6 +53,15 @@ export function pickUpdate(current: string, releases: readonly Release[]): Relea
   return best?.release ?? null;
 }
 
+/** A link's tag with its escapes undone; null when an escape is malformed. */
+function decoded(href: string): string | null {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The releases a GitHub `releases.atom` feed lists, newest first as the feed has them: each entry's link to
  * `/releases/tag/<tag>`, keeping tags that are `v` and a version. Drafts aren't in the feed.
@@ -62,7 +71,8 @@ export function feedReleases(atom: string): Release[] {
   for (const [entry] of atom.matchAll(/<entry>[\s\S]*?<\/entry>/g)) {
     const href = /<link\b[^>]*\bhref="[^"]*\/releases\/tag\/([^"/?#]+)"/.exec(entry)?.[1];
     if (!href) continue;
-    const tag = decodeURIComponent(href);
+    const tag = decoded(href);
+    if (tag === null) continue;
     const version = tagVersion(tag);
     if (version !== null && !releases.some((r) => r.tag === tag)) releases.push({ tag, version });
   }
