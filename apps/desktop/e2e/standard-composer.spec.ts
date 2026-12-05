@@ -163,7 +163,7 @@ test("the composer is one box with Send inside, Stop in its place while the agen
 
     // AC2: while the agent works, Stop is in Send's place; it stops the turn, and Send comes back.
     await page.keyboard.press("Enter");
-    const stop = box(page).getByRole("button", { name: "Stop" });
+    const stop = box(page).getByRole("button", { name: "Stop", exact: true });
     await expect(stop).toBeVisible();
     await expect(log(page)).toContainText("Thinking it over");
     expect(await stop.boundingBox()).toEqual(sendAt);

@@ -1,63 +1,16 @@
+import { formatChanges, type Changes } from "../../packages/work-format/src/changelog.ts";
 import { compareVersions, parseVersion, tagVersion } from "./version.ts";
 
 /**
- * STORY-65: a release's notes. They list the pull requests merged since the last release, say the installers are
- * unsigned and link the install guide, and give each installer's SHA-256 checksum, as `SHA256SUMS.txt` does.
+ * A release's notes (STORY-65, STORY-87). They point testers to the tester guide, say the installers are unsigned and
+ * link the install guide, say in plain words what was added, changed, fixed or removed (from CHANGELOG.md, ADR 0060),
+ * and give each installer's SHA-256 checksum, as `SHA256SUMS.txt` does.
  */
 
 /** The checksums file attached to a release, in `sha256sum`'s format so `sha256sum -c` checks a download. */
 export const CHECKSUMS_FILE = "SHA256SUMS.txt";
 /** The notes file the publish job hands to `gh release create`. */
 export const NOTES_FILE = "notes.md";
-
-/** Separators for `git log --format`: between a commit's subject and body, and between commits. */
-export const FIELD = "\x1f";
-export const RECORD = "\x1e";
-/** The `git log` format `mergedPullRequests` reads. */
-export const MERGE_LOG_FORMAT = `%s${FIELD}%b${RECORD}`;
-
-export interface MergedPullRequest {
-  /** The pull request's number; null for a card merged locally, which has none. */
-  number: number | null;
-  title: string;
-}
-
-const MERGE_SUBJECT = /^Merge pull request #(\d+) from (\S+)/;
-/** A card merged locally, before every merge went through GitHub: `Merge FEAT-6: PRs, CI, merges and bugs`. */
-const LOCAL_MERGE_SUBJECT = /^Merge ((?:EPIC|FEAT|STORY|BUG)-\d+): (.+)$/;
-
-/**
- * The pull requests in `git log --merges --format=<MERGE_LOG_FORMAT>` output, each once, as git lists them. GitHub's
- * merge commit names the pull request in its subject and puts its title on the body's first line. A card merged
- * locally (`Merge STORY-12: <title>`) is listed too, by its id and title, once (the user's call, 2026-11-19); syncs
- * such as `Merge main into …`, and merges that name no card, are not changes.
- */
-export function mergedPullRequests(log: string): MergedPullRequest[] {
-  const seen = new Set<string>();
-  const prs: MergedPullRequest[] = [];
-  for (const record of log.split(RECORD)) {
-    const [subject = "", body = ""] = record.replace(/^\s+/, "").split(FIELD);
-    const local = LOCAL_MERGE_SUBJECT.exec(subject);
-    if (local) {
-      if (seen.has(local[1] ?? "")) continue;
-      seen.add(local[1] ?? "");
-      prs.push({ number: null, title: `${local[1]}: ${local[2]?.trim()}` });
-      continue;
-    }
-    const m = MERGE_SUBJECT.exec(subject);
-    if (!m || seen.has(`#${m[1]}`)) continue;
-    seen.add(`#${m[1]}`);
-    const title =
-      body
-        .split("\n")
-        .find((line) => line.trim() !== "")
-        ?.trim() ??
-      m[2] ??
-      "";
-    prs.push({ number: Number(m[1]), title });
-  }
-  return prs;
-}
 
 /**
  * The last release before `tag`: the highest release tag that comes before it. Null for the first release. A full
@@ -90,34 +43,49 @@ export const checksumsText = (checksums: readonly Checksum[]): string =>
     .map((c) => `${c.sha256}  ${c.file}\n`)
     .join("");
 
+/** The pages the notes link to. */
+export interface ReleaseLinks {
+  installGuide: string;
+  testerGuide: string;
+  issues: string;
+}
+
+/** The guides on GitHub at `ref` (the tag a release publishes, or the commit a dry run built), and the issues page. */
+export const releaseLinks = (server: string, repo: string, ref: string): ReleaseLinks => ({
+  installGuide: `${server}/${repo}/blob/${ref}/docs/install.md`,
+  testerGuide: `${server}/${repo}/blob/${ref}/docs/testers.md`,
+  issues: `${server}/${repo}/issues`,
+});
+
 export interface NotesInput {
   version: string;
   /** The last release's tag, or null for the first release. */
   previous: string | null;
-  prs: readonly MergedPullRequest[];
+  /** What changed, from CHANGELOG.md. */
+  changes: Changes;
   checksums: readonly Checksum[];
-  /** docs/install.md at this release's tag. */
-  installGuide: string;
+  links: ReleaseLinks;
 }
 
 /** The release's notes, in Markdown. */
-export function releaseNotes({ version, previous, prs, checksums, installGuide }: NotesInput): string {
-  const changes = prs.length
-    ? prs.map((pr) => (pr.number === null ? `- ${pr.title}` : `- ${pr.title} (#${pr.number})`))
-    : ["- No pull requests were merged."];
+export function releaseNotes({ version, previous, changes, checksums, links }: NotesInput): string {
   return [
     `Featra ${version} for Windows, macOS and Linux.`,
+    "",
+    "## For testers",
+    "",
+    `Start with the [tester guide](${links.testerGuide}): what to install, what to try, known issues, ` +
+      `and how to send feedback through [GitHub Issues](${links.issues}).`,
     "",
     "## Unsigned build",
     "",
     "These installers aren't signed yet, so Windows and macOS warn the first time Featra opens. " +
-      `The [install guide](${installGuide}) shows how to open it anyway, ` +
+      `The [install guide](${links.installGuide}) shows how to open it anyway, ` +
       "and what Featra needs: `git`, `gh` and `claude`.",
     "",
-    previous ? `## Changes since ${previous}` : "## Changes",
+    previous ? `## What's new since ${previous}` : "## What's new",
     "",
-    ...changes,
-    "",
+    ...formatChanges(changes),
     "## SHA-256 checksums",
     "",
     `Also in \`${CHECKSUMS_FILE}\`, for \`sha256sum -c\`.`,

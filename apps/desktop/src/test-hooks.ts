@@ -92,5 +92,28 @@ export const testHooks: TestHooks = {
 declare global {
   /** Set only in E2E runs, for the test to read through Playwright's main-process evaluate. */
   var featraTest: TestHooks | undefined;
+  /** The held window's gate (BUG-55): its opener while the app waits, or true once the test has opened it. */
+  var featraOpenWindow: (() => void) | true | undefined;
 }
 if (e2e) globalThis.featraTest = testHooks;
+
+/**
+ * BUG-55: Playwright gives its trace's DOM-snapshot script only to pages it already knows when tracing starts, and to
+ * pages that start after. A window whose page is still starting while the trace starts never gets it, and its trace
+ * has no DOM snapshots. So an e2e launch (FEATRA_E2E_HOLD_WINDOW=1) holds the window until the test has started the
+ * app's trace and calls `openHeldWindow` in the main process. Either side may come first.
+ */
+export function windowHold(env: NodeJS.ProcessEnv): Promise<void> {
+  if (env.FEATRA_E2E !== "1" || env.FEATRA_E2E_HOLD_WINDOW !== "1") return Promise.resolve();
+  return new Promise((resolve) => {
+    if (globalThis.featraOpenWindow === true) resolve();
+    else globalThis.featraOpenWindow = resolve;
+  });
+}
+
+/** Opens the held window, or lets it open at once if the app hasn't held it yet. Self-contained: it runs in main. */
+export function openHeldWindow(): void {
+  const open = globalThis.featraOpenWindow;
+  if (typeof open === "function") open();
+  else globalThis.featraOpenWindow = true;
+}

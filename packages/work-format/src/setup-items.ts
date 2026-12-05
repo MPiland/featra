@@ -2,6 +2,7 @@
  * The items the one-screen project setup offers (STORY-42), with what each writes: the scaffold's entries and a
  * starter `.gitignore`. Shared by the server, which writes them, and the client, which lists them.
  */
+import { CHANGELOG_FILE } from "./changelog.ts";
 import { FEATRA_SCAFFOLD, type ScaffoldEntry } from "./scaffold.ts";
 import type { SetupItemId } from "./setup-plan.ts";
 
@@ -50,6 +51,7 @@ export const SETUP_ITEMS: readonly SetupItem[] = [
   { id: "decisions", entry: scaffold("decisions.md"), required: false, onlyWhenMissing: false },
   { id: "openQuestions", entry: scaffold("open-questions.md"), required: false, onlyWhenMissing: false },
   { id: "adr", entry: scaffold("docs/adr"), required: false, onlyWhenMissing: false },
+  { id: "changelog", entry: scaffold(CHANGELOG_FILE), required: false, onlyWhenMissing: false },
   {
     id: "gitignore",
     entry: { kind: "file", path: ".gitignore", content: GITIGNORE },

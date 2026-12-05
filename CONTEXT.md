@@ -104,6 +104,9 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
 - **Project setup** — the one screen in Work that sets a project up in one pass: `git init` if needed, Featra init, the
   knowledge files the user picks, a starter `.gitignore` when there is none, and the project's workflow settings.
   Shown for a project that isn't set up; reopened from Project settings.
+- **Changelog** — `CHANGELOG.md`: what each release added, changed, fixed or removed, in plain words, with no card
+  titles, ids or PR numbers. New changes go under **Unreleased**; cutting a release moves them under its version and
+  date. Featra's release notes are built from it (ADR 0060).
 - **Local server** — the Node process the app starts beside itself, on 127.0.0.1 only, that does the project work
   (git, files, later the index). The UI reaches it through `FeatraBridge` (ADRs 0012, 0015).
 

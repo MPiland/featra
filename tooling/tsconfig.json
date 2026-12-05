@@ -1,7 +1,8 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": ".",
+    // The repo's root: the release tooling runs work-format's changelog rules (packages/work-format/src/changelog.ts).
+    "rootDir": "..",
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "composite": false,

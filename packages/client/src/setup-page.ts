@@ -34,6 +34,7 @@ export const ROW_COPY: Record<SetupItemId | "git", { label: string; help: string
   decisions: { label: "decisions.md", help: "Smaller decisions, newest last." },
   openQuestions: { label: "open-questions.md", help: "Questions that still need an answer." },
   adr: { label: "docs/adr/", help: "Architecture decision records." },
+  changelog: { label: "CHANGELOG.md", help: "What changed in each release, in plain words." },
   gitignore: { label: ".gitignore", help: "A starter list: OS files, dependencies, .env files, build output." },
 };
 

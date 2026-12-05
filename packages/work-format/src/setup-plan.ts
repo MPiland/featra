@@ -6,7 +6,15 @@
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 /** Each item the setup page can offer. Git isn't one: it is always required and always first. */
-export const SETUP_ITEM_IDS = ["featra", "context", "decisions", "openQuestions", "adr", "gitignore"] as const;
+export const SETUP_ITEM_IDS = [
+  "featra",
+  "context",
+  "decisions",
+  "openQuestions",
+  "adr",
+  "changelog",
+  "gitignore",
+] as const;
 export type SetupItemId = (typeof SETUP_ITEM_IDS)[number];
 
 /** Where a project stands before setup: whether it is a git repository, and which items are already there. */

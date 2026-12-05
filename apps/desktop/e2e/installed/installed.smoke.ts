@@ -97,7 +97,7 @@ test("the installed app opens a project, starts its local server, and chats with
       await expect(chatLog(first.page).getByText("Logged to decisions.md", { exact: true })).toBeVisible();
       expect(await readFile(join(project.dir, "decisions.md"), "utf8")).toContain("Keep entries in the working folder");
       // The tool's answer shows before the turn ends, and a message sent during a turn is refused: wait for the end.
-      await expect(first.page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+      await expect(first.page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
       await send(first.page, "hello");
       await expect(chatLog(first.page)).toContainText("You said: hello");
       expect(await queries(agentLog)).toEqual(startedWith(bin.claude));

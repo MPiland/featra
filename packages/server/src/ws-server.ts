@@ -13,6 +13,7 @@ import {
 } from "@featra/work-format";
 import { ApiError, type Api, type Connection } from "./api.ts";
 import { sameSecret } from "./secret.ts";
+import { timed } from "./slow-log.ts";
 
 /** The agent socket (ADR 0019): which chat a secret opens, and what a chat's MCP process may ask. */
 export interface AgentSockets {
@@ -170,10 +171,14 @@ export function startServer({
       if (request.id !== null) socket.send(JSON.stringify({ id: request.id, ok: false, error: request.error }));
       return; // with no id there is nothing to answer to
     }
+    // `parseRequest` let through only a method in SERVER_METHODS, so the log names one of ours, never client text.
     await respond(
       socket,
       request.id,
-      () => ask(request.id, () => api(request.method, request.params, request.id, connection)),
+      () =>
+        timed(log, `${request.method} answer`, () =>
+          ask(request.id, () => api(request.method, request.params, request.id, connection)),
+        ),
       (err) => {
         if (!(err instanceof ApiError)) log(`${request.method} failed: ${errorMessage(err)}`);
       },
