@@ -20,6 +20,7 @@ import {
   type Checksum,
   type ReleaseLinks,
 } from "./notes.ts";
+import { installerFolderFiles } from "./update-files.ts";
 
 /** A file's SHA-256, in hex, read as a stream: installers run to hundreds of megabytes. */
 export function sha256(file: string): Promise<string> {
@@ -119,13 +120,17 @@ async function main(): Promise<void> {
   };
   const tag = need("TAG");
   const publish = env.PUBLISH === "true";
+  const installers = need("INSTALLERS");
+  const version = need("VERSION");
+  // Fails a run, a dry run too, whose installers came without the update files installed Featras read (STORY-89).
+  installerFolderFiles(installers, version);
   const prepared = await prepareRelease({
-    installers: need("INSTALLERS"),
+    installers,
     out: need("OUT"),
     // The job runs at the checkout's root.
     repo: process.cwd(),
     tag,
-    version: need("VERSION"),
+    version,
     publish,
     links: releaseLinks(need("GITHUB_SERVER_URL"), need("GITHUB_REPOSITORY"), publish ? tag : need("GITHUB_SHA")),
     git: gitIn(process.cwd()),

@@ -1,6 +1,12 @@
 // The host's setup of a project folder and its app commands, as fakes for the harness: in memory, each call recorded.
 import { SETUP_ITEM_IDS } from "@featra/work-format/setup-plan";
-import type { FeatraBridge, ProjectSetup } from "../src/bridge.ts";
+import {
+  NO_UPDATE,
+  type FeatraBridge,
+  type ProjectSetup,
+  type UpdateState,
+  type UpdatesBridge,
+} from "../src/bridge.ts";
 import type { HostOptions } from "./harness-options.ts";
 
 /** The project folders on disk, as the server sees them: git init and Featra init move a folder to the next state. */
@@ -43,3 +49,22 @@ export const fakeAppHost = (calls: string[]): FeatraBridge["app"] => ({
   resetAppData: () => void calls.push("resetAppData"),
   quit: () => void calls.push("quit"),
 });
+
+/** The host's updates (STORY-89): the state main reports, pushed to every listener; the install recorded. */
+export function fakeUpdatesHost(calls: string[], initial: UpdateState = NO_UPDATE) {
+  let state = initial;
+  const listeners = new Set<(s: UpdateState) => void>();
+  const bridge: UpdatesBridge = {
+    state: async () => state,
+    onState: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    install: () => void calls.push("updates.install"),
+  };
+  const push = (next: UpdateState) => {
+    state = next;
+    for (const l of listeners) l(next);
+  };
+  return { bridge, push };
+}

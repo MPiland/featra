@@ -3943,3 +3943,25 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Same maturity or higher**: an alpha install is offered newer alphas, betas and stable releases; a stable install only stable releases.
 - **Agents at work**: Restart to update warns with the count of working agents and offers Restart when they finish.
 - **Release order**: v0.2.0-alpha.1 is cut after FEAT-24 merges, so every later version reaches testers on its own.
+
+## 2026-12-05 — STORY-89: updates install themselves on Windows and Linux (developer)
+
+- **rc sits between beta and stable** (the user's call): the maturity order is alpha < beta < rc < stable. A pre-release name Featra doesn't use is never offered; an install with one counts as alpha.
+- **The feed is `releases.atom`, the updater electron-updater's generic provider** (approved design, ADR 0061): Featra's own rule picks the release from the public repo's atom feed (no token, no rate limit), then points the updater at that release's download folder. The built-in GitHub provider (6.8.11) does read `releases.atom` and handles alpha and beta, but it treats rc as a custom channel, can't apply "same maturity or higher" across channels, and turns range requests off. (Corrected in review of PR #121.)
+- **`autoInstallOnAppQuit` is off**: an update installs only from Restart to update (`quitAndInstall(true, true)`), never when the user quits.
+- **Bundled, not a runtime package**: Vite bundles electron-updater into main, like ws and yaml, so `RUNTIME_PACKAGES` and THIRD-PARTY-NOTICES are unchanged.
+- **Checks every 4 hours** after the one at startup; one check at a time, and a ready update isn't downloaded again.
+- **The SemVer code moved to work-format** (`versions.ts`), so the app and the release tooling share it; `tooling/release/version.ts` re-exports it.
+- **Spec-changed tests**: the packaging test's `publish` is now the GitHub publisher instead of null (it names the feed electron-builder writes; `pnpm package` still uploads nothing); the package-CI test expects each upload step to carry the update files too; the release notes-job fixture carries the update files, so its checksums list them. No assertion was removed or reordered.
+- **macOS publishes no update files** until signing; STORY-92 gives it a notice instead.
+- **The e2e journey fakes only the platform**: a local feed (`FEATRA_UPDATE_FEED`, honoured only with `FEATRA_E2E=1` and a loopback address) and electron-updater's download and install, recorded in `featraTest.updates`.
+
+## 2026-12-05 — STORY-89: review fixes (developer)
+
+- **A failed download clears a ready update**: electron-updater deletes the installer it had when a newer download fails, so the service drops back to no update and tells the window; Restart to update goes away until the next check downloads again. Updater errors are now logged (`Updater error: …`), not swallowed.
+- **One range per request**: the generic provider is set with `useMultipleRangeRequest: false`, as GitHub's release storage doesn't serve several ranges in one request.
+- **A malformed `%` escape in a feed link skips that entry**; the rest of the feed still counts.
+- **Quitting stops the checks** (`will-quit`), and **electron-updater is loaded with `import()`** only when Featra really checks. Vite keeps it in main.cjs (`inlineDynamicImports`), so the bundle is still one file; its code runs only on that path.
+- **Restart without installing**: the startup check finds the installer electron-updater cached, matches its sha512 and reuses it; it isn't downloaded again. (The first report said it was; that was wrong.)
+- **`releases.atom` lists only about the 10 newest releases**: recorded in ADR 0061's consequences, with paging as a ROADMAP.md item.
+- **AC5's real install and reopen is checked by hand** once a release is out: install v0.2.0-alpha.1, then update to the next release. The tests fake the download and install.
