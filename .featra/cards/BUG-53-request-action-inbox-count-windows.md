@@ -2,7 +2,7 @@
 id: BUG-53
 type: bug
 title: Request-action e2e Inbox count stays empty on Windows
-status: In Review
+status: Acceptance
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,11 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-12-05T05:59:00Z
+    field: status
+    from: In Review
+    to: Acceptance
+    by: dev-lead
 ---
 
 ## Description
@@ -48,7 +53,7 @@ or the server's inbox wait timer, on Windows.
 
 - [x] The cause is found and recorded in Notes. A regression test fails before the fix. (test:
       packages/server/test/inbox-clock-read.test.ts)
-- [ ] The spec passes 20 Windows CI runs in a row, with its assertions and waits unchanged.
+- [x] The spec passes 20 Windows CI runs in a row, with its assertions and waits unchanged. (soak run 47485657536)
 
 ## Tasks
 
@@ -95,3 +100,5 @@ or the server's inbox wait timer, on Windows.
   ("expected 1 to be +0": one timer left set).
 - **Related.** BUG-50's `inbox.spec.ts:50` failure (run 46426081400) has the same shape: a no-git project, `inbox.asked`
   and `needs.list` sent, and the 3 s `inbox.list` never pushed. This fix likely closes that half of BUG-50 too.
+- **Soak (2026-12-05).** Soak run 47485657536 on 6f1c1a5 ran `request-action.spec.ts`, `inbox.spec.ts` and
+  `taskbar-badge.spec.ts` 20 times each on Windows (`--repeat-each 20 --max-failures 1`): 60 passed, none failed.
