@@ -2,7 +2,7 @@
 id: STORY-89
 type: story
 title: Updates install themselves on Windows and Linux
-status: In Review
+status: Done
 parent: FEAT-24
 order: 1
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-12-05T20:19:06Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-05T20:19:06Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
