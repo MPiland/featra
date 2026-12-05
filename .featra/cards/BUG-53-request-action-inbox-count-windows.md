@@ -25,7 +25,7 @@ history:
     from: New
     to: In Progress
     by: developer
-  - at: 2026-12-05T04:45:00Z
+  - at: 2026-12-05T05:13:00Z
     field: status
     from: In Progress
     to: In Review
@@ -89,5 +89,9 @@ or the server's inbox wait timer, on Windows.
   "expected [] to include 't1'").
 - **The fix.** The hub reads the clock once per look and uses that time both to list what is due and to time what
   comes next. A request is always either sent or timed.
+- **Also fixed (review).** A listener that stopped its own watch while it was being told still got a timer set for
+  it afterwards, so the hub kept pushing to a listener that had gone. A stopped watch now sets no timer. The test
+  "stops for good when the listener stops it as it is told" in `packages/server/test/inbox-hub.test.ts` failed first
+  ("expected 1 to be +0": one timer left set).
 - **Related.** BUG-50's `inbox.spec.ts:50` failure (run 46426081400) has the same shape: a no-git project, `inbox.asked`
   and `needs.list` sent, and the 3 s `inbox.list` never pushed. This fix likely closes that half of BUG-50 too.

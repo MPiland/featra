@@ -139,7 +139,8 @@ export function createInbox({ now, timers = systemTimers(), chat, same, log }: I
       w.sent = ids;
       tellAll([w.listener], inbox, log);
     }
-    schedule(w, at);
+    // The listener may have stopped its own watch as it was told: a stopped watch sets no timer.
+    if (watchers.has(w)) schedule(w, at);
   }
 
   const refreshAll = (dir: string) => {
