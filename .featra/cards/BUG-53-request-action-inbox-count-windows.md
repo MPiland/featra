@@ -2,7 +2,7 @@
 id: BUG-53
 type: bug
 title: Request-action e2e Inbox count stays empty on Windows
-status: Acceptance
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-53-inbox-count
-pr: 120
+pr: "120"
 created: 2026-12-03T15:52:00Z
 history:
   - at: 2026-12-03T15:52:00Z
@@ -35,6 +35,16 @@ history:
     from: In Review
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-05T13:49:30Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-05T13:49:30Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -51,8 +61,7 @@ or the server's inbox wait timer, on Windows.
 
 ## Acceptance criteria
 
-- [x] The cause is found and recorded in Notes. A regression test fails before the fix. (test:
-      packages/server/test/inbox-clock-read.test.ts)
+- [x] The cause is found and recorded in Notes. A regression test fails before the fix. (test: packages/server/test/inbox-clock-read.test.ts)
 - [x] The spec passes 20 Windows CI runs in a row, with its assertions and waits unchanged. (soak run 47485657536)
 
 ## Tasks
