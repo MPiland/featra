@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-53-inbox-count
-pr: null
+pr: 120
 created: 2026-12-03T15:52:00Z
 history:
   - at: 2026-12-03T15:52:00Z
