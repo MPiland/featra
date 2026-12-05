@@ -3935,3 +3935,11 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **A changelog in any case is the project's**: a scaffold file can be marked `anyCase`; setup then lists its folder and treats `changelog.md` or `Changelog.md` as Kept, never adding a second root file on a case-sensitive disk. Only CHANGELOG.md is marked, so the other files keep their exact-name check. The regression test makes its folder case-sensitive on Windows (`fsutil … setCaseSensitiveInfo`, best effort); Linux always is.
 - **The started chat is proved end to end**: `roles.spec.ts` starts a Developer chat and reads the system prompt the stand-in SDK logged: it is the built-in prompt, rule included.
 - **Roadmap**: telling users when a built-in preset they've overridden changes.
+
+## 2026-12-05 — FEAT-24: Featra updates itself (shaping, user)
+
+- **Build the updater now, on unsigned installers**: Windows and Linux install updates themselves; macOS only says a new version is out and links to its download until signing lands. Updating by hand from GitHub Releases was the only way before.
+- **Download, then ask to restart**: check at startup and every few hours, download in the background, show Restart to update in the title bar; never restart on its own. Help → Check for updates, and an app setting to turn automatic checks off.
+- **Same maturity or higher**: an alpha install is offered newer alphas, betas and stable releases; a stable install only stable releases.
+- **Agents at work**: Restart to update warns with the count of working agents and offers Restart when they finish.
+- **Release order**: v0.2.0-alpha.1 is cut after FEAT-24 merges, so every later version reaches testers on its own.

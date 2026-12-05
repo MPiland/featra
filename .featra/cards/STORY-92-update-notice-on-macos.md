@@ -1,0 +1,47 @@
+---
+id: STORY-92
+type: story
+title: Update notice on macOS
+status: New
+parent: FEAT-24
+order: 4
+origin: planned
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+branch: null
+pr: null
+created: 2026-12-05T14:07:33Z
+history:
+  - at: 2026-12-05T14:07:33Z
+    field: status
+    from: null
+    to: New
+    by: user
+---
+
+## Description
+
+As someone using Featra on a Mac, I want to know when a newer release is out and where to get it, since an unsigned
+Mac app can't install an update itself.
+
+## Acceptance criteria
+
+- [ ] On macOS, when a newer release is found (same checks, schedule, setting and maturity rule as Windows and Linux),
+      the title bar shows "Featra 0.2.1 is out" (the real version) with a Download link to that release's page.
+- [ ] Nothing is downloaded or installed on macOS.
+- [ ] Help → Check for updates on macOS shows the same notice, or "Featra is up to date".
+- [ ] Once the app is signed, switching macOS to self-install is a setting of the update service, not new UI. The
+      ADR says so.
+- [ ] CHANGELOG.md has a plain-language line under Unreleased.
+
+## Tasks
+
+- [ ] The notice and its link
+- [ ] Tests: the platform rule (unit), and an e2e journey on macOS against a local feed
+
+## Notes
+
+- Builds on STORY-89's update service and STORY-90's menu item.

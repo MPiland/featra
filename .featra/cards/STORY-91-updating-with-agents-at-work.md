@@ -1,0 +1,49 @@
+---
+id: STORY-91
+type: story
+title: Updating with agents at work
+status: New
+parent: FEAT-24
+order: 3
+origin: planned
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+branch: null
+pr: null
+created: 2026-12-05T14:07:33Z
+history:
+  - at: 2026-12-05T14:07:33Z
+    field: status
+    from: null
+    to: New
+    by: user
+---
+
+## Description
+
+As someone with agents at work, I want Restart to update to warn me before it stops them, and to offer to wait, so an
+update never cuts off an agent's work by surprise.
+
+## Acceptance criteria
+
+- [ ] With agents working, Restart to update asks first, saying how many are working, for example "2 agents are
+      working. Restart anyway?", with Restart anyway, Restart when they finish and Cancel.
+- [ ] Restart when they finish restarts once no agent is working, and the title bar shows that it is waiting. It can
+      be cancelled.
+- [ ] With no agents working, Restart to update restarts straight away, as in STORY-89.
+- [ ] An agent waiting on you counts as working only while its turn is running; the count matches what the chat list
+      shows as working.
+- [ ] CHANGELOG.md has a plain-language line under Unreleased.
+
+## Tasks
+
+- [ ] The busy count from the server's chats
+- [ ] The prompt and the waiting state
+- [ ] Tests: the count and the wait (unit), and an e2e journey with a working chat
+
+## Notes
+
+- Builds on STORY-89's Restart to update.
