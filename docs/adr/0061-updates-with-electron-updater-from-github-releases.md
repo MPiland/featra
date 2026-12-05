@@ -1,0 +1,67 @@
+# 0061 — Updates with electron-updater, from the public repo's GitHub Releases
+
+Date: 2026-12-05 · Status: proposed
+
+Amends ADR 0040's consequence "Auto-update isn't possible yet".
+
+## Context
+
+Until now an installed Featra stayed on its version until the user downloaded a newer installer from GitHub Releases
+by hand (ADR 0040). FEAT-24 has it update itself (decisions.md, 2026-12-05): on Windows and Linux it checks at startup
+and every few hours, downloads a newer release in the background, and then shows Restart to update in the title bar.
+It never restarts on its own. It offers only a release at the install's maturity or higher, and never an older one.
+The installers stay unsigned (ADR 0040); macOS only says a new version is out (STORY-92), since an unsigned Mac app
+can't replace itself.
+
+Three questions: what downloads and installs an update, where an install learns which releases exist, and which of
+them it takes.
+
+## Decision
+
+- **electron-updater** (MIT, from electron-builder, which already builds the installers) downloads and installs. Its
+  NSIS updater runs the downloaded installer silently and reopens Featra; its AppImage updater replaces the AppImage
+  file. It downloads only the blocks that changed when the old installer's block map is there. Featra sets
+  `autoDownload` and `autoInstallOnAppQuit` off, downloads only the release it picked, and installs only on the
+  user's click (`quitAndInstall(true, true)`: silent, then reopen). Vite bundles it into main, as it does ws and yaml,
+  so it isn't a runtime package the installers carry as a folder.
+- **The feed is the public repo's `releases.atom`.** An install reads `https://github.com/MPiland/featra/releases.atom`,
+  with no token and no API rate limit, and lists each release's tag. Drafts aren't in it.
+- **Featra's own rule picks the release** (`packages/work-format/src/updates.ts`, shared and unit-tested): the newest
+  release that is newer than the running version and at its maturity or higher. Maturity is the version's
+  pre-release name, in the order alpha < beta < rc < stable (no pre-release part); the user set rc between beta and
+  stable (decisions.md, 2026-12-05). A pre-release name Featra doesn't use is never offered. So an alpha install is
+  offered a newer alpha, beta, rc or stable release, and a stable install only a newer stable one.
+- **electron-updater's generic provider, pointed at the picked release.** Featra sets the feed URL to that release's
+  download folder (`/releases/download/<tag>/`), where the updater reads `latest.yml` (Windows) or `latest-linux.yml`
+  (Linux) and the installer they name. Its own GitHub provider isn't used: it reads `/releases/latest`, which skips
+  pre-releases (every 0.x release so far), and it treats `rc` as a channel of its own rather than a maturity.
+- **Every release publishes the update files.** Naming the publisher in electron-builder's config (`publish`, with
+  `detectUpdateChannel` off so the feed is always `latest`) makes `pnpm package` write the feed files, the NSIS
+  installer's block map and `resources/app-update.yml`; it uploads nothing. The package jobs upload them with the
+  installers, and the release jobs check they are all there (`tooling/release/update-files.ts`) before publishing
+  anything, a dry run too.
+- **Only an installed Featra checks**: a packaged app on Windows, or the AppImage on Linux (`APPIMAGE` is set). A build
+  from source, a dev run and a test run never check. An e2e run may point it at a local feed (`FEATRA_E2E=1` with a
+  loopback `FEATRA_UPDATE_FEED`); there the download and install are recorded instead of made.
+- **A failure is logged, never shown.** A failed check or download writes one line to the main log and the next
+  check tries again. There is no dialog.
+
+### Options not taken
+
+- **electron-updater's GitHub provider.** It finds no update for 0.x pre-releases and can't express the maturity rule.
+- **The GitHub REST API** for the release list: rate-limited to 60 calls an hour per address without a token.
+- **Update.Electron.org / Squirrel.Windows** (Electron's built-in `autoUpdater`): needs Squirrel installers, not NSIS,
+  and on macOS a signed app.
+- **Bundling it as a runtime package** copied into the installers: it would need its own licence notices and staging
+  for code main can bundle.
+
+## Consequences
+
+- Windows and Linux testers get each release without a manual download, once they run v0.2.0-alpha.1 or later.
+- Unsigned installers mean Windows SmartScreen may warn when an update installs, as it does on the first install.
+- A release missing a feed file or block map fails before publishing, so no install is left reading a release it
+  can't download.
+- macOS publishes no update files yet; STORY-92 tells Mac users where to download, and signing can switch macOS to the
+  same updater later.
+- The feed's address is tied to the public repo (`UPDATE_REPO`); moving the repo means a release that still answers
+  at the old address.

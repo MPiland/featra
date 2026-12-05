@@ -6,11 +6,11 @@
  * with files missing. A re-run finishes a draft an earlier run left; a release that is already published is left alone.
  */
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHECKSUMS_FILE, NOTES_FILE } from "./notes.ts";
 import { repoEnv } from "./prepare.ts";
+import { installerFolderFiles } from "./update-files.ts";
 import { checkTag, isPrerelease } from "./version.ts";
 
 export interface PublishInput {
@@ -131,12 +131,14 @@ function main(): void {
   checkTagCommit(tag, taggedCommit(lsRemote, tag), need("GITHUB_SHA"));
   const installers = need("INSTALLERS");
   const release = need("RELEASE");
+  const version = need("VERSION");
   const steps = publishSteps({
     tag,
-    version: need("VERSION"),
+    version,
     repo,
     notesFile: join(release, NOTES_FILE),
-    files: [...readdirSync(installers).map((f) => join(installers, f)), join(release, CHECKSUMS_FILE)],
+    // Every installer and update file (STORY-89), and the checksums.
+    files: [...installerFolderFiles(installers, version), join(release, CHECKSUMS_FILE)],
     existing: releaseState(viewRelease(tag, repo)),
   });
   for (const args of steps) execFileSync("gh", args, { stdio: "inherit" });

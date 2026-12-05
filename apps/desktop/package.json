@@ -18,7 +18,8 @@
     "@featra/client": "workspace:*",
     "@featra/mcp": "workspace:*",
     "@featra/server": "workspace:*",
-    "@featra/work-format": "workspace:*"
+    "@featra/work-format": "workspace:*",
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

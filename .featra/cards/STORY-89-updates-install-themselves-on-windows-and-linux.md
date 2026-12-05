@@ -2,7 +2,7 @@
 id: STORY-89
 type: story
 title: Updates install themselves on Windows and Linux
-status: New
+status: In Progress
 parent: FEAT-24
 order: 1
 origin: planned
@@ -11,7 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
-branch: null
+branch: claude/story-89-updates-install-themselves
 pr: null
 created: 2026-12-05T14:07:33Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-05T14:16:32Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
 ---
 
 ## Description
@@ -29,27 +34,22 @@ I stay current without reinstalling by hand.
 
 ## Acceptance criteria
 
-- [ ] Every release publishes the update files the installed app reads: the update feed (`latest.yml`,
-      `latest-linux.yml` or their equivalent) and any block maps, next to the installers. The release workflow's own
-      tests prove they are uploaded.
-- [ ] An installed Featra checks for an update at startup and then every few hours. Builds from source, test runs and
-      dev runs never check.
-- [ ] It offers only releases at the same maturity or higher: an alpha install is offered a newer alpha, beta or
-      stable release, and a stable install only a newer stable release. Never an older version.
-- [ ] An update it finds downloads in the background, and a "Restart to update" button then appears in the title bar.
-      Featra never restarts on its own.
-- [ ] Restart to update installs the update and reopens Featra on the new version.
-- [ ] A check or download that fails is logged and retried at the next check, without a dialog.
-- [ ] An ADR records the updater, its feed and the maturity rule, and ADR 0040's "no auto-update" note points to it.
-- [ ] CHANGELOG.md has a plain-language line under Unreleased.
+- [x] Every release publishes the update files the installed app reads: the update feed (`latest.yml`, `latest-linux.yml` or their equivalent) and any block maps, next to the installers. The release workflow's own tests prove they are uploaded. (test: tooling/test/release/update-files.test.ts::the update files a release publishes (STORY-89) > are the Windows feed and installer block map, and the Linux feed, tooling/test/release/update-files.test.ts::the update files a release publishes (STORY-89) > are uploaded with the installers: the publish job gives gh every one of them, tooling/test/release/update-files.test.ts::the update files a release publishes (STORY-89) > must all be there, or nothing is published, naming the missing ones, tooling/test/release/update-files.test.ts::the update files a release publishes (STORY-89) > fail the notes job, a dry run too, when the installers came without them, apps/desktop/test/packaging.test.ts::the installers pnpm package builds (STORY-64) > write the update feed and block maps an installed Featra reads beside the installers (STORY-89))
+- [x] An installed Featra checks for an update at startup and then every few hours. Builds from source, test runs and dev runs never check. (test: apps/desktop/test/updates.test.ts::an installed Featra checking for updates (STORY-89) > checks at startup and then every few hours, apps/desktop/test/updater.test.ts::which runs check for updates (STORY-89) > an installed Featra: the Windows app, or the Linux AppImage, from the public repo's releases, apps/desktop/test/updater.test.ts::which runs check for updates (STORY-89) > never a build from source, a dev run, an unpacked Linux build, or macOS (it waits for signing), apps/desktop/test/updater.test.ts::which runs check for updates (STORY-89) > never a test run, unless the test points it at a local feed)
+- [x] It offers only releases at the same maturity or higher: an alpha install is offered a newer alpha, beta or stable release, and a stable install only a newer stable release. Never an older version. (test: packages/work-format/test/updates.test.ts::the maturity rule: which releases an install is offered (STORY-89) > offers an alpha install a newer alpha, beta, rc or stable release, packages/work-format/test/updates.test.ts::the maturity rule: which releases an install is offered (STORY-89) > offers a stable install only a newer stable release, packages/work-format/test/updates.test.ts::the maturity rule: which releases an install is offered (STORY-89) > ranks rc between beta and stable, packages/work-format/test/updates.test.ts::the maturity rule: which releases an install is offered (STORY-89) > never offers an older or the same version, nor a pre-release name Featra doesn't use, packages/work-format/test/updates.test.ts::the maturity rule: which releases an install is offered (STORY-89) > picks the newest release an install is offered, whatever order the feed lists them in, apps/desktop/test/updates.test.ts::an installed Featra checking for updates (STORY-89) > offers only the same maturity or higher, and never an older version)
+- [x] An update it finds downloads in the background, and a "Restart to update" button then appears in the title bar. Featra never restarts on its own. (test: apps/desktop/e2e/updates.spec.ts::updates install themselves (STORY-89) > a newer release downloads, Restart to update appears, and the click installs it, apps/desktop/test/updates.test.ts::an installed Featra checking for updates (STORY-89) > downloads the newest release it is offered, from that release's folder, then says it is ready, apps/desktop/test/updates.test.ts::an installed Featra checking for updates (STORY-89) > never restarts on its own: only install, once an update is ready, does, packages/client/test/components/update-button.test.tsx::Restart to update in the title bar (STORY-89) > appears once main says an update has downloaded, naming the version in its tooltip, packages/client/test/components/update-button.test.tsx::Restart to update in the title bar (STORY-89) > installs only when clicked: Featra never restarts on its own, apps/desktop/test/updater.test.ts::the updater over electron-updater (STORY-89) > downloads only when told, and never installs on quit)
+- [x] Restart to update installs the update and reopens Featra on the new version. (test: apps/desktop/e2e/updates.spec.ts::updates install themselves (STORY-89) > a newer release downloads, Restart to update appears, and the click installs it, apps/desktop/test/updater.test.ts::the updater over electron-updater (STORY-89) > installs silently and reopens Featra on the new version)
+- [x] A check or download that fails is logged and retried at the next check, without a dialog. (test: apps/desktop/test/updates.test.ts::an installed Featra checking for updates (STORY-89) > logs a failed check and tries again at the next one, with no state for the window, apps/desktop/test/updates.test.ts::an installed Featra checking for updates (STORY-89) > logs a failed download and downloads again at the next check)
+- [x] An ADR records the updater, its feed and the maturity rule, and ADR 0040's "no auto-update" note points to it. (docs/adr/0061-updates-with-electron-updater-from-github-releases.md)
+- [x] CHANGELOG.md has a plain-language line under Unreleased.
 
 ## Tasks
 
-- [ ] Choose the updater library and feed, and record them in the ADR
-- [ ] Publish the update files from the release workflow
-- [ ] The update service in desktop main, with the maturity rule in shared, tested code
-- [ ] The title bar's Restart to update button
-- [ ] Tests: the maturity rule and the service against a fake feed (unit), and an e2e journey against a local feed
+- [x] Choose the updater library and feed, and record them in the ADR
+- [x] Publish the update files from the release workflow
+- [x] The update service in desktop main, with the maturity rule in shared, tested code
+- [x] The title bar's Restart to update button
+- [x] Tests: the maturity rule and the service against a fake feed (unit), and an e2e journey against a local feed
 
 ## Notes
 

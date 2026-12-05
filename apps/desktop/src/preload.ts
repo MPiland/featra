@@ -17,6 +17,7 @@ import {
   normalizeSettingsSnapshot,
   normalizeTaken,
   normalizeUiState,
+  normalizeUpdateState,
   normalizeWindowState,
   serverBrowser,
   serverChats,
@@ -178,6 +179,16 @@ const bridge: FeatraBridge = {
   },
   // The mic (STORY-85, ADR 0059): main asks the OS to start its dictation, where the OS lets an app.
   dictation: dictationBridge(process.platform, () => ipcRenderer.send(IPC.dictationStart)),
+  // Featra updating itself (STORY-89, ADR 0061): main downloads the update; the user's click installs it.
+  updates: {
+    state: async () => normalizeUpdateState(await ipcRenderer.invoke(IPC.updatesState)),
+    onState: (listener) => {
+      const handler = (_e: unknown, state: unknown) => listener(normalizeUpdateState(state));
+      ipcRenderer.on(IPC.updatesChanged, handler);
+      return () => void ipcRenderer.removeListener(IPC.updatesChanged, handler);
+    },
+    install: () => ipcRenderer.send(IPC.updatesInstall),
+  },
   edit: (command) => ipcRenderer.send(IPC.edit, command),
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo),

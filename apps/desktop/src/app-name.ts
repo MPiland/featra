@@ -3,6 +3,9 @@ import type { App } from "electron";
 /** The app's name, as menus and dialogs show it. */
 export const APP_NAME = "Featra";
 
+/** Where installed Featras look for updates (ADR 0061): the GitHub Releases of the public repo. */
+export const UPDATE_REPO = { owner: "MPiland", repo: "featra" } as const;
+
 /** The app's id: the installers' appId, and the Windows AppUserModelID that notifications and the taskbar group by. */
 export const APP_ID = "dev.featra.app";
 

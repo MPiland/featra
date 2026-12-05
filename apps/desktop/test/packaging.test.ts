@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { APP_ID, builderConfig, icons, installerFiles, PRODUCT_NAME } from "../packaging/config.ts";
+import {
+  APP_ID,
+  builderConfig,
+  icons,
+  installerFiles,
+  PRODUCT_NAME,
+  UPDATE_REPO,
+  updateFiles,
+} from "../packaging/config.ts";
 import { RUNTIME_PACKAGES } from "../packaging/runtime-packages.ts";
 import { stageApp } from "../packaging/stage.ts";
 import { parseVersion } from "../../../tooling/release/version.ts";
@@ -74,7 +82,20 @@ describe("the installers pnpm package builds (STORY-64)", () => {
       { target: "zip", arch: ["universal"] },
     ]);
     expect(config.linux?.target).toEqual([{ target: "AppImage", arch: ["x64"] }]);
-    expect(config.publish).toBeNull();
+    // STORY-89 names a publisher so electron-builder writes the update feed; `pnpm package` itself uploads nothing.
+    expect(config.publish).toEqual({ provider: "github", owner: "MPiland", repo: "featra" });
+  });
+
+  it("write the update feed and block maps an installed Featra reads beside the installers (STORY-89)", () => {
+    expect(UPDATE_REPO).toEqual({ owner: "MPiland", repo: "featra" });
+    // Always the `latest` feed, whatever the version's maturity: the app picks the release itself (ADR 0061).
+    expect(config.detectUpdateChannel).toBe(false);
+    const rc = "0.1.0-rc.1";
+    expect(updateFiles("win32", rc)).toEqual(["latest.yml", "Featra-0.1.0-rc.1-x64-setup.exe.blockmap"]);
+    expect(updateFiles("linux", rc)).toEqual(["latest-linux.yml"]);
+    expect(updateFiles("darwin", rc)).toEqual([]);
+    // The block map is named after the installer electron-builder writes.
+    expect(updateFiles("win32", rc)[1]).toBe(`${named(config.nsis?.artifactName, "x64", "exe", rc)}.blockmap`);
   });
 
   it("ad-hoc signs the macOS app, with no Developer ID and no notarization", () => {

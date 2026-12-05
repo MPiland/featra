@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => {
         "@modelcontextprotocol/sdk",
         "yaml",
         "ws",
+        // Main's updater (STORY-89, ADR 0061), with what it needs.
+        "electron-updater",
       ],
     },
     test: {
