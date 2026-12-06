@@ -1,0 +1,43 @@
+---
+id: BUG-58
+type: bug
+title: Update checks ignore the system proxy
+status: New
+parent: FEAT-24
+order: 6
+origin: bug
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+branch: null
+pr: null
+created: 2026-12-06T23:00:00Z
+history:
+  - at: 2026-12-06T23:00:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+Featra reads the releases feed with `net.fetch` on Electron's default session. BUG-40 set that session to connect
+directly, so the update check skips the system's proxy settings. Behind a proxy that blocks direct connections, every
+check fails and Featra never learns about a new release. The download may have the same problem. The BUG-57 developer
+found this while building BUG-57.
+
+## Acceptance criteria
+
+- [ ] The feed read and the download use the system's proxy settings, while the BUG-40 behavior for local connections
+      stays as it is.
+- [ ] A regression test fails before the fix. It shows the update requests going through a session that honors the
+      system proxy and not through the direct one.
+- [ ] ADR 0061 says which session the updater uses and why.
+- [ ] CHANGELOG.md has a plain-language line under Unreleased.
+
+## Notes
+
+- Found while building BUG-57 (PR #125).
