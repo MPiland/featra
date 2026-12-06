@@ -1,0 +1,47 @@
+---
+id: BUG-59
+type: bug
+title: Windows e2e update feed read stalls on loopback
+status: New
+parent: FEAT-24
+order: 7
+origin: bug
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+branch: null
+pr: null
+created: 2026-12-06T23:30:00Z
+history:
+  - at: 2026-12-06T23:30:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+On the Windows CI runner, the main process's `net.fetch` of the e2e test's local feed (127.0.0.1) sometimes never
+answers.
+
+- **Where it happened:** runs 47694035452 and 47695914960 on PR #124.
+- **What failed:** `update-check.spec.ts:25` and `updates.spec.ts:16`.
+- **What the log shows:** main.log has "Updates: checking…" and nothing after it.
+- **Reruns:** a rerun of the same commit passed.
+
+BUG-57 bounds the wait at 30 s and logs it, but the e2e allows 5 s, so the stall would still fail CI. The cause is
+unknown. BUG-40 sets the default session to connect directly, so WPAD isn't the cause.
+
+## Acceptance criteria
+
+- [ ] The cause is found from evidence (CI logs, traces, a soak run of the updater specs on Windows), not guessed.
+- [ ] A fix for that cause, with a regression test that fails before the fix where it can be reproduced.
+- [ ] A Windows soak of the three updater specs passes 20 runs out of 20.
+- [ ] If the cause is in the product, CHANGELOG.md has a plain-language line under Unreleased.
+
+## Notes
+
+- Found by the BUG-57 review.
