@@ -172,6 +172,11 @@ export interface ChatManager {
    */
   watchList: (dir: string, listener: (chats: ChatSummary[]) => void) => { chats: ChatSummary[]; stop: () => void };
   /**
+   * How many agents are working across every open project, by the chat list's rule (`isWorking`), and each new count
+   * to `listener` until `stop` (STORY-91: Restart to update warns about them and can wait for them).
+   */
+  watchWorking: (listener: (count: number) => void) => { count: number; stop: () => void };
+  /**
    * The project's approvals and questions that have waited at least `wait` ms on the server's clock (STORY-7), and the
    * whole Inbox again to `listener` each time that changes, until `stop`.
    */

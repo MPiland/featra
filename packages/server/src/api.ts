@@ -192,6 +192,7 @@ export function createApi({
       case "chat.undoLog":
       case "chat.browserTools":
       case "chat.list":
+      case "chat.working":
       case "inbox.watch":
       case "inbox.asked":
       case "needs.watch":

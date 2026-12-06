@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { ChatSummary } from "@featra/work-format";
+import { isWorking, type ChatSummary } from "@featra/work-format";
 import type { StoryRow } from "@featra/work-format/work-list";
 import type { ProjectRef } from "../../projects.ts";
 import {
@@ -112,7 +112,7 @@ export function WorkList(props: {
     return {
       row: (id) => rows.get(id) ?? null,
       queued: (id) => chats.some((c) => c.story?.id === id && c.queued === true),
-      running: (id) => chats.some((c) => c.story?.id === id && c.running),
+      working: (id) => chats.some((c) => c.story?.id === id && isWorking(c)),
       stalled: (id) => chats.some((c) => c.story?.id === id && c.stalled === true),
       hasChat,
       stops: {
