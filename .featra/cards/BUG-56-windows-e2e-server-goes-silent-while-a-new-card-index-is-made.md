@@ -53,6 +53,12 @@ page's socket frames, counted from the page's first frame.
   isn't running its event loop. `main.log` has no server line after "Page connected". The stall log writes its line
   only once the loop runs again, so the server was still blocked when the log was kept.
 
+Seen again after this card was written:
+
+- Run 47675429133 (PR #123, head b73d450), E2E (Windows): `merge-story.spec.ts:19` failed at `draft-chat.ts:28`. The
+  sent message never showed in the chat log. The app's `main.log` has "Server: The server was blocked for 5174 ms"
+  6 s after the page connected, right after a new project was opened: the same shape.
+
 The same shape, the first scan never answered and then silence, failed on `main` before STORY-89:
 
 - Run 47528125633 (`main`, 2026-12-05), E2E (Windows): `design-review.spec.ts:104` and `:165`, both at
@@ -70,13 +76,13 @@ STORY-89 isn't the cause:
 ## Acceptance criteria
 
 - [x] The cause is found and recorded in Notes. A regression test fails before the fix. (test: packages/server/test/card-index.test.ts)
-- [ ] The spec passes 20 Windows CI runs in a row, with its assertions and waits unchanged.
+- [x] The spec passes 20 Windows CI runs in a row, with its assertions and waits unchanged. (soak: run 47672715776, 20 of 20)
 
 ## Tasks
 
 - [x] Read the traces of runs 47564725554 and 47528125633 and find what the server was doing
 - [x] Fix the cause without weakening the test
-- [ ] Soak the spec 20 times on Windows
+- [x] Soak the spec 20 times on Windows
 
 ## Notes
 
@@ -108,9 +114,18 @@ STORY-89 isn't the cause:
   no `-journal` file, only `-wal` and `-shm`. The rebuild path (a corrupt file, deleted first) opens a new file the
   same way. An existing index switches to WAL as before. A file system that refuses WAL keeps a rollback journal, as
   before, and logs it.
-- **Failing first.** "makes a new index without a rollback journal" in `packages/server/test/card-index.test.ts` puts a
-  folder where `index.sqlite-journal` would go, then opens a new index and writes owners. Before the fix it failed with
-  "Error: unable to open database file" at the schema's `db.exec(SCHEMA)` (`card-index.ts:70`), because the open
-  wrote through that journal. After the fix it passes. It is the same on every OS and needs no virus scanner.
+- **Failing first.** Two tests in `packages/server/test/card-index.test.ts` watch the index's folder and fail if
+  `index.sqlite-journal` is ever made. "makes a new index without a rollback journal" opens a new index and writes
+  owners. "rebuilds a broken index without a rollback journal" opens a file that isn't a database, so the index is
+  rebuilt. With `open()`'s old order, both failed on Windows and on Linux (WSL Ubuntu, the real `card-index.ts`): the
+  folder saw `index.sqlite-journal` made. After the fix neither sees it, only `-wal` and `-shm`. They need no virus
+  scanner.
+- **Why not a folder where the journal goes.** The first version of the test put a folder at `index.sqlite-journal`,
+  so a write through a journal failed. That works only on Windows. On Linux, once the file has pages, SQLite's
+  hot-journal check opens any `-journal` path before a read, so the folder failed the fixed code too, with "disk I/O
+  error" (errcode 266) at `quick_check`. That was the Gate (Ubuntu) failure on PR #122, run 47672663085. A probe in
+  WSL showed it. The rebuild's `rmSync` of the journal also throws on a folder.
+- **Soak.** `design-review.spec.ts` and `proof-preview.spec.ts` passed 20 of 20 Windows runs on this branch (run
+  47672715776).
 - **Also seen, not this bug.** On run 47528125633 the server logged "The server was blocked for 832 ms" (and 1201 ms)
   before it listened, while it started. That stall was over before the page connected, so it didn't fail the test.

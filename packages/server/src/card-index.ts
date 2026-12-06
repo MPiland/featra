@@ -91,7 +91,8 @@ function open(file: string, log: (message: string) => void): DatabaseSync {
  * in-memory journal first, so making a new index writes no journal file a virus scanner could hold (BUG-56).
  */
 function setJournal(db: DatabaseSync, log: (message: string) => void) {
-  if (Number(db.prepare("PRAGMA page_count").get()?.page_count) === 0) db.prepare("PRAGMA journal_mode = MEMORY").get();
+  const isNew = Number(db.prepare("PRAGMA page_count").get()?.page_count) === 0;
+  if (isNew) db.prepare("PRAGMA journal_mode = MEMORY").get();
   if (db.prepare("PRAGMA journal_mode = WAL").get()?.journal_mode === "wal") {
     db.exec("PRAGMA synchronous = NORMAL");
     return;
