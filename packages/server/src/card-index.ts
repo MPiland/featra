@@ -62,9 +62,11 @@ const broken = (err: unknown): boolean =>
   err instanceof Unusable ||
   (err instanceof Error && "errcode" in err && typeof err.errcode === "number" && BROKEN.has(err.errcode & 0xff));
 
-function open(file: string): DatabaseSync {
+function open(file: string, log: (message: string) => void): DatabaseSync {
   const db = new DatabaseSync(file, { timeout: 2000 });
   try {
+    // Before the first write, so a new index makes no rollback journal (BUG-56).
+    setJournal(db, log);
     const check = db.prepare("PRAGMA quick_check").get();
     if (check?.quick_check !== "ok") throw new Unusable("The index failed its check.");
     db.exec(SCHEMA);
@@ -84,8 +86,13 @@ function open(file: string): DatabaseSync {
  * its event loop blocked, answered nothing. NORMAL skips the sync per write: it may lose the last writes on power loss;
  * the index is rebuilt from files. A file system without shared memory (a network share, \\wsl.localhost) refuses
  * the log, answering with the mode it keeps: the index then uses a rollback journal, synced per write.
+ *
+ * A new file starts in rollback-journal mode, and switching it to the log is itself a write: it goes through an
+ * in-memory journal first, so making a new index writes no journal file a virus scanner could hold (BUG-56).
  */
 function setJournal(db: DatabaseSync, log: (message: string) => void) {
+  const isNew = Number(db.prepare("PRAGMA page_count").get()?.page_count) === 0;
+  if (isNew) db.prepare("PRAGMA journal_mode = MEMORY").get();
   if (db.prepare("PRAGMA journal_mode = WAL").get()?.journal_mode === "wal") {
     db.exec("PRAGMA synchronous = NORMAL");
     return;
@@ -110,18 +117,12 @@ export function openCardIndex(file: string, log: (message: string) => void = () 
   mkdirSync(dirname(file), { recursive: true });
   let db: DatabaseSync;
   try {
-    db = open(file);
+    db = open(file, log);
   } catch (err) {
     if (!broken(err)) throw err;
     // The logs go first: a log left beside a new main file would be replayed into it.
     for (const f of [`${file}-wal`, `${file}-shm`, `${file}-journal`, file]) rmSync(f, { force: true });
-    db = open(file);
-  }
-  try {
-    setJournal(db, log);
-  } catch (err) {
-    db.close();
-    throw err;
+    db = open(file, log);
   }
   const getBlob = db.prepare("SELECT text FROM blobs WHERE sha = ?");
   const putBlob = db.prepare("INSERT OR REPLACE INTO blobs (sha, text) VALUES (?, ?)");
