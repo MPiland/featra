@@ -1,5 +1,6 @@
 import type { AppSettings, CloseButton, CloseToTraySupport } from "../../settings.ts";
 import { closeButtonOptions, inboxWaitOptions } from "../../settings-pages.ts";
+import { CHECK_COPY } from "../../updates.ts";
 import { Dropdown } from "../controls/Dropdown.tsx";
 import { SegmentedControl } from "../controls/SegmentedControl.tsx";
 import { SettingRow } from "../controls/SettingRow.tsx";
@@ -12,7 +13,10 @@ export interface GeneralPageProps {
   onChange: (patch: Partial<AppSettings>) => void;
 }
 
-/** General: what the window's close button does, and when an agent's request reaches the Inbox and the desktop. */
+/**
+ * General: what the window's close button does, when an agent's request reaches the Inbox and the desktop, and whether
+ * Featra checks for updates on its own.
+ */
 export function GeneralPage({ app, support, onChange }: GeneralPageProps) {
   const id = "app-closeButton";
   return (
@@ -57,6 +61,18 @@ export function GeneralPage({ app, support, onChange }: GeneralPageProps) {
               id="app-notifications"
               checked={app.notifications}
               onChange={(notifications) => onChange({ notifications })}
+              {...aria}
+            />
+          )}
+        </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup title="Updates">
+        <SettingRow id="app-checkForUpdates" label={CHECK_COPY.setting} help={CHECK_COPY.settingHelp}>
+          {(aria) => (
+            <Switch
+              id="app-checkForUpdates"
+              checked={app.checkForUpdates}
+              onChange={(checkForUpdates) => onChange({ checkForUpdates })}
               {...aria}
             />
           )}

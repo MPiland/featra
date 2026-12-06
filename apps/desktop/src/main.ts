@@ -209,7 +209,12 @@ if (!takeInstanceLock(app, userDataDir)) {
       },
     });
     // Featra updating itself (STORY-89): only an installed Featra checks; the window's Restart to update installs.
-    startUpdateHost({ log: (message) => log.info(message), window: () => win });
+    // Settings > General > Check for updates automatically is read at each check (STORY-90).
+    startUpdateHost({
+      log: (message) => log.info(message),
+      window: () => win,
+      automatic: () => appSettings.checkForUpdates,
+    });
     let loggedQuit = false;
     app.on("before-quit", () => {
       lifecycle.onBeforeQuit();

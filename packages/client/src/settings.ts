@@ -43,6 +43,8 @@ export interface AppSettings {
   notifications: boolean;
   /** Minutes an approval or question waits in its chat before it is also in the Inbox (STORY-7). */
   inboxWaitMinutes: number;
+  /** Checks for updates at startup and every few hours; off, only Help > Check for Updates checks (STORY-90). */
+  checkForUpdates: boolean;
   /** The defaults every project gets unless its own config overrides them. */
   work: WorkSettings;
 }
@@ -52,6 +54,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   closeButton: "tray",
   notifications: true,
   inboxWaitMinutes: DEFAULT_INBOX_WAIT_MINUTES,
+  checkForUpdates: true,
   work: DEFAULT_WORK_SETTINGS,
 };
 
@@ -162,6 +165,7 @@ export function normalizeAppSettings(raw: unknown): AppSettings {
     closeButton: isOneOf(CLOSE_BUTTON_CHOICES, r.closeButton) ? r.closeButton : DEFAULT_APP_SETTINGS.closeButton,
     notifications: typeof r.notifications === "boolean" ? r.notifications : DEFAULT_APP_SETTINGS.notifications,
     inboxWaitMinutes: normalizeWaitMinutes(r.inboxWaitMinutes),
+    checkForUpdates: typeof r.checkForUpdates === "boolean" ? r.checkForUpdates : DEFAULT_APP_SETTINGS.checkForUpdates,
     work: { ...DEFAULT_WORK_SETTINGS, ...normalizeWorkOverrides(r.work) },
   };
 }

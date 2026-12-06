@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { UpdateState } from "@featra/client/bridge";
+import type { UpdateCheck, UpdateState } from "@featra/client/bridge";
 import type { Release } from "@featra/work-format/updates";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CHECK_EVERY_MS, startUpdates, type UpdateService } from "../src/updates.ts";
@@ -43,10 +43,19 @@ async function fetchText(url: string) {
 
 let service: UpdateService | undefined;
 
+/** How a run is set up: whether it checks on its own (the app setting), and what a download does as it goes. */
+interface RunSetup {
+  automatic?: boolean;
+  /** Runs inside each download that doesn't fail, with its progress callback: electron-updater's download. */
+  during?: (progress: (percent: number) => void) => Promise<void>;
+}
+
 /** Starts the service at `current` with a fake updater and clock; `tick` is the next scheduled check. */
-function start(current: string, failDownloads = 0) {
+function start(current: string, failDownloads = 0, setup: RunSetup = {}) {
   const downloads: { release: Release; folder: string }[] = [];
   const states: UpdateState[] = [];
+  const checks: UpdateCheck[] = [];
+  let automatic = setup.automatic ?? true;
   const log: string[] = [];
   let installs = 0;
   let failures = failDownloads;
@@ -56,8 +65,9 @@ function start(current: string, failDownloads = 0) {
     repo,
     fetchText,
     updater: {
-      download: async (release, folder) => {
+      download: async (release, folder, progress) => {
         if (failures-- > 0) throw new Error("connection reset");
+        await setup.during?.(progress ?? (() => {}));
         downloads.push({ release, folder });
       },
       install: () => void (installs += 1),
@@ -66,8 +76,10 @@ function start(current: string, failDownloads = 0) {
       schedule.push({ ms, check });
       return () => void schedule.splice(0);
     },
+    automatic: () => automatic,
     log: (m) => void log.push(m),
     onState: (s) => void states.push(s),
+    onCheck: (c) => void checks.push(c),
   });
   const tick = () => {
     for (const s of schedule) s.check();
@@ -75,7 +87,9 @@ function start(current: string, failDownloads = 0) {
   };
   /** The next `n` downloads fail. */
   const failNext = (n: number) => void (failures = n);
-  return { service, downloads, states, log, schedule, tick, failNext, installs: () => installs };
+  /** The user turns "Check for updates automatically" on or off. */
+  const setAutomatic = (on: boolean) => void (automatic = on);
+  return { service, downloads, states, checks, log, schedule, tick, failNext, setAutomatic, installs: () => installs };
 }
 
 describe("an installed Featra checking for updates (STORY-89)", () => {
@@ -186,5 +200,105 @@ describe("an installed Featra checking for updates (STORY-89)", () => {
     // The next check downloads the newest again, and the button comes back.
     await run.tick();
     expect(run.service.state()).toEqual({ kind: "ready", version: "0.2.2" });
+  });
+});
+
+/** Featra 0.2.1 downloading, `percent` done. */
+const downloading = (percent: number): UpdateCheck => ({ kind: "downloading", version: "0.2.1", percent });
+
+describe("Help > Check for Updates and the automatic checks setting (STORY-90)", () => {
+  const CHECKING: UpdateCheck = { kind: "checking" };
+
+  it("says Featra is up to date when no newer release is offered", async () => {
+    feed.body = atom("v0.3.0-beta.1", "v0.2.0", "v0.1.0");
+    const run = start("0.2.0");
+    await run.service.check();
+    expect(run.checks).toEqual([CHECKING, { kind: "upToDate" }]);
+    expect(run.service.lastCheck()).toEqual({ kind: "upToDate" });
+  });
+
+  it("follows a newer release's download in whole percents, then says it is ready", async () => {
+    feed.body = atom("v0.2.1");
+    const steps = [0.4, 12.5, 12.9, 57, 100];
+    const run = start("0.2.0", 0, { during: async (progress) => steps.forEach(progress) });
+    await run.service.check();
+    expect(run.checks).toEqual([
+      CHECKING,
+      downloading(0),
+      downloading(12),
+      downloading(57),
+      downloading(100),
+      { kind: "ready", version: "0.2.1" },
+    ]);
+  });
+
+  it("says where a check went wrong: reading the releases, or downloading one", async () => {
+    feed = { status: 503, body: "busy" };
+    const run = start("0.2.0");
+    await run.service.check();
+    expect(run.checks).toEqual([CHECKING, { kind: "checkFailed" }]);
+
+    feed = { status: 200, body: atom("v0.2.1") };
+    run.failNext(1);
+    await run.tick();
+    expect(run.checks.slice(2)).toEqual([CHECKING, downloading(0), { kind: "downloadFailed", version: "0.2.1" }]);
+    // The details stay in the log.
+    expect(run.log).toContain("Update check failed: connection reset");
+  });
+
+  it("says a ready update is ready when a check finds it again, without downloading it again", async () => {
+    feed.body = atom("v0.2.1");
+    const run = start("0.2.0");
+    await run.service.check();
+    const before = run.checks.length;
+    await run.service.check();
+    expect(run.checks.slice(before)).toEqual([CHECKING, { kind: "ready", version: "0.2.1" }]);
+    expect(run.downloads).toHaveLength(1);
+  });
+
+  it("with automatic checks off, checks neither at startup nor on the schedule, only when asked", async () => {
+    const run = start("0.2.0", 0, { automatic: false });
+    expect(run.service.lastCheck()).toBeNull();
+    expect(run.log).toEqual(["Updates: automatic checks are off"]);
+    for (const s of run.schedule) s.check();
+    expect(run.service.lastCheck()).toBeNull();
+    expect(run.checks).toEqual([]);
+
+    await run.service.check();
+    expect(asked).toEqual(["/MPiland/featra/releases.atom"]);
+    expect(run.checks).toEqual([CHECKING, { kind: "upToDate" }]);
+
+    // Turned back on, the next scheduled check runs.
+    run.setAutomatic(true);
+    for (const s of run.schedule) s.check();
+    expect(run.service.lastCheck()).toEqual(CHECKING);
+    await run.service.check();
+    expect(asked).toHaveLength(2);
+  });
+
+  it("doesn't start a second check when one is asked for while one runs: it follows the running one", async () => {
+    feed.body = atom("v0.2.1");
+    let finish: (() => void) | undefined;
+    const held = new Promise<void>((r) => (finish = r));
+    let reached: (() => void) | undefined;
+    const atForty = new Promise<void>((r) => (reached = r));
+    const run = start("0.2.0", 0, {
+      during: async (progress) => {
+        progress(40);
+        reached?.();
+        await held;
+      },
+    });
+    // The startup check is downloading when the user asks.
+    await atForty;
+    expect(run.service.lastCheck()).toEqual(downloading(40));
+    const asking = run.service.check();
+    expect(run.service.lastCheck()).toEqual(downloading(40));
+    finish?.();
+    await asking;
+    expect(asked).toEqual(["/MPiland/featra/releases.atom"]);
+    expect(run.downloads).toHaveLength(1);
+    expect(run.checks.filter((c) => c.kind === "checking")).toHaveLength(1);
+    expect(run.service.lastCheck()).toEqual({ kind: "ready", version: "0.2.1" });
   });
 });

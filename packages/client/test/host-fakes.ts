@@ -4,6 +4,7 @@ import {
   NO_UPDATE,
   type FeatraBridge,
   type ProjectSetup,
+  type UpdateCheck,
   type UpdateState,
   type UpdatesBridge,
 } from "../src/bridge.ts";
@@ -50,21 +51,40 @@ export const fakeAppHost = (calls: string[]): FeatraBridge["app"] => ({
   quit: () => void calls.push("quit"),
 });
 
-/** The host's updates (STORY-89): the state main reports, pushed to every listener; the install recorded. */
-export function fakeUpdatesHost(calls: string[], initial: UpdateState = NO_UPDATE) {
-  let state = initial;
-  const listeners = new Set<(s: UpdateState) => void>();
-  const bridge: UpdatesBridge = {
-    state: async () => state,
-    onState: (listener) => {
+/** Something main pushes to every listener, and what it says now. */
+function pushed<T>(initial: T) {
+  let now = initial;
+  const listeners = new Set<(value: T) => void>();
+  return {
+    now: () => now,
+    listen: (listener: (value: T) => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    push: (next: T) => {
+      now = next;
+      for (const l of listeners) l(next);
+    },
+  };
+}
+
+/**
+ * The host's updates (STORY-89): the state main reports, pushed to every listener; the install recorded. A check
+ * (STORY-90) is recorded and answers how the check stands as it starts, `checking` unless the test says otherwise;
+ * `pushCheck` is main telling how it goes.
+ */
+export function fakeUpdatesHost(calls: string[], initial: UpdateState = NO_UPDATE, check?: UpdateCheck) {
+  const state = pushed(initial);
+  const checks = pushed<UpdateCheck>(check ?? { kind: "checking" });
+  const bridge: UpdatesBridge = {
+    state: async () => state.now(),
+    onState: state.listen,
     install: () => void calls.push("updates.install"),
+    check: async () => {
+      calls.push("updates.check");
+      return checks.now();
+    },
+    onCheck: checks.listen,
   };
-  const push = (next: UpdateState) => {
-    state = next;
-    for (const l of listeners) l(next);
-  };
-  return { bridge, push };
+  return { bridge, push: state.push, pushCheck: checks.push };
 }

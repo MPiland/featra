@@ -17,6 +17,7 @@ import {
   normalizeSettingsSnapshot,
   normalizeTaken,
   normalizeUiState,
+  normalizeUpdateCheck,
   normalizeUpdateState,
   normalizeWindowState,
   serverBrowser,
@@ -32,6 +33,13 @@ import {
 
 // The local server's WebSocket (ADR 0015). Main hands out its address and token; the page never sees either.
 const server = createServerClient(async () => normalizeEndpoint(await ipcRenderer.invoke(IPC.serverEndpoint)));
+
+/** Calls `listener` with each message main sends on `channel`; returns the unsubscribe. */
+function listen(channel: string, listener: (value: unknown) => void): () => void {
+  const handler = (_e: unknown, value: unknown) => listener(value);
+  ipcRenderer.on(channel, handler);
+  return () => void ipcRenderer.removeListener(channel, handler);
+}
 
 /** Each screenshot comes once (STORY-75): the open pane's reader keeps those it was sent, for every listener. */
 let annotations: { key: string; read: ReturnType<typeof createAnnotationsReader> } | null = null;
@@ -179,15 +187,14 @@ const bridge: FeatraBridge = {
   },
   // The mic (STORY-85, ADR 0059): main asks the OS to start its dictation, where the OS lets an app.
   dictation: dictationBridge(process.platform, () => ipcRenderer.send(IPC.dictationStart)),
-  // Featra updating itself (STORY-89, ADR 0061): main downloads the update; the user's click installs it.
+  // Featra updating itself (STORY-89, ADR 0061): main downloads the update; the user's click installs it. Help > Check
+  // for Updates checks now and follows that check (STORY-90).
   updates: {
     state: async () => normalizeUpdateState(await ipcRenderer.invoke(IPC.updatesState)),
-    onState: (listener) => {
-      const handler = (_e: unknown, state: unknown) => listener(normalizeUpdateState(state));
-      ipcRenderer.on(IPC.updatesChanged, handler);
-      return () => void ipcRenderer.removeListener(IPC.updatesChanged, handler);
-    },
+    onState: (listener) => listen(IPC.updatesChanged, (state) => listener(normalizeUpdateState(state))),
     install: () => ipcRenderer.send(IPC.updatesInstall),
+    check: async () => normalizeUpdateCheck(await ipcRenderer.invoke(IPC.updatesCheck)),
+    onCheck: (listener) => listen(IPC.updatesCheckChanged, (check) => listener(normalizeUpdateCheck(check))),
   },
   edit: (command) => ipcRenderer.send(IPC.edit, command),
   app: {

@@ -16,6 +16,7 @@ import type {
   ProjectRef,
   ProjectSetup,
   SetupItemId,
+  UpdateCheck,
   UpdateState,
   WorkOverrides,
 } from "../src/bridge.ts";
@@ -111,4 +112,6 @@ export interface HostOptions extends ChatHost, RolesHost {
   needs?: NeedsList;
   /** The update main reports at startup (STORY-89). Default: none; `pushUpdate` changes it. */
   update?: UpdateState;
+  /** How a check stands as Help > Check for Updates asks for it (STORY-90). Default: checking; `pushCheck` changes it. */
+  updateCheck?: UpdateCheck;
 }

@@ -1,4 +1,3 @@
-import type { Release } from "@featra/work-format/updates";
 import { UPDATE_REPO } from "./app-name.ts";
 import type { Updater } from "./updates.ts";
 
@@ -60,7 +59,10 @@ export interface UpdaterLibrary {
   checkForUpdates: () => Promise<{ isUpdateAvailable: boolean; updateInfo: { version: string } } | null>;
   downloadUpdate: () => Promise<unknown>;
   quitAndInstall: (isSilent?: boolean, isForceRunAfter?: boolean) => void;
-  on: (event: "error", listener: (e: Error) => void) => unknown;
+  on: {
+    (event: "error", listener: (e: Error) => void): unknown;
+    (event: "download-progress", listener: (info: { percent: number }) => void): unknown;
+  };
 }
 
 /**
@@ -74,8 +76,11 @@ export function libraryUpdater(lib: UpdaterLibrary, log: (message: string) => vo
   lib.logger = { info: line, warn: line, error: line };
   // Its failures also reach Featra as rejected promises; without a listener the emitted error would throw.
   lib.on("error", (e) => log(`Updater error: ${e.message}`));
+  // The download under way hears its progress (STORY-90); there is only ever one (updates.ts).
+  let progress: ((percent: number) => void) | null = null;
+  lib.on("download-progress", (info) => progress?.(info.percent));
   return {
-    async download(release: Release, folder: string) {
+    async download(release, folder, onProgress) {
       // GitHub's release downloads redirect to storage that serves one range per request, not several at once.
       lib.setFeedURL({ provider: "generic", url: folder, useMultipleRangeRequest: false });
       const found = await lib.checkForUpdates();
@@ -85,7 +90,12 @@ export function libraryUpdater(lib: UpdaterLibrary, log: (message: string) => vo
       if (found.updateInfo.version !== release.version) {
         throw new Error(`${folder} offers Featra ${found.updateInfo.version}, not ${release.version}`);
       }
-      await lib.downloadUpdate();
+      progress = onProgress ?? null;
+      try {
+        await lib.downloadUpdate();
+      } finally {
+        progress = null;
+      }
     },
     install: () => lib.quitAndInstall(true, true),
   };

@@ -1,5 +1,6 @@
 import type { EditCommand } from "./bridge.ts";
 import { CHAT_COPY } from "./chats.ts";
+import { CHECK_COPY } from "./updates.ts";
 import { PROJECT_LABELS } from "./projects.ts";
 import { shortcutLabel, type ShortcutId } from "./shortcuts.ts";
 import { NAV_VIEWS, viewDef, type ViewId } from "./views.ts";
@@ -83,6 +84,8 @@ export interface MenuActions {
   /** Asks first: the confirm dialog runs the reset. */
   resetAppData: () => void;
   showAbout: () => void;
+  /** Checks for updates now and shows how it goes (STORY-90). */
+  checkForUpdates: () => void;
 }
 
 export interface MenuContext {
@@ -199,6 +202,7 @@ export function buildAppMenu({
         ],
       },
       sep("help.sep"),
+      item("help.checkForUpdates", CHECK_COPY.menu, a.checkForUpdates),
     );
   }
   help.push(item("help.about", "About Featra", a.showAbout));

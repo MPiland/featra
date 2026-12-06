@@ -45,7 +45,7 @@ export interface AppProps {
   initialProjects: ProjectsSnapshot;
 }
 
-type OpenDialog = "about" | "resetAppData" | "newChat" | null;
+type OpenDialog = "about" | "resetAppData" | "checkForUpdates" | "newChat" | null;
 
 const sameUiState = (a: UiState, b: UiState) =>
   a.sidebarCollapsed === b.sidebarCollapsed &&
@@ -161,6 +161,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
       clearCacheAndRestart: () => bridge.app.clearCacheAndRestart(),
       resetAppData: () => setDialog("resetAppData"),
       showAbout: () => setDialog("about"),
+      checkForUpdates: () => setDialog("checkForUpdates"),
     }),
     [bridge, projectActions, hasProject, open, showKeyboardShortcuts, toggleSidebar, setZoom, back, forward],
   );
@@ -307,6 +308,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
       <AppDialogs
         dialog={dialog}
         info={info}
+        updates={bridge.updates}
         onClose={() => setDialog(null)}
         onReset={() => bridge.app.resetAppData()}
       />

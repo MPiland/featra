@@ -41,6 +41,13 @@ describe("stored UI state", () => {
     });
   });
 
+  it("checks for updates automatically unless the stored setting turns it off (STORY-90)", () => {
+    expect(DEFAULT_APP_SETTINGS.checkForUpdates).toBe(true);
+    expect(normalizeAppSettings({}).checkForUpdates).toBe(true);
+    expect(normalizeAppSettings({ checkForUpdates: false }).checkForUpdates).toBe(false);
+    expect(normalizeAppSettings({ checkForUpdates: "no" }).checkForUpdates).toBe(true);
+  });
+
   it("keeps a stored card pane width and drops an unusable one (STORY-4 AC5)", () => {
     expect(normalizeUiState({ cardPaneWidth: 480 }).cardPaneWidth).toBe(480);
     expect(normalizeUiState({ cardPaneWidth: "wide" }).cardPaneWidth).toBeNull();
