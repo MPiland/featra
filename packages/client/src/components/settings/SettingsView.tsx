@@ -125,7 +125,7 @@ function AppPage({
           <GeneralPage
             app={app}
             support={snapshot.closeToTray}
-            updatesItself={snapshot.updatesItself}
+            checksForUpdates={snapshot.checksForUpdates}
             onChange={setApp}
           />
         )

@@ -27,7 +27,7 @@ interface HostOptions {
   window: () => BrowserWindow | undefined;
   /** Whether Featra checks on its own (Settings > General > Check for updates automatically), read at each check. */
   automatic: () => boolean;
-  /** The run, which says whether this Featra updates itself (updater.ts): `process.env` and `process.platform`. */
+  /** The run, which says whether this Featra checks for updates (updater.ts): `process.env` and `process.platform`. */
   env: NodeJS.ProcessEnv;
   platform: string;
 }
@@ -51,7 +51,7 @@ async function updaterFor(source: UpdateSource, mode: UpdateMode, log: (message:
  * itself. On macOS a check only says a newer release is out (STORY-92). Quitting stops the checks. Returns whether
  * this Featra checks for updates, for Settings.
  */
-export function startUpdateHost(o: HostOptions): { updatesItself: boolean } {
+export function startUpdateHost(o: HostOptions): { checksForUpdates: boolean } {
   let service: UpdateService | null = null;
   let quitting = false;
   const send = (channel: string, value: UpdateState | UpdateCheck) => {
@@ -108,5 +108,5 @@ export function startUpdateHost(o: HostOptions): { updatesItself: boolean } {
         return null;
       });
   }
-  return { updatesItself: source !== null };
+  return { checksForUpdates: source !== null };
 }

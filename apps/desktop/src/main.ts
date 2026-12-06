@@ -196,7 +196,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       settings: {
         store: settingsStore,
         current: () => appSettings,
-        updatesItself: updates.updatesItself,
+        checksForUpdates: updates.checksForUpdates,
         async apply(next) {
           const closeChanged = next.closeButton !== appSettings.closeButton;
           appSettings = next;

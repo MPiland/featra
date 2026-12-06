@@ -204,8 +204,8 @@ export type CloseToTraySupport =
 export interface SettingsSnapshot {
   app: AppSettings;
   closeToTray: CloseToTraySupport;
-  /** Whether this Featra updates itself (main has an update source), so its automatic checks setting means something. */
-  updatesItself: boolean;
+  /** Whether this Featra checks for updates (main has an update source), so its automatic checks setting means something. */
+  checksForUpdates: boolean;
 }
 
 export const NO_TRAY_REASON = "No system tray, so closing quits.";
@@ -222,7 +222,7 @@ export function normalizeSettingsSnapshot(raw: unknown): SettingsSnapshot {
   return {
     app: normalizeAppSettings(r.app),
     closeToTray: normalizeCloseToTray(r.closeToTray),
-    updatesItself: r.updatesItself === true,
+    checksForUpdates: r.checksForUpdates === true,
   };
 }
 

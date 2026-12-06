@@ -56,7 +56,7 @@ them it takes.
   setting below, and says Featra is up to date, shows the download's progress (electron-updater's `download-progress`,
   in whole percents), says the update is ready with Restart to update, or says in plain words whether reading the
   releases or the download failed. The error itself stays in the log. Closing the dialog leaves the check running.
-  Where Featra doesn't check (a build from source), it says so, and the setting below is turned off with the same
+  Where Featra doesn't check (a build from source, a dev run, or an unpacked build on any OS), it says so, and the setting below is turned off with the same
   words. Where it does but its updater didn't start, the check says it failed.
 - **One check at a time.** A check asked for while one runs (the startup or scheduled check, or a slow download)
   follows the running one and never starts a second.

@@ -145,4 +145,15 @@ describe("a newer release on macOS: Featra says it is out (STORY-92)", () => {
     expect(run.checks).toEqual([{ kind: "checking" }, { kind: "checkFailed" }]);
     expect(run.log).toEqual([`Update check failed: ${repo}/releases.atom answered 503`]);
   });
+
+  it("keeps the notice when a later check fails", async () => {
+    feed.body = atom("v0.2.1");
+    const run = notifying("0.2.0");
+    await run.service.check();
+    feed = { status: 503, body: "busy" };
+    await run.tick();
+    expect(run.service.state()).toEqual(OUT);
+    expect(run.states).toEqual([OUT]);
+    expect(run.checks.at(-1)).toEqual({ kind: "checkFailed" });
+  });
 });

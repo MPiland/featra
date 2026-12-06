@@ -63,21 +63,21 @@ function host(platform: string, env: NodeJS.ProcessEnv) {
 describe("main's answer to Help > Check for Updates (STORY-90)", () => {
   it("says Featra doesn't update itself where there is no update source (an unpacked Linux build)", async () => {
     const run = host("linux", {});
-    expect(run.updatesItself).toBe(false);
+    expect(run.checksForUpdates).toBe(false);
     expect(await run.check()).toEqual({ kind: "unavailable" });
     expect(run.log).toEqual([]);
   });
 
   it("says the check failed, not that Featra doesn't update itself, when its updater didn't start", async () => {
     const run = host("linux", { APPIMAGE: "/home/me/Featra.AppImage" });
-    expect(run.updatesItself).toBe(true);
+    expect(run.checksForUpdates).toBe(true);
     expect(await run.check()).toEqual({ kind: "checkFailed" });
     expect(run.log).toContain("Updates: couldn't start: electron-updater didn't load");
   });
 
   it("checks on macOS too, without loading electron-updater, as it only says a release is out (STORY-92)", async () => {
     const run = host("darwin", {});
-    expect(run.updatesItself).toBe(true);
+    expect(run.checksForUpdates).toBe(true);
     expect(await run.check()).toEqual({ kind: "checking" });
     expect(run.log).toContain("Updates: checking https://github.com/MPiland/featra");
     expect(run.log.filter((m) => m.startsWith("Updates: couldn't start"))).toEqual([]);
