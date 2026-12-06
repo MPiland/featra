@@ -62,6 +62,16 @@ describe("opening the index", () => {
     expect(connect().prepare("SELECT count(*) AS n FROM kept").get()?.n).toBe(rows);
   });
 
+  it("makes a new index without a rollback journal", async () => {
+    // A folder where the journal would go: a write through a rollback journal fails. On Windows a virus scanner holding
+    // each new journal blocked the server for about 2 s per write (BUG-56).
+    await mkdir(`${file}-journal`);
+    const opened = index();
+    opened.setOwners([row("STORY-1")]);
+    expect(opened.owners()).toEqual([row("STORY-1")]);
+    expect(connect().prepare("PRAGMA journal_mode").get()?.journal_mode).toBe("wal");
+  });
+
   it("is rebuilt when the file is not a database", async () => {
     index().setOwners([row("STORY-1")]);
     for (const db of open.splice(0)) db.close();
