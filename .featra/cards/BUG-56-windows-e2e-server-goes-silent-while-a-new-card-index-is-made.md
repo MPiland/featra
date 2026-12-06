@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-56-card-index-journal
-pr: null
+pr: "122"
 created: 2026-12-06T14:56:00Z
 history:
   - at: 2026-12-06T14:56:00Z
