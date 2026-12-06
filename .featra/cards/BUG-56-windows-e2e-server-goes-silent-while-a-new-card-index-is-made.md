@@ -2,7 +2,7 @@
 id: BUG-56
 type: bug
 title: Windows e2e server goes silent while a new card index is made
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: developer
+  - at: 2026-12-06T17:56:29Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-06T17:56:29Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
