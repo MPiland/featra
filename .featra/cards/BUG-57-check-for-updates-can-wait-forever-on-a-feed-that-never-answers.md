@@ -2,7 +2,7 @@
 id: BUG-57
 type: bug
 title: Check for updates can wait forever on a feed that never answers
-status: Acceptance
+status: Done
 parent: FEAT-24
 order: 5
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-06T22:10:26Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-06T22:10:26Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -44,11 +54,12 @@ keep the check from ending and a check asked for later would join the stuck one.
 
 ## Acceptance criteria
 
-- [ ] A check whose feed or download doesn't answer in a set time ends as a failed check, with plain words, and the
-      next check starts fresh.
+- [ ] A check whose feed or download doesn't answer in a set time ends as a failed check, with plain words, and the next check starts fresh.
 - [ ] Every check's outcome is logged, including "up to date", so a failed CI run shows where it stopped.
 - [ ] A regression test with a feed that never answers fails before the fix.
 - [ ] CHANGELOG.md has a plain-language line under Unreleased.
+
+## Tasks
 
 ## Notes
 
