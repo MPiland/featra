@@ -2,7 +2,7 @@
 id: STORY-92
 type: story
 title: Update notice on macOS
-status: In Progress
+status: Acceptance
 parent: FEAT-24
 order: 4
 origin: planned
@@ -24,6 +24,11 @@ history:
     field: status
     from: New
     to: In Progress
+    by: developer
+  - at: 2026-12-06T23:11:23Z
+    field: status
+    from: In Progress
+    to: Acceptance
     by: developer
 ---
 
