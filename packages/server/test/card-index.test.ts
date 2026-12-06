@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, watch } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -39,6 +39,27 @@ const connect = () => {
   return db;
 };
 
+/**
+ * The names of the files the index's folder sees made, changed or deleted from now on, as the file system reports
+ * them. The answer waits for the write-ahead log, which a write makes after any journal would have been made: on
+ * Windows a virus scanner holding each new journal blocked the server for about 2 s per write (BUG-56).
+ */
+const filesMade = () => {
+  const names = new Set<string>();
+  let logMade: (() => void) | undefined;
+  const log = new Promise<void>((resolve) => (logMade = resolve));
+  const watcher = watch(dirname(file), (_, name) => {
+    if (!name) return;
+    names.add(name);
+    if (name === "index.sqlite-wal") logMade?.();
+  });
+  open.push(watcher);
+  return async () => {
+    await log;
+    return [...names];
+  };
+};
+
 const row = (cardId: string): OwnerRow => ({
   cardId,
   type: "story",
@@ -62,11 +83,31 @@ describe("opening the index", () => {
     expect(connect().prepare("SELECT count(*) AS n FROM kept").get()?.n).toBe(rows);
   });
 
+  it("makes a new index without a rollback journal", async () => {
+    const made = filesMade();
+    const opened = index();
+    opened.setOwners([row("STORY-1")]);
+    expect(await made()).not.toContain("index.sqlite-journal");
+    expect(opened.owners()).toEqual([row("STORY-1")]);
+    expect(connect().prepare("PRAGMA journal_mode").get()?.journal_mode).toBe("wal");
+  });
+
   it("is rebuilt when the file is not a database", async () => {
     index().setOwners([row("STORY-1")]);
     for (const db of open.splice(0)) db.close();
     await writeFile(file, "this is not a database");
     expect(index().owners()).toEqual([]);
+  });
+
+  it("rebuilds a broken index without a rollback journal", async () => {
+    index().setOwners([row("STORY-1")]);
+    for (const db of open.splice(0)) db.close();
+    await writeFile(file, "this is not a database");
+    const made = filesMade();
+    const opened = index();
+    opened.setOwners([row("STORY-2")]);
+    expect(await made()).not.toContain("index.sqlite-journal");
+    expect(opened.owners()).toEqual([row("STORY-2")]);
   });
 
   it("is rebuilt when it is from another schema version", () => {
