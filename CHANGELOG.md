@@ -17,6 +17,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 ### Fixed
 
 - A request that had waited long enough sometimes never showed in the Inbox.
+- On Windows, Featra could stop responding for several seconds the first time you opened a project.
 
 ## [0.1.0-rc.2] - 2026-12-03
 
