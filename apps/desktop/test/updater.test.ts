@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { libraryUpdater, recordingUpdater, RELEASES_SITE, updateSource, type UpdaterLibrary } from "../src/updater.ts";
+import {
+  libraryUpdater,
+  recordingUpdater,
+  RELEASES_SITE,
+  updateSource,
+  type UpdaterLibrary,
+  type UpdaterParts,
+} from "../src/updater.ts";
 
 /** STORY-89: which runs check for updates, and the updater over electron-updater (faked: it is the platform). */
 const release = { tag: "v0.2.1", version: "0.2.1" };
@@ -79,10 +86,16 @@ function fakeLibrary(found: { isUpdateAvailable: boolean; updateInfo: { version:
   };
 }
 
+/** electron-updater's parts, for a test with one updater: it, and tokens that cancel nothing. */
+const only = (lib: UpdaterLibrary): UpdaterParts => ({
+  library: () => lib,
+  cancellation: () => ({ cancel: () => {} }),
+});
+
 describe("the updater over electron-updater (STORY-89)", () => {
   it("downloads only when told, and never installs on quit", () => {
     const { lib } = fakeLibrary(null);
-    libraryUpdater(lib, () => {});
+    libraryUpdater(only(lib), () => {});
     expect(lib.autoDownload).toBe(false);
     expect(lib.autoInstallOnAppQuit).toBe(false);
     // Its errors come back as rejections; an emitted error with no listener would throw in main.
@@ -91,17 +104,17 @@ describe("the updater over electron-updater (STORY-89)", () => {
 
   it("downloads the picked release from its folder", async () => {
     const { lib, calls } = fakeLibrary({ isUpdateAvailable: true, updateInfo: { version: "0.2.1" } });
-    await libraryUpdater(lib, () => {}).download(release, FOLDER);
+    await libraryUpdater(only(lib), () => {}).download(release, FOLDER);
     expect(calls).toEqual([`feed:${FOLDER}`, "check", "download"]);
   });
 
   it("fails, downloading nothing, when the folder doesn't offer that release", async () => {
     const none = fakeLibrary({ isUpdateAvailable: false, updateInfo: { version: "0.2.1" } });
-    await expect(libraryUpdater(none.lib, () => {}).download(release, FOLDER)).rejects.toThrow(
+    await expect(libraryUpdater(only(none.lib), () => {}).download(release, FOLDER)).rejects.toThrow(
       `${FOLDER} doesn't offer Featra 0.2.1 to this install`,
     );
     const other = fakeLibrary({ isUpdateAvailable: true, updateInfo: { version: "0.2.0" } });
-    await expect(libraryUpdater(other.lib, () => {}).download(release, FOLDER)).rejects.toThrow(
+    await expect(libraryUpdater(only(other.lib), () => {}).download(release, FOLDER)).rejects.toThrow(
       `${FOLDER} offers Featra 0.2.0, not 0.2.1`,
     );
     for (const { calls } of [none, other]) expect(calls).not.toContain("download");
@@ -109,14 +122,14 @@ describe("the updater over electron-updater (STORY-89)", () => {
 
   it("installs silently and reopens Featra on the new version", () => {
     const { lib, calls } = fakeLibrary(null);
-    libraryUpdater(lib, () => {}).install();
+    libraryUpdater(only(lib), () => {}).install();
     expect(calls).toEqual(["quitAndInstall:true:true"]);
   });
 
   it("writes electron-updater's own lines to Featra's log", () => {
     const { lib } = fakeLibrary(null);
     const log: string[] = [];
-    libraryUpdater(lib, (m) => void log.push(m));
+    libraryUpdater(only(lib), (m) => void log.push(m));
     lib.logger?.info("Checking for update");
     lib.logger?.error("Error: net::ERR_INTERNET_DISCONNECTED");
     expect(log).toEqual(["Updater: Checking for update", "Updater: Error: net::ERR_INTERNET_DISCONNECTED"]);
@@ -132,14 +145,14 @@ describe("the updater over electron-updater (STORY-89)", () => {
 
   it("asks GitHub for one block range at a time, as its CDN won't serve several in one request (review of PR #121)", async () => {
     const { lib, feeds } = fakeLibrary({ isUpdateAvailable: true, updateInfo: { version: "0.2.1" } });
-    await libraryUpdater(lib, () => {}).download(release, FOLDER);
+    await libraryUpdater(only(lib), () => {}).download(release, FOLDER);
     expect(feeds).toEqual([{ provider: "generic", url: FOLDER, useMultipleRangeRequest: false }]);
   });
 
   it("logs an error electron-updater emits, instead of dropping it (review of PR #121)", () => {
     const { lib, emitError } = fakeLibrary(null);
     const log: string[] = [];
-    libraryUpdater(lib, (m) => void log.push(m));
+    libraryUpdater(only(lib), (m) => void log.push(m));
     emitError(new Error("No update filepath provided"));
     expect(log).toEqual(["Updater error: No update filepath provided"]);
   });
@@ -151,8 +164,87 @@ describe("the updater over electron-updater (STORY-89)", () => {
       fake.emitProgress(100);
     };
     const heard: number[] = [];
-    await libraryUpdater(fake.lib, () => {}).download(release, FOLDER, (p) => void heard.push(p));
+    await libraryUpdater(only(fake.lib), () => {}).download(release, FOLDER, (p) => void heard.push(p));
     fake.emitProgress(50);
     expect(heard).toEqual([12.5, 100]);
   });
+
+  it("cancels a download the check gave up on, and downloads the next time with a new updater (BUG-57)", async () => {
+    const { stuck, next, tokens, updater, log } = stuckThenNext();
+    const abort = new AbortController();
+    const first = updater.download(release, FOLDER, undefined, abort.signal);
+    await stuck.downloading;
+    abort.abort(new Error("the download stopped"));
+    await expect(first).rejects.toThrow("cancelled");
+    expect(tokens[0]!.cancelled).toBe(true);
+    expect(log).toEqual(["Update: dropped a stalled download"]);
+
+    await updater.download(release, FOLDER);
+    expect(next.calls).toEqual([`feed:${FOLDER}`, "check", "download"]);
+    expect(next.lib.autoDownload).toBe(false);
+    updater.install();
+    expect(next.calls.at(-1)).toBe("quitAndInstall:true:true");
+    expect(stuck.calls).not.toContain("quitAndInstall:true:true");
+  });
+
+  it("doesn't pass a dropped download's late progress to the next download (BUG-57 review)", async () => {
+    const { stuck, next, updater } = stuckThenNext();
+    const abort = new AbortController();
+    const first = updater.download(release, FOLDER, undefined, abort.signal);
+    await stuck.downloading;
+    abort.abort(new Error("the download stopped"));
+    await expect(first).rejects.toThrow("cancelled");
+
+    next.lib.downloadUpdate = async () => {
+      stuck.emitProgress(90);
+      next.emitProgress(30);
+    };
+    const heard: number[] = [];
+    await updater.download(release, FOLDER, (p) => void heard.push(p));
+    expect(heard).toEqual([30]);
+  });
+
+  it("asks nothing of electron-updater when the check already gave up (BUG-57 review)", async () => {
+    const fake = fakeLibrary({ isUpdateAvailable: true, updateInfo: { version: "0.2.1" } });
+    const abort = new AbortController();
+    abort.abort(new Error("the check gave up"));
+    await expect(
+      libraryUpdater(only(fake.lib), () => {}).download(release, FOLDER, undefined, abort.signal),
+    ).rejects.toThrow("the check gave up");
+    expect(fake.calls).toEqual([]);
+  });
 });
+
+/**
+ * Two electron-updater updaters, made in turn: the first one's download never answers until its token is cancelled
+ * (`downloading` resolves once it starts); the second works.
+ */
+function stuckThenNext() {
+  const offered = { isUpdateAvailable: true, updateInfo: { version: "0.2.1" } };
+  const stuckLib = fakeLibrary(offered);
+  const next = fakeLibrary(offered);
+  const libs = [stuckLib.lib, next.lib];
+  /** electron-updater's CancellationToken: cancelling it rejects the download it was given to. */
+  const tokens: { cancelled: boolean; onCancel: () => void; cancel: () => void }[] = [];
+  const cancellation = () => {
+    const token = {
+      cancelled: false,
+      onCancel: () => {},
+      cancel: () => {
+        token.cancelled = true;
+        token.onCancel();
+      },
+    };
+    tokens.push(token);
+    return token;
+  };
+  let reached: (() => void) | undefined;
+  const downloading = new Promise<void>((r) => (reached = r));
+  stuckLib.lib.downloadUpdate = () => {
+    reached?.();
+    return new Promise((_, reject) => (tokens.at(-1)!.onCancel = () => reject(new Error("cancelled"))));
+  };
+  const log: string[] = [];
+  const updater = libraryUpdater({ library: () => libs.shift()!, cancellation }, (m) => void log.push(m));
+  return { stuck: { ...stuckLib, downloading }, next, tokens, updater, log };
+}

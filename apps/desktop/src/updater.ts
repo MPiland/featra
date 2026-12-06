@@ -50,14 +50,14 @@ export function updateSource(run: UpdateRun): UpdateSource | null {
   return null;
 }
 
-/** The part of electron-updater's updaters Featra uses. */
-export interface UpdaterLibrary {
+/** The part of electron-updater's updaters Featra uses; `Token` is its CancellationToken. */
+export interface UpdaterLibrary<Token extends Cancellable = Cancellable> {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
   logger: { info: (m?: unknown) => void; warn: (m?: unknown) => void; error: (m?: unknown) => void } | null;
   setFeedURL: (options: string | { provider: "generic"; url: string; useMultipleRangeRequest?: boolean }) => void;
   checkForUpdates: () => Promise<{ isUpdateAvailable: boolean; updateInfo: { version: string } } | null>;
-  downloadUpdate: () => Promise<unknown>;
+  downloadUpdate: (cancellationToken?: Token) => Promise<unknown>;
   quitAndInstall: (isSilent?: boolean, isForceRunAfter?: boolean) => void;
   on: {
     (event: "error", listener: (e: Error) => void): unknown;
@@ -65,39 +65,74 @@ export interface UpdaterLibrary {
   };
 }
 
+/** electron-updater's CancellationToken, as Featra uses it. */
+export interface Cancellable {
+  cancel: () => void;
+}
+
+/** How electron-updater's parts are made: an updater for this platform, and a token that cancels its download. */
+export interface UpdaterParts<Token extends Cancellable = Cancellable> {
+  library: () => UpdaterLibrary<Token>;
+  cancellation: () => Token;
+}
+
 /**
  * The Updater over electron-updater: it downloads only when told, never installs on quit, and installs silently, then
- * reopens Featra, on the user's Restart to update.
+ * reopens Featra, on the user's Restart to update. A download the check gives up on (BUG-57) is cancelled, and the next
+ * one uses a new electron-updater updater, since the old one would join its own stuck request rather than start anew.
  */
-export function libraryUpdater(lib: UpdaterLibrary, log: (message: string) => void): Updater {
-  lib.autoDownload = false;
-  lib.autoInstallOnAppQuit = false;
+export function libraryUpdater<Token extends Cancellable>(
+  parts: UpdaterParts<Token>,
+  log: (message: string) => void,
+): Updater {
   const line = (m?: unknown) => log(`Updater: ${String(m)}`);
-  lib.logger = { info: line, warn: line, error: line };
-  // Its failures also reach Featra as rejected promises; without a listener the emitted error would throw.
-  lib.on("error", (e) => log(`Updater error: ${e.message}`));
   // The download under way hears its progress (STORY-90); there is only ever one (updates.ts).
   let progress: ((percent: number) => void) | null = null;
-  lib.on("download-progress", (info) => progress?.(info.percent));
+  const make = () => {
+    const lib = parts.library();
+    lib.autoDownload = false;
+    lib.autoInstallOnAppQuit = false;
+    lib.logger = { info: line, warn: line, error: line };
+    // Its failures also reach Featra as rejected promises; without a listener the emitted error would throw.
+    lib.on("error", (e) => log(`Updater error: ${e.message}`));
+    lib.on("download-progress", (info) => {
+      if (lib === current) progress?.(info.percent);
+    });
+    return lib;
+  };
+  let current = make();
   return {
-    async download(release, folder, onProgress) {
-      // GitHub's release downloads redirect to storage that serves one range per request, not several at once.
-      lib.setFeedURL({ provider: "generic", url: folder, useMultipleRangeRequest: false });
-      const found = await lib.checkForUpdates();
-      if (!found?.isUpdateAvailable) {
-        throw new Error(`${folder} doesn't offer Featra ${release.version} to this install`);
-      }
-      if (found.updateInfo.version !== release.version) {
-        throw new Error(`${folder} offers Featra ${found.updateInfo.version}, not ${release.version}`);
-      }
-      progress = onProgress ?? null;
+    async download(release, folder, onProgress, signal) {
+      // A check that already gave up asks nothing of electron-updater.
+      signal?.throwIfAborted();
+      const lib = current;
+      const token = parts.cancellation();
+      const drop = () => {
+        token.cancel();
+        if (lib !== current) return;
+        log("Update: dropped a stalled download");
+        current = make();
+      };
+      signal?.addEventListener("abort", drop, { once: true });
       try {
-        await lib.downloadUpdate();
+        // GitHub's release downloads redirect to storage that serves one range per request, not several at once.
+        lib.setFeedURL({ provider: "generic", url: folder, useMultipleRangeRequest: false });
+        const found = await lib.checkForUpdates();
+        signal?.throwIfAborted();
+        if (!found?.isUpdateAvailable) {
+          throw new Error(`${folder} doesn't offer Featra ${release.version} to this install`);
+        }
+        if (found.updateInfo.version !== release.version) {
+          throw new Error(`${folder} offers Featra ${found.updateInfo.version}, not ${release.version}`);
+        }
+        progress = onProgress ?? null;
+        await lib.downloadUpdate(token);
       } finally {
-        progress = null;
+        signal?.removeEventListener("abort", drop);
+        if (lib === current) progress = null;
       }
     },
-    install: () => lib.quitAndInstall(true, true),
+    install: () => current.quitAndInstall(true, true),
   };
 }
 
