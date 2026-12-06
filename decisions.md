@@ -3983,3 +3983,15 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **An updater that didn't start is a failed check**: with an update source but no running service (electron-updater didn't load, logged), a check answers "checkFailed"; "unavailable" is only for no source. `startUpdateHost` now takes `env` and `platform` from main, so its handler is unit-tested with real code.
 - **One percent clamp and one set of check constants** (`wholePercent`, `CHECKING`, `UNAVAILABLE`) in the client's `updates.ts`, used by main too.
 - The setting's help now reads "When off, Featra checks only when you choose Help > Check for Updates."
+
+## 2026-12-06 — STORY-91: updating with agents at work (developer)
+
+- **What counts as a working agent is the chat list's rule**, now named in work-format (`isWorking`: the chat's turn is running) and used by both the chat list and the count. A chat waiting on an approval or a question mid-turn counts; one waiting on your reply doesn't; a queued story session that hasn't started doesn't; a running subagent row does.
+- **The server counts across every open project** and pushes the count as it changes (`chat.working`, a watch like `chat.list`), since the window watches only the project in front.
+- **The restart lives in the window** (`useRestartToUpdate`), shared by the title bar's button and Check for Updates' button, which now opens the prompt in its place. Main's install is unchanged.
+- **The prompt**: "Restart to update", "N agents are working. Restart anyway?", with Cancel (the dismiss, focused first; Escape cancels), Restart anyway (danger) and Restart when they finish (primary). For one agent it reads "1 agent is working." and the button "Restart when it finishes", the singular of the AC's wording.
+- **The wait** shows "Restarting when agents finish" in the title bar with a Cancel (labelled "Cancel restart") in place of the button, and installs once the server counts none working. It is dropped when the update stops being ready, so it never installs later unasked. If the agents finished while the prompt was open, Restart when they finish restarts at once.
+- **A count the server can't give** (unreachable) asks nothing: the restart installs as before, never stuck behind it.
+- **ADR 0061 amended** with these rules.
+- **Spec-changed tests**: `update-button.test.tsx`'s host-less case renders the button through `useRestartToUpdate` with no updates bridge and no server, since the button now takes the shared restart; its assertion is unchanged. The client's fake chat server answers `working` with work-format's real `workingAgents`. No assertion was removed or reordered.
+- **Known gap**: a queued story session that starts just after the count reaches 0 can be cut off by a waiting restart; the count only sees turns that are running.

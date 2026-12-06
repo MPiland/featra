@@ -8,6 +8,7 @@ import {
   newSummary,
   reduceRow,
   retitle,
+  workingAgents,
   type ApprovalAnswer,
   type Card,
   type TitleBy,
@@ -65,6 +66,8 @@ export interface ChatHost extends BrowserToolsHost {
   chatCards?: Record<string, string>;
   /** Attaching files (STORY-84): the host that saves them and the provider's rules. Default: none (a browser tab). */
   attach?: AttachHost;
+  /** `chat.working` fails: the server can't say how many agents are working (STORY-91). */
+  workingError?: boolean;
   /** The clock a chat's start is stamped with. Default: one second per chat from 2026-11-09T10:00:00Z. */
   now?: () => string;
 }
@@ -96,8 +99,16 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     listsSent += 1;
     w.listener(listOf(w.dir));
   };
+  // How many agents are working across every project, by work-format's real rule; pushed when it changes (STORY-91).
+  const workingWatchers = new Set<(count: number | null) => void>();
+  const workingNow = () => workingAgents([...rows.values()].map((r) => r.summary));
+  let workingSent = 0;
   const listChanged = (dir: string) => {
     for (const w of listWatchers) if (w.dir === dir) sendList(w);
+    const count = workingNow();
+    if (count === workingSent) return;
+    workingSent = count;
+    for (const l of workingWatchers) l(count);
   };
   const update = (id: string): ChatUpdate => ({
     chat: foldChat(logs.get(id) ?? []),
@@ -204,6 +215,14 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       listWatchers.add(watcher);
       queueMicrotask(() => listWatchers.has(watcher) && sendList(watcher));
       return () => void listWatchers.delete(watcher);
+    },
+    // The server answers the count as the watch starts, then pushes each change; a server gone answers null.
+    working: (listener) => {
+      workingWatchers.add(listener);
+      workingSent = workingNow();
+      const sent = workingSent;
+      queueMicrotask(() => workingWatchers.has(listener) && listener(host.workingError ? null : sent));
+      return () => void workingWatchers.delete(listener);
     },
   };
   return {

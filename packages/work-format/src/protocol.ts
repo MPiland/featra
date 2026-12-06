@@ -12,7 +12,7 @@ import type { SettingsMethods } from "./protocol-settings.ts";
 import type { EvidenceFile } from "./evidence-link.ts";
 import type { ChatControlState, SettingsChange } from "./chat-controls.ts";
 import type { ChatSnapshot } from "./chat-events.ts";
-import type { ChatList } from "./chat-list.ts";
+import type { ChatList, WorkingAgents } from "./chat-list.ts";
 import type { SentAnnotation } from "./annotation-page.ts";
 import type { Inbox } from "./inbox.ts";
 import type { NeedsList } from "./project-needs.ts";
@@ -244,6 +244,11 @@ export interface ServerMethods extends SettingsMethods {
    * each time a row changes. The request's id names the watch.
    */
   "chat.list": { params: { dir: string }; result: ChatList };
+  /**
+   * How many agents are working across every open project, by the chat list's rule (STORY-91); then, until
+   * `work.unwatch`, a `chat.working` push each time the count changes. The request's id names the watch.
+   */
+  "chat.working": { params: Record<string, never>; result: WorkingAgents };
   /**
    * The approvals and questions (of one project, or of every open one without `dir`) that have waited on the user at least `waitMs` on the server's clock, oldest
    * first (STORY-7); then, until `work.unwatch`, an `inbox.list` push each time that set changes. The request's id names

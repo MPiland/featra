@@ -189,6 +189,12 @@ export function createChatApi({
         });
         return { providers, chats: now };
       }
+      case "chat.working": {
+        await chats.ready();
+        const { count, stop } = chats.watchWorking((next) => connection.push("chat.working", id, { count: next }));
+        connection.keep(id, stop);
+        return { count };
+      }
       case "inbox.watch": {
         const p = inboxParams(params);
         if (!p) throw new ApiError("Expected { dir, waitMs }.");

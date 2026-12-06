@@ -1,12 +1,19 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { normalizeUpdateState, NO_UPDATE } from "../../src/bridge.ts";
+import { noChats } from "../../src/chats.ts";
 import { UpdateButton } from "../../src/components/UpdateButton.tsx";
+import { useRestartToUpdate } from "../../src/components/useRestartToUpdate.ts";
 import { renderApp, titleBar } from "../harness.tsx";
 
 afterEach(cleanup);
 
 const RESTART = { name: "Restart to update" };
+
+/** The title bar's button where the host doesn't update itself: no updates bridge, and no server's chats. */
+function HostlessButton() {
+  return <UpdateButton restart={useRestartToUpdate(undefined, noChats(""), () => {})} />;
+}
 
 describe("Restart to update in the title bar (STORY-89)", () => {
   it("appears once main says an update has downloaded, naming the version in its tooltip", async () => {
@@ -32,7 +39,7 @@ describe("Restart to update in the title bar (STORY-89)", () => {
   });
 
   it("is never there where the host doesn't update itself (a browser tab)", () => {
-    render(<UpdateButton updates={undefined} />);
+    render(<HostlessButton />);
     expect(screen.queryByRole("button", RESTART)).toBeNull();
   });
 

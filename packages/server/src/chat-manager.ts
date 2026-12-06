@@ -28,6 +28,7 @@ import type { Chat } from "./chat-state.ts";
 import { createStoryRunner } from "./chat-stories.ts";
 import { createAgentFactory } from "./chat-agent.ts";
 import { chatLookups } from "./chat-lookups.ts";
+import { createWorkingWatch } from "./chat-working.ts";
 import { storyControl } from "./chat-story-control.ts";
 import { createInbox } from "./inbox.ts";
 import { createSend } from "./chat-send.ts";
@@ -108,7 +109,12 @@ export function createChatManager({
   const tell = <T>(listeners: Iterable<(value: T) => void>, value: T) => tellAll(listeners, value, log);
   const lists = createListWatchers(list, same, log);
   const turnEnds = new Set<(id: string) => void>();
-  const listChanged = (dir: string) => lists.changed(dir);
+  // Every open project's chats: how many agents are working (STORY-91), told as any row changes.
+  const working = createWorkingWatch(() => [...chats.values()].filter((c) => !c.closed).map((c) => c.summary), log);
+  const listChanged = (dir: string) => {
+    lists.changed(dir);
+    working.changed();
+  };
 
   const saver = chatSaver(
     store,
@@ -267,6 +273,7 @@ export function createChatManager({
     },
     list,
     watchList: (dir, listener) => lists.watch(dir, listener),
+    watchWorking: (listener) => working.watch(listener),
     watchInbox: inbox.watch,
     watchAsked: inbox.watchAsked,
     onTurnEnd(listener) {
@@ -277,6 +284,7 @@ export function createChatManager({
     close() {
       for (const c of chats.values()) end(c);
       lists.clear();
+      working.clear();
       inbox.close();
     },
     flush: () => saver.flush(),

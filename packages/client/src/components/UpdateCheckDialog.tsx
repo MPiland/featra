@@ -3,12 +3,19 @@ import { Button } from "./controls/Button.tsx";
 import { Dialog } from "./Dialog.tsx";
 import { useUpdateCheck } from "./useUpdates.ts";
 
+interface UpdateCheckDialogProps {
+  updates: UpdatesBridge | undefined;
+  /** Restart to update, the same as the title bar's: it asks first when agents are working (STORY-91). */
+  onRestart: () => void;
+  onClose: () => void;
+}
+
 /**
  * Help > Check for Updates (STORY-90): checks now, or follows the check already running, and says how it goes: up to
  * date, the newer release's download and its progress, ready to install, or what went wrong. Closing it leaves the
  * check running; a downloaded update still shows Restart to update in the title bar.
  */
-export function UpdateCheckDialog({ updates, onClose }: { updates: UpdatesBridge | undefined; onClose: () => void }) {
+export function UpdateCheckDialog({ updates, onRestart, onClose }: UpdateCheckDialogProps) {
   const check = useUpdateCheck(updates);
   const ready = updates && check.kind === "ready";
   return (
@@ -17,7 +24,7 @@ export function UpdateCheckDialog({ updates, onClose }: { updates: UpdatesBridge
       onClose={onClose}
       actions={
         ready && (
-          <Button variant="primary" onClick={() => updates.install()}>
+          <Button variant="primary" onClick={onRestart}>
             {UPDATE_COPY.restart}
           </Button>
         )

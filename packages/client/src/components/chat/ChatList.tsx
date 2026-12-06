@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { chatName, EMPTY_CHAT_LIST, type ChatList as Chats } from "@featra/work-format/chat-list";
+import { chatName, EMPTY_CHAT_LIST, isWorking, type ChatList as Chats } from "@featra/work-format/chat-list";
 import { groupChats, nestChats } from "@featra/work-format/chat-nest";
 import { CHAT_COPY, type ChatBridge, type ChatRoleRef } from "../../chats.ts";
 import type { OpenChat } from "./ChatView.tsx";
@@ -107,7 +107,7 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
       >
         <span className="chat-row-title">{chatName(chat)}</span>
         {chat.queued && <span className="meta">{CHAT_COPY.queued}</span>}
-        {chat.subagent && !chat.running && <span className="meta">{CHAT_COPY.ended}</span>}
+        {chat.subagent && !isWorking(chat) && <span className="meta">{CHAT_COPY.ended}</span>}
         {chat.waiting && (
           <span className="chat-dot" data-waiting={chat.waiting}>
             <span className="sr-only">{CHAT_COPY.waiting}</span>
@@ -132,7 +132,7 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
           onAnswered={() => hover.answered(chat.id)}
         />
       )}
-      {chat.subagent && !chat.running && onArchive && (
+      {chat.subagent && !isWorking(chat) && onArchive && (
         <Button
           className="chat-archive"
           label={CHAT_COPY.archiveSubagent(chatName(chat))}
