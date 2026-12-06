@@ -65,7 +65,8 @@ them it takes.
   rule (work-format's `isWorking`): its turn is running, or it is a story session Queued for a slot, which starts on
   its own. A chat waiting on an approval or a question mid-turn counts; one waiting on the user's reply doesn't. The
   chat list marks each working row that isn't Queued "Working", with the dot beside it when it waits on the user
-  mid-turn; a Queued row says Queued. A running row never waits on a reply, so the Working and Queued rows are the
+  mid-turn; a Queued row says Queued. The marker sits beside the row's button and describes it, so the row's name
+  stays the chat's title. A running row never waits on a reply, so the Working and Queued rows are the
   count. The server also counts a Dev Lead holding story notices it will be sent once its turn is free: a restart
   would lose them. Not while they wait for the user, after the user stopped its turn, so a restart is never stuck on
   the user; those notices live only in the server's memory, so a restart then drops them (persisting them is on the

@@ -217,7 +217,7 @@ describe("AC4: an agent waiting on you counts only while its turn is running", (
 const marked = (marker: string) =>
   within(sidebar())
     .queryAllByText(marker)
-    .map((m) => m.closest<HTMLElement>("[data-chat]")?.dataset.chat);
+    .map((m) => m.closest("li")?.querySelector<HTMLElement>("[data-chat]")?.dataset.chat);
 
 describe("the chat list shows which agents the prompt counts", () => {
   it("marks every working row Working, one asking you too, so the Working and Queued rows make the count", async () => {
@@ -244,6 +244,13 @@ describe("the chat list shows which agents the prompt counts", () => {
     expect(
       within(dialog!).getByText(`${working.length + queued.length} agents are working. Restart anyway?`),
     ).toBeTruthy();
+  });
+
+  it("keeps a working row's name its title: the marker describes the row instead", async () => {
+    await withAgents(1);
+    const row = within(sidebar()).getByRole("button", { name: "task 1", description: "Working" });
+    expect(row.textContent).toBe("task 1");
+    expect(within(sidebar()).queryByRole("button", { name: /Working/ })).toBeNull();
   });
 });
 
