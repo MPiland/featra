@@ -103,11 +103,15 @@ export function libraryUpdater<Token extends Cancellable>(
   let current = make();
   return {
     async download(release, folder, onProgress, signal) {
+      // A check that already gave up asks nothing of electron-updater.
+      signal?.throwIfAborted();
       const lib = current;
       const token = parts.cancellation();
       const drop = () => {
         token.cancel();
-        if (lib === current) current = make();
+        if (lib !== current) return;
+        log("Update: dropped a stalled download");
+        current = make();
       };
       signal?.addEventListener("abort", drop, { once: true });
       try {

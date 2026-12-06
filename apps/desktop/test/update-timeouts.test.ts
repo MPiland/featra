@@ -169,7 +169,41 @@ describe("a check that doesn't hear back (BUG-57)", () => {
     expect(run.log).toEqual([
       "Update: downloading Featra 0.2.1",
       "Update: Featra 0.2.1 is ready",
-      "Update: Featra 0.2.1 is ready",
+      "Update: Featra 0.2.1 is still ready",
     ]);
+  });
+
+  it("ignores a dropped download's late progress: it neither moves the next download's percent nor keeps it alive", async () => {
+    feed.body = atom("v0.2.1");
+    // Every download stalls until the check gives up on it; each one's progress callback is kept.
+    const progress: ((percent: number) => void)[] = [];
+    let started: (() => void) | undefined;
+    const updater: Updater = {
+      download: (_release, _folder, onProgress, signal) => {
+        progress.push(onProgress!);
+        started?.();
+        return new Promise<void>((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason)));
+      },
+      install: () => {},
+    };
+    const run = start("0.2.0", updater);
+    const downloadStarts = () => new Promise<void>((r) => (started = r));
+
+    let downloading = downloadStarts();
+    const first = run.service.check();
+    await downloading;
+    run.clock.advance(UPDATE_TIMEOUTS.downloadStallMs);
+    await first;
+
+    downloading = downloadStarts();
+    const second = run.service.check();
+    await downloading;
+    run.clock.advance(UPDATE_TIMEOUTS.downloadStallMs - 1);
+    // The first, dropped download reports progress late.
+    progress[0]!(90);
+    expect(run.service.lastCheck()).toEqual({ kind: "downloading", version: "0.2.1", percent: 0 });
+    run.clock.advance(1);
+    await second;
+    expect(run.service.lastCheck()).toEqual({ kind: "downloadFailed", version: "0.2.1" });
   });
 });

@@ -38,8 +38,9 @@ In CI run 47694035452 (PR #124, head 344372e), E2E (Windows) failed `update-chec
 Updates stayed on "Checking for updates…" for the whole 5 s. The same test passed on Windows in 3 runs before it,
 in about 2.9 s. The app's main.log shows the check began and nothing more. A finished check that finds Featra up to
 date logs nothing, so the log can't tell a finished check from one still waiting. The likeliest cause is the
-releases feed request never answering. Nothing bounds that wait, so the dialog could say "Checking for updates…"
-forever on a stalled network, and a check asked for later would join the stuck one.
+releases feed request not answering. In production the feed read was already bounded at 60 s, but the download
+wasn't bounded at all, and electron-updater joins its own running check and download, so a stalled download could
+keep the check from ending and a check asked for later would join the stuck one.
 
 ## Acceptance criteria
 

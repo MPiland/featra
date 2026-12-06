@@ -66,7 +66,7 @@ them it takes.
   `net.fetch`, or electron-updater's download through its `CancellationToken`, after which the next download uses a
   new electron-updater updater, since electron-updater joins its own running check and download. The check ends as a
   failed check with the usual plain words, and the next check starts fresh.
-- **Every check's outcome is logged**: up to date, downloading, ready (a ready update found again too), or failed with
+- **Every check's outcome is logged**: up to date, downloading, ready, still ready (a ready update found again), or failed with
   the reason, so a log shows where a check stopped.
 - **Automatic checks are a setting**: "Check for updates automatically" in Settings > General, on by default. Off, the
   startup and scheduled checks don't run and only Help > Check for Updates checks. The schedule keeps running and

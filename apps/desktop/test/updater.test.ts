@@ -170,38 +170,14 @@ describe("the updater over electron-updater (STORY-89)", () => {
   });
 
   it("cancels a download the check gave up on, and downloads the next time with a new updater (BUG-57)", async () => {
-    const offered = { isUpdateAvailable: true, updateInfo: { version: "0.2.1" } };
-    const stuck = fakeLibrary(offered);
-    const next = fakeLibrary(offered);
-    const libs = [stuck.lib, next.lib];
-    /** electron-updater's CancellationToken: cancelling it rejects the download it was given to. */
-    const tokens: { cancelled: boolean; onCancel: () => void; cancel: () => void }[] = [];
-    const cancellation = () => {
-      const token = {
-        cancelled: false,
-        onCancel: () => {},
-        cancel: () => {
-          token.cancelled = true;
-          token.onCancel();
-        },
-      };
-      tokens.push(token);
-      return token;
-    };
-    let reached: (() => void) | undefined;
-    const downloading = new Promise<void>((r) => (reached = r));
-    // A download that never answers until its token is cancelled.
-    stuck.lib.downloadUpdate = () => {
-      reached?.();
-      return new Promise((_, reject) => (tokens.at(-1)!.onCancel = () => reject(new Error("cancelled"))));
-    };
-    const updater = libraryUpdater({ library: () => libs.shift()!, cancellation }, () => {});
+    const { stuck, next, tokens, updater, log } = stuckThenNext();
     const abort = new AbortController();
     const first = updater.download(release, FOLDER, undefined, abort.signal);
-    await downloading;
+    await stuck.downloading;
     abort.abort(new Error("the download stopped"));
     await expect(first).rejects.toThrow("cancelled");
     expect(tokens[0]!.cancelled).toBe(true);
+    expect(log).toEqual(["Update: dropped a stalled download"]);
 
     await updater.download(release, FOLDER);
     expect(next.calls).toEqual([`feed:${FOLDER}`, "check", "download"]);
@@ -210,4 +186,65 @@ describe("the updater over electron-updater (STORY-89)", () => {
     expect(next.calls.at(-1)).toBe("quitAndInstall:true:true");
     expect(stuck.calls).not.toContain("quitAndInstall:true:true");
   });
+
+  it("doesn't pass a dropped download's late progress to the next download (BUG-57 review)", async () => {
+    const { stuck, next, updater } = stuckThenNext();
+    const abort = new AbortController();
+    const first = updater.download(release, FOLDER, undefined, abort.signal);
+    await stuck.downloading;
+    abort.abort(new Error("the download stopped"));
+    await expect(first).rejects.toThrow("cancelled");
+
+    next.lib.downloadUpdate = async () => {
+      stuck.emitProgress(90);
+      next.emitProgress(30);
+    };
+    const heard: number[] = [];
+    await updater.download(release, FOLDER, (p) => void heard.push(p));
+    expect(heard).toEqual([30]);
+  });
+
+  it("asks nothing of electron-updater when the check already gave up (BUG-57 review)", async () => {
+    const fake = fakeLibrary({ isUpdateAvailable: true, updateInfo: { version: "0.2.1" } });
+    const abort = new AbortController();
+    abort.abort(new Error("the check gave up"));
+    await expect(
+      libraryUpdater(only(fake.lib), () => {}).download(release, FOLDER, undefined, abort.signal),
+    ).rejects.toThrow("the check gave up");
+    expect(fake.calls).toEqual([]);
+  });
 });
+
+/**
+ * Two electron-updater updaters, made in turn: the first one's download never answers until its token is cancelled
+ * (`downloading` resolves once it starts); the second works.
+ */
+function stuckThenNext() {
+  const offered = { isUpdateAvailable: true, updateInfo: { version: "0.2.1" } };
+  const stuckLib = fakeLibrary(offered);
+  const next = fakeLibrary(offered);
+  const libs = [stuckLib.lib, next.lib];
+  /** electron-updater's CancellationToken: cancelling it rejects the download it was given to. */
+  const tokens: { cancelled: boolean; onCancel: () => void; cancel: () => void }[] = [];
+  const cancellation = () => {
+    const token = {
+      cancelled: false,
+      onCancel: () => {},
+      cancel: () => {
+        token.cancelled = true;
+        token.onCancel();
+      },
+    };
+    tokens.push(token);
+    return token;
+  };
+  let reached: (() => void) | undefined;
+  const downloading = new Promise<void>((r) => (reached = r));
+  stuckLib.lib.downloadUpdate = () => {
+    reached?.();
+    return new Promise((_, reject) => (tokens.at(-1)!.onCancel = () => reject(new Error("cancelled"))));
+  };
+  const log: string[] = [];
+  const updater = libraryUpdater({ library: () => libs.shift()!, cancellation }, (m) => void log.push(m));
+  return { stuck: { ...stuckLib, downloading }, next, tokens, updater, log };
+}

@@ -4019,3 +4019,11 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Injectable**: `startUpdates` takes `timeouts` and `after` (the clock); unit tests use a fake clock and a local feed that holds its request unanswered. `libraryUpdater` now takes electron-updater's parts (`library`, `cancellation`) instead of one updater; the updater test's call sites wrap their fake in `only(lib)`. No assertion was removed or reordered.
 - **Found on the way, not changed**: `net.fetch` uses the default session, which BUG-40 set to connect directly, so the feed read ignores the system's proxy settings. Reported to the dev lead.
 - **ADR 0061 amended** with these rules.
+
+### Review fixes (PR #125)
+
+- **A dropped download's late progress is ignored**, in the updater (only the current electron-updater updater's `download-progress` reaches Featra) and in the service (a download whose signal aborted reports nothing). Tests for both, each shown to fail with its check removed (`expected [ 90, 30 ] to deeply equal [ 30 ]`; the next download's percent moved from 0).
+- **A download asked for with a signal that already aborted** rejects before asking electron-updater anything (`throwIfAborted` first); `addEventListener("abort")` alone would have missed it. Tested.
+- **The swap is logged**: "Update: dropped a stalled download".
+- **A ready update found again logs "Update: Featra X is still ready"**, apart from "is ready" when its download finishes. Spec-changed test: `update-timeouts.test.ts`'s outcome-logging test now expects the "still ready" line for the second check.
+- **The changelog and the card say what was unbounded**: in production the feed read already had a 60 s limit; the download had none, and electron-updater joined its own running request. The feed's limit is now 30 s, in the same place as the download's.

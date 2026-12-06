@@ -97,7 +97,7 @@ export function startUpdates(o: UpdateServiceOptions): UpdateService {
       throw e;
     });
     if (state.kind === "ready" && (!release || state.version === release.version)) {
-      o.log(`Update: Featra ${state.version} is ready`);
+      o.log(`Update: Featra ${state.version} is still ready`);
       report({ kind: "ready", version: state.version });
       return;
     }
