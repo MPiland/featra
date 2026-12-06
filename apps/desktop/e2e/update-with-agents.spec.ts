@@ -5,7 +5,7 @@ import { launch, tempProject, tempUserData } from "./app.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { readManifest } from "../packaging/modules.ts";
 import { DESKTOP } from "../packaging/paths.ts";
-import { recorded, serveFeed } from "./update-feed.ts";
+import { feedEnv, recorded, serveFeed } from "./update-feed.ts";
 
 /**
  * STORY-91: Restart to update with an agent at work asks first; Restart when it finishes waits in the title bar and
@@ -39,7 +39,7 @@ test("Restart to update with an agent at work asks first, then waits for the age
   const project = await tempProject("version: 1\n");
   const bin = await standInClaude();
   const { app, page } = await launch(userData.dir, {
-    FEATRA_UPDATE_FEED: feed.repo,
+    ...feedEnv(feed.repo, "install"),
     FEATRA_PROJECT_DIR: project.dir,
     FEATRA_E2E_AGENT_SDK: FAKE_SDK,
     [PATH_KEY]: bin.path,

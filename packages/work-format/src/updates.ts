@@ -53,6 +53,27 @@ export function pickUpdate(current: string, releases: readonly Release[]): Relea
   return best?.release ?? null;
 }
 
+/** The public repo installs update from (ADR 0061): its `releases.atom` feed, downloads and release pages. */
+export const RELEASES_SITE = "https://github.com/MPiland/featra";
+
+/** A release's page on the public repo, where macOS's update notice links (STORY-92). */
+export const releasePage = (tag: string) => `${RELEASES_SITE}/releases/tag/${encodeURIComponent(tag)}`;
+
+/**
+ * Whether `url` is one of the public repo's release pages, exactly as written (no query, fragment or `..`), and so
+ * the only link the notice opens.
+ */
+export function isReleasePage(url: unknown): url is string {
+  const prefix = `${RELEASES_SITE}/releases/tag/`;
+  if (typeof url !== "string" || !url.startsWith(prefix) || /[?#]/.test(url)) return false;
+  const tag = url.slice(prefix.length);
+  try {
+    return tag !== "" && !tag.includes("/") && new URL(url).href === url;
+  } catch {
+    return false;
+  }
+}
+
 /** A link's tag with its escapes undone; null when an escape is malformed. */
 function decoded(href: string): string | null {
   try {

@@ -46,6 +46,20 @@
   font-size: var(--text-sm);
 }
 
+/* Where Featra only says a release is out (STORY-92): Download to its page, in the accent. */
+.update-check a,
+.tb-update-out a {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--acc);
+  text-decoration: none;
+}
+
+.update-check a:hover,
+.tb-update-out a:hover {
+  text-decoration: underline;
+}
+
 .update-bar {
   flex: 1;
   height: 4px;

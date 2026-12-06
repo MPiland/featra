@@ -2,12 +2,17 @@
  * Featra updating itself (STORY-89, ADR 0061). Main checks for a newer release, downloads it in the background, and
  * then says it is ready; the title bar shows Restart to update. Featra never restarts on its own: only the user's click
  * installs the update and reopens Featra on the new version. Help > Check for Updates checks now and shows how that
- * check goes (STORY-90).
+ * check goes (STORY-90). Where Featra can't install an update (macOS until it is signed), it says a newer release is
+ * out instead, with a link to its page (STORY-92).
  */
 import { assertNever } from "@featra/work-format/guards";
+import { isReleasePage } from "@featra/work-format/updates";
 
-/** Where the update stands: none ready yet, or one downloaded and ready to install. */
-export type UpdateState = { kind: "none" } | { kind: "ready"; version: string };
+/** A newer release that is out, where Featra doesn't install it (STORY-92): its version and its page on the repo. */
+export type UpdateOut = { kind: "available"; version: string; page: string };
+
+/** Where the update stands: none, one downloaded and ready to install, or (macOS) one that is out. */
+export type UpdateState = { kind: "none" } | { kind: "ready"; version: string } | UpdateOut;
 
 export const NO_UPDATE: UpdateState = { kind: "none" };
 
@@ -21,6 +26,7 @@ export type UpdateCheck =
   | { kind: "upToDate" }
   | { kind: "downloading"; version: string; percent: number }
   | { kind: "ready"; version: string }
+  | UpdateOut
   | { kind: "checkFailed" }
   | { kind: "downloadFailed"; version: string }
   | { kind: "unavailable" };
@@ -36,6 +42,10 @@ export const wholePercent = (p: number) => (Number.isFinite(p) ? Math.min(100, M
 export const UPDATE_COPY = {
   restart: "Restart to update",
   ready: (version: string) => `Featra ${version} is ready`,
+  /** Where Featra doesn't install it (STORY-92): the release is out, and Download opens its page. */
+  out: (version: string) => `Featra ${version} is out`,
+  download: "Download",
+  downloadLabel: (version: string) => `Download Featra ${version}`,
 } as const;
 
 /** The words of Restart to update with agents at work (STORY-91). */
@@ -87,6 +97,8 @@ export function checkText(check: UpdateCheck): string {
       return CHECK_COPY.downloading(check.version);
     case "ready":
       return UPDATE_COPY.ready(check.version);
+    case "available":
+      return UPDATE_COPY.out(check.version);
     case "checkFailed":
       return CHECK_COPY.checkFailed;
     case "downloadFailed":
@@ -100,15 +112,23 @@ export function checkText(check: UpdateCheck): string {
 
 const versioned = (v: unknown): v is string => typeof v === "string" && v !== "";
 
+/** A release that is out, from IPC; null unless its page is one of the public repo's release pages. */
+function updateOut(value: { version?: unknown; page?: unknown }): UpdateOut | null {
+  const { version, page } = value;
+  return versioned(version) && isReleasePage(page) ? { kind: "available", version, page } : null;
+}
+
 /** An update state from IPC: anything malformed is no update. */
 export function normalizeUpdateState(value: unknown): UpdateState {
-  const { kind, version } = (value ?? {}) as { kind?: unknown; version?: unknown };
-  return kind === "ready" && versioned(version) ? { kind, version } : NO_UPDATE;
+  const v = (value ?? {}) as { kind?: unknown; version?: unknown; page?: unknown };
+  if (v.kind === "available") return updateOut(v) ?? NO_UPDATE;
+  return v.kind === "ready" && versioned(v.version) ? { kind: v.kind, version: v.version } : NO_UPDATE;
 }
 
 /** A check from IPC: anything malformed is a failed check, so the dialog never claims Featra is up to date. */
 export function normalizeUpdateCheck(value: unknown): UpdateCheck {
-  const { kind, version, percent } = (value ?? {}) as { kind?: unknown; version?: unknown; percent?: unknown };
+  const v = (value ?? {}) as { kind?: unknown; version?: unknown; percent?: unknown; page?: unknown };
+  const { kind, version, percent } = v;
   switch (kind) {
     case "checking":
     case "upToDate":
@@ -122,6 +142,8 @@ export function normalizeUpdateCheck(value: unknown): UpdateCheck {
       return versioned(version) && typeof percent === "number" && Number.isFinite(percent)
         ? { kind, version, percent: wholePercent(percent) }
         : { kind: "checkFailed" };
+    case "available":
+      return updateOut(v) ?? { kind: "checkFailed" };
     default:
       return { kind: "checkFailed" };
   }

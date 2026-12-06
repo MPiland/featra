@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { feedReleases, maturityOf, offered, pickUpdate } from "../src/updates.ts";
+import {
+  feedReleases,
+  isReleasePage,
+  maturityOf,
+  offered,
+  pickUpdate,
+  RELEASES_SITE,
+  releasePage,
+} from "../src/updates.ts";
 import { parseVersion } from "../src/versions.ts";
 
 const v = (text: string) => parseVersion(text)!;
@@ -79,5 +87,32 @@ describe("the releases GitHub's releases.atom feed lists (STORY-89)", () => {
   it("skips an entry whose link has a malformed escape, keeping the rest (review of PR #121)", () => {
     const atom = `<feed>${entry("v0.2.0%E0%A4%A")}${entry("v0.1.0")}</feed>`;
     expect(feedReleases(atom)).toEqual([{ tag: "v0.1.0", version: "0.1.0" }]);
+  });
+});
+
+describe("a release's page on the public repo (STORY-92)", () => {
+  it("is the release's tag page on the public repo", () => {
+    expect(RELEASES_SITE).toBe("https://github.com/MPiland/featra");
+    expect(releasePage("v0.2.1")).toBe("https://github.com/MPiland/featra/releases/tag/v0.2.1");
+    expect(releasePage("v0.3.0-rc.1")).toBe("https://github.com/MPiland/featra/releases/tag/v0.3.0-rc.1");
+  });
+
+  it("is only ever one of the public repo's release pages", () => {
+    expect(isReleasePage(releasePage("v0.2.1"))).toBe(true);
+    for (const bad of [
+      "https://github.com/MPiland/featra/releases/tag/",
+      "https://github.com/MPiland/featra/releases/tag/v0.2.1/../../../evil",
+      "https://github.com/MPiland/featra/releases/tag/v0.2.1?x=1",
+      "https://github.com/MPiland/featra/releases/tag/v0.2.1#x",
+      "https://github.com/other/featra/releases/tag/v0.2.1",
+      "https://github.com.evil.example/MPiland/featra/releases/tag/v0.2.1",
+      "http://github.com/MPiland/featra/releases/tag/v0.2.1",
+      "https://github.com/MPiland/featra/pull/1",
+      "javascript:alert(1)",
+      "",
+      null,
+      42,
+    ])
+      expect(isReleasePage(bad), String(bad)).toBe(false);
   });
 });
