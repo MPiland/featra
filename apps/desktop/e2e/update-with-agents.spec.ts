@@ -18,6 +18,17 @@ const approval = (page: Page) =>
   page.getByRole("log", { name: "Chat" }).getByRole("group", { name: "Approve: Run tests" });
 // The window's title bar; found by its class, as the open chat has a header of its own.
 const titleBar = (page: Page) => page.locator("header.titlebar");
+/**
+ * Starts a Developer chat and waits for it to open. While the New chat dialog says "Starting…" the page behind it is
+ * inert and the open chat's composer is still the last chat's, so a fill then reaches no chat: run 47690231158
+ * lost the second chat's message that way on Ubuntu.
+ */
+async function newDeveloperChat(page: Page) {
+  await page.getByRole("button", { name: "New chat" }).click();
+  const dialog = page.getByRole("dialog", { name: "New chat" });
+  await dialog.getByRole("button", { name: /^Developer/ }).click();
+  await expect(dialog).toBeHidden();
+}
 
 test("Restart to update with an agent at work asks first, then waits for the agent to finish", async () => {
   const { version } = await readManifest(DESKTOP);
@@ -36,11 +47,7 @@ test("Restart to update with an agent at work asks first, then waits for the age
   try {
     await atReviewSize(app, page);
     // An agent at work: its turn waits on an approval, so it is still running.
-    await page.getByRole("button", { name: "New chat" }).click();
-    await page
-      .getByRole("dialog", { name: "New chat" })
-      .getByRole("button", { name: /^Developer/ })
-      .click();
+    await newDeveloperChat(page);
     await composer(page).fill("use a tool");
     await composer(page).press("Enter");
     await expect(approval(page)).toBeVisible();
@@ -70,6 +77,17 @@ test("Restart to update with an agent at work asks first, then waits for the age
     // The agent finishes its turn: the restart goes.
     await approval(page).getByRole("button", { name: "Allow", exact: true }).click();
     await expect.poll(async () => (await recorded(app)).installs).toBe(1);
+
+    // A chat working with nothing waiting on the user is marked too: a slow turn, started after the first ended,
+    // says Working on its own row, with no dot. The first chat, its turn over, says nothing.
+    await newDeveloperChat(page);
+    await composer(page).fill("take it slow");
+    await composer(page).press("Enter");
+    const slow = chats.locator("li", { has: page.getByRole("button", { name: "take it slow" }) });
+    await expect(slow.locator("[data-working]")).toHaveText("Working");
+    await expect(chats.locator("[data-working]")).toHaveText(["Working"]);
+    await expect(slow.locator(".chat-dot")).toHaveCount(0);
+    await uxShot(page, "feat-24-chat-list-working-no-dot", chats);
   } finally {
     await app.close();
     await userData.dispose();
