@@ -110,7 +110,7 @@ describe("AC2: Restart when they finish waits until no agent is working", () => 
     const app = await withAgents(1);
     await clickRestart(app);
     turnEnds(app, "chat-1");
-    expect(within(prompt()!).getByText("Agents have finished. Restart now?")).toBeTruthy();
+    expect(within(prompt()!).getByText("No agents are working now. Restart now?")).toBeTruthy();
     expect(
       within(prompt()!)
         .getAllByRole("button")
@@ -129,6 +129,27 @@ describe("AC2: Restart when they finish waits until no agent is working", () => 
     expect(document.activeElement).toBe(cancel);
     await app.user.click(cancel);
     expect(document.activeElement).toBe(restartButton());
+  });
+
+  it("puts focus back on Restart to update when the wait ends by itself with focus on Cancel restart", async () => {
+    const app = await withAgents(1);
+    await clickRestart(app);
+    await app.user.click(inPrompt("Restart when it finishes"));
+    expect(document.activeElement).toBe(within(titleBar()).getByRole("button", { name: RESTART_COPY.cancelLabel }));
+    turnEnds(app, "chat-1");
+    expect(installs(app)).toBe(1);
+    expect(document.activeElement).toBe(restartButton());
+  });
+
+  it("leaves focus where it is when the wait ends by itself with focus elsewhere", async () => {
+    const app = await withAgents(1);
+    await clickRestart(app);
+    await app.user.click(inPrompt("Restart when it finishes"));
+    const composer = screen.getByRole("textbox", { name: "Message" });
+    await app.user.click(composer);
+    turnEnds(app, "chat-1");
+    expect(installs(app)).toBe(1);
+    expect(document.activeElement).toBe(composer);
   });
 
   it("has its live region in the title bar, empty, before the wait starts, so the wait is announced", async () => {
@@ -192,14 +213,14 @@ describe("AC4: an agent waiting on you counts only while its turn is running", (
   });
 });
 
-/** The chat list's rows holding `selector`: the Working marker, or the dot of a row waiting on you mid-turn. */
-const rows = (selector: string) =>
+/** The chat list's rows showing the words `marker`. */
+const marked = (marker: string) =>
   within(sidebar())
-    .queryAllByRole("button")
-    .filter((b) => b.querySelector(selector));
+    .queryAllByText(marker)
+    .map((m) => m.closest<HTMLElement>("[data-chat]")?.dataset.chat);
 
 describe("the chat list shows which agents the prompt counts", () => {
-  it("marks the working rows Working, not one asking you, and with the asking rows they make the prompt's count", async () => {
+  it("marks every working row Working, one asking you too, so the Working and Queued rows make the count", async () => {
     const app = await withAgents(3);
     turnEnds(app, "chat-2");
     app.chats.emit("chat-3", {
@@ -209,19 +230,24 @@ describe("the chat list shows which agents the prompt counts", () => {
       input: { command: "npm test" },
       forChat: false,
     });
-    const working = rows("[data-working]");
-    expect(working.map((b) => b.dataset.chat)).toEqual(["chat-1"]);
-    expect(within(working[0]!).getByText("Working")).toBeTruthy();
-    const asking = rows("[data-waiting='approval']");
-    expect(asking.map((b) => b.dataset.chat)).toEqual(["chat-3"]);
+    const working = marked("Working");
+    expect(new Set(working)).toEqual(new Set(["chat-1", "chat-3"]));
+    expect(working).toHaveLength(2);
+    // The row asking you keeps its dot beside the marker.
+    expect(
+      within(sidebar())
+        .getByRole("button", { name: /task 3/ })
+        .querySelector(".chat-dot"),
+    ).not.toBeNull();
+    const queued = marked("Queued");
     const dialog = await clickRestart(app);
     expect(
-      within(dialog!).getByText(`${working.length + asking.length} agents are working. Restart anyway?`),
+      within(dialog!).getByText(`${working.length + queued.length} agents are working. Restart anyway?`),
     ).toBeTruthy();
   });
 });
 
-describe("AC5:Check for Updates' Restart to update goes the same way", () => {
+describe("AC5: Check for Updates' Restart to update goes the same way", () => {
   it("asks first from the dialog too, and its choice restarts once the agent finishes", async () => {
     const app = await withAgents(1);
     // Work in front, so the window's title bar is the only banner the menu harness finds.

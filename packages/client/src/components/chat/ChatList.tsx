@@ -107,7 +107,7 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
       >
         <span className="chat-row-title">{chatName(chat)}</span>
         {chat.queued && <span className="meta">{CHAT_COPY.queued}</span>}
-        {isWorking(chat) && !chat.waiting && !chat.queued && (
+        {isWorking(chat) && !chat.queued && (
           <span className="meta" data-working="">
             {CHAT_COPY.rowWorking}
           </span>

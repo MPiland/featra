@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChatBridge } from "../chats.ts";
 import { agentsFinished, restartAsks, type UpdatesBridge, type UpdateState } from "../updates.ts";
 import { useUpdateState } from "./useUpdates.ts";
@@ -44,9 +44,14 @@ export function useRestartToUpdate(
     setRestarts(restarts + 1);
   }
   useEffect(() => chats.working(setWorking), [chats]);
+  // Read through a ref, so a new bridge never installs a second time for the same wait.
+  const bridge = useRef(updates);
   useEffect(() => {
-    if (restarts > 0) updates?.install();
-  }, [restarts, updates]);
+    bridge.current = updates;
+  }, [updates]);
+  useEffect(() => {
+    if (restarts > 0) bridge.current?.install();
+  }, [restarts]);
 
   return {
     state,

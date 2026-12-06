@@ -2,6 +2,13 @@ import { useEffect, useRef } from "react";
 import { RESTART_COPY, UPDATE_COPY } from "../updates.ts";
 import { Button } from "./controls/Button.tsx";
 import type { RestartToUpdate } from "./useRestartToUpdate.ts";
+import { focusedElement } from "../utils/dom.ts";
+
+/** Focus is nowhere: the element that had it went away. */
+const fellToPage = () => {
+  const el = focusedElement();
+  return el === null || el === document.body;
+};
 
 /**
  * The title bar's Restart to update (STORY-89): shown once an update has downloaded. Featra never restarts on its own;
@@ -13,11 +20,13 @@ export function UpdateButton({ restart }: { restart: RestartToUpdate }) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   const restartButton = useRef<HTMLButtonElement>(null);
   const wasWaiting = useRef(waiting);
-  // The button clicked goes away as the wait starts or is cancelled: focus moves to the one that takes its place.
+  // The wait starts from the prompt, which goes: focus moves to Cancel restart. When the wait ends, focus moves back to
+  // Restart to update only if it was on the Cancel that went (it falls to the page), never away from where it is.
   useEffect(() => {
     if (wasWaiting.current === waiting) return;
     wasWaiting.current = waiting;
-    (waiting ? cancelButton : restartButton).current?.focus();
+    if (waiting) cancelButton.current?.focus();
+    else if (fellToPage()) restartButton.current?.focus();
   }, [waiting]);
   if (state.kind !== "ready") return null;
   return (

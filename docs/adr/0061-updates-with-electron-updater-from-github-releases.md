@@ -64,18 +64,21 @@ them it takes.
 - **Restart to update asks first while agents are working** (STORY-91). Whether a chat counts is the chat list's own
   rule (work-format's `isWorking`): its turn is running, or it is a story session Queued for a slot, which starts on
   its own. A chat waiting on an approval or a question mid-turn counts; one waiting on the user's reply doesn't. The
-  chat list marks each working row Working, but for one waiting on the user mid-turn, which has the dot instead and
-  still counts, and a Queued row, which says Queued. The server also counts a Dev Lead holding story notices it will
-  be sent once its turn is free (not while they wait for the user, after the user stopped its turn): a restart would
-  lose them. It counts the chats of every open project and pushes the count as it changes (`chat.working`), so a chat
+  chat list marks each working row that isn't Queued "Working", with the dot beside it when it waits on the user
+  mid-turn; a Queued row says Queued. A running row never waits on a reply, so the Working and Queued rows are the
+  count. The server also counts a Dev Lead holding story notices it will be sent once its turn is free: a restart
+  would lose them. Not while they wait for the user, after the user stopped its turn, so a restart is never stuck on
+  the user; those notices live only in the server's memory, so a restart then drops them (persisting them is on the
+  roadmap). It counts the chats of every open project and pushes the count as it changes (`chat.working`), so a chat
   in a project that isn't in front counts too. The push waits for the microtask after a change, so a step the
   server takes in passing, such as a story turn ending while the session queued behind it starts, never shows 0
   between two working counts. The restart itself is the window's: the title bar's button and Check for Updates'
   button both go through one hook. With none working it installs at once; with some it offers Restart anyway, Restart
   when they finish, and Cancel (the dismiss, focused first). Restart when they finish waits in the window, saying so in
   the title bar with a Cancel, and installs once the server counts none working; focus moves to that Cancel as the
-  wait starts and back to Restart to update when it is cancelled. Agents that finish while the prompt is open turn it
-  into "Agents have finished. Restart now?" with Restart now. A count the server can't give (it is
+  wait starts, and back to Restart to update when the wait ends, only if focus was on that Cancel (never taken from
+  elsewhere). Agents that finish while the prompt is open turn it into "No agents are working now. Restart now?"
+  with Restart now. A count the server can't give (it is
   unreachable) asks nothing, so the restart is never stuck behind it. The wait ends with the update: once it is no
   longer ready (its download was cleared) the wait is dropped, so it never installs later unasked. Main still installs
   whatever it is told to; it doesn't know about agents.
