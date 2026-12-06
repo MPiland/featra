@@ -2,7 +2,7 @@
 id: STORY-92
 type: story
 title: Update notice on macOS
-status: New
+status: In Progress
 parent: FEAT-24
 order: 4
 origin: planned
@@ -11,7 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
-branch: null
+branch: claude/story-92-update-notice-on-macos
 pr: null
 created: 2026-12-05T14:07:33Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-06T22:24:20Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
 ---
 
 ## Description
