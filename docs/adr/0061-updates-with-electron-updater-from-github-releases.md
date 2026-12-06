@@ -3,7 +3,8 @@
 Date: 2026-12-05 · Status: proposed
 
 Amends ADR 0040's consequence "Auto-update isn't possible yet". Amended 2026-12-06 (STORY-90): a check the user asks
-for shows its result, and automatic checks are a setting.
+for shows its result, and automatic checks are a setting. Amended 2026-12-06 (BUG-57): a check that doesn't hear back in time
+fails, and every check's outcome is logged.
 
 ## Context
 
@@ -57,6 +58,15 @@ them it takes.
   is turned off with the same words. Where it does but its updater didn't start, the check says it failed.
 - **One check at a time.** A check asked for while one runs (the startup or scheduled check, or a slow download)
   follows the running one and never starts a second.
+- **A check that doesn't hear back fails** (BUG-57). The releases feed read gets 30 s from the request to the last
+  byte; the download gets 60 s without progress, counted from its start and from each progress event, so a slow
+  download that keeps moving takes as long as it needs. Both values are in `apps/desktop/src/update-deadline.ts`
+  (`UPDATE_TIMEOUTS`) and are injectable, with the clock, for tests. Giving up aborts the request: the feed read's
+  `net.fetch`, or electron-updater's download through its `CancellationToken`, after which the next download uses a
+  new electron-updater updater, since electron-updater joins its own running check and download. The check ends as a
+  failed check with the usual plain words, and the next check starts fresh.
+- **Every check's outcome is logged**: up to date, downloading, ready (a ready update found again too), or failed with
+  the reason, so a log shows where a check stopped.
 - **Automatic checks are a setting**: "Check for updates automatically" in Settings > General, on by default. Off, the
   startup and scheduled checks don't run and only Help > Check for Updates checks. The schedule keeps running and
   reads the setting at each tick, so turning it back on takes effect at the next tick without a restart.

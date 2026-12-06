@@ -1,5 +1,6 @@
 import { CHECKING, wholePercent, type UpdateCheck, type UpdateState } from "@featra/client/bridge";
 import { feedReleases, pickUpdate, type Release } from "@featra/work-format/updates";
+import { after, bounded, UPDATE_TIMEOUTS, type After, type UpdateTimeouts } from "./update-deadline.ts";
 
 /**
  * Featra updating itself (STORY-89, ADR 0061). An installed Featra checks at startup and then every few hours: it reads
@@ -9,7 +10,8 @@ import { feedReleases, pickUpdate, type Release } from "@featra/work-format/upda
  *
  * Help > Check for Updates checks now, whatever the setting, and follows how the check goes (`onCheck`); with "Check
  * for updates automatically" off, that is the only check (STORY-90). There is only ever one check: one asked for while
- * another runs follows the running one.
+ * another runs follows the running one. A check whose feed or download doesn't answer in time (update-deadline.ts) fails,
+ * and its request is dropped, so the next check starts fresh (BUG-57). Every check's outcome is logged.
  */
 
 /** How often an installed Featra checks again, after the check at startup. */
@@ -19,9 +21,14 @@ export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 export interface Updater {
   /**
    * Downloads the release whose update files are in `folder` (a URL ending in /), calling `progress` (if given) with the
-   * percent done as it goes; rejects when it can't.
+   * percent done as it goes; rejects when it can't, or when `signal` aborts.
    */
-  download: (release: Release, folder: string, progress?: (percent: number) => void) => Promise<void>;
+  download: (
+    release: Release,
+    folder: string,
+    progress?: (percent: number) => void,
+    signal?: AbortSignal,
+  ) => Promise<void>;
   /** Quits, installs the downloaded release, and reopens Featra on it. */
   install: () => void;
 }
@@ -31,8 +38,8 @@ export interface UpdateServiceOptions {
   current: string;
   /** The repo's web address, where `releases.atom` and `releases/download/<tag>/` are. */
   repo: string;
-  /** Reads a URL's text; rejects on a network error or a status that isn't OK. */
-  fetchText: (url: string) => Promise<string>;
+  /** Reads a URL's text; rejects on a network error, a status that isn't OK, or when `signal` aborts. */
+  fetchText: (url: string, signal: AbortSignal) => Promise<string>;
   updater: Updater;
   /** Runs `check` every `ms`; returns the stop. */
   every: (ms: number, check: () => void) => () => void;
@@ -43,6 +50,10 @@ export interface UpdateServiceOptions {
   onState: (state: UpdateState) => void;
   /** Called as a check goes, for Help > Check for Updates. */
   onCheck: (check: UpdateCheck) => void;
+  /** How long the feed and the download may go unanswered; UPDATE_TIMEOUTS unless a test says otherwise. */
+  timeouts?: UpdateTimeouts;
+  /** The clock the waits run on; the real one unless a test fakes it. */
+  after?: After;
 }
 
 export interface UpdateService {
@@ -56,44 +67,61 @@ export interface UpdateService {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const seconds = (ms: number) => `${Math.round(ms / 1000)} s`;
 
 /** Checks now, then every CHECK_EVERY_MS, until stopped; each only while `automatic` says so. */
 export function startUpdates(o: UpdateServiceOptions): UpdateService {
   let state: UpdateState = { kind: "none" };
   let last: UpdateCheck | null = null;
   let checking: Promise<void> | null = null;
+  const { feedMs, downloadStallMs } = o.timeouts ?? UPDATE_TIMEOUTS;
+  const clock = o.after ?? after;
 
   const report = (next: UpdateCheck) => {
     last = next;
     o.onCheck(next);
   };
 
+  /** The release to take, from the feed; rejects when the feed fails or doesn't answer in time. */
+  async function latest(): Promise<Release | null> {
+    const feed = `${o.repo}/releases.atom`;
+    const why = `${feed} didn't answer in ${seconds(feedMs)}`;
+    const text = await bounded(clock, feedMs, why, (signal) => o.fetchText(feed, signal));
+    return pickUpdate(o.current, feedReleases(text));
+  }
+
   async function run() {
     report(CHECKING);
-    let release: Release | null;
-    try {
-      release = pickUpdate(o.current, feedReleases(await o.fetchText(`${o.repo}/releases.atom`)));
-    } catch (e) {
+    const release = await latest().catch((e: unknown) => {
       report({ kind: "checkFailed" });
       throw e;
-    }
+    });
     if (state.kind === "ready" && (!release || state.version === release.version)) {
+      o.log(`Update: Featra ${state.version} is ready`);
       report({ kind: "ready", version: state.version });
       return;
     }
     if (!release) {
+      o.log("Update: Featra is up to date");
       report({ kind: "upToDate" });
       return;
     }
     const { version } = release;
     o.log(`Update: downloading Featra ${version}`);
     report({ kind: "downloading", version, percent: 0 });
-    const progress = (p: number) => {
-      const percent = wholePercent(p);
-      if (last?.kind === "downloading" && percent !== last.percent) report({ kind: "downloading", version, percent });
-    };
+    const folder = `${o.repo}/releases/download/${encodeURIComponent(release.tag)}/`;
     try {
-      await o.updater.download(release, `${o.repo}/releases/download/${encodeURIComponent(release.tag)}/`, progress);
+      const stalled = `the download of Featra ${version} stopped for ${seconds(downloadStallMs)}`;
+      await bounded(clock, downloadStallMs, stalled, (signal, alive) => {
+        const progress = (p: number) => {
+          if (signal.aborted) return;
+          alive();
+          const percent = wholePercent(p);
+          if (last?.kind === "downloading" && percent !== last.percent)
+            report({ kind: "downloading", version, percent });
+        };
+        return o.updater.download(release, folder, progress, signal);
+      });
     } catch (e) {
       // electron-updater deletes the installer it had when a newer download fails, so an earlier ready is gone too.
       if (state.kind !== "none") {

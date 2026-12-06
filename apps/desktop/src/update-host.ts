@@ -5,12 +5,12 @@ import { testHooks } from "./test-hooks.ts";
 import { libraryUpdater, recordingUpdater, updateSource, type UpdateSource } from "./updater.ts";
 import { startUpdates, type Updater, type UpdateService } from "./updates.ts";
 
-/** How long a feed read may take before the check counts as failed (and waits for the next one). */
-const FEED_TIMEOUT_MS = 60_000;
-
-/** Reads a URL through Electron's network stack, which uses the system's proxy settings. */
-async function fetchText(url: string): Promise<string> {
-  const res = await net.fetch(url, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) });
+/**
+ * Reads a URL through Electron's network stack. The update service bounds the wait and aborts `signal` when it gives up
+ * (update-deadline.ts).
+ */
+async function fetchText(url: string, signal: AbortSignal): Promise<string> {
+  const res = await net.fetch(url, { signal });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return res.text();
 }
@@ -28,8 +28,9 @@ interface HostOptions {
 /** The download and install: electron-updater, loaded only here, in a Featra that really checks; or the e2e fake. */
 async function updaterFor(source: UpdateSource, log: (message: string) => void): Promise<Updater> {
   if (source.kind === "test") return recordingUpdater(testHooks.updates);
-  const { AppImageUpdater, NsisUpdater } = await import("electron-updater");
-  return libraryUpdater(process.platform === "win32" ? new NsisUpdater() : new AppImageUpdater(), log);
+  const lib = await import("electron-updater");
+  const library = () => (process.platform === "win32" ? new lib.NsisUpdater() : new lib.AppImageUpdater());
+  return libraryUpdater({ library, cancellation: () => new lib.CancellationToken() }, log);
 }
 
 /**
