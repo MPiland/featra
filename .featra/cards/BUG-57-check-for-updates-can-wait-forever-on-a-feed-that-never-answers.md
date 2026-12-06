@@ -2,7 +2,7 @@
 id: BUG-57
 type: bug
 title: Check for updates can wait forever on a feed that never answers
-status: New
+status: In Progress
 parent: FEAT-24
 order: 5
 origin: bug
@@ -11,7 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
-branch: null
+branch: claude/bug-57-update-check-timeout
 pr: null
 created: 2026-12-06T21:00:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-06T20:27:56Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
 ---
 
 ## Description
