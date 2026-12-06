@@ -2,7 +2,7 @@
 id: BUG-57
 type: bug
 title: Check for updates can wait forever on a feed that never answers
-status: In Progress
+status: Acceptance
 parent: FEAT-24
 order: 5
 origin: bug
@@ -24,6 +24,11 @@ history:
     field: status
     from: New
     to: In Progress
+    by: developer
+  - at: 2026-12-06T21:26:25Z
+    field: status
+    from: In Progress
+    to: Acceptance
     by: developer
 ---
 
