@@ -2,7 +2,7 @@
 id: STORY-90
 type: story
 title: Check for updates
-status: New
+status: In Progress
 parent: FEAT-24
 order: 2
 origin: planned
@@ -11,7 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
-branch: null
+branch: claude/story-90-check-for-updates
 pr: null
 created: 2026-12-05T14:07:33Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-06T15:30:06Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
 ---
 
 ## Description
