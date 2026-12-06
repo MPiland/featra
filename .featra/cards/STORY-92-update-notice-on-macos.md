@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-92-update-notice-on-macos
-pr: null
+pr: "126"
 created: 2026-12-05T14:07:33Z
 history:
   - at: 2026-12-05T14:07:33Z
