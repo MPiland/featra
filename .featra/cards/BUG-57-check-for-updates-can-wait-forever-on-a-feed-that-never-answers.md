@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-57-update-check-timeout
-pr: null
+pr: "125"
 created: 2026-12-06T21:00:00Z
 history:
   - at: 2026-12-06T21:00:00Z
