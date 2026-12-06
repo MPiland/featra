@@ -44,9 +44,10 @@ describe("which runs check for updates (STORY-89)", () => {
 /** electron-updater's updater as Featra drives it: what it was set to and called with. */
 function fakeLibrary(found: { isUpdateAvailable: boolean; updateInfo: { version: string } } | null) {
   const calls: string[] = [];
-  /** The feed options it was given, and its error listeners. */
+  /** The feed options it was given, and its error and download-progress listeners. */
   const feeds: unknown[] = [];
   const onError: ((e: Error) => void)[] = [];
+  const onProgress: ((info: { percent: number }) => void)[] = [];
   const lib: UpdaterLibrary & { errorListeners: number } = {
     autoDownload: true,
     autoInstallOnAppQuit: true,
@@ -62,12 +63,20 @@ function fakeLibrary(found: { isUpdateAvailable: boolean; updateInfo: { version:
     },
     downloadUpdate: async () => void calls.push("download"),
     quitAndInstall: (silent, runAfter) => void calls.push(`quitAndInstall:${silent}:${runAfter}`),
-    on: (_event, listener) => {
-      lib.errorListeners += 1;
-      onError.push(listener);
+    on: (event: "error" | "download-progress", listener: (value: never) => void) => {
+      if (event === "error") {
+        lib.errorListeners += 1;
+        onError.push(listener as (e: Error) => void);
+      } else onProgress.push(listener as (info: { percent: number }) => void);
     },
   };
-  return { lib, calls, feeds, emitError: (e: Error) => onError.forEach((l) => l(e)) };
+  return {
+    lib,
+    calls,
+    feeds,
+    emitError: (e: Error) => onError.forEach((l) => l(e)),
+    emitProgress: (percent: number) => onProgress.forEach((l) => l({ percent })),
+  };
 }
 
 describe("the updater over electron-updater (STORY-89)", () => {
@@ -133,5 +142,17 @@ describe("the updater over electron-updater (STORY-89)", () => {
     libraryUpdater(lib, (m) => void log.push(m));
     emitError(new Error("No update filepath provided"));
     expect(log).toEqual(["Updater error: No update filepath provided"]);
+  });
+
+  it("passes electron-updater's download progress to the download under way, and to nothing after it (STORY-90)", async () => {
+    const fake = fakeLibrary({ isUpdateAvailable: true, updateInfo: { version: "0.2.1" } });
+    fake.lib.downloadUpdate = async () => {
+      fake.emitProgress(12.5);
+      fake.emitProgress(100);
+    };
+    const heard: number[] = [];
+    await libraryUpdater(fake.lib, () => {}).download(release, FOLDER, (p) => void heard.push(p));
+    fake.emitProgress(50);
+    expect(heard).toEqual([12.5, 100]);
   });
 });

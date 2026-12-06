@@ -2,7 +2,8 @@
 
 Date: 2026-12-05 · Status: proposed
 
-Amends ADR 0040's consequence "Auto-update isn't possible yet".
+Amends ADR 0040's consequence "Auto-update isn't possible yet". Amended 2026-12-06 (STORY-90): a check the user asks
+for shows its result, and automatic checks are a setting.
 
 ## Context
 
@@ -46,8 +47,19 @@ them it takes.
 - **Only an installed Featra checks**: a packaged app on Windows, or the AppImage on Linux (`APPIMAGE` is set). A build
   from source, a dev run and a test run never check. An e2e run may point it at a local feed (`FEATRA_E2E=1` with a
   loopback `FEATRA_UPDATE_FEED`); there the download and install are recorded instead of made.
-- **A failure is logged, never shown.** A failed check or download writes one line to the main log and the next
-  check tries again. There is no dialog.
+- **An automatic check's failure is logged, never shown.** A failed check or download writes one line to the main log
+  and the next check tries again. There is no dialog.
+- **A check the user asks for shows how it goes** (STORY-90). Help > Check for Updates checks now, whatever the
+  setting below, and says Featra is up to date, shows the download's progress (electron-updater's `download-progress`,
+  in whole percents), says the update is ready with Restart to update, or says in plain words whether reading the
+  releases or the download failed. The error itself stays in the log. Closing the dialog leaves the check running.
+  Where Featra doesn't update itself (a build from source, and macOS until STORY-92), it says so, and the setting below
+  is turned off with the same words. Where it does but its updater didn't start, the check says it failed.
+- **One check at a time.** A check asked for while one runs (the startup or scheduled check, or a slow download)
+  follows the running one and never starts a second.
+- **Automatic checks are a setting**: "Check for updates automatically" in Settings > General, on by default. Off, the
+  startup and scheduled checks don't run and only Help > Check for Updates checks. The schedule keeps running and
+  reads the setting at each tick, so turning it back on takes effect at the next tick without a restart.
 
 ### Options not taken
 

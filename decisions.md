@@ -3965,3 +3965,21 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Restart without installing**: the startup check finds the installer electron-updater cached, matches its sha512 and reuses it; it isn't downloaded again. (The first report said it was; that was wrong.)
 - **`releases.atom` lists only about the 10 newest releases**: recorded in ADR 0061's consequences, with paging as a ROADMAP.md item.
 - **AC5's real install and reopen is checked by hand** once a release is out: install v0.2.0-alpha.1, then update to the next release. The tests fake the download and install.
+
+## 2026-12-06 — STORY-90: check for updates (developer)
+
+- **Help > Check for Updates** sits after Troubleshooting and before About Featra, in Title Case like the rest of the menu, in every desktop window (not a plain browser tab). It checks now, whatever the setting, and opens a dialog that follows the check: checking, up to date, the download's progress in whole percents (electron-updater's `download-progress`), ready with Restart to update, or a plain-words failure that names the step (reading the releases, or the download). The error itself stays in the main log. Closing the dialog leaves the check running.
+- **A separate check stream** (`UpdateCheck`, `updates:check` / `updates:check-changed`) beside STORY-89's update state, so the title bar's state keeps its meaning and its tests; a malformed check from main reads as a failed check, never as up to date.
+- **One check at a time**: a check asked for while one runs joins it and answers with where it stands.
+- **Where Featra doesn't update itself** (a build from source, and macOS until STORY-92) the dialog says so; STORY-92 replaces that on macOS with its notice.
+- **"Check for updates automatically"** (Settings > General, on by default) gates the startup and 4-hourly checks; the schedule keeps running and reads the setting at each tick, so turning it back on takes effect at the next tick without a restart or an immediate check.
+- **ADR 0061 amended** with these rules.
+- **Spec-changed tests**: the menu test's Help list now includes Check for Updates; the updater test's fake electron-updater tells `error` listeners from `download-progress` ones (its error-listener count still expects 1); the update service test's helper takes the setting and the check listener; the e2e feed helpers moved to `apps/desktop/e2e/update-feed.ts` to be shared. No assertion was removed or reordered.
+
+## 2026-12-06 — STORY-90: review fixes (developer)
+
+- **Only the sentence is a live region**: in the Check for Updates dialog `role="status"` is on the result's sentence, not around the progress bar, so a screen reader doesn't read out every percent; the bar carries its value (`aria-valuenow`). Spec-changed test: `update-check.test.tsx` now finds the bar and the percent in the dialog rather than in the status, and asserts the status is the sentence alone (stricter than before).
+- **The setting is off where Featra doesn't update itself**: the settings snapshot carries `updatesItself`, which main takes from the same update source that makes a check answer "unavailable" (update-host.ts), so STORY-92 turns both on for macOS together. There the switch is disabled and says "This copy of Featra doesn't update itself.", like the Close button row without a tray.
+- **An updater that didn't start is a failed check**: with an update source but no running service (electron-updater didn't load, logged), a check answers "checkFailed"; "unavailable" is only for no source. `startUpdateHost` now takes `env` and `platform` from main, so its handler is unit-tested with real code.
+- **One percent clamp and one set of check constants** (`wholePercent`, `CHECKING`, `UNAVAILABLE`) in the client's `updates.ts`, used by main too.
+- The setting's help now reads "When off, Featra checks only when you choose Help > Check for Updates."

@@ -15,6 +15,7 @@ import {
   type ProjectsSnapshot,
   type SettingsSnapshot,
   type UiState,
+  type UpdateCheck,
   type UpdateState,
   type WindowState,
   type WorkUpdate,
@@ -98,7 +99,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
   const roles = fakeRolesServer(calls, host);
   const needs = fakeNeedsServer(host.needs);
   const browser = fakeBrowserHost(calls, host.browserStart);
-  const updates = fakeUpdatesHost(calls, host.update);
+  const updates = fakeUpdatesHost(calls, host.update, host.updateCheck);
   const listOf = (dir: string) => cards.listOf(dir) ?? workLists.get(dir) ?? EMPTY_WORK_LIST;
   const bridge: FeatraBridge = {
     platform,
@@ -123,6 +124,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
       load: async (): Promise<SettingsSnapshot> => ({
         app: appSaves.at(-1) ?? DEFAULT_APP_SETTINGS,
         closeToTray: host.closeToTray === undefined ? { available: true, place: "tray" } : host.closeToTray,
+        updatesItself: host.updatesItself ?? true,
       }),
       saveApp: async (s) => void appSaves.push(s),
       loadProject: async (dir) => projectSettings(dir),
@@ -241,6 +243,8 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     clickNotification: (chat: string, dir?: string) => act(() => openChat(chat, dir)),
     /** Main says where the update stands (STORY-89): downloaded and ready, or none. */
     pushUpdate: (state: UpdateState) => act(() => updates.push(state)),
+    /** Main says how the check goes (STORY-90). */
+    pushCheck: (check: UpdateCheck) => act(() => updates.pushCheck(check)),
   };
 }
 
@@ -269,6 +273,7 @@ export function renderApp(
           ? null
           : { available: true, place: opts.platform === "darwin" ? "dock" : "tray" }
         : opts.closeToTray,
+    updatesItself: opts.updatesItself ?? opts.platform !== "web",
   };
   const startupSaves = fake.appSaves.length;
   render(

@@ -1,0 +1,48 @@
+import { CHECK_COPY, checkText, UPDATE_COPY, type UpdatesBridge } from "../updates.ts";
+import { Button } from "./controls/Button.tsx";
+import { Dialog } from "./Dialog.tsx";
+import { useUpdateCheck } from "./useUpdates.ts";
+
+/**
+ * Help > Check for Updates (STORY-90): checks now, or follows the check already running, and says how it goes: up to
+ * date, the newer release's download and its progress, ready to install, or what went wrong. Closing it leaves the
+ * check running; a downloaded update still shows Restart to update in the title bar.
+ */
+export function UpdateCheckDialog({ updates, onClose }: { updates: UpdatesBridge | undefined; onClose: () => void }) {
+  const check = useUpdateCheck(updates);
+  const ready = updates && check.kind === "ready";
+  return (
+    <Dialog
+      title={CHECK_COPY.menu}
+      onClose={onClose}
+      actions={
+        ready && (
+          <Button variant="primary" onClick={() => updates.install()}>
+            {UPDATE_COPY.restart}
+          </Button>
+        )
+      }
+    >
+      {/* Only the sentence is announced as it changes; the bar carries its value, so a screen reader doesn't read out
+          every percent. */}
+      <div className="update-check">
+        <p role="status">{checkText(check)}</p>
+        {check.kind === "downloading" && (
+          <div className="update-progress">
+            <span
+              className="update-bar"
+              role="progressbar"
+              aria-label={CHECK_COPY.progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={check.percent}
+            >
+              <span style={{ width: `${check.percent}%` }} />
+            </span>
+            <span>{check.percent}%</span>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}

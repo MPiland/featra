@@ -1,11 +1,10 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { parseVersion } from "@featra/work-format/versions";
 import { expect, test } from "./fixtures.ts";
 import { launch, tempUserData } from "./app.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { readManifest } from "../packaging/modules.ts";
 import { DESKTOP } from "../packaging/paths.ts";
+import { recorded, serveFeed } from "./update-feed.ts";
 
 /**
  * STORY-89: an installed Featra finds a newer release, downloads it in the background, and offers Restart to update in
@@ -13,31 +12,6 @@ import { DESKTOP } from "../packaging/paths.ts";
  * the platform: GitHub's releases.atom (a local server, FEATRA_UPDATE_FEED) and electron-updater's download and
  * install, which the e2e run records (`featraTest.updates`) instead of replacing the app under test.
  */
-const entry = (tag: string) =>
-  `<entry><id>tag:github.com,2008:Repository/1/${tag}</id>` +
-  `<link rel="alternate" type="text/html" href="https://github.com/MPiland/featra/releases/tag/${tag}"/></entry>`;
-
-/** A local releases feed listing `tags`, newest first as GitHub lists them; the paths asked for are kept. */
-async function serveFeed(tags: string[]) {
-  const asked: string[] = [];
-  const server = createServer((req, res) => {
-    asked.push(req.url ?? "");
-    res.writeHead(200, { "content-type": "application/atom+xml" }).end(`<feed>${tags.map(entry).join("")}</feed>`);
-  });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  const repo = `http://127.0.0.1:${(server.address() as AddressInfo).port}/MPiland/featra`;
-  return { repo, asked, close: () => new Promise((r) => server.close(r)) };
-}
-
-type App = Awaited<ReturnType<typeof launch>>["app"];
-
-const recorded = (app: App) =>
-  app.evaluate(
-    () =>
-      (globalThis as unknown as { featraTest: { updates: { downloaded: string[]; installs: number } } }).featraTest
-        .updates,
-  );
-
 test.describe("updates install themselves (STORY-89)", () => {
   test("a newer release downloads, Restart to update appears, and the click installs it", async () => {
     const { version } = await readManifest(DESKTOP);

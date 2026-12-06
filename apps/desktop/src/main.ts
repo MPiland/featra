@@ -177,6 +177,15 @@ if (!takeInstanceLock(app, userDataDir)) {
         win.webContents.send(IPC.notificationsOpenChat, { chat, project: projectDir });
       },
     });
+    // Featra updating itself (STORY-89): only an installed Featra checks; the window's Restart to update installs.
+    // Settings > General > Check for updates automatically is read at each check (STORY-90).
+    const updates = startUpdateHost({
+      log: (message) => log.info(message),
+      window: () => win,
+      automatic: () => appSettings.checkForUpdates,
+      env: process.env,
+      platform: process.platform,
+    });
     registerIpc({
       notifier,
       store,
@@ -187,6 +196,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       settings: {
         store: settingsStore,
         current: () => appSettings,
+        updatesItself: updates.updatesItself,
         async apply(next) {
           const closeChanged = next.closeButton !== appSettings.closeButton;
           appSettings = next;
@@ -208,8 +218,6 @@ if (!takeInstanceLock(app, userDataDir)) {
         },
       },
     });
-    // Featra updating itself (STORY-89): only an installed Featra checks; the window's Restart to update installs.
-    startUpdateHost({ log: (message) => log.info(message), window: () => win });
     let loggedQuit = false;
     app.on("before-quit", () => {
       lifecycle.onBeforeQuit();

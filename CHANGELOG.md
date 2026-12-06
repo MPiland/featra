@@ -7,6 +7,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 ### Added
 
 - On Windows and Linux, Featra downloads new releases in the background and shows Restart to update in the title bar when one is ready.
+- Check for a new version any time from Help > Check for Updates, or turn off automatic checks in Settings.
 - New projects get a changelog, and agents add a plain-language line to it for each change you'd notice.
 
 ### Changed
