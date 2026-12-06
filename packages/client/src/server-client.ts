@@ -43,6 +43,7 @@ export type WatchMethod =
   | "review.watch"
   | "chat.watch"
   | "chat.list"
+  | "chat.working"
   | "roles.watch"
   | "inbox.watch"
   | "inbox.asked"

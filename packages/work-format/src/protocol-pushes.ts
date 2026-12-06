@@ -1,7 +1,7 @@
 /** The frames the local server sends unasked (ADR 0015), part of protocol.ts's surface. */
 import type { CardView } from "./card-view-types.ts";
 import type { ChatEvent } from "./chat-events.ts";
-import type { ChatList } from "./chat-list.ts";
+import type { ChatList, WorkingAgents } from "./chat-list.ts";
 import type { Inbox, InboxItem } from "./inbox.ts";
 import type { NeedsList } from "./project-needs.ts";
 import type { FeatureReview } from "./review-types.ts";
@@ -22,6 +22,8 @@ export interface ServerPushes {
   "roles.list": RoleList;
   /** A row of the watched chat list changed, or a chat came or went: the whole new list. */
   "chat.list": ChatList;
+  /** The count of working agents changed (STORY-91): the new count. */
+  "chat.working": WorkingAgents;
   /** The Inbox changed: the whole new Inbox, for the watch the frame names. */
   "inbox.list": Inbox;
   /** A chat asked for an approval or an answer just now. */

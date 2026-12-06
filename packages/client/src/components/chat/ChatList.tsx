@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { chatName, EMPTY_CHAT_LIST, type ChatList as Chats } from "@featra/work-format/chat-list";
+import { chatName, EMPTY_CHAT_LIST, isWorking, type ChatList as Chats } from "@featra/work-format/chat-list";
 import { groupChats, nestChats } from "@featra/work-format/chat-nest";
 import { CHAT_COPY, type ChatBridge, type ChatRoleRef } from "../../chats.ts";
 import type { OpenChat } from "./ChatView.tsx";
@@ -78,13 +78,29 @@ interface RowProps {
 
 type Hover = ReturnType<typeof useHoverCard> & { answering?: Answering };
 
+/**
+ * What a row says of its agent: Queued for a story slot, Working (waiting on you mid-turn too, with the dot beside it),
+ * or Ended for a subagent; none for a chat at rest. The Working and Queued rows are what Restart to update counts.
+ */
+function rowMarker(chat: Chat): string | null {
+  if (chat.queued) return CHAT_COPY.queued;
+  if (isWorking(chat)) return CHAT_COPY.rowWorking;
+  return chat.subagent ? CHAT_COPY.ended : null;
+}
+
 function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: RowProps) {
   const question = hover.answering?.questions.get(chat.id);
   const shown = hover.open === chat.id && question !== undefined;
   const { row, item } = hover.props(chat.id);
   const cardId = `answer-card-${chat.id}`;
+  // Queued, Working or Ended sit beside the row's button, so its name stays the chat's title (STORY-91); the button
+  // is described by it instead, or by the question while its answer card is open (STORY-86).
+  const working = isWorking(chat) && !chat.queued;
+  const marker = rowMarker(chat);
+  const markerId = `chat-marker-${chat.id}`;
+  const describedBy = shown ? `${cardId}-question` : marker ? markerId : undefined;
   return (
-    <li {...item}>
+    <li {...item} className="chat-item">
       <button
         type="button"
         className={chat.id === current ? "nav chat-row on" : "nav chat-row"}
@@ -95,7 +111,7 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
         aria-haspopup={question ? "dialog" : undefined}
         aria-expanded={question ? shown : undefined}
         aria-controls={shown ? cardId : undefined}
-        aria-describedby={shown ? `${cardId}-question` : undefined}
+        aria-describedby={describedBy}
         onPointerEnter={row.onPointerEnter}
         onPointerDown={row.onPointerDown}
         onFocus={row.onFocus}
@@ -106,14 +122,17 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
         }}
       >
         <span className="chat-row-title">{chatName(chat)}</span>
-        {chat.queued && <span className="meta">{CHAT_COPY.queued}</span>}
-        {chat.subagent && !chat.running && <span className="meta">{CHAT_COPY.ended}</span>}
         {chat.waiting && (
           <span className="chat-dot" data-waiting={chat.waiting}>
             <span className="sr-only">{CHAT_COPY.waiting}</span>
           </span>
         )}
       </button>
+      {marker && (
+        <span id={markerId} className="meta chat-marker" data-working={working ? "" : undefined}>
+          {marker}
+        </span>
+      )}
       {shown && hover.answering && (
         <AnswerCard
           key={question.id}
@@ -132,7 +151,7 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
           onAnswered={() => hover.answered(chat.id)}
         />
       )}
-      {chat.subagent && !chat.running && onArchive && (
+      {chat.subagent && !isWorking(chat) && onArchive && (
         <Button
           className="chat-archive"
           label={CHAT_COPY.archiveSubagent(chatName(chat))}

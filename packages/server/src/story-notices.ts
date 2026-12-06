@@ -29,6 +29,8 @@ export interface NoticeHost {
   send: (id: string, text: string) => void;
   /** Asks the user a story session's question in its own chat (the path of a story with no Dev Lead). */
   askUser: (c: Chat, request: Asked) => Promise<QuestionDecision>;
+  /** Which Dev Leads hold notices still to send may have changed (STORY-91: they count as working). */
+  pendingChanged?: () => void;
   log: (message: string) => void;
 }
 
@@ -53,11 +55,16 @@ export interface StoryNotices {
   from: (id: string, notice: Notice) => void;
   /** The Dev Lead chat story session `id`'s notices go to, or null when there is none that can be told (STORY-73). */
   lead: (id: string) => string | null;
+  /**
+   * Whether Dev Lead `id` holds notices it will be sent on its own, once its turn is free (STORY-91: a restart would
+   * lose them). Not while they wait for the user, after the user stopped its turn.
+   */
+  pending: (id: string) => boolean;
   /** A chat's agent ended: what it held, notices and questions, goes with it. */
   forget: (c: Chat) => void;
 }
 
-export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHost): StoryNotices {
+export function createStoryNotices({ chats, open, send, askUser, pendingChanged, log }: NoticeHost): StoryNotices {
   const pending = new Map<string, Notice[]>();
   const chains = new Map<string, Promise<void>>();
   /** The questions a story session's turn asked its Dev Lead, until the turn ends. */
@@ -66,6 +73,13 @@ export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHo
   const held = new Map<string, Notice[]>();
   /** Dev Leads whose last turn the user stopped: their notices wait for a turn that isn't a stop. */
   const stopped = new Set<string>();
+  const changed = () => pendingChanged?.();
+  /** Sets or clears the notices Dev Lead `id` holds, telling the working count (STORY-91). */
+  const hold = (id: string, notices: Notice[]) => {
+    if (notices.length > 0) pending.set(id, notices);
+    else pending.delete(id);
+    changed();
+  };
 
   /** The chat that started the story, when it can still be told: not gone, not closed, and a chat that can run. */
   function leadOf(c: Chat): Chat | null {
@@ -80,7 +94,7 @@ export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHo
     if (!pending.get(id)?.length || stopped.has(id)) return;
     const lead = chats.get(id);
     if (!lead || lead.closed) {
-      pending.delete(id);
+      hold(id, []);
       return;
     }
     await open(id);
@@ -90,9 +104,7 @@ export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHo
     if (notices.length === 0) return;
     send(id, noticeMessage(notices));
     // Only what was sent goes: a send that threw leaves them for the next idle, and a notice that came meanwhile stays.
-    const rest = (pending.get(id) ?? []).slice(notices.length);
-    if (rest.length > 0) pending.set(id, rest);
-    else pending.delete(id);
+    hold(id, (pending.get(id) ?? []).slice(notices.length));
   }
 
   /** One delivery after another per chat, so two notices at once are never two messages. */
@@ -102,7 +114,7 @@ export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHo
       .catch((err: unknown) => {
         // Only a Dev Lead that can't be told again loses them; a transient error keeps them for the next idle.
         const lead = chats.get(id);
-        if (!lead || lead.closed || lead.refusal !== null) pending.delete(id);
+        if (!lead || lead.closed || lead.refusal !== null) hold(id, []);
         log(`A story notice couldn't reach the Dev Lead's chat: ${errorMessage(err)}`);
       });
     chains.set(id, next);
@@ -112,7 +124,7 @@ export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHo
   }
 
   function post(lead: Chat, notice: Notice) {
-    pending.set(lead.id, [...(pending.get(lead.id) ?? []), notice]);
+    hold(lead.id, [...(pending.get(lead.id) ?? []), notice]);
     deliver(lead.id);
   }
 
@@ -144,6 +156,7 @@ export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHo
           stopped.delete(c.id);
           if (pending.has(c.id)) deliver(c.id);
         }
+        changed();
         return;
       }
       const requests = asking.get(c.id);
@@ -199,11 +212,12 @@ export function createStoryNotices({ chats, open, send, askUser, log }: NoticeHo
       const c = chats.get(id);
       return c?.summary.story ? (leadOf(c)?.id ?? null) : null;
     },
+    pending: (id) => (pending.get(id)?.length ?? 0) > 0 && !stopped.has(id),
     forget(c) {
       asking.delete(c.id);
       held.delete(c.id);
-      pending.delete(c.id);
       stopped.delete(c.id);
+      hold(c.id, []);
     },
   };
 }

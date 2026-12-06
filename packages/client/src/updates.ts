@@ -38,6 +38,30 @@ export const UPDATE_COPY = {
   ready: (version: string) => `Featra ${version} is ready`,
 } as const;
 
+/** The words of Restart to update with agents at work (STORY-91). */
+export const RESTART_COPY = {
+  title: "Restart to update",
+  working: (n: number) =>
+    n === 1 ? "1 agent is working. Restart anyway?" : `${n} agents are working. Restart anyway?`,
+  /** The prompt once the agents finished while it was open. */
+  finished: "No agents are working now. Restart now?",
+  now: "Restart now",
+  anyway: "Restart anyway",
+  whenDone: (n: number) => (n === 1 ? "Restart when it finishes" : "Restart when they finish"),
+  waiting: "Restarting when agents finish",
+  cancel: "Cancel",
+  cancelLabel: "Cancel restart",
+} as const;
+
+/**
+ * Whether Restart to update asks first (STORY-91): only when agents are working. A count the server hasn't given
+ * (null: it isn't reachable) asks nothing, so the restart is never stuck on it.
+ */
+export const restartAsks = (working: number | null): working is number => working !== null && working > 0;
+
+/** Whether a restart waiting for agents to finish can go now: the server says none is working. */
+export const agentsFinished = (working: number | null): boolean => working === 0;
+
 /** The words of Help > Check for Updates and its setting (STORY-90). */
 export const CHECK_COPY = {
   menu: "Check for Updates",

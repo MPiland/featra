@@ -51,6 +51,19 @@
 .tb-update {
   display: flex;
   align-items: center;
+  gap: var(--space-1);
+}
+
+/* The restart waiting for agents to finish (STORY-91): quiet words before its Cancel. */
+.tb-update-wait {
+  font-size: var(--text-sm);
+  color: var(--tx2);
+  white-space: nowrap;
+}
+
+/* Empty until the wait starts: out of the row's flow, but still a live region. */
+.tb-update-wait:empty {
+  position: absolute;
 }
 
 .sep {

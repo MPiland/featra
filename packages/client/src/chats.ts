@@ -18,7 +18,13 @@ import {
 } from "@featra/work-format/chat";
 import { normalizeChatEvent, normalizeChatSnapshot, type ChatEvent } from "@featra/work-format/chat-events";
 import { normalizeControlState, type ChatControlState, type SettingsChange } from "@featra/work-format/chat-controls";
-import { EMPTY_CHAT_LIST, normalizeChatList, type ChatList, type ChatRoleRef } from "@featra/work-format/chat-list";
+import {
+  EMPTY_CHAT_LIST,
+  normalizeChatList,
+  normalizeWorking,
+  type ChatList,
+  type ChatRoleRef,
+} from "@featra/work-format/chat-list";
 import { assertNever, errorMessage, isRecord } from "@featra/work-format/guards";
 import type { ModeInfo } from "@featra/work-format/modes";
 import { normalizeRoles, type Role } from "@featra/work-format/roles";
@@ -91,6 +97,11 @@ export interface ChatBridge {
   browserTools?: (id: string, on?: boolean) => Promise<BrowserToolsResult>;
   /** Calls back with the project's chat list now and on every change; returns the stop. */
   list: (dir: string, listener: (update: ChatListUpdate) => void) => () => void;
+  /**
+   * Calls back with how many agents are working across every open project, now and on every change, by the chat
+   * list's rule (STORY-91); null while the server can't say (its connection dropped). Returns the stop.
+   */
+  working: (listener: (count: number | null) => void) => () => void;
   /** Saves the files the composer attaches (STORY-84), where the host can; none in a browser tab. */
   attach?: AttachmentsBridge;
 }
@@ -230,6 +241,12 @@ export function serverChats(server: ServerClient): ChatBridge {
         },
       );
     },
+    working: (listener) =>
+      server.watch(
+        "chat.working",
+        {},
+        { data: (raw) => listener(normalizeWorking(raw).count), error: () => listener(null) },
+      ),
   };
 }
 
@@ -254,6 +271,10 @@ export function noChats(error: string): ChatBridge {
     // No chats is the whole truth here, not an out-of-date list.
     list(_dir, listener) {
       listener({ list: EMPTY_CHAT_LIST, error: null });
+      return () => {};
+    },
+    working(listener) {
+      listener(0);
       return () => {};
     },
   };

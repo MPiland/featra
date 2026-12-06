@@ -20,6 +20,7 @@ import { SettingsView } from "./components/settings/SettingsView.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
 import { useProjects } from "./components/useProjects.tsx";
+import { useRestartToUpdate } from "./components/useRestartToUpdate.ts";
 import { usePrFocus } from "./components/usePrFocus.ts";
 import { useProjectSetup } from "./components/useProjectSetup.tsx";
 import { useShortcuts } from "./components/useShortcuts.tsx";
@@ -45,7 +46,7 @@ export interface AppProps {
   initialProjects: ProjectsSnapshot;
 }
 
-type OpenDialog = "about" | "resetAppData" | "checkForUpdates" | "newChat" | null;
+type OpenDialog = "about" | "resetAppData" | "checkForUpdates" | "restartToUpdate" | "newChat" | null;
 
 const sameUiState = (a: UiState, b: UiState) =>
   a.sidebarCollapsed === b.sidebarCollapsed &&
@@ -68,6 +69,8 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
   const view = viewDef(entryView(entry) ?? "work");
   const collapsed = ui.sidebarCollapsed;
   const windowState = useWindowSync(bridge, ui.zoomFactor, settings.app.theme);
+  // Restart to update, from the title bar or Check for Updates: asks first when agents are working (STORY-91).
+  const restart = useRestartToUpdate(bridge.updates, bridge.chats, () => setDialog("restartToUpdate"));
 
   const toggleSidebar = useCallback(() => {
     // Collapsing makes the sidebar inert; move keyboard focus out first so it isn't stranded.
@@ -216,6 +219,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
           onForward={forward}
           menu={menu}
           windowState={windowState}
+          restart={restart}
         />
         <div className={collapsed ? "app collapsed" : "app"}>
           <Sidebar
@@ -309,6 +313,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
         dialog={dialog}
         info={info}
         updates={bridge.updates}
+        restart={restart}
         onClose={() => setDialog(null)}
         onReset={() => bridge.app.resetAppData()}
       />
