@@ -1,6 +1,7 @@
 // The host's setup of a project folder and its app commands, as fakes for the harness: in memory, each call recorded.
 import { SETUP_ITEM_IDS } from "@featra/work-format/setup-plan";
 import {
+  CHECKING,
   NO_UPDATE,
   type FeatraBridge,
   type ProjectSetup,
@@ -75,7 +76,7 @@ function pushed<T>(initial: T) {
  */
 export function fakeUpdatesHost(calls: string[], initial: UpdateState = NO_UPDATE, check?: UpdateCheck) {
   const state = pushed(initial);
-  const checks = pushed<UpdateCheck>(check ?? { kind: "checking" });
+  const checks = pushed<UpdateCheck>(check ?? CHECKING);
   const bridge: UpdatesBridge = {
     state: async () => state.now(),
     onState: state.listen,

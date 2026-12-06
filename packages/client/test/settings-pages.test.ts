@@ -13,6 +13,7 @@ import {
 const snapshot = (closeToTray: SettingsSnapshot["closeToTray"]): SettingsSnapshot => ({
   app: DEFAULT_APP_SETTINGS,
   closeToTray,
+  updatesItself: true,
 });
 
 describe("settings pages", () => {

@@ -53,7 +53,8 @@ them it takes.
   setting below, and says Featra is up to date, shows the download's progress (electron-updater's `download-progress`,
   in whole percents), says the update is ready with Restart to update, or says in plain words whether reading the
   releases or the download failed. The error itself stays in the log. Closing the dialog leaves the check running.
-  Where Featra doesn't update itself (a build from source), it says so.
+  Where Featra doesn't update itself (a build from source, and macOS until STORY-92), it says so, and the setting below
+  is turned off with the same words. Where it does but its updater didn't start, the check says it failed.
 - **One check at a time.** A check asked for while one runs (the startup or scheduled check, or a slow download)
   follows the running one and never starts a second.
 - **Automatic checks are a setting**: "Check for updates automatically" in Settings > General, on by default. Off, the

@@ -124,6 +124,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
       load: async (): Promise<SettingsSnapshot> => ({
         app: appSaves.at(-1) ?? DEFAULT_APP_SETTINGS,
         closeToTray: host.closeToTray === undefined ? { available: true, place: "tray" } : host.closeToTray,
+        updatesItself: host.updatesItself ?? true,
       }),
       saveApp: async (s) => void appSaves.push(s),
       loadProject: async (dir) => projectSettings(dir),
@@ -272,6 +273,7 @@ export function renderApp(
           ? null
           : { available: true, place: opts.platform === "darwin" ? "dock" : "tray" }
         : opts.closeToTray,
+    updatesItself: opts.updatesItself ?? opts.platform !== "web",
   };
   const startupSaves = fake.appSaves.length;
   render(

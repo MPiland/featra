@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { NO_UPDATE, type UpdateCheck, type UpdatesBridge, type UpdateState } from "../updates.ts";
+import {
+  CHECKING,
+  NO_UPDATE,
+  UNAVAILABLE,
+  type UpdateCheck,
+  type UpdatesBridge,
+  type UpdateState,
+} from "../updates.ts";
 
 /** Something main answers when asked and then pushes each change of. */
 interface Feed<T> {
@@ -40,9 +47,6 @@ const CHECK: Feed<UpdateCheck> = {
   ask: (u) => u.check(),
   listen: (u, l) => u.onCheck(l),
 };
-
-const CHECKING: UpdateCheck = { kind: "checking" };
-const UNAVAILABLE: UpdateCheck = { kind: "unavailable" };
 
 /** The update's state as the host reports it: what it says now, then each change (STORY-89). */
 export const useUpdateState = (updates: UpdatesBridge | undefined): UpdateState => useFed(STATE, NO_UPDATE, updates);

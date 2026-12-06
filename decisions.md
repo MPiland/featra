@@ -3975,3 +3975,11 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **"Check for updates automatically"** (Settings > General, on by default) gates the startup and 4-hourly checks; the schedule keeps running and reads the setting at each tick, so turning it back on takes effect at the next tick without a restart or an immediate check.
 - **ADR 0061 amended** with these rules.
 - **Spec-changed tests**: the menu test's Help list now includes Check for Updates; the updater test's fake electron-updater tells `error` listeners from `download-progress` ones (its error-listener count still expects 1); the update service test's helper takes the setting and the check listener; the e2e feed helpers moved to `apps/desktop/e2e/update-feed.ts` to be shared. No assertion was removed or reordered.
+
+## 2026-12-06 — STORY-90: review fixes (developer)
+
+- **Only the sentence is a live region**: in the Check for Updates dialog `role="status"` is on the result's sentence, not around the progress bar, so a screen reader doesn't read out every percent; the bar carries its value (`aria-valuenow`). Spec-changed test: `update-check.test.tsx` now finds the bar and the percent in the dialog rather than in the status, and asserts the status is the sentence alone (stricter than before).
+- **The setting is off where Featra doesn't update itself**: the settings snapshot carries `updatesItself`, which main takes from the same update source that makes a check answer "unavailable" (update-host.ts), so STORY-92 turns both on for macOS together. There the switch is disabled and says "This copy of Featra doesn't update itself.", like the Close button row without a tray.
+- **An updater that didn't start is a failed check**: with an update source but no running service (electron-updater didn't load, logged), a check answers "checkFailed"; "unavailable" is only for no source. `startUpdateHost` now takes `env` and `platform` from main, so its handler is unit-tested with real code.
+- **One percent clamp and one set of check constants** (`wholePercent`, `CHECKING`, `UNAVAILABLE`) in the client's `updates.ts`, used by main too.
+- The setting's help now reads "When off, Featra checks only when you choose Help > Check for Updates."

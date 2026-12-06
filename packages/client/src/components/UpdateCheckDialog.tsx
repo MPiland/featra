@@ -23,8 +23,10 @@ export function UpdateCheckDialog({ updates, onClose }: { updates: UpdatesBridge
         )
       }
     >
-      <div role="status" className="update-check">
-        <p>{checkText(check)}</p>
+      {/* Only the sentence is announced as it changes; the bar carries its value, so a screen reader doesn't read out
+          every percent. */}
+      <div className="update-check">
+        <p role="status">{checkText(check)}</p>
         {check.kind === "downloading" && (
           <div className="update-progress">
             <span

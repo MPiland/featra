@@ -42,6 +42,8 @@ export interface HostOptions extends ChatHost, RolesHost {
   /** Whether Start queues the story's session instead of starting it, as a project at its limit does. Default: starts. */
   queueStories?: boolean;
   closeToTray?: CloseToTraySupport;
+  /** Whether this Featra updates itself (STORY-90). Default: yes, in a desktop window. */
+  updatesItself?: boolean;
   /** The current project, or null for none. Default: PROJECT. */
   project?: ProjectRef | null;
   /** Every known project. Default: the current one only. */

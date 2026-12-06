@@ -32,15 +32,15 @@ describe("Help > Check for Updates (STORY-90)", () => {
   it("shows the download's progress, then offers Restart to update once it is ready", async () => {
     const { dialog, status, pushCheck, user, calls } = await checkForUpdates();
     pushCheck({ kind: "downloading", version: "0.2.1", percent: 42 });
-    expect(within(status).getByText("Downloading Featra 0.2.1")).toBeTruthy();
-    const bar = within(status).getByRole("progressbar", { name: "Download progress" });
+    expect(status.textContent).toBe("Downloading Featra 0.2.1");
+    const bar = within(dialog).getByRole("progressbar", { name: "Download progress" });
     expect(bar.getAttribute("aria-valuenow")).toBe("42");
-    expect(within(status).getByText("42%")).toBeTruthy();
+    expect(within(dialog).getByText("42%")).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Restart to update" })).toBeNull();
 
     pushCheck({ kind: "ready", version: "0.2.1" });
     expect(status.textContent).toBe("Featra 0.2.1 is ready");
-    expect(within(status).queryByRole("progressbar")).toBeNull();
+    expect(within(dialog).queryByRole("progressbar")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Restart to update" }));
     expect(calls).toContain("updates.install");
   });
@@ -55,8 +55,9 @@ describe("Help > Check for Updates (STORY-90)", () => {
 
   it("follows a check already running, showing where it is", async () => {
     const running: UpdateCheck = { kind: "downloading", version: "0.2.1", percent: 30 };
-    const { status } = await checkForUpdates({ updateCheck: running });
-    expect(await within(status).findByText("30%")).toBeTruthy();
+    const { dialog, status } = await checkForUpdates({ updateCheck: running });
+    expect(await within(dialog).findByText("30%")).toBeTruthy();
+    expect(status.textContent).toBe("Downloading Featra 0.2.1");
   });
 
   it("says so where Featra doesn't update itself (a build from source)", async () => {
@@ -110,5 +111,15 @@ describe("Settings > General > Check for updates automatically (STORY-90)", () =
     expect(toggle().getAttribute("aria-checked")).toBe("false");
     await app.user.click(toggle());
     expect(app.appSaved().at(-1)).toMatchObject({ checkForUpdates: true });
+  });
+
+  it("can't be changed, and says why, where Featra doesn't update itself", async () => {
+    const app = renderApp({ updatesItself: false });
+    await openSettings(app.user, "General");
+    expect(toggle().hasAttribute("disabled")).toBe(true);
+    const why = screen.getByText("This copy of Featra doesn't update itself.");
+    expect(toggle().getAttribute("aria-describedby")).toContain(why.id);
+    await app.user.click(toggle());
+    expect(app.appSaved()).toEqual([]);
   });
 });

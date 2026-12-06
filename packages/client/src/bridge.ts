@@ -245,7 +245,7 @@ export function browserBridge(storage: Storage = window.localStorage): FeatraBri
       setTheme() {},
     },
     settings: {
-      load: async () => normalizeSettingsSnapshot({ app: readSettings(), closeToTray: null }),
+      load: async () => normalizeSettingsSnapshot({ app: readSettings(), closeToTray: null, updatesItself: false }),
       async saveApp(settings) {
         storage.setItem(SETTINGS_KEY, JSON.stringify(normalizeAppSettings(settings)));
       },

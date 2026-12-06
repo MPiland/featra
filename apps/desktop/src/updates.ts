@@ -1,4 +1,4 @@
-import type { UpdateCheck, UpdateState } from "@featra/client/bridge";
+import { CHECKING, wholePercent, type UpdateCheck, type UpdateState } from "@featra/client/bridge";
 import { feedReleases, pickUpdate, type Release } from "@featra/work-format/updates";
 
 /**
@@ -57,9 +57,6 @@ export interface UpdateService {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A download's percent, whole and between 0 and 100. */
-const wholePercent = (p: number) => (Number.isFinite(p) ? Math.min(100, Math.max(0, Math.floor(p))) : 0);
-
 /** Checks now, then every CHECK_EVERY_MS, until stopped; each only while `automatic` says so. */
 export function startUpdates(o: UpdateServiceOptions): UpdateService {
   let state: UpdateState = { kind: "none" };
@@ -72,7 +69,7 @@ export function startUpdates(o: UpdateServiceOptions): UpdateService {
   };
 
   async function run() {
-    report({ kind: "checking" });
+    report(CHECKING);
     let release: Release | null;
     try {
       release = pickUpdate(o.current, feedReleases(await o.fetchText(`${o.repo}/releases.atom`)));

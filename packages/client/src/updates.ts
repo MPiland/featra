@@ -25,6 +25,14 @@ export type UpdateCheck =
   | { kind: "downloadFailed"; version: string }
   | { kind: "unavailable" };
 
+/** A check starting, or joined as it starts. */
+export const CHECKING: UpdateCheck = { kind: "checking" };
+/** Where Featra doesn't update itself. */
+export const UNAVAILABLE: UpdateCheck = { kind: "unavailable" };
+
+/** A download's percent, whole and between 0 and 100; anything not a number is 0. */
+export const wholePercent = (p: number) => (Number.isFinite(p) ? Math.min(100, Math.max(0, Math.floor(p))) : 0);
+
 export const UPDATE_COPY = {
   restart: "Restart to update",
   ready: (version: string) => `Featra ${version} is ready`,
@@ -41,7 +49,7 @@ export const CHECK_COPY = {
   downloadFailed: (version: string) => `Couldn't download Featra ${version}. Try again later.`,
   unavailable: "This copy of Featra doesn't update itself.",
   setting: "Check for updates automatically",
-  settingHelp: "Off, Featra checks only when you choose Help > Check for Updates.",
+  settingHelp: "When off, Featra checks only when you choose Help > Check for Updates.",
 } as const;
 
 /** What the dialog says about a check. */
@@ -88,7 +96,7 @@ export function normalizeUpdateCheck(value: unknown): UpdateCheck {
       return versioned(version) ? { kind, version } : { kind: "checkFailed" };
     case "downloading":
       return versioned(version) && typeof percent === "number" && Number.isFinite(percent)
-        ? { kind, version, percent: Math.min(100, Math.max(0, Math.floor(percent))) }
+        ? { kind, version, percent: wholePercent(percent) }
         : { kind: "checkFailed" };
     default:
       return { kind: "checkFailed" };

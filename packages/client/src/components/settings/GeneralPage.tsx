@@ -10,6 +10,8 @@ import { SettingsGroup } from "./SettingsGroup.tsx";
 export interface GeneralPageProps {
   app: AppSettings;
   support: NonNullable<CloseToTraySupport>;
+  /** Whether this Featra updates itself; where it doesn't, its automatic checks setting does nothing. */
+  updatesItself: boolean;
   onChange: (patch: Partial<AppSettings>) => void;
 }
 
@@ -17,7 +19,7 @@ export interface GeneralPageProps {
  * General: what the window's close button does, when an agent's request reaches the Inbox and the desktop, and whether
  * Featra checks for updates on its own.
  */
-export function GeneralPage({ app, support, onChange }: GeneralPageProps) {
+export function GeneralPage({ app, support, updatesItself, onChange }: GeneralPageProps) {
   const id = "app-closeButton";
   return (
     <>
@@ -67,12 +69,18 @@ export function GeneralPage({ app, support, onChange }: GeneralPageProps) {
         </SettingRow>
       </SettingsGroup>
       <SettingsGroup title="Updates">
-        <SettingRow id="app-checkForUpdates" label={CHECK_COPY.setting} help={CHECK_COPY.settingHelp}>
+        <SettingRow
+          id="app-checkForUpdates"
+          label={CHECK_COPY.setting}
+          help={CHECK_COPY.settingHelp}
+          status={updatesItself ? undefined : CHECK_COPY.unavailable}
+        >
           {(aria) => (
             <Switch
               id="app-checkForUpdates"
               checked={app.checkForUpdates}
               onChange={(checkForUpdates) => onChange({ checkForUpdates })}
+              disabled={!updatesItself}
               {...aria}
             />
           )}
