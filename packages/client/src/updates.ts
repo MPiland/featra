@@ -43,6 +43,9 @@ export const RESTART_COPY = {
   title: "Restart to update",
   working: (n: number) =>
     n === 1 ? "1 agent is working. Restart anyway?" : `${n} agents are working. Restart anyway?`,
+  /** The prompt once the agents finished while it was open. */
+  finished: "Agents have finished. Restart now?",
+  now: "Restart now",
   anyway: "Restart anyway",
   whenDone: (n: number) => (n === 1 ? "Restart when it finishes" : "Restart when they finish"),
   waiting: "Restarting when agents finish",

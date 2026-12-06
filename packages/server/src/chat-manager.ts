@@ -109,8 +109,14 @@ export function createChatManager({
   const tell = <T>(listeners: Iterable<(value: T) => void>, value: T) => tellAll(listeners, value, log);
   const lists = createListWatchers(list, same, log);
   const turnEnds = new Set<(id: string) => void>();
-  // Every open project's chats: how many agents are working (STORY-91), told as any row changes.
-  const working = createWorkingWatch(() => [...chats.values()].filter((c) => !c.closed).map((c) => c.summary), log);
+  // Every open project's chats: how many agents are working (STORY-91), told as any row or held notice changes.
+  const working = createWorkingWatch(
+    () =>
+      [...chats.values()]
+        .filter((c) => !c.closed)
+        .map((c) => ({ summary: c.summary, holdsWork: notices.pending(c.id) })),
+    log,
+  );
   const listChanged = (dir: string) => {
     lists.changed(dir);
     working.changed();
@@ -213,6 +219,7 @@ export function createChatManager({
     open,
     send: (id, text) => send(id, text),
     askUser: (c, request) => desk.ask({ ...request, chat: c.id }, new AbortController().signal),
+    pendingChanged: () => working.changed(),
     log,
   });
 

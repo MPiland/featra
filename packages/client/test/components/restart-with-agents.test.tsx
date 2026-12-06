@@ -106,14 +106,40 @@ describe("AC2: Restart when they finish waits until no agent is working", () => 
     expect(installs(app)).toBe(0);
   });
 
-  it("restarts at once when the agent finished while the prompt was open", async () => {
+  it("says the agents have finished when they did while the prompt was open, and restarts at once", async () => {
     const app = await withAgents(1);
     await clickRestart(app);
     turnEnds(app, "chat-1");
-    expect(within(prompt()!).getByText("1 agent is working. Restart anyway?")).toBeTruthy();
+    expect(within(prompt()!).getByText("Agents have finished. Restart now?")).toBeTruthy();
+    expect(
+      within(prompt()!)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Cancel", "Restart now"]);
     expect(installs(app)).toBe(0);
-    await app.user.click(inPrompt("Restart when it finishes"));
+    await app.user.click(inPrompt("Restart now"));
     expect(installs(app)).toBe(1);
+  });
+
+  it("moves focus to Cancel restart as the wait starts, and back to Restart to update when it's cancelled", async () => {
+    const app = await withAgents(1);
+    await clickRestart(app);
+    await app.user.click(inPrompt("Restart when it finishes"));
+    const cancel = within(titleBar()).getByRole("button", { name: RESTART_COPY.cancelLabel });
+    expect(document.activeElement).toBe(cancel);
+    await app.user.click(cancel);
+    expect(document.activeElement).toBe(restartButton());
+  });
+
+  it("has its live region in the title bar, empty, before the wait starts, so the wait is announced", async () => {
+    const app = await withAgents(1);
+    const region = titleBar().querySelector(".tb-update-wait[aria-live='polite']");
+    expect(region?.textContent).toBe("");
+    await clickRestart(app);
+    await app.user.click(inPrompt("Restart when it finishes"));
+    expect(titleBar().querySelector(".tb-update-wait[aria-live='polite']")).toBe(region);
+    expect(within(titleBar()).getByRole("status")).toBe(region);
+    expect(region?.textContent).toBe(RESTART_COPY.waiting);
   });
 
   it("ends with the update: one no longer ready never installs later unasked", async () => {
@@ -166,7 +192,36 @@ describe("AC4: an agent waiting on you counts only while its turn is running", (
   });
 });
 
-describe("AC5: Check for Updates' Restart to update goes the same way", () => {
+/** The chat list's rows holding `selector`: the Working marker, or the dot of a row waiting on you mid-turn. */
+const rows = (selector: string) =>
+  within(sidebar())
+    .queryAllByRole("button")
+    .filter((b) => b.querySelector(selector));
+
+describe("the chat list shows which agents the prompt counts", () => {
+  it("marks the working rows Working, not one asking you, and with the asking rows they make the prompt's count", async () => {
+    const app = await withAgents(3);
+    turnEnds(app, "chat-2");
+    app.chats.emit("chat-3", {
+      type: "approval",
+      id: "t1",
+      name: "Bash",
+      input: { command: "npm test" },
+      forChat: false,
+    });
+    const working = rows("[data-working]");
+    expect(working.map((b) => b.dataset.chat)).toEqual(["chat-1"]);
+    expect(within(working[0]!).getByText("Working")).toBeTruthy();
+    const asking = rows("[data-waiting='approval']");
+    expect(asking.map((b) => b.dataset.chat)).toEqual(["chat-3"]);
+    const dialog = await clickRestart(app);
+    expect(
+      within(dialog!).getByText(`${working.length + asking.length} agents are working. Restart anyway?`),
+    ).toBeTruthy();
+  });
+});
+
+describe("AC5:Check for Updates' Restart to update goes the same way", () => {
   it("asks first from the dialog too, and its choice restarts once the agent finishes", async () => {
     const app = await withAgents(1);
     // Work in front, so the window's title bar is the only banner the menu harness finds.

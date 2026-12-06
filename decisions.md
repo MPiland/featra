@@ -3986,7 +3986,7 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 
 ## 2026-12-06 — STORY-91: updating with agents at work (developer)
 
-- **What counts as a working agent is the chat list's rule**, now named in work-format (`isWorking`: the chat's turn is running) and used by both the chat list and the count. A chat waiting on an approval or a question mid-turn counts; one waiting on your reply doesn't; a queued story session that hasn't started doesn't; a running subagent row does.
+- **What counts as a working agent is the chat list's rule**, now named in work-format (`isWorking`: the chat's turn is running) and used by both the chat list and the count. A chat waiting on an approval or a question mid-turn counts; one waiting on your reply doesn't; a Queued story session counts (changed in review, below); a running subagent row does.
 - **The server counts across every open project** and pushes the count as it changes (`chat.working`, a watch like `chat.list`), since the window watches only the project in front.
 - **The restart lives in the window** (`useRestartToUpdate`), shared by the title bar's button and Check for Updates' button, which now opens the prompt in its place. Main's install is unchanged.
 - **The prompt**: "Restart to update", "N agents are working. Restart anyway?", with Cancel (the dismiss, focused first; Escape cancels), Restart anyway (danger) and Restart when they finish (primary). For one agent it reads "1 agent is working." and the button "Restart when it finishes", the singular of the AC's wording.
@@ -3994,4 +3994,13 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **A count the server can't give** (unreachable) asks nothing: the restart installs as before, never stuck behind it.
 - **ADR 0061 amended** with these rules.
 - **Spec-changed tests**: `update-button.test.tsx`'s host-less case renders the button through `useRestartToUpdate` with no updates bridge and no server, since the button now takes the shared restart; its assertion is unchanged. The client's fake chat server answers `working` with work-format's real `workingAgents`. No assertion was removed or reordered.
-- **Known gap**: a queued story session that starts just after the count reaches 0 can be cut off by a waiting restart; the count only sees turns that are running.
+- **No known gap left** after review: the count no longer drops to 0 between a story turn ending and the session queued behind it starting, or before a Dev Lead is sent the notices it holds (below).
+
+### Review fixes (PR #124)
+
+- **Work Featra is about to start counts.** `isWorking` is now a running turn or a Queued story session. The server also counts a Dev Lead holding story notices it will be sent once its turn is free (`StoryNotices.pending`, which tells the count as it changes); not while those wait for the user after the user stopped its turn, so a waiting restart is never stuck on the user. The server pushes the count a microtask after a change, so a step taken in passing (a story turn ends, then the queued session's `begin` sets it running) never shows 0. Regression tests in `packages/server/test/chat-working-stories.test.ts` failed on the old code (`expected [ +0, 1 ] to not include +0`).
+- **The chat list marks working rows "Working"** (a quiet `.meta`, like Queued and Ended), except a row waiting on you mid-turn (it has the dot, and still counts) and a Queued row (it says Queued). Story agents in the work list use `isWorking` too: `StoryAgents.running` is renamed `working`.
+- **The restart hook** restarts from an effect on the wait, the update being ready and the count, in place of a ref.
+- **Focus and the live region**: focus moves to Cancel restart as the wait starts and back to Restart to update when it is cancelled. The wait's words sit in an `aria-live` region mounted empty with the button, taking `role="status"` while it waits, so they are announced and the existing "no status after cancel" assertions hold.
+- **Agents finishing while the prompt is open** turn it into "Agents have finished. Restart now?" with Cancel and Restart now (installs at once), not a sentence still saying an agent works.
+- **Spec-changed test**: `restart-with-agents.test.tsx`'s "restarts at once when the agent finished while the prompt was open" is now "says the agents have finished when they did while the prompt was open, and restarts at once": it expects the new sentence and buttons and clicks Restart now, as the spec changed. Its install assertions are unchanged.

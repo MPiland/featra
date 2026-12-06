@@ -6,6 +6,8 @@ export const CHAT_COPY = {
   chats: "Chats",
   waiting: "Waiting for you",
   queued: "Queued",
+  /** A row whose agent is at work and not waiting on you (STORY-91): what Restart to update counts. */
+  rowWorking: "Working",
   askedFor: (story: string) => `Asked by the session of ${story}`,
   storySessions: (lead: string) => `Story sessions of ${lead}`,
   subagentsOf: (session: string) => `Subagents of ${session}`,

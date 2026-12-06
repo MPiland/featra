@@ -26,6 +26,12 @@ describe("isWorking", () => {
     expect(isWorking(asking)).toBe(true);
   });
 
+  it("is a chat Queued for a story slot: it starts on its own", () => {
+    const queued = { ...fold([]), queued: true as const };
+    expect(queued.running).toBe(false);
+    expect(isWorking(queued)).toBe(true);
+  });
+
   it("is not a chat waiting on your reply: its turn has ended", () => {
     const replied = fold([sent, done]);
     expect(replied.waiting).toBe("reply");

@@ -61,6 +61,11 @@
   white-space: nowrap;
 }
 
+/* Empty until the wait starts: out of the row's flow, but still a live region. */
+.tb-update-wait:empty {
+  position: absolute;
+}
+
 .sep {
   width: 1px;
   height: 18px;

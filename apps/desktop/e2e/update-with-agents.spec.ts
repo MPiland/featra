@@ -64,6 +64,20 @@ test("Restart to update with an agent at work asks first, then waits for the age
     // The agent finishes its turn: the restart goes.
     await approval(page).getByRole("button", { name: "Allow", exact: true }).click();
     await expect.poll(async () => (await recorded(app)).installs).toBe(1);
+
+    // The chat list marks what the prompt counts: a second agent thinking it over shows Working on its row; the first,
+    // its turn over, doesn't.
+    await page.getByRole("button", { name: "New chat" }).click();
+    await page
+      .getByRole("dialog", { name: "New chat" })
+      .getByRole("button", { name: /^Developer/ })
+      .click();
+    await composer(page).fill("take it slow");
+    await composer(page).press("Enter");
+    const chats = page.getByRole("region", { name: "Chats" });
+    await expect(chats.locator(".chat-row [data-working]")).toHaveCount(1);
+    await expect(chats.locator(".chat-row [data-working]")).toHaveText("Working");
+    await uxShot(page, "feat-24-chat-list-working", chats);
   } finally {
     await app.close();
     await userData.dispose();

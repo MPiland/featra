@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChatBridge } from "../chats.ts";
 import { agentsFinished, restartAsks, type UpdatesBridge, type UpdateState } from "../updates.ts";
 import { useUpdateState } from "./useUpdates.ts";
@@ -37,28 +37,16 @@ export function useRestartToUpdate(
   const ready = updates !== undefined && state.kind === "ready";
   if (waiting && !ready) setWaiting(false);
 
-  // The restart a wait will make once the count reaches 0: none unless waiting on an update that is ready.
-  const restartWhenDone = useRef<(() => void) | null>(null);
+  // Each wait that ended because the server counts none working: the effect below installs, once per wait.
+  const [restarts, setRestarts] = useState(0);
+  if (waiting && ready && agentsFinished(working)) {
+    setWaiting(false);
+    setRestarts(restarts + 1);
+  }
+  useEffect(() => chats.working(setWorking), [chats]);
   useEffect(() => {
-    restartWhenDone.current =
-      waiting && ready
-        ? () => {
-            setWaiting(false);
-            updates?.install();
-          }
-        : null;
-  });
-  useEffect(
-    () =>
-      chats.working((count) => {
-        setWorking(count);
-        if (!agentsFinished(count)) return;
-        const restart = restartWhenDone.current;
-        restartWhenDone.current = null;
-        restart?.();
-      }),
-    [chats],
-  );
+    if (restarts > 0) updates?.install();
+  }, [restarts, updates]);
 
   return {
     state,

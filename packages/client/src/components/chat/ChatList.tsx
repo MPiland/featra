@@ -107,6 +107,11 @@ function ChatRow({ chat, current, nested = false, onOpen, onArchive, hover }: Ro
       >
         <span className="chat-row-title">{chatName(chat)}</span>
         {chat.queued && <span className="meta">{CHAT_COPY.queued}</span>}
+        {isWorking(chat) && !chat.waiting && !chat.queued && (
+          <span className="meta" data-working="">
+            {CHAT_COPY.rowWorking}
+          </span>
+        )}
         {chat.subagent && !isWorking(chat) && <span className="meta">{CHAT_COPY.ended}</span>}
         {chat.waiting && (
           <span className="chat-dot" data-waiting={chat.waiting}>
