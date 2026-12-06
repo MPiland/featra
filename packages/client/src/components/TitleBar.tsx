@@ -3,6 +3,7 @@ import { shortcutOf } from "../shortcuts.ts";
 import type { MenuNode } from "../menu.ts";
 import { AppMenu } from "./AppMenu.tsx";
 import { Button } from "./controls/Button.tsx";
+import { UpdateButton } from "./UpdateButton.tsx";
 import { BackIcon, CloseIcon, ForwardIcon, MaximizeIcon, MinimizeIcon, RestoreIcon, SidebarIcon } from "./icons.tsx";
 
 export interface TitleBarProps {
@@ -63,6 +64,7 @@ export function TitleBar(p: TitleBarProps) {
       </h1>
       {p.project && <span className="ttl-proj">· {p.project}</span>}
       <span className="grow" />
+      <UpdateButton updates={p.bridge.updates} />
       {/* STORY-26..28: pane toggles (changes, terminal, environment) go here. */}
       {ownWindowControls && (
         <>

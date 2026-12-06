@@ -47,6 +47,12 @@
   flex: 1;
 }
 
+/* Restart to update (STORY-89): its own action group, before the window controls. */
+.tb-update {
+  display: flex;
+  align-items: center;
+}
+
 .sep {
   width: 1px;
   height: 18px;

@@ -21,6 +21,9 @@ epics in `.featra/cards/`.
   the worktree if it is clean and keeps it, with a short message, if it has changes.
 - **Artifacts and Plugins in the navigation.** STORY-80 took them out of the sidebar and the Go menu while they're
   placeholders. Their views stay (`inNav: false` in views.ts); each comes back when it's built.
+- **Find updates past the feed's newest ten releases.** An installed Featra reads `releases.atom` (STORY-89, ADR 0061),
+  which lists only about the 10 newest releases. An install that many releases behind at its own maturity could miss
+  the one it should take; page through the feed or the API then.
 - **Featra plugins** (ADR 0029): anyone builds plugins others install. A plugin can add a full pane, a modal, sidebar
   views and actions with its own buttons (for example a UX design pane that annotates image, PDF or Figma mockups and
   sends the notes to the story's agent), through a permissioned Featra API (cards, sessions, project files, Inbox,

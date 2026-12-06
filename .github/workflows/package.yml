@@ -28,12 +28,16 @@ jobs:
         run: pnpm test:installed
         env:
           FEATRA_JUNIT: test-report/package-windows.xml
+      # The installer, and the update files an installed Featra reads (STORY-89): the feed and any block map.
       - name: Upload the installer
         if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
           name: installer-windows
-          path: apps/desktop/out/installers/*-setup.exe
+          path: |
+            apps/desktop/out/installers/*-setup.exe
+            apps/desktop/out/installers/latest.yml
+            apps/desktop/out/installers/*-setup.exe.blockmap
           retention-days: 14
           # A re-run of a failed job uploads it again.
           overwrite: true
@@ -73,12 +77,15 @@ jobs:
         run: tooling/e2e/xvfb.sh pnpm test:installed
         env:
           FEATRA_JUNIT: test-report/package-ubuntu.xml
+      # The installer, and the update files an installed Featra reads (STORY-89): the feed and any block map.
       - name: Upload the installer
         if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
           name: installer-ubuntu
-          path: apps/desktop/out/installers/*.AppImage
+          path: |
+            apps/desktop/out/installers/*.AppImage
+            apps/desktop/out/installers/latest-linux.yml
           retention-days: 14
           # A re-run of a failed job uploads it again.
           overwrite: true

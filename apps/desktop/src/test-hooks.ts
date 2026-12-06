@@ -1,10 +1,11 @@
 import type { Menu, Tray } from "electron";
 import type { BrowserHandle } from "./browser-pane.ts";
 import type { EvidenceOpening } from "./evidence-open.ts";
+import type { UpdateRecord } from "./updater.ts";
 
 /**
  * E2E runs set FEATRA_E2E=1. What differs is only where Featra meets the OS: notifications and "show in File Explorer"
- * are recorded, folder dialogs answer with folders the test queued, a restart only quits (a relaunched app would escape the test), and the tray is reachable
+ * are recorded, folder dialogs answer with folders the test queued, a restart only quits (a relaunched app would escape the test), an update comes from the test's feed and is only recorded, and the tray is reachable
  * from the test (Playwright can't click the real notification area).
  */
 export const e2e = process.env.FEATRA_E2E === "1";
@@ -38,6 +39,8 @@ export interface TestHooks {
   focused: boolean | null;
   /** The taskbar and Dock badge as Featra last set it (STORY-67), by the OS call that set it. */
   badge: BadgeRecord;
+  /** The update downloads and installs Featra made (STORY-89), recorded instead of made, from the test's feed. */
+  updates: UpdateRecord;
   tray?: Tray;
   trayMenu?: Menu;
 }
@@ -87,6 +90,7 @@ export const testHooks: TestHooks = {
   notifications: [],
   focused: null,
   badge: { calls: [] },
+  updates: { downloaded: [], installs: 0 },
 };
 
 declare global {

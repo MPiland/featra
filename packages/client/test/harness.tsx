@@ -15,6 +15,7 @@ import {
   type ProjectsSnapshot,
   type SettingsSnapshot,
   type UiState,
+  type UpdateState,
   type WindowState,
   type WorkUpdate,
 } from "../src/bridge.ts";
@@ -29,7 +30,7 @@ import { fakeNeedsServer } from "./needs-server.ts";
 import { fakeRolesServer } from "./roles-server.ts";
 import { fakeReviewServer } from "./review-server.ts";
 import { fakeEvidenceServer } from "./evidence-server.ts";
-import { fakeAppHost, fakeSetupServer } from "./host-fakes.ts";
+import { fakeAppHost, fakeSetupServer, fakeUpdatesHost } from "./host-fakes.ts";
 import { fakeBrowserHost } from "./browser-fake.ts";
 
 export const PROJECT: ProjectRef = { dir: "/home/me/manager", name: "manager" };
@@ -97,6 +98,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
   const roles = fakeRolesServer(calls, host);
   const needs = fakeNeedsServer(host.needs);
   const browser = fakeBrowserHost(calls, host.browserStart);
+  const updates = fakeUpdatesHost(calls, host.update);
   const listOf = (dir: string) => cards.listOf(dir) ?? workLists.get(dir) ?? EMPTY_WORK_LIST;
   const bridge: FeatraBridge = {
     platform,
@@ -194,6 +196,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     edit: (command) => void calls.push(`edit:${command}:${(document.activeElement as HTMLElement | null)?.id ?? ""}`),
     app: fakeAppHost(calls),
     browser: browser.bridge,
+    updates: updates.bridge,
     // The OS's dictation starts where the cursor is (STORY-85): the call says which field had focus.
     dictation:
       host.dictateOn === undefined
@@ -236,6 +239,8 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     releaseWrites: () => act(async () => releaseWrites()),
     /** The user clicks a desktop notification: the host tells the page which chat it named. */
     clickNotification: (chat: string, dir?: string) => act(() => openChat(chat, dir)),
+    /** Main says where the update stands (STORY-89): downloaded and ready, or none. */
+    pushUpdate: (state: UpdateState) => act(() => updates.push(state)),
   };
 }
 

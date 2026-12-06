@@ -11,7 +11,14 @@ import type {
 } from "@featra/work-format";
 import type { CopyActionResult } from "@featra/work-format/protocol";
 import type { WorkList } from "@featra/work-format/work-list";
-import type { CloseToTraySupport, ProjectRef, ProjectSetup, SetupItemId, WorkOverrides } from "../src/bridge.ts";
+import type {
+  CloseToTraySupport,
+  ProjectRef,
+  ProjectSetup,
+  SetupItemId,
+  UpdateState,
+  WorkOverrides,
+} from "../src/bridge.ts";
 import type { CardBridge } from "../src/card-pane.ts";
 import type { BrowserBridge } from "../src/browser.ts";
 import type { BugProposal, FiledBug } from "../src/bugs.ts";
@@ -102,4 +109,6 @@ export interface HostOptions extends ChatHost, RolesHost {
   proofs?: Record<string, ProofView>;
   /** What each open project needs from the user, as the server first counts it (STORY-66). Default: nothing. */
   needs?: NeedsList;
+  /** The update main reports at startup (STORY-89). Default: none; `pushUpdate` changes it. */
+  update?: UpdateState;
 }

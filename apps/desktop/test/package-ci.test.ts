@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installerFiles, type InstallerPlatform } from "../packaging/config.ts";
+import { installerFiles, updateFiles, type InstallerPlatform } from "../packaging/config.ts";
 import { readManifest } from "../packaging/modules.ts";
 import { REPO, workflow, workflowJob } from "../../../tooling/test/run.ts";
 
@@ -70,13 +70,15 @@ describe("CI's package jobs (STORY-64)", () => {
         paths.every((p) => p.startsWith("apps/desktop/out/installers/")),
         platform,
       ).toBe(true);
-      // AC7: every installer pnpm package builds there, and nothing else.
-      for (const file of installerFiles(os, VERSION))
+      // AC7: every installer pnpm package builds there, and nothing else but the update files an installed Featra
+      // reads (STORY-89: the feed and block maps), which the release publishes with them.
+      const files = [...installerFiles(os, VERSION), ...updateFiles(os, VERSION)];
+      for (const file of files)
         expect(
           paths.some((p) => matches(p, file)),
           file,
         ).toBe(true);
-      expect(paths, platform).toHaveLength(installerFiles(os, VERSION).length);
+      expect(paths, platform).toHaveLength(files.length);
       expect(uploadPaths(job, `test-report-package-${platform}`), platform).toEqual(["test-report"]);
       expect(uploadPaths(job, `package-${platform}-traces`), platform).toEqual(["apps/desktop/test-results"]);
     }

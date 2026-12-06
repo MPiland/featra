@@ -129,7 +129,14 @@ describe("the notes job, end to end (STORY-87)", () => {
       encoding: "utf8",
       env: {
         ...repoEnv(),
-        INSTALLERS: await installers({ "Featra-0.2.0-alpha.1-x64-setup.exe": "hello\n", "Featra.dmg": "" }),
+        // With the update files installed Featras read (STORY-89), which the job requires.
+        INSTALLERS: await installers({
+          "Featra-0.2.0-alpha.1-x64-setup.exe": "hello\n",
+          "Featra-0.2.0-alpha.1-x64-setup.exe.blockmap": "",
+          "Featra.dmg": "",
+          "latest-linux.yml": "",
+          "latest.yml": "",
+        }),
         OUT: out,
         TAG: "v0.2.0-alpha.1",
         VERSION: "0.2.0-alpha.1",
@@ -153,7 +160,9 @@ describe("the notes job, end to end (STORY-87)", () => {
     expect(notes).toContain("[GitHub Issues](https://github.com/o/r/issues)");
     expect(notes).toContain("## Unsigned build\n\nThese installers aren't signed yet");
     expect(notes).toContain("[install guide](https://github.com/o/r/blob/v0.2.0-alpha.1/docs/install.md)");
-    const sums = `${HELLO}  Featra-0.2.0-alpha.1-x64-setup.exe\n${EMPTY}  Featra.dmg\n`;
+    const sums =
+      `${HELLO}  Featra-0.2.0-alpha.1-x64-setup.exe\n${EMPTY}  Featra-0.2.0-alpha.1-x64-setup.exe.blockmap\n` +
+      `${EMPTY}  Featra.dmg\n${EMPTY}  latest-linux.yml\n${EMPTY}  latest.yml\n`;
     expect(await readFile(join(out, "SHA256SUMS.txt"), "utf8")).toBe(sums);
     expect(notes).toContain(
       `## SHA-256 checksums\n\nAlso in \`SHA256SUMS.txt\`, for \`sha256sum -c\`.\n\n\`\`\`\n${sums}\`\`\`\n`,
