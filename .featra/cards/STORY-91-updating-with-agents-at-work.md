@@ -2,7 +2,7 @@
 id: STORY-91
 type: story
 title: Updating with agents at work
-status: In Progress
+status: In Review
 parent: FEAT-24
 order: 3
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-91-updating-with-agents-at-work
-pr: null
+pr: 124
 created: 2026-12-05T14:07:33Z
 history:
   - at: 2026-12-05T14:07:33Z
@@ -24,6 +24,11 @@ history:
     field: status
     from: New
     to: In Progress
+    by: developer
+  - at: 2026-12-06T18:44:42Z
+    field: status
+    from: In Progress
+    to: In Review
     by: developer
 ---
 
@@ -45,9 +50,9 @@ update never cuts off an agent's work by surprise.
 
 ## Tasks
 
-- [ ] The busy count from the server's chats
-- [ ] The prompt and the waiting state
-- [ ] Tests: the count and the wait (unit), and an e2e journey with a working chat
+- [x] The busy count from the server's chats
+- [x] The prompt and the waiting state
+- [x] Tests: the count and the wait (unit), and an e2e journey with a working chat
 
 ## Notes
 
