@@ -108,7 +108,7 @@ export function startUpdates(o: UpdateServiceOptions): UpdateService {
     report({ kind: "upToDate" });
   };
 
-  /** Says the release is out, with its page; the window hears only a change of release or of its page. */
+  /** Says the release is out, with its page; the window hears only a change of release. */
   function announce(release: Release | null) {
     if (!release) {
       if (state.kind !== "none") setState(NO_UPDATE);
@@ -116,7 +116,7 @@ export function startUpdates(o: UpdateServiceOptions): UpdateService {
     }
     const { version } = release;
     const out = { kind: "available", version, page: releasePage(release.tag) } as const;
-    if (state.kind !== "available" || state.version !== version || state.page !== out.page) setState(out);
+    if (state.kind !== "available" || state.version !== version) setState(out);
     o.log(`Update: Featra ${version} is out`);
     report(out);
   }

@@ -60,18 +60,14 @@ export const RELEASES_SITE = "https://github.com/MPiland/featra";
 export const releasePage = (tag: string) => `${RELEASES_SITE}/releases/tag/${encodeURIComponent(tag)}`;
 
 /**
- * Whether `url` is one of the public repo's release pages, exactly as written (no query, fragment or `..`), and so
- * the only link the notice opens.
+ * Whether `url` is the public repo's page for a release tag (`v` and a version, as the feed reads tags), written
+ * exactly as `releasePage` writes it, and so the only link the notice opens.
  */
 export function isReleasePage(url: unknown): url is string {
   const prefix = `${RELEASES_SITE}/releases/tag/`;
-  if (typeof url !== "string" || !url.startsWith(prefix) || /[?#]/.test(url)) return false;
-  const tag = url.slice(prefix.length);
-  try {
-    return tag !== "" && !tag.includes("/") && new URL(url).href === url;
-  } catch {
-    return false;
-  }
+  if (typeof url !== "string" || !url.startsWith(prefix)) return false;
+  const tag = decoded(url.slice(prefix.length));
+  return tag !== null && tagVersion(tag) !== null && releasePage(tag) === url;
 }
 
 /** A link's tag with its escapes undone; null when an escape is malformed. */
