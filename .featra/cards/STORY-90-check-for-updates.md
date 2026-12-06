@@ -2,7 +2,7 @@
 id: STORY-90
 type: story
 title: Check for updates
-status: In Progress
+status: In Review
 parent: FEAT-24
 order: 2
 origin: planned
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-90-check-for-updates
-pr: null
+pr: https://github.com/MPiland/featra/pull/123
 created: 2026-12-05T14:07:33Z
 history:
   - at: 2026-12-05T14:07:33Z
@@ -24,6 +24,11 @@ history:
     field: status
     from: New
     to: In Progress
+    by: developer
+  - at: 2026-12-06T16:49:06Z
+    field: status
+    from: In Progress
+    to: In Review
     by: developer
 ---
 
