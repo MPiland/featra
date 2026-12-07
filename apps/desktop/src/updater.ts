@@ -1,5 +1,5 @@
-import { UPDATE_REPO } from "./app-name.ts";
-import type { Updater } from "./updates.ts";
+import { RELEASES_SITE } from "@featra/work-format/updates";
+import type { Updater, UpdateMode } from "./updates.ts";
 
 /**
  * Where an installed Featra gets its updates (STORY-89, ADR 0061), and what downloads and installs them.
@@ -7,8 +7,8 @@ import type { Updater } from "./updates.ts";
  * rule picks the release (updates.ts), and the updater is pointed at that release's folder.
  */
 
-/** The public repo's web address: its `releases.atom` feed and its releases' downloads. No token is needed. */
-export const RELEASES_SITE = `https://github.com/${UPDATE_REPO.owner}/${UPDATE_REPO.repo}`;
+/** The public repo's web address: its `releases.atom` feed, its releases' downloads and pages. No token is needed. */
+export { RELEASES_SITE };
 
 /** Where updates come from: GitHub, or (an e2e run only) a local feed the test serves, with the download faked. */
 export type UpdateSource = { kind: "github"; repo: string } | { kind: "test"; repo: string };
@@ -34,9 +34,10 @@ function localFeed(value: string | undefined): string | null {
 }
 
 /**
- * Whether this run checks for updates, and where. Only an installed Featra does: a packaged app on Windows, or the
- * AppImage on Linux (an unpacked Linux build can't replace itself). Builds from source, dev runs and test runs never
- * check, except an e2e run the test points at a local feed (FEATRA_UPDATE_FEED).
+ * Whether this run checks for updates, and where. Only an installed Featra does: a packaged app on Windows or macOS, or
+ * the AppImage on Linux (an unpacked Linux build can't replace itself). Builds from source, dev runs and test runs never
+ * check, except an e2e run the test points at a local feed (FEATRA_UPDATE_FEED). `updateMode` says what a check does
+ * with a newer release.
  */
 export function updateSource(run: UpdateRun): UpdateSource | null {
   if (run.env.FEATRA_E2E === "1") {
@@ -44,11 +45,32 @@ export function updateSource(run: UpdateRun): UpdateSource | null {
     return repo ? { kind: "test", repo } : null;
   }
   if (!run.packaged) return null;
-  if (run.platform === "win32" || (run.platform === "linux" && !!run.env.APPIMAGE)) {
+  if (run.platform === "win32" || run.platform === "darwin" || (run.platform === "linux" && !!run.env.APPIMAGE)) {
     return { kind: "github", repo: RELEASES_SITE };
   }
   return null;
 }
+
+const MODES: readonly string[] = ["install", "notify"] satisfies UpdateMode[];
+const isMode = (value: string | undefined): value is UpdateMode => value !== undefined && MODES.includes(value);
+
+/**
+ * How this run takes a newer release (STORY-92, ADR 0061): the one place the platform decides it. Windows and Linux
+ * install it; macOS only says it is out, as an unsigned Mac app can't replace itself. Once the Mac app is signed,
+ * macOS self-installing is this rule saying "install" (with the Mac update files published and electron-updater's Mac
+ * updater in update-host.ts), with no new UI. An e2e run may set it (FEATRA_UPDATE_MODE), so each OS runs each journey.
+ */
+export function updateMode(run: Pick<UpdateRun, "env" | "platform">): UpdateMode {
+  const forced = run.env.FEATRA_UPDATE_MODE;
+  if (run.env.FEATRA_E2E === "1" && isMode(forced)) return forced;
+  return run.platform === "darwin" ? "notify" : "install";
+}
+
+/** The Updater where Featra only says a release is out (STORY-92): it never downloads or installs anything. */
+export const notInstalling: Updater = {
+  download: (release) => Promise.reject(new Error(`Featra ${release.version} is only announced here, not downloaded`)),
+  install: () => {},
+};
 
 /** The part of electron-updater's updaters Featra uses; `Token` is its CancellationToken. */
 export interface UpdaterLibrary<Token extends Cancellable = Cancellable> {

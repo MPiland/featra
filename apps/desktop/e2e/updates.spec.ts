@@ -4,7 +4,7 @@ import { launch, tempUserData } from "./app.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { readManifest } from "../packaging/modules.ts";
 import { DESKTOP } from "../packaging/paths.ts";
-import { recorded, serveFeed } from "./update-feed.ts";
+import { feedEnv, recorded, serveFeed } from "./update-feed.ts";
 
 /**
  * STORY-89: an installed Featra finds a newer release, downloads it in the background, and offers Restart to update in
@@ -21,7 +21,7 @@ test.describe("updates install themselves (STORY-89)", () => {
     const alpha = `${current.major}.${current.minor + 2}.0-alpha.1`;
     const feed = await serveFeed([`v${alpha}`, `v${stable}`, "v0.0.1"]);
     const profile = await tempUserData();
-    const { app, page } = await launch(profile.dir, { FEATRA_UPDATE_FEED: feed.repo });
+    const { app, page } = await launch(profile.dir, feedEnv(feed.repo, "install"));
     try {
       await atReviewSize(app, page);
       const banner = page.getByRole("banner");

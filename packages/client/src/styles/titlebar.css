@@ -16,6 +16,7 @@
 }
 
 .titlebar button,
+.titlebar a,
 .titlebar .menu {
   -webkit-app-region: no-drag;
 }
@@ -59,6 +60,18 @@
   font-size: var(--text-sm);
   color: var(--tx2);
   white-space: nowrap;
+}
+
+/* A newer release is out (STORY-92): its words, then Download in the accent. */
+.tb-update-note {
+  font-size: var(--text-sm);
+  color: var(--tx2);
+  white-space: nowrap;
+}
+
+.tb-update-out {
+  gap: var(--space-2);
+  padding-right: var(--space-1);
 }
 
 /* Empty until the wait starts: out of the row's flow, but still a live region. */

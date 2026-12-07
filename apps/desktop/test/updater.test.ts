@@ -3,10 +3,12 @@ import {
   libraryUpdater,
   recordingUpdater,
   RELEASES_SITE,
+  updateMode,
   updateSource,
   type UpdaterLibrary,
   type UpdaterParts,
 } from "../src/updater.ts";
+import { UPDATE_REPO } from "../src/app-name.ts";
 
 /** STORY-89: which runs check for updates, and the updater over electron-updater (faked: it is the platform). */
 const release = { tag: "v0.2.1", version: "0.2.1" };
@@ -22,11 +24,19 @@ describe("which runs check for updates (STORY-89)", () => {
     );
   });
 
-  it("never a build from source, a dev run, an unpacked Linux build, or macOS (it waits for signing)", () => {
+  it("never a build from source, a dev run, or an unpacked Linux build", () => {
     expect(updateSource({ env: {}, packaged: false, platform: "win32" })).toBeNull();
     expect(updateSource({ env: { APPIMAGE: "/x.AppImage" }, packaged: false, platform: "linux" })).toBeNull();
     expect(updateSource({ env: {}, packaged: true, platform: "linux" })).toBeNull();
-    expect(updateSource({ env: {}, packaged: true, platform: "darwin" })).toBeNull();
+    expect(updateSource({ env: {}, packaged: false, platform: "darwin" })).toBeNull();
+  });
+
+  it("the installed Mac app too, from the same releases (STORY-92)", () => {
+    expect(updateSource({ env: {}, packaged: true, platform: "darwin" })).toEqual(github);
+  });
+
+  it("the releases are the public repo's, the one the installers publish to", () => {
+    expect(RELEASES_SITE).toBe(`https://github.com/${UPDATE_REPO.owner}/${UPDATE_REPO.repo}`);
   });
 
   it("never a test run, unless the test points it at a local feed", () => {
@@ -45,6 +55,26 @@ describe("which runs check for updates (STORY-89)", () => {
     expect(
       updateSource({ env: { FEATRA_UPDATE_FEED: "http://127.0.0.1:4100/o/r" }, packaged: false, platform: "win32" }),
     ).toBeNull();
+  });
+});
+
+/** An e2e run's env, setting FEATRA_UPDATE_MODE to `mode`. */
+const e2e = (mode: string) => ({ FEATRA_E2E: "1", FEATRA_UPDATE_MODE: mode });
+
+describe("how a run takes a newer release: installs it, or says it is out (STORY-92)", () => {
+  it("installs on Windows and Linux, and only says it is out on macOS, which can't install unsigned", () => {
+    expect(updateMode({ env: {}, platform: "win32" })).toBe("install");
+    expect(updateMode({ env: {}, platform: "linux" })).toBe("install");
+    expect(updateMode({ env: {}, platform: "darwin" })).toBe("notify");
+  });
+
+  it("is set by an e2e run's FEATRA_UPDATE_MODE, so each OS can run each journey", () => {
+    expect(updateMode({ env: e2e("notify"), platform: "win32" })).toBe("notify");
+    expect(updateMode({ env: e2e("install"), platform: "darwin" })).toBe("install");
+    // Anything else, or the hook outside an e2e run, leaves the platform's rule.
+    expect(updateMode({ env: e2e("download"), platform: "darwin" })).toBe("notify");
+    expect(updateMode({ env: { FEATRA_UPDATE_MODE: "install" }, platform: "darwin" })).toBe("notify");
+    expect(updateMode({ env: { FEATRA_UPDATE_MODE: "notify" }, platform: "win32" })).toBe("install");
   });
 });
 

@@ -4,16 +4,13 @@ import type { UpdateCheck } from "@featra/client/bridge";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { UPDATE_TIMEOUTS, type After } from "../src/update-deadline.ts";
 import { startUpdates, type Updater, type UpdateService } from "../src/updates.ts";
+import { atom } from "./release-feed.ts";
 
 /**
  * BUG-57: a check whose releases feed or download never answers ends as a failed check, and the next check starts
  * fresh. The update service is real; faked are only the platform: the feed (a local server, which can hold a request
  * without answering), electron-updater's download, and the clock.
  */
-const entry = (tag: string) =>
-  `<entry><id>tag:github.com,2008:Repository/1/${tag}</id>` +
-  `<link rel="alternate" type="text/html" href="https://github.com/MPiland/featra/releases/tag/${tag}"/></entry>`;
-const atom = (...tags: string[]) => `<?xml version="1.0"?><feed>${tags.map(entry).join("")}</feed>`;
 
 /** The local feed: whether it answers, what with, and the requests it holds unanswered. */
 let feed: { answers: boolean; body: string };
@@ -77,6 +74,7 @@ function start(current: string, updater: Updater) {
     current,
     repo,
     fetchText,
+    mode: "install",
     updater,
     every: () => () => {},
     automatic: () => false,

@@ -4,15 +4,12 @@ import type { UpdateCheck, UpdateState } from "@featra/client/bridge";
 import type { Release } from "@featra/work-format/updates";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CHECK_EVERY_MS, startUpdates, type UpdateService } from "../src/updates.ts";
+import { atom } from "./release-feed.ts";
 
 /**
  * STORY-89: the update service with the real maturity rule and the real feed parsing. Faked are only the platform: the
  * feed (GitHub's releases.atom, served by a local server), the download and install (electron-updater), and the clock.
  */
-const entry = (tag: string) =>
-  `<entry><id>tag:github.com,2008:Repository/1/${tag}</id>` +
-  `<link rel="alternate" type="text/html" href="https://github.com/MPiland/featra/releases/tag/${tag}"/></entry>`;
-const atom = (...tags: string[]) => `<?xml version="1.0"?><feed>${tags.map(entry).join("")}</feed>`;
 
 /** The local feed: what it answers next, and the paths asked for. */
 let feed: { status: number; body: string };
@@ -64,6 +61,7 @@ function start(current: string, failDownloads = 0, setup: RunSetup = {}) {
     current,
     repo,
     fetchText,
+    mode: "install",
     updater: {
       download: async (release, folder, progress) => {
         if (failures-- > 0) throw new Error("connection reset");

@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { ElectronApplication } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
 
 /**
  * GitHub's releases.atom for the update journeys (STORY-89, STORY-90), served locally: Featra reads it through
@@ -36,3 +36,20 @@ export const recorded = (app: ElectronApplication) =>
       (globalThis as unknown as { featraTest: { updates: { downloaded: string[]; installs: number } } }).featraTest
         .updates,
   );
+
+/**
+ * The run's env for a local feed. `mode` says how it takes a newer release whatever the OS (FEATRA_UPDATE_MODE): install
+ * it (Windows and Linux) or say it is out (macOS, STORY-92), so each journey runs on every OS. Left out, the OS decides.
+ */
+export const feedEnv = (repo: string, mode?: "install" | "notify") => ({
+  FEATRA_UPDATE_FEED: repo,
+  ...(mode ? { FEATRA_UPDATE_MODE: mode } : {}),
+});
+
+/** Help > Check for Updates from the window's menu; its dialog. */
+export async function checkForUpdates(page: Page) {
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("menuitem", { name: "Help", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "Check for Updates" }).click();
+  return page.getByRole("dialog", { name: "Check for Updates" });
+}

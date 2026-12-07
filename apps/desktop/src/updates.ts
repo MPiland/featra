@@ -1,5 +1,5 @@
-import { CHECKING, wholePercent, type UpdateCheck, type UpdateState } from "@featra/client/bridge";
-import { feedReleases, pickUpdate, type Release } from "@featra/work-format/updates";
+import { CHECKING, NO_UPDATE, wholePercent, type UpdateCheck, type UpdateState } from "@featra/client/bridge";
+import { feedReleases, pickUpdate, releasePage, type Release } from "@featra/work-format/updates";
 import { after, bounded, UPDATE_TIMEOUTS, type After, type UpdateTimeouts } from "./update-deadline.ts";
 
 /**
@@ -12,7 +12,13 @@ import { after, bounded, UPDATE_TIMEOUTS, type After, type UpdateTimeouts } from
  * for updates automatically" off, that is the only check (STORY-90). There is only ever one check: one asked for while
  * another runs follows the running one. A check whose feed or download doesn't answer in time (update-deadline.ts) fails,
  * and its request is dropped, so the next check starts fresh (BUG-57). Every check's outcome is logged.
+ *
+ * How a newer release is taken is the service's `mode` (updater.ts's `updateMode` picks it): installed, or, where Featra
+ * can't install it (macOS until it is signed), only said to be out, with its page, downloading nothing (STORY-92).
  */
+
+/** Install a newer release (download it, then Restart to update), or only say it is out (STORY-92). */
+export type UpdateMode = "install" | "notify";
 
 /** How often an installed Featra checks again, after the check at startup. */
 export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
@@ -40,6 +46,8 @@ export interface UpdateServiceOptions {
   repo: string;
   /** Reads a URL's text; rejects on a network error, a status that isn't OK, or when `signal` aborts. */
   fetchText: (url: string, signal: AbortSignal) => Promise<string>;
+  /** How a newer release is taken; in "notify" the updater is never asked for anything. */
+  mode: UpdateMode;
   updater: Updater;
   /** Runs `check` every `ms`; returns the stop. */
   every: (ms: number, check: () => void) => () => void;
@@ -90,22 +98,42 @@ export function startUpdates(o: UpdateServiceOptions): UpdateService {
     return pickUpdate(o.current, feedReleases(text));
   }
 
+  const setState = (next: UpdateState) => {
+    state = next;
+    o.onState(state);
+  };
+
+  const upToDate = () => {
+    o.log("Update: Featra is up to date");
+    report({ kind: "upToDate" });
+  };
+
+  /** Says the release is out, with its page; the window hears only a change of release. */
+  function announce(release: Release | null) {
+    if (!release) {
+      if (state.kind !== "none") setState(NO_UPDATE);
+      return upToDate();
+    }
+    const { version } = release;
+    const out = { kind: "available", version, page: releasePage(release.tag) } as const;
+    if (state.kind !== "available" || state.version !== version) setState(out);
+    o.log(`Update: Featra ${version} is out`);
+    report(out);
+  }
+
   async function run() {
     report(CHECKING);
     const release = await latest().catch((e: unknown) => {
       report({ kind: "checkFailed" });
       throw e;
     });
+    if (o.mode === "notify") return announce(release);
     if (state.kind === "ready" && (!release || state.version === release.version)) {
       o.log(`Update: Featra ${state.version} is still ready`);
       report({ kind: "ready", version: state.version });
       return;
     }
-    if (!release) {
-      o.log("Update: Featra is up to date");
-      report({ kind: "upToDate" });
-      return;
-    }
+    if (!release) return upToDate();
     const { version } = release;
     o.log(`Update: downloading Featra ${version}`);
     report({ kind: "downloading", version, percent: 0 });
@@ -124,16 +152,12 @@ export function startUpdates(o: UpdateServiceOptions): UpdateService {
       });
     } catch (e) {
       // electron-updater deletes the installer it had when a newer download fails, so an earlier ready is gone too.
-      if (state.kind !== "none") {
-        state = { kind: "none" };
-        o.onState(state);
-      }
+      if (state.kind !== "none") setState(NO_UPDATE);
       report({ kind: "downloadFailed", version });
       throw e;
     }
-    state = { kind: "ready", version };
     o.log(`Update: Featra ${version} is ready`);
-    o.onState(state);
+    setState({ kind: "ready", version });
     report({ kind: "ready", version });
   }
 

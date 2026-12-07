@@ -2,8 +2,15 @@ import { app, ipcMain, net, type BrowserWindow } from "electron";
 import { CHECKING, IPC, NO_UPDATE, UNAVAILABLE, type UpdateCheck, type UpdateState } from "@featra/client/bridge";
 import { fromOurWindow } from "./our-window.ts";
 import { testHooks } from "./test-hooks.ts";
-import { libraryUpdater, recordingUpdater, updateSource, type UpdateSource } from "./updater.ts";
-import { startUpdates, type Updater, type UpdateService } from "./updates.ts";
+import {
+  libraryUpdater,
+  notInstalling,
+  recordingUpdater,
+  updateMode,
+  updateSource,
+  type UpdateSource,
+} from "./updater.ts";
+import { startUpdates, type Updater, type UpdateMode, type UpdateService } from "./updates.ts";
 
 /**
  * Reads a URL through Electron's network stack. The update service bounds the wait and aborts `signal` when it gives up
@@ -20,14 +27,18 @@ interface HostOptions {
   window: () => BrowserWindow | undefined;
   /** Whether Featra checks on its own (Settings > General > Check for updates automatically), read at each check. */
   automatic: () => boolean;
-  /** The run, which says whether this Featra updates itself (updater.ts): `process.env` and `process.platform`. */
+  /** The run, which says whether this Featra checks for updates (updater.ts): `process.env` and `process.platform`. */
   env: NodeJS.ProcessEnv;
   platform: string;
 }
 
-/** The download and install: electron-updater, loaded only here, in a Featra that really checks; or the e2e fake. */
-async function updaterFor(source: UpdateSource, log: (message: string) => void): Promise<Updater> {
+/**
+ * The download and install: electron-updater, loaded only here, in a Featra that really installs; or the e2e fake.
+ * Where Featra only says a release is out (STORY-92), electron-updater is never loaded.
+ */
+async function updaterFor(source: UpdateSource, mode: UpdateMode, log: (message: string) => void): Promise<Updater> {
   if (source.kind === "test") return recordingUpdater(testHooks.updates);
+  if (mode === "notify") return notInstalling;
   const lib = await import("electron-updater");
   const library = () => (process.platform === "win32" ? new lib.NsisUpdater() : new lib.AppImageUpdater());
   return libraryUpdater({ library, cancellation: () => new lib.CancellationToken() }, log);
@@ -37,9 +48,10 @@ async function updaterFor(source: UpdateSource, log: (message: string) => void):
  * Featra updating itself (STORY-89, ADR 0061), in main: the window asks for the update's state and gets each change,
  * and its Restart to update installs. Help > Check for Updates asks for a check and follows it (STORY-90). Only an
  * installed Featra checks (updater.ts); elsewhere there is never an update, and a check says Featra doesn't update
- * itself. Quitting stops the checks. Returns whether this Featra updates itself, for Settings.
+ * itself. On macOS a check only says a newer release is out (STORY-92). Quitting stops the checks. Returns whether
+ * this Featra checks for updates, for Settings.
  */
-export function startUpdateHost(o: HostOptions): { updatesItself: boolean } {
+export function startUpdateHost(o: HostOptions): { checksForUpdates: boolean } {
   let service: UpdateService | null = null;
   let quitting = false;
   const send = (channel: string, value: UpdateState | UpdateCheck) => {
@@ -48,6 +60,7 @@ export function startUpdateHost(o: HostOptions): { updatesItself: boolean } {
   };
 
   const source = updateSource({ env: o.env, packaged: app.isPackaged, platform: o.platform });
+  const mode = updateMode({ env: o.env, platform: o.platform });
   const started: Promise<UpdateService | null> = source ? start(source) : Promise.resolve(null);
 
   ipcMain.handle(IPC.updatesState, (e): UpdateState => (fromOurWindow(e) && service ? service.state() : NO_UPDATE));
@@ -70,13 +83,14 @@ export function startUpdateHost(o: HostOptions): { updatesItself: boolean } {
       service?.stop();
     });
     o.log(`Updates: checking ${from.repo}`);
-    return updaterFor(from, o.log)
+    return updaterFor(from, mode, o.log)
       .then((updater) => {
         if (quitting) return null;
         service = startUpdates({
           current: app.getVersion(),
           repo: from.repo,
           fetchText,
+          mode,
           updater,
           every: (ms, check) => {
             const timer = setInterval(check, ms);
@@ -94,5 +108,5 @@ export function startUpdateHost(o: HostOptions): { updatesItself: boolean } {
         return null;
       });
   }
-  return { updatesItself: source !== null };
+  return { checksForUpdates: source !== null };
 }

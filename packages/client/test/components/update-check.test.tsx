@@ -114,7 +114,7 @@ describe("Settings > General > Check for updates automatically (STORY-90)", () =
   });
 
   it("can't be changed, and says why, where Featra doesn't update itself", async () => {
-    const app = renderApp({ updatesItself: false });
+    const app = renderApp({ checksForUpdates: false });
     await openSettings(app.user, "General");
     expect(toggle().hasAttribute("disabled")).toBe(true);
     const why = screen.getByText("This copy of Featra doesn't update itself.");

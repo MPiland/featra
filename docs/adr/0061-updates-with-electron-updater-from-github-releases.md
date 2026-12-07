@@ -5,7 +5,8 @@ Date: 2026-12-05 · Status: proposed
 Amends ADR 0040's consequence "Auto-update isn't possible yet". Amended 2026-12-06 (STORY-90): a check the user asks
 for shows its result, and automatic checks are a setting. Amended 2026-12-06 (STORY-91): Restart to update asks first
 while agents are working, and can wait until they finish. Amended 2026-12-06 (BUG-57): a check that doesn't hear back in
-time fails, and every check's outcome is logged.
+time fails, and every check's outcome is logged. Amended 2026-12-06 (STORY-92): macOS makes the same checks and says a
+newer release is out, with a link to its page; how a release is taken is one setting of the update service.
 
 ## Context
 
@@ -46,8 +47,8 @@ them it takes.
   installer's block map and `resources/app-update.yml`; it uploads nothing. The package jobs upload them with the
   installers, and the release jobs check they are all there (`tooling/release/update-files.ts`) before publishing
   anything, a dry run too.
-- **Only an installed Featra checks**: a packaged app on Windows, or the AppImage on Linux (`APPIMAGE` is set). A build
-  from source, a dev run and a test run never check. An e2e run may point it at a local feed (`FEATRA_E2E=1` with a
+- **Only an installed Featra checks**: a packaged app on Windows or macOS, or the AppImage on Linux (`APPIMAGE` is set).
+  A build from source, a dev run and a test run never check. An e2e run may point it at a local feed (`FEATRA_E2E=1` with a
   loopback `FEATRA_UPDATE_FEED`); there the download and install are recorded instead of made.
 - **An automatic check's failure is logged, never shown.** A failed check or download writes one line to the main log
   and the next check tries again. There is no dialog.
@@ -55,8 +56,8 @@ them it takes.
   setting below, and says Featra is up to date, shows the download's progress (electron-updater's `download-progress`,
   in whole percents), says the update is ready with Restart to update, or says in plain words whether reading the
   releases or the download failed. The error itself stays in the log. Closing the dialog leaves the check running.
-  Where Featra doesn't update itself (a build from source, and macOS until STORY-92), it says so, and the setting below
-  is turned off with the same words. Where it does but its updater didn't start, the check says it failed.
+  Where Featra doesn't check (a build from source, a dev run, or an unpacked build on any OS), it says so, and the setting below is turned off with the same
+  words. Where it does but its updater didn't start, the check says it failed.
 - **One check at a time.** A check asked for while one runs (the startup or scheduled check, or a slow download)
   follows the running one and never starts a second.
 - **A check that doesn't hear back fails** (BUG-57). The releases feed read gets 30 s from the request to the last
@@ -68,6 +69,19 @@ them it takes.
   failed check with the usual plain words, and the next check starts fresh.
 - **Every check's outcome is logged**: up to date, downloading, ready, still ready (a ready update found again), or failed with
   the reason, so a log shows where a check stopped.
+- **macOS says a newer release is out** (STORY-92). An unsigned Mac app can't replace itself, so there a check reads the
+  same feed with the same maturity rule, timeouts, schedule, setting and logging, and then, instead of downloading,
+  the title bar says "Featra 0.2.1 is out" with Download, and Help > Check for Updates says the same or that Featra is
+  up to date. Download opens the release's page (`https://github.com/MPiland/featra/releases/tag/<tag>`) in the OS
+  browser through the window's usual external link; the window takes a page from main only if it is one of the public
+  repo's release pages (`isReleasePage`), so the notice opens nothing else. Nothing downloads or installs, and
+  electron-updater isn't loaded.
+- **How a newer release is taken is a setting of the update service** (STORY-92): its `mode`, "install" or "notify",
+  picked in one place, `updateMode` in `apps/desktop/src/updater.ts`, from the platform: macOS "notify", Windows and
+  Linux "install". The window shows whichever the service reports and has no platform rule of its own. Once the Mac app
+  is signed, switching macOS to install itself is that rule saying "install", with macOS's update files published and
+  electron-updater's Mac updater in `update-host.ts`; no new UI. An e2e run may set the mode (`FEATRA_UPDATE_MODE`,
+  honoured only with `FEATRA_E2E=1`), so each journey runs on every OS.
 - **Automatic checks are a setting**: "Check for updates automatically" in Settings > General, on by default. Off, the
   startup and scheduled checks don't run and only Help > Check for Updates checks. The schedule keeps running and
   reads the setting at each tick, so turning it back on takes effect at the next tick without a restart.
@@ -114,8 +128,8 @@ them it takes.
 - Unsigned installers mean Windows SmartScreen may warn when an update installs, as it does on the first install.
 - A release missing a feed file or block map fails before publishing, so no install is left reading a release it
   can't download.
-- macOS publishes no update files yet; STORY-92 tells Mac users where to download, and signing can switch macOS to the
-  same updater later.
+- macOS publishes no update files yet; it tells Mac users a release is out and links its page (STORY-92), and signing
+  can switch macOS to the same updater later by changing `updateMode`.
 - `releases.atom` lists only about the 10 newest releases. An install more than ten releases behind at its own
   maturity could miss the one it should take; ROADMAP.md has paging through the feed or the API as a later item.
 - A download that fails removes the installer an earlier one left ready (electron-updater clears it), so Restart to

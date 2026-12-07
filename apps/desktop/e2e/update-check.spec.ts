@@ -1,12 +1,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseVersion } from "@featra/work-format/versions";
-import { expect, test, type Page } from "./fixtures.ts";
+import { expect, test } from "./fixtures.ts";
 import { launch, tempUserData } from "./app.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { readManifest } from "../packaging/modules.ts";
 import { DESKTOP } from "../packaging/paths.ts";
-import { recorded, serveFeed } from "./update-feed.ts";
+import { checkForUpdates, feedEnv, recorded, serveFeed } from "./update-feed.ts";
 
 /**
  * STORY-90: with "Check for updates automatically" off, Featra doesn't check on its own; Help > Check for Updates checks
@@ -14,12 +14,6 @@ import { recorded, serveFeed } from "./update-feed.ts";
  * the real setting, feed reading and maturity rule. Faked are only the platform: GitHub's releases.atom (a local
  * server, FEATRA_UPDATE_FEED) and electron-updater's download, which the e2e run records (`featraTest.updates`).
  */
-async function checkForUpdates(page: Page) {
-  await page.getByRole("button", { name: "Menu" }).click();
-  await page.getByRole("menuitem", { name: "Help", exact: true }).hover();
-  await page.getByRole("menuitem", { name: "Check for Updates" }).click();
-  return page.getByRole("dialog", { name: "Check for Updates" });
-}
 
 test.describe("Check for updates (STORY-90)", () => {
   test("with automatic checks off, Help > Check for Updates checks now and shows the result", async () => {
@@ -29,7 +23,7 @@ test.describe("Check for updates (STORY-90)", () => {
     const feed = await serveFeed([`v${version}`, "v0.0.1"]);
     const profile = await tempUserData();
     await writeFile(join(profile.dir, "settings.json"), JSON.stringify({ checkForUpdates: false }), "utf8");
-    const { app, page } = await launch(profile.dir, { FEATRA_UPDATE_FEED: feed.repo });
+    const { app, page } = await launch(profile.dir, feedEnv(feed.repo, "install"));
     try {
       await atReviewSize(app, page);
       // Off, the startup check doesn't run: the service says so as it starts, and the feed isn't read.

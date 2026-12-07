@@ -1,23 +1,8 @@
-import { useContext, type MouseEvent } from "react";
 import { REVIEW_COPY, type DiffStat, type ReviewItem } from "@featra/work-format/review";
 import { AcEvidence } from "./AcEvidence.tsx";
 import { AcProof } from "./AcProof.tsx";
 import { Status } from "./FeatureRows.tsx";
-import { ExternalLinkContext } from "../external-link.ts";
-
-/** A link that opens in the OS browser (the host's `openExternal`), as a PR chip's does. */
-export function ExternalLink({ url, label, name }: { url: string; label: string; name?: string }) {
-  const openExternal = useContext(ExternalLinkContext);
-  const open = (e: MouseEvent) => {
-    e.preventDefault();
-    openExternal(url);
-  };
-  return (
-    <a href={url} title={url} aria-label={name} onClick={open}>
-      {label}
-    </a>
-  );
-}
+import { ExternalLink } from "../ExternalLink.tsx";
 
 /** Files and lines changed, as git said; nothing while it's still being read. */
 export function DiffLine({ diff }: { diff: DiffStat | null }) {
