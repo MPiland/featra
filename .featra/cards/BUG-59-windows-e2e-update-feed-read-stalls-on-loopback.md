@@ -2,7 +2,7 @@
 id: BUG-59
 type: bug
 title: Windows e2e update feed read stalls on loopback
-status: Acceptance
+status: Done
 parent: FEAT-24
 order: 7
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-07T14:12:58Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-07T14:12:58Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -51,6 +61,8 @@ unknown. BUG-40 sets the default session to connect directly, so WPAD isn't the 
 - [ ] A fix for that cause, with a regression test that fails before the fix where it can be reproduced.
 - [x] A Windows soak of the three updater specs passes 20 runs out of 20.
 - [ ] If the cause is in the product, CHANGELOG.md has a plain-language line under Unreleased.
+
+## Tasks
 
 ## Notes
 
