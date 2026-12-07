@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-58-updates-use-system-proxy
-pr: null
+pr: "127"
 created: 2026-12-06T23:00:00Z
 history:
   - at: 2026-12-06T23:00:00Z
