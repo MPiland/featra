@@ -6,7 +6,8 @@ Amends ADR 0040's consequence "Auto-update isn't possible yet". Amended 2026-12-
 for shows its result, and automatic checks are a setting. Amended 2026-12-06 (STORY-91): Restart to update asks first
 while agents are working, and can wait until they finish. Amended 2026-12-06 (BUG-57): a check that doesn't hear back in
 time fails, and every check's outcome is logged. Amended 2026-12-06 (STORY-92): macOS makes the same checks and says a
-newer release is out, with a link to its page; how a release is taken is one setting of the update service.
+newer release is out, with a link to its page; how a release is taken is one setting of the update service. Amended
+2026-12-07 (BUG-58): the feed read and the download go through sessions that keep the system's proxy settings.
 
 ## Context
 
@@ -64,9 +65,23 @@ them it takes.
   byte; the download gets 60 s without progress, counted from its start and from each progress event, so a slow
   download that keeps moving takes as long as it needs. Both values are in `apps/desktop/src/update-deadline.ts`
   (`UPDATE_TIMEOUTS`) and are injectable, with the clock, for tests. Giving up aborts the request: the feed read's
-  `net.fetch`, or electron-updater's download through its `CancellationToken`, after which the next download uses a
+  fetch, or electron-updater's download through its `CancellationToken`, after which the next download uses a
   new electron-updater updater, since electron-updater joins its own running check and download. The check ends as a
   failed check with the usual plain words, and the next check starts fresh.
+- **Update requests keep the system's proxy settings** (BUG-58). Electron's default session connects directly (BUG-40,
+  ADR 0046), so a feed read through it (`net.fetch`) failed every time behind a proxy that blocks direct connections.
+  The feed is now read through its own session, partition `featra-updates` (`UPDATES_PARTITION` in
+  `apps/desktop/src/update-host.ts`): in memory and uncached, so each check reads the feed afresh, and with the proxy
+  settings Chromium gives any session nothing has set, which are the command line's proxy switches if given, else the
+  system's (automatic detection, a proxy script, or fixed servers). Featra calls no `setProxy` on it: `mode: "system"`
+  would take the system's settings but drop the command-line switches, which an administrator or the e2e journey may
+  use. electron-updater's own requests (`latest.yml`, the block maps and the installer) already go through its own
+  session, partition `electron-updater` (6.8.11, `electronHttpExecutor.ts`: every request is `net.request` on
+  `session.fromPartition("electron-updater", { cache: false })`), which Featra never sets direct either, so the download
+  keeps the same settings. electron-updater has no option to take another session, so the two are separate and each
+  looks the proxy settings up once. The updates session is made at the first feed read, never at startup, so before a
+  check runs nothing looks up a proxy script or WPAD for it, and a run with no update source (a dev run, a test run
+  without a local feed) never makes it. The window's session and the default one stay direct, as ADR 0046 decided.
 - **Every check's outcome is logged**: up to date, downloading, ready, still ready (a ready update found again), or failed with
   the reason, so a log shows where a check stopped.
 - **macOS says a newer release is out** (STORY-92). An unsigned Mac app can't replace itself, so there a check reads the
@@ -116,6 +131,13 @@ them it takes.
   project in front, so chats in other open projects would be missed.
 - **Waiting in main** for agents to finish: main would need the server's chat state, and a wait the user can see and
   cancel belongs with the title bar that shows it.
+- **Reading the feed through the default session with its proxy back on** (BUG-58): Chromium then looks up a proxy
+  script for it at startup, which ADR 0046 removed.
+- **`setProxy({ mode: "system" })` on the updates session** (BUG-58): it ignores the command line's proxy switches, so
+  `--proxy-server` would no longer reach the update check, and the e2e journey could not fake a proxy without changing
+  the runner's own settings.
+- **Reading the feed through electron-updater's session** (`netSession`): one proxy look-up for both, but on macOS
+  electron-updater isn't loaded (STORY-92), and the partition name is electron-updater's to change.
 - **The GitHub REST API** for the release list: rate-limited to 60 calls an hour per address without a token.
 - **Update.Electron.org / Squirrel.Windows** (Electron's built-in `autoUpdater`): needs Squirrel installers, not NSIS,
   and on macOS a signed app.
@@ -135,6 +157,12 @@ them it takes.
 - A download that fails removes the installer an earlier one left ready (electron-updater clears it), so Restart to
   update goes away until the next check downloads again. After a restart without installing, the startup check finds
   the installer electron-updater cached, matches its sha512, and reuses it rather than downloading it again.
+- Behind a proxy, checks and downloads go through it (BUG-58). `update-proxy.test.ts` proves the feed read uses the
+  updates session, untouched, and not the direct default one; `update-proxy.spec.ts` proves it end to end with a
+  proxy given by `--proxy-server` (loopback not bypassed), while the window's requests stay direct. The first check
+  waits on the proxy look-up (WPAD or a proxy script) as any request through the system's settings does; the window
+  never does. A proxy that asks for a password is answered only as Chromium does on its own (the OS's single sign-on
+  on Windows); Featra shows no prompt.
 - electron-updater is loaded only when Featra really checks (a dynamic `import()`), so other runs never load it.
 - The feed's address is tied to the public repo (`UPDATE_REPO`); moving the repo means a release that still answers
   at the old address.

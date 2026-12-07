@@ -2,7 +2,7 @@
 id: BUG-58
 type: bug
 title: Update checks ignore the system proxy
-status: New
+status: In Progress
 parent: FEAT-24
 order: 6
 origin: bug
@@ -11,7 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
-branch: null
+branch: claude/bug-58-updates-use-system-proxy
 pr: null
 created: 2026-12-06T23:00:00Z
 history:
@@ -20,6 +20,11 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-07T03:24:18Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
 ---
 
 ## Description

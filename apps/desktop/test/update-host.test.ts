@@ -24,7 +24,7 @@ vi.mock("electron", () => ({
     handle: (channel: string, handler: (e: unknown) => unknown) => void electron.handlers.set(channel, handler),
     on: (channel: string, handler: (e: unknown) => unknown) => void electron.handlers.set(channel, handler),
   },
-  net: { fetch: () => Promise.reject(new Error("offline")) },
+  session: { fromPartition: () => ({ fetch: () => Promise.reject(new Error("offline")) }) },
   BrowserWindow: { fromWebContents: () => (electron.ours ? {} : null) },
 }));
 

@@ -1,4 +1,4 @@
-import { app, ipcMain, net, type BrowserWindow } from "electron";
+import { app, ipcMain, session, type BrowserWindow } from "electron";
 import { CHECKING, IPC, NO_UPDATE, UNAVAILABLE, type UpdateCheck, type UpdateState } from "@featra/client/bridge";
 import { fromOurWindow } from "./our-window.ts";
 import { testHooks } from "./test-hooks.ts";
@@ -13,11 +13,20 @@ import {
 import { startUpdates, type Updater, type UpdateMode, type UpdateService } from "./updates.ts";
 
 /**
- * Reads a URL through Electron's network stack. The update service bounds the wait and aborts `signal` when it gives up
- * (update-deadline.ts).
+ * The session the releases feed is read through (BUG-58, ADR 0061): its own, in memory and uncached, with the proxy
+ * settings Chromium gives a session nothing has set (the command line's proxy switches, else the system's). The
+ * default session connects directly (BUG-40, ADR 0046), so behind a proxy a read through it never reached GitHub.
+ * electron-updater's download goes through its own session (partition "electron-updater"), which keeps them too.
+ */
+export const UPDATES_PARTITION = "featra-updates";
+
+/**
+ * Reads a URL through the updates session. It is made at the first read, never at startup, so nothing looks up the
+ * proxy settings before a check needs them (BUG-48). The update service bounds the wait and aborts `signal` when it
+ * gives up (update-deadline.ts).
  */
 async function fetchText(url: string, signal: AbortSignal): Promise<string> {
-  const res = await net.fetch(url, { signal });
+  const res = await session.fromPartition(UPDATES_PARTITION, { cache: false }).fetch(url, { signal });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return res.text();
 }
