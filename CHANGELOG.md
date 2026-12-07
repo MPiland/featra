@@ -4,6 +4,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ## [Unreleased]
 
+## [0.2.0-alpha.1] - 2026-12-07
+
 ### Added
 
 - On Windows and Linux, Featra downloads new releases in the background and shows Restart to update in the title bar when one is ready.
