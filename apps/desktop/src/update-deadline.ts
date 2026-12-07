@@ -11,13 +11,14 @@ export interface UpdateTimeouts {
 }
 
 /**
- * The feed is one small file (releases.atom, about 20 KB) that GitHub answers in well under a second, so 30 s is far
- * past any healthy answer, even on a slow link, and still short for someone watching the dialog. The installer is
+ * The feed is one small file (releases.atom, about 20 KB) that GitHub answers in well under a second. It gets 60 s, not
+ * less (BUG-58): it is read with the system's proxy settings, and Chromium waits about 30 s on a proxy script that never
+ * answers before it connects directly, so a shorter limit would fail every check behind such a script. The installer is
  * about 125 MB, which takes minutes on a slow link, so the download is bounded by how long it goes without progress,
  * not by its length: 60 s, electron-updater's own idle limit for its Node requests (builder-util-runtime), which its
  * requests over Electron's network stack don't get.
  */
-export const UPDATE_TIMEOUTS: UpdateTimeouts = { feedMs: 30_000, downloadStallMs: 60_000 };
+export const UPDATE_TIMEOUTS: UpdateTimeouts = { feedMs: 60_000, downloadStallMs: 60_000 };
 
 /** Calls `fire` once `ms` pass; returns the cancel. Unit tests pass a fake clock. */
 export type After = (ms: number, fire: () => void) => () => void;

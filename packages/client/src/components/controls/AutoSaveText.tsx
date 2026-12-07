@@ -44,6 +44,8 @@ export function AutoSaveText(props: AutoSaveTextProps) {
   // are read from callbacks that outlive the render that made them (an answer, an unmount, a page hiding).
   const live = useRef({ draft: value, value, props });
   const stored = useRef(value);
+  /** The last value given from outside, which the effect below follows. */
+  const given = useRef(value);
   const sending = useRef<string | null>(null);
   const sent = useRef<string | null>(null);
   const again = useRef(false);
@@ -53,6 +55,10 @@ export function AutoSaveText(props: AutoSaveTextProps) {
 
   /** Text typed since the stored value, or since the last save was sent, is the user's: nothing replaces it. */
   useEffect(() => {
+    // At mount the value is what the field started with: React may run this after an edit made as the field
+    // appeared, so it must not put the value back over that edit.
+    if (value === given.current) return;
+    given.current = value;
     const was = stored.current;
     stored.current = value;
     const typed = live.current.draft.trim();

@@ -21,6 +21,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A request that had waited long enough sometimes never showed in the Inbox.
 - On Windows, Featra could stop responding for several seconds the first time you opened a project.
 - A download of a new version that stopped partway could keep checking for updates stuck, and later checks waited on it too. Featra now gives up after a minute without progress, says so, and the next check starts over.
+- Checking for and downloading updates now works on networks that reach the internet only through a proxy, using your system's proxy settings.
 
 ## [0.1.0-rc.2] - 2026-12-03
 
