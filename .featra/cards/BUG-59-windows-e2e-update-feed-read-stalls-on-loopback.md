@@ -2,7 +2,7 @@
 id: BUG-59
 type: bug
 title: Windows e2e update feed read stalls on loopback
-status: In Progress
+status: Acceptance
 parent: FEAT-24
 order: 7
 origin: bug
@@ -24,6 +24,11 @@ history:
     field: status
     from: New
     to: In Progress
+    by: developer
+  - at: 2026-12-07T09:45:00Z
+    field: status
+    from: In Progress
+    to: Acceptance
     by: developer
 ---
 
