@@ -66,14 +66,18 @@ function fakeClock() {
   return { after, advance };
 }
 
-function start(current: string, updater: Updater) {
+/** How long Chromium waits on a proxy script that never answers before it connects directly (BUG-40's measure). */
+const PROXY_SCRIPT_FALLBACK_MS = 30_000;
+
+/** The service at `current`; `read` stands in for the feed read when the test plays the platform's part itself. */
+function start(current: string, updater: Updater, read: typeof fetchText = fetchText) {
   const clock = fakeClock();
   const checks: UpdateCheck[] = [];
   const log: string[] = [];
   service = startUpdates({
     current,
     repo,
-    fetchText,
+    fetchText: read,
     mode: "install",
     updater,
     every: () => () => {},
@@ -92,8 +96,26 @@ const CHECKING: UpdateCheck = { kind: "checking" };
 const neverDownloads: Updater = { download: () => Promise.reject(new Error("no download")), install: () => {} };
 
 describe("a check that doesn't hear back (BUG-57)", () => {
-  it("waits 30 s for the releases feed and 60 s for a download that has stopped", () => {
-    expect(UPDATE_TIMEOUTS).toEqual({ feedMs: 30_000, downloadStallMs: 60_000 });
+  it("waits 60 s for the releases feed and 60 s for a download that has stopped", () => {
+    expect(UPDATE_TIMEOUTS).toEqual({ feedMs: 60_000, downloadStallMs: 60_000 });
+  });
+
+  it("outlasts a proxy script that never answers, which Chromium gives up on after about 30 s (BUG-58)", async () => {
+    // The platform: the feed read waits on the proxy script, then Chromium connects directly and the feed answers.
+    let fallBack: ((text: string) => void) | undefined;
+    let asked: (() => void) | undefined;
+    const reading = new Promise<void>((resolve) => (asked = resolve));
+    const run = start("0.2.0", neverDownloads, () => {
+      asked?.();
+      return new Promise<string>((answer) => (fallBack = answer));
+    });
+    const first = run.service.check();
+    await reading;
+    run.clock.advance(PROXY_SCRIPT_FALLBACK_MS);
+    expect(run.service.lastCheck()).toEqual(CHECKING);
+    fallBack!(atom());
+    await first;
+    expect(run.checks).toEqual([CHECKING, { kind: "upToDate" }]);
   });
 
   it("fails a check whose feed never answers, drops that request, and starts the next check fresh", async () => {
@@ -109,7 +131,7 @@ describe("a check that doesn't hear back (BUG-57)", () => {
     run.clock.advance(1);
     await first;
     expect(run.checks).toEqual([CHECKING, { kind: "checkFailed" }]);
-    expect(run.log).toEqual([`Update check failed: ${repo}/releases.atom didn't answer in 30 s`]);
+    expect(run.log).toEqual([`Update check failed: ${repo}/releases.atom didn't answer in 60 s`]);
     await dropped;
 
     // The feed answers again: the next check asks it anew rather than following the stuck one.

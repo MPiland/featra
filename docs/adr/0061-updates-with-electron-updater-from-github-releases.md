@@ -61,8 +61,10 @@ them it takes.
   words. Where it does but its updater didn't start, the check says it failed.
 - **One check at a time.** A check asked for while one runs (the startup or scheduled check, or a slow download)
   follows the running one and never starts a second.
-- **A check that doesn't hear back fails** (BUG-57). The releases feed read gets 30 s from the request to the last
-  byte; the download gets 60 s without progress, counted from its start and from each progress event, so a slow
+- **A check that doesn't hear back fails** (BUG-57). The releases feed read gets 60 s from the request to the last
+  byte (30 s until BUG-58: the read now keeps the system's proxy settings, and Chromium waits about 30 s on a proxy
+  script that never answers before it connects directly, so such a script delays a check by about 30 s, and a 30 s
+  limit failed every check behind it); the download gets 60 s without progress, counted from its start and from each progress event, so a slow
   download that keeps moving takes as long as it needs. Both values are in `apps/desktop/src/update-deadline.ts`
   (`UPDATE_TIMEOUTS`) and are injectable, with the clock, for tests. Giving up aborts the request: the feed read's
   fetch, or electron-updater's download through its `CancellationToken`, after which the next download uses a
@@ -79,9 +81,12 @@ them it takes.
   session, partition `electron-updater` (6.8.11, `electronHttpExecutor.ts`: every request is `net.request` on
   `session.fromPartition("electron-updater", { cache: false })`), which Featra never sets direct either, so the download
   keeps the same settings. electron-updater has no option to take another session, so the two are separate and each
-  looks the proxy settings up once. The updates session is made at the first feed read, never at startup, so before a
-  check runs nothing looks up a proxy script or WPAD for it, and a run with no update source (a dev run, a test run
-  without a local feed) never makes it. The window's session and the default one stay direct, as ADR 0046 decided.
+  looks the proxy settings up once. The updates session is made at the first feed read, and with automatic checks on
+  that read runs as Featra starts, so an installed Featra may look up a proxy script or WPAD at launch. That is safe
+  because the updates session is a network context of its own: the window's session and the default one stay direct,
+  as ADR 0046 decided, so the window and the local server never wait on that look-up (`update-startup-proxy.spec.ts`
+  launches with a local feed, automatic checks on and a proxy script that never answers). A run with no update source
+  (a dev run, a test run without a local feed) never makes the session.
 - **Every check's outcome is logged**: up to date, downloading, ready, still ready (a ready update found again), or failed with
   the reason, so a log shows where a check stopped.
 - **macOS says a newer release is out** (STORY-92). An unsigned Mac app can't replace itself, so there a check reads the
@@ -131,8 +136,9 @@ them it takes.
   project in front, so chats in other open projects would be missed.
 - **Waiting in main** for agents to finish: main would need the server's chat state, and a wait the user can see and
   cancel belongs with the title bar that shows it.
-- **Reading the feed through the default session with its proxy back on** (BUG-58): Chromium then looks up a proxy
-  script for it at startup, which ADR 0046 removed.
+- **Reading the feed through the default session with its proxy back on** (BUG-58): the default session serves more
+  than the update check, so its proxy look-up at startup could again hold up requests the window waits on, which ADR
+  0046 removed.
 - **`setProxy({ mode: "system" })` on the updates session** (BUG-58): it ignores the command line's proxy switches, so
   `--proxy-server` would no longer reach the update check, and the e2e journey could not fake a proxy without changing
   the runner's own settings.
@@ -160,8 +166,8 @@ them it takes.
 - Behind a proxy, checks and downloads go through it (BUG-58). `update-proxy.test.ts` proves the feed read uses the
   updates session, untouched, and not the direct default one; `update-proxy.spec.ts` proves it end to end with a
   proxy given by `--proxy-server` (loopback not bypassed), while the window's requests stay direct. The first check
-  waits on the proxy look-up (WPAD or a proxy script) as any request through the system's settings does; the window
-  never does. A proxy that asks for a password is answered only as Chromium does on its own (the OS's single sign-on
+  waits on the proxy look-up (WPAD or a proxy script) as any request through the system's settings does, about 30 s
+  for a proxy script that never answers; the window never does (`update-startup-proxy.spec.ts`). A proxy that asks for a password is answered only as Chromium does on its own (the OS's single sign-on
   on Windows); Featra shows no prompt.
 - electron-updater is loaded only when Featra really checks (a dynamic `import()`), so other runs never load it.
 - The feed's address is tied to the public repo (`UPDATE_REPO`); moving the repo means a release that still answers

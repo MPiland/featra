@@ -21,9 +21,11 @@ import { startUpdates, type Updater, type UpdateMode, type UpdateService } from 
 export const UPDATES_PARTITION = "featra-updates";
 
 /**
- * Reads a URL through the updates session. It is made at the first read, never at startup, so nothing looks up the
- * proxy settings before a check needs them (BUG-48). The update service bounds the wait and aborts `signal` when it
- * gives up (update-deadline.ts).
+ * Reads a URL through the updates session, made at the first read. With automatic checks on, that read runs as Featra
+ * starts, so the session may look up the proxy settings (WPAD, a proxy script) at launch; it is a network context of its
+ * own, and the window's and the default sessions stay direct, so the window and the local server never wait on it
+ * (BUG-40, `update-startup-proxy.spec.ts`). A run with no update source never makes it. The update service bounds the
+ * wait and aborts `signal` when it gives up (update-deadline.ts).
  */
 async function fetchText(url: string, signal: AbortSignal): Promise<string> {
   const res = await session.fromPartition(UPDATES_PARTITION, { cache: false }).fetch(url, { signal });
