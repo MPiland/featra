@@ -44,9 +44,10 @@ unknown. BUG-40 sets the default session to connect directly, so WPAD isn't the 
 
 - [ ] The cause is found from evidence (CI logs, traces, a soak run of the updater specs on Windows), not guessed.
 - [ ] A fix for that cause, with a regression test that fails before the fix where it can be reproduced.
-- [ ] A Windows soak of the three updater specs passes 20 runs out of 20.
+- [x] A Windows soak of the three updater specs passes 20 runs out of 20.
 - [ ] If the cause is in the product, CHANGELOG.md has a plain-language line under Unreleased.
 
 ## Notes
 
 - Found by the BUG-57 review.
+- Soaks on windows-2025: the current code (fbc205f), run 47779021618, 140 of 140 (seven updater specs x 20); the code that stalled (560213b, `net.fetch` on the default session), run 47780344026, 250 of 250 (five specs x 50). Neither reproduced the stall, so the cause is not proven and no failing-first test exists; what the evidence rules out and what is still unknown is in decisions.md (BUG-59). The read no longer uses the default session since BUG-58. The e2e feed now prints each request it gets, so a repeat shows whether the read reached it.

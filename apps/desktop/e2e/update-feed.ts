@@ -10,12 +10,17 @@ const entry = (tag: string) =>
   `<entry><id>tag:github.com,2008:Repository/1/${tag}</id>` +
   `<link rel="alternate" type="text/html" href="https://github.com/MPiland/featra/releases/tag/${tag}"/></entry>`;
 
-/** A local releases feed listing `tags`, newest first as GitHub lists them; the paths asked for are kept. */
+/**
+ * A local releases feed listing `tags`, newest first as GitHub lists them; the paths asked for are kept. Each request is
+ * printed with the time it arrived, in main.log's format, so a check that stalls shows whether its read reached the feed
+ * (BUG-59).
+ */
 export async function serveFeed(tags: string[]) {
   const asked: string[] = [];
   let listed = tags;
   const server = createServer((req, res) => {
     asked.push(req.url ?? "");
+    process.stdout.write(`${new Date().toISOString()} Feed asked for ${req.url}\n`);
     res.writeHead(200, { "content-type": "application/atom+xml" }).end(`<feed>${listed.map(entry).join("")}</feed>`);
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
