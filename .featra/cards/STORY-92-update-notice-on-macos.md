@@ -2,7 +2,7 @@
 id: STORY-92
 type: story
 title: Update notice on macOS
-status: Acceptance
+status: Done
 parent: FEAT-24
 order: 4
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-07T02:57:03Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-07T02:57:03Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -39,12 +49,10 @@ Mac app can't install an update itself.
 
 ## Acceptance criteria
 
-- [ ] On macOS, when a newer release is found (same checks, schedule, setting and maturity rule as Windows and Linux),
-      the title bar shows "Featra 0.2.1 is out" (the real version) with a Download link to that release's page.
+- [ ] On macOS, when a newer release is found (same checks, schedule, setting and maturity rule as Windows and Linux), the title bar shows "Featra 0.2.1 is out" (the real version) with a Download link to that release's page.
 - [ ] Nothing is downloaded or installed on macOS.
 - [ ] Help → Check for updates on macOS shows the same notice, or "Featra is up to date".
-- [ ] Once the app is signed, switching macOS to self-install is a setting of the update service, not new UI. The
-      ADR says so.
+- [ ] Once the app is signed, switching macOS to self-install is a setting of the update service, not new UI. The ADR says so.
 - [ ] CHANGELOG.md has a plain-language line under Unreleased.
 
 ## Tasks
