@@ -2,7 +2,7 @@
 id: BUG-58
 type: bug
 title: Update checks ignore the system proxy
-status: Acceptance
+status: Done
 parent: FEAT-24
 order: 6
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-07T08:05:49Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-07T08:05:49Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -41,12 +51,12 @@ found this while building BUG-57.
 
 ## Acceptance criteria
 
-- [x] The feed read and the download use the system's proxy settings, while the BUG-40 behavior for local connections
-      stays as it is.
-- [x] A regression test fails before the fix. It shows the update requests going through a session that honors the
-      system proxy and not through the direct one.
+- [x] The feed read and the download use the system's proxy settings, while the BUG-40 behavior for local connections stays as it is.
+- [x] A regression test fails before the fix. It shows the update requests going through a session that honors the system proxy and not through the direct one.
 - [x] ADR 0061 says which session the updater uses and why.
 - [x] CHANGELOG.md has a plain-language line under Unreleased.
+
+## Tasks
 
 ## Notes
 

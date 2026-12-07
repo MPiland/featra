@@ -2,7 +2,7 @@
 id: BUG-60
 type: bug
 title: A settings text field can lose an edit made while it mounts
-status: Acceptance
+status: Done
 parent: FEAT-24
 order: 8
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-07T08:05:52Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-07T08:05:52Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -32,11 +42,10 @@ nothing until the value given from outside changes.
 
 ## Acceptance criteria
 
-- [x] An edit made after a Settings text field appears and before its effects run is kept, and later typing shows as
-      typed.
-- [x] A regression test fails before the fix: `packages/client/test/components/auto-save-mount.test.tsx` makes the
-      edit from a sibling's layout effect, so it always lands between the commit and the field's effects (before the
-      fix: `expected 'http://localhost:5173' to be ''`).
+- [x] An edit made after a Settings text field appears and before its effects run is kept, and later typing shows as typed.
+- [x] A regression test fails before the fix: `packages/client/test/components/auto-save-mount.test.tsx` makes the edit from a sibling's layout effect, so it always lands between the commit and the field's effects (before the fix: `expected 'http://localhost:5173' to be ''`).
+
+## Tasks
 
 ## Notes
 
