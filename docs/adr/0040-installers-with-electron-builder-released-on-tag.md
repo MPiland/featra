@@ -92,4 +92,5 @@ Building the release workflow settled its shape:
 - Only the user pushes release tags, because a tag publishes.
 - Unsigned installers warn on first launch: SmartScreen on Windows, and Gatekeeper on macOS, where the user opens the
   app through Privacy & Security, then Open Anyway. The install guide covers both.
-- Auto-update isn't possible yet. Squirrel.Mac needs a signed app, and it is on the roadmap with signing.
+- Auto-update isn't possible yet. Squirrel.Mac needs a signed app, and it is on the roadmap with signing. Superseded on
+  Windows and Linux by ADR 0061: they update themselves with electron-updater; macOS waits for signing.

@@ -15,8 +15,8 @@ export interface StoryAgents {
   row: (id: string) => { story: StoryRow; featureActive: boolean } | null;
   /** The story's session waiting for a free slot, if there is one. */
   queued: (id: string) => boolean;
-  /** Whether the story's session has a turn running (STORY-53). */
-  running: (id: string) => boolean;
+  /** Whether the story's session is working, by the chat list's rule: a turn running, or Queued (STORY-53, STORY-91). */
+  working: (id: string) => boolean;
   /** Whether the story's idle session ended without finishing: a failure, a question or a restart (STORY-53). */
   stalled: (id: string) => boolean;
   /** Whether the project still has the chat. */
@@ -38,7 +38,7 @@ const NONE: StoryAgents = {
   hasChat: () => false,
   start: async () => ({ ok: false, error: "" }),
   open: () => {},
-  running: () => false,
+  working: () => false,
   stalled: () => false,
   stops: { stop: async () => ({ ok: true }), resume: async () => ({ ok: true }) },
   acceptance: { accept: async () => ({ ok: true }), sendBack: async () => ({ ok: true, recorded: true }) },
@@ -68,7 +68,7 @@ export function StoryAgent({ id, part }: { id: string; part?: "start" | "agent" 
         stopped: story.stopped,
         // A merged story's session is history: nothing resumes it (STORY-12).
         resumable: !story.merged && canResume(story.stopped, agents.stalled(id), story.tone),
-        active: agents.running(id) || agents.queued(id),
+        active: agents.working(id),
       }}
       actions={agents.stops}
     />

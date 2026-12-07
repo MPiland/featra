@@ -53,6 +53,8 @@ export interface MainDeps {
   settings: {
     store: SettingsStore;
     current: () => AppSettings;
+    /** Whether this Featra checks for updates (update-host.ts), for Settings > General > Check for updates automatically. */
+    checksForUpdates: boolean;
     /** Stores new app settings and applies them: the close button at once (the page applies the theme). */
     apply: (next: AppSettings) => Promise<void>;
   };
@@ -101,6 +103,7 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
   ipcMain.handle(IPC.settingsLoad, (): SettingsSnapshot => ({
     app: settings.current(),
     closeToTray: closeToTraySupport(lifecycle, process.platform),
+    checksForUpdates: settings.checksForUpdates,
   }));
   // The server reads the app defaults from the data folder; it is told they changed (STORY-59: auto-merge turned on).
   ipcMain.handle(IPC.settingsSaveApp, async (_e, next: unknown) => {

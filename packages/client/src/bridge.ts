@@ -16,6 +16,7 @@ import {
 } from "./settings.ts";
 import { ATTACHMENTS_IPC } from "./attachments-bridge.ts";
 import { DICTATION_IPC, type DictationBridge } from "./dictation.ts";
+import { UPDATES_IPC, type UpdatesBridge } from "./updates.ts";
 import { BROWSER_IPC, noBrowser, type BrowserBridge } from "./browser.ts";
 import { noChats, type ChatBridge } from "./chats.ts";
 import { noChecks, type ChecksBridge } from "./checks-bridge.ts";
@@ -46,6 +47,7 @@ export * from "./roles-bridge.ts";
 export * from "./server-client.ts";
 export * from "./settings.ts";
 export * from "./ui-state.ts";
+export * from "./updates.ts";
 export * from "./work-list.ts";
 export * from "./window-state.ts";
 
@@ -124,6 +126,8 @@ export interface FeatraBridge {
   readonly browser: BrowserBridge;
   /** The OS's own dictation for the composer's mic (STORY-85, ADR 0059); absent where the OS has none. */
   readonly dictation?: DictationBridge;
+  /** Featra updating itself (STORY-89, ADR 0061); absent where it doesn't (a browser tab). */
+  readonly updates?: UpdatesBridge;
   edit: (command: EditCommand) => void;
   readonly app: {
     info: () => Promise<AppInfo>;
@@ -186,6 +190,7 @@ export const IPC = {
   ...BROWSER_IPC,
   ...ATTACHMENTS_IPC,
   ...DICTATION_IPC,
+  ...UPDATES_IPC,
 } as const;
 
 declare global {
@@ -240,7 +245,7 @@ export function browserBridge(storage: Storage = window.localStorage): FeatraBri
       setTheme() {},
     },
     settings: {
-      load: async () => normalizeSettingsSnapshot({ app: readSettings(), closeToTray: null }),
+      load: async () => normalizeSettingsSnapshot({ app: readSettings(), closeToTray: null, checksForUpdates: false }),
       async saveApp(settings) {
         storage.setItem(SETTINGS_KEY, JSON.stringify(normalizeAppSettings(settings)));
       },

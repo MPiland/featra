@@ -7,6 +7,9 @@ import type { ChatEvent } from "./chat-events.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 import { EFFORTS, PROVIDERS, type ProviderId, type Role } from "./roles.ts";
 
+// Which chats count as working agents (STORY-91), with the list they are read from.
+export * from "./chat-working.ts";
+
 /**
  * A request the agent waits on the user to answer in the middle of a turn: an approval, a tool call in Ask mode
  * (STORY-45), or a question the agent asks the user to choose (STORY-46). Each is opened and closed by its own events

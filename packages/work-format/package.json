@@ -58,7 +58,9 @@
     "./story-brief": "./src/story-brief.ts",
     "./evidence-ladder": "./src/evidence-ladder.ts",
     "./status-tones": "./src/status-tones.ts",
-    "./pr-stage": "./src/pr-stage.ts"
+    "./pr-stage": "./src/pr-stage.ts",
+    "./versions": "./src/versions.ts",
+    "./updates": "./src/updates.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

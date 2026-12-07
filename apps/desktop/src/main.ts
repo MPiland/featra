@@ -20,6 +20,7 @@ import { createServerProcess, startAfter } from "./server-process.ts";
 import { createSettingsStore } from "./settings-store.ts";
 import { e2e, testHooks, windowHold } from "./test-hooks.ts";
 import { createTray, destroyTray, trayAvailable } from "./tray.ts";
+import { startUpdateHost } from "./update-host.ts";
 import { createAppStateStore, createUiStateStore } from "./ui-state-store.ts";
 import { createWindow, prepareWindowSession, windowBackground } from "./window.ts";
 import { clientIndex } from "./client-path.ts";
@@ -176,6 +177,15 @@ if (!takeInstanceLock(app, userDataDir)) {
         win.webContents.send(IPC.notificationsOpenChat, { chat, project: projectDir });
       },
     });
+    // Featra updating itself (STORY-89): only an installed Featra checks; the window's Restart to update installs.
+    // Settings > General > Check for updates automatically is read at each check (STORY-90).
+    const updates = startUpdateHost({
+      log: (message) => log.info(message),
+      window: () => win,
+      automatic: () => appSettings.checkForUpdates,
+      env: process.env,
+      platform: process.platform,
+    });
     registerIpc({
       notifier,
       store,
@@ -186,6 +196,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       settings: {
         store: settingsStore,
         current: () => appSettings,
+        checksForUpdates: updates.checksForUpdates,
         async apply(next) {
           const closeChanged = next.closeButton !== appSettings.closeButton;
           appSettings = next;

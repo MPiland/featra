@@ -21,6 +21,9 @@ epics in `.featra/cards/`.
   the worktree if it is clean and keeps it, with a short message, if it has changes.
 - **Artifacts and Plugins in the navigation.** STORY-80 took them out of the sidebar and the Go menu while they're
   placeholders. Their views stay (`inNav: false` in views.ts); each comes back when it's built.
+- **Find updates past the feed's newest ten releases.** An installed Featra reads `releases.atom` (STORY-89, ADR 0061),
+  which lists only about the 10 newest releases. An install that many releases behind at its own maturity could miss
+  the one it should take; page through the feed or the API then.
 - **Featra plugins** (ADR 0029): anyone builds plugins others install. A plugin can add a full pane, a modal, sidebar
   views and actions with its own buttons (for example a UX design pane that annotates image, PDF or Figma mockups and
   sends the notes to the story's agent), through a permissioned Featra API (cards, sessions, project files, Inbox,
@@ -35,6 +38,8 @@ epics in `.featra/cards/`.
   queue was cleared.
   The same goes for story notices held for a busy Dev Lead: they live in memory and are lost across a restart (accepted
   for STORY-54).
+- **Persist held story notices:** notices a Dev Lead holds, above all those waiting after the user stopped its turn,
+  which Restart to update doesn't wait for (STORY-91), should be saved and sent once Featra is back.
 - **Restore subagents after a restart:** a session's subagents live in memory and are gone with the process (STORY-55).
   The SDK can read them back (`listSubagents`, `getSubagentMessages`), so a restored session could list them again.
 - **Story notices in the Inbox when no Dev Lead is open:** a story whose Dev Lead is gone gets its ended, stopped and
@@ -147,7 +152,7 @@ epics in `.featra/cards/`.
 
 - A trademark and registrar check on the name "Featra".
 - **Help menu links** that need a public repo and a release channel: Featra Docs (F1), View Changelog, Get Support,
-  Send Feedback, and Check for Updates.
+  and Send Feedback.
 - **Logo and app icon.** A real Featra logo to replace the placeholder "F" icon (BUG-14). The icon is generated from
   `tooling/icon/icon.svg`, so the new mark replaces that file.
 - **Signed installers.** Sign and notarize the macOS app (Apple Developer ID) and sign the Windows installer, so they

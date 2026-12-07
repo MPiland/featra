@@ -29,7 +29,8 @@ export default defineConfig(({ mode }) => {
         // is ESM and spawns its own files, so the server imports it from node_modules when a chat starts (ADR 0018);
         // the installed app carries it there (packaging/stage.ts).
         external: ["electron", "bufferutil", "utf-8-validate", ...RUNTIME_PACKAGES],
-        output: { format: "cjs", entryFileNames: `${entry}.cjs` },
+        // A dynamic import() stays in the one file: its module runs only when the import does (update-host.ts).
+        output: { format: "cjs", entryFileNames: `${entry}.cjs`, inlineDynamicImports: true },
       },
     },
     // Main and the server run from dist/ without the workspace: bundle the TypeScript packages and their dependencies.
@@ -42,6 +43,8 @@ export default defineConfig(({ mode }) => {
         "@modelcontextprotocol/sdk",
         "yaml",
         "ws",
+        // Main's updater (STORY-89, ADR 0061), with what it needs.
+        "electron-updater",
       ],
     },
     test: {

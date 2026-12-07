@@ -45,7 +45,12 @@ describe("AC5: app menu", () => {
     expect(labels(menuAt(1))).toEqual(["BackAlt+Left", "ForwardAlt+Right", "Work", "Inbox"]);
     await user.hover(item("Help"));
     expect(menus()).toHaveLength(2);
-    expect(labels(menuAt(1))).toEqual(["Keyboard ShortcutsCtrl+/", "Troubleshooting", "About Featra"]);
+    expect(labels(menuAt(1))).toEqual([
+      "Keyboard ShortcutsCtrl+/",
+      "Troubleshooting",
+      "Check for Updates",
+      "About Featra",
+    ]);
     await user.hover(item("Troubleshooting"));
     expect(labels(menuAt(2))).toEqual([
       "Show Logs in File Explorer",

@@ -120,7 +120,16 @@ function AppPage({
   const setApp = (patch: Partial<AppSettings>) => onAppChange({ ...app, ...patch });
   switch (id) {
     case "general":
-      return snapshot.closeToTray && <GeneralPage app={app} support={snapshot.closeToTray} onChange={setApp} />;
+      return (
+        snapshot.closeToTray && (
+          <GeneralPage
+            app={app}
+            support={snapshot.closeToTray}
+            checksForUpdates={snapshot.checksForUpdates}
+            onChange={setApp}
+          />
+        )
+      );
     case "appearance":
       return <AppearancePage theme={app.theme} onTheme={(theme) => setApp({ theme })} />;
     case "workDefaults":

@@ -3,6 +3,8 @@ import { shortcutOf } from "../shortcuts.ts";
 import type { MenuNode } from "../menu.ts";
 import { AppMenu } from "./AppMenu.tsx";
 import { Button } from "./controls/Button.tsx";
+import { UpdateButton } from "./UpdateButton.tsx";
+import type { RestartToUpdate } from "./useRestartToUpdate.ts";
 import { BackIcon, CloseIcon, ForwardIcon, MaximizeIcon, MinimizeIcon, RestoreIcon, SidebarIcon } from "./icons.tsx";
 
 export interface TitleBarProps {
@@ -18,6 +20,8 @@ export interface TitleBarProps {
   onForward: () => void;
   menu: readonly MenuNode[];
   windowState: WindowState;
+  /** Restart to update and its wait for agents to finish (STORY-89, STORY-91). */
+  restart: RestartToUpdate;
 }
 
 export function TitleBar(p: TitleBarProps) {
@@ -63,6 +67,7 @@ export function TitleBar(p: TitleBarProps) {
       </h1>
       {p.project && <span className="ttl-proj">· {p.project}</span>}
       <span className="grow" />
+      <UpdateButton restart={p.restart} />
       {/* STORY-26..28: pane toggles (changes, terminal, environment) go here. */}
       {ownWindowControls && (
         <>

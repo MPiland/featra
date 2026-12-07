@@ -6,6 +6,10 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ### Added
 
+- On Windows and Linux, Featra downloads new releases in the background and shows Restart to update in the title bar when one is ready.
+- Check for a new version any time from Help > Check for Updates, or turn off automatic checks in Settings.
+- Restarting to update while agents are working now asks first, and can wait until they finish.
+- On a Mac, Featra tells you in the title bar when a new version is out, with a link to download it. Help > Check for Updates says the same.
 - New projects get a changelog, and agents add a plain-language line to it for each change you'd notice.
 
 ### Changed
@@ -16,6 +20,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 - A request that had waited long enough sometimes never showed in the Inbox.
 - On Windows, Featra could stop responding for several seconds the first time you opened a project.
+- A download of a new version that stopped partway could keep checking for updates stuck, and later checks waited on it too. Featra now gives up after a minute without progress, says so, and the next check starts over.
+- Checking for and downloading updates now works on networks that reach the internet only through a proxy, using your system's proxy settings.
 
 ## [0.1.0-rc.2] - 2026-12-03
 

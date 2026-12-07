@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { Configuration } from "electron-builder";
-import { APP_ID, APP_NAME } from "../src/app-name.ts";
+import { APP_ID, APP_NAME, UPDATE_REPO } from "../src/app-name.ts";
 
 /**
  * electron-builder's config for Featra's installers (ADR 0040, STORY-64): a Windows x64 NSIS per-user installer, a
@@ -28,6 +28,29 @@ export function installerFiles(platform: InstallerPlatform, version: string): st
       return [`${PRODUCT_NAME}-${version}-universal.dmg`, `${PRODUCT_NAME}-${version}-universal.zip`];
     case "linux":
       return [`${PRODUCT_NAME}-${version}-x64.AppImage`];
+    default:
+      return platform satisfies never;
+  }
+}
+
+export { UPDATE_REPO };
+
+/** The platforms whose installed app updates itself (STORY-89); an unsigned Mac app can't (STORY-92). */
+export const UPDATING_PLATFORMS = ["win32", "linux"] as const satisfies readonly InstallerPlatform[];
+
+/**
+ * The update files `pnpm package` writes beside the installers, which a release publishes with them (STORY-89): the
+ * feed an installed app reads (`latest.yml`, `latest-linux.yml`), and the NSIS installer's block map, so an update
+ * downloads only the blocks that changed. The AppImage carries its block map inside it. macOS publishes none yet.
+ */
+export function updateFiles(platform: InstallerPlatform, version: string): string[] {
+  switch (platform) {
+    case "win32":
+      return ["latest.yml", `${PRODUCT_NAME}-${version}-x64-setup.exe.blockmap`];
+    case "linux":
+      return ["latest-linux.yml"];
+    case "darwin":
+      return [];
     default:
       return platform satisfies never;
   }
@@ -69,7 +92,11 @@ export function builderConfig({ app, output, assets, electronVersion }: ConfigIn
     nodeGypRebuild: false,
     // The staged folder is the app; its node_modules (only the Agent SDK and what it needs) is copied as it is.
     files: ["**/*", { from: "node_modules", to: "node_modules", filter: ["**/*"] }],
-    publish: null,
+    // The update feed (STORY-89, ADR 0061): with a publisher named, electron-builder writes `latest*.yml`, the block
+    // maps and the app's `app-update.yml`. `pnpm package` uploads nothing (publish: "never"); the release workflow
+    // publishes the files. The feed is always `latest`: a pre-release's channel isn't read from its version.
+    publish: { provider: "github", ...UPDATE_REPO },
+    detectUpdateChannel: false,
     win: { target: [{ target: "nsis", arch: ["x64"] }], icon: icon.win },
     nsis: {
       oneClick: true,

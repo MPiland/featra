@@ -1,8 +1,7 @@
-import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
 import { expect, test } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
+import { stalledProxyScript } from "./proxies.ts";
 
 /**
  * BUG-40: the page's socket to the local server must not wait on the system's proxy settings. Chromium decides a proxy
@@ -10,25 +9,6 @@ import { launch, tempProject, tempUserData } from "./app.ts";
  * (WPAD), which took up to 4.75 s on CI runners. Here the platform's proxy setting is faked: a proxy script whose URL
  * never answers, which Chromium would wait 30 s on before giving up.
  */
-async function stalledProxyScript() {
-  const asked: string[] = [];
-  const held: IncomingMessage[] = [];
-  const server = createServer((req) => {
-    asked.push(req.url ?? "");
-    held.push(req); // never answered
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  return {
-    url: `http://127.0.0.1:${port}/proxy.pac`,
-    asked,
-    dispose: () =>
-      new Promise<void>((resolve) => {
-        for (const req of held) req.socket.destroy();
-        server.close(() => resolve());
-      }),
-  };
-}
 
 test("The first answers come from the local server without waiting on the system's proxy settings", async () => {
   const userData = await tempUserData();

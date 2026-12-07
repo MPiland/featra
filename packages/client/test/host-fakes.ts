@@ -1,6 +1,14 @@
 // The host's setup of a project folder and its app commands, as fakes for the harness: in memory, each call recorded.
 import { SETUP_ITEM_IDS } from "@featra/work-format/setup-plan";
-import type { FeatraBridge, ProjectSetup } from "../src/bridge.ts";
+import {
+  CHECKING,
+  NO_UPDATE,
+  type FeatraBridge,
+  type ProjectSetup,
+  type UpdateCheck,
+  type UpdateState,
+  type UpdatesBridge,
+} from "../src/bridge.ts";
 import type { HostOptions } from "./harness-options.ts";
 
 /** The project folders on disk, as the server sees them: git init and Featra init move a folder to the next state. */
@@ -43,3 +51,41 @@ export const fakeAppHost = (calls: string[]): FeatraBridge["app"] => ({
   resetAppData: () => void calls.push("resetAppData"),
   quit: () => void calls.push("quit"),
 });
+
+/** Something main pushes to every listener, and what it says now. */
+function pushed<T>(initial: T) {
+  let now = initial;
+  const listeners = new Set<(value: T) => void>();
+  return {
+    now: () => now,
+    listen: (listener: (value: T) => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    push: (next: T) => {
+      now = next;
+      for (const l of listeners) l(next);
+    },
+  };
+}
+
+/**
+ * The host's updates (STORY-89): the state main reports, pushed to every listener; the install recorded. A check
+ * (STORY-90) is recorded and answers how the check stands as it starts, `checking` unless the test says otherwise;
+ * `pushCheck` is main telling how it goes.
+ */
+export function fakeUpdatesHost(calls: string[], initial: UpdateState = NO_UPDATE, check?: UpdateCheck) {
+  const state = pushed(initial);
+  const checks = pushed<UpdateCheck>(check ?? CHECKING);
+  const bridge: UpdatesBridge = {
+    state: async () => state.now(),
+    onState: state.listen,
+    install: () => void calls.push("updates.install"),
+    check: async () => {
+      calls.push("updates.check");
+      return checks.now();
+    },
+    onCheck: checks.listen,
+  };
+  return { bridge, push: state.push, pushCheck: checks.push };
+}
