@@ -2,7 +2,7 @@
 id: FEAT-24
 type: feature
 title: Featra updates itself
-status: active
+status: done
 parent: EPIC-4
 order: 4
 origin: added
@@ -18,6 +18,16 @@ history:
     from: approved
     to: active
     by: dev-lead
+  - at: 2026-12-07T14:26:08Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-07T14:26:08Z
+    field: status
+    from: active
+    to: done
+    by: user
 ---
 
 ## Description
