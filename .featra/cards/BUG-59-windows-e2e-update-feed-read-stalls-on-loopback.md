@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-59-windows-update-feed-stall
-pr: null
+pr: "128"
 created: 2026-12-06T23:30:00Z
 history:
   - at: 2026-12-06T23:30:00Z
