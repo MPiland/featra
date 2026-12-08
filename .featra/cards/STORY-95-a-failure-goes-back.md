@@ -2,7 +2,7 @@
 id: STORY-95
 type: story
 title: A failure goes back
-status: In Progress
+status: Acceptance
 parent: FEAT-11
 order: 3
 origin: planned
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-95-a-failure-goes-back
+pr: "133"
 created: 2026-12-08T12:55:07Z
 history:
   - at: 2026-12-08T12:55:07Z
@@ -23,6 +24,11 @@ history:
     field: status
     from: New
     to: In Progress
+    by: developer
+  - at: 2026-12-08T23:05:00Z
+    field: status
+    from: In Progress
+    to: Acceptance
     by: developer
 ---
 
