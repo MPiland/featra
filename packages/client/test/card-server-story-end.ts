@@ -13,7 +13,7 @@ import type { FeatureFakeContext } from "./card-server-features.ts";
 
 export type StoryEndActions = "holdStory" | "abandonCheck" | "abandonStory";
 
-export interface StoryEndFakeContext extends Omit<FeatureFakeContext, "review"> {
+export interface StoryEndFakeContext extends Omit<FeatureFakeContext, "review" | "configOf"> {
   review: Partial<Pick<CardBridge, StoryEndActions>>;
   /** Where the server finds the card: its owner copy. */
   owned: (card: Card) => OwnedCard;

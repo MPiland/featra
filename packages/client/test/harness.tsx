@@ -24,7 +24,7 @@ import { EMPTY_WORK_LIST, type WorkList } from "@featra/work-format/work-list";
 import { DEFAULT_CONFIG, type Card } from "@featra/work-format";
 import { fakeBugServer } from "./bug-server.ts";
 import { EDIT_AT, fakeCardServer } from "./card-server.ts";
-import { fakeChatServer } from "./chat-server.ts";
+import { fakeChatServer, uatIn } from "./chat-server.ts";
 import type { HostOptions } from "./harness-options.ts";
 import { fakeChecksServer } from "./checks-server.ts";
 import { fakeNeedsServer } from "./needs-server.ts";
@@ -94,7 +94,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     (_dir, id) => host.cardPrs?.[id],
     (_dir, id) => host.cardMerges?.[id],
     (_dir, id) => host.cardProof?.[id],
-    { ...DEFAULT_CONFIG, uat: host.uat === true },
+    (dir) => ({ ...DEFAULT_CONFIG, uat: uatIn(host, dir) }),
   );
   const chats: ReturnType<typeof fakeChatServer> = fakeChatServer(calls, host);
   const roles = fakeRolesServer(calls, host);

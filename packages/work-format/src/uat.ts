@@ -3,7 +3,8 @@
  * Done or Cancelled waits at UAT instead of going to the merge to main. A Tester session writes its scenarios from the
  * feature's and stories' descriptions and acceptance criteria, and saves them through the Featra MCP's `save_scenarios`
  * into the card's `## Scenarios` section, so they travel with the card. Where it stands is a `uat` event in the card's
- * history: `writing` once the Tester starts, `ready` once the scenarios are saved.
+ * history: `writing` once the Tester starts, `ready` once the scenarios are saved; `no-tools` or `failed` when no Tester
+ * could start, until the user writes the scenarios again.
  */
 import { evidenceState } from "./evidence.ts";
 import { featureFinishRefusal } from "./feature-end.ts";
@@ -11,7 +12,16 @@ import { appendHistory } from "./history.ts";
 import { parseId } from "./ids.ts";
 import { itemsOf } from "./rollup.ts";
 import type { Card, ProjectConfig } from "./types.ts";
-import { SAVE_SCENARIOS_TOOL, UAT_STATUSES, type FeatureUat, type Scenario, type UatStatus } from "./uat-types.ts";
+import {
+  isUatStuck,
+  SAVE_SCENARIOS_TOOL,
+  TESTER_ROLE,
+  UAT_STATUSES,
+  type FeatureUat,
+  type Scenario,
+  type UatStatus,
+  type UatStuck,
+} from "./uat-types.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 export const SCENARIOS_HEADING = "Scenarios";
@@ -29,6 +39,7 @@ export const UAT_MESSAGES = {
   notWaiting: (id: string) => `${id} isn't waiting at UAT.`,
   notTester: "Only the feature's Tester saves its scenarios.",
   noSave: "Saving scenarios isn't available here.",
+  notStuck: (id: string) => `${id} has a Tester on it, or isn't waiting at UAT.`,
   saved: (id: string, n: number) => `Saved ${n} ${n === 1 ? "scenario" : "scenarios"} for ${id}. It is ready to test.`,
 } as const;
 
@@ -118,9 +129,12 @@ export function uatStatusOf(card: Pick<Card, "history">): UatStatus | null {
   return isOneOf(UAT_STATUSES, to) ? to : null;
 }
 
+/** The feature at UAT status `to` from `at`, by the system: `writing` once its Tester starts, or why none could. */
+export const withUatStatus = (card: Card, to: "writing" | UatStuck, at: string): Card =>
+  appendHistory(card, { at, field: "uat", from: uatStatusOf(card), to, by: "system" });
+
 /** The feature with the Tester started on it at `at`: a `writing` event in its history, by the system. */
-export const withUatStarted = (card: Card, at: string): Card =>
-  appendHistory(card, { at, field: "uat", from: uatStatusOf(card), to: "writing", by: "system" });
+export const withUatStarted = (card: Card, at: string): Card => withUatStatus(card, "writing", at);
 
 /** The feature with `scenarios` as its scenarios, replacing any before, and `ready` in its history by `by`. */
 export function withScenarios(card: Card, scenarios: readonly Scenario[], by: string, at: string): Card {
@@ -146,6 +160,14 @@ export function atUat(card: Card, cards: readonly Card[], config: ProjectConfig)
 /** Whether a Tester should start on the feature now: it waits at UAT and none has started on it yet. */
 export const needsTester = (card: Card, cards: readonly Card[], config: ProjectConfig): boolean =>
   atUat(card, cards, config) && uatStatusOf(card) === null;
+
+/** Whether the user may write the feature's scenarios again: it waits at UAT and no Tester could start on it. */
+export const canRetryTester = (card: Card, cards: readonly Card[], config: ProjectConfig): boolean =>
+  atUat(card, cards, config) && isUatStuck(uatStatusOf(card));
+
+/** The roles New chat offers: the Tester only while the project has UAT on; UAT starts it, and the user may too. */
+export const newChatRoles = <R extends { id: string }>(roles: readonly R[], uat: boolean): R[] =>
+  roles.filter((r) => uat || r.id !== TESTER_ROLE);
 
 /** The feature's UAT as the card and the UAT view show it, or undefined when it isn't at UAT or no Tester started. */
 export function uatOf(card: Card, cards: readonly Card[], config: ProjectConfig): FeatureUat | undefined {

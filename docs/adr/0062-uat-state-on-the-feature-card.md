@@ -26,7 +26,10 @@ scenarios, and how the merge to main waits.
   need its own ownership and merge rules, and the card already moves with the feature.
 - **The UAT status is a `uat` event in the card's history**: `writing` when the Tester starts (by `system`), `ready`
   when its scenarios are saved (by `session:<chat>`). The UAT view and the card read the last one. A field in the
-  frontmatter was not used: the history already records who and when, which the Inbox item's time needs.
+  frontmatter was not used: the history already records who and when, which the Inbox item's time needs. When no
+  Tester can write, the event says why: `no-tools` when the project's agents get no Featra tools to save with (the MCP
+  off, or knowledge read-only, which withholds the whole MCP), so no Tester is started; `failed` when its start failed.
+  Either way the user's "Write scenarios again" (`feature.writeScenarios`) starts it once the cause is fixed.
 - **A feature waits at UAT** when UAT is on, it is in progress and not accepted, and every story and bug under it is
   Done or Cancelled with at least one Done (`atUat`, built on ADR 0037's `featureFinishRefusal`).
 - **The server starts the Tester from state, not from the Accept click** (`packages/server/src/uat-service.ts`). It
@@ -35,11 +38,14 @@ scenarios, and how the merge to main waits.
   titles, descriptions and criteria, and how to save. Writing `writing` first is the guard: a restart, a second scan or
   a missed change never starts a second Tester. Starting from the Accept handler was not used: a story can finish in
   several ways (Accept, a later Verified, a cancel, an edit), and a restart between them would lose the start.
-- **Tester is a sixth built-in role**, editable like the others (the role registry, ADR 0018), id `tester`.
+- **Tester is a sixth built-in role**, editable like the others (the role registry, ADR 0018), id `tester`. New chat
+  offers it, and the Featra MCP lists `save_scenarios`, only while the project has UAT on; Settings > Roles lists it
+  always, so it can be edited first.
 - **Only the feature's Tester saves its scenarios**, through the Featra MCP's `save_scenarios` (`uat.scenarios` on the
   agent socket). The server refuses a chat whose role isn't `tester` or whose card isn't the feature, a feature not
   waiting at UAT, and a scenario whose story isn't the feature's. The input is checked by one rule shared with the MCP
-  (`parseScenariosInput`): 1 to 50 scenarios, each one line of at most 500 characters per field, 1 to 20 steps.
+  (`parseScenariosInput`): 1 to 50 scenarios, each one line of at most 500 characters per field, 1 to 20 steps. Only
+  the MCP's off switch applies to the save, as for the Dev Lead's summary: it writes the card, no knowledge file.
 - **The merge to main waits at Approve.** With UAT on, a feature that isn't accepted can't be accepted or approved from
   its review screen, which says "Waiting for UAT." (`uatWait`). The feature's PR may still open on its own, so its CI
   runs while the user tests. STORY-94's passing run is what accepts it.

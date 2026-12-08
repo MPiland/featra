@@ -6,7 +6,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ### Added
 
-- Turn on user acceptance testing in a project's settings. When a feature's last story is accepted, an agent writes test scenarios for it, and the feature waits in the new UAT view instead of merging. The Inbox tells you when it's ready to test.
+- Turn on user acceptance testing in a project's settings. When a feature's last story is accepted, an agent writes test scenarios for it, and the feature waits in the new UAT view instead of merging. The Inbox tells you when it's ready to test. If the agent can't start, the feature says why and you can write the scenarios again.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

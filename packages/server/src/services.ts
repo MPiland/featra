@@ -32,7 +32,7 @@ import { readableAttachments, readAttachments, readImage } from "./chat-images.t
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
-import { readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { readAgentTools, readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
 import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
 import { createClaudeReader } from "./claude-reader.ts";
@@ -155,7 +155,7 @@ export function createServices({
   const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
   const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
-  const uat = createUat({ ...watched, chats, gitCommand });
+  const uat = createUat({ ...watched, chats, tools: readAgentTools(dataDir), gitCommand });
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });

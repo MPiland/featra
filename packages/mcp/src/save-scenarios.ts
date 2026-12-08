@@ -11,6 +11,7 @@ const line = (description: string) => ({ type: "string", description });
 export const SAVE_SCENARIOS: Tool = {
   name: SAVE_SCENARIOS_TOOL,
   failed: "Not saved.",
+  uat: true,
   description: [
     "Save the user acceptance test scenarios you wrote for a finished feature, so the user can run them in the UAT view.",
     "Write them from the feature's and its stories' descriptions and acceptance criteria, not from the code.",

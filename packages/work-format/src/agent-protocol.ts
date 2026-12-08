@@ -53,6 +53,8 @@ export interface AgentMethods {
   "feature.changesHandled": { params: ChangesHandledInput; result: { feature: string; message: string } };
   /** The feature's Tester saves its UAT scenarios (STORY-93): the feature is then ready to test. */
   "uat.scenarios": { params: ScenariosInput; result: { feature: string; message: string } };
+  /** Whether the chat's MCP lists `save_scenarios` (STORY-93): only while the project has UAT on. */
+  "uat.tools": { params: null; result: { on: boolean } };
   /**
    * An agent asks the user to do something only they can do (STORY-68); answers once the user says Done or Can't do it.
    * `call` names the call on its connection, so `action.cancel` can end it when the agent's host drops the call.
@@ -81,6 +83,7 @@ export const AGENT_METHODS = [
   "feature.summary",
   "feature.changesHandled",
   "uat.scenarios",
+  "uat.tools",
   "action.request",
   "action.cancel",
   "browser.tools",

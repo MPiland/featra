@@ -6,8 +6,9 @@
  */
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { withScenarios, withUatStarted, type Card, type Scenario } from "@featra/work-format";
+import { withScenarios, withUatStarted, withUatStatus, type Card, type Scenario } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
+import { CHAT_COPY } from "../../src/chats.ts";
 import { INBOX_COPY } from "../../src/inbox.ts";
 import { PROJECT, renderApp, sidebar } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
@@ -25,6 +26,9 @@ const FEATURE = cardOf({ id: "FEAT-2", type: "feature", status: "active", title:
 const STORY = cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status: "Done", title: "Password" });
 const writing = withUatStarted(FEATURE, "2026-12-01T10:00:00Z");
 const ready = withScenarios(writing, [SCENARIO], "session:tester-1", "2026-12-01T10:05:00Z");
+const noTools = withUatStatus(FEATURE, "no-tools", "2026-12-01T10:00:00Z");
+const failed = withUatStatus(writing, "failed", "2026-12-01T10:01:00Z");
+const WEBSITE = { dir: "/home/me/website", name: "website" };
 const cards = (feature: Card) => ({ [PROJECT.dir]: [feature, STORY] });
 
 type App = ReturnType<typeof renderApp>;
@@ -56,6 +60,27 @@ describe("AC1: with UAT off nothing changes", () => {
     await user.click(within(progress).getByRole("button", { name: "FEAT-2 card" }));
     const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
     expect(pane.querySelector(".card-uat")).toBeNull();
+  });
+});
+
+/** New chat's list of roles, once `count` have loaded. */
+async function newChat(count: number, host: Parameters<typeof renderApp>[0]) {
+  const { user } = renderApp(host);
+  await user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
+  const list = await screen.findByRole("list", { name: CHAT_COPY.roles });
+  await expect.poll(() => within(list).queryAllByRole("button").length).toBe(count);
+  return list;
+}
+
+describe("AC1: New chat offers the Tester only while the project has UAT on", () => {
+  it("leaves the Tester out with UAT off", async () => {
+    const list = await newChat(5, {});
+    expect(within(list).queryByRole("button", { name: /^Tester/ })).toBeNull();
+  });
+
+  it("offers the Tester with UAT on", async () => {
+    const list = await newChat(6, { uat: true });
+    expect(within(list).getByRole("button", { name: /^Tester/ })).toBeTruthy();
   });
 });
 
@@ -124,6 +149,61 @@ describe("AC3: the UAT view lists the features waiting at UAT", () => {
     await user.click(within(item()).getByRole("button", { name: UAT_COPY.openCard }));
     const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
     expect(pane.querySelector(".card-uat")!.textContent).toContain(UAT_COPY.status.writing);
+  });
+});
+
+describe("AC2: a Tester that couldn't start says why, and the user writes the scenarios again", () => {
+  it("says the project's agents get no Featra tools, on the list, the run and the card, each with the way to retry", async () => {
+    const { user } = await openUat(noTools);
+    expect(item().dataset.status).toBe("no-tools");
+    expect(within(item()).getByText(UAT_COPY.status["no-tools"])).toBeTruthy();
+    expect(within(item()).getByText(UAT_COPY.stuck["no-tools"])).toBeTruthy();
+    expect(within(item()).getByRole("button", { name: UAT_COPY.retry })).toBeTruthy();
+    await user.click(within(item()).getByRole("button", { name: UAT_COPY.openRun }));
+    expect(within(runPage()).getByText(UAT_COPY.stuck["no-tools"])).toBeTruthy();
+    expect(within(runPage()).queryByText(UAT_COPY.noScenarios)).toBeNull();
+    expect(within(runPage()).getByRole("button", { name: UAT_COPY.retry })).toBeTruthy();
+    await user.click(within(runPage()).getByRole("button", { name: UAT_COPY.openCard }));
+    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    expect(pane.querySelector<HTMLElement>(".card-uat")!.dataset.uat).toBe("no-tools");
+    expect(within(pane).getByText(UAT_COPY.stuck["no-tools"])).toBeTruthy();
+    expect(within(pane).getByRole("button", { name: UAT_COPY.retry })).toBeTruthy();
+  });
+
+  it("writes the scenarios again after a failed start: the feature is writing, with no retry left", async () => {
+    const app = await openUat(failed);
+    expect(item().dataset.status).toBe("failed");
+    expect(within(item()).getByText(UAT_COPY.stuck.failed)).toBeTruthy();
+    await app.user.click(within(item()).getByRole("button", { name: UAT_COPY.retry }));
+    expect(app.calls).toContain(`writeScenarios:${PROJECT.dir}:FEAT-2`);
+    await within(item()).findByText(UAT_COPY.status.writing);
+    expect(item().dataset.status).toBe("writing");
+    expect(within(item()).queryByRole("button", { name: UAT_COPY.retry })).toBeNull();
+  });
+
+  it("says why, when writing them again is refused", async () => {
+    const why = "Not saved. Featra MCP is off for this project.";
+    const app = await openUat(noTools, { review: { writeScenarios: async () => ({ ok: false, error: why }) } });
+    await app.user.click(within(item()).getByRole("button", { name: UAT_COPY.retry }));
+    expect((await within(item()).findByRole("alert")).textContent).toBe(why);
+    expect(item().dataset.status).toBe("no-tools");
+  });
+});
+
+describe("AC3: the UAT view belongs to the projects with UAT on", () => {
+  it("goes back to Work when the user switches to a project without UAT on, from the UAT view", async () => {
+    const app = renderApp({
+      projects: [PROJECT, WEBSITE],
+      cards: { ...cards(writing), [WEBSITE.dir]: [FEATURE, STORY] },
+      uat: [PROJECT.dir],
+    });
+    await app.user.click(await within(sidebar()).findByRole("button", { name: UAT_COPY.view }));
+    expect(item().dataset.status).toBe("writing");
+    await app.user.click(screen.getByRole("button", { name: /^Switch project: / }));
+    await app.user.click(screen.getByRole("menuitemradio", { name: "website" }));
+    await screen.findByRole("region", { name: "Work list" });
+    expect(screen.queryByRole("region", { name: UAT_COPY.view })).toBeNull();
+    expect(uatButton()).toBeNull();
   });
 });
 

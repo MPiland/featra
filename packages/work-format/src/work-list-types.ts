@@ -198,7 +198,7 @@ const burnUpOf = (raw: unknown): { burnUp?: BurnUp } => {
   return { burnUp: { since: raw.since, unit: raw.unit === "tasks" ? "tasks" : "stories", points } };
 };
 
-const uatOf = (raw: unknown): { uat?: FeatureUat } => {
+const uatField = (raw: unknown): { uat?: FeatureUat } => {
   const uat = normalizeFeatureUat(raw);
   return uat ? { uat } : {};
 };
@@ -222,7 +222,7 @@ const feature = (r: Record<string, unknown>): FeatureRow => {
     scope: { added: num(scope.added), addedBreakdown: text(scope.addedBreakdown), openBugs: num(scope.openBugs) },
     ...(typeof r.branch === "string" && r.branch ? { branch: r.branch } : {}),
     ...burnUpOf(r.burnUp),
-    ...uatOf(r.uat),
+    ...uatField(r.uat),
     stories: list(r.stories, story),
   };
 };

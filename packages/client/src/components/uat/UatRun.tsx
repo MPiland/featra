@@ -1,7 +1,8 @@
-import { UAT_COPY } from "@featra/work-format/uat";
+import { isUatStuck, UAT_COPY } from "@featra/work-format/uat";
 import { Button } from "../controls/Button.tsx";
 import { Page, PageHeader } from "../Page.tsx";
 import { useUatNav, type UatFeature } from "./uat-nav.tsx";
+import { UatStuck } from "./UatStuck.tsx";
 
 const BACK = "Back";
 
@@ -21,7 +22,9 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
         lead={<Button onClick={onBack}>{BACK}</Button>}
         actions={nav && <Button onClick={() => nav.openCard(feature.id)}>{UAT_COPY.openCard}</Button>}
       />
-      {scenarios.length === 0 ? (
+      {isUatStuck(status) ? (
+        <UatStuck id={feature.id} status={status} />
+      ) : scenarios.length === 0 ? (
         <p className="meta">{UAT_COPY.noScenarios}</p>
       ) : (
         <ol className="uat-scenarios">

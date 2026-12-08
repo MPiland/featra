@@ -10,9 +10,16 @@ export const TESTER_ROLE = "tester";
 /** The Featra MCP tool the Tester saves scenarios with. */
 export const SAVE_SCENARIOS_TOOL = "save_scenarios";
 
-/** Where a feature stands at UAT: its scenarios are being written, or they are saved and ready to run. */
-export const UAT_STATUSES = ["writing", "ready"] as const;
+/**
+ * Where a feature stands at UAT: its scenarios are being written, or they are saved and ready to run; or no Tester could
+ * start, because the project's agents get no Featra tools to save with (`no-tools`) or the start failed (`failed`).
+ */
+export const UAT_STATUSES = ["writing", "ready", "no-tools", "failed"] as const;
 export type UatStatus = (typeof UAT_STATUSES)[number];
+/** The statuses where no Tester is writing: the user writes the scenarios again once the cause is fixed. */
+export const UAT_STUCK = ["no-tools", "failed"] as const satisfies readonly UatStatus[];
+export type UatStuck = (typeof UAT_STUCK)[number];
+export const isUatStuck = (status: unknown): status is UatStuck => isOneOf(UAT_STUCK, status);
 
 /** One scenario the user runs: what it checks, the steps, what they should see, and the story it proves. */
 export interface Scenario {
@@ -30,7 +37,19 @@ export interface FeatureUat {
 
 export const UAT_COPY = {
   view: "UAT",
-  status: { writing: "Writing scenarios", ready: "Ready to test" } satisfies Record<UatStatus, string>,
+  status: {
+    writing: "Writing scenarios",
+    ready: "Ready to test",
+    "no-tools": "Featra MCP is off",
+    failed: "Tester didn't start",
+  } satisfies Record<UatStatus, string>,
+  /** What to do about a stuck status, said beside it. */
+  stuck: {
+    "no-tools": "Turn on the Featra MCP, with knowledge access other than Read only, to write scenarios.",
+    failed: "Check the provider's setup, then write the scenarios again.",
+  } satisfies Record<UatStuck, string>,
+  retry: "Write scenarios again",
+  noProject: "No project is open.",
   openRun: "Open run",
   openCard: "Open card",
   empty: "No features are waiting for UAT.",

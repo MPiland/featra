@@ -133,7 +133,8 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
     await uxShot(page, "feat11-settings-uat", setting);
     await first.app.close();
 
-    // AC2: the scenarios survive a restart, and no second Tester starts.
+    // AC2: the scenarios survive a restart, and the card's history still has its one `writing`. That a restart while
+    // the scenarios are still being written starts no second Tester is uat-service.test.ts's to prove.
     const second = await launch(userData.dir, env);
     running = second.app;
     await nav(second.page).getByRole("button", { name: UAT_COPY.view }).click();

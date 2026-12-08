@@ -8,15 +8,16 @@ export const SERVER_INFO = { name: "featra", version: "0.0.0" } as const;
 
 /**
  * The MCP server over `tools` and `host`; connect it to a transport (stdio in the app). The browser tools (STORY-40) are
- * listed only while the chat's are on, and when the server says they changed the agent is told to list them again.
+ * listed only while the chat's are on, and when the server says they changed the agent is told to list them again. The
+ * UAT tools (STORY-93) are listed only while the project has UAT on.
  */
 export function createMcpServer(host: FeatraHost, tools: readonly Tool[] = TOOLS): Server {
   const server = new Server(SERVER_INFO, { capabilities: { tools: { listChanged: true } } });
-  /** The tools the agent has now: the browser tools only while they are on. */
+  /** The tools the agent has now: the browser tools only while they are on, and the UAT tools only with UAT on. */
   async function listed(): Promise<readonly Tool[]> {
-    if (!tools.some((t) => t.browser)) return tools;
-    const browsing = await host.browserTools().catch(() => false);
-    return browsing ? tools : tools.filter((t) => !t.browser);
+    const browsing = tools.some((t) => t.browser) && (await host.browserTools().catch(() => false));
+    const uat = tools.some((t) => t.uat) && (await host.uatTools().catch(() => false));
+    return tools.filter((t) => (!t.browser || browsing) && (!t.uat || uat));
   }
   host.onToolsChanged(() => void server.sendToolListChanged().catch(() => {}));
 

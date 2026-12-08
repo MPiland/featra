@@ -11,6 +11,7 @@ import {
   chatStartParams,
   chatUndoParams,
   inboxParams,
+  newChatRoles,
   type Inbox,
   type NeedsList,
   type ReadyItem,
@@ -53,8 +54,11 @@ export interface ChatApiDeps {
   busy?: (dir: string, id: string) => string | null;
   /** Watches what every open project needs (STORY-66). Without it `needs.watch` is refused. */
   needs?: (listener: (needs: NeedsList) => void) => Promise<{ needs: NeedsList; stop: () => void }>;
-  /** The features ready to test (STORY-93), told in the Inbox beside the requests. */
-  uat?: Pick<UatService, "watch">;
+  /**
+   * The features ready to test (STORY-93), told in the Inbox beside the requests; and whether a project has UAT on, which
+   * New chat offers the Tester with. Without it the Tester isn't offered.
+   */
+  uat?: Pick<UatService, "watch" | "on">;
   /** Reads the images a message is sent with (STORY-76), from the attachments folder; by default the temp folder's. */
   images?: (paths: readonly string[], takes: ImageLimits | undefined) => Promise<ImageAttachment[]>;
   /** A sent screenshot as a data URL for the thread (STORY-76), from the attachments folder; by default the temp folder's. */
@@ -98,8 +102,10 @@ export function createChatApi({
     connection: Connection,
   ): Promise<ServerMethods[ChatApiMethod]["result"]> => {
     switch (method) {
-      case "chat.roles":
-        return roles.list(project(params));
+      case "chat.roles": {
+        const dir = project(params);
+        return newChatRoles(await roles.list(dir), (await uat?.on(dir)) === true);
+      }
       case "chat.start": {
         const p = chatStartParams(params);
         if (!p) throw new ApiError("Expected { dir, role, card? }.");

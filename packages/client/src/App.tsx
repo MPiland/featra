@@ -118,7 +118,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
     chatList.chats.some((c) => c.waiting === "question"),
   );
   // UAT (STORY-93): the view while the project has it on, and the links between a feature's card and its run.
-  const uat = useUatApp(bridge.work, projectDir, open, projectActions.switchTo);
+  const uat = useUatApp(bridge.work, projectDir, view.id, open, projectActions.switchTo);
   const startedChat = (id: string, role: ChatRoleRef) => {
     setDialog(null);
     remember(id, role);

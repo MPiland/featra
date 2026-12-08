@@ -18,13 +18,12 @@ import {
   starter,
   SERVER_HOST,
   isRecord,
-  parseScenariosInput,
-  UAT_MESSAGES,
   type KnowledgePermission,
 } from "@featra/work-format";
 import { callName, type ActionRequestService } from "./action-request.ts";
 import { createBrowserCalls } from "./agent-browser-calls.ts";
 import { createLeadCalls, type LeadCallDeps } from "./agent-lead.ts";
+import { createUatCalls, type UatCallDeps } from "./agent-uat.ts";
 import { AGENT_MESSAGES } from "./agent-messages.ts";
 import { ApiError } from "./api-error.ts";
 import type { BrowserAgent } from "./browser-agent.ts";
@@ -38,7 +37,6 @@ import type { StorySpawn } from "./story-spawn.ts";
 import type { LogWriter } from "./log-writer.ts";
 import type { McpServerSpec } from "./provider.ts";
 import { sameSecret } from "./secret.ts";
-import type { UatService } from "./uat-service.ts";
 
 /** The name agents see: their tools are `mcp__featra__<tool>` (Claude). */
 export const MCP_NAME = "featra";
@@ -78,7 +76,7 @@ export interface AgentBridgeDeps extends Omit<LeadCallDeps, "mcpRefusal"> {
   /** Drives the Browser pane for agents whose browser tools are on (STORY-40). Without it they are always off. */
   browser?: BrowserAgent;
   /** Saves a feature's UAT scenarios for its Tester (STORY-93). Without it `uat.scenarios` is refused. */
-  scenarios?: Pick<UatService, "save">;
+  scenarios?: UatCallDeps["scenarios"];
   newToken?: () => string;
 }
 
@@ -121,6 +119,7 @@ export function createAgentBridge({
 
   const leads = createLeadCalls({ mcpRefusal, ...leadDeps });
   const browsing = createBrowserCalls(browser, mcpRefusal);
+  const uat = createUatCalls({ mcpRefusal, scenarios });
 
   /**
    * Why agents may not write to the project: the MCP is off, or its knowledge setting is read-only, which keeps agents
@@ -197,15 +196,6 @@ export function createAgentBridge({
     return reports.report(info.dir, { chat, story: info.storyId ?? null }, info.session, input.value, info.cwd);
   }
 
-  async function saveScenarios(chat: string, dir: string, params: unknown) {
-    const off = await refusal(dir);
-    if (off !== null) throw new ApiError(off);
-    if (!scenarios) throw new ApiError(UAT_MESSAGES.noSave);
-    const input = parseScenariosInput(params);
-    if (!input.ok) throw new ApiError(input.error);
-    return scenarios.save(dir, input.value, chat);
-  }
-
   return {
     setPort: (next) => {
       port = next;
@@ -269,7 +259,9 @@ export function createAgentBridge({
         case "feature.changesHandled":
           return leads.changesHandled(chat, info, params);
         case "uat.scenarios":
-          return saveScenarios(chat, info.dir, params);
+          return uat.save(chat, info.dir, params);
+        case "uat.tools":
+          return uat.tools(info.dir);
         case "action.request":
           return requestAction(chat, info.dir, params, link);
         case "action.cancel":

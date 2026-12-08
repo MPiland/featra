@@ -2,9 +2,10 @@ import { UAT_COPY } from "@featra/work-format/uat";
 import type { WorkList } from "@featra/work-format/work-list";
 import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
-import { Page, PageHeader } from "../Page.tsx";
+import { Page, PageEmpty, PageHeader } from "../Page.tsx";
 import { uatFeatures, useUatNav, type UatFeature } from "./uat-nav.tsx";
 import { UatRun } from "./UatRun.tsx";
+import { UatStuck } from "./UatStuck.tsx";
 
 export interface UatViewProps {
   /** The current project's Work list, null until it loads. */
@@ -27,6 +28,7 @@ function Feature({ feature, onRun }: { feature: UatFeature; onRun: (feature: str
         {UAT_COPY.status[status]}
         {status === "ready" && ` · ${UAT_COPY.count(scenarios.length)}`}
       </p>
+      <UatStuck id={feature.id} status={status} />
       <div className="uat-actions">
         <Button onClick={() => onRun(feature.id)}>{UAT_COPY.openRun}</Button>
         {nav && <Button onClick={() => nav.openCard(feature.id)}>{UAT_COPY.openCard}</Button>}
@@ -47,10 +49,7 @@ export function UatView({ list, run, onRun }: UatViewProps) {
     <Page className="uat" labelledBy="uat-title" data-view="uat">
       <PageHeader id="uat-title" title={UAT_COPY.view} />
       {features.length === 0 ? (
-        <div className="inbox-empty">
-          <ViewIcon view="uat" size={24} />
-          <p className="inbox-empty-title">{UAT_COPY.empty}</p>
-        </div>
+        <PageEmpty icon={<ViewIcon view="uat" size={24} />} title={UAT_COPY.empty} />
       ) : (
         <ul className="uat-list" aria-label={UAT_COPY.view}>
           {features.map((f) => (

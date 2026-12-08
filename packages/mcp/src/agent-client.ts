@@ -161,6 +161,10 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
         if (!result) throw new Error("Featra gave an unexpected answer.");
         return result;
       }),
+    async uatTools() {
+      const result = await call("uat.tools", null);
+      return isRecord(result) && result.on === true;
+    },
     async browserTools() {
       const result = await call("browser.tools", null);
       return isRecord(result) && result.on === true;

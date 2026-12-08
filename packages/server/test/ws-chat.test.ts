@@ -34,22 +34,15 @@ afterAll(async () => {
 });
 
 describe("STORY-5: chat.roles, chat.start, chat.watch, chat.send and chat.stop", () => {
-  it("lists the six built-in roles, each in Ask (AC5)", async () => {
+  it("lists the five built-in roles, each in Ask (AC5); the Tester only with UAT on (STORY-93, uat-roles.test.ts)", async () => {
     const socket = await open();
     try {
       socket.send({ id: 1, method: "chat.roles", params: { dir: project.dir } });
       const answer = await socket.next((f) => f.id === 1);
       expect(answer.ok).toBe(true);
-      expect(answer.result).toEqual(BUILT_IN_ROLES);
+      expect(answer.result).toEqual(BUILT_IN_ROLES.filter((r) => r.id !== "tester"));
       const roles = answer.result as { name: string; permission: string }[];
-      expect(roles.map((r) => r.name)).toEqual([
-        "Researcher",
-        "Analyst/Refiner",
-        "Dev Lead",
-        "Developer",
-        "QA",
-        "Tester",
-      ]);
+      expect(roles.map((r) => r.name)).toEqual(["Researcher", "Analyst/Refiner", "Dev Lead", "Developer", "QA"]);
       expect(roles.every((r) => r.permission === "ask")).toBe(true);
     } finally {
       socket.close();

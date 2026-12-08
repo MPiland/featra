@@ -86,7 +86,6 @@ describe("the MCP bundle", () => {
         "report_bug",
         "write_summary",
         "mark_changes_handled",
-        "save_scenarios",
         "request_action",
       ]);
 

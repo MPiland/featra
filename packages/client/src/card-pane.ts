@@ -71,6 +71,8 @@ export interface CardBridge {
   rerunFeatureChecks: (dir: string, id: string) => Promise<ReviewResult>;
   /** Merges an accepted feature to main with a merge commit (STORY-14): Approve's retry once its merge failed. */
   mergeFeature: (dir: string, id: string) => Promise<MergeResult>;
+  /** Starts a feature's Tester again where none could start (STORY-93). */
+  writeScenarios: (dir: string, id: string) => Promise<ReviewResult>;
 }
 
 /**
@@ -259,6 +261,7 @@ export function serverCards(server: ServerClient): CardBridge {
     createFeaturePr: (dir, id) => review(server.call("feature.createPr", { dir, id })),
     rerunFeatureChecks: (dir, id) => review(server.call("feature.rerunChecks", { dir, id })),
     mergeFeature: (dir, id) => ended(server.call("feature.merge", { dir, id })),
+    writeScenarios: (dir, id) => review(server.call("feature.writeScenarios", { dir, id })),
   };
 }
 
@@ -291,5 +294,6 @@ export function noCards(error: string): CardBridge {
     createFeaturePr: async () => ({ ok: false, error }),
     rerunFeatureChecks: async () => ({ ok: false, error }),
     mergeFeature: async () => ({ ok: false, error }),
+    writeScenarios: async () => ({ ok: false, error }),
   };
 }

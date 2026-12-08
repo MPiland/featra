@@ -137,6 +137,7 @@ beforeAll(async () => {
           { id: DEVELOPER, card: "FEAT-1", role: { id: "developer" } },
         ] as unknown as ChatSummary[],
     },
+    tools: async () => true,
     log: () => {},
   });
   allowed.set([project]);

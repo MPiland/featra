@@ -1,9 +1,24 @@
 // The fake card server's feature end (STORY-14, STORY-70): Approve, Create PR, Run again and Merge to main, with
 // work-format's rules.
-import { DEFAULT_CONFIG, doneFeature, featureAcceptRefusal, withFeatureAccepted, type Card } from "@featra/work-format";
+import {
+  canRetryTester,
+  DEFAULT_CONFIG,
+  doneFeature,
+  featureAcceptRefusal,
+  UAT_MESSAGES,
+  withFeatureAccepted,
+  withUatStatus,
+  type Card,
+  type ProjectConfig,
+} from "@featra/work-format";
 import type { CardBridge } from "../src/card-pane.ts";
 
-export type FeatureActions = "approveFeature" | "createFeaturePr" | "rerunFeatureChecks" | "mergeFeature";
+export type FeatureActions =
+  | "approveFeature"
+  | "createFeaturePr"
+  | "rerunFeatureChecks"
+  | "mergeFeature"
+  | "writeScenarios";
 
 export interface FeatureFakeContext {
   /** The folder's cards as the fake server holds them now. */
@@ -15,6 +30,8 @@ export interface FeatureFakeContext {
   review: Partial<Pick<CardBridge, FeatureActions>>;
   /** The time the fake server stamps on a card edit. */
   at: string;
+  /** Each project's settings: UAT on or off (STORY-93). */
+  configOf: (dir: string) => ProjectConfig;
 }
 
 export function featureEndFakes({
@@ -23,6 +40,7 @@ export function featureEndFakes({
   calls,
   review,
   at,
+  configOf,
 }: FeatureFakeContext): Pick<CardBridge, FeatureActions> {
   return {
     // Approving a feature is the server's to prove (the lane, git, gh): the fake applies work-format's Accept rule and
@@ -54,6 +72,17 @@ export function featureEndFakes({
       if (!card) return { ok: false, error: "That card is gone." };
       changed(dir, doneFeature(card, `feature/${id}`, "main", null, "system", at));
       return { ok: true, remains: [] };
+    },
+    // Starting a Tester is the server's to prove (uat-service.test.ts): the fake applies work-format's retry rule and
+    // records `writing`, as the server does once the Tester starts, unless the test sets the answer.
+    writeScenarios: async (dir, id) => {
+      calls.push(`writeScenarios:${dir}:${id}`);
+      if (review.writeScenarios) return review.writeScenarios(dir, id);
+      const cards = cardsIn(dir);
+      const card = cards.find((c) => c.id === id);
+      if (!card || !canRetryTester(card, cards, configOf(dir))) return { ok: false, error: UAT_MESSAGES.notStuck(id) };
+      changed(dir, withUatStatus(card, "writing", at));
+      return { ok: true };
     },
   };
 }

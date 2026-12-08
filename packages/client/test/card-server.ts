@@ -100,8 +100,8 @@ export function fakeCardServer(
   mergeOf: (dir: string, id: string) => FeatureMergeState | undefined = () => undefined,
   /** What the server adds to a story's card from its proof (STORY-25): why screenshots weren't taken, and Preview. */
   proofOf: (dir: string, id: string) => CardProof | undefined = () => undefined,
-  /** The project's settings the server reads the cards with: UAT on or off (STORY-93). */
-  config: ProjectConfig = DEFAULT_CONFIG,
+  /** Each project's settings the server reads its cards with: UAT on or off (STORY-93). */
+  configOf: (dir: string) => ProjectConfig = () => DEFAULT_CONFIG,
 ) {
   const cardSets = new Map(Object.entries(given));
   const watchers = new Map<string, Set<(u: CardUpdate) => void>>();
@@ -111,13 +111,13 @@ export function fakeCardServer(
     const cards = cardSets.get(dir) ?? [];
     const card = cards.find((c) => c.id === id);
     if (!card) return null;
-    const view = buildCardView(owned(card), true, { config, cards }, checksOf(dir, id), prOf(dir, id));
+    const view = buildCardView(owned(card), true, { config: configOf(dir), cards }, checksOf(dir, id), prOf(dir, id));
     return withProof(view, proofOf(dir, id));
   };
   const listOf = (dir: string): WorkList | null => {
     const cards = cardSets.get(dir);
     if (!cards) return null;
-    const list = buildWorkList({ cards: cards.map(owned), stale: [], problems: [] }, config);
+    const list = buildWorkList({ cards: cards.map(owned), stale: [], problems: [] }, configOf(dir));
     return withPrStatus(list, (id) => prOf(dir, id)?.status ?? undefined);
   };
   /** The server pushes the folder's new list and each watched card (null when it is gone). */
@@ -160,7 +160,7 @@ export function fakeCardServer(
       const cards = cardSets.get(dir) ?? [];
       const card = cards.find((c) => c.id === id);
       if (!card) return { ok: false, error: "That card is gone.", view: null };
-      const r = applyCardEdit(card, edit, { config, cards }, "user", EDIT_AT);
+      const r = applyCardEdit(card, edit, { config: configOf(dir), cards }, "user", EDIT_AT);
       if (!r.ok) return { ok: false, error: r.error, view: viewOf(dir, id) };
       changed(dir, r.card);
       return { ok: true, view: viewOf(dir, id) as CardView };
@@ -249,7 +249,7 @@ export function fakeCardServer(
       featureBranch,
       agents,
     }),
-    ...featureEndFakes({ cardsIn: (dir) => cardSets.get(dir) ?? [], changed, calls, review, at: EDIT_AT }),
+    ...featureEndFakes({ cardsIn: (dir) => cardSets.get(dir) ?? [], changed, calls, review, at: EDIT_AT, configOf }),
     ...storyEndFakes({
       cardsIn: (dir) => cardSets.get(dir) ?? [],
       changed,

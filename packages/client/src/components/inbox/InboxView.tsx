@@ -10,7 +10,7 @@ import { ApprovalPrompt } from "../chat/ApprovalPrompt.tsx";
 import { QuestionForm } from "../chat/QuestionCard.tsx";
 import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
-import { Page, PageHeader } from "../Page.tsx";
+import { Page, PageEmpty, PageHeader } from "../Page.tsx";
 
 type Answering = Pick<ChatBridge, "approve" | "answer">;
 
@@ -79,11 +79,7 @@ export function InboxView({ items, projects, chats, onOpenChat, ready = NONE_REA
         description={total > 0 ? INBOX_COPY.count(total) : undefined}
       />
       {total === 0 ? (
-        <div className="inbox-empty">
-          <ViewIcon view="inbox" size={24} />
-          <p className="inbox-empty-title">{INBOX_COPY.empty}</p>
-          <p className="inbox-empty-help">{INBOX_COPY.emptyHelp}</p>
-        </div>
+        <PageEmpty icon={<ViewIcon view="inbox" size={24} />} title={INBOX_COPY.empty} help={INBOX_COPY.emptyHelp} />
       ) : (
         <section aria-label={INBOX_COPY.list}>
           <ul className="inbox-list">

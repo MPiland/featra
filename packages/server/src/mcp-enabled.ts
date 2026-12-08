@@ -79,6 +79,16 @@ export function readKnowledge(dataDir: string | undefined): (dir: string) => Pro
 }
 
 /**
+ * Whether a project's agents get the Featra tools at all: the MCP is on and the knowledge setting isn't read-only,
+ * which withholds the whole MCP (agent-bridge's `attach`). A UAT Tester can't save its scenarios without them.
+ */
+export function readAgentTools(dataDir: string | undefined): (dir: string) => Promise<boolean> {
+  const enabled = readMcpEnabled(dataDir);
+  const knowledge = readKnowledge(dataDir);
+  return async (dir) => (await enabled(dir)) && (await knowledge(dir)) !== "read-only";
+}
+
+/**
  * Whether a project's Verified and Proven stories merge on their own (STORY-59): its `autoMerge`, else the app default,
  * else on. Read before each check, so a change in Settings applies to the next one.
  */

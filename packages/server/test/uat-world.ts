@@ -1,0 +1,148 @@
+/**
+ * The UAT tests' world (STORY-93): a real repository with FEAT-1 in progress on its branch, the real scanner, watches,
+ * card lane and UAT service, and work-format's rules. Only the chat manager is faked: it records the Tester chats
+ * started and what they are sent, and lists them as the real one does; a test can make its start fail. Whether the
+ * project's agents get the Featra tools is a switch here, as the app's settings would answer it.
+ */
+import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { parseCard, type ChatSummary } from "@featra/work-format";
+import { createAllowedProjects } from "../src/allowed-projects.ts";
+import { createCardLane } from "../src/card-lane.ts";
+import { createUat, type UatService } from "../src/uat-service.ts";
+import { createRepoGit } from "../src/repo-git.ts";
+import { createScanner } from "../src/work-scan.ts";
+import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
+import { card, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
+
+export const BRANCH = "feature/1-ship";
+
+export interface UatWorld {
+  repo: CardRepo;
+  watches: WorkWatches;
+  uat: UatService;
+  started: { dir: string; role: string; card?: string; id: string }[];
+  sent: { id: string; text: string }[];
+  logs: string[];
+  /** Whether the project's agents get the Featra tools. Default: they do. */
+  tools: boolean;
+  /** Why the next Tester start fails, or null for a start that works. */
+  startFails: string | null;
+  /** FEAT-1 as its branch has it. */
+  onBranch: () => ReturnType<typeof parseCard>;
+  /** Scans, waits for the Testers being started, and again for what they changed. */
+  settle: () => Promise<void>;
+  /** A new UAT service over the same project, as after a restart. */
+  restart: () => Promise<void>;
+  /** The project with `yaml` in its config and STORY-1 at `story1`, FEAT-1 started on its branch, and UAT watching. */
+  start: (options?: { yaml?: string; story1?: string }) => Promise<void>;
+  dispose: () => Promise<void>;
+}
+
+const now = () => new Date("2026-12-01T10:00:00Z");
+
+export async function uatWorld(): Promise<UatWorld> {
+  const repo = await cardRepo();
+  withIdentity(repo);
+  const scanner = createScanner(createRepoGit());
+  const watches = createWorkWatches(scanner, () => {});
+  const lane = createCardLane();
+  const allowed = createAllowedProjects();
+
+  const world: UatWorld = {
+    repo,
+    watches,
+    uat: undefined as unknown as UatService,
+    started: [],
+    sent: [],
+    logs: [],
+    tools: true,
+    startFails: null,
+    onBranch: () => parseCard(repo.git(repo.main, "show", `${BRANCH}:.featra/cards/FEAT-1-card.md`) + "\n"),
+    settle,
+    restart,
+    start,
+    dispose,
+  };
+
+  const chats = {
+    start: async (dir: string, role: string, on?: string) => {
+      if (world.startFails !== null) throw new Error(world.startFails);
+      const id = `chat-${world.started.length + 1}`;
+      world.started.push({ dir, role, ...(on ? { card: on } : {}), id });
+      return id;
+    },
+    send: (id: string, text: string) => void world.sent.push({ id, text }),
+    list: () =>
+      world.started.map((c) => ({
+        id: c.id,
+        card: c.card,
+        role: { id: c.role, name: c.role },
+      })) as unknown as ChatSummary[],
+  };
+
+  const build = () =>
+    createUat({
+      scan: watches.scan,
+      observe: watches.observe,
+      allowed,
+      lane,
+      now,
+      chats,
+      tools: async () => world.tools,
+      log: (m) => world.logs.push(m),
+    });
+
+  async function settle() {
+    await watches.scan(repo.main);
+    await world.uat.idle();
+    await watches.scan(repo.main);
+    await world.uat.idle();
+  }
+
+  async function restart() {
+    world.uat.close();
+    await world.uat.idle();
+    world.uat = build();
+    await settle();
+  }
+
+  async function start({ yaml = "uat: true\n", story1 = "Done" } = {}) {
+    await writeFile(join(repo.main, ".featra", "config.yaml"), `version: 1\n${yaml}`);
+    await repo.write(
+      repo.main,
+      card("FEAT-1", "feature", null, "active", {
+        title: "Ship it",
+        description: "People sign in.",
+        acs: [{ text: "Signed in, the home page shows", done: false, test: null }],
+      }),
+    );
+    await repo.write(
+      repo.main,
+      card("STORY-1", "story", "FEAT-1", story1, {
+        title: "Sign in",
+        description: "A person signs in with a password.",
+        acs: [{ text: "A wrong password says so", done: false, test: null }],
+      }),
+    );
+    await repo.write(repo.main, card("STORY-2", "story", "FEAT-1", "Cancelled"));
+    repo.commit(repo.main, "plan");
+    repo.git(repo.main, "branch", BRANCH);
+    await repo.commitOn(BRANCH, (tree) => writeFile(join(tree, "feature.txt"), "feature\n"), "work");
+    allowed.set([repo.main]);
+    world.uat = build();
+    await watches.watch(repo.main, () => {});
+    await settle();
+  }
+
+  async function dispose() {
+    world.uat?.close();
+    await world.uat?.idle();
+    allowed.set([]);
+    watches.close();
+    await scanner.close();
+    await repo.dispose();
+  }
+
+  return world;
+}
