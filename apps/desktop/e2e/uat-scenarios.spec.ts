@@ -107,7 +107,8 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
 
     // AC5: the feature waits at UAT instead of going to the merge to main.
     await nav(page).getByRole("button", { name: "Work" }).click();
-    await page.getByRole("button", { name: "Review FEAT-2" }).click();
+    // From the feature's row: the card pane, still open, has its own Review.
+    await page.getByRole("table", { name: "No epic" }).getByRole("button", { name: "Review FEAT-2" }).click();
     const review = page.getByRole("region", { name: "Review FEAT-2" });
     await expect(review.getByRole("group", { name: "Approve" })).toContainText(FEATURE_END_MESSAGES.uat, {
       timeout: 30_000,
