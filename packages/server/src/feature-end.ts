@@ -212,6 +212,9 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       return known ? mergeStateOf(known) : undefined;
     },
 
+    /** What finished feature `id`'s merge waits on, as last read; undefined before the first read. */
+    facts: (dir: string, id: string): FeatureMergeFacts | undefined => facts.get(keyOf(dir, id)),
+
     /** What the card pane shows of a finished feature's PR. */
     prState(dir: string, id: string): CardPr | undefined {
       const feature = seen.get(dir)?.features.find((f) => f.id === id);

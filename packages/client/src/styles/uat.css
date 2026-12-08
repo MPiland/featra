@@ -1,6 +1,5 @@
 /* The UAT view and a feature's run (STORY-93): pages (page.css), with the Inbox's list rhythm. */
-.uat-list,
-.uat-scenarios {
+.uat-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -9,11 +8,113 @@
   list-style: none;
 }
 
-.uat-item,
-.uat-scenario {
+.uat-item {
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
+}
+
+/*
+ * A feature's run (STORY-94) takes the whole width: the scenarios down the left, the one being run beside them. The
+ * page keeps its header and gutters; only the column's max width goes.
+ */
+.uat-run-page .page-column {
+  max-width: none;
+}
+
+.uat-run {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.uat-scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uat-scenario {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-2-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--tx2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.uat-scenario:hover {
+  background: var(--row);
+}
+
+.uat-scenario[aria-current="step"] {
+  background: var(--row2);
+  color: var(--tx);
+  font-weight: var(--weight-medium);
+}
+
+.uat-scenario-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A scenario's mark and the merge's note take their tone from tones.css. */
+.uat-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--tx3);
+}
+
+.uat-mark[data-result="passed"],
+.uat-mark[data-result="failed"] {
+  color: var(--tone);
+}
+
+.uat-current {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.uat-verdict {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.uat-error {
+  margin: 0 0 var(--space-3);
+  color: var(--bad);
+}
+
+/* Where the merge stands once every scenario passed. */
+.uat-merge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2-5) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--tone);
+}
+
+.uat-merge > span {
+  color: var(--tx);
+}
+
+.uat-merge[data-merge="failed"] {
+  border-color: color-mix(in srgb, var(--tone) 45%, transparent);
 }
 
 .uat-head {

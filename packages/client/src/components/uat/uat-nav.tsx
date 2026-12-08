@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
 import type { FeatureRow, WorkList } from "@featra/work-format/work-list";
-import { UAT_COPY, type FeatureUat } from "@featra/work-format/uat";
+import { UAT_COPY, type FeatureUat, type ScenarioResult } from "@featra/work-format/uat";
 import type { ReviewResult } from "../../card-pane.ts";
 import type { ViewId } from "../../views.ts";
 import type { WorkBridge } from "../../work-list.ts";
@@ -8,12 +8,14 @@ import { useWorkList } from "../work/useWorkList.ts";
 
 /**
  * The way between a feature's card and its UAT run (STORY-93): each links to the other. And "Write scenarios again",
- * which starts a feature's Tester where none could start.
+ * which starts a feature's Tester where none could start. And the run's Pass and Fail on a scenario (STORY-94).
  */
 export interface UatNav {
   openRun: (feature: string) => void;
   openCard: (feature: string) => void;
   retry: (feature: string) => Promise<ReviewResult>;
+  /** Saves what the user found running scenario `index` of `feature`, titled `title` in the run. */
+  result: (feature: string, index: number, title: string, result: ScenarioResult) => Promise<ReviewResult>;
 }
 
 export const UatNavContext = createContext<UatNav | null>(null);
@@ -59,6 +61,8 @@ export function useUatApp(
       },
       retry: async (feature) =>
         dir === null ? { ok: false, error: UAT_COPY.noProject } : work.writeScenarios(dir, feature),
+      result: async (feature, index, title, result) =>
+        dir === null ? { ok: false, error: UAT_COPY.noProject } : work.uatResult(dir, feature, index, title, result),
     }),
     [open, work, dir],
   );

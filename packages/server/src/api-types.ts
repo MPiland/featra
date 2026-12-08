@@ -7,6 +7,7 @@ import type { EvidenceApiDeps } from "./api-evidence.ts";
 import type { FeatureApiDeps } from "./api-feature.ts";
 import type { ProofApiDeps } from "./api-proof.ts";
 import type { WatchApiDeps } from "./api-watch.ts";
+import type { WorkApiDeps } from "./api-work.ts";
 import type { BugFiling } from "./bug-filing.ts";
 import type { CardActions } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
@@ -46,7 +47,7 @@ export interface ApiDeps {
   /** Holds stories back from auto-merge (STORY-61). Without it `story.hold` is refused. */
   holds?: Pick<StoryHold, "hold">;
   /** Accepts and merges features (STORY-14). Without it the `feature.*` ending methods are refused. */
-  features?: FeatureApiDeps["features"];
+  features?: FeatureApiDeps["features"] & WorkApiDeps["features"];
   /** Asks for changes on features before Approve (STORY-71). Without it `feature.askChanges` is refused. */
   changes?: FeatureApiDeps["changes"];
   /** Files bugs from Work's New bug (STORY-13). Without it `bug.propose` and `bug.file` are refused. */

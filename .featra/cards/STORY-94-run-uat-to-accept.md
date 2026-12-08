@@ -2,7 +2,7 @@
 id: STORY-94
 type: story
 title: Run UAT to accept
-status: New
+status: Acceptance
 parent: FEAT-11
 order: 2
 origin: planned
@@ -11,6 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-94-run-uat-to-accept
 created: 2026-12-08T12:55:07Z
 history:
   - at: 2026-12-08T12:55:07Z
@@ -18,6 +19,16 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-08T17:05:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-08T19:30:00Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: developer
 ---
 
 ## Description
@@ -36,9 +47,9 @@ and the feature goes to main without another step.
 
 ## Tasks
 
-- [ ] The run view and saved results
-- [ ] Accept-and-merge on a full pass
-- [ ] Tests: the result store and the all-passed rule (unit), and an e2e journey that passes every scenario and sees the feature accepted and merged against a fake remote
+- [x] The run view and saved results
+- [x] Accept-and-merge on a full pass
+- [x] Tests: the result store and the all-passed rule (unit), and an e2e journey that passes every scenario and sees the feature accepted and merged against a fake remote
 
 ## Notes
 

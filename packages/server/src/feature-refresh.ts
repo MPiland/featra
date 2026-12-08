@@ -4,9 +4,11 @@
  * history, whether they conflict, its PR, and its checks at the commit its branch is at are read. A PR merged on GitHub
  * is read first, so a pull of the base afterwards doesn't hide it: at the commit the branch is at here, it settles as
  * Featra's own once the user accepted or approved it (feature-approvals.ts), and its Dev Lead is told what stays to do;
- * else it waits, saying why.
+ * else it waits, saying why. A feature the user accepted by passing every UAT scenario (STORY-94) has its PR opened
+ * whether or not that is on, and merges on its own once nothing stops it, as Approve's merge does; until then, or when
+ * its checks fail, its facts say why.
  */
-import type { FeatureMergeFacts } from "@featra/work-format";
+import { errorMessage, mergeStateOf, uatMerges, type FeatureMergeFacts } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
@@ -32,7 +34,7 @@ export interface FeatureRefreshDeps {
   git: MergeGit;
   settings: Pick<CheckSettings, "githubUse">;
   log: (message: string) => void;
-  merges: Pick<FeatureMerge, "merged" | "isMerging">;
+  merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
   prs: Pick<FeaturePrs, "open" | "record" | "readNow" | "noteOf">;
   read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tell">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
@@ -56,9 +58,13 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     read.tell(dir, look, { outcome: "merged", summary: remains.join(" ") });
   }
 
-  /** Opens the PR of a finished feature that has none, when that is on: its CI runs before Approve (STORY-70). */
+  /**
+   * Opens the PR of a finished feature that has none, when that is on: its CI runs before Approve (STORY-70). A feature
+   * accepted at UAT gets its PR either way: its merge waits on it (STORY-94).
+   */
   async function openPr(dir: string, look: FeatureLook): Promise<FeatureLook> {
-    if (look.card.pr || !look.config.openFeaturePrs || prs.noteOf(dir, look.card.id) !== null) return look;
+    if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card)) || prs.noteOf(dir, look.card.id) !== null)
+      return look;
     const url = await prs.open(dir, look);
     // Closed meanwhile: nothing more is read or written (a scan now would open the project's index again).
     if (url === null || closed()) return look;
@@ -90,6 +96,18 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     return keep(key, mergedFacts(look, atTip));
   }
 
+  /** Merges feature `id`, which the user accepted at UAT, now that nothing stops it; whether it merged. */
+  async function mergeAfterUat(dir: string, id: string): Promise<boolean> {
+    try {
+      const { remains } = await merges.merge(dir, id);
+      for (const note of remains) log(`${id} merged after UAT: ${note}`);
+      return true;
+    } catch (err) {
+      log(`${id} didn't merge after UAT: ${errorMessage(err)}`);
+      return false;
+    }
+  }
+
   /** Reads `dir`'s finished features again; a PR merged outside Featra settles once the user accepted or approved it. */
   return async function refresh(dir: string) {
     const use = (await settings.githubUse(dir)).usable;
@@ -117,7 +135,13 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       const look = use ? await openPr(dir, found) : found;
       if (closed()) return;
       if (use) await read.pushBehind(dir, look);
-      changed = keep(key, (await read.factsOf(dir, look, use)).facts) || changed;
+      const next = (await read.factsOf(dir, look, use)).facts;
+      if (closed()) return;
+      if (uatMerges(look.card) && mergeStateOf(next).mergeable && (await mergeAfterUat(dir, id))) {
+        changed = facts.delete(key) || true;
+        continue;
+      }
+      changed = keep(key, next) || changed;
     }
     if (changed) await push(dir);
   };

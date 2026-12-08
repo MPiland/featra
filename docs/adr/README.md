@@ -94,3 +94,4 @@ What becomes easier or harder, and what we must now do.
 | [0060](0060-the-changelog-is-the-source-of-release-notes.md)       | The changelog is the source of release notes, cut in the version-bump pull request                       | proposed |
 | [0061](0061-updates-with-electron-updater-from-github-releases.md) | Updates with electron-updater, from the public repo's GitHub Releases, picked by maturity                | proposed |
 | [0062](0062-uat-state-on-the-feature-card.md)                      | UAT: a feature's scenarios and status live on its card, written by a Tester session                      | proposed |
+| [0063](0063-uat-run-results-and-accept-and-merge.md)               | UAT run: results on the feature's card, the last Pass accepts, and the feature merges once CI passes     | proposed |

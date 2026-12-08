@@ -21,6 +21,7 @@ import type { Role } from "./roles.ts";
 import type { RoleEdit, RoleEditResult, RoleList } from "./role-edit.ts";
 import type { SetupItemId, SetupPlan } from "./setup-plan.ts";
 import type { InitResult, ProjectSetup } from "./protocol-setup.ts";
+import type { ScenarioResult } from "./uat-types.ts";
 import type { WorkList } from "./work-list-types.ts";
 
 /** Only loopback, always: the server must not be reachable from another machine (docs/architecture.md). */
@@ -161,6 +162,14 @@ export interface ServerMethods extends SettingsMethods {
   "feature.dismissChanges": { params: { dir: string; id: string }; result: null };
   /** Starts a Tester on a feature at UAT again when none could start (STORY-93): its MCP was off, or the start failed. */
   "feature.writeScenarios": { params: { dir: string; id: string }; result: null };
+  /**
+   * The UAT run's Pass or Fail on one scenario of a feature at UAT (STORY-94), saved on its card; the one that makes every
+   * scenario passed records the user's Accept too. Refused when the scenarios changed since the run showed them.
+   */
+  "feature.uatResult": {
+    params: { dir: string; id: string; scenario: number; title: string; result: ScenarioResult };
+    result: null;
+  };
   /** Where a bug believed to come from `cause` (or null) would go (STORY-13): the proposal and every place it can go. */
   "bug.propose": { params: { dir: string; cause: string | null }; result: BugPlacements };
   /**
