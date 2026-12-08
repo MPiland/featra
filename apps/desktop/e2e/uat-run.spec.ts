@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
 import {
@@ -88,10 +88,9 @@ test("Run a feature's UAT: each Pass saved, then accepted, and merged to main on
   git(repo.dir, "add", "feature.txt");
   git(repo.dir, "commit", "-q", "-m", "The feature's work");
   git(repo.dir, "checkout", "-q", "main");
-  // The feature's branch is checked out beside main: the results are saved on its card there.
-  const side = join(repo.dir, "..", `${repo.dir.split(/[\\/]/).at(-1)}-feature`);
-  git(repo.dir, "worktree", "add", "-q", side, BRANCH);
-  const onBranch = async () => parseCard(await readFile(join(side, CARD), "utf8"));
+  // The feature's branch isn't checked out, as when its stories are done: the results are commits on it. (A checked-out
+  // feature branch keeps owning its cards after the merge, ADR 0002, so the run would still read the branch's copy.)
+  const onBranch = () => parseCard(git(repo.dir, "show", `${BRANCH}:${CARD}`));
   const onMain = () => parseCard(git(repo.dir, "show", `main:${CARD}`));
 
   const gh = await fakeGh({ remote });
@@ -124,7 +123,7 @@ test("Run a feature's UAT: each Pass saved, then accepted, and merged to main on
     await expect(current(page, "Ship again")).toBeVisible({ timeout: 30_000 });
     await expect(run(page)).toContainText(UAT_COPY.progress(1, 2));
     await expect
-      .poll(async () => scenariosOf(await onBranch()).map((s) => s.result), { timeout: 30_000 })
+      .poll(() => scenariosOf(onBranch()).map((s) => s.result), { timeout: 30_000 })
       .toEqual(["passed", undefined]);
     await uxShot(page, "feat11-uat-run-midway");
 
@@ -145,7 +144,7 @@ test("Run a feature's UAT: each Pass saved, then accepted, and merged to main on
 
     // AC4: the last Pass records the user's Accept on the feature's card.
     await current(again, "Ship again").getByRole("button", { name: UAT_COPY.pass }).click();
-    await expect.poll(async () => evidenceState(await onBranch()).accepted, { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => evidenceState(onBranch()).accepted, { timeout: 30_000 }).toBe(true);
     await expect(run(again)).toContainText(UAT_COPY.progress(2, 2));
 
     // AC5: while its CI fails, the run says so, and the feature isn't merged.
@@ -171,7 +170,6 @@ test("Run a feature's UAT: each Pass saved, then accepted, and merged to main on
   } finally {
     // Close the app first: a failing step must fail on its own, not hang the cleanup on files the app still holds.
     await running?.close().catch(() => {});
-    git(repo.dir, "worktree", "remove", "--force", side);
     await userData.dispose();
     await repo.dispose();
     await github.dispose();
