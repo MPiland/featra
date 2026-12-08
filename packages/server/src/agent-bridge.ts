@@ -23,6 +23,7 @@ import {
 import { callName, type ActionRequestService } from "./action-request.ts";
 import { createBrowserCalls } from "./agent-browser-calls.ts";
 import { createLeadCalls, type LeadCallDeps } from "./agent-lead.ts";
+import { createUatCalls, type UatCallDeps } from "./agent-uat.ts";
 import { AGENT_MESSAGES } from "./agent-messages.ts";
 import { ApiError } from "./api-error.ts";
 import type { BrowserAgent } from "./browser-agent.ts";
@@ -74,6 +75,8 @@ export interface AgentBridgeDeps extends Omit<LeadCallDeps, "mcpRefusal"> {
   actions?: ActionRequestService;
   /** Drives the Browser pane for agents whose browser tools are on (STORY-40). Without it they are always off. */
   browser?: BrowserAgent;
+  /** Saves a feature's UAT scenarios for its Tester (STORY-93). Without it `uat.scenarios` is refused. */
+  scenarios?: UatCallDeps["scenarios"];
   newToken?: () => string;
 }
 
@@ -97,6 +100,7 @@ export function createAgentBridge({
   reports,
   actions,
   browser,
+  scenarios,
   newToken = () => randomBytes(24).toString("base64url"),
   ...leadDeps
 }: AgentBridgeDeps): AgentBridge {
@@ -115,6 +119,7 @@ export function createAgentBridge({
 
   const leads = createLeadCalls({ mcpRefusal, ...leadDeps });
   const browsing = createBrowserCalls(browser, mcpRefusal);
+  const uat = createUatCalls({ mcpRefusal, scenarios });
 
   /**
    * Why agents may not write to the project: the MCP is off, or its knowledge setting is read-only, which keeps agents
@@ -253,6 +258,10 @@ export function createAgentBridge({
           return leads.summarize(chat, info, params);
         case "feature.changesHandled":
           return leads.changesHandled(chat, info, params);
+        case "uat.scenarios":
+          return uat.save(chat, info.dir, params);
+        case "uat.tools":
+          return uat.tools(info.dir);
         case "action.request":
           return requestAction(chat, info.dir, params, link);
         case "action.cancel":

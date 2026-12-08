@@ -183,3 +183,18 @@ export const CHANGES_HANDLED = {
 
 /** Marks the changes asked on FEAT-2 handled through the Featra MCP's mark_changes_handled (STORY-71). */
 export const markChangesHandledTurn = (h, options) => leadToolTurn(h, options, "mark_changes_handled", CHANGES_HANDLED);
+
+/** What the fake Tester writes from its prompt: one scenario for each story the prompt gives, from that story (STORY-93). */
+export function testerScenarios(prompt) {
+  const feature = /scenarios for (FEAT-\d+)/.exec(prompt)?.[1] ?? "";
+  const scenarios = [...prompt.matchAll(/^## (STORY-\d+): (.+)$/gm)].map(([, story, title]) => ({
+    title: `Check ${title}`,
+    steps: ["Open Featra", `Try ${title}`],
+    expected: "It works as the story promised.",
+    story,
+  }));
+  return { feature, scenarios };
+}
+
+/** Saves the feature's scenarios through the Featra MCP's save_scenarios, as the Tester would (STORY-93). */
+export const testerTurn = (h, options, prompt) => leadToolTurn(h, options, "save_scenarios", testerScenarios(prompt));

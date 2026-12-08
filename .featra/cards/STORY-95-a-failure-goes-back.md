@@ -44,3 +44,5 @@ failures, without working out which story or card they belong to.
 ## Notes
 
 - Builds on STORY-94.
+- A story reopened and finished again after the feature is `ready` must get its scenarios updated. Today no new Tester
+  runs: STORY-93's UAT service starts a Tester only on a feature with no `uat` status yet (`needsTester`).

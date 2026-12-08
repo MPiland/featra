@@ -9,13 +9,14 @@ import { notMergedOf } from "./auto-merge.ts";
 import { draftedBy, needsReview } from "./card-draft-guard.ts";
 import { evidenceState } from "./evidence.ts";
 import { evidenceLadder, type AcProof } from "./evidence-ladder.ts";
-import { acceptedFeature, featureAcceptRefusal } from "./feature-end.ts";
+import { acceptedFeature, featureFinishRefusal } from "./feature-end.ts";
 import { parseId } from "./ids.ts";
 import { locationLabel, type OwnerLocation } from "./ownership.ts";
 import type { OwnedCard, Resolution } from "./owner-copies.ts";
 import { burnUp, epicProgress, featureProgress, itemsOf, progressLabel, scopeSummary } from "./rollup.ts";
 import { holdOf } from "./story-hold.ts";
 import { stoppedIn } from "./story-stop.ts";
+import { uatOf } from "./uat.ts";
 import { featureTone, NOT_DONE_ORDER, segments, stageBreakdown, stageTone, statusBreakdown } from "./work-tones.ts";
 import { CANCELLED, type Card, type ProjectConfig } from "./types.ts";
 import { assertNever } from "./utils/guards.ts";
@@ -101,7 +102,7 @@ function storyRow(
 
 /** Whether the feature's end applies: Accept is open to it, or it is accepted and Merge to main waits (STORY-14). */
 const ending = (feature: Card, cards: readonly Card[], config: ProjectConfig) =>
-  acceptedFeature(feature) || featureAcceptRefusal(feature, feature.id, cards, config) === null;
+  acceptedFeature(feature) || featureFinishRefusal(feature, feature.id, cards, config) === null;
 
 function featureRow(
   feature: Card | null,
@@ -113,6 +114,7 @@ function featureRow(
   branch: string | null = null,
 ): FeatureRow {
   const scope = feature ? scopeSummary(feature.id, cards, config) : null;
+  const uat = feature ? uatOf(feature, cards, config) : undefined;
   const added = new Set(scope?.added.map((a) => a.id));
   const rows = stories.toSorted(byOrder).map((s) => storyRow(s, added, config, editable, marks));
   const counted = feature ? itemsOf(feature.id, cards) : stories.filter((s) => s.status !== CANCELLED);
@@ -154,6 +156,7 @@ function featureRow(
           },
         }
       : {}),
+    ...(uat ? { uat } : {}),
     stories: rows,
   };
 }
@@ -255,5 +258,12 @@ export function buildWorkList(
   }));
   // The stage board's columns (STORY-17): the project's stages, in its order.
   const stages = config.stages.map((s) => ({ name: s.name, tone: stageTone(s.name, config) }));
-  return { epics: rows, stale, problems: resolution.problems, ...(bugs.length ? { bugs } : {}), stages };
+  return {
+    epics: rows,
+    stale,
+    problems: resolution.problems,
+    ...(bugs.length ? { bugs } : {}),
+    stages,
+    ...(config.uat ? { uat: true as const } : {}),
+  };
 }

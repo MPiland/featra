@@ -1,8 +1,8 @@
 /**
  * The role registry seam (ADR 0018, STORY-6): where the session manager, `chat.roles` and Settings > Roles get a
- * project's roles. The five built-ins (with `.featra/roles/<id>.md` overriding them), the project's custom roles in the
+ * project's roles. The six built-ins (with `.featra/roles/<id>.md` overriding them), the project's custom roles in the
  * same folder, then the providers' own agent files. All of it is read live on each call; only `.featra/roles/` is
- * ever written. Without dependencies it is the five built-ins, and nothing can be edited.
+ * ever written. Without dependencies it is the six built-ins, and nothing can be edited.
  */
 import { join } from "node:path";
 import {

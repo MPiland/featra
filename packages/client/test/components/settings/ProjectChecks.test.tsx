@@ -22,6 +22,7 @@ const VIEW: ChecksView = {
   github: { usable: false, missing: GITHUB_COPY.noRemote },
   openStoryPrs: true,
   openFeaturePrs: true,
+  uat: false,
   prRefreshMinutes: 2,
   testReportArtifact: null,
   testReportFiles: null,

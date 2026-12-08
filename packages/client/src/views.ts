@@ -1,5 +1,5 @@
 /** The top-level views. Order here is the order in the sidebar. */
-export type ViewId = "work" | "inbox" | "artifacts" | "plugins" | "settings";
+export type ViewId = "work" | "inbox" | "uat" | "artifacts" | "plugins" | "settings";
 
 export interface ViewDef {
   id: ViewId;
@@ -13,6 +13,8 @@ export interface ViewDef {
    * there leads to a placeholder (STORY-80); its route and placeholder stay, and it comes back when it is built.
    */
   inNav: boolean;
+  /** Offered only while the current project has this setting on, and never in the Go menu: UAT (STORY-93). */
+  onlyWith?: "uat";
 }
 
 export const VIEWS: readonly ViewDef[] = [
@@ -29,6 +31,14 @@ export const VIEWS: readonly ViewDef[] = [
     placement: "top",
     inNav: true,
     placeholder: "Questions and approvals from your agents will show here.",
+  },
+  {
+    id: "uat",
+    title: "UAT",
+    placement: "top",
+    inNav: true,
+    onlyWith: "uat",
+    placeholder: "Features waiting for you to test them will show here.",
   },
   {
     id: "artifacts",
@@ -54,7 +64,11 @@ export const VIEWS: readonly ViewDef[] = [
 ];
 
 /** The views the navigation offers: the sidebar's entries, and the Go menu's but Settings. */
-export const NAV_VIEWS: readonly ViewDef[] = VIEWS.filter((v) => v.inNav);
+export const NAV_VIEWS: readonly ViewDef[] = VIEWS.filter((v) => v.inNav && v.onlyWith === undefined);
+
+/** The sidebar's views: the navigation's, and those a project setting turns on when it is on (STORY-93). */
+export const sidebarViews = (on: { uat: boolean }): readonly ViewDef[] =>
+  VIEWS.filter((v) => v.inNav && (v.onlyWith === undefined || on[v.onlyWith]));
 
 export const DEFAULT_VIEW: ViewId = "work";
 

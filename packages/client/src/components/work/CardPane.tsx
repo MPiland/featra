@@ -21,6 +21,7 @@ import { LadderStepper } from "./EvidenceLadder.tsx";
 import { EvidenceWord } from "./EvidenceWord.tsx";
 import { EvidenceGaps, gapOffers, type GapRunners } from "./EvidenceGaps.tsx";
 import { StoryAgent } from "./story-agents.tsx";
+import { CardUat } from "../uat/CardUat.tsx";
 
 export interface CardPaneProps {
   work: CardBridge & EvidenceBridge;
@@ -165,6 +166,8 @@ export function CardPane({
           </div>
           {view.notMerged && <NotMerged reason={view.notMerged} />}
           {view.mergedInto && <p className="meta">{MERGE_COPY.mergedInto(view.mergedInto)}</p>}
+          {/* Where the feature stands at UAT, and its run (STORY-93). */}
+          {view.uat && <CardUat id={id} uat={view.uat} />}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>
           <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onClose={onClose}>
             {view.draftChat && !readOnly && (

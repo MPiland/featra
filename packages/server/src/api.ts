@@ -50,6 +50,7 @@ export function createApi({
   roleWatches,
   agents,
   needs,
+  uat,
   diffs,
   evidence,
   proof,
@@ -63,7 +64,7 @@ export function createApi({
   const roleApi = createRoleApi({ roles, roleWatches, allowed, allow, project });
   const storyEnd = createStoryEndApi({ merges, abandons, holds, allow });
   const bugApi = createBugApi({ bugs, allow });
-  const featureApi = createFeatureApi({ features, changes, card });
+  const featureApi = createFeatureApi({ features, changes, uat, card });
   const evidenceApi = createEvidenceApi({ evidence, allow });
   const proofApi = createProofApi({ proof, allow });
   const watchApi = createWatchApi({
@@ -85,6 +86,7 @@ export function createApi({
     allow,
     project,
     needs,
+    uat,
     ...(busy ? { busy } : {}),
     ...(images ? { images } : {}),
     ...(image ? { image } : {}),
@@ -147,6 +149,7 @@ export function createApi({
       case "feature.merge":
       case "feature.askChanges":
       case "feature.dismissChanges":
+      case "feature.writeScenarios":
         return featureApi(method, params);
       case "story.rerunChecks":
         return checks.rerun(...card(params));

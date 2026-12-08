@@ -22,7 +22,7 @@ import type { FeatureFakeContext } from "./card-server-features.ts";
 
 export type StoryFlowActions = "stopStory" | "resumeStory" | "acceptStory" | "sendBackStory" | "mergeStory";
 
-export interface StoryFlowFakeContext extends Omit<FeatureFakeContext, "review"> {
+export interface StoryFlowFakeContext extends Omit<FeatureFakeContext, "review" | "configOf"> {
   review: Partial<Pick<CardBridge, StoryFlowActions>>;
   /** Where the server finds the card: its owner copy. */
   owned: (card: Card) => OwnedCard;

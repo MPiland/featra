@@ -6,6 +6,7 @@ import { createCardLane } from "./card-lane.ts";
 import { createCheckSettings } from "./check-settings.ts";
 import { createStoryChecks } from "./story-checks.ts";
 import { createFeatureEnd } from "./feature-end.ts";
+import { createUat } from "./uat-service.ts";
 import { createStoryPrs } from "./story-prs.ts";
 import { systemTimers } from "./inbox.ts";
 import { createChatManager } from "./chat-manager.ts";
@@ -31,7 +32,7 @@ import { readableAttachments, readAttachments, readImage } from "./chat-images.t
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
-import { readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { readAgentTools, readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
 import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
 import { createClaudeReader } from "./claude-reader.ts";
@@ -153,6 +154,8 @@ export function createServices({
   const holds = createStoryHold({ scan: watches.scan, now, lane });
   const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
   const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
+  // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
+  const uat = createUat({ ...watched, chats, tools: readAgentTools(dataDir), gitCommand });
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
@@ -193,6 +196,7 @@ export function createServices({
     bugs,
     merge: merges.merge,
     proofQuestion: proof.question,
+    scenarios: uat,
   });
   // A project the user closed takes its chats with it.
   const stopClosing = allowed.onChange(() => {
@@ -234,6 +238,7 @@ export function createServices({
     roleWatches,
     agents,
     needs: async (listener) => needs.watch(listener),
+    uat,
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
     image: (path) => readImage(dataDir, path),
     files: (paths, rules, takes) => readFiles(dataDir, paths, rules, takes),
@@ -267,12 +272,14 @@ export function createServices({
       checks.close();
       prs.close();
       features.close();
+      uat.close();
       autoMerges.close();
       needs.close();
       diffs.close();
       // A project watch still starting finishes against open watches, then stops itself.
       await prs.idle();
       await features.idle();
+      await uat.idle();
       await autoMerges.idle();
       await needs.ready();
       await diffs.idle();

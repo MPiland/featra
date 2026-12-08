@@ -62,6 +62,8 @@ export function WorkList(props: {
   chats?: readonly ChatSummary[];
   /** Opens a chat: a story row's link to its session (STORY-9). */
   onOpenChat?: (chat: string) => void;
+  /** A card to open in the pane, asked from elsewhere (a UAT run's Open card, STORY-93), and the call once it is open. */
+  openCard?: { id: string | null; opened: () => void };
 }) {
   const {
     work,
@@ -73,6 +75,7 @@ export function WorkList(props: {
     hasChat,
     chats = [],
     onOpenChat = () => {},
+    openCard,
   } = props;
   const update = useWorkList(work, project.dir);
   const [filter, setFilter] = useState<ListFilter>("all");
@@ -80,6 +83,17 @@ export function WorkList(props: {
   // One pane on the right: a card (with the card it was reached from, so it can go back) or a feature's progress.
   const [docked, setDocked] = useState<Docked | null>(null);
   const select = useCallback((id: string) => setDocked({ kind: "card", id, focus: true }), []);
+  // A card asked from elsewhere opens as the ask arrives (set during render, not in an effect), and the asker hears it.
+  const asked = openCard?.id ?? null;
+  const askedDone = openCard?.opened;
+  const [seenAsk, setSeenAsk] = useState<string | null>(null);
+  if (asked !== seenAsk) {
+    setSeenAsk(asked);
+    if (asked !== null) setDocked({ kind: "card", id: asked, focus: true });
+  }
+  useEffect(() => {
+    if (asked !== null) askedDone?.();
+  }, [asked, askedDone]);
   const openProgress = useCallback((feature: string) => setDocked({ kind: "progress", feature, focus: true }), []);
   const paneId = useId();
   const layoutName = useId();

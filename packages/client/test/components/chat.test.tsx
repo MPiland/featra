@@ -4,6 +4,7 @@
  */
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { newChatRoles } from "@featra/work-format";
 import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { labelOf } from "../../src/components/chat/composer-menus.ts";
@@ -35,7 +36,7 @@ describe("AC5: New chat picks one of the five roles, each in Ask", () => {
       within(list)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(BUILT_IN_ROLES.map((r) => `${r.name}${r.model} · ${r.effort} · Ask`));
+    ).toEqual(newChatRoles(BUILT_IN_ROLES, false).map((r) => `${r.name}${r.model} · ${r.effort} · Ask`));
   });
 
   it("starts the chat in the project and shows it under the role's name, in Ask", async () => {

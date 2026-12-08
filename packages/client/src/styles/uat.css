@@ -1,0 +1,87 @@
+/* The UAT view and a feature's run (STORY-93): pages (page.css), with the Inbox's list rhythm. */
+.uat-list,
+.uat-scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uat-item,
+.uat-scenario {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.uat-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2-5);
+}
+
+.uat-id {
+  color: var(--tx3);
+}
+
+.uat-title,
+.uat-scenario-title {
+  font-weight: var(--weight-semibold);
+}
+
+.uat-scenario-title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.uat-status {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.uat-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.uat-label {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--tx2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.uat-steps {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.uat-expected {
+  margin: 0;
+}
+
+/* A ready feature's Inbox line has nothing under its head. */
+.inbox-item[data-ready] .inbox-head {
+  margin-bottom: 0;
+}
+
+/* The card's UAT line: where the feature stands, then the link to its run. */
+.card-uat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* Why no Tester is writing a feature's scenarios, and "Write scenarios again" (STORY-93). */
+.uat-stuck {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.uat-stuck p {
+  margin: 0;
+}

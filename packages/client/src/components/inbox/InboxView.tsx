@@ -1,6 +1,7 @@
 import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-request";
-import type { InboxItem } from "@featra/work-format/inbox";
+import type { InboxItem, ReadyItem } from "@featra/work-format/inbox";
 import { toolLabel } from "@featra/work-format/tool-label";
+import { UAT_COPY } from "@featra/work-format/uat";
 import type { ChatBridge } from "../../chats.ts";
 import { CHAT_COPY } from "../../chats.ts";
 import { INBOX_COPY } from "../../inbox.ts";
@@ -9,7 +10,7 @@ import { ApprovalPrompt } from "../chat/ApprovalPrompt.tsx";
 import { QuestionForm } from "../chat/QuestionCard.tsx";
 import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
-import { Page, PageHeader } from "../Page.tsx";
+import { Page, PageEmpty, PageHeader } from "../Page.tsx";
 
 type Answering = Pick<ChatBridge, "approve" | "answer">;
 
@@ -20,7 +21,12 @@ interface InboxViewProps {
   /** Answers go through the chat's own bridge methods: the Inbox is not a second way to decide. */
   chats: Answering;
   onOpenChat: (chat: string, project?: string) => void;
+  /** Features ready to test (STORY-93), and opening one's run in its project. */
+  ready?: readonly ReadyItem[];
+  onOpenRun?: (feature: string, project: string) => void;
 }
+
+const NONE_READY: readonly ReadyItem[] = [];
 
 /** A project's name: the list's, else the last part of its folder. */
 const projectName = (projects: readonly ProjectRef[], dir: string) =>
@@ -63,23 +69,34 @@ function Request({ item, chats }: { item: InboxItem; chats: Answering }) {
  * The Inbox (STORY-7): each approval or question that has waited past the Inbox wait, with its chat and card. A page
  * (STORY-80): its header, then the list, or a short line on what will come here.
  */
-export function InboxView({ items, projects, chats, onOpenChat }: InboxViewProps) {
+export function InboxView({ items, projects, chats, onOpenChat, ready = NONE_READY, onOpenRun }: InboxViewProps) {
+  const total = items.length + ready.length;
   return (
     <Page className="inbox" labelledBy="inbox-title">
       <PageHeader
         id="inbox-title"
         title={INBOX_COPY.title}
-        description={items.length > 0 ? INBOX_COPY.count(items.length) : undefined}
+        description={total > 0 ? INBOX_COPY.count(total) : undefined}
       />
-      {items.length === 0 ? (
-        <div className="inbox-empty">
-          <ViewIcon view="inbox" size={24} />
-          <p className="inbox-empty-title">{INBOX_COPY.empty}</p>
-          <p className="inbox-empty-help">{INBOX_COPY.emptyHelp}</p>
-        </div>
+      {total === 0 ? (
+        <PageEmpty icon={<ViewIcon view="inbox" size={24} />} title={INBOX_COPY.empty} help={INBOX_COPY.emptyHelp} />
       ) : (
         <section aria-label={INBOX_COPY.list}>
           <ul className="inbox-list">
+            {ready.map((r) => (
+              <li key={`ready:${r.project}:${r.feature}`} className="inbox-item" data-ready={r.feature}>
+                <div className="inbox-head">
+                  <span className="inbox-kind">{UAT_COPY.inboxReady(r.feature)}</span>
+                  <span className="inbox-tool">{r.title}</span>
+                  {onOpenRun && (
+                    <Button className="inbox-chat" onClick={() => onOpenRun(r.feature, r.project)}>
+                      {UAT_COPY.openRun}
+                    </Button>
+                  )}
+                  <span className="inbox-project">{projectName(projects, r.project)}</span>
+                </div>
+              </li>
+            ))}
             {items.map((item) => (
               <li key={`${item.chat}:${item.request.id}`} className="inbox-item" data-chat={item.chat}>
                 <div className="inbox-head">

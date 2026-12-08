@@ -154,12 +154,17 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
     },
     summarize: async (input) => featureAnswer(await call("feature.summary", input)),
     changesHandled: async (input) => featureAnswer(await call("feature.changesHandled", input)),
+    saveScenarios: async (input) => featureAnswer(await call("uat.scenarios", input)),
     requestAction: (input, signal) =>
       named(`action-${++actions}`, "action.cancel", signal, async (name) => {
         const result = parseActionOutcome(await call("action.request", { ...input, call: name }));
         if (!result) throw new Error("Featra gave an unexpected answer.");
         return result;
       }),
+    async uatTools() {
+      const result = await call("uat.tools", null);
+      return isRecord(result) && result.on === true;
+    },
     async browserTools() {
       const result = await call("browser.tools", null);
       return isRecord(result) && result.on === true;

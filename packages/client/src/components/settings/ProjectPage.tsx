@@ -8,6 +8,7 @@ import { PageHeader } from "./PageHeader.tsx";
 import { ProjectChecks } from "./ProjectChecks.tsx";
 import { ProjectPrs } from "./ProjectPrs.tsx";
 import { ProjectProof } from "./ProjectProof.tsx";
+import { ProjectUat } from "./ProjectUat.tsx";
 import { ProjectWorkGroups } from "./ProjectWorkGroups.tsx";
 import { Button } from "../controls/Button.tsx";
 
@@ -96,6 +97,7 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
       />
       <ProjectChecks checks={bridge.checks} dir={dir} />
       <ProjectPrs checks={bridge.checks} dir={dir} />
+      <ProjectUat checks={bridge.checks} dir={dir} />
       <ProjectProof checks={bridge.checks} dir={dir} />
     </div>
   );

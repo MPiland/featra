@@ -1,5 +1,6 @@
 /** STORY-6 AC5: a provider's role, or any role with a model Claude doesn't have, as a chat runs it. Real folders. */
 import { afterEach, describe, expect, it } from "vitest";
+import { BUILT_IN_ROLES } from "@featra/work-format";
 import { CODEX_AGENT, roleWorld } from "./role-world.ts";
 
 const worlds: Awaited<ReturnType<typeof roleWorld>>[] = [];
@@ -29,7 +30,7 @@ describe("a provider role in a chat (AC5)", () => {
     await w.put(w.dir, ".claude/agents/a.md", "---\nname: a\nmodel: inherit\n---\nA");
     await w.put(w.dir, ".claude/agents/b.md", "---\nname: b\n---\nB");
     await w.put(w.dir, ".claude/agents/c.md", "---\nname: c\nmodel: sonnet\n---\nC");
-    const roles = (await w.registry.read(w.dir)).roles.slice(5);
+    const roles = (await w.registry.read(w.dir)).roles.slice(BUILT_IN_ROLES.length);
     expect(roles.map((r) => [r.model, r.note])).toEqual([
       ["default", undefined],
       ["default", undefined],

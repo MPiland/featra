@@ -20,9 +20,21 @@ export interface InboxItem {
   project?: string;
 }
 
-/** What `inbox.watch` answers and pushes: the requests past the wait, oldest first. */
+/** A feature whose UAT scenarios are saved, so it is ready to test (STORY-93). `since` is when they were saved. */
+export interface ReadyItem {
+  project: string;
+  feature: string;
+  title: string;
+  since: string;
+}
+
+/**
+ * What `inbox.watch` answers and pushes: the requests past the wait, oldest first, and the features ready to test,
+ * when any is (STORY-93).
+ */
 export interface Inbox {
   items: InboxItem[];
+  ready?: ReadyItem[];
 }
 
 export const EMPTY_INBOX: Inbox = { items: [] };
@@ -105,8 +117,25 @@ export function normalizeInboxItem(raw: unknown): InboxItem | null {
   };
 }
 
+const filled = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+
+/** A ready item read from the socket, or null when it isn't one. */
+export function normalizeReadyItem(raw: unknown): ReadyItem | null {
+  if (!isRecord(raw)) return null;
+  const { project, feature, title, since } = raw;
+  return filled(project) && filled(feature) && typeof title === "string" && filled(since)
+    ? { project, feature, title, since }
+    : null;
+}
+
 /** An inbox read from the socket; anything malformed in it is dropped. */
 export function normalizeInbox(raw: unknown): Inbox {
   const items = isRecord(raw) && Array.isArray(raw.items) ? raw.items : [];
-  return { items: items.map(normalizeInboxItem).filter((i): i is InboxItem => i !== null) };
+  const ready = (isRecord(raw) && Array.isArray(raw.ready) ? raw.ready : [])
+    .map(normalizeReadyItem)
+    .filter((i): i is ReadyItem => i !== null);
+  return {
+    items: items.map(normalizeInboxItem).filter((i): i is InboxItem => i !== null),
+    ...(ready.length ? { ready } : {}),
+  };
 }

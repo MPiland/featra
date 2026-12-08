@@ -5,6 +5,7 @@ import {
   BUILT_IN_ROLES,
   chatName,
   foldChat,
+  newChatRoles,
   newSummary,
   reduceRow,
   retitle,
@@ -31,9 +32,18 @@ export { CLAUDE_CONTROLS } from "./chat-controls-fake.ts";
 /** Claude, installed: what the server reports on a machine with `claude` on the PATH. */
 export const CLAUDE_INSTALLED: ProviderInfo = { id: "claude", name: "Claude Code", installed: true };
 
+/** Whether project `dir` has UAT on, as the test set it (STORY-93). */
+export const uatIn = (host: Pick<ChatHost, "uat">, dir: string): boolean =>
+  host.uat === true || (Array.isArray(host.uat) && host.uat.includes(dir));
+
 export interface ChatHost extends BrowserToolsHost {
-  /** The roles the server offers. Default: the built-in five. */
+  /** The roles the server has. Default: the built-in six; New chat offers the Tester only with UAT on. */
   roles?: Role[];
+  /**
+   * Whether the projects have UAT on (STORY-93): all of them, or those whose folders are listed. The card server builds
+   * the cards' Work list and views with it, and New chat offers the Tester only with it.
+   */
+  uat?: boolean | readonly string[];
   /** What `chat.start` refuses with, if anything. */
   startError?: string;
   /** `chat.start` waits until `releaseStart()`: a server that is slow to answer. */
@@ -134,7 +144,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
   };
 
   const bridge: ChatBridge = {
-    roles: async () => host.roles ?? [...BUILT_IN_ROLES],
+    roles: async (dir) => newChatRoles(host.roles ?? BUILT_IN_ROLES, uatIn(host, dir)),
     start: async (dir, role, card = host.chatCards?.[role]) => {
       calls.push(`chat.start:${dir}:${role}`);
       if (host.slowStart) await startGate.opened;

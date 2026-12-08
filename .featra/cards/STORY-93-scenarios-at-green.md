@@ -2,7 +2,7 @@
 id: STORY-93
 type: story
 title: Scenarios at green
-status: New
+status: Done
 parent: FEAT-11
 order: 1
 origin: planned
@@ -11,12 +11,34 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-93-scenarios-at-green
+pr: "131"
 created: 2026-12-08T12:55:07Z
 history:
   - at: 2026-12-08T12:55:07Z
     field: status
     from: null
     to: New
+    by: user
+  - at: 2026-12-08T13:10:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-08T13:56:40Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: developer
+  - at: 2026-12-08T16:46:23Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-08T16:46:23Z
+    field: status
+    from: Acceptance
+    to: Done
     by: user
 ---
 
@@ -37,10 +59,10 @@ I can check the whole feature does what I asked before it reaches main.
 
 ## Tasks
 
-- [ ] The setting and the Tester preset
-- [ ] Starting the Tester at the last story's acceptance, and the scenario file
-- [ ] The UAT view, the card's status and link, and the Inbox item
-- [ ] Tests: the trigger and scenario format (unit), and an e2e journey from accepting a feature's last story to its scenarios showing in the UAT view
+- [x] The setting and the Tester preset
+- [x] Starting the Tester at the last story's acceptance, and the scenario file
+- [x] The UAT view, the card's status and link, and the Inbox item
+- [x] Tests: the trigger and scenario format (unit), and an e2e journey from accepting a feature's last story to its scenarios showing in the UAT view
 
 ## Notes
 
