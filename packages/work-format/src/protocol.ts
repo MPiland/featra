@@ -21,7 +21,7 @@ import type { Role } from "./roles.ts";
 import type { RoleEdit, RoleEditResult, RoleList } from "./role-edit.ts";
 import type { SetupItemId, SetupPlan } from "./setup-plan.ts";
 import type { InitResult, ProjectSetup } from "./protocol-setup.ts";
-import type { ScenarioResult } from "./uat-types.ts";
+import type { UatResultParams } from "./uat-run.ts";
 import type { WorkList } from "./work-list-types.ts";
 
 /** Only loopback, always: the server must not be reachable from another machine (docs/architecture.md). */
@@ -167,9 +167,16 @@ export interface ServerMethods extends SettingsMethods {
    * scenario passed records the user's Accept too. Refused when the scenarios changed since the run showed them.
    */
   "feature.uatResult": {
-    params: { dir: string; id: string; scenario: number; title: string; result: ScenarioResult };
+    params: UatResultParams;
     result: null;
   };
+  /**
+   * Sends a UAT run's failures to the feature's Dev Lead (STORY-95): the run's own send, when it didn't go once the run
+   * was over. Refused once they went, or without a Dev Lead chat that takes them.
+   */
+  "feature.uatSend": { params: { dir: string; id: string }; result: null };
+  /** Feedback during a UAT run that isn't a failure (STORY-95): sent to the feature's Dev Lead, then kept on its card. */
+  "feature.uatFeedback": { params: { dir: string; id: string; text: string }; result: null };
   /** Where a bug believed to come from `cause` (or null) would go (STORY-13): the proposal and every place it can go. */
   "bug.propose": { params: { dir: string; cause: string | null }; result: BugPlacements };
   /**

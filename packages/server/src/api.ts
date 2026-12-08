@@ -151,6 +151,8 @@ export function createApi({
       case "feature.dismissChanges":
       case "feature.writeScenarios":
       case "feature.uatResult":
+      case "feature.uatSend":
+      case "feature.uatFeedback":
         return featureApi(method, params);
       case "story.rerunChecks":
         return checks.rerun(...card(params));

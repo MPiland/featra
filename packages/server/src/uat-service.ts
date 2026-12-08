@@ -16,13 +16,17 @@ import {
   draftAuthor,
   errorMessage,
   itemsOf,
+  hasRun,
   needsTester,
+  runFailed,
+  scenariosOf,
   serializeCard,
-  testerPrompt,
+  testerBrief,
   TESTER_ROLE,
   toIso,
   uatOf,
   uatStatusOf,
+  UAT_BACK_MESSAGES,
   UAT_MESSAGES,
   withScenarios,
   withUatResult,
@@ -39,6 +43,7 @@ import { commitFeature, lookAt, writeFeature } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
+import { createUatBack, type UatBackDeps } from "./uat-back.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -48,7 +53,9 @@ export interface UatDeps {
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
   lane: CardLane;
   now: () => Date;
-  chats: Pick<ChatManager, "start" | "send" | "list">;
+  chats: Pick<ChatManager, "start" | "send" | "list" | "open" | "dirOf">;
+  /** Files a UAT failure that fits no story as a bug under its feature (STORY-95). */
+  bugs?: UatBackDeps["bugs"];
   /**
    * Whether project `dir`'s agents get the Featra tools a Tester saves with: the MCP is on and its knowledge isn't
    * read-only, which withholds the whole MCP (agent-bridge's `attach`).
@@ -90,6 +97,7 @@ function seenOf(dir: string, scan: Scan | null): UatSeen {
 export function createUat(deps: UatDeps) {
   const { scan: scanDir, observe, allowed, lane, now, chats, tools, log } = deps;
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
+  const back = createUatBack({ scan: scanDir, lane, now, chats, bugs: deps.bugs, git });
   const ready = new Map<string, ReadyItem[]>();
   const listeners = new Set<(items: ReadyItem[]) => void>();
   const starting = new Set<string>();
@@ -115,7 +123,7 @@ export function createUat(deps: UatDeps) {
       if (!on && uatStatusOf(look.card) === "no-tools") return null;
       const next = withUatStatus(look.card, on ? "writing" : "no-tools", toIso(now()));
       await writeFeature(git, look, serializeCard(next), `${id}: ${on ? STARTED : NO_TOOLS}`);
-      return on ? testerPrompt(look.card, cards) : null;
+      return on ? testerBrief(look.card, cards) : null;
     });
   }
 
@@ -201,6 +209,7 @@ export function createUat(deps: UatDeps) {
         }
         const tester = chats.list(dir).find((c) => c.id === chat);
         if (tester?.role.id !== TESTER_ROLE || tester.card !== id) throw new ApiError(UAT_MESSAGES.notTester);
+        if (hasRun(scenariosOf(look.card))) throw new ApiError(UAT_BACK_MESSAGES.noResave(id));
         const stories = new Set(itemsOf(id, cards).map((c) => c.id));
         const stray = input.scenarios.find((s) => !stories.has(s.story));
         if (stray) throw new ApiError(UAT_MESSAGES.notStory(stray.story, id));
@@ -218,17 +227,21 @@ export function createUat(deps: UatDeps) {
      */
     async result(p: UatResultParams): Promise<null> {
       const { dir, id } = p;
-      await lane.exclusive(async () => {
+      if (p.stop && p.result !== "failed") throw new ApiError(UAT_BACK_MESSAGES.stopOnFail);
+      const over = await lane.exclusive(async () => {
         const look = await lookAt(git, await scanDir(dir), id);
         const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
         if (!look || !atUat(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
-        const next = withUatResult(look.card, p.scenario, p.title, p.result, toIso(now()));
+        if (uatStatusOf(look.card) === "sent") throw new ApiError(UAT_BACK_MESSAGES.sentAlready(id));
+        const next = withUatResult(look.card, p.scenario, p.title, p.result, toIso(now()), p.note);
         if (!next) throw new ApiError(UAT_MESSAGES.changed);
         const accepted = next.history.length > look.card.history.length;
         await commitFeature(git, look, serializeCard(next), `${id}: ${accepted ? ACCEPTED : RESULT}`);
+        return runFailed(scenariosOf(next));
       });
       await scanDir(dir).catch(() => null);
-      return null;
+      // The run is over with failures, or the user stopped it at one: they go to the Dev Lead (STORY-95).
+      return over || p.stop ? back.send(dir, id) : null;
     },
     /**
      * The user's "Write scenarios again" on feature `id`, where no Tester could start: it starts one now, or records
@@ -243,6 +256,8 @@ export function createUat(deps: UatDeps) {
       await job;
       return null;
     },
+
+    ...back,
 
     /** Whether project `dir` has UAT on now. */
     async on(dir: string): Promise<boolean> {

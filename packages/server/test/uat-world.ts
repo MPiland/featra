@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { parseCard, type ChatSummary } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
+import { createBugFiling } from "../src/bug-filing.ts";
 import { createCardLane } from "../src/card-lane.ts";
 import { createUat, type UatService } from "../src/uat-service.ts";
 import { createRepoGit } from "../src/repo-git.ts";
@@ -16,6 +17,12 @@ import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 
 export const BRANCH = "feature/1-ship";
+/** The Dev Lead's chat, and the story chat it started on STORY-1, which make it FEAT-1's Dev Lead (feature-lead.ts). */
+export const LEAD = "lead-1";
+export const LEAD_CHATS: UatWorld["others"] = [
+  { id: LEAD, role: "dev-lead" },
+  { id: "dev-1", role: "developer", story: { id: "STORY-1", parent: LEAD } },
+];
 
 export interface UatWorld {
   repo: CardRepo;
@@ -28,6 +35,12 @@ export interface UatWorld {
   tools: boolean;
   /** Why the next Tester start fails, or null for a start that works. */
   startFails: string | null;
+  /** Why a message to a chat is refused, as a busy chat refuses it, or null when it takes it (STORY-95). */
+  sendFails: string | null;
+  /** The chats that are the project's, beside the Testers started: a Dev Lead's, for one (STORY-95). */
+  others: { id: string; role: string; story?: { id: string; parent: string } }[];
+  /** The UAT service's card lane: the one bug filing shares (STORY-95). */
+  lane: ReturnType<typeof createCardLane>;
   /** FEAT-1 as its branch has it. */
   onBranch: () => ReturnType<typeof parseCard>;
   /** Scans, waits for the Testers being started, and again for what they changed. */
@@ -58,6 +71,9 @@ export async function uatWorld(): Promise<UatWorld> {
     logs: [],
     tools: true,
     startFails: null,
+    sendFails: null,
+    others: [],
+    lane,
     onBranch: () => parseCard(repo.git(repo.main, "show", `${BRANCH}:.featra/cards/FEAT-1-card.md`) + "\n"),
     settle,
     restart,
@@ -72,13 +88,18 @@ export async function uatWorld(): Promise<UatWorld> {
       world.started.push({ dir, role, ...(on ? { card: on } : {}), id });
       return id;
     },
-    send: (id: string, text: string) => void world.sent.push({ id, text }),
+    send: (id: string, text: string) => {
+      if (world.sendFails !== null) throw new Error(world.sendFails);
+      world.sent.push({ id, text });
+    },
     list: () =>
-      world.started.map((c) => ({
-        id: c.id,
-        card: c.card,
-        role: { id: c.role, name: c.role },
-      })) as unknown as ChatSummary[],
+      [
+        ...world.started.map((c) => ({ id: c.id, card: c.card, role: { id: c.role, name: c.role } })),
+        ...world.others.map((c) => ({ id: c.id, story: c.story, role: { id: c.role, name: c.role } })),
+      ] as unknown as ChatSummary[],
+    open: async () => {},
+    dirOf: (id: string) =>
+      world.started.some((c) => c.id === id) || world.others.some((c) => c.id === id) ? repo.main : null,
   };
 
   const build = () =>
@@ -89,6 +110,7 @@ export async function uatWorld(): Promise<UatWorld> {
       lane,
       now,
       chats,
+      bugs: createBugFiling({ scan: watches.scan, now, lane }),
       tools: async () => world.tools,
       log: (m) => world.logs.push(m),
     });

@@ -13,8 +13,9 @@ export const SAVE_SCENARIOS_TOOL = "save_scenarios";
 /**
  * Where a feature stands at UAT: its scenarios are being written, or they are saved and ready to run; or no Tester could
  * start, because the project's agents get no Featra tools to save with (`no-tools`) or the start failed (`failed`).
+ * Once a run's failures go to the Dev Lead it is `sent` (STORY-95), until a Tester picks the follow-up run.
  */
-export const UAT_STATUSES = ["writing", "ready", "no-tools", "failed"] as const;
+export const UAT_STATUSES = ["writing", "ready", "no-tools", "failed", "sent"] as const;
 export type UatStatus = (typeof UAT_STATUSES)[number];
 /** The statuses where no Tester is writing: the user writes the scenarios again once the cause is fixed. */
 export const UAT_STUCK = ["no-tools", "failed"] as const satisfies readonly UatStatus[];
@@ -27,7 +28,8 @@ export type ScenarioResult = (typeof SCENARIO_RESULTS)[number];
 
 /**
  * One scenario the user runs: what it checks, the steps, what they should see, and the story it proves. Once run, what
- * the user found (`result`), and for a failure what they say went wrong (`note`, STORY-95's).
+ * the user found (`result`), and for a failure what they say went wrong (`note`, STORY-95's). STORY-95's follow-up
+ * runs: the `run` it is in (absent for the first), and where the Dev Lead sent its failure (`sentTo`, a card id).
  */
 export interface Scenario {
   title: string;
@@ -36,7 +38,19 @@ export interface Scenario {
   story: string;
   result?: ScenarioResult;
   note?: string;
+  run?: number;
+  sentTo?: string;
 }
+
+/** One piece of feedback the user left during a run that isn't a failure (STORY-95), and where the Dev Lead put it. */
+export interface UatFeedback {
+  text: string;
+  /** A draft card's id, or `roadmap`; absent until the Dev Lead says. */
+  to?: string;
+}
+
+/** Where feedback goes when it isn't a draft card. */
+export const ROADMAP = "roadmap";
 
 /**
  * A feature whose every scenario passed (STORY-94): the user accepted it, and it merges to the base on its own once
@@ -57,6 +71,35 @@ export interface FeatureUat {
   status: UatStatus;
   scenarios: Scenario[];
   merge?: UatMerge;
+  /** The feedback left during its runs (STORY-95); absent when there is none. */
+  feedback?: UatFeedback[];
+}
+
+/** The run a scenario is in: its `run`, or the first. */
+export const runOf = (s: Pick<Scenario, "run">): number => s.run ?? 1;
+
+/** The run going on: the latest any scenario is in. */
+export const currentRun = (scenarios: readonly Scenario[]): number => Math.max(1, ...scenarios.map(runOf));
+
+/** The scenarios of the run going on, each with its place among all of them (what the server names it by). */
+export function inRun(scenarios: readonly Scenario[]): { scenario: Scenario; index: number }[] {
+  const run = currentRun(scenarios);
+  return scenarios.flatMap((scenario, index) => (runOf(scenario) === run ? [{ scenario, index }] : []));
+}
+
+/** The failures of the run going on, which go to the Dev Lead (STORY-95). */
+export const runFailures = (scenarios: readonly Scenario[]): Scenario[] =>
+  inRun(scenarios).flatMap(({ scenario }) => (scenario.result === "failed" ? [scenario] : []));
+
+/** How the run going on stands, as `uatProgress` counts it, and which run it is. */
+export function runProgress(scenarios: readonly Scenario[]): ReturnType<typeof uatProgress> & { run: number } {
+  return { ...uatProgress(inRun(scenarios).map(({ scenario }) => scenario)), run: currentRun(scenarios) };
+}
+
+/** Whether the run going on is over with failures: every scenario in it has a result, and one failed. */
+export function runFailed(scenarios: readonly Scenario[]): boolean {
+  const run = inRun(scenarios).map(({ scenario }) => scenario);
+  return run.every((s) => s.result !== undefined) && run.some((s) => s.result === "failed");
 }
 
 /** How a run stands: the scenarios passed, those failed, and how many there are. */
@@ -96,6 +139,7 @@ export const UAT_COPY = {
     ready: "Ready to test",
     "no-tools": "Featra MCP is off",
     failed: "Tester didn't start",
+    sent: "Failures sent to the Dev Lead",
   } satisfies Record<UatStatus, string>,
   /** What to do about a stuck status, said beside it. */
   stuck: {
@@ -133,6 +177,22 @@ export const UAT_COPY = {
     failed: (base: string) => `Its checks failed, so it isn't merged to ${base}.`,
     merged: (base: string) => `Accepted and merged to ${base}.`,
   } satisfies Record<UatMergeState, (base: string) => string>,
+  // A failure goes back (STORY-95).
+  note: "What went wrong?",
+  noteNeeded: "Say what went wrong.",
+  cancel: "Cancel",
+  sendNow: "Send now and stop",
+  send: "Send to the Dev Lead",
+  unsent: "The run is over. Send its failures to the Dev Lead.",
+  sent: "The failures went to the Dev Lead.",
+  waiting: "Waiting for the Dev Lead",
+  sentTo: (id: string) => `Sent to ${id}`,
+  run: (n: number) => `Run ${n}`,
+  feedback: "Feedback",
+  feedbackHint: "Something to change that isn't a failure",
+  sendFeedback: "Send feedback",
+  feedbackSent: "Sent to the Dev Lead.",
+  feedbackTo: (to: string) => (to === ROADMAP ? "Added to the roadmap" : `Drafted as ${to}`),
 } as const;
 
 const line = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
@@ -148,7 +208,17 @@ export function normalizeScenario(raw: unknown): Scenario | null {
     story: raw.story,
     ...(isOneOf(SCENARIO_RESULTS, raw.result) ? { result: raw.result } : {}),
     ...(line(raw.note) ? { note: raw.note } : {}),
+    ...(typeof raw.run === "number" && Number.isInteger(raw.run) && raw.run > 1 ? { run: raw.run } : {}),
+    ...(line(raw.sentTo) ? { sentTo: raw.sentTo } : {}),
   };
+}
+
+function normalizeFeedback(raw: unknown): { feedback?: UatFeedback[] } {
+  if (!Array.isArray(raw)) return {};
+  const feedback = raw.flatMap((f): UatFeedback[] =>
+    isRecord(f) && line(f.text) ? [{ text: f.text, ...(line(f.to) ? { to: f.to } : {}) }] : [],
+  );
+  return feedback.length ? { feedback } : {};
 }
 
 function normalizeMerge(raw: unknown): { merge?: UatMerge } {
@@ -164,6 +234,7 @@ export function normalizeFeatureUat(raw: unknown): FeatureUat | undefined {
     status: raw.status,
     scenarios: list.map(normalizeScenario).filter((s): s is Scenario => s !== null),
     ...normalizeMerge(raw.merge),
+    ...normalizeFeedback(raw.feedback),
   };
 }
 

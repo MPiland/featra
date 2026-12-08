@@ -1,9 +1,10 @@
 /**
  * The local API's methods that end a feature (STORY-14, STORY-70): Approve, Create PR, Run checks again and Merge to main
  * (Approve's retry); "Not yet" and its Dismiss (STORY-71); and "Write scenarios again" on a feature at UAT whose Tester
- * couldn't start (STORY-93), and the UAT run's Pass and Fail (STORY-94). All are the user's clicks; without their module each is refused.
+ * couldn't start (STORY-93), the UAT run's Pass and Fail (STORY-94), and its failures and feedback sent to the Dev Lead
+ * (STORY-95). All are the user's clicks; without their module each is refused.
  */
-import { sendBackParams, UAT_MESSAGES, uatResultParams } from "@featra/work-format";
+import { sendBackParams, UAT_MESSAGES, uatFeedbackParams, uatResultParams } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { ChangesService } from "./feature-changes.ts";
 import type { FeatureEnd } from "./feature-end.ts";
@@ -17,7 +18,7 @@ export interface FeatureApiDeps {
   /** Asks for changes on features and dismisses them (STORY-71). */
   changes?: Pick<ChangesService, "ask" | "dismiss">;
   /** Starts a feature's Tester again (STORY-93), and saves the UAT run's results (STORY-94). */
-  uat?: Pick<UatService, "retry" | "result">;
+  uat?: Pick<UatService, "retry" | "result" | "send" | "feedback">;
   /** A card's folder, an open project, and its id; throws otherwise. */
   card: (params: unknown) => [dir: string, id: string];
 }
@@ -30,14 +31,22 @@ export type FeatureMethod =
   | "feature.askChanges"
   | "feature.dismissChanges"
   | "feature.writeScenarios"
-  | "feature.uatResult";
+  | "feature.uatResult"
+  | "feature.uatSend"
+  | "feature.uatFeedback";
 
 export function createFeatureApi({ features, changes, uat, card }: FeatureApiDeps) {
   return async (method: FeatureMethod, params: unknown) => {
     const [dir, id] = card(params);
-    if (method === "feature.writeScenarios" || method === "feature.uatResult") {
-      if (!uat) throw new ApiError(method === "feature.uatResult" ? UAT_MESSAGES.noResult : UAT_MESSAGES.noSave);
+    if (method.startsWith("feature.uat") || method === "feature.writeScenarios") {
+      if (!uat) throw new ApiError(method === "feature.writeScenarios" ? UAT_MESSAGES.noSave : UAT_MESSAGES.noResult);
       if (method === "feature.writeScenarios") return uat.retry(dir, id);
+      if (method === "feature.uatSend") return uat.send(dir, id);
+      if (method === "feature.uatFeedback") {
+        const f = uatFeedbackParams(params);
+        if (!f) throw new ApiError("Expected { dir, id, text }.");
+        return uat.feedback(dir, id, f.text);
+      }
       const p = uatResultParams(params);
       if (!p) throw new ApiError("Expected { dir, id, scenario, title, result }.");
       return uat.result(p);

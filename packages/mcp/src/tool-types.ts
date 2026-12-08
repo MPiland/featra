@@ -17,6 +17,9 @@ import type {
   SummaryInput,
   ChangesHandledInput,
   ScenariosInput,
+  RouteFailureInput,
+  RouteFeedbackInput,
+  MarkAffectedInput,
 } from "@featra/work-format";
 
 /** What the tools reach the server through. */
@@ -45,6 +48,12 @@ export interface FeatraHost {
   changesHandled: (input: ChangesHandledInput) => Promise<{ feature: string; message: string }>;
   /** The feature's Tester saves its UAT scenarios; the feature is then ready to test (STORY-93). */
   saveScenarios: (input: ScenariosInput) => Promise<{ feature: string; message: string }>;
+  /** The Dev Lead puts a UAT failure where it gets fixed: its story, reopened, or a bug (STORY-95). */
+  routeFailure: (input: RouteFailureInput) => Promise<{ feature: string; message: string }>;
+  /** The Dev Lead says where a piece of UAT feedback went: a draft card, or the roadmap (STORY-95). */
+  routeFeedback: (input: RouteFeedbackInput) => Promise<{ feature: string; message: string }>;
+  /** The feature's Tester picks the follow-up run: the passed scenarios the fixes affect (STORY-95). */
+  markAffected: (input: MarkAffectedInput) => Promise<{ feature: string; message: string }>;
   /**
    * Asks the user to do something only they can do; answers once they say Done or Can't do it (STORY-68). `signal`
    * is the call's: when the agent's host drops the call, the request ends as cancelled.

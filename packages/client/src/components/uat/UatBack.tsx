@@ -1,0 +1,125 @@
+import { useId, useState, type FormEvent } from "react";
+import { FEEDBACK_MAX } from "@featra/work-format";
+import { runFailed, runFailures, UAT_COPY, type FeatureUat } from "@featra/work-format/uat";
+import { Button } from "../controls/Button.tsx";
+import { useUatNav } from "./uat-nav.tsx";
+
+/** Where a failure, or a piece of feedback, went: the card, or the roadmap; or that the Dev Lead hasn't said yet. */
+const Went = ({ children }: { children: string }) => <span className="meta uat-went">{children}</span>;
+
+/**
+ * The run's failures once it is over (STORY-95): sent to the Dev Lead, each with its note and where it went; or, when
+ * that send didn't go, a way to send them again.
+ */
+export function UatFailures({ id, uat }: { id: string; uat: FeatureUat }) {
+  const nav = useUatNav();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sent = uat.status === "sent";
+  if (!sent && !(uat.status === "ready" && runFailed(uat.scenarios))) return null;
+
+  async function send() {
+    if (!nav) return;
+    setBusy(true);
+    setError(null);
+    const r = await nav.send(id);
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+  }
+
+  return (
+    <section className="uat-back" aria-label={UAT_COPY.status.sent} data-sent={sent || undefined}>
+      <p className="uat-back-lead" role="status">
+        {sent ? UAT_COPY.sent : UAT_COPY.unsent}
+      </p>
+      <ul className="uat-back-list">
+        {runFailures(uat.scenarios).map((s) => (
+          <li key={s.title} data-sent-to={s.sentTo}>
+            <span className="uat-back-title">{s.title}</span>
+            {s.note && <span className="uat-back-note">{s.note}</span>}
+            {sent && <Went>{s.sentTo ? UAT_COPY.sentTo(s.sentTo) : UAT_COPY.waiting}</Went>}
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p className="uat-error" role="alert">
+          {error}
+        </p>
+      )}
+      {!sent && nav && (
+        <div className="uat-verdict" data-actions="uat-send">
+          <Button variant="primary" disabled={busy} onClick={() => void send()}>
+            {UAT_COPY.send}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Feedback during a run that isn't a failure (STORY-95): it goes to the Dev Lead, who makes it a draft card or a roadmap
+ * entry and says which. It doesn't hold the feature back.
+ */
+export function UatFeedback({ id, uat }: { id: string; uat: FeatureUat }) {
+  const nav = useUatNav();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const field = useId();
+  const given = uat.feedback ?? [];
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!nav || !text.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await nav.feedback(id, text.trim());
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setText("");
+  }
+
+  return (
+    <section className="uat-feedback" aria-labelledby={`${field}-title`}>
+      <h3 id={`${field}-title`} className="uat-label">
+        {UAT_COPY.feedback}
+      </h3>
+      {given.length > 0 && (
+        <ul className="uat-back-list">
+          {given.map((f, n) => (
+            // Feedback has no id of its own: its number on the card is its place.
+            // oxlint-disable-next-line react/no-array-index-key
+            <li key={n} data-to={f.to}>
+              <span className="uat-back-note">{f.text}</span>
+              <Went>{f.to ? UAT_COPY.feedbackTo(f.to) : UAT_COPY.feedbackSent}</Went>
+            </li>
+          ))}
+        </ul>
+      )}
+      {nav && (
+        <form className="uat-feedback-form" aria-label={UAT_COPY.feedback} onSubmit={(e) => void submit(e)}>
+          <textarea
+            className="text-field"
+            aria-labelledby={`${field}-title`}
+            rows={2}
+            value={text}
+            maxLength={FEEDBACK_MAX}
+            placeholder={UAT_COPY.feedbackHint}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {error && (
+            <p className="uat-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <Button type="submit" disabled={busy || !text.trim()}>
+              {UAT_COPY.sendFeedback}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

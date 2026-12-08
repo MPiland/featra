@@ -1,4 +1,4 @@
-import { UAT_COPY, uatLabel, uatProgress, type FeatureUat } from "@featra/work-format/uat";
+import { runProgress, UAT_COPY, uatLabel, type FeatureUat } from "@featra/work-format/uat";
 import type { WorkList } from "@featra/work-format/work-list";
 import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
@@ -15,14 +15,18 @@ export interface UatViewProps {
   onRun: (feature: string | null) => void;
 }
 
-/** Where a listed feature stands: its status, and once ready how many scenarios it has, or how its run is going. */
+/**
+ * Where a listed feature stands: its status, and once ready how many scenarios it has, or how its run is going; a
+ * follow-up run (STORY-95) says which run it is, and counts only its own scenarios.
+ */
 function statusLine(uat: FeatureUat): string {
   const label = uatLabel(uat);
   if (uat.merge || uat.status !== "ready") return label;
-  const { passed, failed, total } = uatProgress(uat.scenarios);
-  if (passed + failed === 0) return `${label} · ${UAT_COPY.count(total)}`;
-  const run = `${label} · ${UAT_COPY.progress(passed, total)}`;
-  return failed > 0 ? `${run} · ${UAT_COPY.failedCount(failed)}` : run;
+  const { passed, failed, total, run } = runProgress(uat.scenarios);
+  const head = run > 1 ? `${label} · ${UAT_COPY.run(run)}` : label;
+  if (passed + failed === 0) return `${head} · ${UAT_COPY.count(total)}`;
+  const line = `${head} · ${UAT_COPY.progress(passed, total)}`;
+  return failed > 0 ? `${line} · ${UAT_COPY.failedCount(failed)}` : line;
 }
 
 function Feature({ feature, onRun }: { feature: UatFeature; onRun: (feature: string) => void }) {

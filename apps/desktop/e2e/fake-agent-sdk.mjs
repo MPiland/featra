@@ -30,6 +30,10 @@
  *   a stopped `task_notification`; the session's turn then finishes.
  * - The Tester's first message (STORY-93): saves one scenario per story in it through the Featra MCP's save_scenarios
  *   (fake-agent-turns.mjs); the reply says the call's result.
+ * - A UAT run's messages (STORY-95, fake-agent-turns.mjs): the Dev Lead's "UAT failures for ..." puts each failure on
+ *   the story it came from through route_failure; its "UAT feedback on ..." adds the feedback to the roadmap through
+ *   route_feedback; and a follow-up Tester's "Mark the UAT scenarios affected ..." marks the first passed scenario
+ *   affected through mark_affected.
  * - "report_bug" (STORY-13): calls the Featra MCP's report_bug tool with REPORTED_BUG (fake-agent-turns.mjs), blamed on
  *   FEAT-2. The call answers once the user is asked; the user places it in the chat.
  * - "request_action" (STORY-68): calls the Featra MCP's request_action tool with requestedAction() (fake-agent-turns.mjs)
@@ -66,10 +70,13 @@ import { decideTurn, draftTurn, reportTurn } from "./fake-agent-mcp-turns.mjs";
 import { plainTurn } from "./fake-agent-plain.mjs";
 import { proofTurn } from "./fake-agent-proof.mjs";
 import {
+  followUpTurn,
   markChangesHandledTurn,
   questionTurn,
   reportBugTurn,
   requestActionTurn,
+  routeFailuresTurn,
+  routeFeedbackTurn,
   subagentTurn,
   testerTurn,
   writeSummaryTurn,
@@ -199,7 +206,11 @@ export function query({ prompt, options }) {
       const notice = text.startsWith("[Featra notice");
       // And the Tester's first message (STORY-93), which quotes the feature's and stories' words.
       const tester = text.startsWith("Write the user acceptance test scenarios for");
-      const said = brief || notice || tester ? "" : text;
+      // And STORY-95's messages from a UAT run, which quote its scenarios and the user's notes.
+      const failures = text.startsWith("UAT failures for");
+      const feedback = text.startsWith("UAT feedback on");
+      const followUp = text.startsWith("Mark the UAT scenarios affected by the fixes for");
+      const said = brief || notice || tester || failures || feedback || followUp ? "" : text;
       if (given) {
         yield* filesTurn(helpers, given);
       } else if (images > 0) {
@@ -207,6 +218,12 @@ export function query({ prompt, options }) {
         yield success(`Got ${images} images.`);
       } else if (tester) {
         yield* testerTurn(helpers, options, text);
+      } else if (failures) {
+        yield* routeFailuresTurn(helpers, options, text);
+      } else if (feedback) {
+        yield* routeFeedbackTurn(helpers, options, text);
+      } else if (followUp) {
+        yield* followUpTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_REPORT === "evidence") {
         yield* evidenceTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_REPORT === "proof") {

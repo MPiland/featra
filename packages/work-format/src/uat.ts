@@ -11,10 +11,12 @@ import { acceptedFeature, featureFinishRefusal } from "./feature-end.ts";
 import { appendHistory } from "./history.ts";
 import { parseId } from "./ids.ts";
 import { itemsOf } from "./rollup.ts";
+import { feedbackOf } from "./uat-feedback.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 import {
   allPassed,
   isUatStuck,
+  runFailures,
   SAVE_SCENARIOS_TOOL,
   SCENARIO_RESULTS,
   TESTER_ROLE,
@@ -93,6 +95,8 @@ const STORY = "Story: ";
 const EXPECTED = "Expected: ";
 const RESULT = "Result: ";
 const NOTE = "Note: ";
+const RUN = "Run: ";
+const SENT_TO = "Sent to: ";
 
 /**
  * The scenarios as the card's `## Scenarios` section holds them: plain Markdown a person reads too. A scenario the user
@@ -110,6 +114,8 @@ export function formatScenarios(scenarios: readonly Scenario[]): string {
         `${EXPECTED}${s.expected}`,
         ...(s.result ? [`${RESULT}${s.result}`] : []),
         ...(s.note ? [`${NOTE}${oneLine(s.note)}`] : []),
+        ...(s.run && s.run > 1 ? [`${RUN}${s.run}`] : []),
+        ...(s.sentTo ? [`${SENT_TO}${s.sentTo}`] : []),
       ].join("\n"),
     )
     .join("\n\n");
@@ -132,6 +138,8 @@ export function parseScenarios(text: string): Scenario[] {
     const expected = field(lines, EXPECTED);
     const result = field(lines, RESULT);
     const note = field(lines, NOTE);
+    const run = Number(field(lines, RUN));
+    const sentTo = field(lines, SENT_TO);
     const steps = lines.flatMap((l) => /^\d+\.\s+(.+)$/.exec(l)?.slice(1, 2) ?? []).map((s) => s.trim());
     if (!title || !story || !expected || steps.length === 0) return [];
     return [
@@ -142,6 +150,8 @@ export function parseScenarios(text: string): Scenario[] {
         story,
         ...(isOneOf(SCENARIO_RESULTS, result) ? { result } : {}),
         ...(note ? { note } : {}),
+        ...(Number.isInteger(run) && run > 1 ? { run } : {}),
+        ...(sentTo ? { sentTo } : {}),
       },
     ];
   });
@@ -187,9 +197,19 @@ export function atUat(card: Card, cards: readonly Card[], config: ProjectConfig)
   );
 }
 
-/** Whether a Tester should start on the feature now: it waits at UAT and none has started on it yet. */
+/**
+ * Whether the Dev Lead put every failure sent to it somewhere (STORY-95): the run's failures went, and each has the card
+ * it went to. Once those cards are done again, a Tester picks the follow-up run.
+ */
+export const failuresRouted = (card: Card): boolean =>
+  uatStatusOf(card) === "sent" && runFailures(scenariosOf(card)).every((s) => s.sentTo !== undefined);
+
+/**
+ * Whether a Tester should start on the feature now: it waits at UAT, and none has started on it yet, or its failures
+ * went back and were fixed, so the follow-up run needs picking (STORY-95).
+ */
 export const needsTester = (card: Card, cards: readonly Card[], config: ProjectConfig): boolean =>
-  atUat(card, cards, config) && uatStatusOf(card) === null;
+  atUat(card, cards, config) && (uatStatusOf(card) === null || failuresRouted(card));
 
 /** Whether the user may write the feature's scenarios again: it waits at UAT and no Tester could start on it. */
 export const canRetryTester = (card: Card, cards: readonly Card[], config: ProjectConfig): boolean =>
@@ -221,13 +241,17 @@ export function uatOf(card: Card, cards: readonly Card[], config: ProjectConfig)
   const status = uatStatusOf(card);
   if (!status || !config.uat) return undefined;
   const scenarios = scenariosOf(card);
-  if (atUat(card, cards, config)) return { status, scenarios };
+  const feedback = feedbackOf(card);
+  const shown = { status, scenarios, ...(feedback.length ? { feedback } : {}) };
+  // Its failures went back (STORY-95): the run says where each went while the stories under it are fixed.
+  if (atUat(card, cards, config) || (status === "sent" && card.status === "active")) return shown;
   const merge = uatMergeOf(card, scenarios, config.baseBranch);
-  return merge ? { status, scenarios, merge } : undefined;
+  return merge ? { ...shown, merge } : undefined;
 }
 
 const criteria = (card: Card) => card.acs.map((ac) => `- ${ac.text}`).join("\n") || "- (none)";
-const brief = (card: Card) =>
+/** A card as a Tester reads it: its title, description and acceptance criteria. */
+export const cardBrief = (card: Card): string =>
   `## ${card.id}: ${card.title}\n\n${card.description.trim() || "(No description.)"}\n\nAcceptance criteria:\n${criteria(card)}`;
 
 /**
@@ -242,7 +266,7 @@ export function testerPrompt(feature: Card, cards: readonly Card[]): string {
       "user was promised. Cover every acceptance criterion with at least one scenario. Each scenario has a short " +
       "title, the steps the user takes in the product, the result they should see, and the story it comes from.",
     `Save them with ${SAVE_SCENARIOS_TOOL}, giving \`feature\` as ${feature.id}. Saving again replaces them.`,
-    brief(feature),
-    ...stories.map(brief),
+    cardBrief(feature),
+    ...stories.map(cardBrief),
   ].join("\n\n");
 }
