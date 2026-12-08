@@ -120,9 +120,8 @@ describe("AC3: the UAT view lists the features waiting at UAT", () => {
     const run = runPage();
     expect(runOf()).toBe("FEAT-2");
     expect(within(run).getByRole("heading", { level: 2, name: "FEAT-2: Sign-in" })).toBeTruthy();
-    const scenario = within(run)
-      .getAllByRole("listitem")
-      .find((li) => li.classList.contains("uat-scenario"))!;
+    // STORY-94 made the run a checklist: the scenario being run is a region named by its title.
+    const scenario = within(run).getByRole("region", { name: "Sign in" });
     expect(within(scenario).getByRole("heading", { level: 3, name: "Sign in" })).toBeTruthy();
     expect(within(scenario).getByText(UAT_COPY.from("STORY-5"))).toBeTruthy();
     expect(within(scenario).getByText("Sign in with a password")).toBeTruthy();

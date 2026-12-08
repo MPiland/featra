@@ -8,7 +8,9 @@
 .tone-done,
 .fp-key-done,
 .fp-line-done,
-.rv-merged {
+.rv-merged,
+.uat-mark[data-result="passed"],
+.uat-merge {
   --tone: var(--ok);
 }
 /* In review. */
@@ -38,14 +40,19 @@
 .browser-agent.paused .browser-agent-dot {
   --tone: var(--warn);
 }
-/* Something failed or is broken: failing checks, a failed tool or turn, a bug and the open bugs. */
+/*
+ * Something failed or is broken: failing checks, a failed tool or turn, a bug and the open bugs, a failed UAT scenario
+ * and a UAT merge stopped by failing checks.
+ */
 .tone-failed,
 .checks-status.bad,
 .chat-tool-mark,
 .chat-tool.bad .chat-tool-name,
 .chat-notice.bad,
 .row-bug,
-.scope-bugs {
+.scope-bugs,
+.uat-mark[data-result="failed"],
+.uat-merge[data-merge="failed"] {
   --tone: var(--bad);
 }
 .tone-idle {

@@ -7,18 +7,21 @@
  * could start, until the user writes the scenarios again.
  */
 import { evidenceState } from "./evidence.ts";
-import { featureFinishRefusal } from "./feature-end.ts";
+import { acceptedFeature, featureFinishRefusal } from "./feature-end.ts";
 import { appendHistory } from "./history.ts";
 import { parseId } from "./ids.ts";
 import { itemsOf } from "./rollup.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 import {
+  allPassed,
   isUatStuck,
   SAVE_SCENARIOS_TOOL,
+  SCENARIO_RESULTS,
   TESTER_ROLE,
   UAT_STATUSES,
   type FeatureUat,
   type Scenario,
+  type UatMerge,
   type UatStatus,
   type UatStuck,
 } from "./uat-types.ts";
@@ -39,7 +42,10 @@ export const UAT_MESSAGES = {
   notWaiting: (id: string) => `${id} isn't waiting at UAT.`,
   notTester: "Only the feature's Tester saves its scenarios.",
   noSave: "Saving scenarios isn't available here.",
+  noResult: "Saving UAT results isn't available here.",
+  notCommitted: (id: string, why: string) => `Couldn't commit ${id}'s card, so nothing was saved. ${why}`,
   notStuck: (id: string) => `${id} has a Tester on it, or isn't waiting at UAT.`,
+  changed: "The scenarios changed. Open the run again.",
   saved: (id: string, n: number) => `Saved ${n} ${n === 1 ? "scenario" : "scenarios"} for ${id}. It is ready to test.`,
 } as const;
 
@@ -85,8 +91,13 @@ export function parseScenariosInput(
 
 const STORY = "Story: ";
 const EXPECTED = "Expected: ";
+const RESULT = "Result: ";
+const NOTE = "Note: ";
 
-/** The scenarios as the card's `## Scenarios` section holds them: plain Markdown a person reads too. */
+/**
+ * The scenarios as the card's `## Scenarios` section holds them: plain Markdown a person reads too. A scenario the user
+ * ran says what they found (`Result:`), and for a failure what went wrong (`Note:`).
+ */
 export function formatScenarios(scenarios: readonly Scenario[]): string {
   return scenarios
     .map((s) =>
@@ -97,10 +108,19 @@ export function formatScenarios(scenarios: readonly Scenario[]): string {
         ...s.steps.map((step, i) => `${i + 1}. ${step}`),
         "",
         `${EXPECTED}${s.expected}`,
+        ...(s.result ? [`${RESULT}${s.result}`] : []),
+        ...(s.note ? [`${NOTE}${oneLine(s.note)}`] : []),
       ].join("\n"),
     )
     .join("\n\n");
 }
+
+/** The rest of the first of `lines` that starts with `label`, trimmed; empty when none does. */
+const field = (lines: readonly string[], label: string) =>
+  lines
+    .find((l) => l.startsWith(label))
+    ?.slice(label.length)
+    .trim() ?? "";
 
 /** The scenarios in a `## Scenarios` section's text; one missing its title, steps, result or story is left out. */
 export function parseScenarios(text: string): Scenario[] {
@@ -108,19 +128,33 @@ export function parseScenarios(text: string): Scenario[] {
   return blocks.flatMap((block): Scenario[] => {
     const [head = "", ...lines] = block.split("\n");
     const title = head.trim();
-    const story =
-      lines
-        .find((l) => l.startsWith(STORY))
-        ?.slice(STORY.length)
-        .trim() ?? "";
-    const expected =
-      lines
-        .find((l) => l.startsWith(EXPECTED))
-        ?.slice(EXPECTED.length)
-        .trim() ?? "";
+    const story = field(lines, STORY);
+    const expected = field(lines, EXPECTED);
+    const result = field(lines, RESULT);
+    const note = field(lines, NOTE);
     const steps = lines.flatMap((l) => /^\d+\.\s+(.+)$/.exec(l)?.slice(1, 2) ?? []).map((s) => s.trim());
-    return title && story && expected && steps.length > 0 ? [{ title, steps, expected, story }] : [];
+    if (!title || !story || !expected || steps.length === 0) return [];
+    return [
+      {
+        title,
+        steps,
+        expected,
+        story,
+        ...(isOneOf(SCENARIO_RESULTS, result) ? { result } : {}),
+        ...(note ? { note } : {}),
+      },
+    ];
   });
+}
+
+/** The feature's scenarios, as its card's `## Scenarios` section has them. */
+export const scenariosOf = (card: Pick<Card, "extraSections">): Scenario[] =>
+  parseScenarios(card.extraSections.find((s) => s.heading === SCENARIOS_HEADING)?.content ?? "");
+
+/** The feature with `scenarios` as its scenarios section, replacing the one before; nothing else changes. */
+export function withScenariosSection(card: Card, scenarios: readonly Scenario[]): Card {
+  const kept = card.extraSections.filter((s) => s.heading !== SCENARIOS_HEADING);
+  return { ...card, extraSections: [...kept, { heading: SCENARIOS_HEADING, content: formatScenarios(scenarios) }] };
 }
 
 /** Where the feature stands at UAT by its history: the last `uat` event's state, or null before the Tester starts. */
@@ -138,11 +172,7 @@ export const withUatStarted = (card: Card, at: string): Card => withUatStatus(ca
 
 /** The feature with `scenarios` as its scenarios, replacing any before, and `ready` in its history by `by`. */
 export function withScenarios(card: Card, scenarios: readonly Scenario[], by: string, at: string): Card {
-  const kept = card.extraSections.filter((s) => s.heading !== SCENARIOS_HEADING);
-  const written = {
-    ...card,
-    extraSections: [...kept, { heading: SCENARIOS_HEADING, content: formatScenarios(scenarios) }],
-  };
+  const written = withScenariosSection(card, scenarios);
   return appendHistory(written, { at, field: "uat", from: uatStatusOf(card), to: "ready", by });
 }
 
@@ -169,12 +199,31 @@ export const canRetryTester = (card: Card, cards: readonly Card[], config: Proje
 export const newChatRoles = <R extends { id: string }>(roles: readonly R[], uat: boolean): R[] =>
   roles.filter((r) => uat || r.id !== TESTER_ROLE);
 
-/** The feature's UAT as the card and the UAT view show it, or undefined when it isn't at UAT or no Tester started. */
+/**
+ * Whether the user accepted the feature by passing every one of its scenarios, and it is still in progress: it merges to
+ * the base on its own once nothing stops it (STORY-94).
+ */
+export const uatMerges = (card: Card): boolean => acceptedFeature(card) && allPassed(scenariosOf(card));
+
+/** The merge of a feature whose every scenario passed, as its card says it: merging, or merged; else undefined. */
+export function uatMergeOf(card: Card, scenarios: readonly Scenario[], base: string): UatMerge | undefined {
+  if (card.type !== "feature" || !evidenceState(card).accepted || !allPassed(scenarios)) return undefined;
+  if (card.status === "active") return { state: "merging", base };
+  const merged = card.status === "done" && card.history.some((e) => e.field === "merged");
+  return merged ? { state: "merged", base } : undefined;
+}
+
+/**
+ * The feature's UAT as the card and the UAT view show it: waiting at UAT once a Tester started, or passed and merging
+ * or merged (STORY-94). Undefined otherwise, and whenever the project has UAT off.
+ */
 export function uatOf(card: Card, cards: readonly Card[], config: ProjectConfig): FeatureUat | undefined {
   const status = uatStatusOf(card);
-  if (!status || !atUat(card, cards, config)) return undefined;
-  const text = card.extraSections.find((s) => s.heading === SCENARIOS_HEADING)?.content ?? "";
-  return { status, scenarios: parseScenarios(text) };
+  if (!status || !config.uat) return undefined;
+  const scenarios = scenariosOf(card);
+  if (atUat(card, cards, config)) return { status, scenarios };
+  const merge = uatMergeOf(card, scenarios, config.baseBranch);
+  return merge ? { status, scenarios, merge } : undefined;
 }
 
 const criteria = (card: Card) => card.acs.map((ac) => `- ${ac.text}`).join("\n") || "- (none)";

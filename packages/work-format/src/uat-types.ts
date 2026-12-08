@@ -21,18 +21,72 @@ export const UAT_STUCK = ["no-tools", "failed"] as const satisfies readonly UatS
 export type UatStuck = (typeof UAT_STUCK)[number];
 export const isUatStuck = (status: unknown): status is UatStuck => isOneOf(UAT_STUCK, status);
 
-/** One scenario the user runs: what it checks, the steps, what they should see, and the story it proves. */
+/** What the user found running a scenario (STORY-94): it passed, or it failed. */
+export const SCENARIO_RESULTS = ["passed", "failed"] as const;
+export type ScenarioResult = (typeof SCENARIO_RESULTS)[number];
+
+/**
+ * One scenario the user runs: what it checks, the steps, what they should see, and the story it proves. Once run, what
+ * the user found (`result`), and for a failure what they say went wrong (`note`, STORY-95's).
+ */
 export interface Scenario {
   title: string;
   steps: string[];
   expected: string;
   story: string;
+  result?: ScenarioResult;
+  note?: string;
 }
 
-/** A feature at UAT as the card and the UAT view show it. */
+/**
+ * A feature whose every scenario passed (STORY-94): the user accepted it, and it merges to the base on its own once
+ * nothing stops it (`merging`, with why it waits); its checks failed, so it isn't merged (`failed`); or it is `merged`.
+ */
+export const UAT_MERGE_STATES = ["merging", "failed", "merged"] as const;
+export type UatMergeState = (typeof UAT_MERGE_STATES)[number];
+export interface UatMerge {
+  state: UatMergeState;
+  /** The branch it merges into. */
+  base: string;
+  /** What the merge waits on now, as Merge to main says it; absent when nothing is known yet. */
+  reason?: string;
+}
+
+/** A feature at UAT as the card and the UAT view show it; with `merge` once every scenario passed. */
 export interface FeatureUat {
   status: UatStatus;
   scenarios: Scenario[];
+  merge?: UatMerge;
+}
+
+/** How a run stands: the scenarios passed, those failed, and how many there are. */
+export function uatProgress(scenarios: readonly Scenario[]): { passed: number; failed: number; total: number } {
+  const passed = scenarios.filter((s) => s.result === "passed").length;
+  const failed = scenarios.filter((s) => s.result === "failed").length;
+  return { passed, failed, total: scenarios.length };
+}
+
+/** Whether every scenario passed: what accepts the feature. None passes nothing. */
+export const allPassed = (scenarios: readonly Scenario[]): boolean =>
+  scenarios.length > 0 && scenarios.every((s) => s.result === "passed");
+
+/** Where a run picks up: the first scenario not run yet, else the first that failed, else the first. */
+export function resumeAt(scenarios: readonly Scenario[]): number {
+  const open = scenarios.findIndex((s) => s.result === undefined);
+  if (open >= 0) return open;
+  return Math.max(
+    0,
+    scenarios.findIndex((s) => s.result === "failed"),
+  );
+}
+
+/** The scenario a run goes on to once scenario `from` has a result: the next one not run yet, from the top again; else `from`. */
+export function nextScenario(scenarios: readonly Scenario[], from: number): number {
+  const open = (i: number) => i !== from && scenarios[i]?.result === undefined;
+  const after = scenarios.findIndex((_, i) => i > from && open(i));
+  if (after >= 0) return after;
+  const before = scenarios.findIndex((_, i) => open(i));
+  return before >= 0 ? before : from;
 }
 
 export const UAT_COPY = {
@@ -61,6 +115,24 @@ export const UAT_COPY = {
   inboxReady: (id: string) => `${id} is ready to test`,
   setting: "User acceptance testing",
   settingHint: "A finished feature waits for you to test it before it merges.",
+  // The run (STORY-94).
+  scenarios: "Scenarios",
+  pass: "Pass",
+  fail: "Fail",
+  result: { passed: "Passed", failed: "Failed" } satisfies Record<ScenarioResult, string>,
+  notRun: "Not run",
+  progress: (passed: number, total: number) => `${passed} of ${total} passed`,
+  failedCount: (n: number) => `${n} failed`,
+  mergeStatus: {
+    merging: "Passed, merging",
+    failed: "Checks failed",
+    merged: "Merged",
+  } satisfies Record<UatMergeState, string>,
+  merge: {
+    merging: (base: string) => `Accepted. It merges to ${base} once its checks pass.`,
+    failed: (base: string) => `Its checks failed, so it isn't merged to ${base}.`,
+    merged: (base: string) => `Accepted and merged to ${base}.`,
+  } satisfies Record<UatMergeState, (base: string) => string>,
 } as const;
 
 const line = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
@@ -69,7 +141,19 @@ export function normalizeScenario(raw: unknown): Scenario | null {
   if (!isRecord(raw) || !line(raw.title) || !line(raw.expected) || !line(raw.story)) return null;
   const steps = Array.isArray(raw.steps) ? raw.steps.filter(line) : [];
   if (steps.length === 0) return null;
-  return { title: raw.title, steps, expected: raw.expected, story: raw.story };
+  return {
+    title: raw.title,
+    steps,
+    expected: raw.expected,
+    story: raw.story,
+    ...(isOneOf(SCENARIO_RESULTS, raw.result) ? { result: raw.result } : {}),
+    ...(line(raw.note) ? { note: raw.note } : {}),
+  };
+}
+
+function normalizeMerge(raw: unknown): { merge?: UatMerge } {
+  if (!isRecord(raw) || !isOneOf(UAT_MERGE_STATES, raw.state) || !line(raw.base)) return {};
+  return { merge: { state: raw.state, base: raw.base, ...(line(raw.reason) ? { reason: raw.reason } : {}) } };
 }
 
 /** A feature's UAT read from the socket, or undefined when it has none. */
@@ -79,5 +163,10 @@ export function normalizeFeatureUat(raw: unknown): FeatureUat | undefined {
   return {
     status: raw.status,
     scenarios: list.map(normalizeScenario).filter((s): s is Scenario => s !== null),
+    ...normalizeMerge(raw.merge),
   };
 }
+
+/** What the UAT list and the card say of where a feature stands: its merge once every scenario passed, else its status. */
+export const uatLabel = (uat: FeatureUat): string =>
+  uat.merge ? UAT_COPY.mergeStatus[uat.merge.state] : UAT_COPY.status[uat.status];

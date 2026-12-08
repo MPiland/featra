@@ -79,6 +79,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
 
   // The server's Work list per folder, and who is watching it.
   const workLists = new Map(Object.entries(host.work ?? {}));
+  const configOf = (dir: string) => ({ ...DEFAULT_CONFIG, uat: uatIn(host, dir) });
   const watchers = new Map<string, Set<(u: WorkUpdate) => void>>();
   const cards = fakeCardServer(
     host.cards ?? {},
@@ -94,7 +95,8 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     (_dir, id) => host.cardPrs?.[id],
     (_dir, id) => host.cardMerges?.[id],
     (_dir, id) => host.cardProof?.[id],
-    (dir) => ({ ...DEFAULT_CONFIG, uat: uatIn(host, dir) }),
+    configOf,
+    { readOf: (_dir, id) => host.uatReads?.[id], answer: host.uatResult },
   );
   const chats: ReturnType<typeof fakeChatServer> = fakeChatServer(calls, host);
   const roles = fakeRolesServer(calls, host);

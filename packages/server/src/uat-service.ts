@@ -11,6 +11,7 @@
  * starts it once the cause is fixed.
  */
 import {
+  atUat,
   canRetryTester,
   draftAuthor,
   errorMessage,
@@ -24,15 +25,17 @@ import {
   uatStatusOf,
   UAT_MESSAGES,
   withScenarios,
+  withUatResult,
   withUatStatus,
   type ReadyItem,
+  type UatResultParams,
   type ScenariosInput,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { lookAt, writeFeature } from "./feature-look.ts";
+import { commitFeature, lookAt, writeFeature } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
@@ -59,6 +62,8 @@ export interface UatDeps {
 const STARTED = "UAT scenarios being written";
 const NO_TOOLS = "UAT scenarios can't be written: no Featra tools";
 const FAILED = "UAT Tester didn't start";
+const RESULT = "UAT result";
+const ACCEPTED = "UAT passed, accepted by the user";
 
 /** What one scan says of a project's UAT: the features a Tester should start on, and those ready to test. */
 interface UatSeen {
@@ -74,7 +79,8 @@ function seenOf(dir: string, scan: Scan | null): UatSeen {
   return {
     start: features.filter((f) => needsTester(f, cards, config)).map((f) => f.id),
     ready: features.flatMap((f) => {
-      if (uatOf(f, cards, config)?.status !== "ready") return [];
+      const uat = uatOf(f, cards, config);
+      if (uat?.status !== "ready" || uat.merge) return [];
       const since = f.history.findLast((e) => e.field === "uat")?.at ?? "";
       return [{ project: dir, feature: f.id, title: f.title, since }];
     }),
@@ -190,7 +196,9 @@ export function createUat(deps: UatDeps) {
       await lane.exclusive(async () => {
         const look = await lookAt(git, await scanDir(dir), id);
         const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
-        if (!look || !uatOf(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
+        if (!look || !atUat(look.card, cards, look.config) || !uatStatusOf(look.card)) {
+          throw new ApiError(UAT_MESSAGES.notWaiting(id));
+        }
         const tester = chats.list(dir).find((c) => c.id === chat);
         if (tester?.role.id !== TESTER_ROLE || tester.card !== id) throw new ApiError(UAT_MESSAGES.notTester);
         const stories = new Set(itemsOf(id, cards).map((c) => c.id));
@@ -203,6 +211,25 @@ export function createUat(deps: UatDeps) {
       return { feature: id, message: UAT_MESSAGES.saved(id, input.scenarios.length) };
     },
 
+    /**
+     * The UAT run's Pass or Fail on one scenario of feature `id` (STORY-94), written into it on the card where its branch
+     * has it, and committed there where the branch is checked out (feature-look's `commitFeature`). The click that makes every scenario passed records the user's Accept as well; the merge follows on its own
+     * (feature-refresh). Refused when it isn't waiting at UAT, or its scenarios changed since the run showed them.
+     */
+    async result(p: UatResultParams): Promise<null> {
+      const { dir, id } = p;
+      await lane.exclusive(async () => {
+        const look = await lookAt(git, await scanDir(dir), id);
+        const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
+        if (!look || !atUat(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
+        const next = withUatResult(look.card, p.scenario, p.title, p.result, toIso(now()));
+        if (!next) throw new ApiError(UAT_MESSAGES.changed);
+        const accepted = next.history.length > look.card.history.length;
+        await commitFeature(git, look, serializeCard(next), `${id}: ${accepted ? ACCEPTED : RESULT}`);
+      });
+      await scanDir(dir).catch(() => null);
+      return null;
+    },
     /**
      * The user's "Write scenarios again" on feature `id`, where no Tester could start: it starts one now, or records
      * that the project's agents still get no Featra tools. Refused while a Tester is on it or it isn't waiting at UAT.

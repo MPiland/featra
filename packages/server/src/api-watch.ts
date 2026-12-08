@@ -9,6 +9,7 @@ import {
   featureApprovalOf,
   featureRowOf,
   summaryOf,
+  uatWithRead,
   type FeatureReview,
   type WorkList,
 } from "@featra/work-format";
@@ -29,7 +30,7 @@ export interface WatchApiDeps {
   allowed: Pick<AllowedProjects, "has">;
   checks: Pick<StoryChecks, "checksFor">;
   prs: Pick<StoryPrs, "prState" | "decorate">;
-  features?: Pick<FeatureEnd, "checksFor" | "prState" | "mergeState">;
+  features?: Pick<FeatureEnd, "checksFor" | "prState" | "mergeState" | "uatRead">;
   /** What each story changed, from git (STORY-69). Without it the review shows no diff stats. */
   diffs?: Pick<ReviewDiffs, "of" | "repo">;
   /** Adds a story's proof notes and Preview to its card (STORY-25). */
@@ -45,12 +46,14 @@ export type WatchMethod = "card.watch" | "review.watch";
 export function createWatchApi({ watches, allowed, checks, prs, features, diffs, card, proof, design }: WatchApiDeps) {
   /** Card `id` of `dir` as the card pane shows it, with its checks, PR and merge state as last read. */
   const viewIn = (dir: string, scan: Scan | null) => (id: string) => {
-    const view = cardViewIn(
+    const built = cardViewIn(
       scan,
       id,
       checks.checksFor(dir, id) ?? features?.checksFor(dir, id),
       prs.prState(dir, id) ?? features?.prState(dir, id),
     );
+    // A feature accepted at UAT: its merge as last read, as its Work row says it (STORY-94).
+    const view = built && uatWithRead(built, features?.uatRead(dir, id));
     const shown = proof ? proof.decorate(dir, scan, view) : view;
     return design ? design.decorate(dir, scan, shown) : shown;
   };

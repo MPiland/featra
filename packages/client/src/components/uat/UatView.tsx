@@ -1,4 +1,4 @@
-import { UAT_COPY } from "@featra/work-format/uat";
+import { UAT_COPY, uatLabel, uatProgress, type FeatureUat } from "@featra/work-format/uat";
 import type { WorkList } from "@featra/work-format/work-list";
 import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
@@ -15,19 +15,26 @@ export interface UatViewProps {
   onRun: (feature: string | null) => void;
 }
 
+/** Where a listed feature stands: its status, and once ready how many scenarios it has, or how its run is going. */
+function statusLine(uat: FeatureUat): string {
+  const label = uatLabel(uat);
+  if (uat.merge || uat.status !== "ready") return label;
+  const { passed, failed, total } = uatProgress(uat.scenarios);
+  if (passed + failed === 0) return `${label} · ${UAT_COPY.count(total)}`;
+  const run = `${label} · ${UAT_COPY.progress(passed, total)}`;
+  return failed > 0 ? `${run} · ${UAT_COPY.failedCount(failed)}` : run;
+}
+
 function Feature({ feature, onRun }: { feature: UatFeature; onRun: (feature: string) => void }) {
   const nav = useUatNav();
-  const { status, scenarios } = feature.uat;
+  const { status } = feature.uat;
   return (
     <li className="uat-item" data-feature={feature.id} data-status={status}>
       <div className="uat-head">
         <span className="uat-id">{feature.id}</span>
         <span className="uat-title">{feature.title}</span>
       </div>
-      <p className="meta uat-status">
-        {UAT_COPY.status[status]}
-        {status === "ready" && ` · ${UAT_COPY.count(scenarios.length)}`}
-      </p>
+      <p className="meta uat-status">{statusLine(feature.uat)}</p>
       <UatStuck id={feature.id} status={status} />
       <div className="uat-actions">
         <Button onClick={() => onRun(feature.id)}>{UAT_COPY.openRun}</Button>
@@ -38,13 +45,15 @@ function Feature({ feature, onRun }: { feature: UatFeature; onRun: (feature: str
 }
 
 /**
- * The UAT view (STORY-93): the current project's features waiting at UAT, each with where it stands and its run. A
- * feature's run lists its scenarios; STORY-94 runs them.
+ * The UAT view (STORY-93): the current project's features waiting at UAT, each with where it stands and its run, and
+ * those passed and merging (STORY-94). A feature's run runs its scenarios.
  */
 export function UatView({ list, run, onRun }: UatViewProps) {
-  const features = uatFeatures(list);
-  const open = run === null ? undefined : features.find((f) => f.id === run);
+  const all = uatFeatures(list);
+  const open = run === null ? undefined : all.find((f) => f.id === run);
   if (open) return <UatRun feature={open} onBack={() => onRun(null)} />;
+  // A merged feature is through UAT: its run still opens, from its card, but the list is what waits.
+  const features = all.filter((f) => f.uat.merge?.state !== "merged");
   return (
     <Page className="uat" labelledBy="uat-title" data-view="uat">
       <PageHeader id="uat-title" title={UAT_COPY.view} />

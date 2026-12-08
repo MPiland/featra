@@ -59,7 +59,7 @@ export function createApi({
   files,
 }: ApiDeps): Api {
   const { allow, project, card } = apiGuards(allowed);
-  const workApi = createWorkApi({ watches, allowed, copies, prs, allow, project });
+  const workApi = createWorkApi({ watches, allowed, copies, prs, features, allow, project });
   const projectApi = createProjectApi({ git, allow, project });
   const roleApi = createRoleApi({ roles, roleWatches, allowed, allow, project });
   const storyEnd = createStoryEndApi({ merges, abandons, holds, allow });
@@ -150,6 +150,7 @@ export function createApi({
       case "feature.askChanges":
       case "feature.dismissChanges":
       case "feature.writeScenarios":
+      case "feature.uatResult":
         return featureApi(method, params);
       case "story.rerunChecks":
         return checks.rerun(...card(params));
