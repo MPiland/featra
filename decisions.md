@@ -4062,3 +4062,14 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Removed by BUG-58, with no proof it was the cause**: the read no longer uses the default session. That session was persistent, so the read went through the profile's HTTP disk cache, made on a fresh profile at the first read; `setProxy({ mode: "direct" })` was called on it at startup; and it shares its network context with anything else that uses the default session. The read now uses `featra-updates`, in memory with no cache and nothing set on it.
 - **Still unknown**: which layer stalled (cache, proxy resolution, connect, or the answer), and what the full suite before test 105 did to the runner. The new path brings one new wait, the system proxy lookup; the soak shows it doesn't slow the runner's loopback read (2.6 s, as before), and BUG-58's 60 s bound covers a proxy script that never answers.
 - **Diagnostic for a repeat**: `e2e/update-feed.ts` now prints each request it gets with its time, in main.log's format, so the CI log shows whether a stalled read reached the feed. No assertion, wait or retry changed. If it happens again, the next step is a full-suite soak with that line and Electron's `--log-net-log`.
+
+## 2026-12-08 — FEAT-11: UAT (shaping, user)
+
+- **Per feature, before main**: with UAT on, a feature's scenarios run once its last story is accepted, before it merges to main. UAT is a per-project setting (`uat` in `.featra/config.yaml`), off by default.
+- **Passing is acceptance**: passing every scenario accepts the feature and merges it to main; there's no separate Accept or merge OK.
+- **A Tester session writes the scenarios** from the feature's and stories' acceptance criteria, not the code.
+- **Its own space**: a UAT view in the sidebar, a full-width run, linked both ways with the feature's card. Results are saved per click, so a run can pause and resume.
+- **Any app**: web apps test in the preview with annotations; any other app gets a checklist.
+- **Failures go back through the Dev Lead**: it reopens the story a failure belongs to or files a bug. Failures go at the end of the run, or right away when the user chooses to stop there. The next run holds the failed scenarios plus those the Tester marks as affected.
+- **Feedback that isn't a failure** goes to the Dev Lead, who decides between a draft card and a roadmap entry; it doesn't hold the feature back.
+- **Stories**: STORY-93 Scenarios at green, STORY-94 Run UAT to accept, STORY-95 A failure goes back, STORY-96 Test web apps in the preview.
