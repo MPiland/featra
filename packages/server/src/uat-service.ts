@@ -48,7 +48,7 @@ import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
 export interface UatDeps {
-  scan: (dir: string) => Promise<Scan | null>;
+  scan: WorkWatches["scan"];
   observe: WorkWatches["observe"];
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
   lane: CardLane;
@@ -95,7 +95,9 @@ function seenOf(dir: string, scan: Scan | null): UatSeen {
 }
 
 export function createUat(deps: UatDeps) {
-  const { scan: scanDir, observe, allowed, lane, now, chats, tools, log } = deps;
+  const { observe, allowed, lane, now, chats, tools, log } = deps;
+  // UAT's writes are commits onto the feature's branch, often not checked out: each read of it reads git again.
+  const scanDir = (dir: string) => deps.scan(dir, { git: true });
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const back = createUatBack({ scan: scanDir, lane, now, chats, bugs: deps.bugs, git });
   const ready = new Map<string, ReadyItem[]>();

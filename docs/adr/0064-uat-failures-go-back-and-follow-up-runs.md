@@ -53,6 +53,9 @@ how the follow-up run is picked and kept beside the first run's results, and whe
 - The Dev Lead chat must be open in the project for failures and feedback to reach it; without one the user is told
   and can send again.
 - Feedback never blocks: the user's last Pass accepts the feature whatever feedback is waiting.
+- UAT reads the feature's branch through git every time (`WorkWatches.scan` with `git`), not git's answer reused
+  from the last scan (ADR 0016): its own commits onto an unchecked-out branch move only a ref, which a watcher may
+  hear late, and the Dev Lead's route comes a moment after the send. Each UAT action runs git once more.
 
 ## Alternatives considered
 

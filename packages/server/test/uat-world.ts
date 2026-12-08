@@ -13,7 +13,7 @@ import { createCardLane } from "../src/card-lane.ts";
 import { createUat, type UatService } from "../src/uat-service.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
-import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
+import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 
 export const BRANCH = "feature/1-ship";
@@ -54,11 +54,12 @@ export interface UatWorld {
 
 const now = () => new Date("2026-12-01T10:00:00Z");
 
-export async function uatWorld(): Promise<UatWorld> {
+/** With `watchFolder`, the watches' file watcher: one that never fires stands in for a system that reports late. */
+export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}): Promise<UatWorld> {
   const repo = await cardRepo();
   withIdentity(repo);
   const scanner = createScanner(createRepoGit());
-  const watches = createWorkWatches(scanner, () => {});
+  const watches = createWorkWatches(scanner, () => {}, watchFolder);
   const lane = createCardLane();
   const allowed = createAllowedProjects();
 

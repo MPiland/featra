@@ -22,8 +22,12 @@ export interface WorkWatches {
   watch: (dir: string, listener: WorkListener) => Promise<{ list: WorkList; stop: () => void }>;
   /** Like `watch`, for what `pick` takes from each scan: answers with it now, then each time its JSON changes. */
   observe: <T>(dir: string, pick: ScanPick<T>, listener: (value: T) => void) => Promise<{ value: T; stop: () => void }>;
-  /** Scans `dir` now: through its watch when watched, so every listener hears it (BUG-6); else a full scan. */
-  scan: (dir: string) => Promise<Scan | null>;
+  /**
+   * Scans `dir` now: through its watch when watched, so every listener hears it (BUG-6); else a full scan. With `git`,
+   * git is read again rather than reused: Featra's own commit onto a branch nobody has checked out moves only a ref,
+   * which the watch can hear late (macOS), and a scan right after it must see it (STORY-95).
+   */
+  scan: (dir: string, fresh?: { git: true }) => Promise<Scan | null>;
   /** The last good scan of a watched `dir`, after any in flight, scanning nothing (STORY-72); else a full scan. */
   shown: (dir: string) => Promise<Scan | null>;
   /**
@@ -209,9 +213,11 @@ export function createWorkWatches(
       return { list: value, stop };
     },
     observe,
-    async scan(dir) {
+    async scan(dir, fresh) {
       const e = entries.get(dir);
       if (!e) return scanner.scan(dir);
+      // Read when the next scan starts, so one queued and not started yet reads git too.
+      if (fresh?.git) e.gitChanged = true;
       // An action needs the cards as they are now: the last good scan kept for display won't do.
       const out = await run(e);
       return out.failed ? null : out.scan;

@@ -128,7 +128,7 @@ test("Run a feature's UAT: each Pass saved, then accepted, and merged to main on
     await uxShot(page, "feat11-uat-run-midway");
 
     // AC2: leaving the run and opening it again picks up where the user left off.
-    await run(page).getByRole("button", { name: "Back" }).click();
+    await run(page).getByRole("button", { name: "Back", exact: true }).click();
     await openRun(page);
     await expect(current(page, "Ship again")).toBeVisible();
     await first.app.close();

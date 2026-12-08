@@ -43,8 +43,10 @@ const failures = (page: Page) => run(page).getByRole("region", { name: UAT_COPY.
 
 /** Opens FEAT-2's run from the UAT view. */
 async function openRun(page: Page) {
-  await nav(page).getByRole("button", { name: UAT_COPY.view }).click();
-  const item = page.getByRole("region", { name: UAT_COPY.view }).locator('.uat-item[data-feature="FEAT-2"]');
+  await nav(page).getByRole("button", { name: UAT_COPY.view, exact: true }).click();
+  const item = page
+    .getByRole("region", { name: UAT_COPY.view, exact: true })
+    .locator('.uat-item[data-feature="FEAT-2"]');
   await item.getByRole("button", { name: UAT_COPY.openRun }).click({ timeout: 30_000 });
   await expect(run(page)).toBeVisible();
 }
