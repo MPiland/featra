@@ -23,7 +23,7 @@ import { createUat, type UatService } from "../src/uat-service.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
-import { card, cardRepo, type CardRepo } from "./card-repo.ts";
+import { card, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 
 const BRANCH = "feature/1-ship";
 const SCENARIO: Scenario = {
@@ -102,6 +102,7 @@ beforeEach(async () => {
   sent = [];
   logs = [];
   repo = await cardRepo();
+  withIdentity(repo);
   scanner = createScanner(createRepoGit());
   watches = createWorkWatches(scanner, () => {});
 });

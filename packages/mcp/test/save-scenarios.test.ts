@@ -101,6 +101,9 @@ beforeAll(async () => {
   git(project, "init", "-q", "-b", "main");
   git(project, "config", "core.autocrlf", "false");
   git(project, "config", "commit.gpgsign", "false");
+  // The server's own commits run with the user's git environment, not this file's: a CI runner has no global identity.
+  git(project, "config", "user.name", "Test");
+  git(project, "config", "user.email", "test@example.invalid");
   await writeFile(join(project, ".featra", "config.yaml"), "version: 1\nuat: true\n");
   // FEAT-1 is in progress on its branch, and its one story is Done: it waits at UAT.
   for (const c of [card("FEAT-1", "feature", null, "active"), card("STORY-1", "story", "FEAT-1", "Done")])
