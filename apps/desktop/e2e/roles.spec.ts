@@ -85,10 +85,10 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
 
     // AC3: a custom role is created as a file, and deleted after a confirmation.
     await page.getByRole("button", { name: "New role" }).click();
-    await page.getByRole("textbox", { name: "Name" }).fill("Tester");
+    await page.getByRole("textbox", { name: "Name" }).fill("Scout");
     await page.getByRole("button", { name: "Create" }).click();
-    await expect.poll(() => existsSync(roleFile("tester"))).toBe(true);
-    await expect(rows(page, "Custom")).toHaveText([/TesterCustom/]);
+    await expect.poll(() => existsSync(roleFile("scout"))).toBe(true);
+    await expect(rows(page, "Custom")).toHaveText([/ScoutCustom/]);
 
     // AC4: Customize copies the agent into the project; the provider's own file is never touched.
     await rows(page, "Claude agents").first().click();
@@ -96,13 +96,13 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
     await expect(rows(page, "Custom")).toHaveCount(2);
     expect(await readFile(join(project.dir, ".claude", "agents", "reviewer.md"), "utf8")).toBe(AGENT);
 
-    await rows(page, "Custom").filter({ hasText: "Tester" }).click();
-    await editor(page, "Tester").getByRole("button", { name: "Delete" }).click();
-    await editor(page, "Tester")
+    await rows(page, "Custom").filter({ hasText: "Scout" }).click();
+    await editor(page, "Scout").getByRole("button", { name: "Delete" }).click();
+    await editor(page, "Scout")
       .getByRole("group", { name: "Confirm delete" })
       .getByRole("button", { name: "Delete" })
       .click();
-    await expect.poll(() => existsSync(roleFile("tester"))).toBe(false);
+    await expect.poll(() => existsSync(roleFile("scout"))).toBe(false);
 
     // AC2: Reset brings the built-in back.
     await rows(page, "Built-in").filter({ hasText: "QA" }).click();

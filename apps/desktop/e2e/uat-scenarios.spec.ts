@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
 import {
@@ -22,7 +22,8 @@ const AT = "2026-12-01T09:00:00Z";
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Featra" });
 const uatPage = (page: Page) => page.getByRole("region", { name: UAT_COPY.view });
-const onBranch = (dir: string) => parseCard(git(dir, "show", `${BRANCH}:${CARD}`) + "\n");
+/** The feature's card where its branch is checked out: its owner copy, which the user's Accept and the Tester edit. */
+const onBranch = async (side: string) => parseCard(await readFile(join(side, CARD), "utf8"));
 
 /**
  * STORY-93: with UAT on, accepting a feature's last story starts a Tester session, which writes the feature's scenarios
@@ -60,6 +61,9 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
   git(repo.dir, "add", "feature.txt");
   git(repo.dir, "commit", "-q", "-m", "The feature's work");
   git(repo.dir, "checkout", "-q", "main");
+  // The feature's branch is checked out beside main, so its cards can be edited there: the story's Accept among them.
+  const side = join(repo.dir, "..", `${repo.dir.split(/[\\/]/).at(-1)}-feature`);
+  git(repo.dir, "worktree", "add", "-q", side, BRANCH);
 
   const bin = await standInClaude();
   const env = { FEATRA_PROJECT_DIR: repo.dir, FEATRA_E2E_AGENT_SDK: FAKE_SDK, [PATH_KEY]: bin.path };
@@ -79,8 +83,8 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
       .click();
 
     // AC2: a Tester starts on the feature and saves its scenarios on the feature's card, on its branch.
-    await expect.poll(() => uatStatusOf(onBranch(repo.dir)), { timeout: 60_000 }).toBe("ready");
-    const saved = onBranch(repo.dir);
+    await expect.poll(async () => uatStatusOf(await onBranch(side)), { timeout: 60_000 }).toBe("ready");
+    const saved = await onBranch(side);
     expect(saved.extraSections.find((s) => s.heading === "Scenarios")?.content).toContain("Story: STORY-2");
 
     // AC3: the UAT view lists the feature, ready to test, and its run lists the scenario with the story it comes from.
@@ -134,10 +138,11 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
     await nav(second.page).getByRole("button", { name: UAT_COPY.view }).click();
     const again = uatPage(second.page).locator('.uat-item[data-feature="FEAT-2"]');
     await expect(again).toContainText(UAT_COPY.count(1), { timeout: 30_000 });
-    expect(onBranch(repo.dir).history.filter((e) => e.field === "uat" && e.to === "writing")).toHaveLength(1);
+    expect((await onBranch(side)).history.filter((e) => e.field === "uat" && e.to === "writing")).toHaveLength(1);
     await second.app.close();
   } finally {
     await running?.close().catch(() => {});
+    git(repo.dir, "worktree", "remove", "--force", side);
     await userData.dispose();
     await repo.dispose();
     await bin.dispose();

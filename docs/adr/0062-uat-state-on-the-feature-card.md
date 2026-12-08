@@ -20,8 +20,9 @@ scenarios, and how the merge to main waits.
 - **The scenarios are a `## Scenarios` section of the feature's card**, plain Markdown a person can read: one
   `### <title>` per scenario, `Story: <id>`, numbered steps and `Expected: <result>`
   (`packages/work-format/src/uat.ts`). They travel with the card, on the feature's branch while it is in progress, and
-  survive a restart because they are committed like any card edit (ADR 0002's ownership; `feature-look.ts`'s
-  `writeFeature`, in the card lane). A save replaces the scenarios before it. A separate file was not used: it would
+  survive a restart because they are written to the card's owner copy like any card edit: the file where the
+  feature's branch is checked out, else a commit on it (ADR 0002's ownership; `feature-look.ts`'s `writeFeature`, in the
+  card lane). A save replaces the scenarios before it. A separate file was not used: it would
   need its own ownership and merge rules, and the card already moves with the feature.
 - **The UAT status is a `uat` event in the card's history**: `writing` when the Tester starts (by `system`), `ready`
   when its scenarios are saved (by `session:<chat>`). The UAT view and the card read the last one. A field in the
