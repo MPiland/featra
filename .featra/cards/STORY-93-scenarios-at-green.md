@@ -2,7 +2,7 @@
 id: STORY-93
 type: story
 title: Scenarios at green
-status: Acceptance
+status: Done
 parent: FEAT-11
 order: 1
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-08T16:46:23Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-08T16:46:23Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
