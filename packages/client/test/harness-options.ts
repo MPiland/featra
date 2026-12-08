@@ -23,6 +23,7 @@ import type {
 } from "../src/bridge.ts";
 import type { CardBridge } from "../src/card-pane.ts";
 import type { UatBridge } from "../src/uat.ts";
+import type { UatLead } from "./card-server-uat.ts";
 import type { BrowserBridge } from "../src/browser.ts";
 import type { BugProposal, FiledBug } from "../src/bugs.ts";
 import type { BugPlacements } from "@featra/work-format/bug-copy";
@@ -107,6 +108,11 @@ export interface HostOptions extends ChatHost, RolesHost {
   uatReads?: Record<string, UatMergeRead>;
   /** What the server answers to a UAT run's Pass or Fail. Default: it saves it on the card as the server does. */
   uatResult?: UatBridge["uatResult"];
+  /**
+   * What the feature's Dev Lead chat does with what a UAT run sends it (STORY-95): `refuses` it with why, as a busy
+   * chat does, or takes it while the card doesn't record it (`unrecorded`). Default: it takes it. Mutable.
+   */
+  uatLead?: UatLead;
   /** What git says each story, bug or feature changed, by id, on the review screen (STORY-69). Default: unknown. */
   reviewDiffs?: Record<string, DiffStat>;
   /**

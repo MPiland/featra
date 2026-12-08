@@ -91,6 +91,9 @@ export function inRun(scenarios: readonly Scenario[]): { scenario: Scenario; ind
 export const runFailures = (scenarios: readonly Scenario[]): Scenario[] =>
   inRun(scenarios).flatMap(({ scenario }) => (scenario.result === "failed" ? [scenario] : []));
 
+/** The run's failures the Dev Lead hasn't put anywhere yet. */
+export const unrouted = (scenarios: readonly Scenario[]): Scenario[] => runFailures(scenarios).filter((s) => !s.sentTo);
+
 /** How the run going on stands, as `uatProgress` counts it, and which run it is. */
 export function runProgress(scenarios: readonly Scenario[]): ReturnType<typeof uatProgress> & { run: number } {
   return { ...uatProgress(inRun(scenarios).map(({ scenario }) => scenario)), run: currentRun(scenarios) };
@@ -185,6 +188,11 @@ export const UAT_COPY = {
   send: "Send to the Dev Lead",
   unsent: "The run is over. Send its failures to the Dev Lead.",
   sent: "The failures went to the Dev Lead.",
+  unsentLabel: "Failures to send",
+  unsentWhy: (why: string) => `They weren't sent: ${why}`,
+  unrecorded: "The Dev Lead has them, but the card didn't record it. Send records it.",
+  sendAgain: "Send again",
+  sendAgainHint: "If the Dev Lead stopped before saying where some went, send those again.",
   waiting: "Waiting for the Dev Lead",
   sentTo: (id: string) => `Sent to ${id}`,
   run: (n: number) => `Run ${n}`,
@@ -192,6 +200,7 @@ export const UAT_COPY = {
   feedbackHint: "Something to change that isn't a failure",
   sendFeedback: "Send feedback",
   feedbackSent: "Sent to the Dev Lead.",
+  feedbackUnrecorded: "The Dev Lead has it, but the card didn't keep it. It's kept with your next feedback.",
   feedbackTo: (to: string) => (to === ROADMAP ? "Added to the roadmap" : `Drafted as ${to}`),
 } as const;
 

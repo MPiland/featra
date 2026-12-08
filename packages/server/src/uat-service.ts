@@ -18,6 +18,8 @@ import {
   itemsOf,
   hasRun,
   needsTester,
+  noteRefusal,
+  resultRefusal,
   runFailed,
   scenariosOf,
   serializeCard,
@@ -32,6 +34,7 @@ import {
   withUatResult,
   withUatStatus,
   type ReadyItem,
+  type UatResultAnswer,
   type UatResultParams,
   type ScenariosInput,
 } from "@featra/work-format";
@@ -225,16 +228,23 @@ export function createUat(deps: UatDeps) {
     /**
      * The UAT run's Pass or Fail on one scenario of feature `id` (STORY-94), written into it on the card where its branch
      * has it, and committed there where the branch is checked out (feature-look's `commitFeature`). The click that makes every scenario passed records the user's Accept as well; the merge follows on its own
-     * (feature-refresh). Refused when it isn't waiting at UAT, or its scenarios changed since the run showed them.
+     * (feature-refresh). Refused when it isn't waiting at UAT, its scenarios aren't ready (a follow-up run's Tester is
+     * still picking them), or its scenarios changed since the run showed them.
+     *
+     * The click that ends the run with failures sends them to the Dev Lead. The result stays saved when that send
+     * doesn't go: the answer says why (`unsent`), and the run offers the send again (ADR 0064).
      */
-    async result(p: UatResultParams): Promise<null> {
+    async result(p: UatResultParams): Promise<UatResultAnswer> {
       const { dir, id } = p;
       if (p.stop && p.result !== "failed") throw new ApiError(UAT_BACK_MESSAGES.stopOnFail);
+      const tooLong = noteRefusal(p.note);
+      if (tooLong) throw new ApiError(tooLong);
       const over = await lane.exclusive(async () => {
         const look = await lookAt(git, await scanDir(dir), id);
         const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
         if (!look || !atUat(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
-        if (uatStatusOf(look.card) === "sent") throw new ApiError(UAT_BACK_MESSAGES.sentAlready(id));
+        const why = resultRefusal(look.card);
+        if (why) throw new ApiError(why);
         const next = withUatResult(look.card, p.scenario, p.title, p.result, toIso(now()), p.note);
         if (!next) throw new ApiError(UAT_MESSAGES.changed);
         const accepted = next.history.length > look.card.history.length;
@@ -243,7 +253,8 @@ export function createUat(deps: UatDeps) {
       });
       await scanDir(dir).catch(() => null);
       // The run is over with failures, or the user stopped it at one: they go to the Dev Lead (STORY-95).
-      return over || p.stop ? back.send(dir, id) : null;
+      if (!(over || p.stop)) return null;
+      return back.send(dir, id).catch((err: unknown) => ({ unsent: errorMessage(err) }));
     },
     /**
      * The user's "Write scenarios again" on feature `id`, where no Tester could start: it starts one now, or records

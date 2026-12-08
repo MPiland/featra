@@ -1,7 +1,8 @@
 /**
  * The UAT tests' world (STORY-93): a real repository with FEAT-1 in progress on its branch, the real scanner, watches,
  * card lane and UAT service, and work-format's rules. Only the chat manager is faked: it records the Tester chats
- * started and what they are sent, and lists them as the real one does; a test can make its start fail. Whether the
+ * started and what they are sent, and lists them as the real one does, on a turn from a message until it ends; a test
+ * can make its start fail. Whether the
  * project's agents get the Featra tools is a switch here, as the app's settings would answer it.
  */
 import { join } from "node:path";
@@ -37,6 +38,10 @@ export interface UatWorld {
   startFails: string | null;
   /** Why a message to a chat is refused, as a busy chat refuses it, or null when it takes it (STORY-95). */
   sendFails: string | null;
+  /** The chats on a turn: a chat sent a message is on one until `turnEnds`, as the real one is (STORY-95). */
+  running: Set<string>;
+  /** Chat `id`'s turn ended, or died. */
+  turnEnds: (id: string) => void;
   /** The chats that are the project's, beside the Testers started: a Dev Lead's, for one (STORY-95). */
   others: { id: string; role: string; story?: { id: string; parent: string } }[];
   /** The UAT service's card lane: the one bug filing shares (STORY-95). */
@@ -73,6 +78,8 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     tools: true,
     startFails: null,
     sendFails: null,
+    running: new Set(),
+    turnEnds: (id) => world.running.delete(id),
     others: [],
     lane,
     onBranch: () => parseCard(repo.git(repo.main, "show", `${BRANCH}:.featra/cards/FEAT-1-card.md`) + "\n"),
@@ -82,6 +89,7 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     dispose,
   };
 
+  const busy = (id: string) => ({ running: world.running.has(id), waiting: null });
   const chats = {
     start: async (dir: string, role: string, on?: string) => {
       if (world.startFails !== null) throw new Error(world.startFails);
@@ -92,11 +100,12 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     send: (id: string, text: string) => {
       if (world.sendFails !== null) throw new Error(world.sendFails);
       world.sent.push({ id, text });
+      world.running.add(id);
     },
     list: () =>
       [
-        ...world.started.map((c) => ({ id: c.id, card: c.card, role: { id: c.role, name: c.role } })),
-        ...world.others.map((c) => ({ id: c.id, story: c.story, role: { id: c.role, name: c.role } })),
+        ...world.started.map((c) => ({ id: c.id, card: c.card, role: { id: c.role, name: c.role }, ...busy(c.id) })),
+        ...world.others.map((c) => ({ id: c.id, story: c.story, role: { id: c.role, name: c.role }, ...busy(c.id) })),
       ] as unknown as ChatSummary[],
     open: async () => {},
     dirOf: (id: string) =>

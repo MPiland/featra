@@ -10,11 +10,11 @@
 import { BUG_DESCRIPTION_MAX, BUG_TITLE_MAX, type BugReport } from "./bug-copy.ts";
 import { stageCategory } from "./config.ts";
 import { evidenceState, UNVERIFIED } from "./evidence.ts";
-import { appendHistory, recordAcceptance, recordEvidence, setStatus } from "./history.ts";
+import { appendHistory, recordAcceptance, recordEvidence, setPr, setStatus } from "./history.ts";
 import { parseId } from "./ids.ts";
 import { CANCELLED, type Card, type ProjectConfig } from "./types.ts";
 import { cardBrief, scenariosOf, testerPrompt, uatStatusOf, UAT_MESSAGES, withScenariosSection } from "./uat.ts";
-import { currentRun, inRun, runFailures, runOf, type Scenario } from "./uat-types.ts";
+import { currentRun, inRun, runFailures, runOf, unrouted, type Scenario } from "./uat-types.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** The Featra MCP tool the Dev Lead puts a failure somewhere with. */
@@ -26,6 +26,7 @@ export const BUG_ROUTE = "bug";
 
 export const UAT_BACK_MESSAGES = {
   sentAlready: (id: string) => `${id}'s failures went to the Dev Lead. The run waits for the fixes.`,
+  notReady: (id: string) => `${id}'s run isn't ready. Wait for the Tester to pick its scenarios.`,
   nothingToSend: (id: string) => `${id}'s run has no failures to send.`,
   stopOnFail: "Only a failure stops the run.",
   notSent: (id: string) => `${id}'s failures haven't gone to the Dev Lead.`,
@@ -58,9 +59,32 @@ export const withSent = (card: Card, at: string): Card =>
 
 const quote = (s: Scenario) => `- "${s.title}" (from ${s.story})${s.note ? `: ${s.note}` : ""}`;
 
-/** What the feature's Dev Lead is sent with the run's failures; `stopped` when the user ended the run at one. */
+/** Why the run takes no Pass or Fail now, or null when it does: only while it is `ready` (STORY-95 review). */
+export function resultRefusal(card: Card): string | null {
+  const status = uatStatusOf(card);
+  if (status === "sent") return UAT_BACK_MESSAGES.sentAlready(card.id);
+  return status === "ready" ? null : UAT_BACK_MESSAGES.notReady(card.id);
+}
+
+/**
+ * Why the run's failures can't go to the Dev Lead now, or null when they can: once the run has any, and again once
+ * they went while some aren't put anywhere and the Dev Lead's chat isn't `working` on them (its turn ended or died).
+ */
+export function sendRefusal(card: Card, working: boolean): string | null {
+  const status = uatStatusOf(card);
+  const scenarios = scenariosOf(card);
+  if (status === "sent")
+    return working || unrouted(scenarios).length === 0 ? UAT_BACK_MESSAGES.sentAlready(card.id) : null;
+  if (status !== "ready") return UAT_BACK_MESSAGES.notReady(card.id);
+  return runFailures(scenarios).length === 0 ? UAT_BACK_MESSAGES.nothingToSend(card.id) : null;
+}
+
+/**
+ * What the feature's Dev Lead is sent with the run's failures not put anywhere yet; `stopped` when the user ended the
+ * run at one.
+ */
 export function failuresMessage(feature: Card, stopped: boolean): string {
-  const failures = runFailures(scenariosOf(feature));
+  const failures = unrouted(scenariosOf(feature));
   return [
     `UAT failures for ${feature.id}, ${feature.title}: the user ${stopped ? "stopped the run at a failure" : "finished the run"}.`,
     failures.map(quote).join("\n"),
@@ -112,7 +136,7 @@ export const failureTask = (s: Scenario): string => `Fix UAT failure "${s.title}
 /**
  * The story with failure `failure` sent back to it by `by` at `at`: a `reopened` event saying why, and the failure as a
  * task. A finished story goes back to the first stage, its Accept withdrawn and its checks no longer counted, so it is
- * built, checked and accepted again; one already reopened only gets the task.
+ * built, checked and accepted again under a PR of its own; one already reopened only gets the task.
  */
 export function reopenedStory(story: Card, failure: Scenario, config: ProjectConfig, by: string, at: string): Card {
   const why = `${failure.title}${failure.note ? `: ${failure.note}` : ""}`;
@@ -122,6 +146,8 @@ export function reopenedStory(story: Card, failure: Scenario, config: ProjectCon
   const { accepted, verified } = evidenceState(story);
   if (accepted) next = recordAcceptance(next, false, by, at);
   if (verified) next = recordEvidence(next, UNVERIFIED, by, at);
+  // Its PR merged and its branch went into the feature's: the fixes are started again and open a PR of their own.
+  next = { ...setPr(next, null, by, at), branch: null };
   const first = config.stages.find((s) => s.category === "not-started")?.name ?? story.status;
   return setStatus(next, first, by, at);
 }

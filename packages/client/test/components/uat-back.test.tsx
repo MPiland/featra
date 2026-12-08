@@ -7,9 +7,11 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  doneFeature,
   evidenceState,
   scenariosOf,
   withFailureRouted,
+  withFeedback,
   withFeedbackRouted,
   withFollowUp,
   withScenarios,
@@ -20,6 +22,7 @@ import {
   type Scenario,
 } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
+import type { UatLead } from "../card-server-uat.ts";
 import { PROJECT, renderApp, sidebar } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
@@ -129,7 +132,7 @@ describe("AC2: the failures go to the Dev Lead at once", () => {
 
   it("offers to send them again when the send at the run's end didn't go", async () => {
     const app = await openRun(ran(ready, ["failed", "passed", "passed"]));
-    const unsent = within(run()).getByRole("region", { name: UAT_COPY.status.sent });
+    const unsent = within(run()).getByRole("region", { name: UAT_COPY.unsentLabel });
     expect(within(unsent).getByRole("status").textContent).toBe(UAT_COPY.unsent);
     await app.user.click(within(unsent).getByRole("button", { name: UAT_COPY.send }));
     expect(app.calls).toContain(`uatSend:${PROJECT.dir}:FEAT-2`);
@@ -192,5 +195,64 @@ describe("AC5: feedback goes to the Dev Lead and doesn't hold the feature back",
     await app.user.click(within(feedback()).getByRole("button", { name: UAT_COPY.sendFeedback }));
     for (const title of ["Sign in", "Sign out", "Wrong password"]) await click(app, title, UAT_COPY.pass);
     expect(evidenceState(feature(app)).accepted).toBe(true);
+  });
+
+  it("still says where it went once the feature merged, taking no more (review fix)", async () => {
+    const app = await openRun(withFeedback(ready, "The button could be bigger").card);
+    for (const title of ["Sign in", "Sign out", "Wrong password"]) await click(app, title, UAT_COPY.pass);
+    const merged = doneFeature(feature(app), "feature/FEAT-2", "main", null, "system", "2026-12-01T11:00:00Z");
+    app.pushCard(PROJECT.dir, must(withFeedbackRouted(merged, 1, "roadmap")));
+    expect(within(feedback()).getByText(UAT_COPY.feedbackTo("roadmap"))).toBeTruthy();
+    expect(within(feedback()).queryByRole("textbox")).toBeNull();
+  });
+
+  it("says when the Dev Lead has it but the card didn't keep it (review fix)", async () => {
+    const app = await openRun(ready, { uatLead: { unrecorded: true } });
+    await app.user.type(within(feedback()).getByRole("textbox"), "The button could be bigger");
+    await app.user.click(within(feedback()).getByRole("button", { name: UAT_COPY.sendFeedback }));
+    expect(within(feedback()).getByRole("status").textContent).toBe(UAT_COPY.feedbackUnrecorded);
+  });
+});
+
+describe("review fixes: the run's send, and clicks before the run is ready", () => {
+  it("saves the result when the Dev Lead's chat refuses the failures, says why, and sends them later", async () => {
+    const lead: UatLead = { refuses: "The chat is busy." };
+    const app = await openRun(ready, { uatLead: lead });
+    await fail(app, "Sign in", "The home page never shows");
+    await click(app, "Sign out", UAT_COPY.pass);
+    await click(app, "Wrong password", UAT_COPY.pass);
+    expect(scenariosOf(feature(app)).map((s) => s.result)).toEqual(["failed", "passed", "passed"]);
+    const unsent = within(run()).getByRole("region", { name: UAT_COPY.unsentLabel });
+    expect(within(unsent).getByRole("status").textContent).toBe(UAT_COPY.unsent);
+    expect(within(unsent).getByText(UAT_COPY.unsentWhy("The chat is busy."))).toBeTruthy();
+    expect(within(run()).queryByRole("alert")).toBeNull();
+    delete lead.refuses;
+    await app.user.click(within(unsent).getByRole("button", { name: UAT_COPY.send }));
+    expect(within(back()).getByRole("status").textContent).toBe(UAT_COPY.sent);
+  });
+
+  it("says when the Dev Lead has the failures but the card didn't record them", async () => {
+    const app = await openRun(ready, { uatLead: { unrecorded: true } });
+    await fail(app, "Sign in", "The home page never shows", UAT_COPY.sendNow);
+    const unsent = within(run()).getByRole("region", { name: UAT_COPY.unsentLabel });
+    expect(within(unsent).getByRole("status").textContent).toBe(UAT_COPY.unrecorded);
+  });
+
+  it("offers to send again the failures not put anywhere, and only while some aren't", async () => {
+    const sent = withSent(ran(ready, ["failed", "failed", "passed"]), AT);
+    const app = await openRun(must(withFailureRouted(sent, "Sign in", "STORY-5")));
+    await app.user.click(within(back()).getByRole("button", { name: UAT_COPY.sendAgain }));
+    expect(app.calls).toContain(`uatSend:${PROJECT.dir}:FEAT-2`);
+    app.pushCard(PROJECT.dir, must(withFailureRouted(feature(app), "Sign out", "BUG-3")));
+    expect(within(back()).queryByRole("button", { name: UAT_COPY.sendAgain })).toBeNull();
+  });
+
+  it("takes no Pass or Fail while the follow-up run's Tester is picking the scenarios", async () => {
+    const sent = withSent(ran(ready, ["failed", "passed", "passed"]), AT);
+    const app = await openRun(withUatStarted(must(withFailureRouted(sent, "Sign in", "STORY-5")), AT));
+    const buttons = [UAT_COPY.pass, UAT_COPY.fail].flatMap((name) => within(run()).queryAllByRole("button", { name }));
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const b of buttons) expect(b.hasAttribute("disabled")).toBe(true);
+    expect(app.calls.filter((c) => c.startsWith("uatResult:"))).toEqual([]);
   });
 });

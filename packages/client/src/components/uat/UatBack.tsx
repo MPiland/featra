@@ -1,22 +1,38 @@
 import { useId, useState, type FormEvent } from "react";
 import { FEEDBACK_MAX } from "@featra/work-format";
-import { runFailed, runFailures, UAT_COPY, type FeatureUat } from "@featra/work-format/uat";
+import { runFailed, runFailures, UAT_COPY, unrouted, type FeatureUat } from "@featra/work-format/uat";
+import type { UatAnswer } from "../../uat.ts";
 import { Button } from "../controls/Button.tsx";
 import { useUatNav } from "./uat-nav.tsx";
 
 /** Where a failure, or a piece of feedback, went: the card, or the roadmap; or that the Dev Lead hasn't said yet. */
 const Went = ({ children }: { children: string }) => <span className="meta uat-went">{children}</span>;
 
+interface FailuresProps {
+  id: string;
+  uat: FeatureUat;
+  /** What the run's last click said of its send (ADR 0064): why it didn't go, or that the card didn't record it. */
+  answer?: UatAnswer | null;
+}
+
 /**
  * The run's failures once it is over (STORY-95): sent to the Dev Lead, each with its note and where it went; or, when
- * that send didn't go, a way to send them again.
+ * that send didn't go, why and a way to send them. Once sent, the ones not put anywhere can be sent again, for a Dev
+ * Lead whose turn ended without saying where they went.
  */
-export function UatFailures({ id, uat }: { id: string; uat: FeatureUat }) {
+export function UatFailures({ id, uat, answer = null }: FailuresProps) {
   const nav = useUatNav();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sendAnswer, setSendAnswer] = useState<UatAnswer | null>(null);
   const sent = uat.status === "sent";
-  if (!sent && !(uat.status === "ready" && runFailed(uat.scenarios))) return null;
+  const last = sendAnswer ?? answer;
+  const why = !sent && last?.ok ? last.unsent : undefined;
+  const unrecorded = !sent && last?.ok === true && last.unrecorded === true;
+  // Unsent failures show once the run is over, or once a stop at one tried to send them.
+  const owed = runFailed(uat.scenarios) || why !== undefined || unrecorded;
+  if (!sent && !(uat.status === "ready" && owed)) return null;
+  const again = sent && unrouted(uat.scenarios).length > 0;
 
   async function send() {
     if (!nav) return;
@@ -24,14 +40,20 @@ export function UatFailures({ id, uat }: { id: string; uat: FeatureUat }) {
     setError(null);
     const r = await nav.send(id);
     setBusy(false);
-    if (!r.ok) setError(r.error);
+    if (r.ok) setSendAnswer(r);
+    else setError(r.error);
   }
 
   return (
-    <section className="uat-back" aria-label={UAT_COPY.status.sent} data-sent={sent || undefined}>
+    <section
+      className="uat-back"
+      aria-label={sent ? UAT_COPY.status.sent : UAT_COPY.unsentLabel}
+      data-sent={sent || undefined}
+    >
       <p className="uat-back-lead" role="status">
-        {sent ? UAT_COPY.sent : UAT_COPY.unsent}
+        {sent ? UAT_COPY.sent : unrecorded ? UAT_COPY.unrecorded : UAT_COPY.unsent}
       </p>
+      {why && <p className="meta uat-back-why">{UAT_COPY.unsentWhy(why)}</p>}
       <ul className="uat-back-list">
         {runFailures(uat.scenarios).map((s) => (
           <li key={s.title} data-sent-to={s.sentTo}>
@@ -46,11 +68,12 @@ export function UatFailures({ id, uat }: { id: string; uat: FeatureUat }) {
           {error}
         </p>
       )}
-      {!sent && nav && (
+      {nav && (!sent || again) && (
         <div className="uat-verdict" data-actions="uat-send">
-          <Button variant="primary" disabled={busy} onClick={() => void send()}>
-            {UAT_COPY.send}
+          <Button variant={sent ? "secondary" : "primary"} disabled={busy} onClick={() => void send()}>
+            {sent ? UAT_COPY.sendAgain : UAT_COPY.send}
           </Button>
+          {sent && <span className="meta">{UAT_COPY.sendAgainHint}</span>}
         </div>
       )}
     </section>
@@ -59,15 +82,18 @@ export function UatFailures({ id, uat }: { id: string; uat: FeatureUat }) {
 
 /**
  * Feedback during a run that isn't a failure (STORY-95): it goes to the Dev Lead, who makes it a draft card or a roadmap
- * entry and says which. It doesn't hold the feature back.
+ * entry and says which. It doesn't hold the feature back. Once the feature merged (`closed`) no more is given, and the
+ * list still says where each went.
  */
-export function UatFeedback({ id, uat }: { id: string; uat: FeatureUat }) {
+export function UatFeedback({ id, uat, closed = false }: { id: string; uat: FeatureUat; closed?: boolean }) {
   const nav = useUatNav();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unrecorded, setUnrecorded] = useState(false);
   const field = useId();
   const given = uat.feedback ?? [];
+  if (closed && given.length === 0) return null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -77,6 +103,7 @@ export function UatFeedback({ id, uat }: { id: string; uat: FeatureUat }) {
     const r = await nav.feedback(id, text.trim());
     setBusy(false);
     if (!r.ok) return setError(r.error);
+    setUnrecorded(r.unrecorded === true);
     setText("");
   }
 
@@ -97,7 +124,12 @@ export function UatFeedback({ id, uat }: { id: string; uat: FeatureUat }) {
           ))}
         </ul>
       )}
-      {nav && (
+      {unrecorded && (
+        <p className="meta" role="status">
+          {UAT_COPY.feedbackUnrecorded}
+        </p>
+      )}
+      {nav && !closed && (
         <form className="uat-feedback-form" aria-label={UAT_COPY.feedback} onSubmit={(e) => void submit(e)}>
           <textarea
             className="text-field"

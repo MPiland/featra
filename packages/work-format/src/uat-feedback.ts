@@ -40,6 +40,10 @@ export function feedbackRefusal(text: string): string | null {
   return t.length > FEEDBACK_MAX ? FEEDBACK_MESSAGES.tooLong : null;
 }
 
+/** Why a Fail's `note` is refused, or null: none is fine (an agent, an older client), but a long one isn't kept. */
+export const noteRefusal = (note: string | undefined): string | null =>
+  oneLine(note).length > FEEDBACK_MAX ? FEEDBACK_MESSAGES.tooLong : null;
+
 const WENT = "Went to: ";
 
 /** The feedback as its card section holds it: a numbered list, each with where it went once the Dev Lead says. */

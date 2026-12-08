@@ -5,7 +5,10 @@ import { Button } from "../controls/Button.tsx";
 
 export interface CurrentProps {
   scenario: Scenario;
-  /** The run took its last result, or its failures went to the Dev Lead: a click can't change it. */
+  /**
+   * The run took its last result, its failures went to the Dev Lead, or it isn't ready (a follow-up run's Tester is
+   * picking its scenarios): a click can't change it.
+   */
   closed: boolean;
   busy: boolean;
   onPass: () => void;

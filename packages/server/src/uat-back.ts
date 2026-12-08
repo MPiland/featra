@@ -22,12 +22,12 @@ import {
   feedbackRefusal,
   FEEDBACK_MESSAGES,
   followUpSize,
+  isAsk,
   reopenedStory,
   reopenRefusal,
-  ROADMAP,
   runFailed,
-  runFailures,
   scenariosOf,
+  sendRefusal,
   serializeCard,
   TESTER_ROLE,
   toIso,
@@ -36,7 +36,6 @@ import {
   uatStatusOf,
   withFailureRouted,
   withFeedback,
-  withFeedbackRouted,
   withFollowUp,
   withSent,
   type Card,
@@ -52,7 +51,8 @@ import type { ChatManager } from "./chat-manager.ts";
 import { leadOf, mustLead } from "./feature-lead.ts";
 import { commitFeature, lookAt, type FeatureLook } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
-import { sendThenRecord } from "./send-then-record.ts";
+import { sendThenRecord, type SendBackResult } from "./send-then-record.ts";
+import { feedbackRouted, writeFeedbackChange } from "./uat-feedback-route.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface UatBackDeps {
@@ -67,11 +67,14 @@ export interface UatBackDeps {
 
 type Answer = Promise<{ feature: string; message: string }>;
 
-const isDraft = (card: Card | undefined, cards: readonly Card[]): boolean =>
-  card?.status === "draft" || cards.find((c) => c.id === card?.parent)?.status === "draft";
+const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
 export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git }: UatBackDeps) {
   const routing = new Set<string>();
+  // What the Dev Lead was sent but the card didn't record, by feature: recorded next time, never sent twice. A restart
+  // forgets it, and the run then offers the send again.
+  const owedSent = new Set<string>();
+  const owedFeedback = new Map<string, string[]>();
   const at = () => toIso(now());
   const rescan = (dir: string) => scanDir(dir).catch(() => null);
 
@@ -136,62 +139,94 @@ export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git }: Ua
     const failure = failureToRoute(found.card, scenario);
     if (typeof failure === "string") throw new ApiError(failure);
     if (!bugs) throw new ApiError(UAT_BACK_MESSAGES.noBugs);
-    const filed = await bugs.file(dir, failureBug(failure, input.title), `feature:${id}`, draftAuthor(lead));
-    await change(dir, id, (f) => withFailureRouted(f.card, scenario, filed.id), `UAT failure sent to ${filed.id}`);
-    return filed.id;
+    const report = failureBug(failure, input.title);
+    // A route that filed the bug and failed before recording it is tried again: it finds that bug, not a second one.
+    const before = found.scan.resolution.cards.find(
+      ({ card: c }) =>
+        c.type === "bug" && c.parent === id && c.title === report.title && c.description === report.description,
+    );
+    const bug = before?.card.id ?? (await bugs.file(dir, report, `feature:${id}`, draftAuthor(lead))).id;
+    await change(dir, id, (f) => withFailureRouted(f.card, scenario, bug), `UAT failure sent to ${bug}`);
+    return bug;
   }
+
+  /** Records feature `id`'s failures sent, on the card read fresh. */
+  async function recordSent(dir: string, id: string): Promise<boolean> {
+    const found = await look(dir, id);
+    await commitFeature(git, found, serializeCard(withSent(found.card, at())), `${id}: UAT failures sent`);
+    return true;
+  }
+
+  /** Whether chat `lead` is on a turn, or waiting on the user mid-turn: working on what it was sent. */
+  const working = (dir: string, lead: string): boolean => {
+    const chat = chats.list(dir).find((c) => c.id === lead);
+    return chat !== undefined && (chat.running || isAsk(chat.waiting));
+  };
 
   return {
     /**
      * Sends the run's failures to the feature's Dev Lead, then records them sent: when the run is over, or the user
-     * stopped it at a failure, and again from the run when that send didn't go. Refused once they went.
+     * stopped it at a failure, and again from the run when that send didn't go. Once they went, it sends again the ones
+     * not put anywhere when the Dev Lead's chat isn't working on them: its turn ended or died without routing them.
+     * When the Dev Lead has them but the card didn't record it, the next send only records it.
      */
-    async send(dir: string, id: string): Promise<null> {
+    async send(dir: string, id: string): Promise<SendBackResult> {
+      const key = keyOf(dir, id);
+      if (owedSent.has(key)) {
+        const recorded = await lane.exclusive(() => recordSent(dir, id)).catch(() => false);
+        if (recorded) owedSent.delete(key);
+        await rescan(dir);
+        return { recorded };
+      }
       let lead = "";
-      await sendThenRecord({
+      const done = await sendThenRecord({
         lane,
         open: async () => {
           lead = await leadChat(dir, id);
         },
         send: async () => {
           const found = await look(dir, id);
-          if (uatStatusOf(found.card) === "sent") throw new ApiError(UAT_BACK_MESSAGES.sentAlready(id));
-          const scenarios = scenariosOf(found.card);
-          if (runFailures(scenarios).length === 0) throw new ApiError(UAT_BACK_MESSAGES.nothingToSend(id));
-          chats.send(lead, failuresMessage(found.card, !runFailed(scenarios)));
+          const refused = sendRefusal(found.card, working(dir, lead));
+          if (refused) throw new ApiError(refused);
+          chats.send(lead, failuresMessage(found.card, !runFailed(scenariosOf(found.card))));
         },
-        record: async () => {
-          const found = await look(dir, id);
-          await commitFeature(git, found, serializeCard(withSent(found.card, at())), `${id}: UAT failures sent`);
-          return true;
-        },
+        record: () => recordSent(dir, id),
       });
+      if (!done.recorded) owedSent.add(key);
       await rescan(dir);
-      return null;
+      return done;
     },
 
-    /** The user's feedback during a run, which isn't a failure: sent to the feature's Dev Lead, then kept on the card. */
-    async feedback(dir: string, id: string, text: string): Promise<null> {
+    /**
+     * The user's feedback during a run, which isn't a failure: sent to the feature's Dev Lead, then kept on the card.
+     * Feedback the Dev Lead has but the card didn't record keeps its number, and is recorded with the next.
+     */
+    async feedback(dir: string, id: string, text: string): Promise<SendBackResult> {
       const refused = feedbackRefusal(text);
       if (refused) throw new ApiError(refused);
+      const key = keyOf(dir, id);
+      const owed = () => owedFeedback.get(key) ?? [];
       let lead = "";
-      await sendThenRecord({
+      const done = await sendThenRecord({
         lane,
         open: async () => {
           lead = await leadChat(dir, id);
         },
         send: async () => {
           const found = await look(dir, id);
-          chats.send(lead, feedbackMessage(id, feedbackOf(found.card).length + 1, text));
+          chats.send(lead, feedbackMessage(id, feedbackOf(found.card).length + owed().length + 1, text));
         },
         record: async () => {
           const found = await look(dir, id);
-          await commitFeature(git, found, serializeCard(withFeedback(found.card, text).card), `${id}: UAT feedback`);
+          const next = [...owed(), text].reduce((card, t) => withFeedback(card, t).card, found.card);
+          await commitFeature(git, found, serializeCard(next), `${id}: UAT feedback`);
+          owedFeedback.delete(key);
           return true;
         },
       });
+      if (!done.recorded) owedFeedback.set(key, [...owed(), text]);
       await rescan(dir);
-      return null;
+      return done;
     },
 
     /** The Dev Lead's `route_failure`, by the chat `lead`, which must lead the feature; what it is told. */
@@ -215,25 +250,12 @@ export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git }: Ua
     /** The Dev Lead's `route_feedback`: where a piece of feedback went, a draft card or the roadmap. */
     async routeFeedback(dir: string, input: RouteFeedbackInput, lead: string): Answer {
       const id = input.feature;
-      await change(
-        dir,
-        id,
-        (found) => {
-          mustLead(chats, dir, found, lead);
-          const cards = found.scan.resolution.cards.map((c) => c.card);
-          if (
-            input.to !== ROADMAP &&
-            !isDraft(
-              cards.find((c) => c.id === input.to),
-              cards,
-            )
-          ) {
-            return FEEDBACK_MESSAGES.notDraft(input.to);
-          }
-          return withFeedbackRouted(found.card, input.feedback, input.to);
-        },
-        `UAT feedback ${input.feedback} went to ${input.to}`,
-      );
+      const message = `UAT feedback ${input.feedback} went to ${input.to}`;
+      await lane.exclusive(async () => {
+        const edit = (found: Parameters<typeof feedbackRouted>[2]) => feedbackRouted(chats, dir, found, input, lead);
+        await writeFeedbackChange(git, await scanDir(dir), id, edit, message);
+      });
+      await rescan(dir);
       return { feature: id, message: FEEDBACK_MESSAGES.routed(input.feedback, input.to) };
     },
 

@@ -21,7 +21,7 @@ import type { Role } from "./roles.ts";
 import type { RoleEdit, RoleEditResult, RoleList } from "./role-edit.ts";
 import type { SetupItemId, SetupPlan } from "./setup-plan.ts";
 import type { InitResult, ProjectSetup } from "./protocol-setup.ts";
-import type { UatResultParams } from "./uat-run.ts";
+import type { UatResultAnswer, UatResultParams } from "./uat-run.ts";
 import type { WorkList } from "./work-list-types.ts";
 
 /** Only loopback, always: the server must not be reachable from another machine (docs/architecture.md). */
@@ -164,19 +164,24 @@ export interface ServerMethods extends SettingsMethods {
   "feature.writeScenarios": { params: { dir: string; id: string }; result: null };
   /**
    * The UAT run's Pass or Fail on one scenario of a feature at UAT (STORY-94), saved on its card; the one that makes every
-   * scenario passed records the user's Accept too. Refused when the scenarios changed since the run showed them.
+   * scenario passed records the user's Accept too. Refused when the scenarios aren't ready or changed since the run
+   * showed them. The click that ends the run with failures sends them to the Dev Lead (STORY-95): see UatResultAnswer.
    */
   "feature.uatResult": {
     params: UatResultParams;
-    result: null;
+    result: UatResultAnswer;
   };
   /**
    * Sends a UAT run's failures to the feature's Dev Lead (STORY-95): the run's own send, when it didn't go once the run
-   * was over. Refused once they went, or without a Dev Lead chat that takes them.
+   * was over, or again the ones not put anywhere once the Dev Lead's chat isn't working on them. Refused otherwise, or
+   * without a Dev Lead chat that takes them. `recorded` is false when the chat has them but the card write failed.
    */
-  "feature.uatSend": { params: { dir: string; id: string }; result: null };
-  /** Feedback during a UAT run that isn't a failure (STORY-95): sent to the feature's Dev Lead, then kept on its card. */
-  "feature.uatFeedback": { params: { dir: string; id: string; text: string }; result: null };
+  "feature.uatSend": { params: { dir: string; id: string }; result: { recorded: boolean } };
+  /**
+   * Feedback during a UAT run that isn't a failure (STORY-95): sent to the feature's Dev Lead, then kept on its card.
+   * `recorded` is false when the chat has it but the card write failed.
+   */
+  "feature.uatFeedback": { params: { dir: string; id: string; text: string }; result: { recorded: boolean } };
   /** Where a bug believed to come from `cause` (or null) would go (STORY-13): the proposal and every place it can go. */
   "bug.propose": { params: { dir: string; cause: string | null }; result: BugPlacements };
   /**

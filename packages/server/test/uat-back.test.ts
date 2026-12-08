@@ -118,7 +118,7 @@ describe("AC2: the failures go to the Dev Lead at once", () => {
     w.sendFails = "The chat is busy.";
     await result(0, "failed", { note: "x" });
     await result(1, "passed");
-    await expect(result(2, "passed")).rejects.toThrow("The chat is busy.");
+    await expect(result(2, "passed")).resolves.toEqual({ unsent: "The chat is busy." });
     expect(scenariosOf(w.onBranch()).map((s) => s.result)).toEqual(["failed", "passed", "passed"]);
     expect(uatStatusOf(w.onBranch())).toBe("ready");
     w.sendFails = null;
@@ -132,7 +132,7 @@ describe("AC2: the failures go to the Dev Lead at once", () => {
     w.others = [];
     await result(0, "failed", { note: "x", stop: false });
     await result(1, "passed");
-    await expect(result(2, "passed")).rejects.toThrow(CHANGES_REFUSALS.noLead);
+    await expect(result(2, "passed")).resolves.toEqual({ unsent: CHANGES_REFUSALS.noLead });
     expect(uatStatusOf(w.onBranch())).toBe("ready");
   });
 });

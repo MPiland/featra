@@ -9,7 +9,7 @@ import {
   type FeatureUat,
   type ScenarioResult,
 } from "@featra/work-format/uat";
-import type { FailNote } from "../../uat.ts";
+import type { FailNote, UatAnswer } from "../../uat.ts";
 import { Button } from "../controls/Button.tsx";
 import { CheckIcon, CircleIcon, CloseIcon, WarningIcon } from "../icons.tsx";
 import { Page, PageHeader } from "../Page.tsx";
@@ -72,6 +72,8 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
   const [current, setCurrent] = useState(() => resumeAt(list));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What the last click said of the failures' send: why it didn't go, or that the card didn't record it.
+  const [answer, setAnswer] = useState<UatAnswer | null>(null);
   const shown = run[current] ?? run[0];
   const at = shown === run[current] ? current : 0;
 
@@ -91,6 +93,7 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
       setError(r.error);
       return false;
     }
+    setAnswer(r);
     setCurrent(
       nextScenario(
         list.map((s, i) => (i === at ? { ...s, result } : s)),
@@ -142,16 +145,16 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
                 {error}
               </p>
             )}
-            <UatFailures id={feature.id} uat={feature.uat} />
+            <UatFailures id={feature.id} uat={feature.uat} answer={answer} />
             <UatCurrent
               key={`${shown.index}:${shown.scenario.title}`}
               scenario={shown.scenario}
-              closed={merge !== undefined || status === "sent"}
+              closed={merge !== undefined || status !== "ready"}
               busy={busy}
               onPass={() => void record("passed")}
               onFail={(note, stop) => record("failed", { note, stop })}
             />
-            {!merge && <UatFeedback id={feature.id} uat={feature.uat} />}
+            <UatFeedback id={feature.id} uat={feature.uat} closed={merge !== undefined} />
           </div>
         </div>
       )}

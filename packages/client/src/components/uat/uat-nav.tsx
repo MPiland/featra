@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState } from "r
 import type { FeatureRow, WorkList } from "@featra/work-format/work-list";
 import { UAT_COPY, type FeatureUat, type ScenarioResult } from "@featra/work-format/uat";
 import type { ReviewResult } from "../../card-pane.ts";
-import type { FailNote } from "../../uat.ts";
+import type { FailNote, UatAnswer } from "../../uat.ts";
 import type { ViewId } from "../../views.ts";
 import type { WorkBridge } from "../../work-list.ts";
 import { useWorkList } from "../work/useWorkList.ts";
@@ -23,11 +23,11 @@ export interface UatNav {
     title: string,
     result: ScenarioResult,
     more?: FailNote,
-  ) => Promise<ReviewResult>;
-  /** Sends the run's failures to the Dev Lead, where the send at the run's end didn't go. */
-  send: (feature: string) => Promise<ReviewResult>;
+  ) => Promise<UatAnswer>;
+  /** Sends the run's failures to the Dev Lead, where the send at the run's end didn't go, or again. */
+  send: (feature: string) => Promise<UatAnswer>;
   /** Sends feedback that isn't a failure to the Dev Lead. */
-  feedback: (feature: string, text: string) => Promise<ReviewResult>;
+  feedback: (feature: string, text: string) => Promise<UatAnswer>;
 }
 
 export const UatNavContext = createContext<UatNav | null>(null);

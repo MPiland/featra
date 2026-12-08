@@ -36,6 +36,12 @@ export interface UatResultParams {
   stop?: boolean;
 }
 
+/**
+ * What a `feature.uatResult` says once saved: null, or for the click that sends the failures to the Dev Lead, whether
+ * the card recorded them sent (`recorded`), or why they didn't go (`unsent`), the result saved all the same.
+ */
+export type UatResultAnswer = { recorded: boolean } | { unsent: string } | null;
+
 /** The `{ dir, id, scenario, title, result, note?, stop? }` params of `feature.uatResult`, or null. */
 export function uatResultParams(params: unknown): UatResultParams | null {
   const p = cardParams(params);

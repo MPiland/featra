@@ -33,7 +33,7 @@ import { clearDesignReviewFake, previewFake, withProof, type CardProof } from ".
 import { featureEndFakes, type FeatureActions } from "./card-server-features.ts";
 import { storyEndFakes, type StoryEndActions } from "./card-server-story-end.ts";
 import { storyFlowFakes, type StoryFlowActions } from "./card-server-story-flow.ts";
-import { uatFake } from "./card-server-uat.ts";
+import { uatFake, type UatFakeContext } from "./card-server-uat.ts";
 import type { UatBridge } from "../src/uat.ts";
 
 /** The card actions a test can set the server's answer to; each left out, the fake does what the server does. */
@@ -108,7 +108,9 @@ export function fakeCardServer(
   /** Each project's settings the server reads its cards with: UAT on or off (STORY-93). */
   configOf: (dir: string) => ProjectConfig = () => DEFAULT_CONFIG,
   /** The UAT run (STORY-94): the merge as the server last read it, and its answer to a Pass or Fail when a test sets it. */
-  uat: { readOf?: (dir: string, id: string) => UatMergeRead | undefined; answer?: UatBridge["uatResult"] } = {},
+  uat: Pick<UatFakeContext, "answer" | "lead"> & {
+    readOf?: (dir: string, id: string) => UatMergeRead | undefined;
+  } = {},
 ) {
   const cardSets = new Map(Object.entries(given));
   const watchers = new Map<string, Set<(u: CardUpdate) => void>>();

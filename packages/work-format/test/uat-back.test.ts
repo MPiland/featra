@@ -18,8 +18,6 @@ import {
   parseCard,
   parseMarkAffected,
   parseRouteFailure,
-  recordAcceptance,
-  recordEvidence,
   reopenedStory,
   runFailed,
   scenariosOf,
@@ -32,7 +30,6 @@ import {
   withFeedback,
   withFeedbackRouted,
   withFollowUp,
-  withScenarios,
   withSent,
   withUatResult,
   withUatStarted,
@@ -40,44 +37,9 @@ import {
   FEEDBACK_MESSAGES,
   feedbackRefusal,
   parseRouteFeedback,
-  type Card,
-  type Scenario,
 } from "../src/index.ts";
 import { at, config, feature, moves, story } from "./fixtures.ts";
-
-const ID = "FEAT-1";
-const on = { ...config, uat: true };
-const scenario = (title: string, from: string): Scenario => ({
-  title,
-  steps: ["Open the app", `Try ${title}`],
-  expected: `${title} works`,
-  story: from,
-});
-const A = scenario("Sign in", "STORY-1");
-const B = scenario("Sign out", "STORY-1");
-const C = scenario("Settings", "STORY-2");
-/** A finished, accepted and verified story of FEAT-1. */
-const done = (id: string) =>
-  recordEvidence(
-    recordAcceptance(moves(story(id, ID), [1, "In Progress"], [2, "Done"]), true, "user", at(3)),
-    "verified",
-    "system",
-    at(3),
-  );
-const ready = () => withScenarios(withUatStarted(feature(ID), at(5)), [A, B, C], "session:chat-1", at(6));
-/** Records results in order, as the run's clicks do, with `note` on each Fail. */
-const run = (card: Card, ...results: [number, "passed" | "failed", string?][]): Card =>
-  results.reduce((c, [i, r, note], n) => {
-    const next = withUatResult(c, i, scenariosOf(c)[i]!.title, r, at(10 + n), note);
-    if (!next) throw new Error(`refused ${i}`);
-    return next;
-  }, card);
-const must = (c: Card | string): Card => {
-  if (typeof c === "string") throw new Error(c);
-  return c;
-};
-/** A failed, B and C passed, and the failure sent to the Dev Lead. */
-const sent = () => withSent(run(ready(), [0, "failed", "No home page"], [1, "passed"], [2, "passed"]), at(20));
+import { A, B, C, done, ID, must, on, ready, run, sent } from "./uat-back-fixtures.ts";
 
 describe("AC1: Fail asks for a note, and a failed scenario keeps it", () => {
   it("saves the note with the Fail, and the card reads it back", () => {
