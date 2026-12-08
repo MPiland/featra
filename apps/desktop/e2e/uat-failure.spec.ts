@@ -195,8 +195,7 @@ test("A UAT failure goes back: its story reopened, then a follow-up run of the f
         ["Ship again", null, 2],
         ["Track", "passed", 1],
       ]);
-    // The Tester's own chat may have the window's attention: the run opens again from the UAT view.
-    await openRun(page);
+    // The run left open becomes the follow-up run once the Tester has marked it; a started chat takes no attention.
     await expect(run(page)).toContainText(`${UAT_COPY.run(2)} · ${UAT_COPY.progress(0, 2)}`, { timeout: 30_000 });
     const list = run(page).getByRole("navigation", { name: UAT_COPY.scenarios });
     await expect(list.locator(".uat-scenario-name")).toHaveText(["Ship", "Ship again"]);
