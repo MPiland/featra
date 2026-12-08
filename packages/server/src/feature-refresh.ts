@@ -6,14 +6,15 @@
  * Featra's own once the user accepted or approved it (feature-approvals.ts), and its Dev Lead is told what stays to do;
  * else it waits, saying why. A feature the user accepted by passing every UAT scenario (STORY-94) has its PR opened
  * whether or not that is on, and merges on its own once nothing stops it, as Approve's merge does; until then, or when
- * its checks fail, its facts say why.
+ * its checks fail, its facts say why. A try that fails is kept as its note, and so is a merge that leaves its branch
+ * checked out, its card there still In Progress, so the Work list and the card say what stays to do.
  */
 import { errorMessage, mergeStateOf, uatMerges, type FeatureMergeFacts } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
-import type { FeatureMerge } from "./feature-merge.ts";
+import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { mergedFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -29,6 +30,9 @@ export const waitingIn = (scan: Scan) =>
       .map((f) => f.id),
   );
 
+/** What the merge of a feature accepted at UAT left to say: it merged, with what stays to do, or why it failed. */
+export type UatNote = { merged: string } | { error: string };
+
 export interface FeatureRefreshDeps {
   scan: (dir: string) => Promise<Scan | null>;
   git: MergeGit;
@@ -40,6 +44,8 @@ export interface FeatureRefreshDeps {
   approvals: Pick<FeatureApprovals, "has" | "prune">;
   /** The facts last read, by `keyOf`. */
   facts: Map<string, FeatureMergeFacts>;
+  /** The notes the merges after UAT left, by `keyOf`. */
+  notes: Map<string, UatNote>;
   /** Whether GitHub was usable at each project's last read. */
   usable: Map<string, boolean>;
   closed: () => boolean;
@@ -48,7 +54,7 @@ export interface FeatureRefreshDeps {
 }
 
 export function createFeatureRefresh(deps: FeatureRefreshDeps) {
-  const { scan: scanDir, git, settings, log, merges, prs, read, approvals, facts, usable, closed, push } = deps;
+  const { scan: scanDir, git, settings, log, merges, prs, read, approvals, facts, notes, usable, closed, push } = deps;
 
   /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told what stays to do. */
   async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean) {
@@ -80,6 +86,21 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     return !same;
   }
 
+  /** Keeps `next` as feature `key`'s note after UAT, or forgets it; whether it changed. */
+  function setNote(key: string, next: UatNote | null): boolean {
+    const same = JSON.stringify(notes.get(key) ?? null) === JSON.stringify(next);
+    if (next) notes.set(key, next);
+    else notes.delete(key);
+    return !same;
+  }
+
+  /**
+   * Feature `look`, merged already: one accepted at UAT whose branch is still checked out keeps its card there, In
+   * Progress, so the note says it merged and what stays to do. Whether that changed.
+   */
+  const mergedNote = (key: string, look: FeatureLook) =>
+    setNote(key, look.root && uatMerges(look.card) ? { merged: MERGE_NOTES.checkedOut(look.branch, look.base) } : null);
+
   /**
    * Feature `look`'s PR merged on GitHub. At the commit its branch is at, it settles once the user accepted or approved
    * it; until they do, it waits for Approve, saying so. At another commit, settling would leave the branch's later
@@ -91,19 +112,26 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     if (atTip && (accepted || (await approvals.has(dir, look.scan, look.card.id)))) {
       await settleOutside(dir, look, url, !accepted);
       facts.delete(key);
+      mergedNote(key, look);
       return true;
     }
     return keep(key, mergedFacts(look, atTip));
   }
 
-  /** Merges feature `id`, which the user accepted at UAT, now that nothing stops it; whether it merged. */
+  /**
+   * Merges feature `id`, which the user accepted at UAT, now that nothing stops it; whether it merged. What stays to
+   * do, or why it failed, is kept as its note: the Work list and the card say it.
+   */
   async function mergeAfterUat(dir: string, id: string): Promise<boolean> {
+    const key = keyOf(dir, id);
     try {
       const { remains } = await merges.merge(dir, id);
       for (const note of remains) log(`${id} merged after UAT: ${note}`);
+      setNote(key, remains.length ? { merged: remains.join(" ") } : null);
       return true;
     } catch (err) {
       log(`${id} didn't merge after UAT: ${errorMessage(err)}`);
+      setNote(key, { error: errorMessage(err) });
       return false;
     }
   }
@@ -117,9 +145,12 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     await approvals.prune(dir, scan, waitingIn(scan));
     let changed = false;
     for (const { id, accepted } of seenOf(scan).features) {
-      const found = await lookAtLanded(git, scan, id);
-      if (!found || merges.isMerging(dir, id) || closed()) continue;
       const key = keyOf(dir, id);
+      const found = await lookAtLanded(git, scan, id);
+      if (closed()) return;
+      // Settled, or gone: a note on its merge after UAT is done with.
+      if (!found) changed = setNote(key, null) || changed;
+      if (!found || merges.isMerging(dir, id)) continue;
       // GitHub's merge first: a pull of the base afterwards puts the branch in its history, and it still settles.
       const pr = use && found.card.pr ? await prs.readNow(dir, id, found.card.pr) : null;
       if (closed()) return;
@@ -130,6 +161,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       // Merged already, with its branch still checked out: its cards stay there until it isn't (merge's note).
       if (await git.isAncestor(found.top, found.tip, `refs/heads/${found.base}`)) {
         changed = facts.delete(key) || changed;
+        changed = mergedNote(key, found) || changed;
         continue;
       }
       const look = use ? await openPr(dir, found) : found;
@@ -137,11 +169,16 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       if (use) await read.pushBehind(dir, look);
       const next = (await read.factsOf(dir, look, use)).facts;
       if (closed()) return;
-      if (uatMerges(look.card) && mergeStateOf(next).mergeable && (await mergeAfterUat(dir, id))) {
-        changed = facts.delete(key) || true;
+      const tried = uatMerges(look.card) && mergeStateOf(next).mergeable;
+      const before = JSON.stringify(notes.get(key) ?? null);
+      if (tried && (await mergeAfterUat(dir, id))) {
+        facts.delete(key);
+        changed = true;
         continue;
       }
-      changed = keep(key, next) || changed;
+      // Not tried: a failure from an earlier try no longer says why it waits.
+      if (!tried) setNote(key, null);
+      changed = keep(key, next) || JSON.stringify(notes.get(key) ?? null) !== before || changed;
     }
     if (changed) await push(dir);
   };

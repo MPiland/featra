@@ -4,11 +4,20 @@
  * opened. The PR is recorded on the feature's card by `system`. Why a try failed shows on the card, and Create PR
  * tries again.
  */
-import { GITHUB_COPY, prContent, serializeCard, setPr, toIso, type CardPr, type PrStatus } from "@featra/work-format";
+import {
+  GITHUB_COPY,
+  prContent,
+  serializeCard,
+  setPr,
+  toIso,
+  uatMerges,
+  type CardPr,
+  type PrStatus,
+} from "@featra/work-format";
 import { githubRemote } from "./github-detect.ts";
 import { createPr, openPrFor, pushStory, readPrAt, PR_NOTES, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 import type { CardLane } from "./card-lane.ts";
-import { lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
+import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -76,7 +85,9 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
       if (!look) return false;
       if (look.card.pr && look.card.pr !== url) return true;
       const next = setPr(look.card, url, "system", toIso(now()));
-      if (next !== look.card) await writeFeature(git, look, serializeCard(next), prMessage(id));
+      // A feature accepted at UAT merges without the user: its card can't be left changed in a checkout (ADR 0063).
+      const write = uatMerges(look.card) ? commitFeature : writeFeature;
+      if (next !== look.card) await write(git, look, serializeCard(next), prMessage(id));
       return true;
     });
 

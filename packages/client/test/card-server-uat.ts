@@ -1,15 +1,6 @@
-// The fake card server's UAT run (STORY-94): each Pass or Fail saved on the feature's card with work-format's rules,
-// and the Work list's merge as the server last read the feature's facts.
-import {
-  atUat,
-  UAT_MESSAGES,
-  withUatChecks,
-  withUatResult,
-  type Card,
-  type FeatureMergeFacts,
-  type ProjectConfig,
-  type WorkList,
-} from "@featra/work-format";
+// The fake card server's UAT run (STORY-94): each Pass or Fail saved on the feature's card with work-format's rules.
+// card-server.ts puts the merge as the server last read it on the Work list and the card.
+import { atUat, UAT_MESSAGES, withUatResult, type Card, type ProjectConfig } from "@featra/work-format";
 import type { ReviewResult } from "../src/card-pane.ts";
 import type { UatBridge } from "../src/uat.ts";
 
@@ -42,7 +33,3 @@ export function uatFake({ cardsIn, changed, calls, at, configOf, answer }: UatFa
     },
   };
 }
-
-/** The Work list with each merging feature's merge as the server last read its facts, which a test sets. */
-export const withUatFacts = (list: WorkList, facts: Record<string, FeatureMergeFacts> | undefined): WorkList =>
-  withUatChecks(list, (id) => facts?.[id]);

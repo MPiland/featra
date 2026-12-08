@@ -36,7 +36,7 @@ function Mark({ result }: { result: ScenarioResult | undefined }) {
   );
 }
 
-/** The merge once every scenario passed: on its way, merged, or stopped by failed checks. */
+/** The merge once every scenario passed: on its way, merged, or stopped by failed checks; with why, or what stays to do. */
 function MergeNote({ merge }: { merge: NonNullable<FeatureUat["merge"]> }) {
   const failed = merge.state === "failed";
   return (
@@ -44,7 +44,7 @@ function MergeNote({ merge }: { merge: NonNullable<FeatureUat["merge"]> }) {
       {failed ? <WarningIcon /> : <CheckIcon />}
       <span>
         {UAT_COPY.merge[merge.state](merge.base)}
-        {merge.state === "merging" && merge.reason && ` ${merge.reason}`}
+        {!failed && merge.reason && ` ${merge.reason}`}
       </span>
     </p>
   );
@@ -113,6 +113,12 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
   const shown = scenarios[current] ?? scenarios[0];
   const at = shown === scenarios[current] ? current : 0;
 
+  /** Shows scenario `i`; an error about another one no longer applies. */
+  function pick(i: number) {
+    setError(null);
+    setCurrent(i);
+  }
+
   async function record(result: ScenarioResult) {
     if (!nav || !shown) return;
     setBusy(true);
@@ -155,7 +161,7 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
                     className="uat-scenario"
                     data-control="nav"
                     aria-current={i === at ? "step" : undefined}
-                    onClick={() => setCurrent(i)}
+                    onClick={() => pick(i)}
                   >
                     <Mark result={s.result} />
                     <span className="uat-scenario-name">{s.title}</span>

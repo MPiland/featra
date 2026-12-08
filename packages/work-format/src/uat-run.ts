@@ -9,7 +9,7 @@ import { FEATURE_END_MESSAGES } from "./feature-end-copy.ts";
 import { featureMergeBlock, withFeatureAccepted, type FeatureMergeFacts } from "./feature-end.ts";
 import type { Card } from "./types.ts";
 import { scenariosOf, withScenariosSection } from "./uat.ts";
-import { allPassed, SCENARIO_RESULTS, type ScenarioResult, type UatMerge } from "./uat-types.ts";
+import { allPassed, SCENARIO_RESULTS, type FeatureUat, type ScenarioResult, type UatMerge } from "./uat-types.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 import type { FeatureRow, WorkList } from "./work-list-types.ts";
 
@@ -66,22 +66,37 @@ export function withUatResult(
   return allPassed(scenariosOf(next)) ? withFeatureAccepted(next, "user", at) : next;
 }
 
-/**
- * A merging feature's merge as the server last read it: `failed` when its checks failed, else `merging` with what it
- * waits on now. Unchanged before the first read.
- */
-export function uatMergeWith(merge: UatMerge, facts: FeatureMergeFacts | undefined): UatMerge {
-  if (merge.state !== "merging" || !facts) return merge;
-  const blocked = featureMergeBlock(facts);
-  const base = merge.base;
-  if (blocked === FEATURE_END_MESSAGES.failed) return { state: "failed", base, reason: blocked };
-  return blocked ? { state: "merging", base, reason: blocked } : { state: "merging", base };
+/** What the server last read of a feature's merge after UAT, which its card doesn't keep. */
+export interface UatMergeRead {
+  /** What the merge waits on. */
+  facts?: FeatureMergeFacts;
+  /** It merged, and what stays to do: its branch is still checked out, so its card there still says In Progress. */
+  merged?: string;
+  /** Why the last try to merge it failed. */
+  error?: string;
 }
 
-const rowWith = (row: FeatureRow, factsOf: (id: string) => FeatureMergeFacts | undefined): FeatureRow =>
-  row.id && row.uat?.merge ? { ...row, uat: { ...row.uat, merge: uatMergeWith(row.uat.merge, factsOf(row.id)) } } : row;
+/**
+ * A merging feature's merge as the server last read it: `merged` once it merged, saying what stays to do; `failed`
+ * when its checks failed; else `merging` with what it waits on now, or why the last try failed. Unchanged before the
+ * first read.
+ */
+export function uatMergeWith(merge: UatMerge, read: UatMergeRead | undefined): UatMerge {
+  const base = merge.base;
+  if (merge.state === "merging" && read?.merged) return { state: "merged", base, reason: read.merged };
+  if (merge.state !== "merging" || !read) return merge;
+  const blocked = read.facts ? featureMergeBlock(read.facts) : null;
+  if (blocked === FEATURE_END_MESSAGES.failed) return { state: "failed", base, reason: blocked };
+  const reason = read.error ?? blocked;
+  return reason ? { state: "merging", base, reason } : { state: "merging", base };
+}
 
-/** The work list with each merging feature's merge as the server last read its facts (`factsOf`). */
-export function withUatChecks(list: WorkList, factsOf: (id: string) => FeatureMergeFacts | undefined): WorkList {
-  return { ...list, epics: list.epics.map((e) => ({ ...e, features: e.features.map((f) => rowWith(f, factsOf)) })) };
+/** `uat` with its merge as the server last read it (`read`). */
+export const uatWithRead = <T extends { uat?: FeatureUat }>(of: T, read: UatMergeRead | undefined): T =>
+  of.uat?.merge ? { ...of, uat: { ...of.uat, merge: uatMergeWith(of.uat.merge, read) } } : of;
+
+/** The work list with each merging feature's merge as the server last read it (`readOf`). */
+export function withUatChecks(list: WorkList, readOf: (id: string) => UatMergeRead | undefined): WorkList {
+  const rowWith = (row: FeatureRow) => (row.id ? uatWithRead(row, readOf(row.id)) : row);
+  return { ...list, epics: list.epics.map((e) => ({ ...e, features: e.features.map(rowWith) })) };
 }

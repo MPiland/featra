@@ -15,6 +15,7 @@ import {
   type CardPr,
   type FeatureMergeFacts,
   type FeatureMergeState,
+  type UatMergeRead,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
@@ -28,7 +29,7 @@ import { createFeatureFacts } from "./feature-facts.ts";
 import { lookAt, type FeatureLook } from "./feature-look.ts";
 import { createFeatureMerge } from "./feature-merge.ts";
 import { createFeaturePrs } from "./feature-pr.ts";
-import { createFeatureRefresh, keyOf, waitingIn } from "./feature-refresh.ts";
+import { createFeatureRefresh, keyOf, waitingIn, type UatNote } from "./feature-refresh.ts";
 import { seenOf, unfinished } from "./feature-seen.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
@@ -60,6 +61,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
   const { scan: scanDir, observe, allowed, settings, now, timers, log } = deps;
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const facts = new Map<string, FeatureMergeFacts>();
+  const notes = new Map<string, UatNote>();
   const seen = new Map<string, ReturnType<typeof seenOf>>();
   const usable = new Map<string, boolean>();
   /** The user's Approves not on their feature's branch yet: a PR merged on GitHub settles with them, after a restart too. */
@@ -102,6 +104,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     read,
     approvals,
     facts,
+    notes,
     usable,
     closed: () => closed,
     push,
@@ -135,7 +138,8 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       prs.forget(dir);
       read.forget(dir);
       approvals.forget(dir);
-      for (const key of facts.keys()) if (key.startsWith(keyOf(dir, ""))) facts.delete(key);
+      for (const map of [facts, notes])
+        for (const key of map.keys()) if (key.startsWith(keyOf(dir, ""))) map.delete(key);
     };
   }
 
@@ -212,8 +216,15 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       return known ? mergeStateOf(known) : undefined;
     },
 
-    /** What finished feature `id`'s merge waits on, as last read; undefined before the first read. */
-    facts: (dir: string, id: string): FeatureMergeFacts | undefined => facts.get(keyOf(dir, id)),
+    /**
+     * The merge after UAT of finished feature `id` as last read (STORY-94): what it waits on, and that it merged or why
+     * its last try failed; undefined before the first read.
+     */
+    uatRead(dir: string, id: string): UatMergeRead | undefined {
+      const key = keyOf(dir, id);
+      const [known, note] = [facts.get(key), notes.get(key)];
+      return known || note ? { ...(known ? { facts: known } : {}), ...note } : undefined;
+    },
 
     /** What the card pane shows of a finished feature's PR. */
     prState(dir: string, id: string): CardPr | undefined {

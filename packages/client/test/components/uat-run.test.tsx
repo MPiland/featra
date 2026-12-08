@@ -18,6 +18,7 @@ import {
   type Card,
   type FeatureMergeFacts,
   type Scenario,
+  type UatMergeRead,
 } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
 import { PROJECT, renderApp, sidebar } from "../harness.tsx";
@@ -161,6 +162,15 @@ describe("AC2 and AC3: each Pass or Fail is saved, and the run shows its progres
     expect(current("Sign in")).toBeTruthy();
     expect(progress()).toBe("0 of 2 passed");
   });
+
+  it("stops saying why once the user picks another scenario", async () => {
+    const app = await openRun(ready, { uatResult: async () => ({ ok: false, error: UAT_MESSAGES.changed }) });
+    await click(app, "Sign in", UAT_COPY.pass);
+    expect(await within(run()).findByRole("alert")).toBeTruthy();
+    await app.user.click(within(list()).getByRole("button", { name: /Sign out/ }));
+    expect(current("Sign out")).toBeTruthy();
+    expect(within(run()).queryByRole("alert")).toBeNull();
+  });
 });
 
 /** Opens the run and passes both scenarios. */
@@ -186,7 +196,7 @@ describe("AC4 and AC5: every scenario passed accepts the feature, which merges o
   });
 
   it("says what the merge waits on, as the server last read it", async () => {
-    const app = await passAll({ uatFacts: { "FEAT-2": FACTS } });
+    const app = await passAll({ uatReads: { "FEAT-2": { facts: FACTS } } });
     expect(app.calls.filter((c) => c.startsWith("uatResult:"))).toHaveLength(2);
     expect(within(run()).getByRole("status").textContent).toBe(
       `${UAT_COPY.merge.merging("main")} ${FEATURE_END_MESSAGES.running}`,
@@ -194,9 +204,9 @@ describe("AC4 and AC5: every scenario passed accepts the feature, which merges o
   });
 
   it("says its checks failed, and that it isn't merged, while CI fails", async () => {
-    const facts: Record<string, FeatureMergeFacts> = {};
-    const app = await passAll({ uatFacts: facts });
-    facts["FEAT-2"] = { ...FACTS, checks: "failed" };
+    const reads: Record<string, UatMergeRead> = {};
+    const app = await passAll({ uatReads: reads });
+    reads["FEAT-2"] = { facts: { ...FACTS, checks: "failed" } };
     app.pushCard(PROJECT.dir, feature(app));
     const note = within(run()).getByRole("status");
     expect(note.dataset.merge).toBe("failed");
@@ -225,5 +235,38 @@ describe("AC4 and AC5: every scenario passed accepts the feature, which merges o
     const line = pane.querySelector<HTMLElement>(".card-uat")!;
     expect(line.dataset.uat).toBe("merging");
     expect(line.textContent).toContain(UAT_COPY.mergeStatus.merging);
+  });
+});
+
+/** The feature's card's UAT line, opened from the run. */
+async function cardLine(app: App) {
+  await app.user.click(within(run()).getByRole("button", { name: UAT_COPY.openCard }));
+  const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+  return pane.querySelector<HTMLElement>(".card-uat")!;
+}
+
+describe("STORY-94 review: the run and the card say the same of the merge", () => {
+  it("says on the card too that its checks failed", async () => {
+    const app = await passAll({ uatReads: { "FEAT-2": { facts: { ...FACTS, checks: "failed" } } } });
+    const line = await cardLine(app);
+    expect(line.dataset.uat).toBe("failed");
+    expect(line.textContent).toContain(UAT_COPY.mergeStatus.failed);
+  });
+
+  it("says why the last try to merge failed while it still waits", async () => {
+    const why = "Couldn't merge the PR: base branch was modified.";
+    await passAll({ uatReads: { "FEAT-2": { facts: { ...FACTS, checks: "passed" }, error: why } } });
+    expect(within(run()).getByRole("status").textContent).toBe(`${UAT_COPY.merge.merging("main")} ${why}`);
+  });
+
+  it("says it merged, and to switch to main, while its branch is still checked out; the card says merged", async () => {
+    const note = "feature/FEAT-2 is still open in the project, so its cards stay there. Switch the project to main.";
+    const app = await passAll({ uatReads: { "FEAT-2": { merged: note } } });
+    const status = within(run()).getByRole("status");
+    expect(status.dataset.merge).toBe("merged");
+    expect(status.textContent).toBe(`${UAT_COPY.merge.merged("main")} ${note}`);
+    const line = await cardLine(app);
+    expect(line.dataset.uat).toBe("merged");
+    expect(line.textContent).toContain(UAT_COPY.mergeStatus.merged);
   });
 });

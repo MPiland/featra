@@ -5,10 +5,10 @@ import type {
   CardPr,
   ChecksView,
   DiffStat,
-  FeatureMergeFacts,
   FeatureMergeState,
   NeedsList,
   ProofView,
+  UatMergeRead,
 } from "@featra/work-format";
 import type { CopyActionResult } from "@featra/work-format/protocol";
 import type { WorkList } from "@featra/work-format/work-list";
@@ -100,10 +100,11 @@ export interface HostOptions extends ChatHost, RolesHost {
   /** Whether an accepted feature can merge to main now, and why not, by feature id (STORY-14). */
   cardMerges?: Record<string, FeatureMergeState>;
   /**
-   * What the server last read of a feature's merge, by id, once every UAT scenario passed (STORY-94): the Work list says
-   * its checks failed from it. Mutable: a test changes it, then pushes a card.
+   * What the server last read of a feature's merge, by id, once every UAT scenario passed (STORY-94): the Work list and
+   * the card say from it that its checks failed, why a merge failed, or that it merged. Mutable: a test changes it, then
+   * pushes a card.
    */
-  uatFacts?: Record<string, FeatureMergeFacts>;
+  uatReads?: Record<string, UatMergeRead>;
   /** What the server answers to a UAT run's Pass or Fail. Default: it saves it on the card as the server does. */
   uatResult?: UatBridge["uatResult"];
   /** What git says each story, bug or feature changed, by id, on the review screen (STORY-69). Default: unknown. */

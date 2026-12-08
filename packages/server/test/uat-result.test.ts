@@ -3,9 +3,12 @@
  * card lane and UAT service, and work-format's rules (uat-world.ts). Each Pass or Fail is written to the card on the
  * feature's branch; the one that makes every scenario passed records the user's Accept. Only the chat manager is faked.
  */
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { evidenceState, scenariosOf, UAT_MESSAGES, type ReadyItem, type Scenario } from "@featra/work-format";
-import { uatWorld, type UatWorld } from "./uat-world.ts";
+import { withoutInheritedGitConfig } from "./git-config-env.ts";
+import { BRANCH, uatWorld, type UatWorld } from "./uat-world.ts";
 
 const ONE: Scenario = {
   title: "Sign in",
@@ -46,6 +49,41 @@ describe("STORY-94 AC2: each Pass or Fail is saved on the feature's card", () =>
   it("refuses a result once the scenarios changed, writing nothing", async () => {
     await expect(result(0, "Sign out", "passed")).rejects.toThrow(UAT_MESSAGES.changed);
     expect(scenariosOf(w.onBranch()).map((s) => s.result)).toEqual([undefined, undefined]);
+  });
+});
+
+/** FEAT-1's branch checked out in a worktree of the project, and the scan that finds its card there. */
+async function checkedOut(): Promise<string> {
+  const tree = join(w.repo.root, "feature");
+  w.repo.git(w.repo.main, "worktree", "add", "-q", tree, BRANCH);
+  await w.settle();
+  return tree;
+}
+
+describe("STORY-94 review: with the feature's branch checked out, each result is committed there", () => {
+  // The repository's own hook must run, also under the pre-commit hook's `-c core.hooksPath`.
+  withoutInheritedGitConfig();
+
+  it("leaves nothing uncommitted in the way of switching to the base after the merge", async () => {
+    const tree = await checkedOut();
+    await result(0, "Sign in", "passed");
+    await result(1, "Sign out", "passed");
+    expect(w.repo.git(tree, "status", "--porcelain")).toBe("");
+    const card = w.onBranch();
+    expect(scenariosOf(card).map((s) => s.result)).toEqual(["passed", "passed"]);
+    expect(evidenceState(card).accepted).toBe(true);
+  });
+
+  it("puts the card back, and says why, when git refuses the commit", async () => {
+    const tree = await checkedOut();
+    const hooks = join(w.repo.root, "hooks");
+    await mkdir(hooks);
+    await writeFile(join(hooks, "pre-commit"), "#!/bin/sh\necho 'hook says no' >&2\nexit 1\n", { mode: 0o755 });
+    w.repo.git(w.repo.main, "config", "core.hooksPath", hooks);
+    const before = await w.repo.read(tree, "FEAT-1");
+    await expect(result(0, "Sign in", "passed")).rejects.toThrow(UAT_MESSAGES.notCommitted("FEAT-1", "hook says no"));
+    expect(await w.repo.read(tree, "FEAT-1")).toBe(before);
+    expect(w.repo.git(tree, "status", "--porcelain")).toBe("");
   });
 });
 

@@ -35,7 +35,7 @@ import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { lookAt, writeFeature } from "./feature-look.ts";
+import { commitFeature, lookAt, writeFeature } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
@@ -213,7 +213,7 @@ export function createUat(deps: UatDeps) {
 
     /**
      * The UAT run's Pass or Fail on one scenario of feature `id` (STORY-94), written into it on the card where its branch
-     * has it. The click that makes every scenario passed records the user's Accept as well; the merge follows on its own
+     * has it, and committed there where the branch is checked out (feature-look's `commitFeature`). The click that makes every scenario passed records the user's Accept as well; the merge follows on its own
      * (feature-refresh). Refused when it isn't waiting at UAT, or its scenarios changed since the run showed them.
      */
     async result(p: UatResultParams): Promise<null> {
@@ -225,7 +225,7 @@ export function createUat(deps: UatDeps) {
         const next = withUatResult(look.card, p.scenario, p.title, p.result, toIso(now()));
         if (!next) throw new ApiError(UAT_MESSAGES.changed);
         const accepted = next.history.length > look.card.history.length;
-        await writeFeature(git, look, serializeCard(next), `${id}: ${accepted ? ACCEPTED : RESULT}`);
+        await commitFeature(git, look, serializeCard(next), `${id}: ${accepted ? ACCEPTED : RESULT}`);
       });
       await scanDir(dir).catch(() => null);
       return null;

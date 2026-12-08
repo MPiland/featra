@@ -204,26 +204,41 @@ describe("the merge after UAT (AC4, AC5)", () => {
   it("says its checks failed when CI fails, else what the merge waits on", () => {
     const merging = { state: "merging" as const, base: "main" };
     expect(uatMergeWith(merging, undefined)).toEqual(merging);
-    expect(uatMergeWith(merging, { ...FACTS, checks: "failed" })).toEqual({
+    expect(uatMergeWith(merging, { facts: { ...FACTS, checks: "failed" } })).toEqual({
       state: "failed",
       base: "main",
       reason: FEATURE_END_MESSAGES.failed,
     });
-    expect(uatMergeWith(merging, { ...FACTS, checks: "running" })).toEqual({
+    expect(uatMergeWith(merging, { facts: { ...FACTS, checks: "running" } })).toEqual({
       ...merging,
       reason: FEATURE_END_MESSAGES.running,
     });
-    expect(uatMergeWith(merging, FACTS)).toEqual(merging);
+    expect(uatMergeWith(merging, { facts: FACTS })).toEqual(merging);
     // A conflict comes before the checks: it isn't a failed check, and the merge still waits.
-    expect(uatMergeWith(merging, { ...FACTS, conflicts: true, checks: "failed" }).state).toBe("merging");
+    expect(uatMergeWith(merging, { facts: { ...FACTS, conflicts: true, checks: "failed" } }).state).toBe("merging");
     const merged = { state: "merged" as const, base: "main" };
-    expect(uatMergeWith(merged, { ...FACTS, checks: "failed" })).toEqual(merged);
+    expect(uatMergeWith(merged, { facts: { ...FACTS, checks: "failed" } })).toEqual(merged);
+  });
+
+  it("says it merged, with what stays to do, while its card still says In Progress", () => {
+    const merging = { state: "merging" as const, base: "main" };
+    const note = "feature/1 is still open in the project. Switch the project to main.";
+    expect(uatMergeWith(merging, { merged: note })).toEqual({ state: "merged", base: "main", reason: note });
+    expect(uatMergeWith(merging, { merged: note, facts: { ...FACTS, checks: "failed" } }).state).toBe("merged");
+  });
+
+  it("says why the last try to merge failed while it still waits, but checks that failed come first", () => {
+    const merging = { state: "merging" as const, base: "main" };
+    const error = "Required reviews are missing.";
+    expect(uatMergeWith(merging, { facts: FACTS, error })).toEqual({ ...merging, reason: error });
+    expect(uatMergeWith(merging, { error })).toEqual({ ...merging, reason: error });
+    expect(uatMergeWith(merging, { facts: { ...FACTS, checks: "failed" }, error }).state).toBe("failed");
   });
 
   it("puts the merge as last read on the Work list's row", () => {
     const all = run(ready(), [0, "passed"], [1, "passed"]);
     const raw = buildWorkList({ cards: cardsOf(all).map(owned), stale: [], problems: [] }, on);
-    const failed = withUatChecks(raw, (id) => (id === ID ? { ...FACTS, checks: "failed" } : undefined));
+    const failed = withUatChecks(raw, (id) => (id === ID ? { facts: { ...FACTS, checks: "failed" } } : undefined));
     const list = normalizeWorkList(JSON.parse(JSON.stringify(failed)));
     const row = list.epics.flatMap((e) => e.features).find((f) => f.id === ID);
     expect(row?.uat?.merge).toEqual({ state: "failed", base: "main", reason: FEATURE_END_MESSAGES.failed });

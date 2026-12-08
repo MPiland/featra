@@ -36,7 +36,7 @@ export function createFeatureApi({ features, changes, uat, card }: FeatureApiDep
   return async (method: FeatureMethod, params: unknown) => {
     const [dir, id] = card(params);
     if (method === "feature.writeScenarios" || method === "feature.uatResult") {
-      if (!uat) throw new ApiError(UAT_MESSAGES.noSave);
+      if (!uat) throw new ApiError(method === "feature.uatResult" ? UAT_MESSAGES.noResult : UAT_MESSAGES.noSave);
       if (method === "feature.writeScenarios") return uat.retry(dir, id);
       const p = uatResultParams(params);
       if (!p) throw new ApiError("Expected { dir, id, scenario, title, result }.");

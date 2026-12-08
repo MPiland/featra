@@ -16,7 +16,7 @@ export interface WorkApiDeps {
   copies: CopyActions;
   prs: Pick<StoryPrs, "decorate">;
   /** What each finished feature's merge waits on, as last read: a feature accepted at UAT says its checks failed. */
-  features?: Pick<FeatureEnd, "facts">;
+  features?: Pick<FeatureEnd, "uatRead">;
   /** The folder if it is an open project; throws otherwise. */
   allow: (dir: string) => string;
   /** The open project a request's `{ dir }` names; throws otherwise. */
@@ -31,7 +31,7 @@ export function createWorkApi({ watches, allowed, copies, prs, features, allow, 
       // and each feature accepted at UAT, its merge as last read (STORY-94).
       const { value, stop } = await watches.observe(
         dir,
-        (_scan, list) => withUatChecks(prs.decorate(dir, list), (feature) => features?.facts(dir, feature)),
+        (_scan, list) => withUatChecks(prs.decorate(dir, list), (feature) => features?.uatRead(dir, feature)),
         (next) => {
           // A project closed since: say nothing more about it.
           if (allowed.has(dir)) connection.push("work.list", id, next);

@@ -42,6 +42,8 @@ export const UAT_MESSAGES = {
   notWaiting: (id: string) => `${id} isn't waiting at UAT.`,
   notTester: "Only the feature's Tester saves its scenarios.",
   noSave: "Saving scenarios isn't available here.",
+  noResult: "Saving UAT results isn't available here.",
+  notCommitted: (id: string, why: string) => `Couldn't commit ${id}'s card, so nothing was saved. ${why}`,
   notStuck: (id: string) => `${id} has a Tester on it, or isn't waiting at UAT.`,
   changed: "The scenarios changed. Open the run again.",
   saved: (id: string, n: number) => `Saved ${n} ${n === 1 ? "scenario" : "scenarios"} for ${id}. It is ready to test.`,

@@ -24,7 +24,6 @@ import { EMPTY_WORK_LIST, type WorkList } from "@featra/work-format/work-list";
 import { DEFAULT_CONFIG, type Card } from "@featra/work-format";
 import { fakeBugServer } from "./bug-server.ts";
 import { EDIT_AT, fakeCardServer } from "./card-server.ts";
-import { uatFake, withUatFacts } from "./card-server-uat.ts";
 import { fakeChatServer, uatIn } from "./chat-server.ts";
 import type { HostOptions } from "./harness-options.ts";
 import { fakeChecksServer } from "./checks-server.ts";
@@ -86,7 +85,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     host.cards ?? {},
     calls,
     (dir, next) => {
-      for (const l of watchers.get(dir) ?? []) l({ list: withUatFacts(next, host.uatFacts), error: null });
+      for (const l of watchers.get(dir) ?? []) l({ list: next, error: null });
     },
     host.sendBack,
     host.review,
@@ -97,14 +96,14 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     (_dir, id) => host.cardMerges?.[id],
     (_dir, id) => host.cardProof?.[id],
     configOf,
+    { readOf: (_dir, id) => host.uatReads?.[id], answer: host.uatResult },
   );
   const chats: ReturnType<typeof fakeChatServer> = fakeChatServer(calls, host);
   const roles = fakeRolesServer(calls, host);
   const needs = fakeNeedsServer(host.needs);
   const browser = fakeBrowserHost(calls, host.browserStart);
   const updates = fakeUpdatesHost(calls, host.update, host.updateCheck);
-  const listOf = (dir: string) =>
-    withUatFacts(cards.listOf(dir) ?? workLists.get(dir) ?? EMPTY_WORK_LIST, host.uatFacts);
+  const listOf = (dir: string) => cards.listOf(dir) ?? workLists.get(dir) ?? EMPTY_WORK_LIST;
   const bridge: FeatraBridge = {
     platform,
     uiState: {
@@ -185,14 +184,6 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
       ...cards.bridge,
       ...fakeReviewServer(cards, { diffs: host.reviewDiffs, askRefusal: host.askChangesRefusal, calls, at: EDIT_AT }),
       ...fakeEvidenceServer(host.evidence ?? {}, calls),
-      ...uatFake({
-        cardsIn: cards.cardsIn,
-        changed: cards.changed,
-        calls,
-        at: EDIT_AT,
-        configOf,
-        answer: host.uatResult,
-      }),
     },
     // Records which element had focus when the command reached the host: that is the field it acts on.
     chats: chats.bridge,
