@@ -26,6 +26,8 @@ export * from "./draft-writer.ts";
 export * from "./log-writer.ts";
 export * from "./feature-start.ts";
 export * from "./feature-summary.ts";
+export * from "./card-lane.ts";
+export * from "./uat-service.ts";
 export * from "./feature-changes.ts";
 export * from "./story-spawn.ts";
 export * from "./card-report.ts";

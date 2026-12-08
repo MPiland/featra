@@ -60,7 +60,8 @@
     "./status-tones": "./src/status-tones.ts",
     "./pr-stage": "./src/pr-stage.ts",
     "./versions": "./src/versions.ts",
-    "./updates": "./src/updates.ts"
+    "./updates": "./src/updates.ts",
+    "./uat": "./src/uat-types.ts"
   },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

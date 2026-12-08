@@ -2,7 +2,14 @@
 // test moves by hand. Which are due, and what an answer closes, are work-format's real rules (`dueItems`, `nextAsks`
 // through the chat row); only the clock and the socket are faked.
 import { act } from "react";
-import { dueItems, type Ask, type ChatEvent, type InboxItem, type PendingAsk } from "@featra/work-format";
+import {
+  dueItems,
+  type Ask,
+  type ChatEvent,
+  type InboxItem,
+  type PendingAsk,
+  type ReadyItem,
+} from "@featra/work-format";
 import type { InboxBridge, InboxUpdate } from "../src/inbox.ts";
 
 /** What the Inbox shows of the chat a request belongs to. */
@@ -37,12 +44,15 @@ export function fakeInboxServer() {
       w.wait,
       now,
     );
+  /** The features ready to test across the projects (STORY-93), as the server's UAT service tells them. */
+  let ready: ReadyItem[] = [];
   const send = (w: Watcher) => {
     const items = itemsOf(w);
-    const ids = items.map((i) => keyOf(i.chat, i.request.id)).join();
+    const mine = ready.filter((r) => w.dir === null || r.project === w.dir);
+    const ids = JSON.stringify([items.map((i) => keyOf(i.chat, i.request.id)), mine]);
     if (ids === w.sent) return;
     w.sent = ids;
-    w.listener({ inbox: { items }, error: null });
+    w.listener({ inbox: { items, ...(mine.length ? { ready: mine } : {}) }, error: null });
   };
   const bridge: InboxBridge = {
     watch(dir, wait, listener) {
@@ -82,6 +92,12 @@ export function fakeInboxServer() {
     advance: (ms: number) =>
       act(() => {
         now += ms;
+        for (const w of watchers) send(w);
+      }),
+    /** The Tester saved a feature's scenarios: the server tells the Inbox the features ready to test. */
+    ready: (items: ReadyItem[]) =>
+      act(() => {
+        ready = items;
         for (const w of watchers) send(w);
       }),
     watching: () => watchers.size,

@@ -13,6 +13,7 @@ import {
   inboxParams,
   type Inbox,
   type NeedsList,
+  type ReadyItem,
   type ServerMethod,
   type ServerMethods,
 } from "@featra/work-format";
@@ -28,6 +29,7 @@ import type { AttachmentRules } from "@featra/work-format/attachment-files";
 import type { ImageAttachment, ImageLimits } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 import type { Connection } from "./api.ts";
+import type { UatService } from "./uat-service.ts";
 
 const NEEDS_UNAVAILABLE = "Project needs aren't available.";
 
@@ -51,6 +53,8 @@ export interface ChatApiDeps {
   busy?: (dir: string, id: string) => string | null;
   /** Watches what every open project needs (STORY-66). Without it `needs.watch` is refused. */
   needs?: (listener: (needs: NeedsList) => void) => Promise<{ needs: NeedsList; stop: () => void }>;
+  /** The features ready to test (STORY-93), told in the Inbox beside the requests. */
+  uat?: Pick<UatService, "watch">;
   /** Reads the images a message is sent with (STORY-76), from the attachments folder; by default the temp folder's. */
   images?: (paths: readonly string[], takes: ImageLimits | undefined) => Promise<ImageAttachment[]>;
   /** A sent screenshot as a data URL for the thread (STORY-76), from the attachments folder; by default the temp folder's. */
@@ -72,6 +76,7 @@ export function createChatApi({
   project,
   busy = () => null,
   needs,
+  uat,
   images = (paths, takes) => readAttachments(undefined, paths, takes),
   image = (path) => readImage(undefined, path),
   files = (paths, rules, takes) => readFiles(undefined, paths, rules, takes),
@@ -203,11 +208,33 @@ export function createChatApi({
         // Chats of a project that is no longer open are closed with it, so one Inbox over every project never shows them.
         const open = (inbox: Inbox): Inbox =>
           dir === null ? { items: inbox.items.filter((i) => allowed.has(i.project ?? "")) } : inbox;
-        const { inbox, stop } = chats.watchInbox(dir, p.waitMs, (next) => {
-          if (dir === null || allowed.has(dir)) connection.push("inbox.list", id, open(next));
+        // Features ready to test (STORY-93) are told beside the requests, for this project or every open one.
+        const mine = (items: readonly ReadyItem[]) =>
+          items.filter((i) => (dir === null ? allowed.has(i.project) : i.project === dir));
+        const both = (inbox: Inbox, ready: ReadyItem[]): Inbox =>
+          ready.length ? { ...open(inbox), ready } : open(inbox);
+        const push = () => {
+          if (dir === null || allowed.has(dir)) connection.push("inbox.list", id, both(held, ready));
+        };
+        let ready: ReadyItem[] = [];
+        let held: Inbox = { items: [] };
+        const chatWatch = chats.watchInbox(dir, p.waitMs, (next) => {
+          held = next;
+          push();
         });
-        connection.keep(id, stop);
-        return open(inbox);
+        held = chatWatch.inbox;
+        const readyWatch = uat?.watch((next) => {
+          const kept = mine(next);
+          if (JSON.stringify(kept) === JSON.stringify(ready)) return;
+          ready = kept;
+          push();
+        });
+        ready = mine(readyWatch?.ready ?? []);
+        connection.keep(id, () => {
+          chatWatch.stop();
+          readyWatch?.stop();
+        });
+        return both(held, ready);
       }
       case "inbox.asked": {
         const p = askedParams(params);

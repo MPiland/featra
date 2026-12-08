@@ -1,6 +1,6 @@
 /**
  * Roles: what a chat starts from (CONTEXT.md, Role preset). Each one is a prompt appended to the agent's own system
- * prompt, plus the model, effort and permission mode the chat starts with. The five built-in roles live here, in one
+ * prompt, plus the model, effort and permission mode the chat starts with. The six built-in roles live here, in one
  * module; STORY-6 adds custom and provider roles beside them through the server's role registry.
  */
 import { CHANGE_GROUP_LIST, CHANGELOG_FILE } from "./changelog.ts";
@@ -11,6 +11,7 @@ import {
   type ModeInfo,
   type SettingsProvider,
 } from "./modes.ts";
+import { SAVE_SCENARIOS_TOOL, TESTER_ROLE } from "./uat-types.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 /** How hard the model thinks, as the Agent SDK takes it per query. */
@@ -27,7 +28,7 @@ export const PROVIDERS: readonly ProviderId[] = ["claude"];
 
 /** Where a role comes from: Featra itself, the project's own file, or an agent definition a provider keeps. */
 export type RoleSource =
-  /** One of the five; `edited` when `.featra/roles/<id>.md` overrides it. */
+  /** One of the six; `edited` when `.featra/roles/<id>.md` overrides it. */
   | { kind: "built-in"; edited: boolean }
   /** A file in `.featra/roles/`. */
   | { kind: "custom" }
@@ -113,7 +114,7 @@ export const DEV_LEAD_CHANGELOG_RULE =
 /** The Dev Lead's role id: the one role whose chats may make the Dev Lead's own calls, such as a feature's summary. */
 export const DEV_LEAD_ROLE = "dev-lead";
 
-/** The five built-in roles, in the order the picker lists them. */
+/** The six built-in roles, in the order the picker lists them. */
 export const BUILT_IN_ROLES: readonly Role[] = [
   role(
     "researcher",
@@ -156,6 +157,16 @@ export const BUILT_IN_ROLES: readonly Role[] = [
     "medium",
     "You are QA on a Featra project. Test the story against its acceptance criteria, try the edge cases, and " +
       "report what fails with the steps to reproduce it.",
+  ),
+  role(
+    TESTER_ROLE,
+    "Tester",
+    "sonnet",
+    "medium",
+    "You are the Tester on a Featra project. Write the user acceptance test scenarios for a finished feature from " +
+      "its own and its stories' descriptions and acceptance criteria, never from the code: they check what the user " +
+      "was promised. Each scenario has a short title, the steps the user takes in the product, the result they " +
+      `should see and the story it comes from. Save them with ${SAVE_SCENARIOS_TOOL}. Don't change code.`,
   ),
 ];
 

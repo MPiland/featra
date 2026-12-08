@@ -18,6 +18,8 @@ import {
   starter,
   SERVER_HOST,
   isRecord,
+  parseScenariosInput,
+  UAT_MESSAGES,
   type KnowledgePermission,
 } from "@featra/work-format";
 import { callName, type ActionRequestService } from "./action-request.ts";
@@ -36,6 +38,7 @@ import type { StorySpawn } from "./story-spawn.ts";
 import type { LogWriter } from "./log-writer.ts";
 import type { McpServerSpec } from "./provider.ts";
 import { sameSecret } from "./secret.ts";
+import type { UatService } from "./uat-service.ts";
 
 /** The name agents see: their tools are `mcp__featra__<tool>` (Claude). */
 export const MCP_NAME = "featra";
@@ -74,6 +77,8 @@ export interface AgentBridgeDeps extends Omit<LeadCallDeps, "mcpRefusal"> {
   actions?: ActionRequestService;
   /** Drives the Browser pane for agents whose browser tools are on (STORY-40). Without it they are always off. */
   browser?: BrowserAgent;
+  /** Saves a feature's UAT scenarios for its Tester (STORY-93). Without it `uat.scenarios` is refused. */
+  scenarios?: Pick<UatService, "save">;
   newToken?: () => string;
 }
 
@@ -97,6 +102,7 @@ export function createAgentBridge({
   reports,
   actions,
   browser,
+  scenarios,
   newToken = () => randomBytes(24).toString("base64url"),
   ...leadDeps
 }: AgentBridgeDeps): AgentBridge {
@@ -191,6 +197,15 @@ export function createAgentBridge({
     return reports.report(info.dir, { chat, story: info.storyId ?? null }, info.session, input.value, info.cwd);
   }
 
+  async function saveScenarios(chat: string, dir: string, params: unknown) {
+    const off = await refusal(dir);
+    if (off !== null) throw new ApiError(off);
+    if (!scenarios) throw new ApiError(UAT_MESSAGES.noSave);
+    const input = parseScenariosInput(params);
+    if (!input.ok) throw new ApiError(input.error);
+    return scenarios.save(dir, input.value, chat);
+  }
+
   return {
     setPort: (next) => {
       port = next;
@@ -253,6 +268,8 @@ export function createAgentBridge({
           return leads.summarize(chat, info, params);
         case "feature.changesHandled":
           return leads.changesHandled(chat, info, params);
+        case "uat.scenarios":
+          return saveScenarios(chat, info.dir, params);
         case "action.request":
           return requestAction(chat, info.dir, params, link);
         case "action.cancel":

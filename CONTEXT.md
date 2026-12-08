@@ -114,9 +114,12 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
 
 - **Session** — one running agent conversation inside Featra (e.g. a Claude Code session via the Agent SDK).
 - **Role preset** — an editable prompt template plus agent, model and reasoning choice: Researcher, Analyst/Refiner,
-  Dev Lead, Developer, QA.
+  Dev Lead, Developer, QA, Tester.
 - **Role** — what a chat starts from: a prompt appended to the agent's own, a model, an effort and a permission mode.
-  The five built-in roles are the role presets; all start in Ask.
+  The six built-in roles are the role presets; all start in Ask.
+- **UAT** — user acceptance testing, a project setting (`uat`). With it on, a feature whose stories are all finished
+  **waits at UAT** instead of merging to main. A **Tester** chat writes its **scenarios** (title, steps, expected result,
+  the story it comes from) from the feature's and stories' criteria, not the code; they are kept on the feature's card.
 - **Chat** — a conversation with one agent, started from a role in a project. Its transcript is an event log; a
   **tool row** is one tool call in it, collapsed to the tool and a short summary. Featra keeps a chat's row and its
   provider **session** id in the app's data; the transcript stays in the provider's own session, so a **restored**

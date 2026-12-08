@@ -106,6 +106,8 @@ export interface HostOptions extends ChatHost, RolesHost {
   askChangesRefusal?: string;
   /** The evidence files the server reads, by the path a criterion links (STORY-72). Default: none, so each is missing. */
   evidence?: Record<string, EvidenceFile>;
+  /** Whether the projects have UAT on (STORY-93): the server builds the cards' Work list and views with it. */
+  uat?: boolean;
   /** Each folder's Checks section as the server answers it; the user's saves change it. */
   checks?: Record<string, ChecksView>;
   /** Each folder's Proof section as the server answers it (STORY-25); the user's saves change it. */

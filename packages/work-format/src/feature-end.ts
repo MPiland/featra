@@ -27,8 +27,8 @@ export function featureItemsRefusal(id: string, cards: readonly Card[], config: 
   return done.length === 0 ? FEATURE_END_MESSAGES.empty(id) : null;
 }
 
-/** Why feature `id` can't be accepted, or null when it can. */
-export function featureAcceptRefusal(
+/** Why feature `id` isn't a finished feature waiting for its end, accepted not yet, or null when it is. */
+export function featureFinishRefusal(
   card: Card | undefined,
   id: string,
   cards: readonly Card[],
@@ -39,6 +39,23 @@ export function featureAcceptRefusal(
   if (card.status !== "active") return FEATURE_END_MESSAGES.notActive(id);
   if (evidenceState(card).accepted) return FEATURE_END_MESSAGES.accepted(id);
   return featureItemsRefusal(card.id, cards, config);
+}
+
+/**
+ * Why Approve waits for UAT (STORY-93, ADR 0062), or null: with UAT on, a feature not accepted yet waits at UAT instead
+ * of going to the merge to main; the UAT run accepts it (STORY-94).
+ */
+export const uatWait = (card: Card, config: ProjectConfig): string | null =>
+  config.uat && card.type === "feature" && !evidenceState(card).accepted ? FEATURE_END_MESSAGES.uat : null;
+
+/** Why feature `id` can't be accepted, or null when it can: finished, and not waiting for UAT. */
+export function featureAcceptRefusal(
+  card: Card | undefined,
+  id: string,
+  cards: readonly Card[],
+  config: ProjectConfig,
+): string | null {
+  return featureFinishRefusal(card, id, cards, config) ?? (card ? uatWait(card, config) : null);
 }
 
 /** Whether `card` is a feature in progress that the user has accepted: what Merge to main and its checks wait for. */
@@ -105,7 +122,7 @@ export const mergeStateOf = (facts: FeatureMergeFacts): FeatureMergeState => {
 
 /** Whether `card` is a feature in progress that the user accepted or could approve now: the server reads its merge. */
 export const finishedFeature = (card: Card, cards: readonly Card[], config: ProjectConfig): boolean =>
-  acceptedFeature(card) || featureAcceptRefusal(card, card.id, cards, config) === null;
+  acceptedFeature(card) || featureFinishRefusal(card, card.id, cards, config) === null;
 
 /**
  * The review screen's Approve (STORY-70): one click that accepts and merges; once accepted without the merge, Merge to
@@ -126,7 +143,10 @@ export function featureApprovalOf(
   }
   if (card.status !== "active") return null;
   const step = evidenceState(card).accepted ? "merge" : "approve";
-  const reason = featureItemsRefusal(card.id, cards, config) ?? (state ? state.blocked : FEATURE_END_MESSAGES.checking);
+  const reason =
+    featureItemsRefusal(card.id, cards, config) ??
+    (step === "approve" ? uatWait(card, config) : null) ??
+    (state ? state.blocked : FEATURE_END_MESSAGES.checking);
   const m = FEATURE_END_MESSAGES;
   const note = reason === null && state?.landed ? (step === "approve" ? m.landed : m.settleLater(base)) : null;
   return { step, ready: reason === null, reason, base, ...(note ? { note } : {}) };

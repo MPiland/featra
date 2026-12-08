@@ -61,6 +61,7 @@ export const FEATURE_END_MESSAGES = {
   unfinished: (id: string, n: number) => `${id} has ${n} unfinished ${n === 1 ? "item" : "items"}.`,
   empty: (id: string) => `${id} has nothing done yet.`,
   noBranch: (id: string) => `${id} has no branch.`,
+  uat: "Waiting for UAT.",
   notAccepted: (id: string) => `Accept ${id} first.`,
   merging: (id: string) => `${id} is already merging.`,
   behind: (base: string) => `${base} has moved on. The Dev Lead is merging it in.`,

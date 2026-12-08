@@ -28,7 +28,8 @@ export type HistoryField =
   | "changes-asked"
   | "changes-handled"
   | "changes-dismissed"
-  | "design-review";
+  | "design-review"
+  | "uat";
 export const HISTORY_FIELDS: readonly HistoryField[] = [
   "status",
   "parent",
@@ -48,6 +49,7 @@ export const HISTORY_FIELDS: readonly HistoryField[] = [
   "changes-handled",
   "changes-dismissed",
   "design-review",
+  "uat",
 ];
 
 /** Append-only record of a change, written at the card's owner (ADR 0002). */

@@ -28,7 +28,7 @@ describe("AC7: the picker and the chat name the provider's mode and its source",
     const { user } = renderApp({ roles });
     await user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
     const list = await screen.findByRole("list", { name: CHAT_COPY.roles });
-    await expect.poll(() => within(list).queryAllByRole("button").length).toBe(5);
+    await expect.poll(() => within(list).queryAllByRole("button").length).toBe(6);
     for (const b of within(list).getAllByRole("button"))
       expect(b.textContent).toMatch(/ · auto · from Claude settings$/);
   });

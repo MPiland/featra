@@ -16,6 +16,7 @@ import type {
   SpawnInput,
   SummaryInput,
   ChangesHandledInput,
+  ScenariosInput,
 } from "@featra/work-format";
 
 /** What the tools reach the server through. */
@@ -42,6 +43,8 @@ export interface FeatraHost {
   summarize: (input: SummaryInput) => Promise<{ feature: string; message: string }>;
   /** The Dev Lead marks the changes the user asked on a feature handled, with its reply (STORY-71). */
   changesHandled: (input: ChangesHandledInput) => Promise<{ feature: string; message: string }>;
+  /** The feature's Tester saves its UAT scenarios; the feature is then ready to test (STORY-93). */
+  saveScenarios: (input: ScenariosInput) => Promise<{ feature: string; message: string }>;
   /**
    * Asks the user to do something only they can do; answers once they say Done or Can't do it (STORY-68). `signal`
    * is the call's: when the agent's host drops the call, the request ends as cancelled.

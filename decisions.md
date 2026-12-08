@@ -4073,3 +4073,13 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Failures go back through the Dev Lead**: it reopens the story a failure belongs to or files a bug. Failures go at the end of the run, or right away when the user chooses to stop there. The next run holds the failed scenarios plus those the Tester marks as affected.
 - **Feedback that isn't a failure** goes to the Dev Lead, who decides between a draft card and a roadmap entry; it doesn't hold the feature back.
 - **Stories**: STORY-93 Scenarios at green, STORY-94 Run UAT to accept, STORY-95 A failure goes back, STORY-96 Test web apps in the preview.
+
+## 2026-12-08 — STORY-93: Scenarios at green (developer)
+
+- **Where UAT lives (ADR 0062)**: the scenarios are a `## Scenarios` section of the feature's card, and where the feature stands is a `uat` event in its history (`writing` when the Tester starts, `ready` when it saves). Both travel with the card on the feature's branch, so they survive a restart. Rejected: a separate scenarios file (its own ownership and merge rules) and a frontmatter field (the history already says who and when).
+- **The Tester starts from state**: the server's UAT service watches each open project and starts a Tester on a feature that waits at UAT (UAT on, in progress, not accepted, every story finished) and has no `uat` event yet. It writes `writing` first, in the card lane, so a restart or a second scan never starts a second one. Rejected: starting it from the Accept click, which misses a story finished another way or a restart in between.
+- **Tester is a sixth built-in role**, editable like the others. Tests that pinned five built-in roles now pin six (spec change). `role-edit-safety.test.ts` used "Tester" as an arbitrary custom role name, which now clashes with the built-in; it uses "Scout", with its assertions unchanged.
+- **Only the feature's Tester saves**: `save_scenarios` is refused for any other chat, for a feature not waiting at UAT and for a scenario from another feature's story.
+- **The merge to main waits at Approve**: with UAT on, an unaccepted feature's Accept and Approve say "Waiting for UAT." The feature's PR may still open on its own so its CI runs meanwhile. STORY-94's passing run accepts it.
+- **The UAT view shows only while the current project has UAT on**, read from the Work list; the Go menu never lists it. The run is a read-only list of the scenarios until STORY-94. The UAT view and Work share one Work list watch per project (`useWorkList`), so turning on UAT opens no second watch.
+- **App.tsx is 334 lines** (322 before): the UAT wiring is in `uat-nav.tsx`; what is left in App is the view branch and passing props through.

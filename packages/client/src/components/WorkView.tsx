@@ -27,6 +27,8 @@ export interface WorkViewProps {
   onOpenChat?: (chat: string) => void;
   /** The page that sets the current project up, shown instead of the list when it needs it (STORY-42). */
   setupPage?: ReactNode;
+  /** A card asked open from a UAT run (STORY-93). */
+  openCard?: { id: string | null; opened: () => void };
 }
 
 /** Work shows the current project's features and stories; with no project, the ways to get one. */
@@ -42,6 +44,7 @@ export function WorkView({
   chats,
   onOpenChat,
   setupPage,
+  openCard,
 }: WorkViewProps) {
   if (projects.current && setupPage) return setupPage;
   const project = projects.current;
@@ -58,6 +61,7 @@ export function WorkView({
         hasChat={hasChat}
         chats={chats}
         onOpenChat={onOpenChat}
+        openCard={openCard}
       />
     );
   return (

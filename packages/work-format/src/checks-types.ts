@@ -46,6 +46,8 @@ export interface ChecksView {
   openStoryPrs: boolean;
   /** Whether a feature's PR to main opens on its own once the feature is finished (STORY-14, STORY-70). */
   openFeaturePrs: boolean;
+  /** Whether a finished feature waits at UAT for the user to test it before it merges (STORY-93); off by default. */
+  uat: boolean;
   /** How often open PRs are read again, in minutes. */
   prRefreshMinutes: number;
   /** The artifact CI uploads its JUnit report in (STORY-57); null until set, and Proven from CI is off until then. */
@@ -65,6 +67,7 @@ export interface ChecksPatch {
   confirm?: CheckField[];
   openStoryPrs?: boolean;
   openFeaturePrs?: boolean;
+  uat?: boolean;
   prRefreshMinutes?: number;
   testReportArtifact?: string | null;
   testReportFiles?: string | null;
@@ -160,6 +163,7 @@ export function normalizeChecksView(raw: unknown): ChecksView {
     github: normalizeGithubUse(r.github),
     openStoryPrs: r.openStoryPrs !== false,
     openFeaturePrs: r.openFeaturePrs !== false,
+    uat: r.uat === true,
     prRefreshMinutes: isRefreshMinutes(r.prRefreshMinutes) ? r.prRefreshMinutes : 2,
     testReportArtifact: isReportArtifact(r.testReportArtifact) ? r.testReportArtifact : null,
     testReportFiles: isReportFiles(r.testReportFiles) ? r.testReportFiles : null,
@@ -181,7 +185,7 @@ export function parseChecksPatch(raw: unknown): ChecksPatch | null {
     if (value !== null && typeof value !== "string") return null;
     patch[key] = value;
   }
-  for (const key of ["openStoryPrs", "openFeaturePrs"] as const) {
+  for (const key of ["openStoryPrs", "openFeaturePrs", "uat"] as const) {
     if (!(key in raw)) continue;
     const value = raw[key];
     if (typeof value !== "boolean") return null;

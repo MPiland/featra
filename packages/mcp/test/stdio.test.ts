@@ -27,6 +27,7 @@ describe("the Featra MCP over stdio", () => {
       "report_bug",
       "write_summary",
       "mark_changes_handled",
+      "save_scenarios",
       "request_action",
     ]);
     const decision = (tools[0]?.description ?? "").toLowerCase();

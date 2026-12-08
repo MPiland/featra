@@ -184,8 +184,8 @@ describe("AC4: a chat waiting on an approval is marked waiting", () => {
 });
 
 describe("AC3: each role has a permission mode", () => {
-  it("starts the five built-in roles in Ask", () => {
-    expect(BUILT_IN_ROLES).toHaveLength(5);
+  it("starts the six built-in roles in Ask", () => {
+    expect(BUILT_IN_ROLES).toHaveLength(6);
     expect(BUILT_IN_ROLES.every((r) => r.permission === "ask")).toBe(true);
   });
 });

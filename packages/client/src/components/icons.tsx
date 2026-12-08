@@ -152,6 +152,8 @@ export const CloseIcon = () => (
 const viewPaths: Record<ViewId, ReactNode> = {
   work: <path d="M4 6h16M4 12h16M4 18h10" />,
   inbox: <path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5" />,
+  // A clipboard with a check: scenarios to run (STORY-93).
+  uat: <path d="M9 4h6v3H9zM9 5H6v15h12V5h-3M9 13l2 2 4-4" />,
   artifacts: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   plugins: <path d="M9 4h6v4a2 2 0 1 1 0 0M4 9h4a2 2 0 1 1 0 0v6H4zM9 20v-4a2 2 0 1 0 0 0h6v4zM20 9v6h-4" />,
   settings: (

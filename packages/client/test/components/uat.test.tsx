@@ -1,0 +1,144 @@
+/**
+ * STORY-93 (the user's side): the UAT view lists the features waiting at UAT with where each stands, a feature's card
+ * says it too, and each links to the other; the Inbox says when a feature is ready to test; Project settings has the
+ * switch. The real App over a fake host: the card server builds the Work list and card views with work-format's rules,
+ * and the cards change as the server's UAT service changes them (its own tests prove that side).
+ */
+import { cleanup, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { withScenarios, withUatStarted, type Card, type Scenario } from "@featra/work-format";
+import { UAT_COPY } from "@featra/work-format/uat";
+import { INBOX_COPY } from "../../src/inbox.ts";
+import { PROJECT, renderApp, sidebar } from "../harness.tsx";
+import { cardOf } from "../work-fixtures.ts";
+import { main, openSettings, WORK } from "./settings/helpers.tsx";
+
+afterEach(cleanup);
+
+const SCENARIO: Scenario = {
+  title: "Sign in",
+  steps: ["Open the app", "Sign in with a password"],
+  expected: "The home page shows",
+  story: "STORY-5",
+};
+const FEATURE = cardOf({ id: "FEAT-2", type: "feature", status: "active", title: "Sign-in" });
+const STORY = cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status: "Done", title: "Password" });
+const writing = withUatStarted(FEATURE, "2026-12-01T10:00:00Z");
+const ready = withScenarios(writing, [SCENARIO], "session:tester-1", "2026-12-01T10:05:00Z");
+const cards = (feature: Card) => ({ [PROJECT.dir]: [feature, STORY] });
+
+type App = ReturnType<typeof renderApp>;
+const uatButton = () => within(sidebar()).queryByRole("button", { name: UAT_COPY.view });
+const page = () => screen.getByRole("region", { name: UAT_COPY.view });
+/** A feature's run, in place of the list. */
+const runPage = () => screen.getByRole("region", { name: "FEAT-2: Sign-in" });
+/** The feature whose run the page shows: the page holds it in data-run. */
+const runOf = () => runPage().closest<HTMLElement>(".page")!.dataset.run;
+const item = () => page().querySelector<HTMLElement>('.uat-item[data-feature="FEAT-2"]')!;
+
+/** The server tells the Inbox FEAT-2 is ready to test. */
+const tell = (app: App) =>
+  app.chats.inbox.ready([{ project: PROJECT.dir, feature: "FEAT-2", title: "Sign-in", since: "2026-12-01T10:05:00Z" }]);
+
+async function openUat(feature: Card = writing, host: Parameters<typeof renderApp>[0] = {}) {
+  const app = renderApp({ cards: cards(feature), uat: true, ...host });
+  await app.user.click(await within(sidebar()).findByRole("button", { name: UAT_COPY.view }));
+  return app;
+}
+
+describe("AC1: with UAT off nothing changes", () => {
+  it("has no UAT view in the sidebar, nor a UAT line on the feature's card", async () => {
+    const { user } = renderApp({ cards: cards(writing) });
+    await screen.findByRole("region", { name: "Work list" });
+    expect(uatButton()).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Feature progress of FEAT-2" }));
+    const progress = await screen.findByRole("complementary", { name: "FEAT-2 progress" });
+    await user.click(within(progress).getByRole("button", { name: "FEAT-2 card" }));
+    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    expect(pane.querySelector(".card-uat")).toBeNull();
+  });
+});
+
+describe("AC1: the switch in Project settings", () => {
+  it("is off by default, and saves uat when the user turns it on", async () => {
+    const app = renderApp();
+    await openSettings(app.user, WORK);
+    const section = await within(main()).findByRole("region", { name: UAT_COPY.view });
+    const toggle = within(section).getByRole("switch", { name: UAT_COPY.setting });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await app.user.click(toggle);
+    await within(section).findByRole("switch", { name: UAT_COPY.setting, checked: true });
+    expect(app.calls).toContain(`checks.set:${PROJECT.dir}:{"uat":true}`);
+  });
+});
+
+describe("AC3: the UAT view lists the features waiting at UAT", () => {
+  it("says none is waiting while none is", async () => {
+    await openUat(FEATURE);
+    expect(within(page()).getByRole("heading", { level: 2, name: UAT_COPY.view })).toBeTruthy();
+    expect(within(page()).getByText(UAT_COPY.empty)).toBeTruthy();
+  });
+
+  it("shows the feature writing its scenarios, then ready to test with how many, as its card changes", async () => {
+    const app = await openUat();
+    expect(item().dataset.status).toBe("writing");
+    expect(within(item()).getByText("Sign-in")).toBeTruthy();
+    expect(within(item()).getByText(UAT_COPY.status.writing)).toBeTruthy();
+    app.pushCard(PROJECT.dir, ready);
+    expect(item().dataset.status).toBe("ready");
+    expect(item().querySelector(".uat-status")!.textContent).toBe("Ready to test · 1 scenario");
+  });
+
+  it("opens the run, which lists each scenario with its steps, result and story, and goes back", async () => {
+    const { user } = await openUat(ready);
+    await user.click(within(item()).getByRole("button", { name: UAT_COPY.openRun }));
+    const run = runPage();
+    expect(runOf()).toBe("FEAT-2");
+    expect(within(run).getByRole("heading", { level: 2, name: "FEAT-2: Sign-in" })).toBeTruthy();
+    const scenario = within(run)
+      .getAllByRole("listitem")
+      .find((li) => li.classList.contains("uat-scenario"))!;
+    expect(within(scenario).getByRole("heading", { level: 3, name: "Sign in" })).toBeTruthy();
+    expect(within(scenario).getByText(UAT_COPY.from("STORY-5"))).toBeTruthy();
+    expect(within(scenario).getByText("Sign in with a password")).toBeTruthy();
+    expect(within(scenario).getByText("The home page shows")).toBeTruthy();
+    await user.click(within(run).getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("region", { name: "FEAT-2: Sign-in" })).toBeNull();
+    expect(item()).toBeTruthy();
+  });
+
+  it("links the run to the feature's card, and the card's status back to the run", async () => {
+    const { user } = await openUat(ready);
+    await user.click(within(item()).getByRole("button", { name: UAT_COPY.openRun }));
+    await user.click(within(runPage()).getByRole("button", { name: UAT_COPY.openCard }));
+    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const line = pane.querySelector<HTMLElement>(".card-uat")!;
+    expect(line.dataset.uat).toBe("ready");
+    expect(line.textContent).toContain(UAT_COPY.status.ready);
+    await user.click(within(line).getByRole("button", { name: UAT_COPY.openRun }));
+    expect(runOf()).toBe("FEAT-2");
+  });
+
+  it("opens the card from the list too, where it says the scenarios are being written", async () => {
+    const { user } = await openUat();
+    await user.click(within(item()).getByRole("button", { name: UAT_COPY.openCard }));
+    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    expect(pane.querySelector(".card-uat")!.textContent).toContain(UAT_COPY.status.writing);
+  });
+});
+
+describe("AC4: the Inbox says when a feature is ready to test", () => {
+  it("lists it, counts it, and opens its run", async () => {
+    const app = renderApp({ cards: cards(ready), uat: true });
+    tell(app);
+    await app.user.click(within(sidebar()).getByRole("button", { name: /^Inbox/ }));
+    const inbox = screen.getByRole("region", { name: INBOX_COPY.title });
+    const row = await within(inbox).findByText(UAT_COPY.inboxReady("FEAT-2"));
+    const li = row.closest<HTMLElement>("li.inbox-item")!;
+    expect(li.dataset.ready).toBeDefined();
+    expect(within(li).getByText("Sign-in")).toBeTruthy();
+    expect(inbox.querySelector(".page-description")!.textContent).toBe(INBOX_COPY.count(1));
+    await app.user.click(within(li).getByRole("button", { name: UAT_COPY.openRun }));
+    expect(runOf()).toBe("FEAT-2");
+  });
+});

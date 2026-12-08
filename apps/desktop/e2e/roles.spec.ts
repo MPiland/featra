@@ -60,7 +60,7 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
       .click();
 
     // AC1, AC4, AC7: every kind is listed, the provider's agent tagged with its source, each with the provider's mode.
-    await expect(rows(page, "Built-in")).toHaveCount(5);
+    await expect(rows(page, "Built-in")).toHaveCount(6);
     await expect(rows(page, "Built-in").first()).toContainText("acceptEdits · from Claude settings");
     await expect(rows(page, "Claude agents")).toHaveText([/reviewerClaude · project/]);
 

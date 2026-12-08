@@ -27,19 +27,19 @@ const BROKEN = "---\nname: [unclosed\n---\nKeep me.";
 describe("create, duplicate and customize never overwrite a file (AC3, AC4)", () => {
   it("create leaves a file that doesn't parse alone, and takes the next id", async () => {
     const w = await world();
-    await w.put(w.dir, ".featra/roles/tester.md", BROKEN);
-    expect(await edit(w, { action: "create", name: "Tester" })).toEqual({ ok: true, id: "tester-2" });
-    expect(await w.read(roleFile(w, "tester.md"))).toBe(BROKEN);
-    expect(await folder(w)).toEqual(["tester-2.md", "tester.md"]);
+    await w.put(w.dir, ".featra/roles/scout.md", BROKEN);
+    expect(await edit(w, { action: "create", name: "Scout" })).toEqual({ ok: true, id: "scout-2" });
+    expect(await w.read(roleFile(w, "scout.md"))).toBe(BROKEN);
+    expect(await folder(w)).toEqual(["scout-2.md", "scout.md"]);
   });
 
-  it("create compares file names ignoring case, so Tester.md and tester.md never become one file", async () => {
+  it("create compares file names ignoring case, so Scout.md and scout.md never become one file", async () => {
     const w = await world();
     const mixed = "---\nname: Other\n---\nO";
-    await w.put(w.dir, ".featra/roles/Tester.md", mixed);
-    const made = await edit(w, { action: "create", name: "Tester" });
-    expect(made.ok && made.id.toLowerCase()).not.toBe("tester");
-    expect(await w.read(roleFile(w, "Tester.md"))).toBe(mixed);
+    await w.put(w.dir, ".featra/roles/Scout.md", mixed);
+    const made = await edit(w, { action: "create", name: "Scout" });
+    expect(made.ok && made.id.toLowerCase()).not.toBe("scout");
+    expect(await w.read(roleFile(w, "Scout.md"))).toBe(mixed);
     expect(await folder(w)).toHaveLength(2);
   });
 

@@ -30,7 +30,7 @@ describe("AC5: New chat picks one of the five roles, each in Ask", () => {
     const { user } = renderApp();
     await user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
     const list = await screen.findByRole("list", { name: CHAT_COPY.roles });
-    await expect.poll(() => within(list).queryAllByRole("button").length).toBe(5);
+    await expect.poll(() => within(list).queryAllByRole("button").length).toBe(6);
     expect(
       within(list)
         .getAllByRole("button")

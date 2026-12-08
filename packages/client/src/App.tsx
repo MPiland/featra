@@ -19,10 +19,13 @@ import { ProjectSwitcher } from "./components/ProjectSwitcher.tsx";
 import { SettingsView } from "./components/settings/SettingsView.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
+import { UatNavContext, useUatApp } from "./components/uat/uat-nav.tsx";
+import { UatView } from "./components/uat/UatView.tsx";
 import { useProjects } from "./components/useProjects.tsx";
 import { useRestartToUpdate } from "./components/useRestartToUpdate.ts";
 import { usePrFocus } from "./components/usePrFocus.ts";
 import { useProjectSetup } from "./components/useProjectSetup.tsx";
+import { useMenuActions } from "./components/useMenuActions.ts";
 import { useShortcuts } from "./components/useShortcuts.tsx";
 import { useWindowSync } from "./components/useWindowSync.ts";
 import { ViewPlaceholder } from "./components/ViewPlaceholder.tsx";
@@ -30,14 +33,13 @@ import { WorkView } from "./components/WorkView.tsx";
 import { HostProviders } from "./components/HostProviders.tsx";
 import { useBrowserHostValue } from "./components/browser/browser-context.tsx";
 import { sameDevicesByProject } from "./browser-devices.ts";
-import { buildAppMenu, listShortcuts, type MenuActions } from "./menu.ts";
+import { buildAppMenu, listShortcuts } from "./menu.ts";
 import { canGoBack, canGoForward, currentView, entryChat, entryView, initialNav, leaveChats } from "./navigation.ts";
 import { useAppNav } from "./use-app-nav.ts";
 import { firstSettingsPage, type SettingsPage } from "./settings-pages.ts";
 import { placeTips } from "./tip-placement.ts";
 import { viewDef } from "./views.ts";
 import { sameBoardProjects, withWorkLayout, workLayoutOf, type WorkLayout } from "./work-layout.ts";
-import { DEFAULT_ZOOM, zoomIn, zoomOut } from "./zoom.ts";
 
 export interface AppProps {
   bridge: FeatraBridge;
@@ -115,6 +117,8 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
     projectDir,
     chatList.chats.some((c) => c.waiting === "question"),
   );
+  // UAT (STORY-93): the view while the project has it on, and the links between a feature's card and its run.
+  const uat = useUatApp(bridge.work, projectDir, open, projectActions.switchTo);
   const startedChat = (id: string, role: ChatRoleRef) => {
     setDialog(null);
     remember(id, role);
@@ -140,34 +144,17 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
     [bridge],
   );
 
-  const actions: MenuActions = useMemo(
-    () => ({
-      ...projectActions,
-      // Without a project there is nowhere to start a chat: Work offers to open or create one.
-      newChat: () => (hasProject ? setDialog("newChat") : open("work")),
-      openSettings: () => open("settings"),
-      showKeyboardShortcuts,
-      closeWindow: () => bridge.window.close(),
-      quit: () => bridge.app.quit(),
-      edit: (command) => bridge.edit(command),
-      toggleSidebar,
-      zoomReset: () => setZoom(() => DEFAULT_ZOOM),
-      zoomIn: () => setZoom(zoomIn),
-      zoomOut: () => setZoom(zoomOut),
-      toggleFullScreen: () => bridge.window.toggleFullScreen(),
-      reload: () => bridge.app.reload(),
-      back,
-      forward,
-      open,
-      showLogs: () => bridge.app.showLogs(),
-      toggleDevTools: () => bridge.app.toggleDevTools(),
-      clearCacheAndRestart: () => bridge.app.clearCacheAndRestart(),
-      resetAppData: () => setDialog("resetAppData"),
-      showAbout: () => setDialog("about"),
-      checkForUpdates: () => setDialog("checkForUpdates"),
-    }),
-    [bridge, projectActions, hasProject, open, showKeyboardShortcuts, toggleSidebar, setZoom, back, forward],
-  );
+  const actions = useMenuActions(bridge, {
+    projectActions,
+    hasProject,
+    open,
+    showKeyboardShortcuts,
+    toggleSidebar,
+    setZoom,
+    back,
+    forward,
+    setDialog,
+  });
   const menu = useMemo(
     () =>
       buildAppMenu({
@@ -206,100 +193,108 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
 
   return (
     <HostProviders app={bridge.app} browser={browserHost} dictation={bridge.dictation}>
-      <div className="shell" inert={dialog !== null || projectDialog !== null}>
-        <TitleBar
-          bridge={bridge}
-          title={title}
-          project={projects.current?.name}
-          sidebarCollapsed={collapsed}
-          onToggleSidebar={toggleSidebar}
-          canGoBack={canGoBack(nav)}
-          canGoForward={canGoForward(nav)}
-          onBack={back}
-          onForward={forward}
-          menu={menu}
-          windowState={windowState}
-          restart={restart}
-        />
-        <div className={collapsed ? "app collapsed" : "app"}>
-          <Sidebar
-            collapsed={collapsed}
-            current={chatId === null ? view.id : null}
-            onOpen={open}
-            project={projects.current}
-            platform={bridge.platform}
-            onNewChat={() => setDialog("newChat")}
-            chats={
-              <ChatList
-                list={chatList}
-                current={chatId}
-                onOpen={openChat}
-                onArchive={(id) => void bridge.chats.archive(id)}
-                answering={{ questions, answer: bridge.chats.answer }}
-              />
-            }
-            counts={{ inbox: inbox.items.length }}
-            switcher={
-              <ProjectSwitcher
-                projects={projects}
-                platform={bridge.platform}
-                actions={projectActions}
-                needs={inbox.needs}
-              />
-            }
+      <UatNavContext value={uat.nav}>
+        <div className="shell" inert={dialog !== null || projectDialog !== null}>
+          <TitleBar
+            bridge={bridge}
+            title={title}
+            project={projects.current?.name}
+            sidebarCollapsed={collapsed}
+            onToggleSidebar={toggleSidebar}
+            canGoBack={canGoBack(nav)}
+            canGoForward={canGoForward(nav)}
+            onBack={back}
+            onForward={forward}
+            menu={menu}
+            windowState={windowState}
+            restart={restart}
           />
-          <main aria-labelledby="view-title">
-            {chatId !== null ? (
-              <ChatPane
-                bridge={bridge}
-                paneWidth={{ chosen: ui.cardPaneWidth, choose: setPaneWidth }}
-                review={reviewChat === chatId ? reviewed : null}
-                chat={chat}
-                dir={projectDir ?? ""}
-                onStarted={startedChat}
-                chatList={chatList.chats}
-                onOpenChat={openChat}
-              />
-            ) : view.id === "settings" ? (
-              <SettingsView
-                bridge={bridge}
-                snapshot={settings}
-                projects={projects}
-                projectKey={`${projects.current?.dir ?? ""}:${projectSettingsOpened}`}
-                page={settingsPage}
-                onPage={setSettingsPage}
-                onAppChange={changeAppSettings}
-                shortcuts={shortcuts}
-                onSetUp={reopenSetup}
-                version={info?.version}
-              />
-            ) : view.id === "work" ? (
-              <WorkView
-                projects={projects}
-                platform={bridge.platform}
-                actions={projectActions}
-                work={bridge.work}
-                paneWidth={{ chosen: ui.cardPaneWidth, choose: setPaneWidth }}
-                layout={{ of: (dir) => workLayoutOf(ui, dir), choose: setWorkLayout }}
-                onReviewDraft={reviewDraft}
-                hasChat={(id) => chatList.chats.some((c) => c.id === id)}
-                chats={chatList.chats}
-                onOpenChat={openChat}
-                setupPage={setupPage}
-              />
-            ) : view.id === "inbox" ? (
-              <InboxView
-                items={inbox.items}
-                projects={projects.projects}
-                chats={bridge.chats}
-                onOpenChat={inbox.openChatIn}
-              />
-            ) : (
-              <ViewPlaceholder view={view} />
-            )}
-          </main>
+          <div className={collapsed ? "app collapsed" : "app"}>
+            <Sidebar
+              collapsed={collapsed}
+              current={chatId === null ? view.id : null}
+              onOpen={open}
+              project={projects.current}
+              platform={bridge.platform}
+              onNewChat={() => setDialog("newChat")}
+              chats={
+                <ChatList
+                  list={chatList}
+                  current={chatId}
+                  onOpen={openChat}
+                  onArchive={(id) => void bridge.chats.archive(id)}
+                  answering={{ questions, answer: bridge.chats.answer }}
+                />
+              }
+              counts={{ inbox: inbox.items.length + inbox.ready.length }}
+              uat={uat.on}
+              switcher={
+                <ProjectSwitcher
+                  projects={projects}
+                  platform={bridge.platform}
+                  actions={projectActions}
+                  needs={inbox.needs}
+                />
+              }
+            />
+            <main aria-labelledby="view-title">
+              {chatId !== null ? (
+                <ChatPane
+                  bridge={bridge}
+                  paneWidth={{ chosen: ui.cardPaneWidth, choose: setPaneWidth }}
+                  review={reviewChat === chatId ? reviewed : null}
+                  chat={chat}
+                  dir={projectDir ?? ""}
+                  onStarted={startedChat}
+                  chatList={chatList.chats}
+                  onOpenChat={openChat}
+                />
+              ) : view.id === "settings" ? (
+                <SettingsView
+                  bridge={bridge}
+                  snapshot={settings}
+                  projects={projects}
+                  projectKey={`${projects.current?.dir ?? ""}:${projectSettingsOpened}`}
+                  page={settingsPage}
+                  onPage={setSettingsPage}
+                  onAppChange={changeAppSettings}
+                  shortcuts={shortcuts}
+                  onSetUp={reopenSetup}
+                  version={info?.version}
+                />
+              ) : view.id === "work" ? (
+                <WorkView
+                  projects={projects}
+                  platform={bridge.platform}
+                  actions={projectActions}
+                  work={bridge.work}
+                  paneWidth={{ chosen: ui.cardPaneWidth, choose: setPaneWidth }}
+                  layout={{ of: (dir) => workLayoutOf(ui, dir), choose: setWorkLayout }}
+                  onReviewDraft={reviewDraft}
+                  hasChat={(id) => chatList.chats.some((c) => c.id === id)}
+                  chats={chatList.chats}
+                  onOpenChat={openChat}
+                  setupPage={setupPage}
+                  openCard={{ id: uat.card, opened: uat.cardOpened }}
+                />
+              ) : view.id === "inbox" ? (
+                <InboxView
+                  items={inbox.items}
+                  projects={projects.projects}
+                  chats={bridge.chats}
+                  onOpenChat={inbox.openChatIn}
+                  ready={inbox.ready}
+                  onOpenRun={uat.openRunIn}
+                />
+              ) : view.id === "uat" ? (
+                <UatView list={uat.list} run={uat.run} onRun={uat.setRun} />
+              ) : (
+                <ViewPlaceholder view={view} />
+              )}
+            </main>
+          </div>
         </div>
-      </div>
+      </UatNavContext>
       {projectDialog}
       {dialog === "newChat" && projects.current && (
         <NewChatDialog

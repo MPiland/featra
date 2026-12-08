@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { CHAT_COPY } from "../chats.ts";
 import { INBOX_COPY } from "../inbox.ts";
 import type { ProjectRef } from "../projects.ts";
-import { NAV_VIEWS, type ViewDef, type ViewId } from "../views.ts";
+import { NAV_VIEWS, sidebarViews, type ViewDef, type ViewId } from "../views.ts";
 import { shortcutOf, type Shortcut } from "../shortcuts.ts";
 import { ButtonSizeContext, buttonTip } from "./controls/Button.tsx";
 import { PlusIcon, ViewIcon } from "./icons.tsx";
@@ -24,6 +24,8 @@ export interface SidebarProps {
   chats: ReactNode;
   /** How many are waiting in a view, shown beside its name (the Inbox, STORY-7). Zero shows nothing. */
   counts?: Partial<Record<ViewId, number>>;
+  /** Whether the current project has UAT on, which adds the UAT view (STORY-93). */
+  uat?: boolean;
 }
 
 const NO_COUNTS: Record<string, number> = {};
@@ -85,6 +87,7 @@ export function Sidebar({
   onNewChat,
   chats,
   counts,
+  uat = false,
 }: SidebarProps) {
   const newChat = shortcutOf("newChat", platform);
   return (
@@ -107,7 +110,7 @@ export function Sidebar({
         </li>
       </ul>
       <NavList
-        views={NAV_VIEWS.filter((v) => v.placement === "top")}
+        views={sidebarViews({ uat }).filter((v) => v.placement === "top")}
         current={current}
         onOpen={onOpen}
         counts={counts}

@@ -62,6 +62,8 @@ export interface ApiDeps {
   /** Takes back what an agent logged; without it there is nothing to take back. */
   agents?: Pick<AgentBridge, "undo" | "browserTools">;
   needs?: ChatApiDeps["needs"];
+  /** The features ready to test, for the Inbox (STORY-93). */
+  uat?: ChatApiDeps["uat"];
   /** Reads the images a message is sent with (STORY-76). */
   images?: ChatApiDeps["images"];
   /** Reads a sent screenshot for the thread (STORY-76). */

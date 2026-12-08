@@ -154,6 +154,7 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
     },
     summarize: async (input) => featureAnswer(await call("feature.summary", input)),
     changesHandled: async (input) => featureAnswer(await call("feature.changesHandled", input)),
+    saveScenarios: async (input) => featureAnswer(await call("uat.scenarios", input)),
     requestAction: (input, signal) =>
       named(`action-${++actions}`, "action.cancel", signal, async (name) => {
         const result = parseActionOutcome(await call("action.request", { ...input, call: name }));
