@@ -2,7 +2,7 @@
 id: STORY-94
 type: story
 title: Run UAT to accept
-status: Acceptance
+status: Done
 parent: FEAT-11
 order: 2
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-08T20:41:26Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-08T20:41:26Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
