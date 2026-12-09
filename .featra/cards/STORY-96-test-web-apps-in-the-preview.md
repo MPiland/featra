@@ -2,7 +2,7 @@
 id: STORY-96
 type: story
 title: Test web apps in the preview
-status: In Progress
+status: Acceptance
 parent: FEAT-11
 order: 4
 origin: planned
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-96-test-web-apps-in-the-preview
+pr: "134"
 created: 2026-12-08T12:55:07Z
 history:
   - at: 2026-12-08T12:55:07Z
@@ -24,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: developer
+  - at: 2026-12-09T02:34:05Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
 ---
 
 ## Description
