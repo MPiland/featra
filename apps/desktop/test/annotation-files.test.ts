@@ -114,6 +114,16 @@ describe("taking a pane's annotations", () => {
     expect(annotations.state().list).toEqual([]);
   });
 
+  it("takes only the ones named, numbered on from the first given, and leaves the rest (STORY-96)", async () => {
+    const annotations = createAnnotations(() => {});
+    annotations.add(captured(png("one")), []);
+    annotations.add(captured(png("two")), []);
+    const taken = await takeAnnotations(annotations, dataDir, NOW, () => {}, 4, undefined, ["a2"]);
+    expect(taken.list.map((a) => a.id)).toEqual(["a2"]);
+    expect(taken.files[0]?.split(/[\\/]/).pop()).toBe(screenshotName(4));
+    expect(annotations.state().list.map((a) => a.id)).toEqual(["a1"]);
+  });
+
   it("gives nothing, and saves nothing, for an empty list or a pane that is gone", async () => {
     expect(
       await takeAnnotations(

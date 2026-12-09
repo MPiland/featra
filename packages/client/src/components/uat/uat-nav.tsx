@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import type { FeatureRow, WorkList } from "@featra/work-format/work-list";
 import { UAT_COPY, type FeatureUat, type ScenarioResult } from "@featra/work-format/uat";
 import type { ReviewResult } from "../../card-pane.ts";
@@ -26,8 +27,8 @@ export interface UatNav {
   ) => Promise<UatAnswer>;
   /** Sends the run's failures to the Dev Lead, where the send at the run's end didn't go, or again. */
   send: (feature: string) => Promise<UatAnswer>;
-  /** Sends feedback that isn't a failure to the Dev Lead. */
-  feedback: (feature: string, text: string) => Promise<UatAnswer>;
+  /** Sends feedback that isn't a failure to the Dev Lead, with the annotations made with it (STORY-96). */
+  feedback: (feature: string, text: string, annotations?: SentAnnotation[]) => Promise<UatAnswer>;
 }
 
 export const UatNavContext = createContext<UatNav | null>(null);
@@ -78,8 +79,8 @@ export function useUatApp(
           ? { ok: false, error: UAT_COPY.noProject }
           : work.uatResult(dir, feature, index, title, result, more),
       send: async (feature) => (dir === null ? { ok: false, error: UAT_COPY.noProject } : work.uatSend(dir, feature)),
-      feedback: async (feature, text) =>
-        dir === null ? { ok: false, error: UAT_COPY.noProject } : work.uatFeedback(dir, feature, text),
+      feedback: async (feature, text, annotations) =>
+        dir === null ? { ok: false, error: UAT_COPY.noProject } : work.uatFeedback(dir, feature, text, annotations),
     }),
     [open, work, dir],
   );

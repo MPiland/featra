@@ -15,6 +15,7 @@ import { feedbackOf } from "./uat-feedback.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 import {
   allPassed,
+  annotationNumbers,
   isUatStuck,
   runFailures,
   SAVE_SCENARIOS_TOOL,
@@ -97,10 +98,12 @@ const RESULT = "Result: ";
 const NOTE = "Note: ";
 const RUN = "Run: ";
 const SENT_TO = "Sent to: ";
+const ANNOTATIONS = "Annotations: ";
 
 /**
  * The scenarios as the card's `## Scenarios` section holds them: plain Markdown a person reads too. A scenario the user
- * ran says what they found (`Result:`), and for a failure what went wrong (`Note:`).
+ * ran says what they found (`Result:`), and for a failure what went wrong (`Note:`) and the numbers of the annotations
+ * that went with it (`Annotations:`, STORY-96).
  */
 export function formatScenarios(scenarios: readonly Scenario[]): string {
   return scenarios
@@ -116,6 +119,7 @@ export function formatScenarios(scenarios: readonly Scenario[]): string {
         ...(s.note ? [`${NOTE}${oneLine(s.note)}`] : []),
         ...(s.run && s.run > 1 ? [`${RUN}${s.run}`] : []),
         ...(s.sentTo ? [`${SENT_TO}${s.sentTo}`] : []),
+        ...(s.annotations?.length ? [`${ANNOTATIONS}${s.annotations.join(", ")}`] : []),
       ].join("\n"),
     )
     .join("\n\n");
@@ -140,6 +144,7 @@ export function parseScenarios(text: string): Scenario[] {
     const note = field(lines, NOTE);
     const run = Number(field(lines, RUN));
     const sentTo = field(lines, SENT_TO);
+    const annotations = annotationNumbers(field(lines, ANNOTATIONS).split(",").filter(Boolean).map(Number));
     const steps = lines.flatMap((l) => /^\d+\.\s+(.+)$/.exec(l)?.slice(1, 2) ?? []).map((s) => s.trim());
     if (!title || !story || !expected || steps.length === 0) return [];
     return [
@@ -152,6 +157,7 @@ export function parseScenarios(text: string): Scenario[] {
         ...(note ? { note } : {}),
         ...(Number.isInteger(run) && run > 1 ? { run } : {}),
         ...(sentTo ? { sentTo } : {}),
+        ...(annotations.length ? { annotations } : {}),
       },
     ];
   });

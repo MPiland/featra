@@ -45,7 +45,7 @@ export function createFeatureApi({ features, changes, uat, card }: FeatureApiDep
       if (method === "feature.uatFeedback") {
         const f = uatFeedbackParams(params);
         if (!f) throw new ApiError("Expected { dir, id, text }.");
-        return uat.feedback(dir, id, f.text);
+        return uat.feedback(dir, id, f.text, f.annotations);
       }
       const p = uatResultParams(params);
       if (!p) throw new ApiError("Expected { dir, id, scenario, title, result }.");

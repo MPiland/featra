@@ -93,12 +93,16 @@ export function createAnnotations(changed: (state: AnnotationsState, typed: bool
     },
     /** The annotations, in order. */
     list: (): Annotation[] => state().list,
-    /** The annotations, in order, cleared at once: what STORY-76 sends, with nothing added between reading and clearing. */
-    take(): Annotation[] {
-      const taken = state().list;
+    /**
+     * The annotations, in order, cleared at once: what STORY-76 sends, with nothing added between reading and clearing.
+     * Given `ids`, only those, and the rest stay (STORY-96: a UAT run takes the ones made while a scenario was open).
+     */
+    take(ids?: readonly string[]): Annotation[] {
+      const takes = (a: { id: string }) => !ids || ids.includes(a.id);
+      const taken = state().list.filter(takes);
       if (!taken.length) return taken;
-      list = [];
-      editing = null;
+      list = list.filter((a) => !takes(a));
+      if (!list.some((a) => a.id === editing)) editing = null;
       emit();
       return taken;
     },

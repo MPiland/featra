@@ -79,7 +79,11 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
 
   // The server's Work list per folder, and who is watching it.
   const workLists = new Map(Object.entries(host.work ?? {}));
-  const configOf = (dir: string) => ({ ...DEFAULT_CONFIG, uat: uatIn(host, dir) });
+  const configOf = (dir: string) => ({
+    ...DEFAULT_CONFIG,
+    uat: uatIn(host, dir),
+    devServerCommand: host.preview ? "pnpm dev" : null,
+  });
   const watchers = new Map<string, Set<(u: WorkUpdate) => void>>();
   const cards = fakeCardServer(
     host.cards ?? {},

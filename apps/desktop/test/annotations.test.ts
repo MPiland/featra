@@ -133,6 +133,24 @@ describe("a pane's annotations", () => {
     expect(told.length).toBe(before);
   });
 
+  // STORY-96: a UAT run takes the ones made while a scenario was open; the rest stay in the pane.
+  it("take only the ones named, in order, and keep the rest", () => {
+    const { s, told } = store();
+    const a = s.add(captured({ url: "http://localhost:5173/a" }), [1]);
+    const b = s.add(captured({ url: "http://localhost:5173/b" }), [2]);
+    const c = s.add(captured({ url: "http://localhost:5173/c" }), [3]);
+    expect(s.take([c ?? "", a ?? "", "gone"]).map((x) => x.id)).toEqual([a, c]);
+    expect(told.at(-1)?.list.map((x) => x.id)).toEqual([b]);
+    // The one open to edit was taken: none is open now.
+    expect(told.at(-1)?.editing).toBeNull();
+    const before = told.length;
+    expect(s.take(["gone"])).toEqual([]);
+    expect(told.length).toBe(before);
+    s.edit(b);
+    expect(s.take([])).toEqual([]);
+    expect(s.editing).toBe(b);
+  });
+
   // Review fix 2: each has a screenshot, so a pane keeps a bounded number.
   it("keep " + ANNOTATION_LIMITS.annotations + " at most, ignoring more", () => {
     const { s } = store();

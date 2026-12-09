@@ -8,9 +8,13 @@
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { parseCard, type ChatSummary } from "@featra/work-format";
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createBugFiling } from "../src/bug-filing.ts";
 import { createCardLane } from "../src/card-lane.ts";
+import { CLAUDE_IMAGES } from "../src/claude-input.ts";
+import type { ImageAttachment } from "../src/provider.ts";
+import { createUatAnnotations } from "../src/uat-annotations.ts";
 import { createUat, type UatService } from "../src/uat-service.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
@@ -31,6 +35,10 @@ export interface UatWorld {
   uat: UatService;
   started: { dir: string; role: string; card?: string; id: string }[];
   sent: { id: string; text: string }[];
+  /** What went with each message sent that took annotations (STORY-96): their screenshots read, and their details. */
+  attached: { id: string; images: ImageAttachment[]; annotations: SentAnnotation[] }[];
+  /** The app's data folder, where the run's annotations are kept and their screenshots saved; none by default. */
+  dataDir: string | undefined;
   logs: string[];
   /** Whether the project's agents get the Featra tools. Default: they do. */
   tools: boolean;
@@ -74,6 +82,8 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     uat: undefined as unknown as UatService,
     started: [],
     sent: [],
+    attached: [],
+    dataDir: undefined,
     logs: [],
     tools: true,
     startFails: null,
@@ -97,9 +107,15 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
       world.started.push({ dir, role, ...(on ? { card: on } : {}), id });
       return id;
     },
-    send: (id: string, text: string) => {
+    send: (
+      id: string,
+      text: string,
+      images: readonly ImageAttachment[] = [],
+      annotations: readonly SentAnnotation[] = [],
+    ) => {
       if (world.sendFails !== null) throw new Error(world.sendFails);
       world.sent.push({ id, text });
+      if (annotations.length) world.attached.push({ id, images: [...images], annotations: [...annotations] });
       world.running.add(id);
     },
     list: () =>
@@ -123,6 +139,7 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
       bugs: createBugFiling({ scan: watches.scan, now, lane }),
       tools: async () => world.tools,
       log: (m) => world.logs.push(m),
+      shots: createUatAnnotations({ dataDir: world.dataDir, takes: () => CLAUDE_IMAGES }),
     });
 
   async function settle() {

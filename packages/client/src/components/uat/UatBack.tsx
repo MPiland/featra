@@ -1,9 +1,11 @@
 import { useId, useState, type FormEvent } from "react";
 import { FEEDBACK_MAX } from "@featra/work-format";
 import { runFailed, runFailures, UAT_COPY, unrouted, type FeatureUat } from "@featra/work-format/uat";
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import type { UatAnswer } from "../../uat.ts";
 import { Button } from "../controls/Button.tsx";
 import { useUatNav } from "./uat-nav.tsx";
+import type { Attaching } from "./useUatPreview.tsx";
 
 /** Where a failure, or a piece of feedback, went: the card, or the roadmap; or that the Dev Lead hasn't said yet. */
 const Went = ({ children }: { children: string }) => <span className="meta uat-went">{children}</span>;
@@ -83,9 +85,10 @@ export function UatFailures({ id, uat, answer = null }: FailuresProps) {
 /**
  * Feedback during a run that isn't a failure (STORY-95): it goes to the Dev Lead, who makes it a draft card or a roadmap
  * entry and says which. It doesn't hold the feature back. Once the feature merged (`closed`) no more is given, and the
- * list still says where each went.
+ * list still says where each went. With the run's preview, what was annotated in it goes with it (`attaching`, STORY-96).
  */
-export function UatFeedback({ id, uat, closed = false }: { id: string; uat: FeatureUat; closed?: boolean }) {
+export function UatFeedback(props: { id: string; uat: FeatureUat; closed?: boolean; attaching?: Attaching }) {
+  const { id, uat, closed = false, attaching } = props;
   const nav = useUatNav();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,7 +103,9 @@ export function UatFeedback({ id, uat, closed = false }: { id: string; uat: Feat
     if (!nav || !text.trim() || busy) return;
     setBusy(true);
     setError(null);
-    const r = await nav.feedback(id, text.trim());
+    const send = (annotations?: SentAnnotation[]) => nav.feedback(id, text.trim(), annotations);
+    // What the user annotated in the preview while the scenario was open goes with it (STORY-96).
+    const r = attaching ? await attaching("feedback", 0, send) : await send();
     setBusy(false);
     if (!r.ok) return setError(r.error);
     setUnrecorded(r.unrecorded === true);

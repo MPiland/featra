@@ -61,7 +61,8 @@ export function uatFake({ cardsIn, changed, calls, at, configOf, answer, lead }:
   };
   return {
     uatResult: async (dir, id, scenario, title, result, more = {}): Promise<UatAnswer> => {
-      const extra = `${more.note ? `:${more.note}` : ""}${more.stop ? ":stop" : ""}`;
+      const shots = more.annotations?.map((a) => `#${a.number}:${a.comment}:${a.screenshot ?? "none"}`).join(",");
+      const extra = `${more.note ? `:${more.note}` : ""}${more.stop ? ":stop" : ""}${shots ? `:${shots}` : ""}`;
       calls.push(`uatResult:${dir}:${id}:${scenario}:${result}${extra}`);
       if (answer) return answer(dir, id, scenario, title, result, more);
       const card = waiting(dir, id);
@@ -69,7 +70,8 @@ export function uatFake({ cardsIn, changed, calls, at, configOf, answer, lead }:
       if (more.stop && result !== "failed") return { ok: false, error: UAT_BACK_MESSAGES.stopOnFail };
       const why = resultRefusal(card);
       if (why) return { ok: false, error: why };
-      const next = withUatResult(card, scenario, title, result, at, more.note);
+      const numbers = (more.annotations ?? []).map((a) => a.number);
+      const next = withUatResult(card, scenario, title, result, at, more.note, numbers);
       if (!next) return { ok: false, error: UAT_MESSAGES.changed };
       changed(dir, next);
       if (!runFailed(scenariosOf(next)) && !more.stop) return { ok: true };
@@ -83,8 +85,9 @@ export function uatFake({ cardsIn, changed, calls, at, configOf, answer, lead }:
       const refused = sendRefusal(card, false);
       return refused ? { ok: false, error: refused } : send(dir, card);
     },
-    uatFeedback: async (dir, id, text): Promise<UatAnswer> => {
-      calls.push(`uatFeedback:${dir}:${id}:${text}`);
+    uatFeedback: async (dir, id, text, annotations = []): Promise<UatAnswer> => {
+      const shots = annotations.map((a) => `:#${a.number}:${a.comment}:${a.screenshot ?? "none"}`).join("");
+      calls.push(`uatFeedback:${dir}:${id}:${text}${shots}`);
       const refused = feedbackRefusal(text) ?? lead?.()?.refuses;
       if (refused) return { ok: false, error: refused };
       const card = waiting(dir, id);

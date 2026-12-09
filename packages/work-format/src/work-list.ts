@@ -265,5 +265,6 @@ export function buildWorkList(
     ...(bugs.length ? { bugs } : {}),
     stages,
     ...(config.uat ? { uat: true as const } : {}),
+    ...(config.devServerCommand ? { preview: true as const } : {}),
   };
 }

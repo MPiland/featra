@@ -57,7 +57,12 @@ export const hasRun = (scenarios: readonly Scenario[]): boolean => scenarios.som
 export const withSent = (card: Card, at: string): Card =>
   appendHistory(card, { at, field: "uat", from: uatStatusOf(card), to: "sent", by: "user" });
 
-const quote = (s: Scenario) => `- "${s.title}" (from ${s.story})${s.note ? `: ${s.note}` : ""}`;
+/** A failure as its message lists it, with the numbers of the annotations that went with it (STORY-96). */
+const quote = (s: Scenario) =>
+  `- "${s.title}" (from ${s.story})${s.note ? `: ${s.note}` : ""}` +
+  (s.annotations?.length
+    ? ` (${s.annotations.length === 1 ? "annotation" : "annotations"} ${s.annotations.join(", ")})`
+    : "");
 
 /** Why the run takes no Pass or Fail now, or null when it does: only while it is `ready` (STORY-95 review). */
 export function resultRefusal(card: Card): string | null {

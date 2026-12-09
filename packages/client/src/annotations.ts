@@ -118,9 +118,10 @@ export function normalizeTaken(raw: unknown): TakenAnnotations {
 export interface AnnotateBridge {
   /**
    * Takes the pane's annotations for Send (STORY-76): the list is cleared as it is read, and each screenshot saved,
-   * named on from `first`, the number the draft gives the first of them.
+   * named on from `first`, the number the draft gives the first of them. Given `ids`, only those are taken and the rest
+   * stay (STORY-96: a UAT run takes the ones made while a scenario was open).
    */
-  takeAnnotations: (key: string, first: number) => Promise<TakenAnnotations>;
+  takeAnnotations: (key: string, first: number, ids?: readonly string[]) => Promise<TakenAnnotations>;
   /** Turns Annotate on or off in the pane's page. */
   annotate: (key: string, on: boolean) => void;
   /** Opens annotation `id` to edit, or none. */

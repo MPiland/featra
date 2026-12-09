@@ -94,7 +94,8 @@ export async function saveScreenshots(
 /**
  * Takes a pane's annotations for Send: the list, cleared as it is read (`Annotations.take`) so nothing added meanwhile
  * is lost, with each screenshot saved, its marker drawn in, for the message to send by path, named on from `first`.
- * Each screenshot in the list given back is the marked one, as saved. A pane that is gone gives nothing.
+ * Each screenshot in the list given back is the marked one, as saved. A pane that is gone gives nothing. Given `ids`,
+ * only those are taken, and the rest stay in the pane (STORY-96).
  */
 export async function takeAnnotations(
   annotations: Pick<Annotations, "take"> | null,
@@ -103,8 +104,9 @@ export async function takeAnnotations(
   log: (message: string) => void,
   first = 1,
   mark: MarkShot = unmarked,
+  ids?: readonly string[],
 ): Promise<TakenAnnotations> {
-  const taken = annotations?.take() ?? [];
+  const taken = annotations?.take(ids) ?? [];
   if (!taken.length) return { list: [], files: [] };
   const saved = await save(dataDir, taken, now, log, first, mark);
   const list = taken.map((a, i) => {
