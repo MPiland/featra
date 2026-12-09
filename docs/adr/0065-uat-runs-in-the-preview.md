@@ -23,6 +23,11 @@ and what happens to annotations taken for a call that failed.
   says so without a second rule of its own. Without a command the run is the checklist it was. Closing the pane
   leaves the checklist; the run's Browser button opens it again. The pane doesn't take focus when it opens, so the
   scenario keeps it.
+- **Beside the pane the run is a narrow page** (`uat-preview.css`): the scenarios go in a wrapping strip above the
+  one being run instead of a column beside it, and the page's gutters narrow. The pane is fitted with the run's own
+  limits (`UAT_BROWSER_WIDTH`), which leave the run 400 px however wide the pane was chosen, so the scenario keeps
+  about 320 px for its steps and forms. Two columns beside the pane left the scenario about 100 px at 1280 wide. The
+  checklist without a preview keeps its two columns.
 - **An annotation belongs to the scenario open when its pick started being captured** (`uat-annotations.ts`
   `ownerNow`, `tracked`, `attachFor`), or, with no capture reported, when it first appeared in the pane's list: a user
   who picks on one scenario and clicks Pass before the capture finishes still has it on that one. The main process

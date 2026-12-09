@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useId, useRef, useState } from "rea
 import type { SentAnnotation } from "@featra/work-format/annotations";
 import type { AnnotationsState } from "../../annotations.ts";
 import { BROWSER_COPY } from "../../browser.ts";
-import { BROWSER_WIDTH, paneWidthFor } from "../../pane-width.ts";
+import { paneWidthFor, UAT_BROWSER_WIDTH } from "../../pane-width.ts";
 import type { UatAnswer } from "../../uat.ts";
 import { UAT_MESSAGES } from "@featra/work-format";
 import {
@@ -124,14 +124,14 @@ export function useUatPreview({ dir, id, on, open }: UatPreviewOptions) {
   const passed = (key: string | null) => hold(holdKey("fail", key), []);
   const held = { fail: heldCount(holds, "fail", open), feedback: heldCount(holds, "feedback", open) };
 
-  const width = paneWidthFor(dragged ?? browser?.width.chosen ?? null, split, BROWSER_WIDTH);
+  const width = paneWidthFor(dragged ?? browser?.width.chosen ?? null, split, UAT_BROWSER_WIDTH);
   const pane =
     shows && !closed && browser && dir ? (
       <>
         <PaneHandle
           width={width}
           split={split}
-          spec={BROWSER_WIDTH}
+          spec={UAT_BROWSER_WIDTH}
           label={BROWSER_COPY.resize}
           paneId={paneId}
           onMove={setDragged}
