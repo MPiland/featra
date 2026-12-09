@@ -13,6 +13,7 @@ import {
   screenshotName,
   sweepAttachments,
   takeAnnotations,
+  takenIds,
 } from "../src/annotation-files.ts";
 import { createAnnotations, type Captured } from "../src/annotations.ts";
 
@@ -121,6 +122,21 @@ describe("taking a pane's annotations", () => {
     const taken = await takeAnnotations(annotations, dataDir, NOW, () => {}, 4, undefined, ["a2"]);
     expect(taken.list.map((a) => a.id)).toEqual(["a2"]);
     expect(taken.files[0]?.split(/[\\/]/).pop()).toBe(screenshotName(4));
+    expect(annotations.state().list.map((a) => a.id)).toEqual(["a1"]);
+  });
+
+  it("takes none, not all, when the window names them as anything but a list", async () => {
+    const annotations = createAnnotations(() => {});
+    annotations.add(captured(png("one")), []);
+    expect([takenIds(undefined), takenIds(["a1", 2]), takenIds("a1"), takenIds({ 0: "a1" }), takenIds(null)]).toEqual([
+      undefined,
+      ["a1"],
+      [],
+      [],
+      [],
+    ]);
+    const taken = await takeAnnotations(annotations, dataDir, NOW, () => {}, 1, undefined, takenIds("a1"));
+    expect(taken.list).toEqual([]);
     expect(annotations.state().list.map((a) => a.id)).toEqual(["a1"]);
   });
 

@@ -3,11 +3,11 @@
  * the real scanner, card lane, UAT service and annotation store, in a real data folder (uat-world.ts). Only the chat
  * manager is faked: it records what each chat is sent, and what went with it.
  */
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { failuresMessage, scenariosOf, type Scenario } from "@featra/work-format";
+import { acceptedFeature, failuresMessage, scenariosOf, UAT_MESSAGES, type Scenario } from "@featra/work-format";
 import type { SentAnnotation } from "@featra/work-format/annotations";
 import { attachmentsDir } from "../src/chat-images.ts";
 import { CLAUDE_IMAGES } from "../src/claude-input.ts";
@@ -21,12 +21,9 @@ const TWO: Scenario = { title: "Sign out", steps: ["Sign out"], expected: "Sign-
 
 let w: UatWorld;
 let dataDir: string;
-let shots: string;
 
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "featra-uat-shots-"));
-  shots = join(attachmentsDir(dataDir), "take-1");
-  await mkdir(shots, { recursive: true });
   w = await uatWorld();
   w.dataDir = dataDir;
   await w.start();
@@ -40,10 +37,12 @@ afterEach(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-/** Annotation `n` with a screenshot saved where the take saves them. */
-async function shot(n: number): Promise<SentAnnotation> {
-  const path = join(shots, `annotation-${n}.png`);
-  await writeFile(path, pngFile(40, 30, `shot ${n}`));
+/** Annotation `n` with a screenshot saved where take `take` saves them. */
+async function shot(n: number, take = "take-1"): Promise<SentAnnotation> {
+  const folder = join(attachmentsDir(dataDir), take);
+  await mkdir(folder, { recursive: true });
+  const path = join(folder, `annotation-${n}.png`);
+  await writeFile(path, pngFile(40, 30, `shot ${n} of ${take}`));
   return local(n, path);
 }
 const result = (scenario: number, r: "passed" | "failed", annotations?: SentAnnotation[], stop?: boolean) =>
@@ -99,6 +98,43 @@ describe("AC3: a Fail's annotations go to the Dev Lead with the failures", () =>
     await w.settle();
     expect(scenariosOf(w.onBranch())[0]?.annotations).toBeUndefined();
     expect(toLead()).toEqual([]);
+  });
+
+  it("sends the new ones of a scenario failed, passed and failed again, not the first Fail's", async () => {
+    await result(0, "failed", [await shot(1)]);
+    await result(0, "passed");
+    const again = await shot(1, "take-2");
+    await result(0, "failed", [again], true);
+    await w.settle();
+    expect(scenariosOf(w.onBranch())[0]?.annotations).toEqual([1]);
+    expect(toLead().map((m) => m.annotations)).toEqual([[again]]);
+  });
+
+  it("refuses a Fail whose numbers another failure of the run has, and saves nothing", async () => {
+    await result(0, "failed", [await shot(1)]);
+    const before = scenariosOf(w.onBranch());
+    await expect(result(1, "failed", [await shot(1, "take-2")])).rejects.toThrow(UAT_MESSAGES.annotationsTaken);
+    expect(scenariosOf(w.onBranch())).toEqual(before);
+  });
+
+  it("takes a scenario's own numbers again, as a Fail sent twice does", async () => {
+    const one = await shot(1);
+    await result(0, "failed", [one]);
+    await result(0, "failed", [one], true);
+    await w.settle();
+    expect(scenariosOf(w.onBranch())[0]?.annotations).toEqual([1]);
+    expect(toLead().map((m) => m.annotations)).toEqual([[one]]);
+  });
+
+  it("forgets the feature's once it is accepted", async () => {
+    const store = createUatAnnotations({ dataDir, takes: () => CLAUDE_IMAGES });
+    await store.keep(w.repo.main, "FEAT-1", 1, "An earlier scenario", [local(1, null)]);
+    await store.keep(w.repo.main, "FEAT-2", 1, "Sign in", [local(1, null)]);
+    await result(0, "passed");
+    await result(1, "passed");
+    expect(acceptedFeature(w.onBranch())).toBe(true);
+    const kept = JSON.parse(await readFile(join(dataDir, UAT_ANNOTATIONS_FILE), "utf8")) as { feature: string }[];
+    expect(kept.map((k) => k.feature)).toEqual(["FEAT-2"]);
   });
 
   it("sends one whose screenshot is gone as none, rather than holding the failures back", async () => {
@@ -158,6 +194,15 @@ describe("the kept annotations", () => {
     await store.keep(w.repo.main, "FEAT-2", 1, "Sign in", [local(1, null)]);
     await store.keep(join(w.repo.main, "other"), "FEAT-1", 1, "Sign in", [local(1, null)]);
     expect((await store.failures(w.repo.main, "FEAT-1", [failed("Sign in", 1, [1])], LEAD)).annotations).toEqual([]);
+  });
+
+  it("are each scenario's own, even where two of a run share a number", async () => {
+    const store = createUatAnnotations({ dataDir, takes: () => CLAUDE_IMAGES });
+    await store.keep(w.repo.main, "FEAT-1", 1, "Sign in", [local(1, null)]);
+    await store.keep(w.repo.main, "FEAT-1", 1, "Sign out", [{ ...local(1, null), comment: "Other" }]);
+    const both = [failed("Sign in", 1, [1]), failed("Sign out", 1, [1])];
+    const sent = await store.failures(w.repo.main, "FEAT-1", both, LEAD);
+    expect(sent.annotations.map((a) => a.comment)).toEqual([local(1, null).comment, "Other"]);
   });
 
   it("read anything unreadable in the file as none", async () => {

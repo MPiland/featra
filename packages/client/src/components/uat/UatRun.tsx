@@ -84,7 +84,7 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
   const at = shown === run[current] ? current : 0;
   const open = shown ? scenarioKey(shown.scenario) : null;
   const live = shown !== undefined && !isUatStuck(status);
-  const { splitRef, pane, reopen, attaching, shows } = useUatPreview({
+  const { splitRef, pane, reopen, attaching, passed, held, shows } = useUatPreview({
     dir,
     id: feature.id,
     on: preview && live,
@@ -102,6 +102,7 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
     setBusy(true);
     setError(null);
     const { index, scenario } = shown;
+    const key = open;
     const save = (annotations: FailNote["annotations"] = []) =>
       nav.result(feature.id, index, scenario.title, result, annotations.length ? { ...more, annotations } : more);
     const r = result === "failed" ? await attaching("fail", highestAnnotation(scenarios), save) : await save();
@@ -110,6 +111,8 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
       setError(r.error);
       return false;
     }
+    // Passed after all: what its Fail took and couldn't send goes with none (STORY-96).
+    if (result === "passed") passed(key);
     setAnswer(r);
     setCurrent(
       nextScenario(
@@ -175,8 +178,15 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
               busy={busy}
               onPass={() => void record("passed")}
               onFail={(note, stop) => record("failed", { note, stop })}
+              held={held.fail}
             />
-            <UatFeedback id={feature.id} uat={feature.uat} closed={merge !== undefined} attaching={attaching} />
+            <UatFeedback
+              id={feature.id}
+              uat={feature.uat}
+              closed={merge !== undefined}
+              attaching={attaching}
+              held={held.feedback}
+            />
           </div>
         </div>
       )}

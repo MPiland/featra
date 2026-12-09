@@ -22,6 +22,40 @@ export function tracked(owners: Owners, ids: readonly string[], open: string | n
   return new Map(ids.map((id) => [id, owners.has(id) ? (owners.get(id) ?? null) : open]));
 }
 
+/** A pick being captured in the pane: the scenario open when it started. */
+export type Capture = { owner: string | null } | null;
+
+/**
+ * Who an annotation new to the pane belongs to: the scenario open when its pick started being captured, not the one
+ * open when it appears in the list a moment later (the user may have moved on by then); with no capture going on, the
+ * one open now. Also the capture as it stands after this state of the pane.
+ */
+export function ownerNow(capture: Capture, capturing: boolean, open: string | null) {
+  const at = capture ?? (capturing ? { owner: open } : null);
+  return { owner: at ? at.owner : open, capture: capturing ? at : null };
+}
+
+/** What calls took and couldn't send, held for the next call: by `holdKey`. */
+export type Holds = ReadonlyMap<string, readonly SentAnnotation[]>;
+
+/** Where a call's are held: a Fail's with its scenario, as they go with its Fail only; feedback's with feedback. */
+export const holdKey = (kind: "fail" | "feedback", open: string | null): string =>
+  kind === "fail" ? `fail\u0000${open ?? ""}` : "feedback";
+
+/** How many annotations a call of `kind` sends again, with the scenario `open`. */
+export const heldCount = (holds: Holds, kind: "fail" | "feedback", open: string | null): number =>
+  holds.get(holdKey(kind, open))?.length ?? 0;
+
+/**
+ * The number a Fail's annotations go on past: the highest the run gave its failures, on the card (`card`), held by
+ * any scenario's Fail that didn't go, or sent by a Fail the card may not show yet (`sent`). The number is drawn into
+ * each screenshot, so no two failures of a run may share one.
+ */
+export function failHighest(card: number, holds: Holds, sent: number): number {
+  const held = [...holds].flatMap(([key, list]) => (key.startsWith("fail\u0000") ? list.map((a) => a.number) : []));
+  return Math.max(card, sent, ...held);
+}
+
 /** What a Fail or feedback takes from the pane: the annotations' ids, in the pane's order, and the first one's number. */
 export interface Attach {
   ids: string[];

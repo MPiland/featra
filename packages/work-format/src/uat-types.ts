@@ -214,6 +214,8 @@ export const UAT_COPY = {
   feedback: "Feedback",
   feedbackHint: "Something to change that isn't a failure",
   sendFeedback: "Send feedback",
+  /** Annotations a Fail or feedback took and couldn't send: they go with the next try. */
+  held: (n: number) => (n === 1 ? "1 annotation to send" : `${n} annotations to send`),
   feedbackSent: "Sent to the Dev Lead.",
   feedbackUnrecorded: "The Dev Lead has it, but the card didn't keep it. It's kept with your next feedback.",
   feedbackTo: (to: string) => (to === ROADMAP ? "Added to the roadmap" : `Drafted as ${to}`),

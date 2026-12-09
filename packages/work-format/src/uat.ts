@@ -49,6 +49,8 @@ export const UAT_MESSAGES = {
   notCommitted: (id: string, why: string) => `Couldn't commit ${id}'s card, so nothing was saved. ${why}`,
   notStuck: (id: string) => `${id} has a Tester on it, or isn't waiting at UAT.`,
   changed: "The scenarios changed. Open the run again.",
+  /** A Fail's annotations are numbered for the run's one failures message, so no two failures share a number. */
+  annotationsTaken: "Another failure in this run has these annotation numbers. Annotate again, then fail it.",
   saved: (id: string, n: number) => `Saved ${n} ${n === 1 ? "scenario" : "scenarios"} for ${id}. It is ready to test.`,
 } as const;
 

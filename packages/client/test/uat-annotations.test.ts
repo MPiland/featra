@@ -4,7 +4,17 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Annotation } from "../src/annotations.ts";
-import { attachFor, scenarioKey, sentOf, tracked, type Owners } from "../src/uat-annotations.ts";
+import {
+  attachFor,
+  failHighest,
+  heldCount,
+  holdKey,
+  ownerNow,
+  scenarioKey,
+  sentOf,
+  tracked,
+  type Owners,
+} from "../src/uat-annotations.ts";
 
 const SIGN_IN = scenarioKey({ title: "Sign in" });
 const SIGN_OUT = scenarioKey({ title: "Sign out" });
@@ -99,5 +109,44 @@ describe("what is taken goes as sent", () => {
       [4, "Comment b", null],
     ]);
     expect(sent[0]?.page.url).toBe("http://localhost:5173/");
+  });
+});
+
+describe("a pick captured as the user moves on", () => {
+  it("belongs to the scenario open when its capture started", () => {
+    const started = ownerNow(null, true, SIGN_IN);
+    const appeared = ownerNow(started.capture, false, SIGN_OUT);
+    expect(appeared.owner).toBe(SIGN_IN);
+    expect(appeared.capture).toBeNull();
+  });
+
+  it("belongs to the one open now when nothing is being captured", () => {
+    expect(ownerNow(null, false, SIGN_OUT)).toEqual({ owner: SIGN_OUT, capture: null });
+  });
+});
+
+/** Annotation `h<n>`, numbered `n`, as a call that didn't go holds it. */
+const heldAt = (n: number) => sentOf({ list: [annotation(`h${n}`)], files: [null] }, n);
+
+describe("what a call couldn't send", () => {
+  it("is held for a Fail with its scenario, and for feedback with feedback whichever is open", () => {
+    expect(holdKey("fail", SIGN_IN)).not.toBe(holdKey("fail", SIGN_OUT));
+    expect(holdKey("feedback", SIGN_IN)).toBe(holdKey("feedback", SIGN_OUT));
+    const holds = new Map([[holdKey("feedback", SIGN_IN), heldAt(1)]]);
+    expect(heldCount(holds, "feedback", SIGN_OUT)).toBe(1);
+    expect(heldCount(holds, "fail", SIGN_OUT)).toBe(0);
+  });
+
+  it("numbers another scenario's Fail past any Fail's held, so no two failures share a number", () => {
+    const holds = new Map([
+      [holdKey("fail", SIGN_IN), heldAt(2)],
+      [holdKey("feedback", SIGN_IN), heldAt(7)],
+    ]);
+    expect(failHighest(0, holds, 0)).toBe(2);
+    expect(failHighest(3, holds, 0)).toBe(3);
+  });
+
+  it("numbers past what a Fail sent that the card doesn't show yet", () => {
+    expect(failHighest(0, new Map(), 4)).toBe(4);
   });
 });

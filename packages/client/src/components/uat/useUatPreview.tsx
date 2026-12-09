@@ -4,7 +4,18 @@ import type { AnnotationsState } from "../../annotations.ts";
 import { BROWSER_COPY } from "../../browser.ts";
 import { BROWSER_WIDTH, paneWidthFor } from "../../pane-width.ts";
 import type { UatAnswer } from "../../uat.ts";
-import { attachFor, sentOf, tracked, type Owners } from "../../uat-annotations.ts";
+import { UAT_MESSAGES } from "@featra/work-format";
+import {
+  attachFor,
+  failHighest,
+  heldCount,
+  holdKey,
+  ownerNow,
+  sentOf,
+  tracked,
+  type Capture,
+  type Owners,
+} from "../../uat-annotations.ts";
 import { BrowserHostContext } from "../browser/browser-context.tsx";
 import { BrowserPane } from "../browser/BrowserPane.tsx";
 import { Button } from "../controls/Button.tsx";
@@ -31,9 +42,11 @@ export type Attaching = (
 /**
  * The preview beside a UAT run's scenarios (STORY-96, ADR 0065): the feature's running app in the Browser pane, docked
  * at the right of the run as it docks beside Work, its dev server started when the pane opens and its note shown when
- * it can't start. Each annotation made in it belongs to the scenario open when it was made (`uat-annotations.ts`), and
- * `attaching` takes that scenario's to go with its Fail or with feedback. What a call took and couldn't send is held,
- * and goes with the next call of the kind for that scenario. Closed, the pane gives way to the checklist alone until
+ * it can't start. Each annotation made in it belongs to the scenario open when it was made (when its capture started:
+ * `uat-annotations.ts`), and `attaching` takes that scenario's to go with its Fail or with feedback. What a call took and
+ * couldn't send is held, counted beside the call (`held`), and goes with the next: a Fail's with that scenario's next
+ * Fail, feedback's with the next feedback. A Pass saved (`passed`) drops the scenario's, as does a Fail refused for
+ * numbers another failure of the run has, which the run says to annotate again. Closed, the pane gives way to the checklist alone until
  * the run's Browser opens it again.
  */
 export function useUatPreview({ dir, id, on, open }: UatPreviewOptions) {
@@ -48,7 +61,18 @@ export function useUatPreview({ dir, id, on, open }: UatPreviewOptions) {
   const paneId = useId();
   const owners = useRef<Owners>(new Map());
   const page = useRef<{ key: string; ids: string[] } | null>(null);
-  const held = useRef(new Map<string, SentAnnotation[]>());
+  const [holds, setHolds] = useState<ReadonlyMap<string, SentAnnotation[]>>(new Map());
+  const heldNow = useRef(holds);
+  const hold = (key: string, list: SentAnnotation[]) => {
+    const next = new Map(heldNow.current);
+    if (list.length) next.set(key, list);
+    else next.delete(key);
+    heldNow.current = next;
+    setHolds(next);
+  };
+  // The highest number a Fail sent, which the card may not show yet; and a pick being captured.
+  const sentHighest = useRef(0);
+  const capture = useRef<Capture>(null);
   // The scenario open now, as an annotation the pane reports belongs to it.
   const openNow = useRef(open);
   useEffect(() => {
@@ -57,7 +81,9 @@ export function useUatPreview({ dir, id, on, open }: UatPreviewOptions) {
 
   const onAnnotations = useCallback((key: string, state: AnnotationsState) => {
     const ids = state.list.map((a) => a.id);
-    owners.current = tracked(owners.current, ids, openNow.current);
+    const now = ownerNow(capture.current, state.capturing, openNow.current);
+    capture.current = now.capture;
+    owners.current = tracked(owners.current, ids, now.owner);
     page.current = { key, ids };
   }, []);
 
@@ -67,15 +93,17 @@ export function useUatPreview({ dir, id, on, open }: UatPreviewOptions) {
     setUnsent(0);
     owners.current = new Map();
     page.current = null;
+    capture.current = null;
   };
   const close = () => (unsent > 0 ? setAsking(true) : closeNow());
 
   const attaching: Attaching = async (kind, highest, send) => {
     const scenario = openNow.current;
-    const hold = `${kind}\u0000${scenario ?? ""}`;
-    const before = held.current.get(hold) ?? [];
+    const key = holdKey(kind, scenario);
+    const before = heldNow.current.get(key) ?? [];
     const at = page.current;
-    const { ids, first } = attachFor(owners.current, at?.ids ?? [], kind, scenario, { highest, held: before });
+    const past = kind === "fail" ? failHighest(highest, heldNow.current, sentHighest.current) : highest;
+    const { ids, first } = attachFor(owners.current, at?.ids ?? [], kind, scenario, { highest: past, held: before });
     const taken =
       at && browser && ids.length
         ? await browser.host.takeAnnotations(at.key, first, ids).then(
@@ -85,10 +113,16 @@ export function useUatPreview({ dir, id, on, open }: UatPreviewOptions) {
         : [];
     const annotations = [...before, ...taken];
     const answer = await send(annotations);
-    if (answer.ok) held.current.delete(hold);
-    else if (annotations.length) held.current.set(hold, annotations);
+    const numbered = kind === "fail" && answer.ok ? annotations.map((a) => a.number) : [];
+    sentHighest.current = Math.max(sentHighest.current, ...numbered);
+    // Refused for their numbers, they can never go: the run says to annotate again.
+    const lost = !answer.ok && answer.error === UAT_MESSAGES.annotationsTaken;
+    hold(key, answer.ok || lost ? [] : annotations);
     return answer;
   };
+  /** Scenario `key` was passed after all: what its Fail held goes with no call. */
+  const passed = (key: string | null) => hold(holdKey("fail", key), []);
+  const held = { fail: heldCount(holds, "fail", open), feedback: heldCount(holds, "feedback", open) };
 
   const width = paneWidthFor(dragged ?? browser?.width.chosen ?? null, split, BROWSER_WIDTH);
   const pane =
@@ -127,5 +161,5 @@ export function useUatPreview({ dir, id, on, open }: UatPreviewOptions) {
         {BROWSER_COPY.open}
       </Button>
     ) : null;
-  return { splitRef, pane, reopen, attaching, shows };
+  return { splitRef, pane, reopen, attaching, passed, held, shows };
 }

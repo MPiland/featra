@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Annotation, TakenAnnotations } from "@featra/client/annotate";
+import { ANNOTATION_LIMITS } from "@featra/work-format/annotations";
 import { ATTACHMENTS_DIR, screenshotName } from "@featra/work-format/attachments";
 import type { Annotations } from "./annotations.ts";
 
@@ -114,4 +115,14 @@ export async function takeAnnotations(
     return s ? Object.assign({}, a, { screenshot: `${PNG}${s.png.toString("base64")}` }) : a;
   });
   return { list, files: saved.map((s) => s?.file ?? null) };
+}
+
+/**
+ * The annotations a take names (STORY-96): undefined, when the window names none, takes all of them (Send); anything
+ * else it sends that isn't a list takes none, never all.
+ */
+export function takenIds(v: unknown): string[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v)) return [];
+  return v.filter((id): id is string => typeof id === "string").slice(0, ANNOTATION_LIMITS.annotations);
 }

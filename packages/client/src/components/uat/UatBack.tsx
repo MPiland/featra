@@ -5,6 +5,7 @@ import type { SentAnnotation } from "@featra/work-format/annotations";
 import type { UatAnswer } from "../../uat.ts";
 import { Button } from "../controls/Button.tsx";
 import { useUatNav } from "./uat-nav.tsx";
+import { Held } from "./UatCurrent.tsx";
 import type { Attaching } from "./useUatPreview.tsx";
 
 /** Where a failure, or a piece of feedback, went: the card, or the roadmap; or that the Dev Lead hasn't said yet. */
@@ -85,10 +86,17 @@ export function UatFailures({ id, uat, answer = null }: FailuresProps) {
 /**
  * Feedback during a run that isn't a failure (STORY-95): it goes to the Dev Lead, who makes it a draft card or a roadmap
  * entry and says which. It doesn't hold the feature back. Once the feature merged (`closed`) no more is given, and the
- * list still says where each went. With the run's preview, what was annotated in it goes with it (`attaching`, STORY-96).
+ * list still says where each went. With the run's preview, what was annotated in it goes with it (`attaching`, STORY-96),
+ * and what a try took and couldn't send is counted (`held`) until the next goes.
  */
-export function UatFeedback(props: { id: string; uat: FeatureUat; closed?: boolean; attaching?: Attaching }) {
-  const { id, uat, closed = false, attaching } = props;
+export function UatFeedback(props: {
+  id: string;
+  uat: FeatureUat;
+  closed?: boolean;
+  attaching?: Attaching;
+  held?: number;
+}) {
+  const { id, uat, closed = false, attaching, held = 0 } = props;
   const nav = useUatNav();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -154,6 +162,7 @@ export function UatFeedback(props: { id: string; uat: FeatureUat; closed?: boole
             <Button type="submit" disabled={busy || !text.trim()}>
               {UAT_COPY.sendFeedback}
             </Button>
+            <Held n={held} />
           </div>
         </form>
       )}

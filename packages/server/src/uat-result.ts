@@ -5,6 +5,7 @@
 import {
   atUat,
   errorMessage,
+  inRun,
   noteRefusal,
   resultRefusal,
   runFailed,
@@ -17,6 +18,7 @@ import {
   withUatResult,
   type UatResultAnswer,
   type UatResultParams,
+  type Scenario,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
@@ -35,8 +37,18 @@ export interface UatResultDeps {
   now: () => Date;
   git: MergeGit;
   back: Pick<UatBack, "send">;
-  shots: Pick<UatAnnotations, "keep">;
+  shots: Pick<UatAnnotations, "keep" | "forget">;
 }
+
+/**
+ * Whether another failure of the run going on has one of `numbers`: the run's failures go in one message that names
+ * each annotation by its number, and the number is drawn into its screenshot, so none is renumbered.
+ */
+const numbersTaken = (scenarios: readonly Scenario[], index: number, numbers: readonly number[]): boolean =>
+  inRun(scenarios).some(
+    ({ scenario: s, index: i }) =>
+      i !== index && s.result === "failed" && (s.annotations ?? []).some((n) => numbers.includes(n)),
+  );
 
 export function createUatResult({ scan, lane, now, git, back, shots }: UatResultDeps) {
   /**
@@ -46,7 +58,8 @@ export function createUatResult({ scan, lane, now, git, back, shots }: UatResult
    * when it isn't waiting at UAT, its scenarios aren't ready (a follow-up run's Tester is still picking them), or its
    * scenarios changed since the run showed them.
    *
-   * A Fail's annotations are kept before the card names them, so a card never numbers one that wasn't kept. The click
+   * A Fail's annotations are kept before the card names them, so a card never numbers one that wasn't kept; one whose
+   * numbers another failure of the run has is refused. The click
    * that ends the run with failures sends them to the Dev Lead. The result stays saved when that send doesn't go: the
    * answer says why (`unsent`), and the run offers the send again (ADR 0064).
    */
@@ -63,12 +76,20 @@ export function createUatResult({ scan, lane, now, git, back, shots }: UatResult
       const why = resultRefusal(look.card);
       if (why) throw new ApiError(why);
       const numbers = annotations.map((a) => a.number);
+      if (p.result === "failed" && numbersTaken(scenariosOf(look.card), p.scenario, numbers)) {
+        throw new ApiError(UAT_MESSAGES.annotationsTaken);
+      }
       const next = withUatResult(look.card, p.scenario, p.title, p.result, toIso(now()), p.note, numbers);
       if (!next) throw new ApiError(UAT_MESSAGES.changed);
       const at = scenariosOf(look.card)[p.scenario];
-      if (at) await shots.keep(dir, id, runOf(at), p.title, annotations);
+      const run = at ? runOf(at) : 0;
+      if (at && p.result === "failed") await shots.keep(dir, id, run, p.title, annotations);
       const accepted = next.history.length > look.card.history.length;
       await commitFeature(git, look, serializeCard(next), `${id}: ${accepted ? ACCEPTED : RESULT}`);
+      // A Pass drops the scenario's numbers from the card, and the feature accepted sends no more failures: what was
+      // kept for them goes too. Forgotten once the card is saved, so a Pass that wasn't saved loses nothing.
+      if (accepted) await shots.forget(dir, id).catch(() => {});
+      else if (at && p.result === "passed") await shots.forget(dir, id, { run, title: p.title }).catch(() => {});
       return runFailed(scenariosOf(next));
     });
     await scan(dir).catch(() => null);

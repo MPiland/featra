@@ -1,8 +1,7 @@
 import { BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { IPC, normalizeBrowserLayout } from "@featra/client/bridge";
-import { ANNOTATION_LIMITS } from "@featra/work-format/annotations";
 import { isRecord } from "@featra/work-format/guards";
-import { takeAnnotations } from "./annotation-files.ts";
+import { takeAnnotations, takenIds } from "./annotation-files.ts";
 import { markPng } from "./screenshot-marker.ts";
 import { agentHandBack, agentTook } from "./agent-browser-host.ts";
 import { closePane, openPane, paneOf, type BrowserTarget } from "./browser-pane.ts";
@@ -23,11 +22,6 @@ export function targetOf(raw: unknown): BrowserTarget | null {
     : null;
 }
 
-/** The annotations a take names (STORY-96), or undefined for all of them: a window sends anything. */
-const idsOf = (v: unknown): string[] | undefined =>
-  Array.isArray(v)
-    ? v.filter((id): id is string => typeof id === "string").slice(0, ANNOTATION_LIMITS.annotations)
-    : undefined;
 /** The number the draft gives a Send's first annotation, from the page: a whole number up to 100000, else 1. */
 const firstNumber = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 100_000 ? v : 1);
 
@@ -44,7 +38,7 @@ export function registerBrowserIpc(dataDir: string, log: (message: string) => vo
       log,
       firstNumber(first),
       markPng,
-      idsOf(ids),
+      takenIds(ids),
     ),
   );
   ipcMain.on(IPC.browserOpen, (e, key: unknown, target: unknown) => {

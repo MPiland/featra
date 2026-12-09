@@ -33,6 +33,9 @@ export interface UatShots {
 
 export const NO_SHOTS: UatShots = { annotations: [], images: [] };
 
+/** Whether two kept annotations are one scenario's by one number. */
+const same = (a: Kept, b: Kept) => a.title === b.title && a.annotation.number === b.annotation.number;
+
 /** An annotation that goes without its screenshot. */
 const unshot = (a: SentAnnotation): SentAnnotation => ({ ...a, screenshot: null });
 
@@ -53,12 +56,16 @@ export interface UatAnnotationsDeps {
 export function createUatAnnotations({ dataDir, takes }: UatAnnotationsDeps) {
   const store = dataDir ? createJsonStore(dataDir, UAT_ANNOTATIONS_FILE, normalize) : null;
   let memory: Kept[] = [];
-  // Each change reads and writes the whole list: one at a time.
+  // Each change reads and writes the whole list: one at a time. A change reads it strictly (json-store's `read`): a
+  // file it can't read now (locked) is never saved over, as that would lose every other feature's.
   let queue: Promise<unknown> = Promise.resolve();
   const all = () => (store ? store.load() : Promise.resolve(memory));
   const change = (edit: (kept: Kept[]) => Kept[]) => {
     const next = queue.then(async () => {
-      memory = edit(await all());
+      const before = store ? await store.read() : memory;
+      const after = edit(before);
+      if (after.length === before.length && after.every((k, i) => k === before[i])) return;
+      memory = after;
       if (store) await store.save(memory);
     });
     queue = next.catch(() => {});
@@ -84,22 +91,39 @@ export function createUatAnnotations({ dataDir, takes }: UatAnnotationsDeps) {
 
   return {
     /**
-     * Keeps a Fail's annotations for scenario `title` of feature `id`'s run `run`, for the failures message. A later
-     * run's first Fail forgets the earlier runs': their failures went to the Dev Lead already.
+     * Keeps a Fail's annotations for scenario `title` of feature `id`'s run `run`, for the failures message: one the
+     * scenario had by the same number gives way to the new one. A later run's first result forgets the earlier runs':
+     * their failures went to the Dev Lead already.
      */
     keep(dir: string, id: string, run: number, title: string, annotations: readonly SentAnnotation[]): Promise<void> {
-      if (!annotations.length) return Promise.resolve();
       const project = projectKey(dir);
-      const mine = (k: Kept) => k.project === project && k.feature === id;
+      const numbers = new Set(annotations.map((a) => a.number));
+      const replaced = (k: Kept) =>
+        k.project === project &&
+        k.feature === id &&
+        (k.run < run || (k.run === run && k.title === title && numbers.has(k.annotation.number)));
       return change((kept) => [
-        ...kept.filter((k) => !mine(k) || k.run >= run),
+        ...kept.filter((k) => !replaced(k)),
         ...annotations.map((annotation) => ({ project, feature: id, run, title, annotation })),
       ]);
     },
 
     /**
+     * Forgets what was kept for feature `id`: for scenario `title` of run `run` when it is passed after all, as its
+     * card drops their numbers, or all of it once the feature is accepted.
+     */
+    forget(dir: string, id: string, scenario?: { run: number; title: string }): Promise<void> {
+      const project = projectKey(dir);
+      const gone = (k: Kept) =>
+        k.project === project &&
+        k.feature === id &&
+        (!scenario || k.run < scenario.run || (k.run === scenario.run && k.title === scenario.title));
+      return change((kept) => kept.filter((k) => !gone(k)));
+    },
+
+    /**
      * What goes to chat `lead` with feature `id`'s `failures`: the annotations kept for each, as its card numbers
-     * them, in number order.
+     * them, in number order. Each scenario's are its own: two that share a number (a run never numbers them so) both go.
      */
     async failures(dir: string, id: string, failures: readonly Scenario[], lead: string): Promise<UatShots> {
       const project = projectKey(dir);
@@ -109,8 +133,8 @@ export function createUatAnnotations({ dataDir, takes }: UatAnnotationsDeps) {
         failures.some(
           (f) => f.title === k.title && runOf(f) === k.run && (f.annotations ?? []).includes(k.annotation.number),
         );
-      const picked = (await all()).filter(of).map((k) => k.annotation);
-      const once = picked.filter((a, i) => picked.findIndex((b) => b.number === a.number) === i);
+      const picked = (await all()).filter(of);
+      const once = picked.filter((k, i) => picked.findLastIndex((b) => same(k, b)) === i).map((k) => k.annotation);
       return shotsFor(
         once.toSorted((a, b) => a.number - b.number),
         lead,
