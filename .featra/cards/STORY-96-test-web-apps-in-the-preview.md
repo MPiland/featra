@@ -2,7 +2,7 @@
 id: STORY-96
 type: story
 title: Test web apps in the preview
-status: Acceptance
+status: Done
 parent: FEAT-11
 order: 4
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-09T04:51:42Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-09T04:51:42Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
