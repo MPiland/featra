@@ -120,6 +120,9 @@ describe("AC2 and AC3: each Pass or Fail is saved, and the run shows its progres
   it("saves a Fail, which the progress counts, and the scenario says so when the user goes back to it", async () => {
     const app = await openRun();
     await click(app, "Sign in", UAT_COPY.fail);
+    // A Fail asks what went wrong (STORY-95), and saves with it.
+    await app.user.type(within(current("Sign in")).getByLabelText(UAT_COPY.note), "The home page never shows");
+    await click(app, "Sign in", UAT_COPY.fail);
     expect(scenariosOf(feature(app)).map((s) => s.result)).toEqual(["failed", undefined]);
     expect(progress()).toBe("0 of 2 passed · 1 failed");
     await app.user.click(within(list()).getByRole("button", { name: /Sign in/ }));

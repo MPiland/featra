@@ -136,6 +136,8 @@ beforeAll(async () => {
           ...started.map((c) => ({ id: c.id, card: c.card, role: { id: TESTER_ROLE } })),
           { id: DEVELOPER, card: "FEAT-1", role: { id: "developer" } },
         ] as unknown as ChatSummary[],
+      open: async () => {},
+      dirOf: () => project,
     },
     tools: async () => true,
     log: () => {},

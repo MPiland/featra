@@ -96,7 +96,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     (_dir, id) => host.cardMerges?.[id],
     (_dir, id) => host.cardProof?.[id],
     configOf,
-    { readOf: (_dir, id) => host.uatReads?.[id], answer: host.uatResult },
+    { readOf: (_dir, id) => host.uatReads?.[id], answer: host.uatResult, lead: () => host.uatLead },
   );
   const chats: ReturnType<typeof fakeChatServer> = fakeChatServer(calls, host);
   const roles = fakeRolesServer(calls, host);

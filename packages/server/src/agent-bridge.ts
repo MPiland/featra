@@ -75,7 +75,7 @@ export interface AgentBridgeDeps extends Omit<LeadCallDeps, "mcpRefusal"> {
   actions?: ActionRequestService;
   /** Drives the Browser pane for agents whose browser tools are on (STORY-40). Without it they are always off. */
   browser?: BrowserAgent;
-  /** Saves a feature's UAT scenarios for its Tester (STORY-93). Without it `uat.scenarios` is refused. */
+  /** Writes what UAT's tools give (STORY-93, STORY-95). Without it every `uat.*` call is refused. */
   scenarios?: UatCallDeps["scenarios"];
   newToken?: () => string;
 }
@@ -259,7 +259,10 @@ export function createAgentBridge({
         case "feature.changesHandled":
           return leads.changesHandled(chat, info, params);
         case "uat.scenarios":
-          return uat.save(chat, info.dir, params);
+        case "uat.routeFailure":
+        case "uat.routeFeedback":
+        case "uat.markAffected":
+          return uat.call(method, chat, info.dir, params);
         case "uat.tools":
           return uat.tools(info.dir);
         case "action.request":

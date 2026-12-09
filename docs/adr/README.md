@@ -95,3 +95,4 @@ What becomes easier or harder, and what we must now do.
 | [0061](0061-updates-with-electron-updater-from-github-releases.md) | Updates with electron-updater, from the public repo's GitHub Releases, picked by maturity                | proposed |
 | [0062](0062-uat-state-on-the-feature-card.md)                      | UAT: a feature's scenarios and status live on its card, written by a Tester session                      | proposed |
 | [0063](0063-uat-run-results-and-accept-and-merge.md)               | UAT run: results on the feature's card, the last Pass accepts, and the feature merges once CI passes     | proposed |
+| [0064](0064-uat-failures-go-back-and-follow-up-runs.md)            | UAT failures go back to the Dev Lead, and a follow-up run holds only what to run again                   | proposed |

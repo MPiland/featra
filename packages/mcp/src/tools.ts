@@ -28,6 +28,7 @@ import { UPDATE_CARD } from "./update-card.ts";
 import { WRITE_SUMMARY } from "./write-summary.ts";
 import { MARK_CHANGES_HANDLED } from "./mark-changes-handled.ts";
 import { SAVE_SCENARIOS } from "./save-scenarios.ts";
+import { UAT_BACK_TOOLS } from "./uat-back-tools.ts";
 
 export { ToolRefusal, type FeatraHost, type Tool } from "./tool-types.ts";
 
@@ -240,6 +241,7 @@ export const TOOLS: readonly Tool[] = [
   WRITE_SUMMARY,
   MARK_CHANGES_HANDLED,
   SAVE_SCENARIOS,
+  ...UAT_BACK_TOOLS,
   REQUEST_ACTION,
   ...BROWSER_TOOLS,
 ];

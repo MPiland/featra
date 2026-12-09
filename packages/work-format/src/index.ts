@@ -100,3 +100,5 @@ export * from "./browser-agent.ts";
 export * from "./browser-hosts.ts";
 export * from "./project-switches.ts";
 export * from "./uat-run.ts";
+export * from "./uat-back.ts";
+export * from "./uat-feedback.ts";

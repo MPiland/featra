@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { evidenceState, scenariosOf, UAT_MESSAGES, type ReadyItem, type Scenario } from "@featra/work-format";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
-import { BRANCH, uatWorld, type UatWorld } from "./uat-world.ts";
+import { BRANCH, LEAD_CHATS, uatWorld, type UatWorld } from "./uat-world.ts";
 
 const ONE: Scenario = {
   title: "Sign in",
@@ -23,6 +23,8 @@ let w: UatWorld;
 beforeEach(async () => {
   w = await uatWorld();
   await w.start();
+  // A run that ends with a failure sends it to the feature's Dev Lead (STORY-95).
+  w.others = LEAD_CHATS;
   await w.uat.save(w.repo.main, { feature: "FEAT-1", scenarios: [ONE, TWO] }, "chat-1");
   await w.settle();
 });

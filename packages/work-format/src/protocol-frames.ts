@@ -66,6 +66,8 @@ export const SERVER_METHODS: readonly ServerMethod[] = [
   "feature.dismissChanges",
   "feature.writeScenarios",
   "feature.uatResult",
+  "feature.uatSend",
+  "feature.uatFeedback",
   "bug.propose",
   "bug.file",
   "story.createPr",

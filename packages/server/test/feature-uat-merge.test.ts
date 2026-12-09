@@ -182,7 +182,7 @@ describe("STORY-94 review: a merge after UAT that can't finish says why", () => 
       allowed: w.allowed,
       lane: createCardLane(),
       now: w.clock.now,
-      chats: { start: async () => "chat-2", send: () => {}, list: () => [] },
+      chats: { start: async () => "chat-2", send: () => {}, list: () => [], open: async () => {}, dirOf: () => null },
       tools: async () => true,
       log: () => {},
     });

@@ -17,4 +17,9 @@ describe("the UAT methods without the UAT module", () => {
   it("say scenarios can't be written here", async () => {
     await expect(api("feature.writeScenarios", params)).rejects.toThrow(UAT_MESSAGES.noSave);
   });
+
+  it("say the failures and feedback can't be sent here (STORY-95)", async () => {
+    await expect(api("feature.uatSend", params)).rejects.toThrow(UAT_MESSAGES.noResult);
+    await expect(api("feature.uatFeedback", { ...params, text: "Hi" })).rejects.toThrow(UAT_MESSAGES.noResult);
+  });
 });

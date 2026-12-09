@@ -14,6 +14,8 @@ import type { ReportInput } from "./card-report.ts";
 import type { SummaryInput } from "./feature-summary.ts";
 import type { ChangesHandledInput } from "./feature-changes.ts";
 import type { ScenariosInput } from "./uat.ts";
+import type { MarkAffectedInput, RouteFailureInput } from "./uat-back.ts";
+import type { RouteFeedbackInput } from "./uat-feedback.ts";
 import type { RequestMergeInput } from "./merge.ts";
 import type { MessageInput } from "./story-notice.ts";
 import type { SpawnInput } from "./story-start.ts";
@@ -55,6 +57,12 @@ export interface AgentMethods {
   "uat.scenarios": { params: ScenariosInput; result: { feature: string; message: string } };
   /** Whether the chat's MCP lists `save_scenarios` (STORY-93): only while the project has UAT on. */
   "uat.tools": { params: null; result: { on: boolean } };
+  /** The Dev Lead puts a UAT failure somewhere (STORY-95): reopens its story, or files a bug under the feature. */
+  "uat.routeFailure": { params: RouteFailureInput; result: { feature: string; message: string } };
+  /** The Dev Lead says where a piece of UAT feedback went (STORY-95): a draft card, or the roadmap. */
+  "uat.routeFeedback": { params: RouteFeedbackInput; result: { feature: string; message: string } };
+  /** The feature's Tester picks the follow-up run (STORY-95): the passed scenarios the fixes affect. */
+  "uat.markAffected": { params: MarkAffectedInput; result: { feature: string; message: string } };
   /**
    * An agent asks the user to do something only they can do (STORY-68); answers once the user says Done or Can't do it.
    * `call` names the call on its connection, so `action.cancel` can end it when the agent's host drops the call.
@@ -84,6 +92,9 @@ export const AGENT_METHODS = [
   "feature.changesHandled",
   "uat.scenarios",
   "uat.tools",
+  "uat.routeFailure",
+  "uat.routeFeedback",
+  "uat.markAffected",
   "action.request",
   "action.cancel",
   "browser.tools",

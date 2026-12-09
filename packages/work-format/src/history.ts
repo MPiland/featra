@@ -32,14 +32,23 @@ export function recordEvidence(card: Card, to: string, by: string, at: string): 
   return change(card, "evidence", null, to, by, at);
 }
 
-/** Records the story's PR (STORY-11): its URL, by `system`. A no-op when it is the same one. */
-export function setPr(card: Card, to: string, by: string, at: string): Card {
+/**
+ * Records the story's PR (STORY-11): its URL, by `system`, or null when a reopened story (STORY-95) leaves its merged
+ * PR behind. A no-op when it is the same one.
+ */
+export function setPr(card: Card, to: string | null, by: string, at: string): Card {
   if (card.pr === to) return card;
   return { ...change(card, "pr", card.pr, to, by, at), pr: to };
 }
 
-/** Whether the card's history records the story's merge into its feature branch (STORY-12). */
-export const isMerged = (card: Pick<Card, "history">): boolean => card.history.some((e) => e.field === "merged");
+/**
+ * Whether the card's history records the story's merge into its feature branch (STORY-12) since it was last reopened:
+ * a story a UAT failure sends back (STORY-95) is built and merged again.
+ */
+export function isMerged(card: Pick<Card, "history">): boolean {
+  const reopened = card.history.findLastIndex((e) => e.field === "reopened");
+  return card.history.some((e, i) => i > reopened && e.field === "merged");
+}
 
 /** Records the user's Accept (or its withdrawal). */
 export function recordAcceptance(card: Card, accepted: boolean, by: string, at: string): Card {

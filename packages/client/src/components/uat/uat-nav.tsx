@@ -2,20 +2,32 @@ import { createContext, use, useCallback, useEffect, useMemo, useState } from "r
 import type { FeatureRow, WorkList } from "@featra/work-format/work-list";
 import { UAT_COPY, type FeatureUat, type ScenarioResult } from "@featra/work-format/uat";
 import type { ReviewResult } from "../../card-pane.ts";
+import type { FailNote, UatAnswer } from "../../uat.ts";
 import type { ViewId } from "../../views.ts";
 import type { WorkBridge } from "../../work-list.ts";
 import { useWorkList } from "../work/useWorkList.ts";
 
 /**
  * The way between a feature's card and its UAT run (STORY-93): each links to the other. And "Write scenarios again",
- * which starts a feature's Tester where none could start. And the run's Pass and Fail on a scenario (STORY-94).
+ * which starts a feature's Tester where none could start. And the run's Pass and Fail on a scenario (STORY-94), and
+ * what goes to the Dev Lead from it: the failures, and feedback that isn't one (STORY-95).
  */
 export interface UatNav {
   openRun: (feature: string) => void;
   openCard: (feature: string) => void;
   retry: (feature: string) => Promise<ReviewResult>;
   /** Saves what the user found running scenario `index` of `feature`, titled `title` in the run. */
-  result: (feature: string, index: number, title: string, result: ScenarioResult) => Promise<ReviewResult>;
+  result: (
+    feature: string,
+    index: number,
+    title: string,
+    result: ScenarioResult,
+    more?: FailNote,
+  ) => Promise<UatAnswer>;
+  /** Sends the run's failures to the Dev Lead, where the send at the run's end didn't go, or again. */
+  send: (feature: string) => Promise<UatAnswer>;
+  /** Sends feedback that isn't a failure to the Dev Lead. */
+  feedback: (feature: string, text: string) => Promise<UatAnswer>;
 }
 
 export const UatNavContext = createContext<UatNav | null>(null);
@@ -61,8 +73,13 @@ export function useUatApp(
       },
       retry: async (feature) =>
         dir === null ? { ok: false, error: UAT_COPY.noProject } : work.writeScenarios(dir, feature),
-      result: async (feature, index, title, result) =>
-        dir === null ? { ok: false, error: UAT_COPY.noProject } : work.uatResult(dir, feature, index, title, result),
+      result: async (feature, index, title, result, more) =>
+        dir === null
+          ? { ok: false, error: UAT_COPY.noProject }
+          : work.uatResult(dir, feature, index, title, result, more),
+      send: async (feature) => (dir === null ? { ok: false, error: UAT_COPY.noProject } : work.uatSend(dir, feature)),
+      feedback: async (feature, text) =>
+        dir === null ? { ok: false, error: UAT_COPY.noProject } : work.uatFeedback(dir, feature, text),
     }),
     [open, work, dir],
   );

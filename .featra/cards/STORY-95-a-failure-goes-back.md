@@ -2,7 +2,7 @@
 id: STORY-95
 type: story
 title: A failure goes back
-status: New
+status: Done
 parent: FEAT-11
 order: 3
 origin: planned
@@ -11,12 +11,34 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-95-a-failure-goes-back
+pr: "133"
 created: 2026-12-08T12:55:07Z
 history:
   - at: 2026-12-08T12:55:07Z
     field: status
     from: null
     to: New
+    by: user
+  - at: 2026-12-08T21:10:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-08T23:05:00Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: developer
+  - at: 2026-12-09T00:44:20Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-09T00:44:20Z
+    field: status
+    from: Acceptance
+    to: Done
     by: user
 ---
 
@@ -36,10 +58,10 @@ failures, without working out which story or card they belong to.
 
 ## Tasks
 
-- [ ] Fail notes, Send now and stop, and sending at the end
-- [ ] The Dev Lead's routing and the follow-up run
-- [ ] Feedback that isn't a failure
-- [ ] Tests: the follow-up run's scenario set (unit), and an e2e journey that fails a scenario, sees its story reopened, and gets a follow-up run with only the failed and affected scenarios
+- [x] Fail notes, Send now and stop, and sending at the end
+- [x] The Dev Lead's routing and the follow-up run
+- [x] Feedback that isn't a failure
+- [x] Tests: the follow-up run's scenario set (unit), and an e2e journey that fails a scenario, sees its story reopened, and gets a follow-up run with only the failed and affected scenarios
 
 ## Notes
 

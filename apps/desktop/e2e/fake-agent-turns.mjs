@@ -1,6 +1,7 @@
 /**
  * The scripted turns of fake-agent-sdk.mjs that need more than a reply: a background subagent (STORY-55), an
- * AskUserQuestion, a report_bug (STORY-13), a request_action (STORY-68) and a write_summary (STORY-69). Each takes the SDK fake's message builders as `h`, so the numbering and
+ * AskUserQuestion, a report_bug (STORY-13), a request_action (STORY-68), a write_summary (STORY-69), the Tester's
+ * save_scenarios (STORY-93) and STORY-95's route_failure, route_feedback and mark_affected. Each takes the SDK fake's message builders as `h`, so the numbering and
  * token use stay in one place.
  */
 import { callMcpTool } from "./fake-mcp-client.mjs";
@@ -155,8 +156,11 @@ export const WRITTEN_SUMMARY = {
   summary: "Both stories are built. The summary is merged; the proof view is still in progress.",
 };
 
-/** Calls one Featra MCP tool as the Dev Lead would, and says what it answered; says so when Featra gave it no MCP. */
-async function* leadToolTurn(h, options, tool, input) {
+/**
+ * Calls Featra MCP tools one after another as an agent would, each `[tool, input]`, and says what each answered; says so
+ * when Featra gave it no MCP.
+ */
+async function* toolCallsTurn(h, options, calls) {
   const { assistant, toolResult, say, success, next } = h;
   const spec = options.mcpServers?.featra;
   if (!spec) {
@@ -164,13 +168,18 @@ async function* leadToolTurn(h, options, tool, input) {
     yield success("No Featra MCP.");
     return;
   }
-  const id = `toolu_mcp_${next()}`;
-  yield assistant(`msg_${next()}`, [{ type: "tool_use", id, name: `mcp__featra__${tool}`, input }]);
-  const result = await callMcpTool(spec, tool, input);
-  yield toolResult(id, result.text, result.isError);
-  yield* say(`Tool said: ${result.text}`);
+  for (const [tool, input] of calls) {
+    const id = `toolu_mcp_${next()}`;
+    yield assistant(`msg_${next()}`, [{ type: "tool_use", id, name: `mcp__featra__${tool}`, input }]);
+    const result = await callMcpTool(spec, tool, input);
+    yield toolResult(id, result.text, result.isError);
+    yield* say(`Tool said: ${result.text}`);
+  }
   yield success("Done.");
 }
+
+/** Calls one Featra MCP tool as the Dev Lead would, and says what it answered. */
+const leadToolTurn = (h, options, tool, input) => toolCallsTurn(h, options, [[tool, input]]);
 
 /** Writes the feature's summary through the Featra MCP's write_summary, as the Dev Lead would (STORY-69). */
 export const writeSummaryTurn = (h, options) => leadToolTurn(h, options, "write_summary", WRITTEN_SUMMARY);
@@ -198,3 +207,27 @@ export function testerScenarios(prompt) {
 
 /** Saves the feature's scenarios through the Featra MCP's save_scenarios, as the Tester would (STORY-93). */
 export const testerTurn = (h, options, prompt) => leadToolTurn(h, options, "save_scenarios", testerScenarios(prompt));
+
+/** The scenarios a UAT message quotes, `- "title" (from STORY-n)`, in its text after `from` (STORY-95). */
+const quoted = (text) =>
+  [...text.matchAll(/^- "(.+)" \(from (STORY-\d+)\)/gm)].map(([, title, story]) => ({ title, story }));
+
+/** The Dev Lead puts each failure the user sent back on the story it came from, through route_failure (STORY-95). */
+export function routeFailuresTurn(h, options, prompt) {
+  const feature = /^UAT failures for (FEAT-\d+)/.exec(prompt)?.[1] ?? "";
+  const calls = quoted(prompt).map(({ title, story }) => ["route_failure", { feature, scenario: title, to: story }]);
+  return toolCallsTurn(h, options, calls);
+}
+
+/** The Dev Lead adds the user's feedback to the roadmap, through route_feedback (STORY-95). */
+export function routeFeedbackTurn(h, options, prompt) {
+  const [, feature = "", n = "0"] = /^UAT feedback on (FEAT-\d+) \(#(\d+)\)/.exec(prompt) ?? [];
+  return leadToolTurn(h, options, "route_feedback", { feature, feedback: Number(n), to: "roadmap" });
+}
+
+/** The follow-up Tester marks the first passed scenario affected by the fixes, through mark_affected (STORY-95). */
+export function followUpTurn(h, options, prompt) {
+  const feature = /^Mark the UAT scenarios affected by the fixes for (FEAT-\d+)/.exec(prompt)?.[1] ?? "";
+  const passed = quoted(prompt.slice(prompt.indexOf("Passed:")));
+  return leadToolTurn(h, options, "mark_affected", { feature, scenarios: passed.slice(0, 1).map((s) => s.title) });
+}

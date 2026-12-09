@@ -155,11 +155,12 @@ export function createServices({
   const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
   const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
-  const uat = createUat({ ...watched, chats, tools: readAgentTools(dataDir), gitCommand });
+  const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
+  // Its failures go back to the Dev Lead, as reopened stories or bugs under it (STORY-95).
+  const uat = createUat({ ...watched, chats, bugs, tools: readAgentTools(dataDir), gitCommand });
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
-  const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
   // The Dev Lead's design review of a story's screenshots (STORY-73).
   const design = createDesignReviews({ scan: watches.scan, now, lane, chats, busy });
   const reports = createCardReport({

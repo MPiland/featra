@@ -186,3 +186,95 @@
 .uat-stuck p {
   margin: 0;
 }
+
+/* The run's main column (STORY-95): what went back to the Dev Lead, the scenario, then feedback, one under another. */
+.uat-run-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.uat-run-main > .uat-error {
+  margin: 0;
+}
+
+/* A failure's note, on the scenario and in Fail's form. */
+.uat-note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.uat-fail {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-5);
+}
+
+.uat-fail .uat-verdict {
+  margin-top: var(--space-3);
+}
+
+.uat-fail .uat-error {
+  margin: var(--space-2) 0 0;
+}
+
+/* The run's failures once sent, each with where it went; and the feedback left. */
+.uat-back,
+.uat-feedback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.uat-back-lead {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.uat-back-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uat-back-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.uat-back-list > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.uat-back-title {
+  font-weight: var(--weight-medium);
+}
+
+.uat-back-note {
+  color: var(--tx2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.uat-feedback .uat-label {
+  margin: 0;
+}
+
+.uat-feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
