@@ -95,8 +95,9 @@ function seenOf(dir: string, scan: Scan | null): UatSeen {
 
 export function createUat(deps: UatDeps) {
   const { observe, allowed, lane, now, chats, tools, log } = deps;
-  // UAT's writes are commits onto the feature's branch, often not checked out: each read of it reads git again.
-  const scanDir = (dir: string) => deps.scan(dir, { git: true });
+  // UAT's writes are commits onto the feature's branch, often not checked out: the read after each reads git again,
+  // as after every commit Featra makes (BUG-61).
+  const scanDir = deps.scan;
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const shots = deps.shots ?? createUatAnnotations({ takes: () => undefined });
   const back = createUatBack({ scan: scanDir, lane, now, chats, bugs: deps.bugs, git, shots });

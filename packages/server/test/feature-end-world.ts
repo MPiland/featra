@@ -17,7 +17,7 @@ import { createCheckSettings, type CheckSettings } from "../src/check-settings.t
 import { createFeatureEnd, type FeatureEnd } from "../src/feature-end.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
-import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
+import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardPath, cardRepo, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh, type FakeGhState } from "./fake-gh.ts";
 import { manualClock, MINUTE } from "./manual-clock.ts";
@@ -90,7 +90,8 @@ export interface FeatureWorld {
   callsOf: (kind: string) => Promise<string[][]>;
 }
 
-export function featureWorld(): FeatureWorld {
+/** With `watchFolder`, the watches' file watcher: one that never fires stands in for a system that reports late. */
+export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}): FeatureWorld {
   let scanner: ReturnType<typeof createScanner>;
   let lead = true;
   const w = {} as FeatureWorld;
@@ -224,7 +225,7 @@ export function featureWorld(): FeatureWorld {
     w.allowed = createAllowedProjects();
     w.clock = manualClock(Date.parse("2026-11-12T10:00:00Z"));
     scanner = createScanner(createRepoGit());
-    w.watches = createWorkWatches(scanner, () => {});
+    w.watches = createWorkWatches(scanner, () => {}, watchFolder);
   });
   afterEach(async () => {
     w.features?.close();

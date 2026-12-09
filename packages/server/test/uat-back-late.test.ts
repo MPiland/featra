@@ -1,7 +1,8 @@
 /**
  * A failure goes back when git's events come late (STORY-95, found on macOS in CI): the run's end commits `sent` onto
  * the feature's branch, which nobody has checked out, so only a ref moves; the Dev Lead's `route_failure` comes at once,
- * before any watcher has heard it. UAT reads the branch through git each time, so the route sees the failures sent.
+ * before any watcher has heard it. The read after Featra's own commit reads git again (ADR 0066), so the route sees
+ * the failures sent.
  * The world of uat-back.test.ts (uat-world.ts), with a file watcher that never fires.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

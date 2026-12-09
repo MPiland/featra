@@ -3,7 +3,8 @@
  * card lane and UAT service, and work-format's rules. Only the chat manager is faked: it records the Tester chats
  * started and what they are sent, and lists them as the real one does, on a turn from a message until it ends; a test
  * can make its start fail. Whether the
- * project's agents get the Featra tools is a switch here, as the app's settings would answer it.
+ * project's agents get the Featra tools is a switch here, as the app's settings would answer it. The scanner is the
+ * real one, counted: how many scans read git.
  */
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
@@ -17,7 +18,8 @@ import type { ImageAttachment } from "../src/provider.ts";
 import { createUatAnnotations } from "../src/uat-annotations.ts";
 import { createUat, type UatService } from "../src/uat-service.ts";
 import { createRepoGit } from "../src/repo-git.ts";
-import { createScanner } from "../src/work-scan.ts";
+import type { ChatManager } from "../src/chat-manager.ts";
+import { createScanner, type Scanner } from "../src/work-scan.ts";
 import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 
@@ -54,6 +56,10 @@ export interface UatWorld {
   others: { id: string; role: string; story?: { id: string; parent: string } }[];
   /** The UAT service's card lane: the one bug filing shares (STORY-95). */
   lane: ReturnType<typeof createCardLane>;
+  /** The faked chat manager the UAT service is given, for other services over the same project (BUG-61). */
+  chats: Pick<ChatManager, "start" | "send" | "list" | "open" | "dirOf">;
+  /** How many scans read git rather than reuse its last answer (BUG-61). */
+  gitReads: number;
   /** FEAT-1 as its branch has it. */
   onBranch: () => ReturnType<typeof parseCard>;
   /** Scans, waits for the Testers being started, and again for what they changed. */
@@ -71,7 +77,14 @@ const now = () => new Date("2026-12-01T10:00:00Z");
 export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}): Promise<UatWorld> {
   const repo = await cardRepo();
   withIdentity(repo);
-  const scanner = createScanner(createRepoGit());
+  const real = createScanner(createRepoGit());
+  const scanner: Scanner = {
+    ...real,
+    scan: (dir, reuse, found) => {
+      if (!reuse) world.gitReads++;
+      return real.scan(dir, reuse, found);
+    },
+  };
   const watches = createWorkWatches(scanner, () => {}, watchFolder);
   const lane = createCardLane();
   const allowed = createAllowedProjects();
@@ -92,6 +105,8 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     turnEnds: (id) => world.running.delete(id),
     others: [],
     lane,
+    chats: undefined as unknown as UatWorld["chats"],
+    gitReads: 0,
     onBranch: () => parseCard(repo.git(repo.main, "show", `${BRANCH}:.featra/cards/FEAT-1-card.md`) + "\n"),
     settle,
     restart,
@@ -100,7 +115,7 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
   };
 
   const busy = (id: string) => ({ running: world.running.has(id), waiting: null });
-  const chats = {
+  const chats: UatWorld["chats"] = {
     start: async (dir: string, role: string, on?: string) => {
       if (world.startFails !== null) throw new Error(world.startFails);
       const id = `chat-${world.started.length + 1}`;
@@ -127,6 +142,7 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     dirOf: (id: string) =>
       world.started.some((c) => c.id === id) || world.others.some((c) => c.id === id) ? repo.main : null,
   };
+  world.chats = chats;
 
   const build = () =>
     createUat({

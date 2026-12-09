@@ -97,3 +97,4 @@ What becomes easier or harder, and what we must now do.
 | [0063](0063-uat-run-results-and-accept-and-merge.md)               | UAT run: results on the feature's card, the last Pass accepts, and the feature merges once CI passes     | proposed |
 | [0064](0064-uat-failures-go-back-and-follow-up-runs.md)            | UAT failures go back to the Dev Lead, and a follow-up run holds only what to run again                   | proposed |
 | [0065](0065-uat-runs-in-the-preview.md)                            | UAT runs in the preview, and annotations go with the open scenario                                       | proposed |
+| [0066](0066-own-commits-make-the-watch-read-git.md)                | Featra's own commits make the watch read git again                                                       | proposed |
