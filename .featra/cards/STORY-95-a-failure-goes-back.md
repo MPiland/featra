@@ -2,7 +2,7 @@
 id: STORY-95
 type: story
 title: A failure goes back
-status: Acceptance
+status: Done
 parent: FEAT-11
 order: 3
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-09T00:44:20Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-09T00:44:20Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
