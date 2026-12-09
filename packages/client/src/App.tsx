@@ -287,7 +287,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                   onOpenRun={uat.openRunIn}
                 />
               ) : view.id === "uat" ? (
-                <UatView list={uat.list} run={uat.run} onRun={uat.setRun} />
+                <UatView list={uat.list} dir={projectDir} run={uat.run} onRun={uat.setRun} />
               ) : (
                 <ViewPlaceholder view={view} />
               )}

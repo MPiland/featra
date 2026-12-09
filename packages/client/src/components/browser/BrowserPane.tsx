@@ -104,10 +104,26 @@ function useBrowserPage(host: BrowserBridge, dir: string, id: string) {
   return { key, state, serving, navigated, pageHost, agent };
 }
 
-/** A pane's annotations as the main process says them (STORY-75), with how many there are for the pane's host. */
-function useAnnotations(host: BrowserBridge, key: string, onUnsent: (n: number) => void) {
+/**
+ * A pane's annotations as the main process says them (STORY-75), with how many there are for the pane's host, and the
+ * list itself for a host that keeps which are whose (a UAT run, STORY-96).
+ */
+function useAnnotations(
+  host: BrowserBridge,
+  key: string,
+  onUnsent: (n: number) => void,
+  onList?: (key: string, state: AnnotationsState) => void,
+) {
   const [annotations, setAnnotations] = useState<AnnotationsState>(NO_ANNOTATIONS);
-  useEffect(() => host.onAnnotations((k, s) => k === key && setAnnotations(s)), [host, key]);
+  useEffect(
+    () =>
+      host.onAnnotations((k, s) => {
+        if (k !== key) return;
+        setAnnotations(s);
+        onList?.(k, s);
+      }),
+    [host, key, onList],
+  );
   // A pick still being captured is an annotation in a moment: it counts as unsent.
   const unsent = annotations.list.length + (annotations.capturing ? 1 : 0);
   useEffect(() => onUnsent(unsent), [onUnsent, unsent]);
@@ -134,6 +150,10 @@ export interface BrowserPaneProps {
   closeAsk: CloseAsk | null;
   /** Where Send puts the annotations (STORY-76); without it the pane has no Send. */
   sendTo?: SendTo;
+  /** Hears the pane's annotations as they change, with the pane's key (a UAT run, STORY-96). */
+  onAnnotations?: (key: string, state: AnnotationsState) => void;
+  /** Take focus on open (default); a UAT run leaves it on its scenario. */
+  focusOnOpen?: boolean;
 }
 
 /**
@@ -141,10 +161,10 @@ export interface BrowserPaneProps {
  * is the host's own view over the pane's viewport; the pane holds the address bar and the device toolbar.
  */
 export function BrowserPane(props: BrowserPaneProps) {
-  const { browser, dir, id, paneId, width, onClose, onUnsent, closeAsk, sendTo } = props;
+  const { browser, dir, id, paneId, width, onClose, onUnsent, closeAsk, sendTo, focusOnOpen } = props;
   const { host } = browser;
   const { key, state, serving, navigated, pageHost, agent } = useBrowserPage(host, dir, id);
-  const annotations = useAnnotations(host, key, onUnsent);
+  const annotations = useAnnotations(host, key, onUnsent, props.onAnnotations);
   const { annotating } = annotations;
   const [scale, setScale] = useState<number | null>(null);
   const devices = browser.devices(dir);
@@ -161,6 +181,7 @@ export function BrowserPane(props: BrowserPaneProps) {
       id={BROWSER_COPY.title(id)}
       closeLabel={BROWSER_COPY.close}
       onClose={onClose}
+      focusOnOpen={focusOnOpen}
       // Escape leaves Annotate before it closes the pane.
       onEscape={() => {
         if (annotating) host.annotate(key, false);

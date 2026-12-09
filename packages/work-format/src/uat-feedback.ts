@@ -4,6 +4,7 @@
  * Lead, who makes it a draft card or a roadmap entry and says which through the Featra MCP's `route_feedback`. It never
  * holds the feature back: whether the feature waits at UAT or merges doesn't read it.
  */
+import { readSentAnnotations, type SentAnnotation } from "./annotation-page.ts";
 import { cardParams } from "./card-view-types.ts";
 import { parseId } from "./ids.ts";
 import type { Card } from "./types.ts";
@@ -121,9 +122,19 @@ export function parseRouteFeedback(
   return { ok: true, value: { feature, feedback: n, to } };
 }
 
-/** The `{ dir, id, text }` params of `feature.uatFeedback`, or null. */
-export function uatFeedbackParams(params: unknown): { dir: string; id: string; text: string } | null {
+/** A `feature.uatFeedback` call: the feature, the text, and the annotations made in the preview with it (STORY-96). */
+export interface UatFeedbackParams {
+  dir: string;
+  id: string;
+  text: string;
+  annotations?: SentAnnotation[];
+}
+
+/** The `{ dir, id, text, annotations? }` params of `feature.uatFeedback`, or null. */
+export function uatFeedbackParams(params: unknown): UatFeedbackParams | null {
   const p = cardParams(params);
   if (!p || !isRecord(params) || typeof params.text !== "string") return null;
-  return { ...p, text: params.text };
+  const annotations = params.annotations === undefined ? [] : readSentAnnotations(params.annotations);
+  if (!annotations) return null;
+  return { ...p, text: params.text, ...(annotations.length ? { annotations } : {}) };
 }

@@ -30,6 +30,7 @@ export type ScenarioResult = (typeof SCENARIO_RESULTS)[number];
  * One scenario the user runs: what it checks, the steps, what they should see, and the story it proves. Once run, what
  * the user found (`result`), and for a failure what they say went wrong (`note`, STORY-95's). STORY-95's follow-up
  * runs: the `run` it is in (absent for the first), and where the Dev Lead sent its failure (`sentTo`, a card id).
+ * STORY-96: the numbers of the annotations made in the preview that went with its failure (`annotations`).
  */
 export interface Scenario {
   title: string;
@@ -40,6 +41,7 @@ export interface Scenario {
   note?: string;
   run?: number;
   sentTo?: string;
+  annotations?: number[];
 }
 
 /** One piece of feedback the user left during a run that isn't a failure (STORY-95), and where the Dev Lead put it. */
@@ -90,6 +92,19 @@ export function inRun(scenarios: readonly Scenario[]): { scenario: Scenario; ind
 /** The failures of the run going on, which go to the Dev Lead (STORY-95). */
 export const runFailures = (scenarios: readonly Scenario[]): Scenario[] =>
   inRun(scenarios).flatMap(({ scenario }) => (scenario.result === "failed" ? [scenario] : []));
+
+/**
+ * The highest annotation number the run going on gave its failures (STORY-96): a Fail's annotations number on past it,
+ * so the run's failures message names each one once.
+ */
+export const highestAnnotation = (scenarios: readonly Scenario[]): number =>
+  Math.max(0, ...inRun(scenarios).flatMap(({ scenario }) => scenario.annotations ?? []));
+
+/** Annotation numbers as a scenario keeps them: whole numbers from 1, each once, in order. */
+export const annotationNumbers = (raw: unknown): number[] =>
+  Array.isArray(raw)
+    ? [...new Set(raw.filter((n): n is number => Number.isInteger(n) && n > 0))].toSorted((a, b) => a - b)
+    : [];
 
 /** The run's failures the Dev Lead hasn't put anywhere yet. */
 export const unrouted = (scenarios: readonly Scenario[]): Scenario[] => runFailures(scenarios).filter((s) => !s.sentTo);
@@ -199,6 +214,8 @@ export const UAT_COPY = {
   feedback: "Feedback",
   feedbackHint: "Something to change that isn't a failure",
   sendFeedback: "Send feedback",
+  /** Annotations a Fail or feedback took and couldn't send: they go with the next try. */
+  held: (n: number) => (n === 1 ? "1 annotation to send" : `${n} annotations to send`),
   feedbackSent: "Sent to the Dev Lead.",
   feedbackUnrecorded: "The Dev Lead has it, but the card didn't keep it. It's kept with your next feedback.",
   feedbackTo: (to: string) => (to === ROADMAP ? "Added to the roadmap" : `Drafted as ${to}`),
@@ -219,6 +236,7 @@ export function normalizeScenario(raw: unknown): Scenario | null {
     ...(line(raw.note) ? { note: raw.note } : {}),
     ...(typeof raw.run === "number" && Number.isInteger(raw.run) && raw.run > 1 ? { run: raw.run } : {}),
     ...(line(raw.sentTo) ? { sentTo: raw.sentTo } : {}),
+    ...(annotationNumbers(raw.annotations).length ? { annotations: annotationNumbers(raw.annotations) } : {}),
   };
 }
 

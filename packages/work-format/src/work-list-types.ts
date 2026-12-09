@@ -135,6 +135,8 @@ export interface WorkList {
   stages?: StageColumn[];
   /** The project has UAT on (STORY-93): the sidebar offers the UAT view. Left out when it is off. */
   uat?: true;
+  /** The project has a dev server Featra can start (STORY-96): a UAT run shows its preview beside the scenarios. */
+  preview?: true;
 }
 
 /** One of the project's stages, with the tone its stage pill has. */
@@ -255,5 +257,6 @@ export function normalizeWorkList(raw: unknown): WorkList {
     ...(bugs.length ? { bugs } : {}),
     ...(stages.length ? { stages } : {}),
     ...(r.uat === true ? { uat: true as const } : {}),
+    ...(r.preview === true ? { preview: true as const } : {}),
   };
 }

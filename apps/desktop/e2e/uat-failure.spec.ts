@@ -1,68 +1,19 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { delimiter } from "node:path";
 import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
-import {
-  newCard,
-  parseCard,
-  scenariosOf,
-  serializeCard,
-  setStatus,
-  withScenarios,
-  withUatStarted,
-  uatStatusOf,
-  type Card,
-} from "@featra/work-format";
+import { scenariosOf, setStatus, uatStatusOf } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
 import { fakeGh } from "../../../packages/server/test/fake-gh.ts";
-import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
+import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
-import { composer } from "./draft-chat.ts";
-import { git, project } from "./draft-project.ts";
+import { commitOnBranch, current, FEATURE_CARD, featureAtUat, leadFeature, openRun, run } from "./uat-journey.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 
-const BRANCH = "feature/2-ship";
-const FEATURE_CARD = ".featra/cards/FEAT-2-ship.md";
 const STORY_CARD = ".featra/cards/STORY-2-ship-it.md";
-const AT = "2026-12-01T09:00:00Z";
 const NOTE = "The order still shows pending.";
 const IDEA = "Show the delivery date too.";
-/** A scenario of STORY-2's, as the Tester writes one. */
-const scenario = (title: string) => ({
-  title,
-  steps: ["Open the app", `${title} the order`],
-  expected: "The order shows shipped",
-  story: "STORY-2",
-});
 
-const nav = (page: Page) => page.getByRole("navigation", { name: "Featra" });
-const run = (page: Page) => page.getByRole("region", { name: "FEAT-2: Ship" });
-/** The scenario being run: a region named by its title. */
-const current = (page: Page, title: string) => run(page).getByRole("region", { name: title });
 /** Where the run's failures went. */
 const failures = (page: Page) => run(page).getByRole("region", { name: UAT_COPY.status.sent });
-
-/** Opens FEAT-2's run from the UAT view. */
-async function openRun(page: Page) {
-  await nav(page).getByRole("button", { name: UAT_COPY.view, exact: true }).click();
-  const item = page
-    .getByRole("region", { name: UAT_COPY.view, exact: true })
-    .locator('.uat-item[data-feature="FEAT-2"]');
-  await item.getByRole("button", { name: UAT_COPY.openRun }).click({ timeout: 30_000 });
-  await expect(run(page)).toBeVisible();
-}
-
-/** Commits `card` to `file` on the feature's branch through a worktree of it, as a developer's session would. */
-async function commitOnBranch(dir: string, file: string, card: Card, message: string) {
-  const side = `${dir}-side`;
-  git(dir, "worktree", "add", "-q", side, BRANCH);
-  try {
-    await writeFile(join(side, file), serializeCard(card), "utf8");
-    git(side, "commit", "-q", "-am", message);
-  } finally {
-    git(dir, "worktree", "remove", "--force", side);
-    await rm(side, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-  }
-}
 
 /**
  * STORY-95: the user fails a scenario with a note on what went wrong and passes the others; the run's end sends the
@@ -75,44 +26,8 @@ async function commitOnBranch(dir: string, file: string, card: Card, message: st
  */
 test("A UAT failure goes back: its story reopened, then a follow-up run of the failed and affected scenarios", async () => {
   const userData = await tempUserData();
-  const repo = await project("version: 1\nuat: true\nchecksWhere: ci\n");
-  const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
-  git(repo.dir, "remote", "add", "origin", remote);
-
   // FEAT-2 in progress with its story Done, at UAT with three scenarios the Tester wrote.
-  const active = setStatus(
-    newCard({ id: "FEAT-2", type: "feature", title: "Ship", status: "approved" }, "user", AT),
-    "active",
-    "user",
-    AT,
-  );
-  const feature = withScenarios(
-    withUatStarted(active, AT),
-    [scenario("Ship"), scenario("Ship again"), scenario("Track")],
-    "session:t",
-    AT,
-  );
-  const story = newCard(
-    { id: "STORY-2", type: "story", title: "Ship it", status: "Done", parent: "FEAT-2" },
-    "user",
-    AT,
-  );
-  const cards = join(repo.dir, ".featra", "cards");
-  await writeFile(join(cards, "FEAT-2-ship.md"), serializeCard(feature), "utf8");
-  await writeFile(join(cards, "STORY-2-ship-it.md"), serializeCard(story), "utf8");
-  git(repo.dir, "add", "-A");
-  git(repo.dir, "commit", "-q", "-m", "FEAT-2 at UAT");
-  git(repo.dir, "push", "-q", "origin", "main");
-  git(repo.dir, "checkout", "-q", "-b", BRANCH);
-  await writeFile(join(repo.dir, "feature.txt"), "the feature's work\n");
-  git(repo.dir, "add", "feature.txt");
-  git(repo.dir, "commit", "-q", "-m", "The feature's work");
-  git(repo.dir, "checkout", "-q", "main");
-  // The feature's branch isn't checked out, as when its stories are done: the results are commits on it.
-  const onBranch = (file: string) => parseCard(git(repo.dir, "show", `${BRANCH}:${file}`));
+  const { repo, remote, feature, onBranch, dispose } = await featureAtUat(["Ship", "Ship again", "Track"]);
 
   const gh = await fakeGh({ remote });
   const bin = await standInClaude();
@@ -129,15 +44,7 @@ test("A UAT failure goes back: its story reopened, then a follow-up run of the f
     await atReviewSize(app, page);
 
     // The feature's Dev Lead: a Dev Lead chat that leads FEAT-2, as the chat that drafted it does.
-    await page.getByRole("button", { name: "New chat" }).click();
-    const picker = page.getByRole("dialog", { name: "New chat" });
-    await picker.getByRole("button", { name: /^Dev Lead/ }).click();
-    await expect(picker).toBeHidden({ timeout: 20_000 });
-    await expect(composer(page)).toBeEditable();
-    const lead = await page.locator("section.chat[data-chat]").getAttribute("data-chat");
-    expect(lead).toBeTruthy();
-    const led = { ...feature, extra: { ...feature.extra, "drafted-by": String(lead) } };
-    await commitOnBranch(repo.dir, FEATURE_CARD, led, "FEAT-2: led by the Dev Lead's chat");
+    await leadFeature(page, repo.dir, feature);
 
     // AC1: Fail asks what went wrong, offering to send now and stop; the failed scenario keeps its note.
     await openRun(page);
@@ -206,8 +113,7 @@ test("A UAT failure goes back: its story reopened, then a follow-up run of the f
     // Close the app first: a failing step must fail on its own, not hang the cleanup on files the app still holds.
     await running?.close().catch(() => {});
     await userData.dispose();
-    await repo.dispose();
-    await github.dispose();
+    await dispose();
     await gh.dispose();
     await bin.dispose();
   }

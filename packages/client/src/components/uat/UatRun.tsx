@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  highestAnnotation,
   inRun,
   isUatStuck,
   nextScenario,
@@ -10,6 +11,7 @@ import {
   type ScenarioResult,
 } from "@featra/work-format/uat";
 import type { FailNote, UatAnswer } from "../../uat.ts";
+import { scenarioKey } from "../../uat-annotations.ts";
 import { Button } from "../controls/Button.tsx";
 import { CheckIcon, CircleIcon, CloseIcon, WarningIcon } from "../icons.tsx";
 import { Page, PageHeader } from "../Page.tsx";
@@ -17,6 +19,7 @@ import { useUatNav, type UatFeature } from "./uat-nav.tsx";
 import { UatFailures, UatFeedback } from "./UatBack.tsx";
 import { UatCurrent } from "./UatCurrent.tsx";
 import { UatStuck } from "./UatStuck.tsx";
+import { useUatPreview } from "./useUatPreview.tsx";
 
 const BACK = "Back";
 
@@ -61,9 +64,12 @@ function MergeNote({ merge }: { merge: NonNullable<FeatureUat["merge"]> }) {
  * being run, as a checklist with Pass and Fail. Each click is saved on the feature's card, and the run goes on to the
  * next scenario not run; opened again, it picks up where the user left off. Once every scenario passed, the feature is
  * accepted and merges on its own: the run says how that stands. A Fail says what went wrong, and the run's failures go
- * to the Dev Lead, who says where each went; a follow-up run holds only the scenarios to run again (STORY-95).
+ * to the Dev Lead, who says where each went; a follow-up run holds only the scenarios to run again (STORY-95). For a
+ * project with a dev server Featra can start (`preview`), the feature's running app is beside the scenarios, and what
+ * the user annotates in it goes with the open scenario's Fail or feedback (STORY-96).
  */
-export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () => void }) {
+export function UatRun(props: { feature: UatFeature; dir: string | null; preview: boolean; onBack: () => void }) {
+  const { feature, dir, preview, onBack } = props;
   const nav = useUatNav();
   const { status, scenarios, merge } = feature.uat;
   // The run going on: each scenario with its place among all of them, which the server names it by.
@@ -76,6 +82,14 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
   const [answer, setAnswer] = useState<UatAnswer | null>(null);
   const shown = run[current] ?? run[0];
   const at = shown === run[current] ? current : 0;
+  const open = shown ? scenarioKey(shown.scenario) : null;
+  const live = shown !== undefined && !isUatStuck(status);
+  const { splitRef, pane, reopen, attaching, passed, held, shows } = useUatPreview({
+    dir,
+    id: feature.id,
+    on: preview && live,
+    open,
+  });
 
   /** Shows scenario `i` of the run; an error about another one no longer applies. */
   function pick(i: number) {
@@ -87,12 +101,18 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
     if (!nav || !shown) return false;
     setBusy(true);
     setError(null);
-    const r = await nav.result(feature.id, shown.index, shown.scenario.title, result, more);
+    const { index, scenario } = shown;
+    const key = open;
+    const save = (annotations: FailNote["annotations"] = []) =>
+      nav.result(feature.id, index, scenario.title, result, annotations.length ? { ...more, annotations } : more);
+    const r = result === "failed" ? await attaching("fail", highestAnnotation(scenarios), save) : await save();
     setBusy(false);
     if (!r.ok) {
       setError(r.error);
       return false;
     }
+    // Passed after all: what its Fail took and couldn't send goes with none (STORY-96).
+    if (result === "passed") passed(key);
     setAnswer(r);
     setCurrent(
       nextScenario(
@@ -103,14 +123,19 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
     return true;
   }
 
-  return (
+  const page = (
     <Page className="uat uat-run-page" labelledBy="uat-run-title" data-view="uat" data-run={feature.id}>
       <PageHeader
         id="uat-run-title"
         title={`${feature.id}: ${feature.title}`}
         description={summary(feature.uat)}
         lead={<Button onClick={onBack}>{BACK}</Button>}
-        actions={nav && <Button onClick={() => nav.openCard(feature.id)}>{UAT_COPY.openCard}</Button>}
+        actions={
+          <>
+            {reopen}
+            {nav && <Button onClick={() => nav.openCard(feature.id)}>{UAT_COPY.openCard}</Button>}
+          </>
+        }
       />
       {merge && <MergeNote merge={merge} />}
       {isUatStuck(status) ? (
@@ -153,11 +178,26 @@ export function UatRun({ feature, onBack }: { feature: UatFeature; onBack: () =>
               busy={busy}
               onPass={() => void record("passed")}
               onFail={(note, stop) => record("failed", { note, stop })}
+              held={held.fail}
             />
-            <UatFeedback id={feature.id} uat={feature.uat} closed={merge !== undefined} />
+            <UatFeedback
+              id={feature.id}
+              uat={feature.uat}
+              closed={merge !== undefined}
+              attaching={attaching}
+              held={held.feedback}
+            />
           </div>
         </div>
       )}
     </Page>
+  );
+  if (!shows) return page;
+  // The run beside the feature's running app (STORY-96), as Work sits beside its Browser pane.
+  return (
+    <div ref={splitRef} className="work-split uat-split" data-preview="">
+      {page}
+      {pane}
+    </div>
   );
 }

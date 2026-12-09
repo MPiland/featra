@@ -34,6 +34,7 @@ import {
   UAT_BACK_MESSAGES,
   UAT_MESSAGES,
   uatStatusOf,
+  unrouted,
   withFailureRouted,
   withFeedback,
   withFollowUp,
@@ -43,6 +44,7 @@ import {
   type RouteFailureInput,
   type RouteFeedbackInput,
 } from "@featra/work-format";
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import { ApiError } from "./api-error.ts";
 import type { BugFiling } from "./bug-filing.ts";
 import { ownedIn } from "./card-actions.ts";
@@ -52,6 +54,7 @@ import { leadOf, mustLead } from "./feature-lead.ts";
 import { commitFeature, lookAt, type FeatureLook } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { sendThenRecord, type SendBackResult } from "./send-then-record.ts";
+import { NO_SHOTS, type UatAnnotations } from "./uat-annotations.ts";
 import { feedbackRouted, writeFeedbackChange } from "./uat-feedback-route.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -63,13 +66,15 @@ export interface UatBackDeps {
   /** Files a failure that fits no story as a bug under the feature. Without it such a failure is refused. */
   bugs?: Pick<BugFiling, "file">;
   git: MergeGit;
+  /** The annotations made in the run's preview (STORY-96), which go with the failures and the feedback. */
+  shots?: Pick<UatAnnotations, "failures" | "feedback">;
 }
 
 type Answer = Promise<{ feature: string; message: string }>;
 
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
-export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git }: UatBackDeps) {
+export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git, shots }: UatBackDeps) {
   const routing = new Set<string>();
   // What the Dev Lead was sent but the card didn't record, by feature: recorded next time, never sent twice. A restart
   // forgets it, and the run then offers the send again.
@@ -188,7 +193,9 @@ export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git }: Ua
           const found = await look(dir, id);
           const refused = sendRefusal(found.card, working(dir, lead));
           if (refused) throw new ApiError(refused);
-          chats.send(lead, failuresMessage(found.card, !runFailed(scenariosOf(found.card))));
+          const scenarios = scenariosOf(found.card);
+          const sent = (await shots?.failures(dir, id, unrouted(scenarios), lead)) ?? NO_SHOTS;
+          chats.send(lead, failuresMessage(found.card, !runFailed(scenarios)), sent.images, sent.annotations);
         },
         record: () => recordSent(dir, id),
       });
@@ -198,10 +205,11 @@ export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git }: Ua
     },
 
     /**
-     * The user's feedback during a run, which isn't a failure: sent to the feature's Dev Lead, then kept on the card.
+     * The user's feedback during a run, which isn't a failure: sent to the feature's Dev Lead with what was annotated in
+     * the run's preview (STORY-96), then kept on the card.
      * Feedback the Dev Lead has but the card didn't record keeps its number, and is recorded with the next.
      */
-    async feedback(dir: string, id: string, text: string): Promise<SendBackResult> {
+    async feedback(dir: string, id: string, text: string, annotations: SentAnnotation[] = []): Promise<SendBackResult> {
       const refused = feedbackRefusal(text);
       if (refused) throw new ApiError(refused);
       const key = keyOf(dir, id);
@@ -214,7 +222,9 @@ export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git }: Ua
         },
         send: async () => {
           const found = await look(dir, id);
-          chats.send(lead, feedbackMessage(id, feedbackOf(found.card).length + owed().length + 1, text));
+          const n = feedbackOf(found.card).length + owed().length + 1;
+          const sent = (await shots?.feedback(annotations, lead)) ?? NO_SHOTS;
+          chats.send(lead, feedbackMessage(id, n, text), sent.images, sent.annotations);
         },
         record: async () => {
           const found = await look(dir, id);

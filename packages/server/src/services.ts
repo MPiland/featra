@@ -6,6 +6,7 @@ import { createCardLane } from "./card-lane.ts";
 import { createCheckSettings } from "./check-settings.ts";
 import { createStoryChecks } from "./story-checks.ts";
 import { createFeatureEnd } from "./feature-end.ts";
+import { createUatAnnotations } from "./uat-annotations.ts";
 import { createUat } from "./uat-service.ts";
 import { createStoryPrs } from "./story-prs.ts";
 import { systemTimers } from "./inbox.ts";
@@ -157,7 +158,9 @@ export function createServices({
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
   const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
   // Its failures go back to the Dev Lead, as reopened stories or bugs under it (STORY-95).
-  const uat = createUat({ ...watched, chats, bugs, tools: readAgentTools(dataDir), gitCommand });
+  // What the user annotates in a run's preview goes with them, with the screenshots the Dev Lead takes (STORY-96).
+  const shots = createUatAnnotations({ dataDir, takes: (chat) => chats.imageLimits(chat) });
+  const uat = createUat({ ...watched, chats, bugs, tools: readAgentTools(dataDir), gitCommand, shots });
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });

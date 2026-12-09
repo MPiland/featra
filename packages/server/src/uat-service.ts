@@ -18,9 +18,6 @@ import {
   itemsOf,
   hasRun,
   needsTester,
-  noteRefusal,
-  resultRefusal,
-  runFailed,
   scenariosOf,
   serializeCard,
   testerBrief,
@@ -31,22 +28,21 @@ import {
   UAT_BACK_MESSAGES,
   UAT_MESSAGES,
   withScenarios,
-  withUatResult,
   withUatStatus,
   type ReadyItem,
-  type UatResultAnswer,
-  type UatResultParams,
   type ScenariosInput,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { commitFeature, lookAt, writeFeature } from "./feature-look.ts";
+import { lookAt, writeFeature } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
+import { createUatAnnotations, type UatAnnotations } from "./uat-annotations.ts";
 import { createUatBack, type UatBackDeps } from "./uat-back.ts";
+import { createUatResult } from "./uat-result.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -67,13 +63,13 @@ export interface UatDeps {
   log: (message: string) => void;
   gitCommand?: string;
   gitRun?: typeof runGit;
+  /** The annotations made in a run's preview (STORY-96); kept in memory without. */
+  shots?: UatAnnotations;
 }
 
 const STARTED = "UAT scenarios being written";
 const NO_TOOLS = "UAT scenarios can't be written: no Featra tools";
 const FAILED = "UAT Tester didn't start";
-const RESULT = "UAT result";
-const ACCEPTED = "UAT passed, accepted by the user";
 
 /** What one scan says of a project's UAT: the features a Tester should start on, and those ready to test. */
 interface UatSeen {
@@ -102,7 +98,9 @@ export function createUat(deps: UatDeps) {
   // UAT's writes are commits onto the feature's branch, often not checked out: each read of it reads git again.
   const scanDir = (dir: string) => deps.scan(dir, { git: true });
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
-  const back = createUatBack({ scan: scanDir, lane, now, chats, bugs: deps.bugs, git });
+  const shots = deps.shots ?? createUatAnnotations({ takes: () => undefined });
+  const back = createUatBack({ scan: scanDir, lane, now, chats, bugs: deps.bugs, git, shots });
+  const result = createUatResult({ scan: scanDir, lane, now, git, back, shots });
   const ready = new Map<string, ReadyItem[]>();
   const listeners = new Set<(items: ReadyItem[]) => void>();
   const starting = new Set<string>();
@@ -225,37 +223,9 @@ export function createUat(deps: UatDeps) {
       return { feature: id, message: UAT_MESSAGES.saved(id, input.scenarios.length) };
     },
 
-    /**
-     * The UAT run's Pass or Fail on one scenario of feature `id` (STORY-94), written into it on the card where its branch
-     * has it, and committed there where the branch is checked out (feature-look's `commitFeature`). The click that makes every scenario passed records the user's Accept as well; the merge follows on its own
-     * (feature-refresh). Refused when it isn't waiting at UAT, its scenarios aren't ready (a follow-up run's Tester is
-     * still picking them), or its scenarios changed since the run showed them.
-     *
-     * The click that ends the run with failures sends them to the Dev Lead. The result stays saved when that send
-     * doesn't go: the answer says why (`unsent`), and the run offers the send again (ADR 0064).
-     */
-    async result(p: UatResultParams): Promise<UatResultAnswer> {
-      const { dir, id } = p;
-      if (p.stop && p.result !== "failed") throw new ApiError(UAT_BACK_MESSAGES.stopOnFail);
-      const tooLong = noteRefusal(p.note);
-      if (tooLong) throw new ApiError(tooLong);
-      const over = await lane.exclusive(async () => {
-        const look = await lookAt(git, await scanDir(dir), id);
-        const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
-        if (!look || !atUat(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
-        const why = resultRefusal(look.card);
-        if (why) throw new ApiError(why);
-        const next = withUatResult(look.card, p.scenario, p.title, p.result, toIso(now()), p.note);
-        if (!next) throw new ApiError(UAT_MESSAGES.changed);
-        const accepted = next.history.length > look.card.history.length;
-        await commitFeature(git, look, serializeCard(next), `${id}: ${accepted ? ACCEPTED : RESULT}`);
-        return runFailed(scenariosOf(next));
-      });
-      await scanDir(dir).catch(() => null);
-      // The run is over with failures, or the user stopped it at one: they go to the Dev Lead (STORY-95).
-      if (!(over || p.stop)) return null;
-      return back.send(dir, id).catch((err: unknown) => ({ unsent: errorMessage(err) }));
-    },
+    /** The UAT run's Pass or Fail on one scenario (uat-result.ts). */
+    result,
+
     /**
      * The user's "Write scenarios again" on feature `id`, where no Tester could start: it starts one now, or records
      * that the project's agents still get no Featra tools. Refused while a Tester is on it or it isn't waiting at UAT.

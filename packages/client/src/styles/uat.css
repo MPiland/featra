@@ -88,6 +88,7 @@
 
 .uat-verdict {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-5);
 }
@@ -212,6 +213,15 @@
 
 .uat-fail .uat-verdict {
   margin-top: var(--space-3);
+}
+
+/* Annotations a try took and couldn't send, beside the call that sends them next (STORY-96). */
+.uat-held {
+  align-self: center;
+}
+
+.uat-feedback .uat-held {
+  margin-inline-start: var(--space-2);
 }
 
 .uat-fail .uat-error {

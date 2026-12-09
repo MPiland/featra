@@ -10,6 +10,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Run a feature's test scenarios one by one and mark each Pass or Fail. Your results are saved as you go, so you can pick up where you left off. When every scenario passes, the feature is accepted and merges to main once its checks pass; if they fail or the merge can't go through, the run and the card tell you why.
 - When a test scenario fails, say what went wrong. At the end of the run, or when you choose Send now and stop, the failures go to the Dev Lead, who reopens the story each one belongs to or files a bug, and the run shows where each went. Once the fixes are done, the next run holds only the failed scenarios and those the fixes may have changed; the rest keep their results.
 - Leave feedback during a test run that isn't a failure. The Dev Lead turns it into a draft card or a roadmap entry, and the run shows which. It doesn't hold the feature back.
+- Test a web app right beside its test scenarios. If the project has a dev server, the test run starts it and shows the app in the browser next to the scenarios, or tells you why it can't. Annotations you make while a scenario is open go to the Dev Lead with that scenario's failure or your feedback.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

@@ -10,6 +10,8 @@ import { UatStuck } from "./UatStuck.tsx";
 export interface UatViewProps {
   /** The current project's Work list, null until it loads. */
   list: WorkList | null;
+  /** The current project's folder, null when there is none. */
+  dir: string | null;
   /** The feature whose run is open, or null for the list. */
   run: string | null;
   onRun: (feature: string | null) => void;
@@ -52,10 +54,10 @@ function Feature({ feature, onRun }: { feature: UatFeature; onRun: (feature: str
  * The UAT view (STORY-93): the current project's features waiting at UAT, each with where it stands and its run, and
  * those passed and merging (STORY-94). A feature's run runs its scenarios.
  */
-export function UatView({ list, run, onRun }: UatViewProps) {
+export function UatView({ list, dir, run, onRun }: UatViewProps) {
   const all = uatFeatures(list);
   const open = run === null ? undefined : all.find((f) => f.id === run);
-  if (open) return <UatRun feature={open} onBack={() => onRun(null)} />;
+  if (open) return <UatRun feature={open} dir={dir} preview={list?.preview === true} onBack={() => onRun(null)} />;
   // A merged feature is through UAT: its run still opens, from its card, but the list is what waits.
   const features = all.filter((f) => f.uat.merge?.state !== "merged");
   return (

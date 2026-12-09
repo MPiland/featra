@@ -14,6 +14,13 @@ export interface CurrentProps {
   onPass: () => void;
   /** A Fail with what went wrong; `stop` sends the failures so far and ends the run there. Answers whether it saved. */
   onFail: (note: string, stop: boolean) => Promise<boolean>;
+  /** Annotations a Fail took and couldn't send, which go with the next (STORY-96). */
+  held?: number;
+}
+
+/** How many annotations a call took and couldn't send wait to go with its next try (STORY-96). */
+export function Held({ n }: { n: number }) {
+  return n > 0 ? <span className="meta uat-held">{UAT_COPY.held(n)}</span> : null;
 }
 
 /**
@@ -23,11 +30,12 @@ export interface CurrentProps {
 interface FailFormProps {
   scenario: Scenario;
   busy: boolean;
+  held: number;
   onFail: (note: string, stop: boolean) => void;
   onCancel: () => void;
 }
 
-function FailForm({ scenario: s, busy, onFail, onCancel }: FailFormProps) {
+function FailForm({ scenario: s, busy, held, onFail, onCancel }: FailFormProps) {
   const [note, setNote] = useState(s.note ?? "");
   const [needed, setNeeded] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -81,13 +89,14 @@ function FailForm({ scenario: s, busy, onFail, onCancel }: FailFormProps) {
         <Button disabled={busy} onClick={onCancel}>
           {UAT_COPY.cancel}
         </Button>
+        <Held n={held} />
       </div>
     </form>
   );
 }
 
 /** The scenario being run: its steps, what the user should see, the note of a failure, and Pass and Fail. */
-export function UatCurrent({ scenario: s, closed, busy, onPass, onFail }: CurrentProps) {
+export function UatCurrent({ scenario: s, closed, busy, onPass, onFail, held = 0 }: CurrentProps) {
   // The run keys this by the scenario, so another scenario starts with the form closed; a Fail saved closes it.
   const [failing, setFailing] = useState(false);
   const fail = async (note: string, stop: boolean) => {
@@ -119,6 +128,7 @@ export function UatCurrent({ scenario: s, closed, busy, onPass, onFail }: Curren
         <FailForm
           scenario={s}
           busy={busy}
+          held={held}
           onFail={(n, stop) => void fail(n, stop)}
           onCancel={() => setFailing(false)}
         />
@@ -140,6 +150,7 @@ export function UatCurrent({ scenario: s, closed, busy, onPass, onFail }: Curren
           >
             {UAT_COPY.fail}
           </Button>
+          <Held n={held} />
         </div>
       )}
     </section>

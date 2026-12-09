@@ -2,7 +2,7 @@
 id: STORY-96
 type: story
 title: Test web apps in the preview
-status: New
+status: Done
 parent: FEAT-11
 order: 4
 origin: planned
@@ -11,12 +11,34 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-96-test-web-apps-in-the-preview
+pr: "134"
 created: 2026-12-08T12:55:07Z
 history:
   - at: 2026-12-08T12:55:07Z
     field: status
     from: null
     to: New
+    by: user
+  - at: 2026-12-09T01:49:11Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-09T02:34:05Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
+  - at: 2026-12-09T04:51:42Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-09T04:51:42Z
+    field: status
+    from: Acceptance
+    to: Done
     by: user
 ---
 
@@ -34,9 +56,9 @@ wrong when it fails.
 
 ## Tasks
 
-- [ ] The preview beside the run
-- [ ] Annotations attached to failures and feedback
-- [ ] Tests: attaching annotations to the open scenario (unit), and an e2e journey that fails a scenario with an annotation against a local test page
+- [x] The preview beside the run
+- [x] Annotations attached to failures and feedback
+- [x] Tests: attaching annotations to the open scenario (unit), and an e2e journey that fails a scenario with an annotation against a local test page
 
 ## Notes
 

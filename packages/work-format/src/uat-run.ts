@@ -4,6 +4,7 @@
  * The click that makes every scenario passed also records the user's Accept on the feature, as Approve does; the
  * feature then merges to the base on its own once its checks pass (feature-refresh), or says its checks failed.
  */
+import { readSentAnnotations, type SentAnnotation } from "./annotation-page.ts";
 import { cardParams } from "./card-view-types.ts";
 import { FEATURE_END_MESSAGES } from "./feature-end-copy.ts";
 import { featureMergeBlock, withFeatureAccepted, type FeatureMergeFacts } from "./feature-end.ts";
@@ -11,6 +12,7 @@ import type { Card } from "./types.ts";
 import { scenariosOf, withScenariosSection } from "./uat.ts";
 import {
   allPassed,
+  annotationNumbers,
   currentRun,
   runOf,
   SCENARIO_RESULTS,
@@ -34,6 +36,8 @@ export interface UatResultParams {
   note?: string;
   /** A Fail that sends the failures so far to the Dev Lead and ends the run there ("Send now and stop", STORY-95). */
   stop?: boolean;
+  /** For a Fail, the annotations made in the preview while the scenario was open (STORY-96). */
+  annotations?: SentAnnotation[];
 }
 
 /**
@@ -42,22 +46,32 @@ export interface UatResultParams {
  */
 export type UatResultAnswer = { recorded: boolean } | { unsent: string } | null;
 
-/** The `{ dir, id, scenario, title, result, note?, stop? }` params of `feature.uatResult`, or null. */
+/** The `{ dir, id, scenario, title, result, note?, stop?, annotations? }` params of `feature.uatResult`, or null. */
 export function uatResultParams(params: unknown): UatResultParams | null {
   const p = cardParams(params);
   if (!p || !isRecord(params)) return null;
   const { scenario, title, result, note, stop } = params;
+  const annotations = params.annotations === undefined ? [] : readSentAnnotations(params.annotations);
+  if (!annotations || (annotations.length > 0 && result !== "failed")) return null;
   if (typeof scenario !== "number" || !Number.isInteger(scenario) || scenario < 0) return null;
   if (typeof title !== "string" || !title || !isOneOf(SCENARIO_RESULTS, result)) return null;
   if ((note !== undefined && typeof note !== "string") || (stop !== undefined && typeof stop !== "boolean"))
     return null;
-  return { ...p, scenario, title, result, ...(note !== undefined ? { note } : {}), ...(stop ? { stop } : {}) };
+  return {
+    ...p,
+    scenario,
+    title,
+    result,
+    ...(note !== undefined ? { note } : {}),
+    ...(stop ? { stop } : {}),
+    ...(annotations.length ? { annotations } : {}),
+  };
 }
 
 /**
  * The feature with scenario `index` marked `result`, or null when it has no scenario there by `title`: the scenarios
- * changed since the run showed them. A Fail takes the `note` given (STORY-95), else keeps any the scenario had; a Pass
- * drops it.
+ * changed since the run showed them. A Fail takes the `note` given (STORY-95), else keeps any the scenario had, and
+ * adds the numbers of the annotations `numbered` to those it had (STORY-96); a Pass drops both.
  */
 export function withScenarioResult(
   card: Card,
@@ -65,14 +79,22 @@ export function withScenarioResult(
   title: string,
   result: ScenarioResult,
   given?: string,
+  numbered: readonly number[] = [],
 ): Card | null {
   const scenarios = scenariosOf(card);
   const at = scenarios[index];
   // Only the run going on takes results (STORY-95): the rest of the scenarios keep theirs.
   if (at?.title !== title || runOf(at) !== currentRun(scenarios)) return null;
-  const { note: had, ...rest } = at;
+  const { note: had, annotations: shown = [], ...rest } = at;
   const note = given?.replace(/\s+/g, " ").trim() || had;
-  const next = { ...rest, result, ...(result === "failed" && note ? { note } : {}) };
+  const annotations = annotationNumbers([...shown, ...numbered]);
+  const failed = result === "failed";
+  const next = {
+    ...rest,
+    result,
+    ...(failed && note ? { note } : {}),
+    ...(failed && annotations.length ? { annotations } : {}),
+  };
   return withScenariosSection(
     card,
     scenarios.map((s, i) => (i === index ? next : s)),
@@ -90,8 +112,9 @@ export function withUatResult(
   result: ScenarioResult,
   at: string,
   note?: string,
+  numbered: readonly number[] = [],
 ): Card | null {
-  const next = withScenarioResult(card, index, title, result, note);
+  const next = withScenarioResult(card, index, title, result, note, numbered);
   if (!next) return null;
   return allPassed(scenariosOf(next)) ? withFeatureAccepted(next, "user", at) : next;
 }

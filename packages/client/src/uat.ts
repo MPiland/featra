@@ -4,14 +4,19 @@
  * written again is refused rather than marking the wrong one. A Fail carries the user's note, and may stop the run
  * there; the run's failures go to the feature's Dev Lead, and so does feedback that isn't a failure (STORY-95).
  */
+import type { SentAnnotation } from "@featra/work-format/annotations";
 import { errorMessage, isRecord } from "@featra/work-format/guards";
 import type { ScenarioResult } from "@featra/work-format/uat";
 import type { ServerClient } from "./server-client.ts";
 
-/** What a Fail says besides itself (STORY-95): what went wrong, and whether to send the failures now and stop. */
+/**
+ * What a Fail says besides itself (STORY-95): what went wrong, and whether to send the failures now and stop; and the
+ * annotations made in the preview while the scenario was open (STORY-96).
+ */
 export interface FailNote {
   note?: string;
   stop?: boolean;
+  annotations?: SentAnnotation[];
 }
 
 export interface UatBridge {
@@ -26,8 +31,8 @@ export interface UatBridge {
   ) => Promise<UatAnswer>;
   /** Sends feature `id`'s failures to its Dev Lead, where the send at the run's end didn't go, or again. */
   uatSend: (dir: string, id: string) => Promise<UatAnswer>;
-  /** Sends the user's feedback on feature `id`, which isn't a failure, to its Dev Lead. */
-  uatFeedback: (dir: string, id: string, text: string) => Promise<UatAnswer>;
+  /** Sends the user's feedback on feature `id`, which isn't a failure, to its Dev Lead, with its annotations. */
+  uatFeedback: (dir: string, id: string, text: string, annotations?: SentAnnotation[]) => Promise<UatAnswer>;
 }
 
 /**
@@ -47,10 +52,21 @@ const answered = (call: Promise<unknown>): Promise<UatAnswer> =>
 
 export function serverUat(server: ServerClient): UatBridge {
   return {
-    uatResult: (dir, id, scenario, title, result, more = {}) =>
-      answered(server.call("feature.uatResult", { dir, id, scenario, title, result, ...more })),
+    uatResult: (dir, id, scenario, title, result, { annotations, ...more } = {}) =>
+      answered(
+        server.call("feature.uatResult", {
+          dir,
+          id,
+          scenario,
+          title,
+          result,
+          ...more,
+          ...(annotations?.length ? { annotations } : {}),
+        }),
+      ),
     uatSend: (dir, id) => answered(server.call("feature.uatSend", { dir, id })),
-    uatFeedback: (dir, id, text) => answered(server.call("feature.uatFeedback", { dir, id, text })),
+    uatFeedback: (dir, id, text, annotations = []) =>
+      answered(server.call("feature.uatFeedback", { dir, id, text, ...(annotations.length ? { annotations } : {}) })),
   };
 }
 

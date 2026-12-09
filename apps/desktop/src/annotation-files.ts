@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Annotation, TakenAnnotations } from "@featra/client/annotate";
+import { ANNOTATION_LIMITS } from "@featra/work-format/annotations";
 import { ATTACHMENTS_DIR, screenshotName } from "@featra/work-format/attachments";
 import type { Annotations } from "./annotations.ts";
 
@@ -94,7 +95,8 @@ export async function saveScreenshots(
 /**
  * Takes a pane's annotations for Send: the list, cleared as it is read (`Annotations.take`) so nothing added meanwhile
  * is lost, with each screenshot saved, its marker drawn in, for the message to send by path, named on from `first`.
- * Each screenshot in the list given back is the marked one, as saved. A pane that is gone gives nothing.
+ * Each screenshot in the list given back is the marked one, as saved. A pane that is gone gives nothing. Given `ids`,
+ * only those are taken, and the rest stay in the pane (STORY-96).
  */
 export async function takeAnnotations(
   annotations: Pick<Annotations, "take"> | null,
@@ -103,8 +105,9 @@ export async function takeAnnotations(
   log: (message: string) => void,
   first = 1,
   mark: MarkShot = unmarked,
+  ids?: readonly string[],
 ): Promise<TakenAnnotations> {
-  const taken = annotations?.take() ?? [];
+  const taken = annotations?.take(ids) ?? [];
   if (!taken.length) return { list: [], files: [] };
   const saved = await save(dataDir, taken, now, log, first, mark);
   const list = taken.map((a, i) => {
@@ -112,4 +115,14 @@ export async function takeAnnotations(
     return s ? Object.assign({}, a, { screenshot: `${PNG}${s.png.toString("base64")}` }) : a;
   });
   return { list, files: saved.map((s) => s?.file ?? null) };
+}
+
+/**
+ * The annotations a take names (STORY-96): undefined, when the window names none, takes all of them (Send); anything
+ * else it sends that isn't a list takes none, never all.
+ */
+export function takenIds(v: unknown): string[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v)) return [];
+  return v.filter((id): id is string => typeof id === "string").slice(0, ANNOTATION_LIMITS.annotations);
 }

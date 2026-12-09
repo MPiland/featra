@@ -174,8 +174,13 @@ const bridge: FeatraBridge = {
     comment: (key, id, text) => ipcRenderer.send(IPC.browserAnnotationComment, key, id, text),
     removeAnnotation: (key, id) => ipcRenderer.send(IPC.browserAnnotationRemove, key, id),
     // Send (STORY-76): main takes the list and saves the screenshots; the window drafts the message from them.
-    takeAnnotations: async (key, first) =>
-      normalizeTaken(await ipcRenderer.invoke(IPC.browserAnnotationsTake, key, first)),
+    // A take of all (Send) names no ids at all: main takes none for anything else that isn't a list.
+    takeAnnotations: async (key, first, ids) =>
+      normalizeTaken(
+        await (ids === undefined
+          ? ipcRenderer.invoke(IPC.browserAnnotationsTake, key, first)
+          : ipcRenderer.invoke(IPC.browserAnnotationsTake, key, first, ids)),
+      ),
     onAnnotations: (listener) => {
       const handler = (_e: unknown, key: unknown, state: unknown) => {
         if (typeof key !== "string") return;
