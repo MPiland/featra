@@ -2,7 +2,7 @@
 id: FEAT-11
 type: feature
 title: UAT
-status: active
+status: done
 parent: EPIC-2
 order: 11
 origin: planned
@@ -23,6 +23,16 @@ history:
     from: approved
     to: active
     by: dev-lead
+  - at: 2026-12-10T19:12:09Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-10T19:12:09Z
+    field: status
+    from: active
+    to: done
+    by: user
 ---
 
 ## Description
