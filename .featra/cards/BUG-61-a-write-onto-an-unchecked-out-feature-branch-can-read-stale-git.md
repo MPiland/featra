@@ -2,7 +2,7 @@
 id: BUG-61
 type: bug
 title: A write onto an unchecked-out feature branch can read stale git
-status: Acceptance
+status: Done
 parent: FEAT-11
 order: 5
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-10T18:26:09Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-10T18:26:09Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
