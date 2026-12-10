@@ -6,6 +6,7 @@
 import { normalizePrStatus, type PrStatus } from "./prs-types.ts";
 import { normalizeLadder, type EvidenceLadder } from "./evidence-ladder.ts";
 import type { BurnUp, BurnUpPoint } from "./burn-up.ts";
+import { normalizeFeatureUat, type FeatureUat } from "./uat-types.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 /** How a status reads at a glance: the colour of its dot and its slice of a bar. */
@@ -96,6 +97,8 @@ export interface FeatureRow {
   branch?: string;
   /** Its burn-up from the scope baseline (STORY-16), counted as `progress` is; left out until it goes in progress. */
   burnUp?: BurnUp;
+  /** Where it stands at UAT (STORY-93): left out unless it waits at UAT and its Tester has started. */
+  uat?: FeatureUat;
   stories: StoryRow[];
 }
 
@@ -130,6 +133,10 @@ export interface WorkList {
   bugs?: StoryRow[];
   /** The project's stages in workflow order (STORY-17): the stage board's columns. Left out by older servers. */
   stages?: StageColumn[];
+  /** The project has UAT on (STORY-93): the sidebar offers the UAT view. Left out when it is off. */
+  uat?: true;
+  /** The project has a dev server Featra can start (STORY-96): a UAT run shows its preview beside the scenarios. */
+  preview?: true;
 }
 
 /** One of the project's stages, with the tone its stage pill has. */
@@ -193,6 +200,11 @@ const burnUpOf = (raw: unknown): { burnUp?: BurnUp } => {
   return { burnUp: { since: raw.since, unit: raw.unit === "tasks" ? "tasks" : "stories", points } };
 };
 
+const uatField = (raw: unknown): { uat?: FeatureUat } => {
+  const uat = normalizeFeatureUat(raw);
+  return uat ? { uat } : {};
+};
+
 const feature = (r: Record<string, unknown>): FeatureRow => {
   const scope = isRecord(r.scope) ? r.scope : {};
   return {
@@ -212,6 +224,7 @@ const feature = (r: Record<string, unknown>): FeatureRow => {
     scope: { added: num(scope.added), addedBreakdown: text(scope.addedBreakdown), openBugs: num(scope.openBugs) },
     ...(typeof r.branch === "string" && r.branch ? { branch: r.branch } : {}),
     ...burnUpOf(r.burnUp),
+    ...uatField(r.uat),
     stories: list(r.stories, story),
   };
 };
@@ -243,5 +256,7 @@ export function normalizeWorkList(raw: unknown): WorkList {
     problems: Array.isArray(r.problems) ? r.problems.filter((p): p is string => typeof p === "string") : [],
     ...(bugs.length ? { bugs } : {}),
     ...(stages.length ? { stages } : {}),
+    ...(r.uat === true ? { uat: true as const } : {}),
+    ...(r.preview === true ? { preview: true as const } : {}),
   };
 }

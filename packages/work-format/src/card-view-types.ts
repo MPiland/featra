@@ -16,6 +16,7 @@ import {
   type EvidenceGap,
   type EvidenceLadder,
 } from "./evidence-ladder.ts";
+import { normalizeFeatureUat, type FeatureUat } from "./uat-types.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 export type { AcProof } from "./evidence-ladder.ts";
@@ -124,6 +125,8 @@ export interface CardView {
   browser?: true;
   /** Where the story's design review of its screenshots stands (STORY-73); absent when it has none. */
   designReview?: DesignReviewView;
+  /** Where a feature stands at UAT (STORY-93): absent unless it waits at UAT and its Tester has started. */
+  uat?: FeatureUat;
   /** Why the card can't be edited here, or null when it can. */
   readOnly: string | null;
 }
@@ -228,6 +231,11 @@ function designReviewOf(raw: unknown): { designReview?: DesignReviewView } {
   return review ? { designReview: review } : {};
 }
 
+function uatViewOf(raw: unknown): { uat?: FeatureUat } {
+  const uat = normalizeFeatureUat(raw);
+  return uat ? { uat } : {};
+}
+
 /** A view from the socket, read defensively; null when there is no card. */
 export function normalizeCardView(raw: unknown): CardView | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id) return null;
@@ -277,6 +285,7 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...(raw.preview === true ? { preview: true as const } : {}),
     ...(raw.browser === true ? { browser: true as const } : {}),
     ...designReviewOf(raw.designReview),
+    ...uatViewOf(raw.uat),
     ...(typeof raw.mergedInto === "string" && raw.mergedInto ? { mergedInto: raw.mergedInto } : {}),
     ...(typeof raw.held === "boolean" ? { held: raw.held } : {}),
     ...(typeof raw.notMerged === "string" && raw.notMerged ? { notMerged: raw.notMerged } : {}),

@@ -21,6 +21,12 @@ export const PANE_WIDTH = { min: 320, max: 720, listMin: 240, share: 0.4, step: 
 export const BROWSER_WIDTH = { min: 360, max: 1920, listMin: 240, share: 0.5, step: 16 } as const satisfies PaneSpec;
 
 /**
+ * The Browser pane beside a UAT run (STORY-96): the run keeps room for the scenario being run, its steps and its forms
+ * read as lines (320 px) inside the page's gutters, however wide the pane was chosen.
+ */
+export const UAT_BROWSER_WIDTH = { ...BROWSER_WIDTH, listMin: 400 } as const satisfies PaneSpec;
+
+/**
  * The widths the pane can take in a work area `split` px wide. When the area is too narrow for both minimums, the
  * pane and the list share it in their proportion. A `split` of 0 means not measured yet: only the pane's own limits.
  */

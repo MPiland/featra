@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { IPC, normalizeBrowserLayout } from "@featra/client/bridge";
 import { isRecord } from "@featra/work-format/guards";
-import { takeAnnotations } from "./annotation-files.ts";
+import { takeAnnotations, takenIds } from "./annotation-files.ts";
 import { markPng } from "./screenshot-marker.ts";
 import { agentHandBack, agentTook } from "./agent-browser-host.ts";
 import { closePane, openPane, paneOf, type BrowserTarget } from "./browser-pane.ts";
@@ -30,8 +30,16 @@ const annotationId = (v: unknown) => (typeof v === "string" && v.length <= 100 ?
 
 export function registerBrowserIpc(dataDir: string, log: (message: string) => void): void {
   // Send (STORY-76): the pane's annotations, taken and their screenshots saved for the message.
-  ipcMain.handle(IPC.browserAnnotationsTake, (e, key: unknown, first: unknown) =>
-    takeAnnotations(pane(e, key)?.annotations ?? null, dataDir, Date.now(), log, firstNumber(first), markPng),
+  ipcMain.handle(IPC.browserAnnotationsTake, (e, key: unknown, first: unknown, ids: unknown) =>
+    takeAnnotations(
+      pane(e, key)?.annotations ?? null,
+      dataDir,
+      Date.now(),
+      log,
+      firstNumber(first),
+      markPng,
+      takenIds(ids),
+    ),
   );
   ipcMain.on(IPC.browserOpen, (e, key: unknown, target: unknown) => {
     const w = win(e);

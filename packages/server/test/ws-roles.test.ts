@@ -40,7 +40,7 @@ describe("STORY-6: roles.watch, roles.edit and chats from a role", () => {
     try {
       socket.send({ id: 1, method: "roles.watch", params: { dir: world.dir } });
       const first = (await socket.next((f) => f.id === 1)).result as RoleList;
-      expect(first.roles.map((r) => r.id)).toEqual(["researcher", "analyst", "dev-lead", "developer", "qa"]);
+      expect(first.roles.map((r) => r.id)).toEqual(["researcher", "analyst", "dev-lead", "developer", "qa", "tester"]);
       expect(first.problems).toEqual([]);
 
       socket.send({

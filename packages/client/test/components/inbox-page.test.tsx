@@ -20,7 +20,7 @@ describe("AC2: the Inbox has a header, readable rows and an empty state", () => 
     await user.click(within(sidebar()).getByRole("button", { name: "Inbox" }));
     expect(within(header()).getByRole("heading", { level: 2, name: INBOX_COPY.title })).toBeTruthy();
     expect(header().querySelector(".page-description")).toBeNull();
-    const empty = page().querySelector<HTMLElement>(".inbox-empty")!;
+    const empty = page().querySelector<HTMLElement>(".page-empty")!;
     expect(within(empty).getByText(INBOX_COPY.empty)).toBeTruthy();
     expect(within(empty).getByText(INBOX_COPY.emptyHelp).textContent).toBe(
       "Questions and approvals from your agents show up here.",
@@ -40,6 +40,6 @@ describe("AC2: the Inbox has a header, readable rows and an empty state", () => 
     expect(rows).toHaveLength(1);
     expect(rows[0]!.classList.contains("inbox-item")).toBe(true);
     expect(within(rows[0]!).getByText("STORY-9")).toBeTruthy();
-    expect(page().querySelector(".inbox-empty")).toBeNull();
+    expect(page().querySelector(".page-empty")).toBeNull();
   });
 });

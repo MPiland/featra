@@ -26,14 +26,21 @@ const sent = (number: number) => ({
   page: { url: "http://localhost:5173/" },
 });
 describe("AC5: the built-in roles", () => {
-  it("are the five, in picker order, each for Claude in Ask with a prompt, model and effort", () => {
-    expect(BUILT_IN_ROLES.map((r) => r.name)).toEqual(["Researcher", "Analyst/Refiner", "Dev Lead", "Developer", "QA"]);
+  it("are the six, in picker order, each for Claude in Ask with a prompt, model and effort", () => {
+    expect(BUILT_IN_ROLES.map((r) => r.name)).toEqual([
+      "Researcher",
+      "Analyst/Refiner",
+      "Dev Lead",
+      "Developer",
+      "QA",
+      "Tester",
+    ]);
     for (const r of BUILT_IN_ROLES) {
       expect(r).toMatchObject({ provider: "claude", permission: "ask" });
       expect(r.prompt.length).toBeGreaterThan(40);
       expect(["opus", "sonnet", "haiku"]).toContain(r.model);
     }
-    expect(new Set(BUILT_IN_ROLES.map((r) => r.id)).size).toBe(5);
+    expect(new Set(BUILT_IN_ROLES.map((r) => r.id)).size).toBe(6);
   });
 
   it("come back from the socket as they went, and anything malformed is dropped", () => {

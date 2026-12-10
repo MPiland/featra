@@ -4,7 +4,8 @@
  * is checked out, to the file there, as every card edit is; where it isn't, as a commit made by plumbing onto the
  * commit the scan read (merge-git's `commitCardOn`), so no checkout is touched and nothing committed meanwhile is lost.
  */
-import { FEATURE_END_MESSAGES, type Card, type ProjectConfig } from "@featra/work-format";
+import { readFile } from "node:fs/promises";
+import { FEATURE_END_MESSAGES, UAT_MESSAGES, type Card, type ProjectConfig } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { locationKey } from "./collect.ts";
@@ -75,6 +76,23 @@ export async function lookAtLanded(git: MergeGit, scan: Scan | null, id: string)
     top,
     tip,
   };
+}
+
+/**
+ * Writes `text` as the feature's card and commits it, with only that file in the commit, where its branch is checked
+ * out too (STORY-94, ADR 0063): the UAT run's results, the Accept and the PR of a feature merging after UAT are on the
+ * branch, so its checks run on them, its merge has them, and the checkout is left with nothing in the way of switching
+ * to the base afterwards. Throws, with the card put back, when git refuses.
+ */
+export async function commitFeature(git: MergeGit, look: FeatureLook, text: string, message: string): Promise<void> {
+  if (!look.root) return writeFeature(git, look, text, message);
+  const file = fileIn(look.root, look.path);
+  const before = await readFile(file, "utf8");
+  await writeAtomic(file, text);
+  const r = await git.move(look.root, ["commit", "-q", "-m", message, "--", look.path]);
+  if (r.code === 0) return;
+  await writeAtomic(file, before);
+  throw new ApiError(UAT_MESSAGES.notCommitted(look.card.id, (r.stderr || r.stdout).trim()));
 }
 
 /** Writes `text` as the feature's card, as `look` read it; throws, with nothing changed, when the branch can't take it. */

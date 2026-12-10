@@ -22,13 +22,19 @@ import {
   type CardView,
   type OwnedCard,
   type OwnerLocation,
+  type ProjectConfig,
+  type UatMergeRead,
   type WorkList,
+  uatWithRead,
+  withUatChecks,
 } from "@featra/work-format";
 import type { CardBridge, CardUpdate } from "../src/card-pane.ts";
 import { clearDesignReviewFake, previewFake, withProof, type CardProof } from "./card-server-proof.ts";
 import { featureEndFakes, type FeatureActions } from "./card-server-features.ts";
 import { storyEndFakes, type StoryEndActions } from "./card-server-story-end.ts";
 import { storyFlowFakes, type StoryFlowActions } from "./card-server-story-flow.ts";
+import { uatFake, type UatFakeContext } from "./card-server-uat.ts";
+import type { UatBridge } from "../src/uat.ts";
 
 /** The card actions a test can set the server's answer to; each left out, the fake does what the server does. */
 export type ReviewAnswers = Partial<
@@ -99,6 +105,12 @@ export function fakeCardServer(
   mergeOf: (dir: string, id: string) => FeatureMergeState | undefined = () => undefined,
   /** What the server adds to a story's card from its proof (STORY-25): why screenshots weren't taken, and Preview. */
   proofOf: (dir: string, id: string) => CardProof | undefined = () => undefined,
+  /** Each project's settings the server reads its cards with: UAT on or off (STORY-93). */
+  configOf: (dir: string) => ProjectConfig = () => DEFAULT_CONFIG,
+  /** The UAT run (STORY-94): the merge as the server last read it, and its answer to a Pass or Fail when a test sets it. */
+  uat: Pick<UatFakeContext, "answer" | "lead"> & {
+    readOf?: (dir: string, id: string) => UatMergeRead | undefined;
+  } = {},
 ) {
   const cardSets = new Map(Object.entries(given));
   const watchers = new Map<string, Set<(u: CardUpdate) => void>>();
@@ -108,14 +120,15 @@ export function fakeCardServer(
     const cards = cardSets.get(dir) ?? [];
     const card = cards.find((c) => c.id === id);
     if (!card) return null;
-    const view = buildCardView(owned(card), true, { config: DEFAULT_CONFIG, cards }, checksOf(dir, id), prOf(dir, id));
-    return withProof(view, proofOf(dir, id));
+    const view = buildCardView(owned(card), true, { config: configOf(dir), cards }, checksOf(dir, id), prOf(dir, id));
+    return withProof(uatWithRead(view, uat.readOf?.(dir, id)), proofOf(dir, id));
   };
   const listOf = (dir: string): WorkList | null => {
     const cards = cardSets.get(dir);
     if (!cards) return null;
-    const list = buildWorkList({ cards: cards.map(owned), stale: [], problems: [] }, DEFAULT_CONFIG);
-    return withPrStatus(list, (id) => prOf(dir, id)?.status ?? undefined);
+    const list = buildWorkList({ cards: cards.map(owned), stale: [], problems: [] }, configOf(dir));
+    const withPrs = withPrStatus(list, (id) => prOf(dir, id)?.status ?? undefined);
+    return withUatChecks(withPrs, (id) => uat.readOf?.(dir, id));
   };
   /** The server pushes the folder's new list and each watched card (null when it is gone). */
   const push = (dir: string) => {
@@ -141,7 +154,7 @@ export function fakeCardServer(
     );
     push(dir);
   };
-  const bridge: CardBridge = {
+  const bridge: CardBridge & UatBridge = {
     watchCard: (dir, id, listener) => {
       const key = JSON.stringify([dir, id]);
       const set = watchers.get(key) ?? new Set();
@@ -157,7 +170,7 @@ export function fakeCardServer(
       const cards = cardSets.get(dir) ?? [];
       const card = cards.find((c) => c.id === id);
       if (!card) return { ok: false, error: "That card is gone.", view: null };
-      const r = applyCardEdit(card, edit, { config: DEFAULT_CONFIG, cards }, "user", EDIT_AT);
+      const r = applyCardEdit(card, edit, { config: configOf(dir), cards }, "user", EDIT_AT);
       if (!r.ok) return { ok: false, error: r.error, view: viewOf(dir, id) };
       changed(dir, r.card);
       return { ok: true, view: viewOf(dir, id) as CardView };
@@ -246,7 +259,8 @@ export function fakeCardServer(
       featureBranch,
       agents,
     }),
-    ...featureEndFakes({ cardsIn: (dir) => cardSets.get(dir) ?? [], changed, calls, review, at: EDIT_AT }),
+    ...featureEndFakes({ cardsIn: (dir) => cardSets.get(dir) ?? [], changed, calls, review, at: EDIT_AT, configOf }),
+    ...uatFake({ cardsIn: (dir) => cardSets.get(dir) ?? [], changed, calls, at: EDIT_AT, configOf, ...uat }),
     ...storyEndFakes({
       cardsIn: (dir) => cardSets.get(dir) ?? [],
       changed,

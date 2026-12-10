@@ -8,6 +8,7 @@ import type {
   FeatureMergeState,
   NeedsList,
   ProofView,
+  UatMergeRead,
 } from "@featra/work-format";
 import type { CopyActionResult } from "@featra/work-format/protocol";
 import type { WorkList } from "@featra/work-format/work-list";
@@ -21,6 +22,8 @@ import type {
   WorkOverrides,
 } from "../src/bridge.ts";
 import type { CardBridge } from "../src/card-pane.ts";
+import type { UatBridge } from "../src/uat.ts";
+import type { UatLead } from "./card-server-uat.ts";
 import type { BrowserBridge } from "../src/browser.ts";
 import type { BugProposal, FiledBug } from "../src/bugs.ts";
 import type { BugPlacements } from "@featra/work-format/bug-copy";
@@ -97,6 +100,21 @@ export interface HostOptions extends ChatHost, RolesHost {
   cardPrs?: Record<string, CardPr>;
   /** Whether an accepted feature can merge to main now, and why not, by feature id (STORY-14). */
   cardMerges?: Record<string, FeatureMergeState>;
+  /**
+   * What the server last read of a feature's merge, by id, once every UAT scenario passed (STORY-94): the Work list and
+   * the card say from it that its checks failed, why a merge failed, or that it merged. Mutable: a test changes it, then
+   * pushes a card.
+   */
+  uatReads?: Record<string, UatMergeRead>;
+  /** What the server answers to a UAT run's Pass or Fail. Default: it saves it on the card as the server does. */
+  uatResult?: UatBridge["uatResult"];
+  /**
+   * What the feature's Dev Lead chat does with what a UAT run sends it (STORY-95): `refuses` it with why, as a busy
+   * chat does, or takes it while the card doesn't record it (`unrecorded`). Default: it takes it. Mutable.
+   */
+  uatLead?: UatLead;
+  /** The project has a dev server Featra can start (STORY-96): a UAT run shows its preview. Default: none. */
+  preview?: boolean;
   /** What git says each story, bug or feature changed, by id, on the review screen (STORY-69). Default: unknown. */
   reviewDiffs?: Record<string, DiffStat>;
   /**
@@ -106,6 +124,7 @@ export interface HostOptions extends ChatHost, RolesHost {
   askChangesRefusal?: string;
   /** The evidence files the server reads, by the path a criterion links (STORY-72). Default: none, so each is missing. */
   evidence?: Record<string, EvidenceFile>;
+
   /** Each folder's Checks section as the server answers it; the user's saves change it. */
   checks?: Record<string, ChecksView>;
   /** Each folder's Proof section as the server answers it (STORY-25); the user's saves change it. */

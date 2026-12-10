@@ -150,6 +150,7 @@ const KNOWN: Readonly<Record<string, (input: unknown) => ToolLabel>> = {
   propose_check_command: () => label("Suggested a check", "Suggest a check"),
   mark_changes_handled: () => label("Handled the requested changes", "Mark the changes handled"),
   write_summary: (i) => cardLabel("Wrote the summary for", "Write the summary for", i, "feature", "the feature"),
+  save_scenarios: (i) => cardLabel("Saved the scenarios for", "Save the scenarios for", i, "feature", "the feature"),
   report_bug: () => label("Reported a bug", "Report a bug"),
   request_merge: (i) => cardLabel("Asked to merge", "Merge", i, "story", "the story"),
   request_action: () => label("Asked you to do something", "Ask you to do something"),

@@ -30,7 +30,10 @@ export interface ServiceAgentsDeps
       | "browserOn"
       | "browserDone"
     >,
-    Pick<AgentBridgeDeps, "starts" | "spawns" | "reports" | "checkSettings" | "changes" | "proofQuestion"> {
+    Pick<
+      AgentBridgeDeps,
+      "starts" | "spawns" | "reports" | "checkSettings" | "changes" | "proofQuestion" | "scenarios"
+    > {
   scan: StoryMessageDeps["scan"];
   lane: CardLane;
   now: () => Date;
@@ -76,5 +79,6 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
     actions: createActionRequest({ chats }),
     proofQuestion: deps.proofQuestion,
     browser,
+    scenarios: deps.scenarios,
   });
 }

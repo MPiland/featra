@@ -1,6 +1,13 @@
 /** STORY-4 AC5, AC6: how wide the card pane is, whatever the window's size and the width the user chose. */
 import { describe, expect, it } from "vitest";
-import { normalizePaneWidth, PANE_WIDTH, paneLimits, paneWidthFor, stepPaneWidth } from "../src/pane-width.ts";
+import {
+  normalizePaneWidth,
+  PANE_WIDTH,
+  paneLimits,
+  paneWidthFor,
+  stepPaneWidth,
+  UAT_BROWSER_WIDTH,
+} from "../src/pane-width.ts";
 
 describe("the card pane's width", () => {
   it("starts at 40% of the work area, between 320 and 720 px", () => {
@@ -50,5 +57,13 @@ describe("the card pane's width", () => {
     for (const bad of [null, "500", Number.NaN, Number.POSITIVE_INFINITY, 0, -20]) {
       expect(normalizePaneWidth(bad)).toBeNull();
     }
+  });
+});
+
+describe("the Browser pane beside a UAT run (STORY-96)", () => {
+  it("leaves the run room for its scenario, however wide the pane was chosen", () => {
+    // The review size's work area (1280 px less the sidebar): the default share, and a wide pane chosen beside Work.
+    expect(paneWidthFor(null, 1008, UAT_BROWSER_WIDTH)).toBe(504);
+    expect(paneWidthFor(800, 1008, UAT_BROWSER_WIDTH)).toBe(1008 - UAT_BROWSER_WIDTH.listMin);
   });
 });

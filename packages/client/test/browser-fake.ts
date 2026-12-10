@@ -72,15 +72,18 @@ export function fakeBrowserHost(calls: string[], start?: BrowserBridge["start"])
     editAnnotation: (key, id) => void log.push(`edit:${key}:${id}`),
     comment: (key, id, text) => void log.push(`comment:${key}:${id}:${text}`),
     removeAnnotation: (key, id) => void log.push(`remove:${key}:${id}`),
-    // Send (STORY-76): the main process hands over the list, with its screenshots saved, and says the pane has none.
-    takeAnnotations: async (key, first) => {
-      log.push(`take:${key}`);
-      const list = lists.get(key)?.list ?? [];
+    // Send (STORY-76): the main process hands over the list, with its screenshots saved, and says the pane has none;
+    // a UAT run (STORY-96) names the ones it takes, and the rest stay (the desktop's tests prove the take itself).
+    takeAnnotations: async (key, first, ids) => {
+      log.push(ids ? `take:${key}:${ids.join(",")}` : `take:${key}`);
+      const all = lists.get(key) ?? NO_ANNOTATIONS;
+      const list = all.list.filter((a) => !ids || ids.includes(a.id));
       const taken: TakenAnnotations = {
         list,
         files: list.map((a, i) => (a.screenshot ? `${saved}/${screenshotName(first + i)}` : null)),
       };
-      if (list.length) tell(key, NO_ANNOTATIONS);
+      const rest = all.list.filter((a) => !list.includes(a));
+      if (list.length) tell(key, ids ? { ...all, list: rest, editing: null } : NO_ANNOTATIONS);
       return taken;
     },
     onAnnotations: (listener) => {

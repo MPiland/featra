@@ -18,7 +18,7 @@ const byId = async (w: Awaited<ReturnType<typeof roleWorld>>, id: string) =>
   (await w.registry.read(w.dir)).roles.find((r) => r.id === id);
 
 describe("the built-in roles (AC1)", () => {
-  it("lists the five with prompt, model, effort and mode, and nothing else on an empty project", async () => {
+  it("lists the six with prompt, model, effort and mode, and nothing else on an empty project", async () => {
     const w = await world();
     const { roles, problems } = await w.registry.read(w.dir);
     expect(problems).toEqual([]);
@@ -47,6 +47,24 @@ describe("editing a built-in role (AC2)", () => {
     });
     // The others are untouched.
     expect(await byId(w, "developer")).toMatchObject({ source: { kind: "built-in", edited: false } });
+  });
+
+  it("edits the Tester like any built-in (STORY-93 AC2)", async () => {
+    const w = await world();
+    expect(await byId(w, "tester")).toMatchObject({ name: "Tester", source: { kind: "built-in", edited: false } });
+    const saved = await edit(w, {
+      action: "save",
+      id: "tester",
+      prompt: "Test it all.",
+      model: "opus",
+      effort: "high",
+    });
+    expect(saved).toEqual({ ok: true, id: "tester" });
+    expect(await w.registry.get(w.dir, "tester")).toMatchObject({
+      name: "Tester",
+      prompt: "Test it all.",
+      source: { kind: "built-in", edited: true },
+    });
   });
 
   it("Reset deletes the file and the built-in comes back", async () => {
@@ -153,7 +171,7 @@ describe("custom roles (AC3)", () => {
     await w.put(w.dir, ".featra/roles/broken.md", "---\n: [\n---\nx");
     await w.put(w.dir, ".featra/roles/notes.txt", "ignored");
     const { roles, problems } = await w.registry.read(w.dir);
-    expect(roles.slice(5).map((r) => r.name)).toEqual(["Alpha", "Zed"]);
+    expect(roles.slice(BUILT_IN_ROLES.length).map((r) => r.name)).toEqual(["Alpha", "Zed"]);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(".featra/roles/broken.md");
     expect(w.log).toEqual(problems);
@@ -167,7 +185,7 @@ describe("provider roles (AC4)", () => {
     await w.put(w.home, ".claude/agents/helper.md", "---\ndescription: helps\n---\nHelp.");
     await w.put(w.dir, ".codex/agents/scout.toml", CODEX_AGENT);
     await w.put(w.home, ".codex/agents/judge.toml", 'developer_instructions = "Judge."');
-    const found = (await w.registry.read(w.dir)).roles.slice(5);
+    const found = (await w.registry.read(w.dir)).roles.slice(BUILT_IN_ROLES.length);
     expect(found.map((r) => [r.id, r.name, r.source])).toEqual([
       ["claude:project:reviewer", "reviewer", { kind: "provider", provider: "claude", scope: "project" }],
       ["claude:user:helper", "helper", { kind: "provider", provider: "claude", scope: "user" }],
@@ -236,7 +254,7 @@ describe("provider roles (AC4)", () => {
     await w.put(w.dir, ".claude/agents/bare.md", "No frontmatter at all");
     await w.put(w.home, ".codex/agents/bad.toml", "name = ");
     const { roles, problems } = await w.registry.read(w.dir);
-    expect(roles.slice(5).map((r) => r.id)).toEqual(["claude:project:ok"]);
+    expect(roles.slice(BUILT_IN_ROLES.length).map((r) => r.id)).toEqual(["claude:project:ok"]);
     expect(problems.map((p) => p.split(":")[0])).toEqual([
       "Can't read .claude/agents/bare.md",
       "Can't read ~/.codex/agents/bad.toml",
@@ -248,7 +266,7 @@ describe("provider roles (AC4)", () => {
     await w.put(w.dir, ".claude/agents/reviewer.md", CLAUDE_AGENT);
     await w.put(w.home, ".claude/agents/helper.md", "---\nname: helper\n---\nHelp.");
     const { roles, problems } = await w.registry.read(w.dir);
-    expect(roles.slice(5).map((r) => r.id)).toEqual(["claude:project:reviewer"]);
+    expect(roles.slice(BUILT_IN_ROLES.length).map((r) => r.id)).toEqual(["claude:project:reviewer"]);
     expect(problems).toEqual([]);
   });
 
@@ -259,7 +277,7 @@ describe("provider roles (AC4)", () => {
     await w.put(other.home, "c/agents/moved.md", "---\nname: moved\n---\nM");
     await w.put(other.home, "x/agents/shifted.toml", 'developer_instructions = "S"');
     await w.put(w.home, ".claude/agents/old.md", "---\nname: old\n---\nO");
-    expect((await w.registry.read(w.dir)).roles.slice(5).map((r) => r.id)).toEqual([
+    expect((await w.registry.read(w.dir)).roles.slice(BUILT_IN_ROLES.length).map((r) => r.id)).toEqual([
       "claude:user:moved",
       "codex:user:shifted",
     ]);

@@ -10,6 +10,7 @@ import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { BUSY_RETRY, commitWithCard, type Must } from "./card-commit.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
+import { moveRefs } from "./own-commits.ts";
 
 /** A merge's tree, or the files that conflict. */
 export type MergeTree = { tree: string } | { conflicts: string[] };
@@ -75,7 +76,8 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r;
   };
-
+  /** Runs a git that moves a ref or worktree: the Work list's watches hear it (BUG-61, ADR 0066). */
+  const move = (root: string, args: string[]) => moveRefs(git, root, args);
   /** The commit `ref` is at, or null when there is none. */
   async function commitOf(top: string, ref: string): Promise<string | null> {
     const r = await git(top, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
@@ -133,13 +135,13 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   /**
    * Moves `branch` from `old` to `commit`, which has `old` in its history. Where a checkout has the branch it fast-
    * forwards there, so its files follow; false, with nothing changed, when git refuses (local changes in the way) or
-   * the branch moved meanwhile.
+   * the branch moved meanwhile. Once moved, the Work list's watches are told before it returns (BUG-61, ADR 0066).
    */
   async function publish(top: string, branch: string, commit: string, old: string): Promise<boolean> {
     const checkout = await checkoutOf(top, branch);
-    if (checkout === null) return (await git(top, ["update-ref", `refs/heads/${branch}`, commit, old])).code === 0;
+    if (checkout === null) return (await move(top, ["update-ref", `refs/heads/${branch}`, commit, old])).code === 0;
     if ((await commitOf(checkout, "HEAD")) !== old) return false;
-    return (await git(checkout, ["merge", "--ff-only", "--no-stat", "--quiet", commit])).code === 0;
+    return (await move(checkout, ["merge", "--ff-only", "--no-stat", "--quiet", commit])).code === 0;
   }
 
   /**
@@ -176,7 +178,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   /** `git worktree remove --force`, tried again briefly while Windows still holds a file in it; true once gone. */
   async function removeFolder(top: string, folder: string): Promise<boolean> {
     for (let tries = 0; ; tries++) {
-      const r = await git(top, ["worktree", "remove", "--force", folder]);
+      const r = await move(top, ["worktree", "remove", "--force", folder]);
       if (r.code === 0) return true;
       if (tries >= BUSY_RETRY.maxRetries || !BUSY.test(r.stderr)) return false;
       await sleep(BUSY_RETRY.retryDelay);
@@ -206,7 +208,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     }
     const tip = await commitOf(top, `refs/heads/${branch}`);
     const inFeature = tip !== null && (await isAncestor(top, tip, `refs/heads/${into}`));
-    if (tip !== null && (!inFeature || (await git(top, ["branch", "-D", branch])).code !== 0)) {
+    if (tip !== null && (!inFeature || (await move(top, ["branch", "-D", branch])).code !== 0)) {
       remains.push(REMOVE_NOTES.branch(branch));
     }
     return { remains, removed: true };
@@ -266,16 +268,17 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return [...remains];
   }
 
-  /** Fetches `branch` from `remote`; the commit it is at there, or null when it couldn't. */
+  /** Fetches `branch` from `remote` (git ≥2.48 can move `origin/HEAD` too): its commit there, or null. */
   async function fetchTip(top: string, remote: string, branch: string): Promise<string | null> {
     const ref = `refs/remotes/${remote}/${branch}`;
-    const r = await git(top, ["fetch", "--quiet", "--no-tags", remote, `+refs/heads/${branch}:${ref}`]);
+    const r = await move(top, ["fetch", "--quiet", "--no-tags", remote, `+refs/heads/${branch}:${ref}`]);
     return r.code === 0 ? commitOf(top, ref) : null;
   }
 
   return {
     git,
     must,
+    move,
     commitOf,
     checkoutOf,
     isAncestor,

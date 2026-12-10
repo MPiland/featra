@@ -1,0 +1,24 @@
+/*
+ * A feature's run beside its preview (STORY-96, ADR 0065): the page is as narrow as a docked pane leaves it, so the
+ * scenarios go in a strip above the one being run, which takes the page's whole width, and the gutters narrow. The
+ * pane keeps the run its room (pane-width.ts's UAT_BROWSER_WIDTH); nothing here may widen the page.
+ */
+.uat-split > .uat-run-page {
+  padding-inline: var(--space-4);
+}
+
+.uat-split .uat-run {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.uat-split .uat-scenarios {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.uat-split .uat-scenario {
+  width: auto;
+  max-width: 100%;
+}

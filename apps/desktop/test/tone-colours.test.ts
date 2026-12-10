@@ -54,6 +54,7 @@ const EXCEPTIONS: Record<string, string> = {
   "setup.css .setup-error": "an error message",
   "work.css .work-error": "an error message",
   "work.css .stale-error": "an error message",
+  "uat.css .uat-error": "an error message: why a UAT result wasn't saved",
 };
 
 describe("the tone map in the stylesheets", () => {

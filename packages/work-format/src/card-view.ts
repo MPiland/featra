@@ -22,6 +22,7 @@ import { provenRuns } from "./proof-run.ts";
 import type { OwnedCard } from "./owner-copies.ts";
 import { holdOf } from "./story-hold.ts";
 import { CANCELLED, type Card } from "./types.ts";
+import { uatOf } from "./uat.ts";
 
 /**
  * Why the card can't be edited, or null when it can. Edits go to the owner's copy only (ADR 0002), on disk, so the
@@ -102,6 +103,7 @@ export function buildCardView(
   const held = holdOf(owned, ctx.config, readOnly === null);
   const notMerged = card.type === "story" ? notMergedOf(card) : null;
   const mergedInto = card.history.findLast((e) => e.field === "merged")?.to ?? null;
+  const uat = uatOf(card, ctx.cards, ctx.config);
   return {
     id: card.id,
     type: card.type,
@@ -137,6 +139,7 @@ export function buildCardView(
     ...(mergedInto && card.type === "story" ? { mergedInto } : {}),
     ...(held === undefined ? {} : { held }),
     ...(notMerged ? { notMerged: notMerged.reason } : {}),
+    ...(uat ? { uat } : {}),
     ...(draftChat === null
       ? {}
       : { draftChat, draftStories: ctx.cards.filter((c) => c.type === "story" && c.parent === card.id).length }),

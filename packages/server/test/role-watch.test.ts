@@ -33,7 +33,7 @@ const last = (heard: RoleList[]) => heard[heard.length - 1];
 describe("the roles page follows the files", () => {
   it("answers with the roles now, nothing yet heard", async () => {
     const { list, heard } = await watching();
-    expect(ids(list)).toHaveLength(5);
+    expect(ids(list)).toHaveLength(6);
     expect(heard).toEqual([]);
   });
 
@@ -45,7 +45,7 @@ describe("the roles page follows the files", () => {
     await until(() => last(heard)?.roles.find((r) => r.id === "qa")?.effort === "max");
     await rm(join(w.dir, ".featra/roles/mine.md"));
     await until(() => !ids(last(heard)).includes("mine"));
-    expect(ids(last(heard))).toHaveLength(5);
+    expect(ids(last(heard))).toHaveLength(6);
   });
 
   it("shows a Claude agent made in a .claude folder that didn't exist, in the project and in the home", async () => {
@@ -87,7 +87,7 @@ describe("the roles page follows the files", () => {
     await w.put(w.dir, ".claude/agents/x.md", "---\nname: x\n---\nX");
     await w.put(w.dir, ".claude/agents/y.md", "---\nname: y\n---\nY");
     await until(() => ids(last(heard)).includes("claude:project:y"));
-    expect(heard.map((l) => l.roles.length)).toEqual([6, 7]);
+    expect(heard.map((l) => l.roles.length)).toEqual([7, 8]);
   });
 
   it("goes quiet when stopped, and works with no home folder", async () => {

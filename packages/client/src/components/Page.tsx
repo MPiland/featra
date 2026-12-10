@@ -71,3 +71,23 @@ export function PageHeader({ id, title, description, lead, actions, headingRef }
     </div>
   );
 }
+
+export interface PageEmptyProps {
+  /** The area's icon, above the title. */
+  icon: ReactNode;
+  /** What isn't here yet. */
+  title: string;
+  /** What will come here, under the title. */
+  help?: string;
+}
+
+/** A page's empty state (the Inbox, UAT): its icon, what isn't here yet and what will come, centred in the column. */
+export function PageEmpty({ icon, title, help }: PageEmptyProps) {
+  return (
+    <div className="page-empty">
+      {icon}
+      <p className="page-empty-title">{title}</p>
+      {help && <p className="page-empty-help">{help}</p>}
+    </div>
+  );
+}

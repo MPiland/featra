@@ -24,6 +24,7 @@ import { ApiError } from "./api-error.ts";
 import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const START_MESSAGES = {
@@ -117,7 +118,7 @@ export function createFeatureStart({
       );
       await beforeBranch?.();
       // The empty old value makes this create-only: it fails if the branch exists by now, and then it isn't ours to touch.
-      await must(top, ["update-ref", `refs/heads/${branch}`, commit, ""]);
+      await mustMove(git, top, ["update-ref", `refs/heads/${branch}`, commit, ""]);
     } catch (err) {
       const raced = await git(top, ["rev-parse", "--verify", "-q", `refs/heads/${branch}`]).catch(() => null);
       if (raced?.code === 0) throw new ApiError(START_MESSAGES.exists(id, branch));

@@ -1,14 +1,13 @@
-import { EventEmitter } from "node:events";
-import type { FSWatcher } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { WorkList } from "@featra/work-format";
 import { createRepoGit, type RepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
-import { createWorkWatches, type ScanPick, type WatchFolder } from "../src/work-watch.ts";
+import { createWorkWatches, type ScanPick } from "../src/work-watch.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
 import { stagedScanner } from "./staged-scanner.ts";
 import { until } from "./until.ts";
+import { silentWatch } from "./watch-spy.ts";
 
 /**
  * A watch looks once more, after the settle delay, at a scan caught mid-change before anyone hears it (BUG-24 AC2,
@@ -37,9 +36,6 @@ const flakyGit: RepoGit = {
 const real = createScanner(realGit);
 const flaky = createScanner(flakyGit);
 const logged: string[] = [];
-
-const silentWatch = (() =>
-  Object.assign(new EventEmitter(), { close: () => {} }) as unknown as FSWatcher) as unknown as WatchFolder;
 
 beforeAll(async () => {
   repo = await cardRepo();

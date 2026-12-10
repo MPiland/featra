@@ -66,7 +66,7 @@ export function createAbandonGit(git: MergeGit) {
 
   /** Deletes the local `branch` while it is still at `tip`; a note when it stays. */
   async function deleteBranch(top: string, branch: string, tip: string): Promise<string | null> {
-    const r = await git.git(top, ["update-ref", "-d", `refs/heads/${branch}`, tip]);
+    const r = await git.move(top, ["update-ref", "-d", `refs/heads/${branch}`, tip]);
     return r.code === 0 ? null : REMOVE_NOTES.branch(branch);
   }
 

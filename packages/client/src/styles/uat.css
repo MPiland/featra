@@ -1,0 +1,290 @@
+/* The UAT view and a feature's run (STORY-93): pages (page.css), with the Inbox's list rhythm. */
+.uat-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uat-item {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+/*
+ * A feature's run (STORY-94) takes the whole width: the scenarios down the left, the one being run beside them. The
+ * page keeps its header and gutters; only the column's max width goes.
+ */
+.uat-run-page .page-column {
+  max-width: none;
+}
+
+.uat-run {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.uat-scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uat-scenario {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-2-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--tx2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.uat-scenario:hover {
+  background: var(--row);
+}
+
+.uat-scenario[aria-current="step"] {
+  background: var(--row2);
+  color: var(--tx);
+  font-weight: var(--weight-medium);
+}
+
+.uat-scenario-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A scenario's mark and the merge's note take their tone from tones.css. */
+.uat-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--tx3);
+}
+
+.uat-mark[data-result="passed"],
+.uat-mark[data-result="failed"] {
+  color: var(--tone);
+}
+
+.uat-current {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.uat-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.uat-error {
+  margin: 0 0 var(--space-3);
+  color: var(--bad);
+}
+
+/* Where the merge stands once every scenario passed. */
+.uat-merge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2-5) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--tone);
+}
+
+.uat-merge > span {
+  color: var(--tx);
+}
+
+.uat-merge[data-merge="failed"] {
+  border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+.uat-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2-5);
+}
+
+.uat-id {
+  color: var(--tx3);
+}
+
+.uat-title,
+.uat-scenario-title {
+  font-weight: var(--weight-semibold);
+}
+
+.uat-scenario-title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.uat-status {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.uat-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.uat-label {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--tx2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.uat-steps {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.uat-expected {
+  margin: 0;
+}
+
+/* A ready feature's Inbox line has nothing under its head. */
+.inbox-item[data-ready] .inbox-head {
+  margin-bottom: 0;
+}
+
+/* The card's UAT line: where the feature stands, then the link to its run. */
+.card-uat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* Why no Tester is writing a feature's scenarios, and "Write scenarios again" (STORY-93). */
+.uat-stuck {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.uat-stuck p {
+  margin: 0;
+}
+
+/* The run's main column (STORY-95): what went back to the Dev Lead, the scenario, then feedback, one under another. */
+.uat-run-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.uat-run-main > .uat-error {
+  margin: 0;
+}
+
+/* A failure's note, on the scenario and in Fail's form. */
+.uat-note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.uat-fail {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-5);
+}
+
+.uat-fail .uat-verdict {
+  margin-top: var(--space-3);
+}
+
+/* Annotations a try took and couldn't send, beside the call that sends them next (STORY-96). */
+.uat-held {
+  align-self: center;
+}
+
+.uat-feedback .uat-held {
+  margin-inline-start: var(--space-2);
+}
+
+.uat-fail .uat-error {
+  margin: var(--space-2) 0 0;
+}
+
+/* The run's failures once sent, each with where it went; and the feedback left. */
+.uat-back,
+.uat-feedback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.uat-back-lead {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.uat-back-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uat-back-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.uat-back-list > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.uat-back-title {
+  font-weight: var(--weight-medium);
+}
+
+.uat-back-note {
+  color: var(--tx2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.uat-feedback .uat-label {
+  margin: 0;
+}
+
+.uat-feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
