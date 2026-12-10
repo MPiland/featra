@@ -9,8 +9,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { BUSY_RETRY, commitWithCard, type Must } from "./card-commit.ts";
-import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
-import { ownCommit } from "./own-commits.ts";
+import { failed, runGit, type GitOptions } from "./git-run.ts";
+import { moveRefs } from "./own-commits.ts";
 
 /** A merge's tree, or the files that conflict. */
 export type MergeTree = { tree: string } | { conflicts: string[] };
@@ -76,6 +76,8 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r;
   };
+  /** Runs a git that moves a branch or worktree: the Work list's watches hear it (BUG-61, ADR 0066). */
+  const move = (root: string, args: string[]) => moveRefs(git, root, args);
 
   /** The commit `ref` is at, or null when there is none. */
   async function commitOf(top: string, ref: string): Promise<string | null> {
@@ -138,17 +140,9 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
    */
   async function publish(top: string, branch: string, commit: string, old: string): Promise<boolean> {
     const checkout = await checkoutOf(top, branch);
-    if (checkout === null) return heard(top, await git(top, ["update-ref", `refs/heads/${branch}`, commit, old]));
+    if (checkout === null) return (await move(top, ["update-ref", `refs/heads/${branch}`, commit, old])).code === 0;
     if ((await commitOf(checkout, "HEAD")) !== old) return false;
-    return heard(top, await git(checkout, ["merge", "--ff-only", "--no-stat", "--quiet", commit]));
-  }
-
-  /** Whether `moved` worked; when it did, every watch of the repository at `top` reads git again at its next scan. */
-  async function heard(top: string, moved: Run): Promise<boolean> {
-    if (moved.code !== 0) return false;
-    const common = await git(top, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-    if (common.code === 0) ownCommit(common.stdout.trim());
-    return true;
+    return (await move(checkout, ["merge", "--ff-only", "--no-stat", "--quiet", commit])).code === 0;
   }
 
   /**
@@ -185,7 +179,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   /** `git worktree remove --force`, tried again briefly while Windows still holds a file in it; true once gone. */
   async function removeFolder(top: string, folder: string): Promise<boolean> {
     for (let tries = 0; ; tries++) {
-      const r = await git(top, ["worktree", "remove", "--force", folder]);
+      const r = await move(top, ["worktree", "remove", "--force", folder]);
       if (r.code === 0) return true;
       if (tries >= BUSY_RETRY.maxRetries || !BUSY.test(r.stderr)) return false;
       await sleep(BUSY_RETRY.retryDelay);
@@ -215,7 +209,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     }
     const tip = await commitOf(top, `refs/heads/${branch}`);
     const inFeature = tip !== null && (await isAncestor(top, tip, `refs/heads/${into}`));
-    if (tip !== null && (!inFeature || (await git(top, ["branch", "-D", branch])).code !== 0)) {
+    if (tip !== null && (!inFeature || (await move(top, ["branch", "-D", branch])).code !== 0)) {
       remains.push(REMOVE_NOTES.branch(branch));
     }
     return { remains, removed: true };
@@ -285,6 +279,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   return {
     git,
     must,
+    move,
     commitOf,
     checkoutOf,
     isAncestor,

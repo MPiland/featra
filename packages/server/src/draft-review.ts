@@ -30,6 +30,7 @@ import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
 import { failed, LOCK_WAITS, lockedOut, runGitPatiently, type Run } from "./git-run.ts";
+import { moveRefs, type RunGit } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const REVIEW_MESSAGES = {
@@ -119,8 +120,10 @@ export function createDraftReview({
   lockWaits = LOCK_WAITS,
 }: DraftReviewDeps) {
   const git = (root: string, args: string[]) => runGitPatiently(gitCommand, root, args, lockWaits);
-  const must = async (root: string, args: string[]): Promise<Run> => {
-    const r = await git(root, args);
+  /** Runs a git that moves a branch: the Work list's watches hear it (BUG-61, ADR 0066). */
+  const move: RunGit = (root, args) => moveRefs(git, root, args);
+  const must = async (root: string, args: string[], via: RunGit = git): Promise<Run> => {
+    const r = await via(root, args);
     if (r.code !== 0) throw new GitFailure(`git ${args[0] ?? ""}`, r);
     return r;
   };
@@ -258,7 +261,7 @@ export function createDraftReview({
       const added = await git(root, ["add", "-A", "--", ...commit]);
       staged = !lockedOut(added);
       if (added.code !== 0) throw new GitFailure("git add", added);
-      await must(root, ["commit", "-m", approvalMessage(plan.feature), "--", ...commit]);
+      await must(root, ["commit", "-m", approvalMessage(plan.feature), "--", ...commit], move);
     } catch (err) {
       const why = err instanceof Error ? err.message : errorMessage(err);
       let message: string = REVIEW_MESSAGES.commit(id, why);

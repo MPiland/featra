@@ -89,7 +89,7 @@ export async function commitFeature(git: MergeGit, look: FeatureLook, text: stri
   const file = fileIn(look.root, look.path);
   const before = await readFile(file, "utf8");
   await writeAtomic(file, text);
-  const r = await git.git(look.root, ["commit", "-q", "-m", message, "--", look.path]);
+  const r = await git.move(look.root, ["commit", "-q", "-m", message, "--", look.path]);
   if (r.code === 0) return;
   await writeAtomic(file, before);
   throw new ApiError(UAT_MESSAGES.notCommitted(look.card.id, (r.stderr || r.stdout).trim()));

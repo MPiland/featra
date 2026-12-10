@@ -22,9 +22,9 @@ export async function checkoutAt(
   prefix: string,
 ): Promise<{ ok: true; checkout: TempCheckout } | { ok: false; error: string }> {
   // Worktrees whose folder is gone (removed by hand, or by the OS) are forgotten first.
-  await git.git(top, ["worktree", "prune"]);
+  await git.move(top, ["worktree", "prune"]);
   const folder = await mkdtemp(join(tmpdir(), prefix));
-  const added = await git.git(top, ["worktree", "add", "--detach", "--quiet", folder, tip]);
+  const added = await git.move(top, ["worktree", "add", "--detach", "--quiet", folder, tip]);
   if (added.code === 0) return { ok: true, checkout: { top, folder } };
   await rm(folder, { recursive: true, force: true }).catch(() => {});
   return { ok: false, error: added.stderr.trim() };
