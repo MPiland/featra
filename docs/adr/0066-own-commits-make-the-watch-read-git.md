@@ -26,19 +26,27 @@ Options considered:
 
 ## Decision
 
-Every git the server runs that moves a branch or a worktree goes through `moveRefs` (`own-commits.ts`): a commit, an
-`update-ref` (made, moved or deleted), a fast-forward, a branch deleted, a worktree added, removed or pruned. Once git
-succeeds, it tells the channel the repository's shared git folder before it returns. Every watch of that repository
-marks its git as changed, as a git watch event would, so its next scan reads git again and the ones after reuse it.
+Every git the server runs that moves a branch, a worktree or what a scan reads of the remote goes through `moveRefs`
+(`own-commits.ts`), or `mustMove`, which throws when git fails: a commit, an `update-ref` (made, moved or deleted), a
+fast-forward, a branch deleted, a worktree added, removed or pruned, a fetch. Once git succeeds, it tells the channel
+the repository's shared git folder before it returns. Every watch of that repository treats it as a git watch event:
+it marks its git as changed, so its next scan reads git again and the ones after reuse it, and it triggers a rescan,
+so its listeners see the move too. A watch whose first scan hasn't found its repository yet takes any move as its own.
+
+Telling never turns a move into a failure: `moveRefs` always returns git's own result. When git can't name the
+repository, or a watch fails to hear it, every watch reads git again, and the watches log why.
 
 So merge-git's `publish` (bug filing, feature changes, the summary, Accept, UAT, story merges) and its story removal,
 Approve's commit, the commit of a feature's card where its branch is checked out, Start's new feature branch, a story's
 start (its card onto the feature's branch, its branch and worktree, and their undo), Abandon's branch deletion, and the
-temporary checkouts for checks and the preview are all covered. `own-commits-sites.test.ts` reads the server's sources
-and fails on any such git run another way.
+temporary checkouts for checks and the preview are all covered, and so are the fetches of a remote branch (a story's
+merge, a feature's merge to main, its facts, Abandon): a git of 2.48 or later can move `origin/HEAD` on a fetch, which a scan reads. `own-commits-sites.test.ts` parses the
+server's sources, every folder, with TypeScript and fails on a move written as an argument array (after any `-C`)
+given to a call, directly, through a `?:` or by a `const`, other than `moveRefs`, `mustMove` or a `move` made on it.
+Argument lists built another way are left to review.
 
-Pushes and fetches go to remote-tracking refs only, which a scan never reads (it reads local branches, worktrees and
-`origin/HEAD`, which Featra never moves), so they don't go through it.
+Pushes don't go through it: they move another repository's refs and Featra's remote-tracking refs, and a scan reads
+neither (it reads local branches, worktrees and `origin/HEAD`). A push to `.`, this repository, would be a move.
 
 The channel is one per server process: the writers and the watches are made apart, and the repository's shared git
 folder is the key both know. UAT's per-read `git` flag, and `WorkWatches.scan`'s `fresh` option, are removed.
@@ -49,7 +57,7 @@ folder is the key both know. UAT's per-read `git` flag, and `WorkWatches.scan`'s
   reads no git.
 - A commit made outside Featra, an agent's in its worktree included, is still heard only by the file watcher, as ADR
   0016 says.
-- The channel marks the watches; it doesn't rescan them. A writer that scans after its write (most do) gets the new
-  state at once; a list nobody rescans shows it at its next scan.
+- Each move also rescans the repository's watches, debounced like a file event: one more scan, which reuses git when
+  the writer's own read has already read it.
 - Each move costs one more git start, to name the repository's shared git folder.
 - A test that moves a branch in a process with watches open marks those watches too, which only costs a git read.

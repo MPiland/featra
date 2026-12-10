@@ -30,8 +30,16 @@ export function gitEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-export const failed = (what: string, r: Run) =>
-  new Error(`${what} failed: ${r.stderr.trim() || `exit code ${r.code}`}`);
+/** A git command that failed, with what it printed: whether another git held its lock can decide what the user is told. */
+export class GitFailure extends Error {
+  readonly run: Run;
+  constructor(what: string, run: Run) {
+    super(`${what} failed: ${run.stderr.trim() || `exit code ${run.code}`}`);
+    this.run = run;
+  }
+}
+
+export const failed = (what: string, r: Run) => new GitFailure(what, r);
 
 /** Why git couldn't start: not installed, or another error. */
 export const spawnError = (e: Error) => (isRecord(e) && e.code === "ENOENT" ? new Error(GIT_MISSING) : e);

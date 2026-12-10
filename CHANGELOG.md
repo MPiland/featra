@@ -14,7 +14,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ### Fixed
 
-- Right after Featra saved a change to a feature, started it or started one of its stories, the next step could fail saying the branch had changed, or miss the change, mostly on a Mac. Filing a bug, dismissing the changes you asked for, writing the summary again, approving the feature and starting a story now see it at once.
+- Right after Featra saved a change to a feature, started it or started one of its stories, the next step could fail saying the branch had changed, or miss the change, mostly on a Mac. Filing a bug, dismissing the changes you asked for, writing the summary again, approving the feature and starting a story now see it at once, and a story you start shows in the Work list as started right away.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

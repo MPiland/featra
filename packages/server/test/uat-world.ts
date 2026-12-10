@@ -89,31 +89,6 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
   const lane = createCardLane();
   const allowed = createAllowedProjects();
 
-  const world: UatWorld = {
-    repo,
-    watches,
-    uat: undefined as unknown as UatService,
-    started: [],
-    sent: [],
-    attached: [],
-    dataDir: undefined,
-    logs: [],
-    tools: true,
-    startFails: null,
-    sendFails: null,
-    running: new Set(),
-    turnEnds: (id) => world.running.delete(id),
-    others: [],
-    lane,
-    chats: undefined as unknown as UatWorld["chats"],
-    gitReads: 0,
-    onBranch: () => parseCard(repo.git(repo.main, "show", `${BRANCH}:.featra/cards/FEAT-1-card.md`) + "\n"),
-    settle,
-    restart,
-    start,
-    dispose,
-  };
-
   const busy = (id: string) => ({ running: world.running.has(id), waiting: null });
   const chats: UatWorld["chats"] = {
     start: async (dir: string, role: string, on?: string) => {
@@ -142,7 +117,31 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     dirOf: (id: string) =>
       world.started.some((c) => c.id === id) || world.others.some((c) => c.id === id) ? repo.main : null,
   };
-  world.chats = chats;
+
+  const world: UatWorld = {
+    repo,
+    watches,
+    uat: undefined as unknown as UatService,
+    started: [],
+    sent: [],
+    attached: [],
+    dataDir: undefined,
+    logs: [],
+    tools: true,
+    startFails: null,
+    sendFails: null,
+    running: new Set(),
+    turnEnds: (id) => world.running.delete(id),
+    others: [],
+    lane,
+    chats,
+    gitReads: 0,
+    onBranch: () => parseCard(repo.git(repo.main, "show", `${BRANCH}:.featra/cards/FEAT-1-card.md`) + "\n"),
+    settle,
+    restart,
+    start,
+    dispose,
+  };
 
   const build = () =>
     createUat({

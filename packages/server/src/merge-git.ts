@@ -76,9 +76,8 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r;
   };
-  /** Runs a git that moves a branch or worktree: the Work list's watches hear it (BUG-61, ADR 0066). */
+  /** Runs a git that moves a ref or worktree: the Work list's watches hear it (BUG-61, ADR 0066). */
   const move = (root: string, args: string[]) => moveRefs(git, root, args);
-
   /** The commit `ref` is at, or null when there is none. */
   async function commitOf(top: string, ref: string): Promise<string | null> {
     const r = await git(top, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
@@ -269,10 +268,10 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return [...remains];
   }
 
-  /** Fetches `branch` from `remote`; the commit it is at there, or null when it couldn't. */
+  /** Fetches `branch` from `remote` (git ≥2.48 can move `origin/HEAD` too): its commit there, or null. */
   async function fetchTip(top: string, remote: string, branch: string): Promise<string | null> {
     const ref = `refs/remotes/${remote}/${branch}`;
-    const r = await git(top, ["fetch", "--quiet", "--no-tags", remote, `+refs/heads/${branch}:${ref}`]);
+    const r = await move(top, ["fetch", "--quiet", "--no-tags", remote, `+refs/heads/${branch}:${ref}`]);
     return r.code === 0 ? commitOf(top, ref) : null;
   }
 

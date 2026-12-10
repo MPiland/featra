@@ -24,7 +24,7 @@ import { ApiError } from "./api-error.ts";
 import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
-import { moveRefs } from "./own-commits.ts";
+import { mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const START_MESSAGES = {
@@ -74,12 +74,6 @@ export function createFeatureStart({
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r;
   };
-  /** Runs a git that moves a branch, as `must`: the Work list's watches hear it (BUG-61, ADR 0066). */
-  const mustMove = async (root: string, args: string[]): Promise<Run> => {
-    const r = await moveRefs(git, root, args);
-    if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
-    return r;
-  };
   const refs = async (top: string, prefix: string, format: string) =>
     (await must(top, ["for-each-ref", `--format=${format}`, prefix])).stdout.split(/\r?\n/).filter(Boolean);
 
@@ -124,7 +118,7 @@ export function createFeatureStart({
       );
       await beforeBranch?.();
       // The empty old value makes this create-only: it fails if the branch exists by now, and then it isn't ours to touch.
-      await mustMove(top, ["update-ref", `refs/heads/${branch}`, commit, ""]);
+      await mustMove(git, top, ["update-ref", `refs/heads/${branch}`, commit, ""]);
     } catch (err) {
       const raced = await git(top, ["rev-parse", "--verify", "-q", `refs/heads/${branch}`]).catch(() => null);
       if (raced?.code === 0) throw new ApiError(START_MESSAGES.exists(id, branch));

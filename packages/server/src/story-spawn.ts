@@ -30,7 +30,7 @@ import { fileIn, writeAtomic } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { StoryPrep } from "./chat-stories.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
-import { moveRefs } from "./own-commits.ts";
+import { moveRefs, mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const SPAWN_MESSAGES = {
@@ -94,11 +94,6 @@ export function createStorySpawn({
   };
   /** Runs a git that moves a branch or worktree: the Work list's watches hear it (BUG-61, ADR 0066). */
   const move = (root: string, args: string[]) => moveRefs(git, root, args);
-  const mustMove = async (root: string, args: string[]): Promise<Run> => {
-    const r = await move(root, args);
-    if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
-    return r;
-  };
 
   /** Adds the provider's worktree folder to the repository's `info/exclude`, once. */
   async function exclude(top: string, pattern: string) {
@@ -140,7 +135,7 @@ export function createStorySpawn({
       serializeCard(card),
       `${card.id}: added to ${card.parent}`,
     );
-    await mustMove(top, ["update-ref", `refs/heads/${branch}`, commit, parent]);
+    await mustMove(git, top, ["update-ref", `refs/heads/${branch}`, commit, parent]);
     return true;
   }
 
@@ -176,6 +171,7 @@ export function createStorySpawn({
       if (left && (await checkedOut(top)).has(branch)) throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));
       created = !left;
       await mustMove(
+        git,
         top,
         left ? ["worktree", "add", folder, branch] : ["worktree", "add", "-b", branch, folder, featureBranch],
       );
