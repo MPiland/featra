@@ -29,7 +29,8 @@ import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
-import { failed, LOCK_WAITS, lockedOut, runGitPatiently, type Run } from "./git-run.ts";
+import { GitFailure, LOCK_WAITS, lockedOut, runGitPatiently, type Run } from "./git-run.ts";
+import { mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const REVIEW_MESSAGES = {
@@ -92,15 +93,6 @@ interface Held {
   path: string;
   file: string;
   bytes: Buffer;
-}
-
-/** A git command that failed, with what it printed: whether another git held its lock decides what the user is told. */
-class GitFailure extends Error {
-  readonly run: Run;
-  constructor(what: string, run: Run) {
-    super(failed(what, run).message);
-    this.run = run;
-  }
 }
 
 /** Throws if any held file is no longer exactly as it was read: someone edited it, so nothing is written over it. */
@@ -258,7 +250,8 @@ export function createDraftReview({
       const added = await git(root, ["add", "-A", "--", ...commit]);
       staged = !lockedOut(added);
       if (added.code !== 0) throw new GitFailure("git add", added);
-      await must(root, ["commit", "-m", approvalMessage(plan.feature), "--", ...commit]);
+      // The commit moves the base branch: the Work list's watches hear it (BUG-61, ADR 0066).
+      await mustMove(git, root, ["commit", "-m", approvalMessage(plan.feature), "--", ...commit]);
     } catch (err) {
       const why = err instanceof Error ? err.message : errorMessage(err);
       let message: string = REVIEW_MESSAGES.commit(id, why);

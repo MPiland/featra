@@ -12,6 +12,10 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Leave feedback during a test run that isn't a failure. The Dev Lead turns it into a draft card or a roadmap entry, and the run shows which. It doesn't hold the feature back.
 - Test a web app right beside its test scenarios. If the project has a dev server, the test run starts it and shows the app in the browser next to the scenarios, or tells you why it can't. Annotations you make while a scenario is open go to the Dev Lead with that scenario's failure or your feedback.
 
+### Fixed
+
+- Right after Featra saved a change to a feature, started it or started one of its stories, the next step could fail saying the branch had changed, or miss the change, mostly on a Mac. Filing a bug, dismissing the changes you asked for, writing the summary again, approving the feature and starting a story now see it at once, and a story you start shows in the Work list as started right away.
+
 ## [0.2.0-alpha.1] - 2026-12-07
 
 ### Added

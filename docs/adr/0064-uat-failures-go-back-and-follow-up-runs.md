@@ -74,12 +74,13 @@ how the follow-up run is picked and kept beside the first run's results, and whe
 - UAT reads the feature's branch through git every time (`WorkWatches.scan` with `git`), not git's answer reused
   from the last scan (ADR 0016): its own commits onto an unchecked-out branch move only a ref, which a watcher may
   hear late, and the Dev Lead's route comes a moment after the send. Each UAT action runs git once more, and so does
-  the UAT service's `on(dir)`, asked whenever the app checks whether a project has UAT on.
+  the UAT service's `on(dir)`, asked whenever the app checks whether a project has UAT on. Replaced by ADR 0066: git
+  is read again once after each of Featra's own commits, for UAT and every other writer.
 - Known gap: only UAT's reads ask for git fresh. Other writers that commit cards onto an unchecked-out branch by
   plumbing (`commitCardOn`: bug filing, a story abandoned onto its feature's branch) leave the ref moved while the watches'
   cached git answer may still have the old tip until the watcher hears it, so a reader that reuses it can act on a
   stale branch for a moment. Refreshing git after every `commitCardOn` closes it; it touches every such writer, so it
-  is tracked as its own bug rather than done here.
+  is tracked as its own bug rather than done here. Closed by ADR 0066.
 
 ## Alternatives considered
 

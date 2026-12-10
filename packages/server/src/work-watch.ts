@@ -1,13 +1,16 @@
 /**
  * Keeps each watched project's Work list current (ADR 0016). File-system watches on every working tree's `.featra`
  * and on git's refs and worktree list trigger a rescan, debounced and one at a time; listeners hear only lists that
- * changed. A rescan reuses what git said last time unless a git target fired, so a card edit runs no git. Watches are
- * shared per folder and end when the last listener stops. A scan that fails, or reads a card a writer has just emptied,
- * is tried once more when that settles; one that fails again keeps the last good list, with the problem (BUG-24, BUG-25).
+ * changed. A rescan reuses what git said last time unless a git target fired, so a card edit runs no git. Featra's own
+ * moves in the repository (own-commits.ts, BUG-61) count as a git target firing, as a watcher can hear them late. Watches are shared per folder and end when the last listener
+ * stops. A scan that fails, or reads a card a writer has just emptied, is tried once more when that settles; one that
+ * fails again keeps the last good list, with the problem (BUG-24, BUG-25).
  */
 import { watch } from "node:fs";
+import { resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { copyKey, EMPTY_WORK_LIST, errorMessage, type WorkList } from "@featra/work-format";
+import { onOwnCommit } from "./own-commits.ts";
 import { timed } from "./slow-log.ts";
 import type { Scan, Scanner } from "./work-scan.ts";
 import { SHARED_RECURSIVE, targetsOf, watchTargets, type WatchFolder, type WatchSet } from "./work-watch-targets.ts";
@@ -22,12 +25,8 @@ export interface WorkWatches {
   watch: (dir: string, listener: WorkListener) => Promise<{ list: WorkList; stop: () => void }>;
   /** Like `watch`, for what `pick` takes from each scan: answers with it now, then each time its JSON changes. */
   observe: <T>(dir: string, pick: ScanPick<T>, listener: (value: T) => void) => Promise<{ value: T; stop: () => void }>;
-  /**
-   * Scans `dir` now: through its watch when watched, so every listener hears it (BUG-6); else a full scan. With `git`,
-   * git is read again rather than reused: Featra's own commit onto a branch nobody has checked out moves only a ref,
-   * which the watch can hear late (macOS), and a scan right after it must see it (STORY-95).
-   */
-  scan: (dir: string, fresh?: { git: true }) => Promise<Scan | null>;
+  /** Scans `dir` now: through its watch when watched, so every listener hears it (BUG-6); else a full scan. */
+  scan: (dir: string) => Promise<Scan | null>;
   /** The last good scan of a watched `dir`, after any in flight, scanning nothing (STORY-72); else a full scan. */
   shown: (dir: string) => Promise<Scan | null>;
   /**
@@ -78,6 +77,8 @@ interface Entry extends WatchSet {
   closed: boolean;
   /** The last scan, whose git state the next rescan reuses unless `gitChanged`. */
   last: Scan | null;
+  /** The repository's shared git folder, as soon as a scan finds it: what Featra's own moves name it by. */
+  common: string | null;
 }
 
 export type { WatchFolder };
@@ -92,6 +93,19 @@ export function createWorkWatches(
 
   const { rewatch, watchGit } = watchTargets<Entry>(watchFolder, (e) => trigger(e), sharedRecursive);
 
+  // Featra's own move is a git change the watcher may hear late, or never: the next scan reads git, so the writer's own
+  // read right after sees it, and one is triggered, so listeners see it too. Read when that scan starts, so one queued
+  // and not started yet reads git too. A watch whose scan hasn't found its repository yet, or a move Featra couldn't
+  // place, is taken as its own (BUG-61).
+  const stopHearing = onOwnCommit((common, why) => {
+    if (common === null) log(`Featra moved a ref it couldn't place, so every watch reads git again: ${why ?? ""}`);
+    for (const e of entries.values()) {
+      if (common !== null && e.common !== null && e.common !== common) continue;
+      e.gitChanged = true;
+      trigger(e);
+    }
+  });
+
   /** One scan. One that fails keeps the last good scan and list, with the problem added (BUG-25). */
   const attempt = async (e: Entry): Promise<Outcome> => {
     // Taken before the scan: a git event while it runs marks the next one.
@@ -100,6 +114,7 @@ export function createWorkWatches(
     try {
       const scan = await timed(log, `Work scan ${reuse ? "without" : "with"} git`, () =>
         scanner.scan(e.dir, reuse, (paths) => {
+          e.common = resolve(paths.common);
           if (!e.closed) watchGit(e, paths.common, reuse !== undefined);
         }),
       );
@@ -176,6 +191,7 @@ export function createWorkWatches(
         timer: undefined,
         closed: false,
         last: null,
+        common: null,
         gitChanged: true,
       };
       entries.set(dir, e);
@@ -213,11 +229,9 @@ export function createWorkWatches(
       return { list: value, stop };
     },
     observe,
-    async scan(dir, fresh) {
+    async scan(dir) {
       const e = entries.get(dir);
       if (!e) return scanner.scan(dir);
-      // Read when the next scan starts, so one queued and not started yet reads git too.
-      if (fresh?.git) e.gitChanged = true;
       // An action needs the cards as they are now: the last good scan kept for display won't do.
       const out = await run(e);
       return out.failed ? null : out.scan;
@@ -236,6 +250,7 @@ export function createWorkWatches(
       e.queue = e.queue.then(hear);
     },
     close() {
+      stopHearing();
       for (const e of entries.values()) end(e);
     },
   };

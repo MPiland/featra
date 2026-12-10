@@ -2,7 +2,7 @@
 id: BUG-61
 type: bug
 title: A write onto an unchecked-out feature branch can read stale git
-status: New
+status: Done
 parent: FEAT-11
 order: 5
 origin: bug
@@ -11,6 +11,8 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/bug-61-stale-git-after-own-commit
+pr: "135"
 created: 2026-12-08T20:00:00Z
 history:
   - at: 2026-12-08T20:00:00Z
@@ -18,6 +20,26 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-09T05:44:49Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-09T05:44:49Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
+  - at: 2026-12-10T18:26:09Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-10T18:26:09Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
