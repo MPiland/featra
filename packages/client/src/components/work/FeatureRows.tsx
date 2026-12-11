@@ -91,7 +91,9 @@ export function Story({ story }: { story: StoryRow }) {
       {/* Its session, actions and marks: one line under the title, on the title's left edge, that never wraps. */}
       <span className="story-meta" data-actions="row">
         <StoryAgent id={story.id} />
-        {story.awaiting && <AcceptStory id={story.id} actions={agents.acceptance} into={below} />}
+        {story.awaiting && (
+          <AcceptStory id={story.id} actions={agents.acceptance} into={below} sendBack={story.type !== "bug"} />
+        )}
         <MergeStory id={story.id} mergeable={story.mergeable} merge={agents.merge} besideAccept={story.awaiting} />
         <HoldStory id={story.id} held={story.held} hold={agents.hold} />
         {story.held && <EvidenceWord word={MERGE_COPY.held} before="· " className="meta" />}

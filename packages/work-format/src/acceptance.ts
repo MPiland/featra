@@ -4,7 +4,8 @@
  * sign-off and, when the evidence allows, moves the story to Done; Send back returns it to the first active stage with
  * the user's reason, which can also become a new acceptance criterion. Accepted is a fact in the
  * card's history (`accepted`), never a stage, so a story accepted before its CI has passed stays in Acceptance until
- * Verified arrives, and `settleDone` is what moves it then.
+ * Verified arrives, and `settleDone` is what moves it then. A bug waits for Accept the same way (STORY-98); it has no
+ * session of its own, so it has no Send back.
  */
 import { recorded } from "./card-edit.ts";
 import { stageCeiling } from "./card-report.ts";
@@ -26,15 +27,18 @@ export const ACCEPT_MESSAGES = {
 export const activeStage = (config: ProjectConfig): string | null =>
   config.stages.find((s) => s.category === "active")?.name ?? null;
 
-/** Whether Accept and Send back apply: a story in the acceptance stage that the user hasn't accepted. */
+/** Whether a card is accepted at all: a story, and a bug (STORY-98). */
+const isAcceptable = (card: Card) => card.type === "story" || card.type === "bug";
+
+/** Whether Accept applies: a story or bug in the acceptance stage that the user hasn't accepted (Send back: a story). */
 export function awaitingAcceptance(card: Card, config: ProjectConfig): boolean {
-  return card.type === "story" && card.status === stageCeiling(config) && !evidenceState(card).accepted;
+  return isAcceptable(card) && card.status === stageCeiling(config) && !evidenceState(card).accepted;
 }
 
-/** Why Accept and Send back can't be used on `card`, or null when they can. */
+/** Why Accept can't be used on `card`, or null when it can. */
 export function acceptanceRefusal(card: Card | undefined, id: string, config: ProjectConfig): string | null {
   if (!card) return ACCEPT_MESSAGES.gone;
-  if (card.type !== "story") return ACCEPT_MESSAGES.notStory(id);
+  if (!isAcceptable(card)) return ACCEPT_MESSAGES.notStory(id);
   if (evidenceState(card).accepted) return ACCEPT_MESSAGES.accepted(id);
   if (!awaitingAcceptance(card, config)) return ACCEPT_MESSAGES.notWaiting(id, card.status);
   return null;
@@ -45,6 +49,7 @@ export function acceptanceRefusal(card: Card | undefined, id: string, config: Pr
  * design review (STORY-73), so the user can send it back when the Dev Lead that reviews it is gone.
  */
 export function sendBackRefusal(card: Card | undefined, id: string, config: ProjectConfig): string | null {
+  if (card && card.type !== "story") return ACCEPT_MESSAGES.notStory(id);
   const review = card ? designReviewState(card, config) : null;
   return review !== null && review.status !== "cleared" ? null : acceptanceRefusal(card, id, config);
 }
@@ -60,7 +65,7 @@ export const doneStage = (config: ProjectConfig): string | null =>
  */
 export function settleDone(card: Card, config: ProjectConfig, by: string, at: string): Card {
   const done = doneStage(config);
-  if (done === null || card.type !== "story" || card.status !== stageCeiling(config)) return card;
+  if (done === null || !isAcceptable(card) || card.status !== stageCeiling(config)) return card;
   if (!evidenceState(card).accepted) return card;
   return checkTransition(card, done, config).ok ? setStatus(card, done, by, at) : card;
 }

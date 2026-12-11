@@ -97,6 +97,34 @@ not depend on a hand-in.
 
 NOTES.md becomes a scaffold and setup item, beside the other knowledge files.
 
+**Review at Accept (amended 2026-12-11, STORY-98).** Under Propose edits, a story or bug waiting in Acceptance lists
+its `pending` changes in the Accept view, each ticked, grouped by file (`CardView.review`). The user may untick one, or
+reword its wording field by field; the file, the entry a change names and what it supersedes can't be changed. Accept
+sends the review with `story.accept` (`ReviewedChange[]`: id, keep, the fields reworded). An Accept with no review (a
+Work row, a chat) keeps every change as handed in.
+
+- The review must name every waiting change once (`reviewedChanges`), so a hand-in that came after the list was shown
+  is never written unseen; the user is asked to look again. A rewording is read by `parseChange`, the rule for a
+  session's input, so it can't forge a marker or name another path.
+- Accept writes the kept changes by `planHandIn` on the commit at the tip of the card's branch, as one commit
+  `<id>: knowledge accepted` with the card as it was there (`commitCardOn` on that tip). Its parent is the tip it read,
+  so a branch that moved meanwhile refuses it. A worktree that has the branch checked out is fast-forwarded to it. A
+  story's branch is its own; a bug's is its feature's (or the base branch). Then the card records the accept, with the
+  changes in `written` and `pending` empty. All of it runs in the card lane, and nothing is recorded if the commit
+  isn't made.
+- A change that no longer fits (its entry was edited or removed since) refuses the Accept, naming the change; nothing
+  is written and the story stays in Acceptance with its changes waiting. Unticked changes are dropped.
+- The commit moves a story's branch, so Verified, which was for the commit before, is withdrawn by system: the story
+  stays accepted in Acceptance until its checks pass on the new commit. With GitHub, the branch is pushed to its PR
+  (never forced) right after the lane, as it is when a story comes back into review. A bug's commit is on its feature's
+  branch, so a bug's evidence is kept.
+- The card keeps the hand-in's session name (`from`) while changes wait, so the entries Accept writes name the session
+  that handed them in. Send back keeps `pending`; the next hand-in replaces it.
+- A bug is accepted as a story is (its Accept was refused before): it needs Verified and Accepted for Done. It has no
+  session to send back to, so it has no Send back. Its Accept is offered only where its branch is checked out, as for
+  every card mark, while a Dev Lead's hand-in for it needs that branch not to be checked out; so a bug's hand-in comes
+  first and its Accept after.
+
 ## Consequences
 
 - One shape serves the write now and the reviews later. STORY-98 adds ticks and edits over `pending`, and STORY-99

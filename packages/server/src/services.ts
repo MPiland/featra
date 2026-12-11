@@ -147,7 +147,16 @@ export function createServices({
     ...(interruptMs ? { interruptMs } : {}),
   });
   const holds = createStoryHold({ scan: watches.scan, now, lane });
-  const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
+  // Accept writes the knowledge changes kept, on the story's branch, and pushes it to its PR (STORY-98).
+  const acceptance = createStoryAcceptance({
+    scan: watches.scan,
+    now,
+    lane,
+    chats,
+    busy,
+    gitCommand,
+    pushAgain: (dir, id) => prs.pushAgain(dir, id),
+  });
   const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
   const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });

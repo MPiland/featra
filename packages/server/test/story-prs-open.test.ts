@@ -110,6 +110,16 @@ describe("a story moving into review (AC2)", () => {
     expect(await w.callsOf("api")).toHaveLength(1);
   });
 
+  it("pushes again when the story's branch takes Featra's own commit, its accepted knowledge (STORY-98)", async () => {
+    await w.start();
+    await w.moveOn("In Review");
+    w.repo.commit(w.tree, "STORY-1: knowledge accepted");
+    await w.prs.pushAgain(w.repo.main, "STORY-1");
+    const tip = w.repo.git(w.tree, "rev-parse", "HEAD").trim();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(tip);
+    expect(await w.callsOf("api")).toHaveLength(1);
+  });
+
   it("adopts the open PR from the story's branch instead of opening another", async () => {
     const url = "https://github.com/acme/app/pull/14";
     await w.start({

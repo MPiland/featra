@@ -5,6 +5,7 @@
 import { normalizeCardChecks, type CardChecks } from "./checks-types.ts";
 import { isCiRunOf, normalizeCardPr, type CardPr } from "./prs-types.ts";
 import { normalizeDesignReview, type DesignReviewView } from "./design-review-types.ts";
+import { normalizeReviewItems, type KnowledgeReviewItem } from "./knowledge-review-types.ts";
 import { normalizeProofNote, type ProofNote } from "./proof-types.ts";
 import {
   AC_PROOFS,
@@ -114,6 +115,8 @@ export interface CardView {
   awaiting?: true;
   /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
   knowledge?: KnowledgeGroup[];
+  /** On a story or bug waiting in Acceptance, its hand-in's changes waiting for review (STORY-98); absent when none. */
+  review?: KnowledgeReviewItem[];
   /** True on an approved feature, which Start can give its branch (STORY-52); absent otherwise. */
   startable?: true;
   /** True on a Verified story in its own worktree, which Merge can merge into its feature (STORY-12); absent otherwise. */
@@ -243,6 +246,12 @@ function knowledgeOf(raw: unknown): { knowledge?: KnowledgeGroup[] } {
   return groups.length > 0 ? { knowledge: groups } : {};
 }
 
+/** The Accept view's changes waiting for review (STORY-98), when there are any. */
+function reviewOf(raw: unknown): { review?: KnowledgeReviewItem[] } {
+  const items = normalizeReviewItems(raw);
+  return items.length > 0 ? { review: items } : {};
+}
+
 /** A view's design review as a spread: empty when it has none or it is malformed. */
 function designReviewOf(raw: unknown): { designReview?: DesignReviewView } {
   const review = normalizeDesignReview(raw);
@@ -304,6 +313,7 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...(raw.browser === true ? { browser: true as const } : {}),
     ...designReviewOf(raw.designReview),
     ...knowledgeOf(raw.knowledge),
+    ...reviewOf(raw.review),
     ...uatViewOf(raw.uat),
     ...(typeof raw.mergedInto === "string" && raw.mergedInto ? { mergedInto: raw.mergedInto } : {}),
     ...(typeof raw.held === "boolean" ? { held: raw.held } : {}),

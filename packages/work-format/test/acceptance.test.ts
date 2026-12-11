@@ -20,6 +20,7 @@ import {
   reasonAsCriterion,
   recordEvidence,
   sendBackMessage,
+  sendBackRefusal,
   sentBackStory,
   serializeCard,
   settleDone,
@@ -45,9 +46,17 @@ describe("awaiting acceptance (AC1)", () => {
     expect(awaitingAcceptance(moves(story("STORY-1", "FEAT-1"), [1, stage]), config)).toBe(false);
   });
 
-  it("is not a bug, or a story in a project with no Acceptance stage", () => {
+  // STORY-98 widened Accept to bugs ("Bugs work the same"): STORY-23's "is not a bug" is that story's rule reversed.
+  it("is a bug in Acceptance too, which takes Accept but not Send back (STORY-98)", () => {
     const bug = moves(story("BUG-1", "FEAT-1", { type: "bug" }), [1, "Acceptance"]);
-    expect(awaitingAcceptance(bug, config)).toBe(false);
+    expect(awaitingAcceptance(bug, config)).toBe(true);
+    expect(acceptanceRefusal(bug, "BUG-1", config)).toBeNull();
+    expect(sendBackRefusal(bug, "BUG-1", config)).toBe(ACCEPT_MESSAGES.notStory("BUG-1"));
+    expect(evidenceState(acceptedStory(bug, config, "user", at(5))).accepted).toBe(true);
+    expect(awaitingAcceptance(acceptedStory(bug, config, "user", at(5)), config)).toBe(false);
+  });
+
+  it("is not a story in a project with no Acceptance stage", () => {
     const stages = config.stages.filter((s) => s.name !== "Acceptance");
     expect(awaitingAcceptance(waiting(), { ...config, stages })).toBe(false);
   });

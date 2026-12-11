@@ -24,6 +24,7 @@ import { holdOf } from "./story-hold.ts";
 import { CANCELLED, type Card } from "./types.ts";
 import { uatOf } from "./uat.ts";
 import { acceptKnowledge } from "./knowledge-card.ts";
+import { acceptReview } from "./knowledge-review.ts";
 
 /**
  * Why the card can't be edited, or null when it can. Edits go to the owner's copy only (ADR 0002), on disk, so the
@@ -106,6 +107,7 @@ export function buildCardView(
   const mergedInto = card.history.findLast((e) => e.field === "merged")?.to ?? null;
   const uat = uatOf(card, ctx.cards, ctx.config);
   const knowledge = awaiting ? acceptKnowledge(card) : null;
+  const review = awaiting ? acceptReview(card) : null;
   return {
     id: card.id,
     type: card.type,
@@ -135,6 +137,7 @@ export function buildCardView(
     ...(prState ? { prState } : {}),
     ...(awaiting ? { awaiting: true as const } : {}),
     ...(knowledge ? { knowledge } : {}),
+    ...(review ? { review } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),
     ...(mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { mergeable: true as const } : {}),
     ...(abandonRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { abandonable: true as const } : {}),

@@ -23,6 +23,7 @@ import type { SetupItemId, SetupPlan } from "./setup-plan.ts";
 import type { InitResult, ProjectSetup } from "./protocol-setup.ts";
 import type { UatResultAnswer, UatResultParams } from "./uat-run.ts";
 import type { WorkList } from "./work-list-types.ts";
+import type { ReviewedChange } from "./knowledge-review-types.ts";
 
 /** Only loopback, always: the server must not be reachable from another machine (docs/architecture.md). */
 export const SERVER_HOST = "127.0.0.1";
@@ -102,9 +103,10 @@ export interface ServerMethods extends SettingsMethods {
   "story.resume": { params: { dir: string; id: string }; result: null };
   /**
    * Accepts a story waiting in Acceptance (STORY-23): records Accepted in its history, by the user, and moves it to Done
-   * when its evidence allows. Refused when the story isn't waiting in Acceptance or is already accepted.
+   * when its evidence allows. Refused when the story isn't waiting in Acceptance or is already accepted. A bug too, and
+   * `review` says which waiting knowledge changes to write, as reworded, on its branch first (STORY-98).
    */
-  "story.accept": { params: { dir: string; id: string }; result: null };
+  "story.accept": { params: { dir: string; id: string; review?: ReviewedChange[] }; result: null };
   /**
    * Merges a Verified story into its feature branch with a merge commit (STORY-12): through its PR when the project uses
    * GitHub, else in git. Afterwards its session stops, and its worktree and branches go. Refused with why when it can't

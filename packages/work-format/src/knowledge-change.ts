@@ -75,8 +75,9 @@ type Reader = (raw: unknown, name: string) => Parsed<string>;
 // Read as a log entry's fields are: on one line, and nothing in them can pass for a marker however it is nested.
 const head = (raw: unknown, name: string) => lineField(raw, name, LOG_LIMITS.headline);
 const reason = (raw: unknown, name: string) => lineField(raw, name, LOG_LIMITS.reason);
-/** One change of the list, or what to fix in it. */
-function parseChange(raw: unknown, n: number): Parsed<KnowledgeChange> {
+/** One change of the list (the 
+	h, in a problem), or what to fix in it. */
+export function parseChange(raw: unknown, n: number): Parsed<KnowledgeChange> {
   const r = isRecord(raw) ? raw : {};
   const fix = r.fix === true ? ({ fix: true } as const) : {};
   if (r.fix === true && r.kind !== "term" && r.kind !== "note")

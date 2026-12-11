@@ -9,6 +9,7 @@ import { ChevronDownIcon } from "../icons.tsx";
 import { AcceptStory } from "./AcceptStory.tsx";
 import { DesignReview } from "./DesignReview.tsx";
 import { KnowledgeChanges } from "./KnowledgeChanges.tsx";
+import { useKnowledgeReview } from "./KnowledgeReview.tsx";
 import { PreviewStory } from "./PreviewStory.tsx";
 import { MergeStory } from "./MergeStory.tsx";
 import { useAbandon } from "./AbandonStory.tsx";
@@ -37,6 +38,8 @@ export interface CardStageActionsProps {
  */
 export function CardStageActions({ work, dir, id, view, readOnly, onClose, children }: CardStageActionsProps) {
   const isStory = view.type === "story";
+  // The hand-in's waiting knowledge changes, ticked and reworded here, go with Accept (STORY-98).
+  const knowledge = useKnowledgeReview(id, view.awaiting === true && !readOnly ? view.review : undefined);
   const moreRef = useRef<HTMLSpanElement>(null);
   const hold = useAction();
   const focusMore = useCallback(() => moreRef.current?.querySelector("button")?.focus(), []);
@@ -83,8 +86,9 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
           <AcceptStory
             key={`accept-${id}`}
             id={id}
+            sendBack={view.type !== "bug"}
             actions={{
-              accept: (story) => work.acceptStory(dir, story),
+              accept: (story) => work.acceptStory(dir, story, knowledge.review),
               sendBack: (story, reason, addCriterion) => work.sendBackStory(dir, story, reason, addCriterion),
             }}
           />
@@ -131,6 +135,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
       )}
       {abandon.panel}
       {view.awaiting === true && view.knowledge && <KnowledgeChanges id={id} groups={view.knowledge} />}
+      {knowledge.panel}
       {view.designReview && (
         <div className="draft-actions card-actions" data-actions="card">
           <DesignReview

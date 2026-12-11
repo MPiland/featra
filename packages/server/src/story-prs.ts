@@ -276,6 +276,10 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       return null;
     },
 
+    /** Story `id`'s branch has a commit of Featra's own (its accepted knowledge, STORY-98): pushed to its PR, if any. */
+    pushAgain: (dir: string, id: string): Promise<void> =>
+      usable.get(dir) === true ? track(pushAgain(dir, id)) : Promise.resolve(),
+
     /** The window regained focus: read every project's open PRs soon. */
     focus: () => poller.focus(),
 

@@ -7,14 +7,18 @@ import { Button } from "../controls/Button.tsx";
  * Accept and Send back for a story waiting in Acceptance (STORY-23): at the end of its session, in its card pane and in
  * its Work row, from the same state. Both are the user's own action; Accept has no confirmation. A refusal shows in one
  * sentence next to the button, which stays. Send back asks for a reason, and offers it as a new acceptance criterion.
+ * A bug waiting in Acceptance (STORY-98) takes Accept only: it has no session to send it back to.
  */
 export function AcceptStory({
   id,
   actions,
   into,
+  sendBack = true,
 }: {
   id: string;
   actions: AcceptActions;
+  /** False for a bug, which has no session to send it back to. */
+  sendBack?: boolean;
   /** Where Send back's form opens, when not beside the buttons (below the story's Work row). */
   into?: HTMLElement | null;
 }) {
@@ -35,14 +39,16 @@ export function AcceptStory({
           {error}
         </span>
       )}
-      <SendBack
-        criterion
-        size="sm"
-        into={into}
-        name={CARD_COPY.sendBackOf(id)}
-        unavailable={null}
-        onSend={(reason, addCriterion) => actions.sendBack(id, reason, addCriterion)}
-      />
+      {sendBack && (
+        <SendBack
+          criterion
+          size="sm"
+          into={into}
+          name={CARD_COPY.sendBackOf(id)}
+          unavailable={null}
+          onSend={(reason, addCriterion) => actions.sendBack(id, reason, addCriterion)}
+        />
+      )}
     </span>
   );
 }

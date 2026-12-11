@@ -4144,3 +4144,11 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Bugs too**, the same way.
 - **Stories**: STORY-97 Promote facts at hand-in, STORY-98 Review facts when accepting, STORY-99 Review facts in the Inbox.
 - **Settles the STORY-47 question**: under Propose edits, logging during the work still goes straight in with Undo; the review comes at hand-in, where the story's own unneeded entries can be pruned.
+
+## 2026-12-11 — STORY-98: Review facts when accepting (developer)
+
+- **Accept writes the kept changes by one commit on the card's branch** (ADR 0067, amended): `<id>: knowledge accepted`, made on the tip the scan read and fast-forwarding a checkout that has the branch, then the accept is recorded. All in the card lane; a change that no longer fits refuses the Accept and names it, writing nothing. Rejected: writing into the worktree uncommitted (the merge takes the branch, so the files would be lost if the session never commits again).
+- **The commit moves a story's branch, so Verified is withdrawn by system** and the story stays accepted in Acceptance until its checks pass on the new commit; with GitHub the branch is pushed to its PR, never forced. Rejected: keeping Verified, which would merge a commit no check ran on.
+- **A review names every waiting change**, else it is refused as stale, so a later hand-in is never written unseen. An Accept with no review (a Work row, a chat) keeps them all as handed in, as the view lists them ticked.
+- **Bugs have Accept, no Send back.** **Spec change**: STORY-23's rule that only a story is accepted is reversed for bugs, as STORY-98 asks; `acceptance.test.ts`'s case that a bug in Acceptance is refused now expects it accepted, and the case for a project with no Acceptance stage is kept on its own. A bug's Accept is still offered only where its feature's branch is checked out (roadmap: Accept a bug from anywhere).
+- **The hand-in's session is kept on the card while changes wait** (`knowledge.from`), so entries written at Accept name the session that handed them in, not the user.
