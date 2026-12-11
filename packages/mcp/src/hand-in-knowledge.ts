@@ -3,28 +3,35 @@
  * one list of changes to the knowledge files, and Featra writes it or keeps it for review. Its description is product
  * copy: Featra injects no system prompt (ADR 0006).
  */
-import { ENTRY_FILES, HAND_IN_LIMITS, HAND_IN_TOOL, KNOWLEDGE_KINDS, parseHandIn } from "@featra/work-format";
+import {
+  changeName,
+  ENTRY_FILES,
+  HAND_IN_LIMITS,
+  HAND_IN_TOOL,
+  KNOWLEDGE_KINDS,
+  parseHandIn,
+  type KnowledgeChange,
+} from "@featra/work-format";
 import { ToolRefusal, type Tool } from "./tool-types.ts";
 
 const text = (description: string) => ({ type: "string", description });
+
+/** The changes left out as already logged, by name, as the result says them. */
+export const alreadyLogged = (changes: readonly KnowledgeChange[]) =>
+  `Already logged, so left out: ${changes.map((c) => `"${changeName(c)}"`).join(", ")}.`;
 
 export const HAND_IN_KNOWLEDGE: Tool = {
   name: HAND_IN_TOOL,
   failed: "Not handed in.",
   description: [
-    "Hand in what your story or bug taught you about the project, when the work is done and before you move the card to Acceptance.",
-    "Give one list of changes to the knowledge files and Featra applies it: don't edit those files yourself.",
-    "Kinds: `term` (a CONTEXT.md term and its definition), `note` (a NOTES.md how-to note or gotcha: a build quirk, a test trap, a command),",
-    "`decision` (a decisions.md decision, why, and what was rejected), `question` (an open-questions.md question still open),",
-    "`answer` (an open question answered: it leaves open-questions.md and its answer goes into decisions.md), `adr` (a new ADR in docs/adr/, numbered for you).",
-    "Correct a term or note that is wrong with `fix: true`, in place. Replace a decision with a new one that names it in `supersedes`: the old one is marked superseded.",
-    "Take out an entry you logged earlier on this card with `remove`, naming its `file` and the `entry`. Another card's entry, or one written by hand, can't be removed.",
-    "Name an existing entry by its marker's id (<!-- featra:ID -->) or by its first line, as the file has it.",
-    `Only ${ENTRY_FILES.join(", ")} and new ADRs can be changed: never CLAUDE.md, AGENTS.md or any other file.`,
-    "A fact already logged is left out, and the result says which. In a story session the card is yours (`card` is optional); a Dev Lead names a story or bug of its feature.",
-    "When the project lets agents edit knowledge, the changes are written into your working copy at once, NOTES.md created if missing: commit them, and the card, with your work.",
-    "Otherwise they are kept on the card for the user to review, and nothing is written yet. Handing in again adds written changes to the earlier ones, and replaces a list waiting for review.",
-    `Hand in an empty list when there is nothing to add. At most ${HAND_IN_LIMITS.changes} changes. A refused hand-in changes nothing: fix the list and hand it in again.`,
+    "Hand in what the story or bug taught you about the project, before you move the card to Acceptance:",
+    "one list of changes to the knowledge files, which Featra applies. Don't edit those files yourself.",
+    "Kinds: `term` (CONTEXT.md), `note` (NOTES.md: a how-to or gotcha), `decision` (decisions.md), `question` (open-questions.md),",
+    "`answer` (moves an open question to decisions.md), `adr` (a new ADR in docs/adr/). `fix: true` corrects a term or note;",
+    "`supersedes` replaces a decision; `remove` takes out an entry this card logged. Name an entry by its marker's id or its title.",
+    `Only ${ENTRY_FILES.join(", ")} and new ADRs change. Facts already logged are left out, and named.`,
+    "A story session's card is its own; a Dev Lead names a story or bug of its feature, in its worktree.",
+    `At most ${HAND_IN_LIMITS.changes} changes; an empty list when there is nothing. A refused hand-in changes nothing.`,
   ].join(" "),
   inputSchema: {
     type: "object",
@@ -45,14 +52,14 @@ export const HAND_IN_KNOWLEDGE: Tool = {
             decision: text("decision or adr: what was decided."),
             why: text("decision or answer: why."),
             rejected: { type: "array", items: { type: "string" }, description: "decision: alternatives rejected." },
-            supersedes: text("decision: the decision it replaces, by its marker's id or its first line."),
+            supersedes: text("decision: the decision it replaces, by its marker's id or its title."),
             question: text("question or answer: the question, as open-questions.md has it for an answer."),
             context: text("question or adr: what it depends on, or the ADR's context."),
             answer: text("answer: the answer, which becomes a decision."),
             title: text("adr: the ADR's title."),
             consequences: text("adr: what follows from it."),
             file: { type: "string", enum: [...ENTRY_FILES], description: "remove: the file the entry is in." },
-            entry: text("remove: the entry, by its marker's id or its first line."),
+            entry: text("remove: the entry, by its marker's id or its title."),
           },
           required: ["kind"],
         },
@@ -64,7 +71,7 @@ export const HAND_IN_KNOWLEDGE: Tool = {
     const parsed = parseHandIn(input);
     if (!parsed.ok) throw new ToolRefusal(parsed.error);
     const result = await host.handIn(parsed.value);
-    const already = result.already.length ? ` ${result.already.length} already logged, so left out.` : "";
+    const already = result.already.length ? ` ${alreadyLogged(result.already)}` : "";
     if (result.state === "pending")
       return `Kept ${result.kept} change(s) on ${result.card} for the user to review; nothing written yet.${already}`;
     if (result.files.length === 0) return `Nothing to write for ${result.card}.${already}`;

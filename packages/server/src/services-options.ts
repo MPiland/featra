@@ -8,6 +8,7 @@ import type { BrowserDone, BrowserOff, BrowserOn, DriveBrowser } from "./host-br
 import type { CapturePage } from "./host-capture.ts";
 import type { ClaudeDeps } from "./claude-provider.ts";
 import type { Timers } from "./inbox.ts";
+import type { KnowledgeHandInDeps } from "./knowledge-hand-in.ts";
 import type { LogWriterDeps } from "./log-writer.ts";
 import type { ProjectNeeds } from "./project-needs.ts";
 import type { RepoGit } from "./repo-git.ts";
@@ -61,6 +62,8 @@ export interface ServiceOptions {
   browserDone?: BrowserDone;
   /** How stories' dev servers start and are waited on; the real process, network and clock by default. */
   devServers?: DevServerDeps;
+  /** The disk a hand-in's knowledge files and card are written to (STORY-97); the real one by default. */
+  handIns?: Pick<KnowledgeHandInDeps, "fs" | "writeCard">;
 }
 
 /** What `createServices` gives the server process. `close` ends watches and indexes. */

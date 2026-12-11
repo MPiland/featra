@@ -9,7 +9,13 @@ const card = {
   title: 'Say "hi" first',
   description: "Do it.",
 };
-const first = storyFirstMessage({ card, branch: "featra/story-9", worktree: "/w/STORY-9", brief: "Mind the paths." });
+const first = storyFirstMessage({
+  card,
+  branch: "featra/story-9",
+  worktree: "/w/STORY-9",
+  brief: "Mind the paths.",
+  knowledge: "propose",
+});
 
 describe("a story's opening brief", () => {
   it("is known by its first line, and names the story and its title", () => {

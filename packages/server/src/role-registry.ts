@@ -13,7 +13,9 @@ import {
   fitModel,
   parseRoleFile,
   roleIdOf,
+  roleWithHandIn,
   ROLES_DIR,
+  type KnowledgePermission,
   type ModeRead,
   type Role,
   type RoleEdit,
@@ -179,6 +181,23 @@ export function createRoleRegistry(deps?: RoleRegistryDeps): RoleRegistry {
       } catch (e) {
         return { ok: false, error: `Couldn't save: ${errorMessage(e)}` };
       }
+    },
+  };
+}
+
+/**
+ * `roles` as a project's chats run them (STORY-97): the Developer's prompt ends with the hand-in rule its project's
+ * knowledge setting gives, and none under Read only. Settings shows the roles as they are.
+ */
+export function rolesWithHandIn(
+  roles: RoleRegistry,
+  knowledge: (dir: string) => Promise<KnowledgePermission>,
+): RoleRegistry {
+  return {
+    ...roles,
+    get: async (dir, id) => {
+      const role = await roles.get(dir, id);
+      return role && roleWithHandIn(role, await knowledge(dir));
     },
   };
 }

@@ -26,6 +26,11 @@ async function handIn(agent: Client, params: Record<string, unknown>) {
 }
 
 /** STORY-5's card as the card pane gets it. */
+/** The changes kept on a card, written and waiting. */
+const stored = (card: Parameters<typeof handInOf>[0]) => {
+  const kept = handInOf(card);
+  return kept && { written: kept.written.map((c) => c.change), pending: kept.pending.map((c) => c.change) };
+};
 const view = async () => (await w.window.ask("card.watch", { dir: w.dir, id: "STORY-5" })).result as CardView;
 const NOTE = { kind: "note", topic: "Unit suites", note: "Run them one at a time." } as const;
 const TERM = { kind: "term", term: "Hand-in", definition: "What a session learned, handed in at the end." } as const;
@@ -60,7 +65,7 @@ describe("under Edit", () => {
     expect(await text(five(), "decisions.md")).toContain("Keep hand-ins on the card");
     // The user's own checkout is not touched.
     expect(await text(w.dir, "NOTES.md")).toBeNull();
-    expect(handInOf(await w.card("STORY-5", five()))).toEqual({ state: "written", changes: [NOTE, TERM, DECISION] });
+    expect(stored(await w.card("STORY-5", five()))).toEqual({ written: [NOTE, TERM, DECISION], pending: [] });
   });
 
   it("does not add a fact already logged", async () => {
@@ -100,7 +105,8 @@ describe("under Edit", () => {
     const id = Math.floor(Math.random() * 1e9);
     session.socket.send({ id, method: "card.update", params: { stage: "Acceptance" } });
     expect(await session.socket.next((f) => f.id === id)).toMatchObject({ ok: true });
-    expect((await view()).knowledge?.map((g) => g.file)).toEqual(["CONTEXT.md", "decisions.md", "NOTES.md"]);
+    // The note was added and then removed by the same card, so the pair leaves the list (STORY-97 review).
+    expect((await view()).knowledge?.map((g) => g.file)).toEqual(["CONTEXT.md", "decisions.md"]);
   });
 });
 
@@ -115,7 +121,7 @@ describe("under Propose edits", () => {
         result: { state: "pending", files: [], kept: 1 },
       });
       expect(await text(five(), "open-questions.md")).toBe(questions);
-      expect(handInOf(await w.card("STORY-5", five()))).toEqual({ state: "pending", changes: [question] });
+      expect(stored(await w.card("STORY-5", five()))?.pending).toEqual([question]);
     } finally {
       await setting("edit");
     }
@@ -139,7 +145,7 @@ describe("bugs", () => {
       result: { card: "BUG-1", state: "written", files: ["NOTES.md"] },
     });
     expect(await text(tree, "NOTES.md")).toMatch(/- \*\*Repro\*\* — Open it twice\. <!-- featra:bug-1-\w+ -->/);
-    expect(handInOf(await w.card("BUG-1", tree))).toEqual({ state: "written", changes: [note] });
+    expect(stored(await w.card("BUG-1", tree))).toEqual({ written: [note], pending: [] });
   });
 
   it("but a feature is refused", async () => {

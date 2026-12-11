@@ -1,15 +1,20 @@
 /**
  * What a hand-in does to the knowledge files (STORY-97, ADR 0067): each change applied, in order, to the files' text,
- * with the rules the session can't get round. A fact already in its file isn't added again; a fix or a supersede needs
- * the entry it corrects; a removal takes only an entry this card logged. Any refusal refuses the whole hand-in, so a
- * session fixes its list and hands it in again, with nothing half written. Pure: the server reads and writes the files.
+ * with the rules the session can't get round. A change already applied, or a fact already in its file, isn't added
+ * again; a fix or a supersede needs the entry it corrects; a removal takes only an entry this card logged. Any refusal
+ * refuses the whole hand-in, so a session fixes its list and hands it in again, with nothing half written. Pure: the
+ * server reads and writes the files.
  */
 import { same } from "./card-report-input.ts";
-import type { KnowledgeChange } from "./knowledge-change.ts";
+import { ADR_INDEX, adrName, formatAdr, withAdrRow, type AdrFile } from "./knowledge-adr.ts";
+import { changeId, type KnowledgeChange } from "./knowledge-change.ts";
 import {
   addDetail,
-  entryHead,
-  entryKey,
+  detailsOf,
+  entriesOf,
+  entryLines,
+  entryMarkerId,
+  entryTitle,
   findEntry,
   hasDetail,
   loggedBy,
@@ -17,11 +22,13 @@ import {
   removeSpan,
   replaceEntry,
   toLines,
+  type Entry,
   type Found,
 } from "./knowledge-entries.ts";
 import { ADR_DIR, CONTEXT_FILE, NOTES_FILE, type EntryFile } from "./knowledge-files.ts";
 import { appendEntry, entryMarker, formatEntry, LOG_FILES } from "./knowledge-log.ts";
 import { FEATRA_SCAFFOLD } from "./scaffold.ts";
+import { assertNever } from "./utils/guards.ts";
 
 /** The entry files' text as the server read them from the card's working copy; null for one that isn't there. */
 export type KnowledgeTexts = Readonly<Record<EntryFile, string | null>>;
@@ -50,18 +57,32 @@ export interface PlanContext {
   session: string;
   /** A fresh id for each entry's marker. */
   newId: () => string;
-  /** The names of the files in `docs/adr/`, to number a new ADR after them. */
-  adrs: readonly string[];
+  /** The project's ADRs, to number a new one after them and to know one already written. */
+  adrs: readonly AdrFile[];
+  /** The ADR index's text, to add a new ADR's row to; null or left out when there is none. */
+  adrIndex?: string | null;
+  /** The ids of the card's changes already written: handed in again, they are left out. */
+  applied?: ReadonlySet<string>;
+}
+
+/** What one kept change did: its id, the markers of the entries it wrote, and those of the entries it removed. */
+export interface ChangeRecord {
+  id: string;
+  change: KnowledgeChange;
+  markers: string[];
+  removed: string[];
 }
 
 export type HandInPlan =
   | {
       ok: true;
-      /** Each file that changes, by its path, with its new text: entry files and new ADRs. */
+      /** Each file that changes, by its path, with its new text: entry files, new ADRs and the ADR index. */
       texts: Record<string, string>;
       /** The changes that changed something, in order. */
       kept: KnowledgeChange[];
-      /** The changes whose fact was already in its file, so left out. */
+      /** What each kept change did, in the same order. */
+      records: ChangeRecord[];
+      /** The changes already applied, or whose fact was already in its file, so left out. */
       already: KnowledgeChange[];
     }
   | { ok: false; errors: string[] };
@@ -81,53 +102,37 @@ export function newKnowledgeFile(path: string): string {
   return entry?.kind === "file" ? entry.content : "";
 }
 
-/** A new ADR's file name, numbered after `names`, from its title. */
-export function adrName(title: string, names: readonly string[]): string {
-  const top = Math.max(0, ...names.map((n) => Number(/^(\d{4})-/.exec(n)?.[1] ?? 0)));
-  return `${String(top + 1).padStart(4, "0")}-${adrSlug(title)}.md`;
-}
-
-const adrSlug = (title: string) =>
-  title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/, "") || "decision";
-
-/** An ADR in the shape the project's own take: a numbered title, its date and status, then its three sections. */
-export function formatAdr(name: string, change: Extract<KnowledgeChange, { kind: "adr" }>, date: string): string {
-  const number = name.slice(0, 4);
-  return [
-    `# ${number} — ${change.title}`,
-    "",
-    `Date: ${date} · Status: proposed`,
-    "",
-    "## Context",
-    "",
-    change.context,
-    "",
-    "## Decision",
-    "",
-    change.decision,
-    "",
-    "## Consequences",
-    "",
-    change.consequences,
-    "",
-  ].join("\n");
-}
+const named = (e: Entry, name: string) => same(e.key, name) || same(e.title, name);
 
 export function planHandIn(files: KnowledgeTexts, changes: readonly KnowledgeChange[], ctx: PlanContext): HandInPlan {
   const texts: Record<string, string> = {};
   const read = (file: EntryFile) => texts[file] ?? files[file] ?? newKnowledgeFile(file);
+  const lines = (file: EntryFile) => toLines(read(file));
   const adrs = [...ctx.adrs];
+  const indexPath = `${ADR_DIR}/${ADR_INDEX}`;
   const errors: string[] = [];
-  const kept: KnowledgeChange[] = [];
+  const records: ChangeRecord[] = [];
   const already: KnowledgeChange[] = [];
-  const markerId = () => `${ctx.card.toLowerCase()}-${ctx.newId()}`;
-  const has = (file: EntryFile, key: string) =>
-    toLines(read(file)).some((l) => /^[-*]\s+/.test(l.text) && same(entryKey(l.text), key));
+  const seen = new Set(ctx.applied ?? []);
+  // The markers the change being applied writes, and those of the entries it removes.
+  let markers: string[] = [];
+  let removed: string[] = [];
+  const markerId = () => {
+    const id = `${ctx.card.toLowerCase()}-${ctx.newId()}`;
+    markers.push(id);
+    return id;
+  };
+  const entries = (file: EntryFile) => entriesOf(lines(file));
+  const has = (file: EntryFile, name: string) => entries(file).some((e) => named(e, name));
+  /** The decisions that still hold: none superseded. */
+  const live = (decision: string) =>
+    entries(LOG_FILES.decision).some(
+      (e) => named(e, decision) && !hasDetail(lines(LOG_FILES.decision), e.span, "Superseded by"),
+    );
+  const answered = (question: string) =>
+    entries(LOG_FILES.decision).some((e) =>
+      detailsOf(lines(LOG_FILES.decision), e.span, "Answers").some((q) => same(q, question)),
+    );
   const append = (file: EntryFile, entry: string) => {
     texts[file] = appendEntry(read(file), entry).text;
   };
@@ -138,119 +143,114 @@ export function planHandIn(files: KnowledgeTexts, changes: readonly KnowledgeCha
   };
   /** The entry `target` names in `file`, or the refusal, recorded. */
   const find = (n: number, file: EntryFile, target: string, what: string): Found => {
-    const found = findEntry(toLines(read(file)), target);
+    const found = findEntry(lines(file), target);
     if (!found.ok) errors.push(PLAN_MESSAGES[found.reason](n, what, file));
     return found;
   };
 
-  /** A term or a note: one bold-named line, added at the end or fixed in place. */
-  function named(n: number, file: EntryFile, name: string, text: string, fix: boolean, change: KnowledgeChange) {
+  /** A term or a note: one bold-named line, added at the end or fixed in place. True when it changed the file. */
+  function namedEntry(n: number, file: EntryFile, name: string, text: string, fix: boolean): boolean {
     const line = `- **${name}** — ${text}`;
     if (!fix) {
-      if (has(file, name)) {
-        already.push(change);
-        return;
-      }
+      if (has(file, name)) return false;
       append(file, `${line} ${entryMarker(markerId())}`);
-      kept.push(change);
-      return;
+      return true;
     }
     const found = find(n, file, name, `"${name}"`);
-    if (!found.ok) return;
-    const lines = toLines(read(file));
-    const marker = markerText(lines, found.span);
+    if (!found.ok) return false;
+    const marker = markerText(lines(file), found.span);
     const next = marker ? `${line} ${marker}` : line;
-    if (
-      lines
-        .slice(found.span.start, found.span.end)
-        .map((l) => l.text)
-        .join("\n") === next
-    ) {
-      already.push(change);
-      return;
-    }
+    if (entryLines(lines(file), found.span).join("\n") === next) return false;
     texts[file] = replaceEntry(read(file), found.span, next);
-    kept.push(change);
+    return true;
   }
 
-  for (const [i, change] of changes.entries()) {
-    const n = i + 1;
+  /** A decision that supersedes another: the old one marked, the new one logged unless it already holds. */
+  function supersede(n: number, change: Extract<KnowledgeChange, { kind: "decision" }>, target: string): boolean {
+    const file = LOG_FILES.decision;
+    const found = find(n, file, target, `decision "${target}"`);
+    if (!found.ok) return false;
+    const old = entryTitle(lines(file), found.span);
+    const exists = live(change.decision);
+    if (hasDetail(lines(file), found.span, "Superseded by")) {
+      if (!exists) errors.push(PLAN_MESSAGES.superseded(n, `"${old}"`));
+      return false;
+    }
+    texts[file] = addDetail(read(file), found.span, `Superseded by: ${change.decision} (${ctx.date})`);
+    if (!exists) append(file, decisionEntry(change.decision, change.why, change.rejected, `Supersedes: ${old}`));
+    return true;
+  }
+
+  function apply(n: number, change: KnowledgeChange): boolean {
     switch (change.kind) {
       case "term":
-        named(n, CONTEXT_FILE, change.term, change.definition, change.fix === true, change);
-        break;
+        return namedEntry(n, CONTEXT_FILE, change.term, change.definition, change.fix === true);
       case "note":
-        named(n, NOTES_FILE, change.topic, change.note, change.fix === true, change);
-        break;
-      case "decision": {
-        const file = LOG_FILES.decision;
-        if (change.supersedes === undefined) {
-          if (has(file, change.decision)) {
-            already.push(change);
-            break;
-          }
-          append(file, decisionEntry(change.decision, change.why, change.rejected, null));
-          kept.push(change);
-          break;
-        }
-        const found = find(n, file, change.supersedes, `decision "${change.supersedes}"`);
-        if (!found.ok) break;
-        const old = entryHead(toLines(read(file)), found.span);
-        if (hasDetail(toLines(read(file)), found.span, "Superseded by")) {
-          errors.push(PLAN_MESSAGES.superseded(n, `"${old}"`));
-          break;
-        }
-        texts[file] = addDetail(read(file), found.span, `Superseded by: ${change.decision} (${ctx.date})`);
-        append(file, decisionEntry(change.decision, change.why, change.rejected, `Supersedes: ${old}`));
-        kept.push(change);
-        break;
-      }
+        return namedEntry(n, NOTES_FILE, change.topic, change.note, change.fix === true);
+      case "decision":
+        if (change.supersedes !== undefined) return supersede(n, change, change.supersedes);
+        if (live(change.decision)) return false;
+        append(LOG_FILES.decision, decisionEntry(change.decision, change.why, change.rejected, null));
+        return true;
       case "question": {
-        const file = LOG_FILES.question;
-        if (has(file, change.question)) {
-          already.push(change);
-          break;
-        }
+        if (has(LOG_FILES.question, change.question) || answered(change.question)) return false;
         const input = { kind: "question", question: change.question, context: change.context, card: ctx.card } as const;
-        append(file, formatEntry(input, { date: ctx.date, session: ctx.session, id: markerId() }));
-        kept.push(change);
-        break;
+        append(LOG_FILES.question, formatEntry(input, { date: ctx.date, session: ctx.session, id: markerId() }));
+        return true;
       }
       case "answer": {
         const from = LOG_FILES.question;
+        if (!has(from, change.question) && answered(change.question)) return false;
         const found = find(n, from, change.question, `question "${change.question}"`);
-        if (!found.ok) break;
-        const question = entryHead(toLines(read(from)), found.span);
+        if (!found.ok) return false;
+        const question = entryTitle(lines(from), found.span);
         texts[from] = removeSpan(read(from), found.span);
-        if (!has(LOG_FILES.decision, change.answer))
+        if (!live(change.answer))
           append(LOG_FILES.decision, decisionEntry(change.answer, change.why, [], `Answers: ${question}`));
-        kept.push(change);
-        break;
+        return true;
       }
       case "adr": {
-        const name = adrName(change.title, adrs);
-        if (adrs.some((a) => a.slice(5) === name.slice(5))) {
-          already.push(change);
-          break;
-        }
-        adrs.push(name);
+        if (adrs.some((a) => a.title !== null && same(a.title, change.title))) return false;
+        const name = adrName(
+          change.title,
+          adrs.map((a) => a.name),
+        );
+        adrs.push({ name, title: change.title });
         texts[`${ADR_DIR}/${name}`] = formatAdr(name, change, ctx.date);
-        kept.push(change);
-        break;
+        const index = texts[indexPath] ?? ctx.adrIndex;
+        const row = index ? withAdrRow(index, name, change.title) : null;
+        if (row !== null) texts[indexPath] = row;
+        return true;
       }
       case "remove": {
         const found = find(n, change.file, change.entry, `entry "${change.entry}"`);
-        if (!found.ok) break;
-        if (!loggedBy(toLines(read(change.file)), found.span, ctx.card)) {
+        if (!found.ok) return false;
+        if (!loggedBy(lines(change.file), found.span, ctx.card)) {
           errors.push(PLAN_MESSAGES.notOwn(n, `"${change.entry}"`, change.file, ctx.card));
-          break;
+          return false;
         }
+        const marker = entryMarkerId(lines(change.file), found.span);
+        if (marker !== null) removed.push(marker);
         texts[change.file] = removeSpan(read(change.file), found.span);
-        kept.push(change);
-        break;
+        return true;
       }
+      default:
+        return assertNever(change);
     }
   }
+
+  for (const [i, change] of changes.entries()) {
+    const id = changeId(change);
+    markers = [];
+    removed = [];
+    if (seen.has(id)) {
+      already.push(change);
+      continue;
+    }
+    seen.add(id);
+    if (apply(i + 1, change)) records.push({ id, change, markers, removed });
+    else if (errors.length === 0) already.push(change);
+  }
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, texts, kept, already };
+  return { ok: true, texts, kept: records.map((r) => r.change), records, already };
 }

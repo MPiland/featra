@@ -1,15 +1,17 @@
 /**
  * A hand-in kept on its card (STORY-97, ADR 0067): the `knowledge` field of the card's front matter holds the changes
- * and whether they are written (Edit) or wait for review (Propose edits, STORY-98 and STORY-99). On the card, so it
- * travels with the story's branch and is read from the owner's copy like the rest of the card. And how the Accept view
- * lists them: by file, each change as a short label and its text.
+ * written onto the story's branch (Edit) and, apart from them, the ones waiting for review (Propose edits, STORY-98 and
+ * STORY-99), each with its id and the markers of the entries it wrote. On the card, so it travels with the story's
+ * branch and is read from the owner's copy like the rest of the card. And how the Accept view lists them: by file, each
+ * change as a short label and its text.
  */
-import { parseChanges, type KnowledgeChange } from "./knowledge-change.ts";
+import { parseStoredChange, type KnowledgeChange } from "./knowledge-change.ts";
 import { ADR_DIR, CONTEXT_FILE, ENTRY_FILES, NOTES_FILE } from "./knowledge-files.ts";
 import { LOG_FILES } from "./knowledge-log.ts";
+import type { ChangeRecord } from "./knowledge-plan.ts";
 import type { KnowledgeGroup } from "./card-view-types.ts";
 import type { Card } from "./types.ts";
-import { assertNever, isOneOf, isRecord } from "./utils/guards.ts";
+import { assertNever, isRecord } from "./utils/guards.ts";
 
 /** What the Accept view calls the list. */
 export const KNOWLEDGE_COPY = { heading: "Knowledge changes" } as const;
@@ -18,38 +20,104 @@ export const KNOWLEDGE_COPY = { heading: "Knowledge changes" } as const;
 export const KNOWLEDGE_KEY = "knowledge";
 
 /** Written onto the story's branch (Edit), or waiting for the user's review (Propose edits). */
-export const HAND_IN_STATES = ["written", "pending"] as const;
-export type HandInState = (typeof HAND_IN_STATES)[number];
+export type HandInState = "written" | "pending";
 
-export interface StoredHandIn {
-  state: HandInState;
-  changes: KnowledgeChange[];
+/** One change kept on the card: its id, and the markers of the entries it wrote (none while it waits for review). */
+export interface StoredChange {
+  id: string;
+  change: KnowledgeChange;
+  markers: string[];
 }
 
-/** The hand-in kept on `card`, or null when it has none, or none Featra can read. */
+export interface StoredHandIn {
+  /** The changes in the files, in the order they were written. */
+  written: StoredChange[];
+  /** The last hand-in's changes waiting for review. */
+  pending: StoredChange[];
+  /** The ids of every change written, so one handed in again is left out, even after it was undone. */
+  applied: string[];
+}
+
+const strings = (raw: unknown): string[] | null =>
+  Array.isArray(raw) && raw.every((s) => typeof s === "string") ? raw.map(String) : null;
+
+/** A stored change, or null when it isn't one Featra can read. */
+function storedChange(raw: unknown): StoredChange | null {
+  if (!isRecord(raw) || typeof raw.id !== "string") return null;
+  const change = parseStoredChange(raw.change);
+  const markers = strings(raw.markers ?? []);
+  return change && markers ? { id: raw.id, change, markers } : null;
+}
+
+function storedList(raw: unknown): StoredChange[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: StoredChange[] = [];
+  for (const item of raw as unknown[]) {
+    const one = storedChange(item);
+    if (!one) return null;
+    out.push(one);
+  }
+  return out;
+}
+
+/**
+ * The hand-in kept on `card`, or null when it has none, or none Featra can read. A card gathers changes over many
+ * hand-ins, so the lists have no length limit: that is for one hand-in's input.
+ */
 export function handInOf(card: Pick<Card, "extra">): StoredHandIn | null {
   const raw = card.extra[KNOWLEDGE_KEY];
-  if (!isRecord(raw) || !isOneOf(HAND_IN_STATES, raw.state)) return null;
-  const changes = parseChanges(raw.changes);
-  return changes.ok ? { state: raw.state, changes: changes.value } : null;
+  if (!isRecord(raw)) return null;
+  const written = storedList(raw.written ?? []);
+  const pending = storedList(raw.pending ?? []);
+  const applied = strings(raw.applied ?? []);
+  return written && pending && applied ? { written, pending, applied } : null;
 }
 
 /** The card with `stored` as its hand-in. */
 export const withHandIn = (card: Card, stored: StoredHandIn): Card => ({
   ...card,
-  extra: { ...card.extra, [KNOWLEDGE_KEY]: { state: stored.state, changes: stored.changes } },
+  extra: {
+    ...card.extra,
+    [KNOWLEDGE_KEY]: { written: stored.written, pending: stored.pending, applied: stored.applied },
+  },
 });
 
-/**
- * What the card keeps after a hand-in of `kept` in state `state`: written changes add to the ones written before,
- * since those are in the files too; a hand-in waiting for review replaces the one before (STORY-98: the next hand-in
- * replaces them).
- */
-export function nextHandIn(before: StoredHandIn | null, state: HandInState, kept: KnowledgeChange[]): StoredHandIn {
-  const earlier = state === "written" && before?.state === "written" ? before.changes : [];
-  return { state, changes: [...earlier, ...kept] };
+/** The ids of the card's changes already written. */
+export const appliedIds = (stored: StoredHandIn | null): ReadonlySet<string> => new Set(stored?.applied ?? []);
+
+/** Whether a change only added the entries its markers name, so removing them undoes it whole. */
+const onlyAdds = (change: KnowledgeChange) =>
+  change.kind === "term" || change.kind === "note"
+    ? change.fix !== true
+    : change.kind === "question" || (change.kind === "decision" && change.supersedes === undefined);
+
+/** `written` with `record` after it; a removal of entries the card only added takes the add out instead. */
+function afterWritten(written: StoredChange[], record: ChangeRecord): StoredChange[] {
+  const adds = record.removed.map((m) => written.find((w) => onlyAdds(w.change) && w.markers.includes(m)));
+  if (record.removed.length > 0 && adds.every(Boolean)) return written.filter((w) => !adds.includes(w));
+  return [...written, { id: record.id, change: record.change, markers: record.markers }];
 }
 
+/**
+ * What the card keeps after a hand-in of `records` in state `state`. Written changes add to the ones written before,
+ * since those are in the files too, and their ids are applied; one that removes an entry the card only added collapses
+ * with it, so the pair leaves no trace in the list. Each hand-in's changes waiting for review replace the last ones
+ * (STORY-98), and leave the written ones as they are.
+ */
+export function nextHandIn(
+  before: StoredHandIn | null,
+  state: HandInState,
+  records: readonly ChangeRecord[],
+): StoredHandIn {
+  const prior = before ?? { written: [], pending: [], applied: [] };
+  if (state === "pending")
+    return { ...prior, pending: records.map((r) => ({ id: r.id, change: r.change, markers: [] })) };
+  return {
+    written: records.reduce(afterWritten, prior.written),
+    pending: [],
+    applied: [...new Set([...prior.applied, ...records.map((r) => r.id)])],
+  };
+}
 /** One line of the Accept view's list. */
 interface Described {
   file: string;
@@ -112,7 +180,6 @@ export function knowledgeGroups(changes: readonly KnowledgeChange[]): KnowledgeG
 
 /** What the Accept view lists for `card`: its written changes by file, or null when it has none to show. */
 export function acceptKnowledge(card: Pick<Card, "extra">): KnowledgeGroup[] | null {
-  const stored = handInOf(card);
-  if (stored?.state !== "written" || stored.changes.length === 0) return null;
-  return knowledgeGroups(stored.changes);
+  const written = handInOf(card)?.written ?? [];
+  return written.length === 0 ? null : knowledgeGroups(written.map((w) => w.change));
 }

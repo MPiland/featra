@@ -11,7 +11,6 @@ import {
   type ModeInfo,
   type SettingsProvider,
 } from "./modes.ts";
-import { HAND_IN_TOOL } from "./knowledge-files.ts";
 import { SAVE_SCENARIOS_TOOL, TESTER_ROLE } from "./uat-types.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
@@ -112,16 +111,6 @@ export const DEV_LEAD_CHANGELOG_RULE =
   `${CHANGELOG_STYLE}; or check that the story adds none because someone using the product won't notice the ` +
   `change. Write release notes from the changelog, in the same style. ${NEVER_CREATE}`;
 
-/**
- * The Developer's hand-in rule (STORY-97): before the card moves to Acceptance, the session sweeps what it learned into
- * one list of knowledge changes and hands it in, rather than editing the knowledge files itself.
- */
-export const DEVELOPER_HAND_IN_RULE =
-  `When the work is done, before you move the card to Acceptance, hand in what you learned with ${HAND_IN_TOOL}: new ` +
-  "terms, decisions, answered or open questions, how-to notes and gotchas, fixes to ones that are wrong, and removals " +
-  "of your own entries that no longer hold. Featra writes them; don't edit those files yourself. Hand in an empty " +
-  "list when there is nothing to add.";
-
 /** The Dev Lead's role id: the one role whose chats may make the Dev Lead's own calls, such as a feature's summary. */
 export const DEV_LEAD_ROLE = "dev-lead";
 
@@ -159,9 +148,7 @@ export const BUILT_IN_ROLES: readonly Role[] = [
     "high",
     "You are a Developer on a Featra project. Build the story you are given end to end, prove every acceptance " +
       "criterion with a test that runs real code, and keep to the project's standards. " +
-      DEVELOPER_CHANGELOG_RULE +
-      " " +
-      DEVELOPER_HAND_IN_RULE,
+      DEVELOPER_CHANGELOG_RULE,
   ),
   role(
     "qa",

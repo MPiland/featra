@@ -17,10 +17,12 @@ export const fromLines = (lines: readonly Line[]): string => lines.map((l) => l.
 
 const ITEM = /^[-*]\s+/;
 const UNDER = /^\s+\S/;
-const CARD_LINE = /^\s+[-*]\s+Card:\s*(.+)$/i;
 
-/** The marker id on a line, or null. */
-const markerOf = (text: string): string | null => /<!--\s*featra:([\w-]+)\s*-->/.exec(text)?.[1] ?? null;
+/**
+ * The marker id that ends a line, or null: Featra puts an entry's marker last, so one anywhere else in a line is the
+ * line's text (a hand-written note about a marker, say), never whose the entry is.
+ */
+export const markerOf = (text: string): string | null => /<!--\s*featra:([\w-]+)\s*-->\s*$/.exec(text)?.[1] ?? null;
 
 /** A line's text without its list mark, date and markers: what a reader calls the entry. */
 const headText = (first: string) =>
@@ -30,9 +32,9 @@ const headText = (first: string) =>
       .replace(/^\d{4}-\d{2}-\d{2}\s+—\s+/, ""),
   );
 
-/** The name an entry is known by: a bold term's or note's name, else its first line's text. */
-export function entryKey(first: string): string {
-  const head = headText(first);
+/** The name an entry titled `title` is known by: a bold term's or note's name, else the title itself. */
+export function entryKey(title: string): string {
+  const head = headText(title);
   const bold = /^\*\*(.+?)\*\*/.exec(head);
   return bold ? squash(bold[1] ?? "") : head;
 }
@@ -51,53 +53,89 @@ const spanAt = (lines: readonly Line[], start: number): Span => {
 
 export type Found = { ok: true; span: Span } | { ok: false; reason: "missing" | "ambiguous" };
 
-/**
- * The entry `target` names: the one carrying its marker, else the one whose name or first line it is (case and spacing
- * aside). Two entries of that name are ambiguous: the caller names it by its marker instead.
- */
-export function findEntry(lines: readonly Line[], target: string): Found {
-  const starts = lines.flatMap((l, i) => (ITEM.test(l.text) ? [i] : []));
-  const marked = starts.filter((i) => markerOf(lines[i]?.text ?? "") === target);
-  const hits = marked.length
-    ? marked
-    : starts.filter((i) => {
-        const text = lines[i]?.text ?? "";
-        return same(entryKey(text), target) || same(headText(text), target);
-      });
-  if (hits.length === 0) return { ok: false, reason: "missing" };
-  if (hits.length > 1) return { ok: false, reason: "ambiguous" };
-  return { ok: true, span: spanAt(lines, hits[0] ?? 0) };
-}
+/** An indented line that carries on the entry's title, not one of its detail items (`  - Why: …`). */
+const WRAPPED = /^\s+(?![-*]\s)\S/;
 
 /** An entry's own lines. */
 export const entryLines = (lines: readonly Line[], span: Span) => lines.slice(span.start, span.end).map((l) => l.text);
 
-/** The entry's first line's text, as a reader names it. */
-export const entryHead = (lines: readonly Line[], span: Span) => headText(lines[span.start]?.text ?? "");
+/** The lines of the entry's title: its first, and those that carry it on when the file wraps it. */
+function titleLines(lines: readonly Line[], span: Span): string[] {
+  const [first = "", ...rest] = entryLines(lines, span);
+  const wrapped: string[] = [];
+  for (const t of rest) {
+    if (!WRAPPED.test(t)) break;
+    wrapped.push(t);
+  }
+  return [first, ...wrapped];
+}
+
+/** The entry's whole title, as a reader names it: wrapped lines joined, without its list mark, date or marker. */
+export const entryTitle = (lines: readonly Line[], span: Span): string => headText(titleLines(lines, span).join(" "));
+
+/** The id of the marker that ends the entry's title, or null when it has none. */
+export const entryMarkerId = (lines: readonly Line[], span: Span): string | null =>
+  markerOf(titleLines(lines, span).at(-1) ?? "");
+
+/** One entry of a file: where it is, its whole title and the name it is known by. */
+export interface Entry {
+  span: Span;
+  title: string;
+  key: string;
+  marker: string | null;
+}
+
+/** Every entry of the file, in order. */
+export function entriesOf(lines: readonly Line[]): Entry[] {
+  return lines.flatMap((l, i) => {
+    if (!ITEM.test(l.text)) return [];
+    const span = spanAt(lines, i);
+    const title = entryTitle(lines, span);
+    return [{ span, title, key: entryKey(title), marker: entryMarkerId(lines, span) }];
+  });
+}
+
+/**
+ * The entry `target` names: the one carrying its marker, else the one whose name or whole title it is (case and
+ * spacing aside). Two entries of that name are ambiguous: the caller names it by its marker instead.
+ */
+export function findEntry(lines: readonly Line[], target: string): Found {
+  const all = entriesOf(lines);
+  const marked = all.filter((e) => e.marker === target);
+  const hits = marked.length ? marked : all.filter((e) => same(e.key, target) || same(e.title, target));
+  const [hit] = hits;
+  if (!hit) return { ok: false, reason: "missing" };
+  if (hits.length > 1) return { ok: false, reason: "ambiguous" };
+  return { ok: true, span: hit.span };
+}
+
+/** The values of the entry's detail lines labelled `label` ("Answers"), each squashed. */
+export const detailsOf = (lines: readonly Line[], span: Span, label: string): string[] =>
+  entryLines(lines, span)
+    .slice(1)
+    .flatMap((t) => {
+      const value = new RegExp(`^\\s+[-*]\\s+${label}:\\s*(.*)$`, "i").exec(t)?.[1];
+      return value === undefined ? [] : [squash(withoutMarkers(value))];
+    });
 
 /** Whether the entry's lines include one under it labelled `label` ("Superseded by"). */
 export const hasDetail = (lines: readonly Line[], span: Span, label: string) =>
-  entryLines(lines, span)
-    .slice(1)
-    .some((t) => new RegExp(`^\\s+[-*]\\s+${label}:`, "i").test(t));
+  detailsOf(lines, span, label).length > 0;
 
 /**
- * Whether card `card` logged the entry: a `Card:` line under it names the card, or its marker is one a hand-in of that
- * card wrote (`story-97-…`). Entries by hand, or by another card, are never the card's.
+ * Whether card `card` logged the entry: a `Card:` line under it names the card, or the marker ending its title is one
+ * a hand-in of that card wrote (`story-97-…`). Entries by hand, or by another card, are never the card's.
  */
 export function loggedBy(lines: readonly Line[], span: Span, card: string): boolean {
-  const own = entryLines(lines, span);
-  const id = card.toLowerCase();
-  if (own.slice(1).some((t) => same(CARD_LINE.exec(t)?.[1] ?? "", card))) return true;
-  return markerOf(own[0] ?? "")?.startsWith(`${id}-`) === true;
+  if (detailsOf(lines, span, "Card").some((c) => same(c, card))) return true;
+  return entryMarkerId(lines, span)?.startsWith(`${card.toLowerCase()}-`) === true;
 }
 
-/** The marker on the entry's first line, as written, or "" when it has none. */
+/** The marker ending the entry's title, as written, or "" when it has none. */
 export const markerText = (lines: readonly Line[], span: Span) => {
-  const id = markerOf(lines[span.start]?.text ?? "");
+  const id = entryMarkerId(lines, span);
   return id === null ? "" : entryMarker(id);
 };
-
 /** Lines of `text` (one or more, "\n" separated) in the file's own line ending. */
 const asLines = (text: string, eol: string): Line[] => text.split("\n").map((t) => ({ text: t, end: eol }));
 

@@ -3,10 +3,10 @@
  * applies, rather than edits the session makes itself, so the same list can be written at once (Edit), reviewed in the
  * Accept view (STORY-98) or in the Inbox (STORY-99). Pure: the MCP, the server and the tests share one copy.
  */
-import { LOG_LIMITS, type Parsed } from "./knowledge-log.ts";
+import { alternatives, LOG_LIMITS, lineField, withoutMarkers, type Parsed } from "./knowledge-log.ts";
 import { ENTRY_FILES, isEntryFile, knowledgeFile, type EntryFile } from "./knowledge-files.ts";
 import { parseId } from "./ids.ts";
-import { isRecord } from "./utils/guards.ts";
+import { assertNever, isRecord } from "./utils/guards.ts";
 
 export { HAND_IN_TOOL } from "./knowledge-files.ts";
 
@@ -61,29 +61,9 @@ export const HAND_IN_MESSAGES = {
   card: `"card" must be a card id such as STORY-9.`,
 } as const;
 
-/** Text on one line, checked like a log entry's: required, and no longer than `max`. */
-function line(raw: unknown, name: string, max: number): Parsed<string> {
-  const value =
-    typeof raw === "string"
-      ? raw
-          .replace(/<!--[\s\S]*?-->/g, "")
-          .replace(/\s+/g, " ")
-          .trim()
-      : "";
-  if (!value) return { ok: false, error: `"${name}" is required: give it as text.` };
-  if (value.length > max) return { ok: false, error: `"${name}" is too long: at most ${max} characters.` };
-  return { ok: true, value };
-}
-
-/** An ADR's section: paragraphs kept, at most `HAND_IN_LIMITS.adr` characters. */
+/** An ADR's section: paragraphs kept, at most `HAND_IN_LIMITS.adr` characters, and nothing that passes for a marker. */
 function block(raw: unknown, name: string): Parsed<string> {
-  const value =
-    typeof raw === "string"
-      ? raw
-          .replace(/<!--[\s\S]*?-->/g, "")
-          .replace(/\r\n/g, "\n")
-          .trim()
-      : "";
+  const value = typeof raw === "string" ? withoutMarkers(raw).replace(/\r\n/g, "\n").trim() : "";
   if (!value) return { ok: false, error: `"${name}" is required: give it as text.` };
   if (value.length > HAND_IN_LIMITS.adr)
     return { ok: false, error: `"${name}" is too long: at most ${HAND_IN_LIMITS.adr} characters.` };
@@ -92,22 +72,9 @@ function block(raw: unknown, name: string): Parsed<string> {
 
 type Reader = (raw: unknown, name: string) => Parsed<string>;
 
-const head = (raw: unknown, name: string) => line(raw, name, LOG_LIMITS.headline);
-const reason = (raw: unknown, name: string) => line(raw, name, LOG_LIMITS.reason);
-
-function rejected(raw: unknown): Parsed<string[]> {
-  if (raw === undefined || raw === null) return { ok: true, value: [] };
-  if (!Array.isArray(raw) || raw.length > LOG_LIMITS.alternatives)
-    return { ok: false, error: `"rejected" is a list of at most ${LOG_LIMITS.alternatives} alternatives.` };
-  const out: string[] = [];
-  for (const item of raw as unknown[]) {
-    const one = line(item, "rejected", LOG_LIMITS.alternative);
-    if (!one.ok) return one;
-    out.push(one.value);
-  }
-  return { ok: true, value: out };
-}
-
+// Read as a log entry's fields are: on one line, and nothing in them can pass for a marker however it is nested.
+const head = (raw: unknown, name: string) => lineField(raw, name, LOG_LIMITS.headline);
+const reason = (raw: unknown, name: string) => lineField(raw, name, LOG_LIMITS.reason);
 /** One change of the list, or what to fix in it. */
 function parseChange(raw: unknown, n: number): Parsed<KnowledgeChange> {
   const r = isRecord(raw) ? raw : {};
@@ -133,7 +100,7 @@ function parseChange(raw: unknown, n: number): Parsed<KnowledgeChange> {
       return done({ kind: "note", topic: get("topic"), note: get("note", reason), ...fix });
     case "decision": {
       const value = { decision: get("decision"), why: get("why", reason) };
-      const alts = at(rejected(r.rejected));
+      const alts = at(alternatives(r.rejected));
       const old = r.supersedes === undefined || r.supersedes === null ? null : at(head(r.supersedes, "supersedes"));
       if (read.problem === null && !alts.ok) return alts;
       if (read.problem === null && old && !old.ok) return old;
@@ -164,10 +131,10 @@ function parseChange(raw: unknown, n: number): Parsed<KnowledgeChange> {
   }
 }
 
-/** A list of changes as stored or given, or the first problem in it. */
-export function parseChanges(raw: unknown): Parsed<KnowledgeChange[]> {
+/** A list of changes, at most `limit` long when there is one, or the first problem in it. */
+function parseList(raw: unknown, limit: number | null): Parsed<KnowledgeChange[]> {
   if (!Array.isArray(raw)) return { ok: false, error: HAND_IN_MESSAGES.notList };
-  if (raw.length > HAND_IN_LIMITS.changes) return { ok: false, error: HAND_IN_MESSAGES.tooMany };
+  if (limit !== null && raw.length > limit) return { ok: false, error: HAND_IN_MESSAGES.tooMany };
   const out: KnowledgeChange[] = [];
   for (const [i, item] of (raw as unknown[]).entries()) {
     const one = parseChange(item, i + 1);
@@ -177,6 +144,53 @@ export function parseChanges(raw: unknown): Parsed<KnowledgeChange[]> {
   return { ok: true, value: out };
 }
 
+/** A list of changes as a session gives it: at most `HAND_IN_LIMITS.changes`. */
+export const parseChanges = (raw: unknown) => parseList(raw, HAND_IN_LIMITS.changes);
+
+/** One change as Featra stored it, or null: a card gathers changes over hand-ins, so stored ones have no limit. */
+export function parseStoredChange(raw: unknown): KnowledgeChange | null {
+  const one = parseChange(raw, 1);
+  return one.ok ? one.value : null;
+}
+
+const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
+
+/** A change's id: the same change, handed in again, has the same one, so Featra knows it was applied. */
+export function changeId(change: KnowledgeChange): string {
+  const text = JSON.stringify(change, Object.keys(change).toSorted());
+  // cyrb53: a short, well-spread hash; the ids name changes of one card, not secrets.
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `k${hex(h2)}${hex(h1)}`;
+}
+
+/** What a change is called in a sentence: its term, topic, decision, question, title or entry. */
+export function changeName(change: KnowledgeChange): string {
+  switch (change.kind) {
+    case "term":
+      return change.term;
+    case "note":
+      return change.topic;
+    case "decision":
+      return change.decision;
+    case "question":
+    case "answer":
+      return change.question;
+    case "adr":
+      return change.title;
+    case "remove":
+      return change.entry;
+    default:
+      return assertNever(change);
+  }
+}
 /** The input of `hand_in_knowledge`, checked: an agent's input is data from outside, and a refusal says what to fix. */
 export function parseHandIn(raw: unknown): Parsed<HandInInput> {
   const r = isRecord(raw) ? raw : {};
@@ -193,7 +207,7 @@ export function parseHandInResult(raw: unknown): HandInResult | null {
     return null;
   if (!Array.isArray(raw.files) || !raw.files.every((f) => typeof f === "string")) return null;
   if (typeof raw.kept !== "number") return null;
-  const already = parseChanges(raw.already ?? []);
+  const already = parseList(raw.already ?? [], null);
   if (!already.ok) return null;
   return { card: raw.card, state: raw.state, files: raw.files.map(String), kept: raw.kept, already: already.value };
 }

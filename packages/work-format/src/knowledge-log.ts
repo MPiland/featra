@@ -51,14 +51,16 @@ export function withoutMarkers(line: string): string {
 /** Text on one line: line breaks and runs of spaces collapse, and nothing in it can pass for a marker. */
 const oneLine = (line: string) => withoutMarkers(line).replace(/\s+/g, " ").trim();
 
-function text(raw: unknown, name: string, max: number): Parsed<string> {
+/** A required field on one line, no longer than `max`, or what to fix in it. */
+export function lineField(raw: unknown, name: string, max: number): Parsed<string> {
   if (typeof raw !== "string" || !oneLine(raw)) return { ok: false, error: `"${name}" is required: give it as text.` };
   const value = oneLine(raw);
   if (value.length > max) return { ok: false, error: `"${name}" is too long: at most ${max} characters.` };
   return { ok: true, value };
 }
 
-function alternatives(raw: unknown): Parsed<string[]> {
+/** The alternatives a decision turned down: a list of lines, maybe none. */
+export function alternatives(raw: unknown): Parsed<string[]> {
   if (raw === undefined || raw === null) return { ok: true, value: [] };
   if (!Array.isArray(raw)) return { ok: false, error: `"rejected" must be a list of the alternatives turned down.` };
   if (raw.length > LOG_LIMITS.alternatives) {
@@ -66,7 +68,7 @@ function alternatives(raw: unknown): Parsed<string[]> {
   }
   const out: string[] = [];
   for (const item of raw as unknown[]) {
-    const one = text(item, "rejected", LOG_LIMITS.alternative);
+    const one = lineField(item, "rejected", LOG_LIMITS.alternative);
     if (!one.ok) return one;
     out.push(one.value);
   }
@@ -84,9 +86,9 @@ function card(raw: unknown): Parsed<string | null> {
 /** The input of `log_decision`, checked: agents' input is data from outside, and a refusal says what to fix. */
 export function parseDecision(raw: unknown): Parsed<DecisionInput> {
   const r = isRecord(raw) ? raw : {};
-  const decision = text(r.decision, "decision", LOG_LIMITS.headline);
+  const decision = lineField(r.decision, "decision", LOG_LIMITS.headline);
   if (!decision.ok) return decision;
-  const why = text(r.why, "why", LOG_LIMITS.reason);
+  const why = lineField(r.why, "why", LOG_LIMITS.reason);
   if (!why.ok) return why;
   const rejected = alternatives(r.rejected);
   if (!rejected.ok) return rejected;
@@ -105,9 +107,9 @@ export function parseDecision(raw: unknown): Parsed<DecisionInput> {
 /** The input of `defer_question`, checked. */
 export function parseQuestion(raw: unknown): Parsed<QuestionInput> {
   const r = isRecord(raw) ? raw : {};
-  const question = text(r.question, "question", LOG_LIMITS.headline);
+  const question = lineField(r.question, "question", LOG_LIMITS.headline);
   if (!question.ok) return question;
-  const context = text(r.context, "context", LOG_LIMITS.reason);
+  const context = lineField(r.context, "context", LOG_LIMITS.reason);
   if (!context.ok) return context;
   const cardId = card(r.card);
   if (!cardId.ok) return cardId;

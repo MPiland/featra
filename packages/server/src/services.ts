@@ -39,7 +39,7 @@ import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
 import { createClaudeReader } from "./claude-reader.ts";
 import { createCodexReader } from "./codex-reader.ts";
-import { createRoleRegistry } from "./role-registry.ts";
+import { createRoleRegistry, rolesWithHandIn } from "./role-registry.ts";
 import { nodeRoleFs } from "./role-fs.ts";
 import { createRoleWatches } from "./role-watch.ts";
 import { createWorkWatches } from "./work-watch.ts";
@@ -64,6 +64,7 @@ export function createServices({
   mcpEntry,
   mcpExecPath,
   logs,
+  handIns: handInDisk,
   interruptMs,
   ghCommand,
   ghTimeoutMs,
@@ -103,13 +104,15 @@ export function createServices({
     log,
   });
   const roleWatches = createRoleWatches(roles, log, roleWatchFolder);
+  const knowledge = readKnowledge(dataDir);
+  const chatRoles = rolesWithHandIn(roles, knowledge);
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());
   // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
   const attachments = readableAttachments(dataDir, log);
   // The bridge needs the chats and the chats need the bridge to give each agent the MCP, so the manager reaches it late.
   const chats = createChatManager({
     providers: [createClaudeProvider(claude)],
-    roles,
+    roles: chatRoles,
     log,
     store,
     storyLimit: readMaxStoryAgents(dataDir),
@@ -128,7 +131,7 @@ export function createServices({
     gitCommand,
   });
   const starts = createFeatureStart({ scan: watches.scan, now, lane, gitCommand });
-  const spawns = createStorySpawn({ scan: watches.scan, now, lane, chats, gitCommand });
+  const spawns = createStorySpawn({ scan: watches.scan, now, lane, chats, gitCommand, knowledge });
   const ends = createStoryEndServices({
     scan: watches.scan,
     observe: watches.observe,
@@ -171,7 +174,14 @@ export function createServices({
     chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : []));
   const reports = createCardReport({ scan: watches.scan, now, lane, leads, proof: proof.capture, review: design });
   // What a story's session learned, handed in when it finishes (STORY-97).
-  const handIns = createKnowledgeHandIn({ scan: watches.scan, now, lane, leads, knowledge: readKnowledge(dataDir) });
+  const handIns = createKnowledgeHandIn({
+    ...handInDisk,
+    scan: watches.scan,
+    now,
+    lane,
+    leads,
+    knowledge,
+  });
   const agents = createServiceAgents({
     scan: watches.scan,
     lane,

@@ -61,6 +61,8 @@ export * from "./knowledge-change.ts";
 export * from "./knowledge-entries.ts";
 export * from "./knowledge-plan.ts";
 export * from "./knowledge-card.ts";
+export * from "./knowledge-adr.ts";
+export * from "./knowledge-prompts.ts";
 export * from "./agent-protocol.ts";
 export * from "./card-draft-guard.ts";
 export * from "./card-draft-input.ts";

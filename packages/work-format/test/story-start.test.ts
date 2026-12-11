@@ -108,7 +108,7 @@ describe("startedStory", () => {
 });
 
 describe("storyFirstMessage", () => {
-  const input = { card, branch: "featra/story-9-x", worktree: "/w/STORY-9" };
+  const input = { card, branch: "featra/story-9-x", worktree: "/w/STORY-9", knowledge: "propose" } as const;
 
   it("has the card, branch, worktree and the pointers, in that order; the role's prompt is the system prompt, not here", () => {
     const text = storyFirstMessage(input);

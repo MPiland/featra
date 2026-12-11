@@ -5,7 +5,14 @@
  */
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { KNOWLEDGE_COPY, withHandIn, type KnowledgeChange, type StoredHandIn } from "@featra/work-format";
+import {
+  changeId,
+  KNOWLEDGE_COPY,
+  withHandIn,
+  type KnowledgeChange,
+  type StoredChange,
+  type StoredHandIn,
+} from "@featra/work-format";
 import { PROJECT, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
@@ -16,6 +23,15 @@ const CHANGES: KnowledgeChange[] = [
   { kind: "term", term: "Hand-in", definition: "What a session learned." },
   { kind: "answer", question: "Who reviews?", answer: "The user", why: "They accept." },
 ];
+
+const each = (list: KnowledgeChange[]): StoredChange[] =>
+  list.map((change) => ({ id: changeId(change), change, markers: [] }));
+/** A hand-in kept on the card: `written` in the files, `pending` waiting for review. */
+const kept = (written: KnowledgeChange[], pending: KnowledgeChange[] = []): StoredHandIn => ({
+  written: each(written),
+  pending: each(pending),
+  applied: written.map(changeId),
+});
 
 async function openStory(status: string, stored: StoredHandIn | null) {
   const story = cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status, title: "Spawn five" });
@@ -37,7 +53,7 @@ const list = (pane: HTMLElement) => within(pane).queryByRole("region", { name: K
 
 describe("the Accept view's knowledge changes", () => {
   it("lists the written changes by file, with no ticks", async () => {
-    const pane = await openStory("Acceptance", { state: "written", changes: CHANGES });
+    const pane = await openStory("Acceptance", kept(CHANGES));
     const region = list(pane);
     expect(region).not.toBeNull();
     const files = within(region!)
@@ -54,12 +70,12 @@ describe("the Accept view's knowledge changes", () => {
   });
 
   it("shows nothing when the hand-in had no changes", async () => {
-    expect(list(await openStory("Acceptance", { state: "written", changes: [] }))).toBeNull();
+    expect(list(await openStory("Acceptance", kept([])))).toBeNull();
   });
 
   it("shows nothing while the changes wait for review, or before the story waits for acceptance", async () => {
-    expect(list(await openStory("Acceptance", { state: "pending", changes: CHANGES }))).toBeNull();
+    expect(list(await openStory("Acceptance", kept([], CHANGES)))).toBeNull();
     cleanup();
-    expect(list(await openStory("In Review", { state: "written", changes: CHANGES }))).toBeNull();
+    expect(list(await openStory("In Review", kept(CHANGES)))).toBeNull();
   });
 });

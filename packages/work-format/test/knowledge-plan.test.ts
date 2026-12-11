@@ -17,7 +17,10 @@ const ctx = (extra: Partial<PlanContext> = {}): PlanContext => ({
   date: "2026-12-10",
   session: "Developer chat 1a2b3c4d",
   newId: ids(),
-  adrs: ["0001-first.md", "0066-last.md", "README.md"],
+  adrs: [
+    { name: "0001-first.md", title: "First" },
+    { name: "0066-last.md", title: "Last" },
+  ],
   ...extra,
 });
 const files = (extra: Partial<Record<keyof KnowledgeTexts, string | null>> = {}): KnowledgeTexts => ({

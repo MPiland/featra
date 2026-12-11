@@ -282,10 +282,9 @@ describe("hand_in_knowledge through the Featra MCP", () => {
       changes: [{ kind: "note", topic: "Unit suites", note: "Run them one at a time." }],
     });
     expect(text(r)).toBe("Kept 1 change(s) on STORY-9 for the user to review; nothing written yet.");
-    expect(handInOf(parseCard(await cardFile()))).toEqual({
-      state: "pending",
-      changes: [{ kind: "note", topic: "Unit suites", note: "Run them one at a time." }],
-    });
+    expect(handInOf(parseCard(await cardFile()))?.pending.map((c) => c.change)).toEqual([
+      { kind: "note", topic: "Unit suites", note: "Run them one at a time." },
+    ]);
     await expect(readFile(join(worktree, "NOTES.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
@@ -316,6 +315,10 @@ describe("hand_in_knowledge through the Featra MCP", () => {
       );
       const tree = join(project, ".claude", "worktrees", "STORY-10-spawn-ten");
       expect(await readFile(join(tree, "NOTES.md"), "utf8")).toContain("- **Unit suites** — Run them one at a time.");
+      // Handed in again, each change is left out, and the result names them (STORY-97 review).
+      expect(text(await handIn(ten, { changes }))).toBe(
+        `Nothing to write for STORY-10. Already logged, so left out: "Unit suites", "Hand-in", "Keep hand-ins on the card".`,
+      );
       expect(isError(await update(ten, { stage: "Acceptance", note: "Handed in." }))).toBe(false);
       const view = (await call("card.watch", { dir: project, id: "STORY-10" })) as CardView;
       expect(view.awaiting).toBe(true);
