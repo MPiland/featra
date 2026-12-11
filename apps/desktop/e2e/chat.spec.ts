@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type Page } from "./fixtures.ts";
-import { BUILT_IN_ROLES, denyMessage } from "@featra/work-format";
+import { BUILT_IN_ROLES, DEFAULT_CONFIG, denyMessage, roleWithHandIn } from "@featra/work-format";
 import { FAKE_SDK, PATH_KEY, pathWithoutClaude, standInClaude } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
 
@@ -10,7 +10,11 @@ import { launch, tempProject, tempUserData } from "./app.ts";
  * and the agent are faked: a stand-in `claude` sits on the PATH (it is found, never run), and the Agent SDK's `query`
  * is fake-agent-sdk.mjs (ADR 0013), which logs the options Featra passed it.
  */
-const DEVELOPER = BUILT_IN_ROLES.find((r) => r.id === "developer")!;
+/** The Developer as a chat runs it in a project with the default knowledge setting: its hand-in rule appended. */
+const DEVELOPER = roleWithHandIn(
+  BUILT_IN_ROLES.find((r) => r.id === "developer")!,
+  DEFAULT_CONFIG.knowledge,
+);
 
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });

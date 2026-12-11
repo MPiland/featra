@@ -1,7 +1,13 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BUILT_IN_ROLES, DEV_LEAD_CHANGELOG_RULE, DEVELOPER_CHANGELOG_RULE } from "@featra/work-format";
+import {
+  BUILT_IN_ROLES,
+  DEFAULT_CONFIG,
+  DEV_LEAD_CHANGELOG_RULE,
+  DEVELOPER_CHANGELOG_RULE,
+  roleWithHandIn,
+} from "@featra/work-format";
 import { expect, test, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
@@ -135,7 +141,8 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
       systemPrompt: { type: "preset", preset: "claude_code", append: "Be strict." },
     });
 
-    // STORY-88 AC1: a Developer chat the user starts runs with the built-in prompt, changelog rule included.
+    // STORY-88 AC1: a Developer chat the user starts runs with the built-in prompt, changelog rule included, and
+    // (STORY-97) the hand-in rule for the project's knowledge setting, here the default.
     await pressShortcut(page, "newChat");
     await page
       .getByRole("dialog", { name: "New chat" })
@@ -150,7 +157,12 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
       .split("\n")
       .map((l) => JSON.parse(l) as { systemPrompt?: { append?: string } });
     const append = started.at(-1)?.systemPrompt?.append ?? "";
-    expect(append).toBe(BUILT_IN_ROLES.find((r) => r.id === "developer")!.prompt);
+    expect(append).toBe(
+      roleWithHandIn(
+        BUILT_IN_ROLES.find((r) => r.id === "developer")!,
+        DEFAULT_CONFIG.knowledge,
+      ).prompt,
+    );
     expect(append).toContain(DEVELOPER_CHANGELOG_RULE);
   } finally {
     await app.close();
