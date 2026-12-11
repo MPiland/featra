@@ -1,6 +1,7 @@
 import { createApi } from "./api.ts";
 import { createCardActions } from "./card-actions.ts";
 import { createCardReport } from "./card-report.ts";
+import { createKnowledgeHandIn } from "./knowledge-hand-in.ts";
 import { createDesignReviews } from "./design-reviews.ts";
 import { createCardLane } from "./card-lane.ts";
 import { createCheckSettings } from "./check-settings.ts";
@@ -33,7 +34,7 @@ import { readableAttachments, readAttachments, readImage } from "./chat-images.t
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
-import { readAgentTools, readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { readAgentTools, readAppAutoMerge, readKnowledge, readMaxStoryAgents } from "./mcp-enabled.ts";
 import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
 import { createClaudeReader } from "./claude-reader.ts";
@@ -166,15 +167,11 @@ export function createServices({
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
   // The Dev Lead's design review of a story's screenshots (STORY-73).
   const design = createDesignReviews({ scan: watches.scan, now, lane, chats, busy });
-  const reports = createCardReport({
-    scan: watches.scan,
-    now,
-    lane,
-    leads: (dir, story) =>
-      chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : [])),
-    proof: proof.capture,
-    review: design,
-  });
+  const leads = (dir: string, story: string) =>
+    chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : []));
+  const reports = createCardReport({ scan: watches.scan, now, lane, leads, proof: proof.capture, review: design });
+  // What a story's session learned, handed in when it finishes (STORY-97).
+  const handIns = createKnowledgeHandIn({ scan: watches.scan, now, lane, leads, knowledge: readKnowledge(dataDir) });
   const agents = createServiceAgents({
     scan: watches.scan,
     lane,
@@ -194,6 +191,7 @@ export function createServices({
     starts,
     spawns,
     reports,
+    handIns,
     checkSettings,
     changes,
     busy,

@@ -6,6 +6,7 @@
 import { serializeCard } from "./card.ts";
 import { setStatus } from "./history.ts";
 import { parseId, slugify } from "./ids.ts";
+import { HAND_IN_TOOL } from "./knowledge-change.ts";
 import { briefOpening } from "./story-brief.ts";
 import { resumedStory } from "./story-stop.ts";
 import type { Card } from "./types.ts";
@@ -101,10 +102,16 @@ export function storyFirstMessage({ card, branch, worktree, brief }: FirstMessag
     `${briefOpening(card.id, card.title)}\n\n${serializeCard(card).trim()}`,
     `Branch: ${branch}\nWorktree: ${worktree}`,
     "Read CONTEXT.md for the project's language and decisions.md for what has been decided. Update only this card.",
+    STORY_HAND_IN,
     ...(brief?.trim() ? [`Brief from the Dev Lead:\n${brief.trim()}`] : []),
   ];
   return parts.filter(Boolean).join("\n\n");
 }
+
+/** The hand-in line of a story's first message (STORY-97): the sweep comes before Acceptance. */
+export const STORY_HAND_IN =
+  `Before you move this card to Acceptance, hand in what you learned with ${HAND_IN_TOOL}, as one list of changes to ` +
+  "the knowledge files.";
 
 /** A `spawn_session` call: the story, and optionally the role, model, effort and a brief. */
 export interface SpawnInput {

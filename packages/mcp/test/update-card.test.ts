@@ -12,7 +12,16 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { evidenceState, newCard, parseCard, serializeCard, setStatus } from "@featra/work-format";
+import {
+  evidenceState,
+  HAND_IN_MESSAGES,
+  HAND_IN_TOOL,
+  handInOf,
+  newCard,
+  parseCard,
+  serializeCard,
+  setStatus,
+} from "@featra/work-format";
 import {
   createAllowedProjects,
   createServices,
@@ -259,5 +268,32 @@ describe("update_card through the Featra MCP", () => {
       "Not updated. STORY-9 isn't yours to update: only its own story session and its feature's Dev Lead can.",
     );
     expect(parseCard(await cardFile()).notes).not.toContain("Mine?");
+  });
+});
+
+// STORY-97: the hand-in goes the same way, through the same rules. The project keeps the default, Propose edits.
+const handIn = async (client: Client, args: Record<string, unknown>) =>
+  client.callTool({ name: HAND_IN_TOOL, arguments: args });
+
+describe("hand_in_knowledge through the Featra MCP", () => {
+  it("keeps a story session's changes on its card for review, and writes no knowledge file", async () => {
+    const r = await handIn(await agent(nine), {
+      changes: [{ kind: "note", topic: "Unit suites", note: "Run them one at a time." }],
+    });
+    expect(text(r)).toBe("Kept 1 change(s) on STORY-9 for the user to review; nothing written yet.");
+    expect(handInOf(parseCard(await cardFile()))).toEqual({
+      state: "pending",
+      changes: [{ kind: "note", topic: "Unit suites", note: "Run them one at a time." }],
+    });
+    await expect(readFile(join(worktree, "NOTES.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("refuses CLAUDE.md, and another card", async () => {
+    const client = await agent(nine);
+    const instructions = await handIn(client, { changes: [{ kind: "remove", file: "CLAUDE.md", entry: "x" }] });
+    expect(isError(instructions)).toBe(true);
+    expect(text(instructions)).toBe(`Not handed in. ${HAND_IN_MESSAGES.file(1)}`);
+    const other = await handIn(client, { card: "STORY-10", changes: [] });
+    expect(text(other)).toBe("Not handed in. A story session can update only its own card, STORY-9.");
   });
 });

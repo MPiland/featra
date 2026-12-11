@@ -39,7 +39,7 @@ export const entryMarker = (id: string) => `<!-- featra:${id} -->`;
 const MARKER_TEXT = /<!--\s*featra:[\w-]*\s*-->/g;
 
 /** Removes every marker-looking comment, again until none is left: removing one can join the text around it into one. */
-function withoutMarkers(line: string): string {
+export function withoutMarkers(line: string): string {
   let current = line;
   for (let before = ""; before !== current;) {
     before = current;
@@ -145,10 +145,10 @@ export function formatEntry(input: LogInput, { date, session, id }: EntryContext
 }
 
 /** A file's line ending: the one its last line break uses, so new lines match the lines they follow. */
-const eolOf = (file: string) => (/\r\n[^\n]*$/.test(file) ? "\r\n" : "\n");
+export const eolOf = (file: string) => (/\r\n[^\n]*$/.test(file) ? "\r\n" : "\n");
 
 /** A file's lines, each with the line break that ended it (empty for a last line without one). */
-const linesOf = (file: string) => {
+export const linesOf = (file: string) => {
   const parts = file.split(/(\r?\n)/);
   const lines: { text: string; end: string }[] = [];
   for (let i = 0; i < parts.length; i += 2) lines.push({ text: parts[i] ?? "", end: parts[i + 1] ?? "" });

@@ -64,6 +64,13 @@ export interface CardEvidence {
   accepted: boolean;
 }
 
+/** One knowledge file a handed-in story changes (STORY-97), and each change as the Accept view lists it. */
+export interface KnowledgeGroup {
+  /** The file, as the project names it ("NOTES.md"), or "docs/adr/" for new ADRs. */
+  file: string;
+  changes: { label: string; text: string }[];
+}
+
 /** A story under a feature: what the pane lists so each can be opened. */
 export interface CardChild {
   id: string;
@@ -105,6 +112,8 @@ export interface CardView {
   prState?: CardPr;
   /** True on a story waiting in Acceptance, which Accept and Send back apply to (STORY-23); absent otherwise. */
   awaiting?: true;
+  /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
+  knowledge?: KnowledgeGroup[];
   /** True on an approved feature, which Start can give its branch (STORY-52); absent otherwise. */
   startable?: true;
   /** True on a Verified story in its own worktree, which Merge can merge into its feature (STORY-12); absent otherwise. */

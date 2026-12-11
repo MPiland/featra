@@ -21,7 +21,8 @@
  *   STORY-N"). Writes a small evidence file into the story's folder in its worktree, then calls the Featra MCP's
  *   update_card tool: ticks the drafted task and criterion with that evidence, adds a task, moves the story to In
  *   Review and notes it. The tool call is real; only the agent is faked. "evidence": fake-agent-evidence.mjs; "proof":
- *   fake-agent-proof.mjs; "design" and "design-plain": fake-agent-design.mjs.
+ *   fake-agent-proof.mjs; "design" and "design-plain": fake-agent-design.mjs; "knowledge" (STORY-97): hands in
+ *   knowledge changes through hand_in_knowledge, then moves the story to Acceptance, in fake-agent-knowledge.mjs.
  * - "design findings STORY-N" and "design clear STORY-N" (STORY-73): the Dev Lead's design review of STORY-N's
  *   screenshots through update_card, in fake-agent-design.mjs.
  * - "subagent" (STORY-55): the agent spawns a background subagent (an Agent call, `task_started`, and the subagent's own
@@ -66,6 +67,7 @@ import { browserTurn } from "./fake-agent-browser.mjs";
 import { designLeadTurn, designStoryTurn } from "./fake-agent-design.mjs";
 import { evidenceTurn } from "./fake-agent-evidence.mjs";
 import { filesTurn, listedFiles, readListed } from "./fake-agent-files.mjs";
+import { knowledgeTurn } from "./fake-agent-knowledge.mjs";
 import { decideTurn, draftTurn, reportTurn } from "./fake-agent-mcp-turns.mjs";
 import { plainTurn } from "./fake-agent-plain.mjs";
 import { proofTurn } from "./fake-agent-proof.mjs";
@@ -230,6 +232,8 @@ export function query({ prompt, options }) {
         yield* proofTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_REPORT?.startsWith("design")) {
         yield* designStoryTurn(helpers, options, text);
+      } else if (brief && process.env.FEATRA_E2E_REPORT === "knowledge") {
+        yield* knowledgeTurn(helpers, options);
       } else if (brief && process.env.FEATRA_E2E_REPORT) {
         yield* reportTurn(helpers, options, text);
       } else if (brief && process.env.FEATRA_E2E_STORY_TURN === "slow") {

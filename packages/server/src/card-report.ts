@@ -58,6 +58,38 @@ export interface CardReportDeps {
 const findingsOf = (input: ReportInput): string | null =>
   input.designReview !== undefined && "findings" in input.designReview ? input.designReview.findings : null;
 
+/**
+ * The card a call from the chat `who` (working in `cwd`) reports on, `card` or else its own story, and its working
+ * copy: refused unless the chat may report on it, a story session through its own worktree. Shared by `update_card`
+ * and `hand_in_knowledge` (STORY-97), so both answer to the same rules.
+ */
+export async function reportTarget(
+  { scan: scanDir, leads }: Pick<CardReportDeps, "scan" | "leads">,
+  dir: string,
+  who: Reporter,
+  card: string | undefined,
+  cwd: string | undefined,
+) {
+  const id = card ?? who.story;
+  if (id === null) throw new ApiError(REPORT_MESSAGES.noOwn);
+  const scan = await scanDir(dir);
+  const found = ownedIn(scan, id);
+  if (!scan || !found) throw new ApiError(REPORT_MESSAGES.gone);
+  const denied = reportAuthError(
+    { ...who, leads: (story) => leads?.(dir, story) ?? [] },
+    id,
+    scan.resolution.cards.map((c) => c.card),
+  );
+  if (denied !== null) throw new ApiError(denied);
+  const view = cardViewIn(scan, id);
+  // A story session writes through its own worktree: once that is gone (the card is owned elsewhere), it is refused.
+  if (who.story !== null && (!found.root || cwd === undefined || !samePath(found.root, cwd))) {
+    throw new ApiError(REPORT_MESSAGES.worktreeGone(id));
+  }
+  if (view?.readOnly || !found.root) throw new ApiError(REPORT_MESSAGES.noCopy(id));
+  return { id, scan, found, root: found.root };
+}
+
 /** Whether a report says the design findings are fixed: the pages are captured again. */
 const fixedIn = (input: ReportInput): boolean => input.designReview !== undefined && "fixed" in input.designReview;
 
@@ -85,23 +117,7 @@ export function createCardReport({
     input: ReportInput,
     cwd: string | undefined,
   ): Promise<{ card: string; changes: string[]; capture: boolean }> {
-    const id = input.card ?? who.story;
-    if (id === null) throw new ApiError(REPORT_MESSAGES.noOwn);
-    const scan = await scanDir(dir);
-    const found = ownedIn(scan, id);
-    if (!scan || !found) throw new ApiError(REPORT_MESSAGES.gone);
-    const denied = reportAuthError(
-      { ...who, leads: (story) => leads?.(dir, story) ?? [] },
-      id,
-      scan.resolution.cards.map((c) => c.card),
-    );
-    if (denied !== null) throw new ApiError(denied);
-    const view = cardViewIn(scan, id);
-    // A story session writes through its own worktree: once that is gone (the card is owned elsewhere), it is refused.
-    if (who.story !== null && (!found.root || cwd === undefined || !samePath(found.root, cwd))) {
-      throw new ApiError(REPORT_MESSAGES.worktreeGone(id));
-    }
-    if (view?.readOnly || !found.root) throw new ApiError(REPORT_MESSAGES.noCopy(id));
+    const { id, scan, found, root } = await reportTarget({ scan: scanDir, leads }, dir, who, input.card, cwd);
     const { config } = scan.collected;
     // The Dev Lead that reviews is the chat the story's session nests under, which started it: not any other chat.
     const lead = who.story === null && (leads?.(dir, id) ?? []).includes(who.chat);
@@ -111,7 +127,7 @@ export function createCardReport({
     const result = applyReport(found.owned.card, input, { config, lead }, draftAuthor(who.chat), toIso(now()), label);
     if (!result.ok) throw new ApiError(result.error);
     for (const link of result.links) {
-      const disk = await evidenceOnDisk(found.root, link);
+      const disk = await evidenceOnDisk(root, link);
       if (!disk.ok) throw new ApiError(REPORT_MESSAGES[disk.problem](link));
     }
     if (result.changes.length === 0) return { card: id, changes: [], capture: false };
@@ -120,7 +136,7 @@ export function createCardReport({
     const findings = findingsOf(input);
     if (findings !== null && design) await design.deliver(dir, id, who.chat, findings);
     try {
-      await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(result.card));
+      await writeAtomic(fileIn(root, found.owned.path), serializeCard(result.card));
     } catch (err) {
       throw new ApiError(REPORT_MESSAGES.saveFailed(errorMessage(err)));
     }
