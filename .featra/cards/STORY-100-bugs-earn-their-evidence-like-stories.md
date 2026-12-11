@@ -1,0 +1,48 @@
+---
+id: STORY-100
+type: story
+title: Bugs earn their evidence like stories
+status: New
+parent: FEAT-12
+order: 4
+origin: planned
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+created: 2026-12-11T23:40:00Z
+history:
+  - at: 2026-12-11T23:40:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+As the person running a project, I want a bug to be checked, proven and accepted the same way as a story, so a fixed
+bug reaches Done and its feature can be approved.
+
+## Acceptance criteria
+
+- [ ] The project's checks run for a bug in Acceptance on the branch its fix lives on, at the bug's own commit, locally or from CI. A pass marks it Verified and its linked tests mark it Proven, as for a story.
+- [ ] A bug that is Verified, Proven where it has criteria, and accepted by the user moves to Done on its own, and its feature's approval is no longer held by it.
+- [ ] A new commit on the bug's branch after its checks passed, such as its knowledge commit at Accept, withdraws Verified and the checks run again. A commit that only records the bug's own evidence doesn't.
+- [ ] A failed check shows on the bug's card with the same next steps a story gets.
+- [ ] CHANGELOG.md has a plain-language line under Unreleased.
+
+## Tasks
+
+- [ ] Decide where a bug's evidence is recorded without moving the branch past the commit it was checked at (ADR)
+- [ ] Local checks for a bug on a branch with no checkout of its own
+- [ ] CI results for a bug read from its feature's PR or the commit's status
+- [ ] Done for a bug, and its card's states
+- [ ] Tests: evidence rules for bugs (unit); a server test of a bug checked, accepted and Done; an e2e journey of a bug reaching Done
+
+## Notes
+
+- From the user's answer during STORY-98: "Treat it like a story. Run tests, verify, have user accept, etc".
+- Today checks apply only to stories (review-stages.ts `checksApply`), so a bug is never Verified and never reaches Done.
+- feature-checks.ts never writes results to the card on purpose; reuse its temporary checkout, not its silence.
