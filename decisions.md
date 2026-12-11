@@ -4133,3 +4133,14 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
   - **Feedback routes after the merge**: the card is written where the base has it (`uat-feedback-route.ts`), and the run keeps the feedback list once merged.
   - **A retried bug route finds its bug** rather than filing a second; the Fail note is capped on the server; the failures section's label says whether they were sent. Spec change, locator only: the client "offers to send them again" test finds the unsent section by its new label.
   - **Not fixed here, documented**: other plumbing writers onto an unchecked-out branch can leave a reader with stale git; refreshing git after `commitCardOn` touches every such writer, so it is left for its own bug (ADR 0064 Consequences).
+
+## 2026-12-11 — FEAT-12: Knowledge promotion (shaping, user)
+
+- **At hand-in**: a story's or bug's session promotes what it learned before the work goes to acceptance, while it still has the context.
+- **What**: domain terms (CONTEXT.md), decisions not yet logged (decisions.md, an ADR for big ones), answered and new open questions, and how-to notes and gotchas in a new NOTES.md at the project root. CLAUDE.md and AGENTS.md are never touched.
+- **A final sweep, not a replacement**: agents keep logging as they work; the hand-in adds what's missing and prunes only the story's own entries that turned out unneeded.
+- **Corrections**: wrong terms and notes are fixed in place; a wrong decision is superseded by a new entry, and the old one is marked superseded, so its history stays.
+- **By setting**: Edit writes onto the story's branch and the Accept view lists the changes without ticks; Propose edits lists them ticked in the Accept view, where the user can untick or reword them; Read only, or a project with acceptance off, sends them to the Inbox, where approving writes them to the branch the work merged into.
+- **Bugs too**, the same way.
+- **Stories**: STORY-97 Promote facts at hand-in, STORY-98 Review facts when accepting, STORY-99 Review facts in the Inbox.
+- **Settles the STORY-47 question**: under Propose edits, logging during the work still goes straight in with Undo; the review comes at hand-in, where the story's own unneeded entries can be pruned.
