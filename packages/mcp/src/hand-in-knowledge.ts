@@ -30,7 +30,8 @@ export const HAND_IN_KNOWLEDGE: Tool = {
     "`answer` (moves an open question to decisions.md), `adr` (a new ADR in docs/adr/). `fix: true` corrects a term or note;",
     "`supersedes` replaces a decision; `remove` takes out an entry this card logged. Name an entry by its marker's id or its title.",
     `Only ${ENTRY_FILES.join(", ")} and new ADRs change. Facts already logged are left out, and named.`,
-    "A story session's card is its own; a Dev Lead names a story or bug of its feature, in its worktree.",
+    "A story session's card is its own; a Dev Lead names a story or bug of its feature. A card in a worktree of its own is",
+    "written there; one with none gets a commit on its branch, refused while that branch is checked out.",
     `At most ${HAND_IN_LIMITS.changes} changes; an empty list when there is nothing. A refused hand-in changes nothing.`,
   ].join(" "),
   inputSchema: {

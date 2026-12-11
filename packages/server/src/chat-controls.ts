@@ -27,7 +27,9 @@ export function chatControls(deps: ChatControlDeps): Pick<ChatManager, "controls
       // One change at a time: a change made while another waits on its role lookup applies after it, never under it.
       const done = c.changing.then(async () => {
         await open(id);
-        const rowChanged = await configureChat(c, provider(c.summary.provider), change, (rid) => roles.get(c.dir, rid));
+        const rowChanged = await configureChat(c, provider(c.summary.provider), change, (rid) =>
+          roles.get(c.dir, rid, c.summary.story !== undefined),
+        );
         save();
         if (rowChanged) listChanged(c.dir);
         return controlState(c, provider(c.summary.provider));

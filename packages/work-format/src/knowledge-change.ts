@@ -153,6 +153,18 @@ export function parseStoredChange(raw: unknown): KnowledgeChange | null {
   return one.ok ? one.value : null;
 }
 
+/**
+ * Whether a change, once written, is left out by its id when handed in again: an answer, a supersede, a removal or an
+ * ADR, which the files can't tell apart from one not yet done. A term, a note, a plain decision or a question is
+ * judged by the files instead, so one fixed back, added again after a removal, or restored after the user deleted it
+ * is applied (STORY-97 re-review).
+ */
+export const judgedById = (change: KnowledgeChange): boolean =>
+  change.kind === "answer" ||
+  change.kind === "remove" ||
+  change.kind === "adr" ||
+  (change.kind === "decision" && change.supersedes !== undefined);
+
 const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
 
 /** A change's id: the same change, handed in again, has the same one, so Featra knows it was applied. */

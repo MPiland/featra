@@ -8,7 +8,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { BUSY_RETRY, commitWithCard, type Must } from "./card-commit.ts";
+import { BUSY_RETRY, commitWithCard, type CardWriteGuard, type CommitFile, type Must } from "./card-commit.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
 
@@ -25,14 +25,8 @@ export interface MergeCommitInput {
   message: string;
   /** Other files of the card to delete: its old names, when it was renamed. */
   drop?: readonly string[];
-}
-
-/** What a card write by plumbing expects of its branch (STORY-13 review). */
-export interface CardWriteGuard {
-  /** The commit the caller's scan read the branch at; the write is "busy" when the branch is anywhere else. */
-  parent: string | null;
-  /** A new card's ID: the write is "taken" when the branch already has a card file with that ID. */
-  create?: string;
+  /** Other files written in the same commit (STORY-97's hand-in). */
+  files?: readonly CommitFile[];
 }
 
 export interface RemovedStory {
@@ -150,17 +144,19 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
    * STORY-13's bug filing). "same" when the branch has the card so already, and nothing is committed; "missing" when
    * there is no such branch; "busy", with nothing changed, when the branch can't take it (local changes in the way, or
    * it moved meanwhile); "moved" when it isn't at `guard.parent`, the commit the caller read it at; "taken" when
-   * `guard.create` names a card ID the branch already has.
+   * `guard.create` names a card ID the branch already has; "checkedOut", with nothing changed, when `guard.bare` and a
+   * checkout has the branch.
    */
   async function commitCardOn(
     top: string,
     branch: string,
     input: Omit<MergeCommitInput, "parents">,
     guard: CardWriteGuard,
-  ): Promise<"made" | "same" | "missing" | "busy" | "moved" | "taken"> {
+  ): Promise<"made" | "same" | "missing" | "busy" | "moved" | "taken" | "checkedOut"> {
     const old = await commitOf(top, `refs/heads/${branch}`);
     if (!old) return "missing";
     if (old !== guard.parent) return "moved";
+    if (guard.bare && (await checkoutOf(top, branch)) !== null) return "checkedOut";
     if (guard.create !== undefined) {
       const listed = await git(top, ["ls-tree", "--name-only", old, `${CARDS_DIR}/`]);
       const names = listed.stdout.split(/\r?\n/).filter(Boolean);

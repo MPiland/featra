@@ -5,7 +5,7 @@
  * branch and is read from the owner's copy like the rest of the card. And how the Accept view lists them: by file, each
  * change as a short label and its text.
  */
-import { parseStoredChange, type KnowledgeChange } from "./knowledge-change.ts";
+import { judgedById, parseStoredChange, type KnowledgeChange } from "./knowledge-change.ts";
 import { ADR_DIR, CONTEXT_FILE, ENTRY_FILES, NOTES_FILE } from "./knowledge-files.ts";
 import { LOG_FILES } from "./knowledge-log.ts";
 import type { ChangeRecord } from "./knowledge-plan.ts";
@@ -34,7 +34,7 @@ export interface StoredHandIn {
   written: StoredChange[];
   /** The last hand-in's changes waiting for review. */
   pending: StoredChange[];
-  /** The ids of every change written, so one handed in again is left out, even after it was undone. */
+  /** The ids of the answers, supersedes, removals and ADRs written, so one handed in again is left out. */
   applied: string[];
 }
 
@@ -82,7 +82,7 @@ export const withHandIn = (card: Card, stored: StoredHandIn): Card => ({
   },
 });
 
-/** The ids of the card's changes already written. */
+/** The ids of the card's changes left out when handed in again. */
 export const appliedIds = (stored: StoredHandIn | null): ReadonlySet<string> => new Set(stored?.applied ?? []);
 
 /** Whether a change only added the entries its markers name, so removing them undoes it whole. */
@@ -91,18 +91,13 @@ const onlyAdds = (change: KnowledgeChange) =>
     ? change.fix !== true
     : change.kind === "question" || (change.kind === "decision" && change.supersedes === undefined);
 
-/** `written` with `record` after it; a removal of entries the card only added takes the add out instead. */
-function afterWritten(written: StoredChange[], record: ChangeRecord): StoredChange[] {
-  const adds = record.removed.map((m) => written.find((w) => onlyAdds(w.change) && w.markers.includes(m)));
-  if (record.removed.length > 0 && adds.every(Boolean)) return written.filter((w) => !adds.includes(w));
-  return [...written, { id: record.id, change: record.change, markers: record.markers }];
-}
-
 /**
  * What the card keeps after a hand-in of `records` in state `state`. Written changes add to the ones written before,
- * since those are in the files too, and their ids are applied; one that removes an entry the card only added collapses
- * with it, so the pair leaves no trace in the list. Each hand-in's changes waiting for review replace the last ones
- * (STORY-98), and leave the written ones as they are.
+ * since those are in the files too, and the ids of answers, supersedes, removals and ADRs are applied (`judgedById`).
+ * One that removes an entry the card only added collapses with it: the pair leaves no trace in the list, and the add's
+ * id is no longer applied; a removal is judged by its file first, so the same add and removal can be handed in again.
+ * Each hand-in's changes waiting for review replace the
+ * last ones (STORY-98), and leave the written ones as they are.
  */
 export function nextHandIn(
   before: StoredHandIn | null,
@@ -112,11 +107,21 @@ export function nextHandIn(
   const prior = before ?? { written: [], pending: [], applied: [] };
   if (state === "pending")
     return { ...prior, pending: records.map((r) => ({ id: r.id, change: r.change, markers: [] })) };
-  return {
-    written: records.reduce(afterWritten, prior.written),
-    pending: [],
-    applied: [...new Set([...prior.applied, ...records.map((r) => r.id)])],
-  };
+  let written = prior.written;
+  const applied = new Set(prior.applied);
+  for (const record of records) {
+    const adds = record.removed.map((m) => written.find((w) => onlyAdds(w.change) && w.markers.includes(m)));
+    if (record.removed.length > 0 && adds.every(Boolean)) {
+      written = written.filter((w) => !adds.includes(w));
+      for (const add of adds) if (add) applied.delete(add.id);
+      // The removal's id stays: handed in again once its entry is gone, it is already done (`planHandIn`).
+      applied.add(record.id);
+      continue;
+    }
+    written = [...written, { id: record.id, change: record.change, markers: record.markers }];
+    if (judgedById(record.change)) applied.add(record.id);
+  }
+  return { written, pending: [], applied: [...applied] };
 }
 /** One line of the Accept view's list. */
 interface Described {

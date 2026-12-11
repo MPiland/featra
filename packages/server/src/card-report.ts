@@ -59,11 +59,11 @@ const findingsOf = (input: ReportInput): string | null =>
   input.designReview !== undefined && "findings" in input.designReview ? input.designReview.findings : null;
 
 /**
- * The card a call from the chat `who` (working in `cwd`) reports on, `card` or else its own story, and its working
- * copy: refused unless the chat may report on it, a story session through its own worktree. Shared by `update_card`
- * and `hand_in_knowledge` (STORY-97), so both answer to the same rules.
+ * The card a call from the chat `who` (working in `cwd`) reports on, `card` or else its own story: refused unless the
+ * chat may report on it, a story session through its own worktree. Shared by `update_card` and `hand_in_knowledge`
+ * (STORY-97), so both answer to the same rules.
  */
-export async function reportTarget(
+export async function reportCard(
   { scan: scanDir, leads }: Pick<CardReportDeps, "scan" | "leads">,
   dir: string,
   who: Reporter,
@@ -86,6 +86,21 @@ export async function reportTarget(
   if (who.story !== null && (!found.root || cwd === undefined || !samePath(found.root, cwd))) {
     throw new ApiError(REPORT_MESSAGES.worktreeGone(id));
   }
+  return { id, scan, found, view };
+}
+
+/**
+ * The card a call reports on and the working copy it writes through (`reportCard`'s rules): refused when the card has
+ * no copy of its own checked out.
+ */
+export async function reportTarget(
+  deps: Pick<CardReportDeps, "scan" | "leads">,
+  dir: string,
+  who: Reporter,
+  card: string | undefined,
+  cwd: string | undefined,
+) {
+  const { id, scan, found, view } = await reportCard(deps, dir, who, card, cwd);
   if (view?.readOnly || !found.root) throw new ApiError(REPORT_MESSAGES.noCopy(id));
   return { id, scan, found, root: found.root };
 }

@@ -131,10 +131,18 @@ export function loggedBy(lines: readonly Line[], span: Span, card: string): bool
   return entryMarkerId(lines, span)?.startsWith(`${card.toLowerCase()}-`) === true;
 }
 
-/** The marker ending the entry's title, as written, or "" when it has none. */
+/**
+ * The marker a fix keeps: the last one in the entry's title, even with text after it (the user's own words added
+ * later), or "" when it has none. A fix puts it back at the end, where it says whose the entry is.
+ */
 export const markerText = (lines: readonly Line[], span: Span) => {
-  const id = entryMarkerId(lines, span);
-  return id === null ? "" : entryMarker(id);
+  const ids = [
+    ...titleLines(lines, span)
+      .join(" ")
+      .matchAll(/<!--\s*featra:([\w-]+)\s*-->/g),
+  ].map((m) => m[1]);
+  const id = ids.at(-1);
+  return id === undefined ? "" : entryMarker(id);
 };
 /** Lines of `text` (one or more, "\n" separated) in the file's own line ending. */
 const asLines = (text: string, eol: string): Line[] => text.split("\n").map((t) => ({ text: t, end: eol }));

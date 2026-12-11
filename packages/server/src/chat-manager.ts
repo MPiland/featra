@@ -171,7 +171,7 @@ export function createChatManager({
   async function load(c: Chat) {
     const adapter = provider(c.summary.provider);
     const { events, gone } = await savedHistory(adapter, c.session, c.cwd);
-    const role = gone || !adapter ? null : await roles.get(c.dir, c.summary.role.id);
+    const role = gone || !adapter ? null : await roles.get(c.dir, c.summary.role.id, c.summary.story !== undefined);
     // Closed while reading: the chat is opened afresh when its project is back.
     if (c.events !== null || c.closed) return;
     c.events = withWindow(events, c.window);

@@ -171,6 +171,7 @@ export function createServices({
     lane,
     leads,
     knowledge,
+    gitCommand,
   });
   const agents = createServiceAgents({
     scan: watches.scan,

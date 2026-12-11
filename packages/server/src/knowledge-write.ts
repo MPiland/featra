@@ -1,10 +1,12 @@
 /**
- * Writing a hand-in's files all or none (STORY-97, ADR 0067). Every file is checked against what was read before any
- * is written; then each is written in turn, and if one fails (changed underneath, open in another program, or the
- * card's own write after them) the ones already written are put back. A refused hand-in changes nothing.
+ * Writing a hand-in's files all or none (STORY-97, ADR 0067). Every file is checked before any is written: through a
+ * link, where it lands must still be one of the project's knowledge files, and it must be as it was read. Then each is
+ * written in turn, and if one fails (changed underneath, open in another program, or the card's own write after them)
+ * the ones already written are put back, and the folders made for them taken away. A refused hand-in changes nothing.
  */
-import { realpath, rm } from "node:fs/promises";
-import { errorMessage } from "@featra/work-format";
+import { lstat, realpath, rm, rmdir } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { errorMessage, isKnowledgePath } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { LogFs } from "./log-writer.ts";
 
@@ -17,23 +19,71 @@ export interface PlannedWrite {
   base: string | null;
 }
 
-/** Where a write lands: through a link, its target, so the link stays a link. */
-const target = (path: string) => realpath(path).catch(() => path);
-
-/** The refusal when a file changed since it was read. */
+/** A refusal naming the file. */
 export type ChangedMessage = (name: string) => string;
 
+export interface WriteMessages {
+  /** The file changed since it was read. */
+  changed: ChangedMessage;
+  /** The file is a link to somewhere other than a knowledge file of the project. */
+  outside: ChangedMessage;
+}
+
+/** Resolves links: the platform's `realpath`, unless a test stands in for links this machine can't make. */
+export type RealPath = (path: string) => Promise<string>;
+
 /**
- * Writes every file of `writes`, or none: returns how to put them all back, for when what comes after (the card's
- * write) fails. A failure puts back the ones written and throws an ApiError saying which file and why.
+ * Where a write to `path` lands, links followed, and the folders it makes on the way, outermost first. A file not
+ * there yet lands in its nearest folder that is. Null for a link that leads nowhere: writing it would follow it.
+ */
+async function landing(path: string, real: RealPath): Promise<{ at: string; made: string[] } | null> {
+  const rest: string[] = [];
+  for (let at = path; ; at = dirname(at)) {
+    try {
+      const found = await real(at);
+      const parts = rest.toReversed();
+      const made = parts.slice(0, -1).map((_, i) => join(found, ...parts.slice(0, i + 1)));
+      return { at: join(found, ...parts), made };
+    } catch {
+      const there = await lstat(at).then(
+        () => true,
+        () => false,
+      );
+      if (there || dirname(at) === at) return null;
+      rest.push(basename(at));
+    }
+  }
+}
+
+/** Whether `at` is a knowledge file inside the project whose real folder is `top`. */
+function isKnowledgeIn(top: string, at: string): boolean {
+  const rel = relative(top, at);
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return false;
+  return isKnowledgePath(rel.split(sep).join("/"));
+}
+
+/**
+ * Writes every file of `writes` in the project at `root`, or none: returns how to put them all back, for when what
+ * comes after (the card's write) fails. A failure puts back the ones written and throws an ApiError saying which file
+ * and why.
  */
 export async function writeAllOrNone(
   fs: LogFs,
+  root: string,
   writes: readonly PlannedWrite[],
-  changed: ChangedMessage,
+  messages: WriteMessages,
+  real: RealPath = realpath,
 ): Promise<() => Promise<void>> {
-  const resolved = await Promise.all(writes.map(async (w) => ({ ...w, path: await target(w.path) })));
-  for (const w of resolved) if ((await fs.read(w.path)) !== w.base) throw new ApiError(changed(w.name));
+  const top = await real(root);
+  const resolved = await Promise.all(
+    writes.map(async (w) => {
+      const landed = await landing(w.path, real);
+      if (!landed || !isKnowledgeIn(top, landed.at)) throw new ApiError(messages.outside(w.name));
+      return { ...w, path: landed.at, made: landed.made };
+    }),
+  );
+  for (const w of resolved) if ((await fs.read(w.path)) !== w.base) throw new ApiError(messages.changed(w.name));
+  const made = [...new Set(resolved.flatMap((w) => w.made))];
   const done: typeof resolved = [];
   const undo = async () => {
     for (const w of done.toReversed()) {
@@ -42,11 +92,13 @@ export async function writeAllOrNone(
         if ((await fs.read(w.path)) === w.text) await rm(w.path, { force: true });
       } else await fs.write(w.path, w.base, w.text);
     }
+    // The folders made for new files, deepest first; one the user has put a file in since stays.
+    for (const dir of made.toSorted((a, b) => b.length - a.length)) await rmdir(dir).catch(() => undefined);
   };
   for (const w of resolved) {
     let failure: unknown = null;
     try {
-      if ((await fs.write(w.path, w.text, w.base)) === "changed") failure = new ApiError(changed(w.name));
+      if ((await fs.write(w.path, w.text, w.base)) === "changed") failure = new ApiError(messages.changed(w.name));
     } catch (err) {
       failure = err instanceof ApiError ? err : new ApiError(errorMessage(err));
     }

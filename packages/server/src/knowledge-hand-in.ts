@@ -1,30 +1,25 @@
 /**
  * A story's or bug's hand-in (STORY-97, ADR 0067): the knowledge changes its session submits when the work is done.
- * Who may hand in for a card is `update_card`'s rule (`reportTarget`); what the changes do is work-format's
- * `planHandIn`. Only a card in its own worktree hands in, so nothing lands in the feature's checkout or the user's
- * folder. Under Edit this writes the changes into that worktree (so onto the story's branch), all or none, NOTES.md
- * created if missing; under Propose edits nothing is written yet. Either way the list is kept on the card, for the
- * Accept view (and, later, review: STORY-98, STORY-99). Nothing is committed: the agent commits with its work.
+ * Who may hand in for a card is `update_card`'s rule (`reportCard`); what the changes do is work-format's `planHandIn`.
+ * Nothing ever lands in the user's folder or another checkout: a card in its own worktree writes there (so onto its
+ * branch, and the agent commits with its work), all or none; a card on a branch nobody has checked out (a bug filed on
+ * a feature, say) gets one commit on that branch, made by plumbing, with the files and the card or nothing. A card on
+ * a branch that is checked out is refused. Under Propose edits no file changes. Either way the list is kept on the
+ * card, for the Accept view (and, later, review: STORY-98, STORY-99).
  */
 import { randomBytes } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import {
-  ADR_DIR,
-  ADR_INDEX,
-  adrTitle,
   appliedIds,
   errorMessage,
   handInOf,
-  isEntryFile,
   nextHandIn,
   parseHandIn,
   planHandIn,
-  readKnowledgeTexts,
+  readOnlyReason,
   reportCardError,
   serializeCard,
   withHandIn,
-  type AdrFile,
-  type EntryFile,
   type HandInInput,
   type HandInResult,
   type KnowledgePermission,
@@ -33,18 +28,29 @@ import {
 import { ApiError } from "./api-error.ts";
 import { fileIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { REPORT_MESSAGES, reportTarget, type CardReportDeps } from "./card-report.ts";
+import { REPORT_MESSAGES, reportCard, type CardReportDeps } from "./card-report.ts";
+import { locationKey } from "./collect.ts";
+import type { runGit } from "./git-run.ts";
+import { diskCopy, readKnowledge, treeCopy } from "./knowledge-copy.ts";
 import { writeAllOrNone, type PlannedWrite } from "./knowledge-write.ts";
 import { nodeLogFs, type LogFs } from "./log-writer.ts";
+import { createMergeGit } from "./merge-git.ts";
 
 export const HAND_IN_ERRORS = {
   kind: (id: string) => `${id} isn't a story or a bug: only they hand in knowledge.`,
   refused: (errors: string[]) => `Nothing handed in. ${errors.join(" ")}`,
   changed: (file: string) => `${file} changed while Featra wrote it: hand in again.`,
-  noWorktree: (id: string) =>
-    `${id} isn't in a worktree of its own, so its changes would land in the feature's checkout or the project's ` +
-    "folder. Hand in from the card's worktree once it is started.",
+  outside: (file: string) =>
+    `${file} is a link to a file that isn't one of the project's knowledge files. Nothing handed in.`,
+  checkedOut: (id: string, branch: string, path: string) =>
+    `${id} is on ${branch}, which is checked out at ${path}, and Featra doesn't write a hand-in into a checkout. ` +
+    `Switch that folder to another branch, or start ${id} in a worktree of its own, then hand in again.`,
+  noBranch: (branch: string) => `The branch ${branch} is gone, so nothing was handed in.`,
+  moved: (branch: string) => `The branch ${branch} changed while Featra wrote the hand-in: hand in again.`,
 } as const;
+
+/** The hand-in's commit, on a branch nobody has checked out. */
+export const handInMessage = (id: string) => `${id}: knowledge handed in`;
 
 export interface KnowledgeHandInDeps extends Pick<CardReportDeps, "scan" | "leads"> {
   now: () => Date;
@@ -58,9 +64,20 @@ export interface KnowledgeHandInDeps extends Pick<CardReportDeps, "scan" | "lead
   newId?: () => string;
   /** Writes the card's file; atomically, by default. */
   writeCard?: (path: string, text: string) => Promise<void>;
+  gitCommand?: string;
+  /** The platform's git, which a test may stand in for. */
+  gitRun?: typeof runGit;
 }
 
 const listDir = (dir: string) => readdir(dir).catch(() => [] as string[]);
+
+/** What a hand-in commits onto a branch: the card, and the files written with it. */
+interface BranchHandIn {
+  id: string;
+  path: string;
+  text: string;
+  writes: PlannedWrite[];
+}
 
 /** Hands in knowledge for stories and bugs, through the card lane. */
 export function createKnowledgeHandIn({
@@ -73,26 +90,10 @@ export function createKnowledgeHandIn({
   list = listDir,
   newId = () => randomBytes(4).toString("hex"),
   writeCard = writeAtomic,
+  gitCommand,
+  gitRun,
 }: KnowledgeHandInDeps) {
-  /** Each entry file's name in `root`: the one there whatever its case (context.md stays context.md), else Featra's. */
-  async function entryNames(root: string): Promise<(file: EntryFile) => string> {
-    const names = await list(root);
-    return (file) =>
-      names.includes(file) ? file : (names.find((n) => n.toLowerCase() === file.toLowerCase()) ?? file);
-  }
-
-  /** The project's ADRs, by their titles, and the ADR index's text. */
-  async function adrsIn(root: string): Promise<{ adrs: AdrFile[]; index: string | null }> {
-    const dir = fileIn(root, ADR_DIR);
-    const names = (await list(dir)).filter((n) => /^\d{4}-.*\.md$/i.test(n));
-    const adrs = await Promise.all(
-      names.map(async (name) => {
-        const text = await fs.read(fileIn(dir, name)).catch(() => null);
-        return { name, title: text === null ? null : adrTitle(text) };
-      }),
-    );
-    return { adrs, index: await fs.read(fileIn(dir, ADR_INDEX)).catch(() => null) };
-  }
+  const git = createMergeGit(gitCommand, gitRun);
 
   async function handIn(
     dir: string,
@@ -101,52 +102,84 @@ export function createKnowledgeHandIn({
     input: HandInInput,
     cwd: string | undefined,
   ): Promise<HandInResult> {
-    const { id, scan: found, found: owned, root } = await reportTarget({ scan, leads }, dir, who, input.card, cwd);
-    const card = owned.owned.card;
+    const { id, scan: found, found: owned } = await reportCard({ scan, leads }, dir, who, input.card, cwd);
+    const { card, owner, path: cardPath } = owned.owned;
     if (card.type !== "story" && card.type !== "bug") throw new ApiError(HAND_IN_ERRORS.kind(id));
-    if (owned.owned.owner.kind !== "worktree") throw new ApiError(HAND_IN_ERRORS.noWorktree(id));
     const closed = reportCardError(card, found.collected.config);
     if (closed !== null) throw new ApiError(closed);
-    const state = (await knowledge(dir)) === "edit" ? "written" : "pending";
 
-    const names = await entryNames(root);
-    const files = await readKnowledgeTexts((f) => fs.read(fileIn(root, names(f))));
-    const { adrs, index } = await adrsIn(root);
+    // Where it lands: the card's own worktree, or else a commit on its branch, which no checkout may have.
+    const top = found.collected.paths.top;
+    const branch = owner.kind === "main" ? found.collected.git.baseBranch : owner.branch;
+    const root = owner.kind === "worktree" ? owned.root : null;
+    const noCopy = readOnlyReason(owned.owned, true, found.collected.git.baseBranch);
+    if (noCopy !== null || (owner.kind === "worktree" && !root)) throw new ApiError(REPORT_MESSAGES.noCopy(id));
+    let at: { root: string } | { commit: string };
+    if (root) at = { root };
+    else {
+      const checkout = owned.root ?? (await git.checkoutOf(top, branch));
+      if (checkout) throw new ApiError(HAND_IN_ERRORS.checkedOut(id, branch, checkout));
+      const parent = found.collected.heads.get(locationKey(owner));
+      if (!parent) throw new ApiError(REPORT_MESSAGES.noCopy(id));
+      at = { commit: parent };
+    }
+
+    const state = (await knowledge(dir)) === "edit" ? "written" : "pending";
+    const copy =
+      "root" in at ? diskCopy(at.root, (f) => fs.read(f), list) : treeCopy(git, top, at.commit, HAND_IN_ERRORS.outside);
+    const read = await readKnowledge(copy);
     const before = handInOf(card);
-    const plan = planHandIn(files, input.changes, {
+    const plan = planHandIn(read.files, input.changes, {
       card: id,
       date: now().toISOString().slice(0, 10),
       session,
       newId,
-      adrs,
-      adrIndex: index,
+      adrs: read.adrs,
+      adrIndex: read.index,
       applied: appliedIds(before),
     });
     if (!plan.ok) throw new ApiError(HAND_IN_ERRORS.refused(plan.errors));
 
     const writes: PlannedWrite[] =
       state === "written"
-        ? Object.entries(plan.texts).map(([path, text]) => {
-            const name = isEntryFile(path) ? names(path) : path;
-            const base = isEntryFile(path) ? files[path] : path === `${ADR_DIR}/${ADR_INDEX}` ? index : null;
-            return { name, path: fileIn(root, name), text, base };
+        ? Object.entries(plan.texts).map(([planned, text]) => {
+            const file = read.place(planned);
+            return { name: file.path, path: root ? fileIn(root, file.path) : file.path, text, base: file.base };
           })
         : [];
-    const undo = await writeAllOrNone(fs, writes, HAND_IN_ERRORS.changed);
-
     const after = nextHandIn(before, state, plan.records);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
-      try {
-        await writeCard(fileIn(root, owned.owned.path), serializeCard(withHandIn(card, after)));
-      } catch (err) {
-        await undo().catch(() => undefined);
-        throw new ApiError(REPORT_MESSAGES.saveFailed(errorMessage(err)));
-      }
+      const text = serializeCard(withHandIn(card, after));
+      if ("root" in at) await writeIn(at.root, cardPath, text, writes);
+      else await commitOn(top, branch, at.commit, { id, path: cardPath, text, writes });
       await scan(dir);
     }
-    const written = writes.map((w) => w.name);
-    return { card: id, state, files: written, kept: plan.kept.length, already: plan.already };
+    return { card: id, state, files: writes.map((w) => w.name), kept: plan.kept.length, already: plan.already };
   }
+
+  /** Writes the files into the worktree at `root`, then the card; all or none. */
+  async function writeIn(root: string, cardPath: string, text: string, writes: PlannedWrite[]) {
+    const undo = await writeAllOrNone(fs, root, writes, HAND_IN_ERRORS);
+    try {
+      await writeCard(fileIn(root, cardPath), text);
+    } catch (err) {
+      await undo().catch(() => undefined);
+      throw new ApiError(REPORT_MESSAGES.saveFailed(errorMessage(err)));
+    }
+  }
+
+  /** One commit on `branch`, on the commit the scan read: the files and the card, or nothing. */
+  async function commitOn(top: string, branch: string, parent: string, { id, path, text, writes }: BranchHandIn) {
+    const files = writes.map((w) => ({ path: w.path, text: w.text }));
+    const input = { path, text, message: handInMessage(id), files };
+    const done = await git.commitCardOn(top, branch, input, { parent, bare: true });
+    if (done === "missing") throw new ApiError(HAND_IN_ERRORS.noBranch(branch));
+    if (done === "moved" || done === "busy") throw new ApiError(HAND_IN_ERRORS.moved(branch));
+    if (done === "checkedOut") {
+      throw new ApiError(HAND_IN_ERRORS.checkedOut(id, branch, (await git.checkoutOf(top, branch)) ?? branch));
+    }
+  }
+
   return {
     /**
      * Hands in `params` for the chat `who` (labelled `session` in the entries, working in `cwd`): checked, then applied

@@ -140,7 +140,7 @@ describe("a refused write", () => {
 });
 
 describe("where a hand-in writes", () => {
-  it("is refused for a card with no worktree of its own, so nothing lands in the feature's checkout or the user's folder", async () => {
+  it("is refused for a card whose branch is checked out, so nothing lands in the feature's checkout or the user's folder", async () => {
     // The user has the feature's branch checked out in the project's folder, so STORY-7, which isn't started, has a
     // working copy there: the feature's checkout, and the user's own folder.
     const feature = w.repo
@@ -158,7 +158,8 @@ describe("where a hand-in writes", () => {
         .flatMap((l) => (l.startsWith("worktree ") ? [l.slice("worktree ".length)] : []));
       expect(trees.length).toBeGreaterThan(1);
       for (const tree of [w.dir, ...trees]) expect((await text(tree, "NOTES.md")) ?? "").not.toContain("Stray");
-      expect(answered).toMatchObject({ ok: false, error: HAND_IN_ERRORS.noWorktree("STORY-7") });
+      // STORY-97 re-review: the refusal now says where the branch is checked out, as a card with none hands in by commit.
+      expect(answered).toMatchObject({ ok: false, error: HAND_IN_ERRORS.checkedOut("STORY-7", feature, w.repo.main) });
     } finally {
       w.repo.git(w.repo.main, "checkout", "--force", home);
       await rm(join(w.repo.main, "NOTES.md"), { force: true });
@@ -178,16 +179,57 @@ describe("where a hand-in writes", () => {
     expect(await text(five(), "context.md")).toContain("- **Hand-in** — What a session learned.");
   });
 
+  it("finds the ADR folder by its own name whatever its case, and numbers on from the ADRs in it", async () => {
+    await mkdir(join(five(), "Docs", "ADR"), { recursive: true });
+    await writeFile(join(five(), "Docs", "ADR", "0001-use-a-lane.md"), "# 1. Use a lane\n");
+    const adr = { kind: "adr", title: "Hand-ins", context: "C.", decision: "D.", consequences: "E." };
+    expect(await handIn(session, { changes: [adr] })).toMatchObject({
+      ok: true,
+      result: { files: ["Docs/ADR/0002-hand-ins.md"] },
+    });
+    expect(await readdir(join(five(), "Docs", "ADR"))).toEqual(["0001-use-a-lane.md", "0002-hand-ins.md"]);
+  });
+
   it.skipIf(!linkable)("writes through a link to the file it points to, and keeps the link", async () => {
     await mkdir(join(five(), "docs"), { recursive: true });
-    await writeFile(join(five(), "docs", "questions.md"), (await text(five(), "open-questions.md")) ?? "");
+    await writeFile(join(five(), "docs", "open-questions.md"), (await text(five(), "open-questions.md")) ?? "");
     await rm(join(five(), "open-questions.md"));
-    await symlink(join("docs", "questions.md"), join(five(), "open-questions.md"), "file");
+    await symlink(join("docs", "open-questions.md"), join(five(), "open-questions.md"), "file");
     const question = { kind: "question", question: "Who reads the link?", context: "Everyone." };
     expect(await handIn(session, { changes: [question] })).toMatchObject({ ok: true });
     expect((await lstat(join(five(), "open-questions.md"))).isSymbolicLink()).toBe(true);
-    expect(await text(join(five(), "docs"), "questions.md")).toContain("Who reads the link?");
+    expect(await text(join(five(), "docs"), "open-questions.md")).toContain("Who reads the link?");
   });
+
+  it.skipIf(!linkable)(
+    "is refused through a link to CLAUDE.md, or out of the project, which stay as they were",
+    async () => {
+      const outside = join(tmpdir(), `featra-outside-${process.pid}.md`);
+      await writeFile(join(five(), "CLAUDE.md"), "# Instructions\n");
+      await writeFile(outside, "Not the project's.\n");
+      const kept = await text(five(), "NOTES.md");
+      const note = { kind: "note", topic: "Through a link", note: "Nowhere it may go." };
+      try {
+        for (const [target, was] of [
+          ["CLAUDE.md", "# Instructions\n"],
+          [outside, "Not the project's.\n"],
+        ] as const) {
+          await rm(join(five(), "NOTES.md"), { force: true });
+          await symlink(target, join(five(), "NOTES.md"), "file");
+          expect(await handIn(session, { changes: [note] })).toMatchObject({
+            ok: false,
+            error: HAND_IN_ERRORS.outside("NOTES.md"),
+          });
+          expect(await readFile(target === outside ? outside : join(five(), target), "utf8")).toBe(was);
+        }
+      } finally {
+        await rm(join(five(), "NOTES.md"), { force: true });
+        await rm(join(five(), "CLAUDE.md"), { force: true });
+        await rm(outside, { force: true });
+        if (kept !== null) await writeFile(join(five(), "NOTES.md"), kept);
+      }
+    },
+  );
 });
 
 /** A run's system prompt, as text. */
@@ -204,6 +246,14 @@ describe("what a session is told", () => {
     expect(prompt(nine.run)).toContain(JSON.stringify(handInRule("propose")).slice(1, -1));
     expect(nine.run.heard[0]).toContain(storyHandIn("propose"));
     expect(handInRule("propose")).toContain("they wait for review");
+
+    // A Developer chat that owns no story or bug card has nothing to hand in, so it is told nothing of one.
+    const own = (await w.window.ask("chat.start", { dir: w.dir, role: "developer" })).result as { id: string };
+    const runs = w.claude.runs.length;
+    await w.window.ask("chat.send", { id: own.id, text: "Look around." });
+    await w.until(() => (w.claude.runs[runs]?.heard.length ?? 0) === 1);
+    expect(prompt(w.claude.runs[runs]!)).toContain("You are a Developer");
+    expect(prompt(w.claude.runs[runs]!)).not.toContain(HAND_IN_TOOL);
 
     // Under Read only no story starts, and a Developer chat is told nothing of a hand-in.
     await setting("read-only");

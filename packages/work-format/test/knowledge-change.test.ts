@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HAND_IN_LIMITS, HAND_IN_MESSAGES, knowledgeFile, parseHandIn } from "../src/index.ts";
+import { HAND_IN_LIMITS, HAND_IN_MESSAGES, isKnowledgePath, knowledgeFile, parseHandIn } from "../src/index.ts";
 
 const one = (change: unknown) => parseHandIn({ changes: [change] });
 
@@ -26,6 +26,33 @@ describe("the knowledge files a hand-in may name", () => {
       42,
     ])
       expect(knowledgeFile(path)).toBeNull();
+  });
+});
+
+describe("where a link may take a hand-in's write", () => {
+  it("lands on a knowledge file in the project, whatever its case or folder", () => {
+    for (const path of [
+      "NOTES.md",
+      "context.md",
+      "docs/open-questions.md",
+      "Docs/ADR/0002-a.md",
+      "docs/adr/README.md",
+    ]) {
+      expect(isKnowledgePath(path)).toBe(true);
+    }
+  });
+
+  it("never on CLAUDE.md, AGENTS.md, another file, or out of the project", () => {
+    for (const path of [
+      "CLAUDE.md",
+      "claude.md",
+      "docs/AGENTS.md",
+      "README.md",
+      "docs/adr/x/0001-a.md",
+      "../NOTES.md",
+    ]) {
+      expect(isKnowledgePath(path)).toBe(false);
+    }
   });
 });
 

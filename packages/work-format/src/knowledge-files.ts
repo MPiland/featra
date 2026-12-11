@@ -36,5 +36,18 @@ export function knowledgeFile(raw: unknown): EntryFile | `${typeof ADR_DIR}/${st
   return adr ? `${ADR_DIR}/${parts[2]}` : null;
 }
 
+/**
+ * Whether `path`, "/" separated and relative to the project's folder, may take a hand-in's write once links are
+ * followed (STORY-97 review): an entry file, in any folder (a project may keep its knowledge in `docs/` and link it),
+ * or a `.md` file directly in `docs/adr/` (an ADR or its index), whatever the case. Never CLAUDE.md or AGENTS.md.
+ */
+export function isKnowledgePath(path: string): boolean {
+  const parts = path.split("/");
+  if (parts.some((p) => p === "" || p === "." || p === "..")) return false;
+  const name = (parts.at(-1) ?? "").toLowerCase();
+  if (ENTRY_FILES.some((f) => f.toLowerCase() === name)) return true;
+  return parts.length === 3 && `${parts[0]}/${parts[1]}`.toLowerCase() === ADR_DIR && /^[\w.-]+\.md$/i.test(name);
+}
+
 /** Whether `path` is one of the files a hand-in adds entries to (not an ADR). */
 export const isEntryFile = (path: string): path is EntryFile => ENTRY_FILES.some((f) => f === path);

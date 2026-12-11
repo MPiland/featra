@@ -25,12 +25,12 @@ async function handIn(agent: Client, params: Record<string, unknown>) {
   return agent.socket.next((f) => f.id === id);
 }
 
-/** STORY-5's card as the card pane gets it. */
 /** The changes kept on a card, written and waiting. */
 const stored = (card: Parameters<typeof handInOf>[0]) => {
   const kept = handInOf(card);
   return kept && { written: kept.written.map((c) => c.change), pending: kept.pending.map((c) => c.change) };
 };
+/** STORY-5's card as the card pane gets it. */
 const view = async () => (await w.window.ask("card.watch", { dir: w.dir, id: "STORY-5" })).result as CardView;
 const NOTE = { kind: "note", topic: "Unit suites", note: "Run them one at a time." } as const;
 const TERM = { kind: "term", term: "Hand-in", definition: "What a session learned, handed in at the end." } as const;

@@ -107,7 +107,8 @@ describe("a hand-in kept on its card", () => {
     const before = nextHandIn(null, "written", [record(note, ["story-97-a"])]);
     const after = nextHandIn(before, "written", [record(remove, [], ["story-97-a"])]);
     expect(after.written).toEqual([]);
-    expect(after.applied).toEqual([changeId(note), changeId(remove)]);
+    // STORY-97 re-review: the add's id goes with the pair; the removal's stays, judged by its file first.
+    expect(after.applied).toEqual([changeId(remove)]);
     const fix: KnowledgeChange = { kind: "note", topic: "Unit suites", note: "Two.", fix: true };
     const fixed = nextHandIn(null, "written", [record(fix, [])]);
     const kept = nextHandIn(fixed, "written", [record(remove, [], ["story-97-hand"])]);

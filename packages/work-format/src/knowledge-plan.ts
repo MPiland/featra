@@ -7,7 +7,7 @@
  */
 import { same } from "./card-report-input.ts";
 import { ADR_INDEX, adrName, formatAdr, withAdrRow, type AdrFile } from "./knowledge-adr.ts";
-import { changeId, type KnowledgeChange } from "./knowledge-change.ts";
+import { changeId, judgedById, type KnowledgeChange } from "./knowledge-change.ts";
 import {
   addDetail,
   detailsOf,
@@ -61,7 +61,7 @@ export interface PlanContext {
   adrs: readonly AdrFile[];
   /** The ADR index's text, to add a new ADR's row to; null or left out when there is none. */
   adrIndex?: string | null;
-  /** The ids of the card's changes already written: handed in again, they are left out. */
+  /** The ids of the card's answers, supersedes, removals and ADRs already written: handed in again, left out. */
   applied?: ReadonlySet<string>;
 }
 
@@ -117,6 +117,8 @@ export function planHandIn(files: KnowledgeTexts, changes: readonly KnowledgeCha
   // The markers the change being applied writes, and those of the entries it removes.
   let markers: string[] = [];
   let removed: string[] = [];
+  // Whether the removal being applied was written before (its id applied).
+  let removedBefore = false;
   const markerId = () => {
     const id = `${ctx.card.toLowerCase()}-${ctx.newId()}`;
     markers.push(id);
@@ -223,6 +225,10 @@ export function planHandIn(files: KnowledgeTexts, changes: readonly KnowledgeCha
         return true;
       }
       case "remove": {
+        // The files decide first: an entry that is there again is removed again; one gone that this card removed is
+        // already done.
+        const there = findEntry(lines(change.file), change.entry);
+        if (!there.ok && there.reason === "missing" && removedBefore) return false;
         const found = find(n, change.file, change.entry, `entry "${change.entry}"`);
         if (!found.ok) return false;
         if (!loggedBy(lines(change.file), found.span, ctx.card)) {
@@ -243,11 +249,14 @@ export function planHandIn(files: KnowledgeTexts, changes: readonly KnowledgeCha
     const id = changeId(change);
     markers = [];
     removed = [];
-    if (seen.has(id)) {
-      already.push(change);
-      continue;
+    removedBefore = change.kind === "remove" && seen.has(id);
+    if (judgedById(change)) {
+      if (seen.has(id) && change.kind !== "remove") {
+        already.push(change);
+        continue;
+      }
+      seen.add(id);
     }
-    seen.add(id);
     if (apply(i + 1, change)) records.push({ id, change, markers, removed });
     else if (errors.length === 0) already.push(change);
   }
