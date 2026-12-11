@@ -34,14 +34,11 @@ import { readableAttachments, readAttachments, readImage } from "./chat-images.t
 import { createGit } from "./git.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
-import { readAgentTools, readAppAutoMerge, readKnowledge, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { readAgentTools, readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
 import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
-import { createClaudeReader } from "./claude-reader.ts";
-import { createCodexReader } from "./codex-reader.ts";
-import { createRoleRegistry, rolesWithHandIn } from "./role-registry.ts";
 import { nodeRoleFs } from "./role-fs.ts";
-import { createRoleWatches } from "./role-watch.ts";
+import { createServiceRoles } from "./services-roles.ts";
 import { createWorkWatches } from "./work-watch.ts";
 import { createScanner } from "./work-scan.ts";
 import type { ServiceOptions, Services } from "./services-options.ts";
@@ -98,14 +95,7 @@ export function createServices({
   const watched = { scan: watches.scan, observe: watches.observe, allowed, settings: checkSettings, now, lane, log };
   const checks = createStoryChecks({ ...watched, timeoutMs: checkTimeoutMs });
   const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
-  const roles = createRoleRegistry({
-    fs: roleFs,
-    readers: [createClaudeReader(roleFs), createCodexReader(roleFs)],
-    log,
-  });
-  const roleWatches = createRoleWatches(roles, log, roleWatchFolder);
-  const knowledge = readKnowledge(dataDir);
-  const chatRoles = rolesWithHandIn(roles, knowledge);
+  const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());
   // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
   const attachments = readableAttachments(dataDir, log);
