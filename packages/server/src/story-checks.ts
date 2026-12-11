@@ -41,6 +41,7 @@ export interface StoryChecksDeps {
   limit?: number;
   /** How long one command may run before it is killed. */
   timeoutMs?: number;
+  gitCommand?: string;
 }
 
 /**
@@ -91,6 +92,7 @@ export function createStoryChecks({
   log,
   limit = 2,
   timeoutMs,
+  gitCommand,
 }: StoryChecksDeps) {
   const states = new Map<string, CardChecks>();
   const slots = new Map<string, { pending: boolean; settled: Promise<void> }>();
@@ -132,7 +134,7 @@ export function createStoryChecks({
 
   /** The evidence of `outcome` on the story's owner copy, read fresh in the lane; false when the story left review. */
   const record = (dir: string, id: string, outcome: CheckOutcome) =>
-    recordEvidence({ scan: scanDir, lane, now }, dir, id, outcome);
+    recordEvidence({ scan: scanDir, lane, now, gitCommand }, dir, id, outcome);
 
   /** One run: null when it ran, else why not. The result is written only if nothing newer was asked for meanwhile. */
   async function execute(dir: string, id: string, stale: () => boolean): Promise<string | null> {

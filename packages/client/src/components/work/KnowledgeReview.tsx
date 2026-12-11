@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   changeName,
   describeChange,
@@ -73,6 +73,15 @@ function KnowledgeReview({ id, items, drafts, onChange }: ReviewProps) {
 
 function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items"> & { item: KnowledgeReviewItem }) {
   const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const form = useRef<HTMLDivElement>(null);
+  // Edit moves focus into the form, to its first field; Done and Undo edits bring it back to Edit.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (editing && !opened.current) form.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+    opened.current = editing;
+  }, [editing]);
+  const backToEdit = () => editButton.current?.focus();
   const draft = draftOf(drafts, item.id);
   const shown = shownChange(item, draft);
   const name = changeName(item.change);
@@ -95,20 +104,28 @@ function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items">
             </span>
           ))}
         </span>
-        {item.fields.length > 0 && !editing && (
+        {item.fields.length > 0 && (
           <Button
+            ref={editButton}
             variant="ghost"
             size="sm"
             label={KNOWLEDGE_REVIEW_COPY.editOf(name)}
-            aria-controls={formId}
-            onClick={() => setEditing(true)}
+            aria-expanded={editing}
+            aria-controls={editing ? formId : undefined}
+            onClick={() => setEditing(!editing)}
           >
             {KNOWLEDGE_REVIEW_COPY.edit}
           </Button>
         )}
       </div>
       {editing && (
-        <div id={formId} className="knowledge-review-edit" role="group" aria-label={KNOWLEDGE_REVIEW_COPY.editOf(name)}>
+        <div
+          ref={form}
+          id={formId}
+          className="knowledge-review-edit"
+          role="group"
+          aria-label={KNOWLEDGE_REVIEW_COPY.editOf(name)}
+        >
           {item.fields.map((f) => {
             const value = draft.fields[f.name] ?? fieldText(item.change, f.name);
             const field = {
@@ -133,11 +150,25 @@ function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items">
             </p>
           )}
           <div className="knowledge-review-edit-actions">
-            <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setEditing(false);
+                backToEdit();
+              }}
+            >
               {KNOWLEDGE_REVIEW_COPY.done}
             </Button>
             {edited && (
-              <Button variant="ghost" size="sm" onClick={() => onChange(withoutEdits(drafts, item.id))}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  onChange(withoutEdits(drafts, item.id));
+                  backToEdit();
+                }}
+              >
                 {KNOWLEDGE_REVIEW_COPY.reset}
               </Button>
             )}

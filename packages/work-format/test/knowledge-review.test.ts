@@ -7,6 +7,7 @@ import {
   acceptedWithKnowledge,
   acceptReview,
   buildCardView,
+  buildWorkList,
   changeId,
   evidenceState,
   handInOf,
@@ -16,12 +17,17 @@ import {
   nextHandIn,
   normalizeCardView,
   normalizeReviewItems,
+  normalizeWorkList,
   recordEvidence,
   reviewedChanges,
   reviewFields,
   reviewGroups,
+  renamedOnto,
   rewordChange,
   sentBackStory,
+  unnumbered,
+  verifiedBehind,
+  withCheckEvidence,
   withHandIn,
   type Card,
   type ChangeRecord,
@@ -94,6 +100,12 @@ describe("rewording a change", () => {
     expect(rewordChange(TERM, { kind: "note" }).ok).toBe(false);
   });
 
+  it("shows a problem in one change's form without its place in a list (review nit)", () => {
+    const error = rewordChange(TERM, { definition: " " });
+    expect(error.ok ? null : unnumbered(error.error)).toBe('"definition" is required: give it as text.');
+    expect(unnumbered("Other.")).toBe("Other.");
+  });
+
   it("names a change in a problem by what it is called, not its place in the list", () => {
     expect(namedProblems(["Change 2: no longer fits.", "Other."], [TERM, NOTE])).toEqual([
       '"Unit suites": no longer fits.',
@@ -105,8 +117,11 @@ describe("rewording a change", () => {
 describe("the changes an accept writes", () => {
   const list = [TERM, NOTE, DECISION];
 
-  it("are all the waiting ones, as handed in, with no review (an Accept from a Work row or a chat)", () => {
-    expect(reviewedChanges(pending(list), undefined)).toEqual({ ok: true, value: list });
+  it("need a review while any wait: an Accept from a Work row or a chat writes none unseen (review fix 6)", () => {
+    const needed = { ok: false, error: KNOWLEDGE_REVIEW_MESSAGES.needed };
+    expect(reviewedChanges(pending(list), undefined)).toEqual(needed);
+    expect(reviewedChanges(pending(list), null)).toEqual(needed);
+    expect(reviewedChanges([], undefined)).toEqual({ ok: true, value: [] });
   });
 
   it("are the ticked ones, in their order, each as reworded; unticked ones are dropped", () => {
@@ -162,6 +177,14 @@ describe("the changes an accept writes", () => {
     expect(reviewedChanges(pending(list), [{ id: changeId(TERM), keep: true, fields: { definition: 3 } }])).toEqual(
       shape,
     );
+  });
+
+  it("finds the terms and notes a rewording renamed onto a name already in their file (review nit)", () => {
+    const renamed = { ...TERM, term: "Owner copy" };
+    const fixed = { ...NOTE, fix: true as const, topic: "Elsewhere" };
+    // Left out as already there: the renamed term is caught; one handed in under its name, or a fix, is not.
+    expect(renamedOnto(pending(list), [renamed, TERM, fixed, DECISION])).toEqual([renamed]);
+    expect(renamedOnto(pending(list), [{ ...NOTE, topic: "UNIT SUITES" }])).toEqual([]);
   });
 
   it("refuses a rewording the rules refuse, naming the change", () => {
@@ -237,6 +260,45 @@ describe("accepting with knowledge", () => {
     expect(evidenceState(next)).toMatchObject({ accepted: true, verified: false });
     expect(next.status).toBe("Acceptance");
     expect(next.history.find((e) => e.field === "evidence" && e.to === "unverified")?.by).toBe("system");
+  });
+});
+
+const checkedAt = (head: string) =>
+  withCheckEvidence(inAcceptance(), config, { passed: true, acs: [], head }, "system", at(4));
+
+describe("Verified given for a commit the branch has left (review fix 3)", () => {
+  it("is behind when checks ran locally at another commit than the branch's tip", () => {
+    expect(verifiedBehind(checkedAt("aaa"), { tip: "bbb", pushed: null })).toBe(true);
+    expect(verifiedBehind(checkedAt("aaa"), { tip: "aaa", pushed: "zzz" })).toBe(false);
+  });
+
+  it("is behind, when CI gave it (no commit named), while the branch has commits not pushed", () => {
+    const ci = verified(inAcceptance());
+    expect(verifiedBehind(ci, { tip: "bbb", pushed: "aaa" })).toBe(true);
+    expect(verifiedBehind(ci, { tip: "aaa", pushed: "aaa" })).toBe(false);
+    expect(verifiedBehind(ci, { tip: "aaa", pushed: null })).toBe(false);
+  });
+
+  it("is never behind when not Verified, or when the branch is gone", () => {
+    expect(verifiedBehind(inAcceptance(), { tip: "bbb", pushed: "aaa" })).toBe(false);
+    expect(verifiedBehind(checkedAt("aaa"), { tip: null, pushed: null })).toBe(false);
+  });
+});
+
+const rowOf = (card: Card) => {
+  const owned = { card, owner: MAIN, shownFrom: MAIN, path: `${card.id}.md` };
+  const list = buildWorkList({ cards: [owned], stale: [], problems: [] }, config);
+  return { list, rows: list.epics.flatMap((e) => e.features.flatMap((f) => f.stories)) };
+};
+
+describe("the Work row of a story whose knowledge changes wait (review fix 6)", () => {
+  it("says so, so its Accept opens the card where they are reviewed; it survives the socket", () => {
+    const waiting = withHandIn(inAcceptance(), waitingOn([TERM]));
+    const { list, rows } = rowOf(waiting);
+    expect(rows[0]).toMatchObject({ awaiting: true, review: true });
+    expect(normalizeWorkList(JSON.parse(JSON.stringify(list)))).toEqual(list);
+    expect(rowOf(inAcceptance()).rows[0]?.review).toBeUndefined();
+    expect(rowOf(withHandIn(inAcceptance(), waitingOn([]))).rows[0]?.review).toBeUndefined();
   });
 });
 

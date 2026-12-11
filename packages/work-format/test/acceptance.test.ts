@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  acceptedWithKnowledge,
   acceptanceRefusal,
+  acceptsOnBranch,
   acceptedStory,
   ACCEPT_MESSAGES,
   awaitingAcceptance,
@@ -33,6 +35,8 @@ import { at, config, moves, story } from "./fixtures.ts";
 
 const waiting = (): Card => moves(story("STORY-1", "FEAT-1"), [1, "In Progress"], [2, "In Review"], [3, "Acceptance"]);
 const verified = (card: Card) => recordEvidence(card, "verified", "system", at(4));
+const viewOf = (card: Card) =>
+  buildCardView({ card, owner: MAIN, shownFrom: MAIN, path: "c.md" }, true, { config, cards: [card] });
 const researcher = (card: Card): Card => ({ ...card, role: "researcher" });
 const lenient: ProjectConfig = { ...config, requireAccept: false };
 
@@ -218,6 +222,28 @@ describe("Send back (AC3)", () => {
     ).toEqual(before.history);
   });
 
+  // STORY-98: an Accept whose knowledge commit then fails its checks leaves the story accepted and unverified; Merge
+  // refuses it, so Send back is the way out. It clears the Accept, and the user accepts again once it's fixed.
+  it("takes back an accepted story whose Verified was lost, clearing the Accept (STORY-98)", () => {
+    // Accepted with knowledge that moved its branch: Verified withdrawn, and its checks then fail on the new commit.
+    const accepted = acceptedWithKnowledge(verified(waiting()), config, null, true, at(5));
+    expect(evidenceState(accepted)).toMatchObject({ accepted: true, verified: false });
+    expect(sendBackRefusal(accepted, "STORY-1", config)).toBeNull();
+    // Accepted before its checks ever passed, it waits for them: Send back stays refused (AC4).
+    const waitingForChecks = acceptedStory(waiting(), config, "user", at(5));
+    expect(sendBackRefusal(waitingForChecks, "STORY-1", config)).toBe(ACCEPT_MESSAGES.accepted("STORY-1"));
+    const back = sentBackStory(accepted, config, "Checks fail.", false, "user", at(6));
+    expect(back.status).toBe("In Progress");
+    expect(evidenceState(back).accepted).toBe(false);
+    expect(normalizeCardView(JSON.parse(JSON.stringify(viewOf(accepted))))?.sendBack).toBe(true);
+    expect(viewOf(waiting()).sendBack).toBeUndefined();
+    const done = acceptedStory(verified(waiting()), config, "user", at(5));
+    expect(done.status).toBe("Done");
+    expect(sendBackRefusal(done, "STORY-1", config)).toBe(ACCEPT_MESSAGES.accepted("STORY-1"));
+    const lenientAccepted = verified(acceptedStory(waiting(), lenient, "user", at(5)));
+    expect(sendBackRefusal(lenientAccepted, "STORY-1", lenient)).toBe(ACCEPT_MESSAGES.accepted("STORY-1"));
+  });
+
   it("reads a criterion as one line", () => {
     expect(reasonAsCriterion("  a\n\n b\t c ")).toBe("a b c");
   });
@@ -282,5 +308,23 @@ describe("the Work row follows the card pane on read-only copies (AC1)", () => {
     expect(rows()).toEqual([true]);
     expect(rows(() => true)).toEqual([true]);
     expect(rows(() => false)).toEqual([false]);
+  });
+
+  it("offers Accept on a bug its feature's branch owns, though no checkout has the branch (STORY-98)", () => {
+    const bug = { ...waiting(), id: "BUG-1", type: "bug" as const };
+    const feature = { kind: "feature" as const, branch: "feature/1-x" };
+    const owned = (shownFrom: typeof feature | typeof MAIN) => ({
+      card: bug,
+      owner: feature,
+      shownFrom,
+      path: "BUG-1.md",
+    });
+    expect(acceptsOnBranch(owned(feature))).toBe(true);
+    expect(acceptsOnBranch(owned(MAIN))).toBe(false);
+    expect(acceptsOnBranch({ ...owned(feature), card: waiting() })).toBe(false);
+    expect(acceptsOnBranch({ ...owned(feature), ownerUnread: true })).toBe(false);
+    const list = buildWorkList({ cards: [owned(feature)], stale: [], problems: [] }, config, () => false);
+    const rows = [...list.epics.flatMap((e) => e.features.flatMap((f) => f.stories)), ...(list.bugs ?? [])];
+    expect(rows.map((s) => [s.id, s.awaiting])).toEqual([["BUG-1", true]]);
   });
 });

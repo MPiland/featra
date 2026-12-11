@@ -12,7 +12,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Leave feedback during a test run that isn't a failure. The Dev Lead turns it into a draft card or a roadmap entry, and the run shows which. It doesn't hold the feature back.
 - Test a web app right beside its test scenarios. If the project has a dev server, the test run starts it and shows the app in the browser next to the scenarios, or tells you why it can't. Annotations you make while a scenario is open go to the Dev Lead with that scenario's failure or your feedback.
 - When a story finishes, its agent hands in what it learned: new terms, decisions, answered questions and how-to notes. If agents may edit the project's knowledge, they're written on the story's branch and listed by file when you accept it. New projects also get a NOTES.md for how-to notes.
-- If agents may only propose knowledge edits, what a story or bug hands in waits for you when you accept it. Untick what you don't want or reword it, and Accept writes the rest on its branch. If a change no longer fits the file, nothing is written and Accept tells you which change. Bugs now have Accept too.
+- If agents may only propose knowledge edits, what a story or bug hands in waits for you when you accept it. Untick what you don't want or reword it, and Accept writes the rest on its branch. If a change no longer fits the file, nothing is written and Accept tells you which change. Bugs now have Accept too, even when their feature's branch isn't checked out. While changes wait, Accept on a Work row opens the card so you can review them, and Merge waits until you accept.
 
 ### Fixed
 

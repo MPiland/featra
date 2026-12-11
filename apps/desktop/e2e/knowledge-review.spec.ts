@@ -78,6 +78,16 @@ test("a story's waiting knowledge changes are reviewed at Accept: unticked dropp
     expect(onBranch("CONTEXT.md")).not.toContain("handed in when it finishes");
     expect(onBranch("decisions.md")).toContain("Keep hand-ins on the card");
     expect(git(repo.dir, "ls-tree", "--name-only", branch, "NOTES.md").trim()).toBe("");
+
+    // What the user sees after Accept: accepted, not yet Verified, as its checks must pass on the new commit; Accept and
+    // the review are gone.
+    const ladder = card.getByRole("list", { name: "Evidence" });
+    await expect(ladder).toContainText("Accepted: yes", { timeout: 30_000 });
+    await expect(ladder).toContainText("Verified: no");
+    await expect(card.getByRole("button", { name: `Accept ${id}` })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: `Accept ${id}` })).toHaveCount(0);
+    await expect(review).toHaveCount(0);
+    await uxShot(page, "feat12-accept-knowledge-accepted", card);
     await app.close();
   } finally {
     await running?.close().catch(() => {});

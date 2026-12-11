@@ -13,10 +13,10 @@ import {
 import { normalizeAbandonWarning, type AbandonWarning } from "@featra/work-format/abandon-copy";
 import { errorMessage, isRecord } from "@featra/work-format/guards";
 import type { ReviewedChange } from "@featra/work-format";
-import type { PrChecks, PrState } from "@featra/work-format/prs";
 import type { ServerClient } from "./server-client.ts";
 
 export type { CardEdit, CardUpdateResult, CardView };
+export { PR_COPY } from "./pr-copy.ts";
 
 /** What a card watch hears: the card now (null when it's gone or not yet read), and why it's out of date. */
 export interface CardUpdate {
@@ -175,20 +175,6 @@ export const CARD_COPY = {
     output: "Failing output",
   },
   count: (done: number, total: number, what: string) => `${done} of ${total} ${what}`,
-} as const;
-
-/** A story's PR on its card and its Work row (STORY-11). */
-export const PR_COPY = {
-  create: "Create PR",
-  opening: "Opening PR…",
-  state: { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" } satisfies Record<PrState, string>,
-  checks: {
-    passing: "Checks passing",
-    failing: "Checks failing",
-    pending: "Checks running",
-  } satisfies Record<Exclude<PrChecks, "none">, string>,
-  mark: { passing: "✓", failing: "✗", pending: "…" } satisfies Record<Exclude<PrChecks, "none">, string>,
-  report: "Test report",
 } as const;
 
 const review = (call: Promise<unknown>): Promise<ReviewResult> =>

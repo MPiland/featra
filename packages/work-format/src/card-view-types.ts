@@ -113,6 +113,10 @@ export interface CardView {
   prState?: CardPr;
   /** True on a story waiting in Acceptance, which Accept and Send back apply to (STORY-23); absent otherwise. */
   awaiting?: true;
+  /** True on an accepted story still in Acceptance that isn't Verified, which Send back clears (STORY-98). */
+  sendBack?: true;
+  /** True on a bug waiting while its feature's branch has no checkout (STORY-98): Accept commits onto that branch. */
+  acceptOnBranch?: true;
   /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
   knowledge?: KnowledgeGroup[];
   /** On a story or bug waiting in Acceptance, its hand-in's changes waiting for review (STORY-98); absent when none. */
@@ -152,78 +156,16 @@ export const CONTAINER_STATUS_LABELS: Readonly<Record<string, string>> = {
   cancelled: "Cancelled",
 };
 
-/** Fields edited as text: the whole field, or one AC or task by its index. */
-export type CardTextField = "title" | "description" | "notes";
-export type CardItemField = "ac" | "task";
-
-/**
- * One change from the pane. `from` is the value the pane showed: when the owner's copy has another value now, the
- * edit is refused rather than written over it.
- */
-export type CardEdit =
-  | { field: CardTextField; from: string; to: string }
-  | { field: CardItemField; index: number; from: string; to: string }
-  | { field: "status"; from: string; to: string }
-  | { field: "parent"; from: string | null; to: string | null };
+export * from "./card-params.ts";
 
 export type CardUpdateResult = { ok: true; view: CardView } | { ok: false; error: string; view: CardView | null };
 
-const TEXT_FIELDS: readonly CardTextField[] = ["title", "description", "notes"];
-const ITEM_FIELDS: readonly CardItemField[] = ["ac", "task"];
 const TYPES: readonly CardView["type"][] = ["epic", "feature", "story", "bug"];
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const textOrNull = (v: unknown) => (typeof v === "string" ? v : null);
-const isText = (v: unknown): v is string => typeof v === "string";
-const isTextOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
-const isIndex = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const list = <T>(raw: unknown, item: (r: Record<string, unknown>) => T): T[] =>
   Array.isArray(raw) ? raw.filter(isRecord).map(item) : [];
-
-/** A `CardEdit` read from the socket, or null when it isn't one. */
-export function parseCardEdit(raw: unknown): CardEdit | null {
-  if (!isRecord(raw)) return null;
-  const { field, from, to } = raw;
-  if (isOneOf(TEXT_FIELDS, field) && isText(from) && isText(to)) return { field, from, to };
-  if (isOneOf(ITEM_FIELDS, field) && isIndex(raw.index) && isText(from) && isText(to))
-    return { field, index: raw.index, from, to };
-  if (field === "status" && isText(from) && isText(to)) return { field, from, to };
-  if (field === "parent" && isTextOrNull(from) && isTextOrNull(to)) return { field, from, to };
-  return null;
-}
-
-/** The `{ dir, id }` params of `card.watch`, or null. */
-export function cardParams(params: unknown): { dir: string; id: string } | null {
-  if (!isRecord(params) || typeof params.dir !== "string" || !params.dir) return null;
-  return typeof params.id === "string" && params.id ? { dir: params.dir, id: params.id } : null;
-}
-
-/** The `{ dir, id, held }` params of `story.hold`, or null. */
-export function holdParams(params: unknown): { dir: string; id: string; held: boolean } | null {
-  const p = cardParams(params);
-  return p && isRecord(params) && typeof params.held === "boolean" ? { ...p, held: params.held } : null;
-}
-
-/** The `{ dir, id, edit }` params of `card.update`, or null. */
-export function cardUpdateParams(params: unknown): { dir: string; id: string; edit: CardEdit } | null {
-  const p = cardParams(params);
-  const edit = isRecord(params) ? parseCardEdit(params.edit) : null;
-  return p && edit ? { ...p, edit } : null;
-}
-
-/** The `{ dir, id, reason }` params of `draft.sendBack`, or null. An empty reason is the method's to refuse. */
-export function sendBackParams(params: unknown): { dir: string; id: string; reason: string } | null {
-  const p = cardParams(params);
-  return p && isRecord(params) && typeof params.reason === "string" ? { ...p, reason: params.reason } : null;
-}
-
-/** The `{ dir, id, reason, addCriterion }` params of `story.sendBack`, or null. An empty reason is the method's to refuse. */
-export function storySendBackParams(
-  params: unknown,
-): { dir: string; id: string; reason: string; addCriterion: boolean } | null {
-  const p = sendBackParams(params);
-  return p && isRecord(params) ? { ...p, addCriterion: params.addCriterion === true } : null;
-}
 
 const option = (r: Record<string, unknown>): CardOption => ({ value: textOrNull(r.value), label: text(r.label) });
 
@@ -305,6 +247,8 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...checksOf(raw.checks),
     ...prOf(raw.prState),
     ...(raw.awaiting === true ? { awaiting: true as const } : {}),
+    ...(raw.sendBack === true ? { sendBack: true as const } : {}),
+    ...(raw.acceptOnBranch === true ? { acceptOnBranch: true as const } : {}),
     ...(raw.startable === true ? { startable: true as const } : {}),
     ...(raw.mergeable === true ? { mergeable: true as const } : {}),
     ...(raw.abandonable === true ? { abandonable: true as const } : {}),

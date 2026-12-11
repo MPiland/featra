@@ -102,6 +102,28 @@ describe("accepting a story whose hand-in waits for review", () => {
     expect(await accept(keepAll([FIX]))).toMatchObject({ ok: false, error: KNOWLEDGE_REVIEW_MESSAGES.stale });
   });
 
+  it("refuses an Accept with no review while changes wait: a Work row's or a chat's writes none unseen", async () => {
+    const tip = git(w.repo.main, "rev-parse", branch());
+    expect(await accept()).toMatchObject({ ok: false, error: KNOWLEDGE_REVIEW_MESSAGES.needed });
+    expect(git(w.repo.main, "rev-parse", branch())).toBe(tip);
+    expect(evidenceState(await w.card("STORY-5", five())).accepted).toBe(false);
+  });
+
+  it("refuses a term renamed to one its file already has, naming it, instead of dropping it unseen", async () => {
+    const context = (await text(five(), "CONTEXT.md")) ?? "";
+    await writeFile(join(five(), "CONTEXT.md"), `${context}\n- **Owner copy** — The card's own file.\n`);
+    git(five(), "add", "CONTEXT.md");
+    git(five(), "commit", "-q", "-m", "Log the owner copy");
+    const tip = git(w.repo.main, "rev-parse", branch());
+    const review = [...keepAll([NOTE, DECISION]), { id: changeId(REVIEW), keep: true, fields: { term: "Owner copy" } }];
+    expect(await accept(review)).toMatchObject({
+      ok: false,
+      error: KNOWLEDGE_REVIEW_MESSAGES.taken("Owner copy", "CONTEXT.md"),
+    });
+    expect(git(w.repo.main, "rev-parse", branch())).toBe(tip);
+    expect(evidenceState(await w.card("STORY-5", five())).accepted).toBe(false);
+  });
+
   it("writes the ticked changes, as edited, by one commit on its branch, and drops the unticked one", async () => {
     const tip = git(w.repo.main, "rev-parse", branch());
     const review = [

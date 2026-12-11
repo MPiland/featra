@@ -10,9 +10,8 @@
 import {
   checksApply,
   checksWhere,
-  GITHUB_COPY,
+  evidenceState,
   isMerged,
-  prContent,
   prIsOpen,
   stageCategory,
   type CardPr,
@@ -29,11 +28,12 @@ import type { CiReportDeps } from "./ci-report.ts";
 import { recordEvidence } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import { githubRemote } from "./github-detect.ts";
-import { createPr, openPrFor, pushStory, readPrAt, PR_NOTES } from "./github-prs.ts";
+import { pushStory, readPrAt, PR_NOTES } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { ciRead, headIsStale, UNVERIFY } from "./pr-ci.ts";
 import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
+import { openStoryPr, PR_REFUSALS } from "./story-pr-open.ts";
 import { recordPr } from "./story-pr-record.ts";
 import { baseOf, keyOf, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
 import type { Scan } from "./work-scan.ts";
@@ -53,10 +53,7 @@ export interface StoryPrsDeps extends CiReportDeps {
   onMerged?: (dir: string, id: string) => Promise<void>;
 }
 
-export const PR_REFUSALS = {
-  notReady: "Only a story in review, with its own folder, can open a PR.",
-  hasPr: "This story already has a PR.",
-} as const;
+export { PR_REFUSALS };
 
 export function createStoryPrs(deps: StoryPrsDeps) {
   const { scan: scanDir, observe, allowed, settings, now, timers, log, lane = createCardLane() } = deps;
@@ -69,6 +66,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
   const usable = new Map<string, boolean>();
   let closed = false;
 
+  const evidenceDeps = { scan: scanDir, lane, now, gitCommand: deps.gitCommand };
   const refreshUse = async (dir: string) => {
     const use = (await settings.githubUse(dir)).usable;
     usable.set(dir, use);
@@ -80,33 +78,10 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     void work.finally(() => inFlight.delete(work));
     return work;
   };
-  /** Evidence is recorded only for a project still watched. */
-  const evidence = (dir: string, id: string, outcome: typeof UNVERIFY) =>
-    closed || !seen.has(dir) ? false : recordEvidence({ scan: scanDir, lane, now }, dir, id, outcome);
+  /** Evidence is recorded only for a project still watched, and dropped when read for a commit the branch left. */
+  const evidence = (dir: string, id: string, outcome: typeof UNVERIFY, readAt?: string) =>
+    closed || !seen.has(dir) ? false : recordEvidence(evidenceDeps, dir, id, outcome, readAt);
   const proven = createCiProven({ ...deps, record: evidence });
-
-  /** Pushes and opens (or adopts) story `id`'s PR; null once it has one, else why not. */
-  async function openNow(dir: string, id: string): Promise<string | null> {
-    const scan = await scanDir(dir);
-    const found = ownedIn(scan, id);
-    if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return PR_REFUSALS.notReady;
-    const { card } = found.owned;
-    if (!checksApply(card, scan.collected.config)) return PR_REFUSALS.notReady;
-    if (card.pr) return null;
-    const base = baseOf(scan, card);
-    if (!card.branch) return PR_NOTES.branch;
-    const remote = await githubRemote(dir, deps.gitCommand);
-    if (!remote) return GITHUB_COPY.noRemote;
-    const pushed = await pushStory(found.root, remote, base, card.branch, deps);
-    if (pushed !== null) return pushed;
-    const pr =
-      (await openPrFor(dir, { head: card.branch, base, repo: remote.repo }, deps)) ??
-      (await createPr(dir, { base, head: card.branch, ...prContent(card) }, deps));
-    if (typeof pr === "string") return pr;
-    read.set(keyOf(dir, id), { url: pr.url, status: pr.status, head: pr.head });
-    await recordPr({ scan: scanDir, lane, now }, dir, id, pr.url);
-    return null;
-  }
 
   /** Opens story `id`'s PR, showing Opening meanwhile and the reason on the card when it can't. */
   function open(dir: string, id: string): Promise<string | null> {
@@ -137,14 +112,28 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     if (!closed) void poller.now(dir);
   }
 
+  /** Pushes story `id` again in the background, tracked, unless a push of it is under way. */
+  const pushing = new Set<string>();
+  function pushOnce(dir: string, id: string): Promise<void> {
+    const key = keyOf(dir, id);
+    if (pushing.has(key)) return Promise.resolve();
+    pushing.add(key);
+    return track(pushAgain(dir, id).finally(() => pushing.delete(key)));
+  }
+
   async function openShown(dir: string, id: string): Promise<string | null> {
     const key = keyOf(dir, id);
     opening.add(key);
     notes.delete(key);
     await push(dir);
-    let note: string | null;
+    let note: string | null = null;
     try {
-      note = await openNow(dir, id);
+      const pr = await openStoryPr(scanDir, dir, id, deps);
+      if (pr === null || typeof pr === "string") note = pr;
+      else {
+        read.set(key, { url: pr.url, status: pr.status, head: pr.head });
+        await recordPr(evidenceDeps, dir, id, pr.url);
+      }
     } catch (err) {
       note = `${PR_NOTES.open}: ${err instanceof Error ? err.message : String(err)}`;
     }
@@ -184,9 +173,14 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       }
       if (ci && checksApply(card, config)) {
         const outcome = await ciRead(dir, card, pr, last?.url === card.pr ? last.head : undefined, deps);
-        await evidence(dir, card.id, outcome);
+        // A pass counts only for the commit it was read for, checked again in the lane (STORY-98).
+        await evidence(dir, card.id, outcome, outcome.passed === true ? (pr.head ?? undefined) : undefined);
         changed = (await proven.read(dir, card, config, pr)) || changed;
       }
+      // An accepted story whose branch has commits its PR lacks (its accepted knowledge, STORY-98) is pushed again,
+      // until a push takes: the one after Accept may have failed.
+      if (checksApply(card, config) && evidenceState(card).accepted && (await headIsStale(dir, card, pr, deps)))
+        void pushOnce(dir, card.id);
     }
     if (changed) await push(dir);
   }
@@ -278,7 +272,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
 
     /** Story `id`'s branch has a commit of Featra's own (its accepted knowledge, STORY-98): pushed to its PR, if any. */
     pushAgain: (dir: string, id: string): Promise<void> =>
-      usable.get(dir) === true ? track(pushAgain(dir, id)) : Promise.resolve(),
+      usable.get(dir) === true ? pushOnce(dir, id) : Promise.resolve(),
 
     /** The window regained focus: read every project's open PRs soon. */
     focus: () => poller.focus(),

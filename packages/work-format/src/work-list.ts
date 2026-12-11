@@ -2,8 +2,9 @@
  * Builds the Work list from the owner copies: epics, their features, the features' stories, and the counts. Every
  * count comes from the rollups (ADR 0003) at the moment the list is built; nothing here is stored.
  */
-import { awaitingAcceptance } from "./acceptance.ts";
+import { acceptsOnBranch, awaitingAcceptance } from "./acceptance.ts";
 import { isMerged } from "./history.ts";
+import { reviewWaits } from "./knowledge-review.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
 import { draftedBy, needsReview } from "./card-draft-guard.ts";
@@ -73,6 +74,7 @@ function storyRow(
   const tone = stageTone(card.status, config);
   const held = marks.holds.get(card.id);
   const notMerged = notMergedOf(card);
+  const awaiting = editable.has(card.id) && awaitingAcceptance(card, config);
   const ev = evidenceState(card);
   const proofs = card.acs.map((ac, i): AcProof =>
     ev.provenAcs.includes(i + 1) ? "passed" : ac.test ? "linked" : "none",
@@ -92,7 +94,8 @@ function storyRow(
     session: card.sessions.at(-1) ?? null,
     ladder: evidenceLadder(ev, proofs),
     stopped: stoppedIn(card, tone),
-    awaiting: editable.has(card.id) && awaitingAcceptance(card, config),
+    awaiting,
+    ...(awaiting && reviewWaits(card) ? { review: true as const } : {}),
     mergeable: marks.mergeable.has(card.id),
     merged: isMerged(card),
     ...(held === undefined ? {} : { held }),
@@ -181,7 +184,8 @@ export function buildWorkList(
   /** Whether the card can be edited where it is: Accept and Send back show only then, as in the card pane. */
   canEdit: (owned: OwnedCard) => boolean = () => true,
 ): WorkList {
-  const editable = new Set(resolution.cards.filter(canEdit).map((o) => o.card.id));
+  // Where Accept is offered: a copy that can be edited, or a bug accepted onto its feature's branch (STORY-98).
+  const editable = new Set(resolution.cards.filter((o) => canEdit(o) || acceptsOnBranch(o)).map((o) => o.card.id));
   const marks: RowMarks = {
     mergeable: new Set(
       resolution.cards.filter((o) => mergeRefusal(o, o.card.id, config, canEdit(o)) === null).map((o) => o.card.id),

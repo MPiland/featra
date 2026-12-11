@@ -101,4 +101,43 @@ describe("accepting a bug whose hand-in waits for review", () => {
       await writeFile(join(w.dir, ".featra", "config.yaml"), "version: 1\nknowledge: propose\n");
     }
   });
+
+  it("is accepted from anywhere when no checkout has its feature's branch: one commit with its knowledge", async () => {
+    // The Dev Lead hands in for a bug only while its feature's branch isn't checked out, as here.
+    const filed = await w.window.ask("bug.file", {
+      dir: w.dir,
+      title: "Lost scroll",
+      description: "",
+      cause: "FEAT-2",
+      placement: "feature:FEAT-2",
+    });
+    bug = (filed.result as { id: string }).id;
+    const id = Math.floor(Math.random() * 1e9);
+    lead.socket.send({ id, method: "knowledge.handIn", params: { card: bug, changes: [NOTE_TOO] } });
+    expect(await lead.socket.next((f) => f.id === id)).toMatchObject({ ok: true, result: { state: "pending" } });
+    const file = bugFile();
+    const waiting = setStatus(bugCard(), "Acceptance", "dev-lead", "2026-11-10T12:00:00Z");
+    await w.repo.commitOn(feature, (tree) => writeFile(join(tree, file), serializeCard(waiting)), "Fixed");
+    const tip = git("rev-parse", feature);
+
+    // The Work row and the card offer Accept, with the review, though the card can't be edited here.
+    const view = await w.window.ask("card.watch", { dir: w.dir, id: bug });
+    expect(view.result).toMatchObject({ awaiting: true, acceptOnBranch: true, readOnly: expect.any(String) });
+    const review = [{ id: changeId(NOTE_TOO), keep: true }];
+    expect(await w.window.ask("story.accept", { dir: w.dir, id: bug, review })).toMatchObject({ ok: true });
+
+    // One commit on the branch: the note and the accepted card together.
+    expect(git("rev-parse", `${feature}~1`)).toBe(tip);
+    expect(git("log", "-1", "--format=%s", feature)).toBe(acceptKnowledgeMessage(bug));
+    expect(git("diff", "--name-only", `${feature}~1`, feature).split("\n").toSorted()).toEqual(
+      [file, "NOTES.md"].toSorted(),
+    );
+    expect(git("show", `${feature}:NOTES.md`)).toContain("- **Scroll** — The list keeps its place.");
+    const card = bugCard();
+    expect(evidenceState(card).accepted).toBe(true);
+    expect(handInOf(card)?.pending).toEqual([]);
+    expect(card.status).toBe("Acceptance");
+  });
 });
+
+const NOTE_TOO: KnowledgeChange = { kind: "note", topic: "Scroll", note: "The list keeps its place." };

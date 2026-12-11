@@ -92,7 +92,13 @@ export function Story({ story }: { story: StoryRow }) {
       <span className="story-meta" data-actions="row">
         <StoryAgent id={story.id} />
         {story.awaiting && (
-          <AcceptStory id={story.id} actions={agents.acceptance} into={below} sendBack={story.type !== "bug"} />
+          <AcceptStory
+            id={story.id}
+            actions={agents.acceptance}
+            into={below}
+            sendBack={story.type !== "bug"}
+            review={story.review ? () => open(story.id) : undefined}
+          />
         )}
         <MergeStory id={story.id} mergeable={story.mergeable} merge={agents.merge} besideAccept={story.awaiting} />
         <HoldStory id={story.id} held={story.held} hold={agents.hold} />

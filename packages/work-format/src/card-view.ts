@@ -2,7 +2,7 @@
  * A card as the card pane shows it (ADR 0017): its text, evidence marks, each AC's proof, and the status and parent
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
-import { awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
+import { acceptedUnverified, acceptsOnBranch, awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
@@ -136,6 +136,8 @@ export function buildCardView(
     ...(checks ? { checks } : {}),
     ...(prState ? { prState } : {}),
     ...(awaiting ? { awaiting: true as const } : {}),
+    ...(awaiting && readOnly !== null && acceptsOnBranch(owned) ? { acceptOnBranch: true as const } : {}),
+    ...(canSendBack && acceptedUnverified(card, ctx.config) ? { sendBack: true as const } : {}),
     ...(knowledge ? { knowledge } : {}),
     ...(review ? { review } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),

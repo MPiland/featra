@@ -6,16 +6,19 @@
  * story's session as a message first and only then writes the history, the stage and the optional criterion, as for a
  * draft (send-then-record.ts). A bug takes Accept too (STORY-98). Accept first writes the knowledge changes its hand-in
  * left waiting that the user's review keeps (knowledge-accept.ts), so a change that no longer fits leaves it unaccepted.
+ * A bug whose feature's branch no checkout has is accepted by one commit on that branch, with its knowledge.
  */
 import {
   acceptanceRefusal,
   acceptedWithKnowledge,
+  acceptsOnBranch,
   sendBackRefusal,
   ACCEPT_MESSAGES,
   SEND_BACK_MAX,
   sendBackMessage,
   sentBackStory,
   toIso,
+  verifiedBehind,
   type Card,
   type ProjectConfig,
 } from "@featra/work-format";
@@ -68,26 +71,53 @@ export function createStoryAcceptance({
     refusalOf = acceptanceRefusal,
   ) => marks.mark(dir, id, (card, config) => refusalOf(card, id, config), MESSAGES, change);
 
+  /**
+   * Accepts a bug whose feature's branch no checkout has (STORY-98): the Accept and the knowledge kept are one commit on
+   * the branch, made from its card there, which the same refusals as any Accept are checked on.
+   */
+  async function acceptOnBranch(dir: string, id: string, review: unknown) {
+    const scan = await scanDir(dir);
+    const found = ownedIn(scan, id);
+    if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
+    const { config } = scan.collected;
+    const at = toIso(now());
+    await knowledge.acceptOnBranch(scan, found.owned, review, (card, stored) => {
+      const refused = acceptanceRefusal(card, id, config);
+      if (refused !== null) throw new ApiError(refused);
+      return acceptedWithKnowledge(card, config, stored, false, at);
+    });
+    await scanDir(dir);
+  }
+
   return {
     /**
      * Records the user's Accept on story or bug `id`, and moves it to Done when it is also Verified (or needs Accept
-     * only). The knowledge changes waiting on it are written first, as `review` keeps them (all, without one).
+     * only). The knowledge changes waiting on it are written first, as `review` keeps them; one is needed while any wait.
      */
     async accept(dir: string, id: string, review?: unknown): Promise<null> {
-      const moved = await lane.exclusive(async () => {
+      const unpushed = await lane.exclusive(async () => {
+        const onBranch = ownedIn(await scanDir(dir), id);
+        if (onBranch && !onBranch.root && acceptsOnBranch(onBranch.owned)) {
+          await acceptOnBranch(dir, id, review);
+          return false;
+        }
         await fresh(dir, id);
         const scan = await scanDir(dir);
         const found = ownedIn(scan, id);
         if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
         const landed = await knowledge.land(scan, found.owned, review);
-        // Only a story's own branch is verified at its tip; a bug's commit lands on its feature's branch.
-        const own = landed?.moved === true && found.owned.owner.kind === "worktree";
+        // Only a story's own branch is verified at its tip; a bug's commit lands on its feature's branch. What is
+        // decided from the branch as it is now, so a retry after a failed card write still sees the commit.
+        const own = found.owned.owner.kind === "worktree";
+        const branch = own ? await knowledge.branchAt(scan, found.owned) : { tip: null, pushed: null };
+        const behind = (own && landed?.moved === true) || verifiedBehind(found.owned.card, branch);
         const at = toIso(now());
-        await mark(dir, id, (card, config) => acceptedWithKnowledge(card, config, landed?.stored ?? null, own, at));
-        return own;
+        await mark(dir, id, (card, config) => acceptedWithKnowledge(card, config, landed?.stored ?? null, behind, at));
+        return found.owned.card.pr !== null && branch.tip !== null && branch.tip !== branch.pushed;
       });
-      // Outside the lane: pushing again reads the PR, and may write the card's evidence through the lane itself.
-      if (moved) await pushAgain(dir, id);
+      // In the background, outside the lane: pushing reads the PR and may write the card's evidence through the lane,
+      // and the Accept is done whatever the network does. A push that fails is tried again by the PR poller.
+      if (unpushed) void pushAgain(dir, id).catch(() => undefined);
       return null;
     },
 

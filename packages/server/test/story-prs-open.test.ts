@@ -6,7 +6,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GITHUB_COPY, serializeCard } from "@featra/work-format";
+import { GITHUB_COPY, recordAcceptance, serializeCard } from "@featra/work-format";
 import { detectGithubUse } from "../src/github-detect.ts";
 import { PR_REFUSALS } from "../src/story-prs.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
@@ -116,6 +116,21 @@ describe("a story moving into review (AC2)", () => {
     w.repo.commit(w.tree, "STORY-1: knowledge accepted");
     await w.prs.pushAgain(w.repo.main, "STORY-1");
     const tip = w.repo.git(w.tree, "rev-parse", "HEAD").trim();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(tip);
+    expect(await w.callsOf("api")).toHaveLength(1);
+  });
+
+  it("pushes an accepted story's commits its PR lacks at the next read, when the push after Accept failed", async () => {
+    await w.start();
+    await w.moveOn("In Review");
+    await w.moveOn("Acceptance");
+    // Accepted, its knowledge committed, and the push after Accept never got there.
+    await w.repo.write(w.tree, recordAcceptance(await w.read(), true, "user", w.clock.now().toISOString()));
+    w.repo.commit(w.tree, "STORY-1: knowledge accepted");
+    const tip = w.repo.git(w.tree, "rev-parse", "HEAD").trim();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).not.toBe(tip);
+    await w.prs.refresh(w.repo.main);
+    await w.settle();
     expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(tip);
     expect(await w.callsOf("api")).toHaveLength(1);
   });

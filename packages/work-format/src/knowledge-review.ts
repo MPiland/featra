@@ -28,6 +28,8 @@ export const KNOWLEDGE_REVIEW_MESSAGES = {
   field: (name: string, field: string) => `"${name}" has no "${field}" to reword.`,
   noFit: (problems: string[]) => `Not accepted: a knowledge change no longer fits. ${problems.join(" ")}`,
   wording: (problem: string) => `Not accepted. ${problem}`,
+  needed: "Review the knowledge changes in the card first.",
+  taken: (name: string, file: string) => `Not accepted: ${file} already has "${name}". Give it another name.`,
 } as const;
 
 const field = (name: string, label: string, long = false): ReviewField => ({ name, label, long });
@@ -69,6 +71,24 @@ export const fieldText = (change: KnowledgeChange, name: string): string => {
 /** The waiting changes as the Accept view lists them. */
 export const reviewItems = (pending: readonly StoredChange[]): KnowledgeReviewItem[] =>
   pending.map((p) => ({ id: p.id, change: p.change, fields: reviewFields(p.change) }));
+
+/** A problem with one change, without the "Change n: " a list's problem starts with: the form shows it by the change. */
+export const unnumbered = (problem: string): string => problem.replace(/^Change \d+: /, "");
+
+/** Whether knowledge changes wait on `card` for the user's review: its Accept is where they are reviewed. */
+export const reviewWaits = (card: Pick<Card, "extra">): boolean => (handInOf(card)?.pending.length ?? 0) > 0;
+
+/** A term's or note's kind and name, whatever its case: what its file already having it is judged by. */
+const named = (c: KnowledgeChange) => `${c.kind}:${changeName(c).toLowerCase()}`;
+
+/**
+ * The kept terms and notes that `already` left out because the review renamed them to a name their file already has:
+ * none may be, or the Accept would drop them unseen. One handed in under that name is left out as before.
+ */
+export function renamedOnto(pending: readonly StoredChange[], already: readonly KnowledgeChange[]): KnowledgeChange[] {
+  const handed = new Set(pending.map((p) => named(p.change)));
+  return already.filter((c) => (c.kind === "term" || c.kind === "note") && c.fix !== true && !handed.has(named(c)));
+}
 
 /** `change` reworded by `fields`, read as a session's input is (`n` names it in a problem), or what is wrong. */
 export function rewordChange(
@@ -114,12 +134,13 @@ function parseReviewList(raw: unknown): ReviewedChange[] | null {
 }
 
 /**
- * The changes to write on accept: the waiting ones the review keeps, in their order, each as reworded. No review keeps
- * them all as handed in, as the Accept view lists them ticked (an Accept from a Work row or a chat). A review must name
- * every waiting change once, so one handed in after the list was shown is never written unseen.
+ * The changes to write on accept: the waiting ones the review keeps, in their order, each as reworded. An Accept with
+ * no review is refused while any wait (a Work row's or a chat's opens the card instead), and a review must name every
+ * waiting change once, so none is ever written unseen.
  */
 export function reviewedChanges(pending: readonly StoredChange[], raw: unknown): Parsed<KnowledgeChange[]> {
-  if (raw === undefined || raw === null) return { ok: true, value: pending.map((p) => p.change) };
+  if (pending.length === 0) return { ok: true, value: [] };
+  if (raw === undefined || raw === null) return { ok: false, error: KNOWLEDGE_REVIEW_MESSAGES.needed };
   const review = parseReviewList(raw);
   if (review === null) return { ok: false, error: KNOWLEDGE_REVIEW_MESSAGES.shape };
   const byId = new Map(review.map((r) => [r.id, r]));
@@ -154,7 +175,5 @@ export function reviewGroups<T extends { change: KnowledgeChange }>(
 }
 
 /** The card's changes waiting for review, as the Accept view lists them: null when none wait. */
-export function acceptReview(card: Pick<Card, "extra">): KnowledgeReviewItem[] | null {
-  const pending = handInOf(card)?.pending ?? [];
-  return pending.length === 0 ? null : reviewItems(pending);
-}
+export const acceptReview = (card: Pick<Card, "extra">): KnowledgeReviewItem[] | null =>
+  reviewWaits(card) ? reviewItems(handInOf(card)?.pending ?? []) : null;

@@ -6,6 +6,7 @@
 import {
   fieldText,
   rewordChange,
+  unnumbered,
   type KnowledgeChange,
   type KnowledgeReviewItem,
   type ReviewedChange,
@@ -32,7 +33,7 @@ export function changedFields(item: KnowledgeReviewItem, draft: ReviewDraft): Re
   );
 }
 
-/** The change as its draft words it, or as handed in with what is wrong with the wording. */
+/** The change as its draft words it, or as handed in with what is wrong with the wording (shown in its own form). */
 export function shownChange(
   item: KnowledgeReviewItem,
   draft: ReviewDraft,
@@ -40,7 +41,9 @@ export function shownChange(
   const fields = changedFields(item, draft);
   if (Object.keys(fields).length === 0) return { change: item.change, error: null };
   const reworded = rewordChange(item.change, fields);
-  return reworded.ok ? { change: reworded.value, error: null } : { change: item.change, error: reworded.error };
+  return reworded.ok
+    ? { change: reworded.value, error: null }
+    : { change: item.change, error: unnumbered(reworded.error) };
 }
 
 /** The review Accept sends: each listed change, kept or not, with only the fields reworded. */

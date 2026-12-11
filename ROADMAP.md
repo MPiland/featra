@@ -133,10 +133,6 @@ epics in `.featra/cards/`.
 - Show when a feature is waiting on the user's Accept, computed rather than stored as a status. Today Accept appears only in the feature's card pane, once every story and bug is Done or Cancelled. Show an "Awaiting your Accept" mark on the feature's Work row and an Inbox item at that point.
 - Keep a Work story row's meta line on one line at Acceptance. With the card pane open at 1280 px, Session, Accept,
   Send back and Hold push "· Reported" onto a second line (STORY-73 visual review).
-- **Accept a bug from anywhere.** A bug's Accept, and its knowledge review, show only where its feature's branch is
-  checked out, as every card mark is written there, while the Dev Lead hands in for a bug only when that branch is not
-  checked out. Offer Accept on a bug whose branch has no checkout, written by a commit onto that branch as its hand-in
-  is (STORY-98).
 - **macOS minimize and restore in e2e.** STORY-63 skips the minimize/restore journey on macOS; cover the native
   traffic lights' minimize and a Dock restore there.
 - More installer formats after the first installers (FEAT-19): deb and rpm on Linux, and arm64 builds for Windows and Linux.

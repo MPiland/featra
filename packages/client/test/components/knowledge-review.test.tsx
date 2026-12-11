@@ -95,7 +95,7 @@ describe("the Accept view's waiting knowledge changes", () => {
     await app.user.click(within(list).getByRole("button", { name: "Edit Unit suites" }));
     const form = within(list).getByRole("group", { name: "Edit Unit suites" });
     await app.user.clear(within(form).getByRole("textbox", { name: "Note" }));
-    expect(within(form).getByRole("alert").textContent).toBe('Change 1: "note" is required: give it as text.');
+    expect(within(form).getByRole("alert").textContent).toBe('"note" is required: give it as text.');
     await app.user.click(within(form).getByRole("button", { name: KNOWLEDGE_REVIEW_COPY.reset }));
     expect(within(form).getByRole<HTMLInputElement>("textbox", { name: "Note" }).value).toBe("Run them one at a time.");
     expect(within(form).queryByRole("alert")).toBeNull();
@@ -109,6 +109,26 @@ describe("the Accept view's waiting knowledge changes", () => {
     await app.user.click(within(pane).getByRole("button", { name: "Accept STORY-5" }));
     expect((await within(pane).findByRole("alert")).textContent).toBe(refusal);
     expect(within(pane).getByRole("button", { name: "Accept STORY-5" })).toBeTruthy();
+  });
+
+  it("moves focus into the form on Edit and back to Edit on Done and Undo edits; Edit says it is open", async () => {
+    const { app, list } = await openCard("STORY-5", "story", [NOTE]);
+    const edit = within(list).getByRole("button", { name: "Edit Unit suites" });
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    expect(edit.hasAttribute("aria-controls")).toBe(false);
+    await app.user.click(edit);
+    const form = within(list).getByRole("group", { name: "Edit Unit suites" });
+    expect(edit.getAttribute("aria-expanded")).toBe("true");
+    expect(edit.getAttribute("aria-controls")).toBe(form.id);
+    expect(document.activeElement).toBe(within(form).getAllByRole("textbox")[0]);
+    const note = within(form).getByRole("textbox", { name: "Note" });
+    await app.user.type(note, " Always.");
+    await app.user.click(within(form).getByRole("button", { name: KNOWLEDGE_REVIEW_COPY.reset }));
+    expect(document.activeElement).toBe(edit);
+    await app.user.click(within(form).getByRole("button", { name: KNOWLEDGE_REVIEW_COPY.done }));
+    expect(within(list).queryByRole("group", { name: "Edit Unit suites" })).toBeNull();
+    expect(document.activeElement).toBe(edit);
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("is a bug's too, which takes Accept but no Send back", async () => {
