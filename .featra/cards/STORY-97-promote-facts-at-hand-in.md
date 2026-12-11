@@ -2,7 +2,7 @@
 id: STORY-97
 type: story
 title: Promote facts at hand-in
-status: Acceptance
+status: Done
 parent: FEAT-12
 order: 1
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-11T20:12:09Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-11T20:12:09Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
