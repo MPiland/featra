@@ -1,6 +1,6 @@
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { KNOWLEDGE_REVIEW_COPY, LOG_FILES } from "@featra/work-format";
+import { KNOWLEDGE_REVIEW_COPY, LOG_FILES, parseCard } from "@featra/work-format";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
@@ -79,11 +79,13 @@ test("a story's waiting knowledge changes are reviewed at Accept: unticked dropp
     expect(onBranch("decisions.md")).toContain("Keep hand-ins on the card");
     expect(git(repo.dir, "ls-tree", "--name-only", branch, "NOTES.md").trim()).toBe("");
 
-    // What the user sees after Accept: accepted, not yet Verified, as its checks must pass on the new commit; Accept and
-    // the review are gone.
+    // What the user sees after Accept: Accepted is the card's step, and the story stays in Acceptance until its checks
+    // pass on the new commit; Accept and the review are gone.
     const ladder = card.getByRole("list", { name: "Evidence" });
-    await expect(ladder).toContainText("Accepted: yes", { timeout: 30_000 });
-    await expect(ladder).toContainText("Verified: no");
+    await expect(ladder.locator('[aria-current="step"]')).toHaveText("Accepted: yes", { timeout: 30_000 });
+    const cards = join(folder, ".featra", "cards");
+    const file = readdirSync(cards).find((name) => name.startsWith(`${id}-`)) ?? "";
+    expect(parseCard(readFileSync(join(cards, file), "utf8")).status).toBe("Acceptance");
     await expect(card.getByRole("button", { name: `Accept ${id}` })).toHaveCount(0);
     await expect(row.getByRole("button", { name: `Accept ${id}` })).toHaveCount(0);
     await expect(review).toHaveCount(0);
