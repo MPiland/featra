@@ -23,6 +23,8 @@ export interface KnowledgeCopy {
   list: (dir: string) => Promise<string[]>;
   /** A file's text, null when it isn't there. */
   read: (path: string) => Promise<string | null>;
+  /** Refuses writing `path`, when this copy can't take it: a commit's tree where it or a folder above it is a link. */
+  guard?: (path: string) => Promise<void>;
 }
 
 /** What a hand-in reads of a copy. */
@@ -82,8 +84,8 @@ export function diskCopy(
 const LINK_MODE = "120000";
 
 /**
- * The tree of `commit` in the repository at `top`. A knowledge file that is a link is refused with `outside`, as
- * writing it would replace the link, and what it points to can't be read without a checkout.
+ * The tree of `commit` in the repository at `top`. A knowledge file that is a link, or is in a folder that is one, is
+ * refused with `outside`, as writing it would replace the link, and what it points to can't be read without a checkout.
  */
 export function treeCopy(git: MergeGit, top: string, commit: string, outside: (name: string) => string): KnowledgeCopy {
   /** The tree's entries in `dir`, by name: mode and object. */
@@ -101,13 +103,23 @@ export function treeCopy(git: MergeGit, top: string, commit: string, outside: (n
         }),
     );
   }
+  /** Refuses `path` with `outside`, naming the link, when it or a folder above it is a link in the tree. */
+  async function guard(path: string) {
+    const parts = path.split("/");
+    for (let i = 0; i < parts.length; i++) {
+      const entry = (await entries(parts.slice(0, i).join("/"))).get(parts[i] ?? "");
+      if (!entry) return;
+      if (entry.mode === LINK_MODE) throw new ApiError(outside(parts.slice(0, i + 1).join("/")));
+    }
+  }
   return {
     list: async (dir) => [...(await entries(dir)).keys()],
+    guard,
     async read(path) {
+      await guard(path);
       const slash = path.lastIndexOf("/");
       const entry = (await entries(slash < 0 ? "" : path.slice(0, slash))).get(path.slice(slash + 1));
       if (!entry) return null;
-      if (entry.mode === LINK_MODE) throw new ApiError(outside(path));
       return (await git.must(top, ["cat-file", "blob", entry.object])).stdout;
     },
   };

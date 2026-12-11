@@ -13,6 +13,7 @@ import {
   fitModel,
   parseRoleFile,
   roleIdOf,
+  leadWithHandIn,
   roleWithHandIn,
   ROLES_DIR,
   type KnowledgePermission,
@@ -189,9 +190,10 @@ export function createRoleRegistry(deps?: RoleRegistryDeps): RoleRegistry {
 }
 
 /**
- * `roles` as a project's chats run them (STORY-97): a story's or bug's own session, as a Developer, ends its prompt
- * with the hand-in rule its project's knowledge setting gives, and none under Read only. Any other chat owns no card
- * to hand in for, so it is told nothing of one. Settings shows the roles as they are.
+ * `roles` as a project's chats run them (STORY-97): a story's own session, as a Developer, ends its prompt with the
+ * hand-in rule its project's knowledge setting gives; the Dev Lead, the only chat that may hand in for a bug, ends its
+ * prompt with the rule for the bugs it closes. Neither is told anything under Read only, and any other chat owns no
+ * card to hand in for, so it is told nothing of one. Settings shows the roles as they are.
  */
 export function rolesWithHandIn(
   roles: RoleRegistry,
@@ -201,7 +203,9 @@ export function rolesWithHandIn(
     ...roles,
     get: async (dir, id, session) => {
       const role = await roles.get(dir, id);
-      return role && session ? roleWithHandIn(role, await knowledge(dir)) : role;
+      if (!role) return role;
+      const setting = await knowledge(dir);
+      return leadWithHandIn(session ? roleWithHandIn(role, setting) : role, setting);
     },
   };
 }

@@ -60,8 +60,12 @@ Nothing is ever written into the user's folder or a checkout that isn't the card
 - A card with no worktree of its own, on a branch nobody has checked out (a bug filed on a feature, as Featra starts
   only stories in worktrees), gets one commit on that branch, made by plumbing on the commit the scan read, as Featra
   commits cards onto such branches (`commitCardOn`, published through `moveRefs`: ADR 0066). The commit holds the files
-  and the card, or there is none. Its files are read from that commit; a knowledge file that is a link there is refused.
-- A card whose branch is checked out somewhere (the user's folder, a feature's checkout) is refused, saying where.
+  and the card, or there is none. Its files are read from that commit; a knowledge file that is a link there, or
+  is in a folder that is one, is refused.
+- A card whose branch is checked out somewhere (the user's folder, a feature's checkout, or a worktree in the middle
+  of rebasing it) is refused, saying where. A story is offered a worktree of its own; a bug, which Featra never starts
+  in one, is offered only switching that folder to another branch, and a bug on the base branch checked out in the
+  project's own folder is refused plainly, as that folder can't be switched away from it for a hand-in.
 
 The list is kept on the card, in the front-matter key `knowledge: { written, pending, applied }`, so it travels with
 the story's branch like the rest of the card. Each kept change has its id and the markers of the entries it wrote.
@@ -82,11 +86,13 @@ In a worktree Featra commits nothing: the agent commits the files and the card w
 checkout, Featra's one commit is the hand-in. The Accept view lists the written
 changes grouped by file (`CardView.knowledge`), with no ticks, and shows nothing when there are none.
 
-The session is told to hand in three ways: by the Developer role's rule (given only to a chat that owns a story or bug
-card, its own session, as no other chat has anything to hand in), by a line in the story's first message, and by
-the tool's description. The rule and the line follow the project's knowledge setting: under Edit "Featra writes them",
-under Propose edits "they wait for review", and under read-only there is neither. The rule is added to the Developer's
-prompt when a chat starts, not kept in the preset, so Settings shows the role as written. The move to Acceptance does
+A story session is told to hand in three ways: by the Developer role's rule (given only to a story's own session, as
+no other Developer chat has a card to hand in for), by a line in the story's first message, and by the tool's
+description. A bug has no session of its own, and only the Dev Lead may hand in for one, so the Dev Lead's prompt ends
+with a one-line rule: when it closes a bug, it hands in what was learned for that bug. The rules and the line follow
+the project's knowledge setting: under Edit "Featra writes them", under Propose edits "they wait for review", and
+under read-only there are none. The rules are added to the prompt whenever a chat's role is looked up (start, reload,
+role change), not kept in the preset, so Settings shows the roles as written. The move to Acceptance does
 not depend on a hand-in.
 
 NOTES.md becomes a scaffold and setup item, beside the other knowledge files.

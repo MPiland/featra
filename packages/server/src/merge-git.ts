@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { BUSY_RETRY, commitWithCard, type CardWriteGuard, type CommitFile, type Must } from "./card-commit.ts";
+import { checkoutOf as checkoutIn } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
 
@@ -78,16 +79,8 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return r.code === 0 ? r.stdout.trim() : null;
   }
 
-  /** The working tree that has `branch` checked out, or null when none has. */
-  async function checkoutOf(top: string, branch: string): Promise<string | null> {
-    const blocks = (await must(top, ["worktree", "list", "--porcelain"])).stdout.split(/\r?\n\r?\n/);
-    for (const block of blocks) {
-      const lines = block.split(/\r?\n/);
-      if (!lines.includes(`branch refs/heads/${branch}`)) continue;
-      return lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length) ?? null;
-    }
-    return null;
-  }
+  /** The working tree that has `branch` checked out, or is rebasing it; null when none has. */
+  const checkoutOf = (top: string, branch: string) => checkoutIn(git, must, top, branch);
 
   /** Whether `a` is in `b`'s history (or is `b`). */
   async function isAncestor(top: string, a: string, b: string): Promise<boolean> {
@@ -131,11 +124,18 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
    * forwards there, so its files follow; false, with nothing changed, when git refuses (local changes in the way) or
    * the branch moved meanwhile. Once moved, the Work list's watches are told before it returns (BUG-61, ADR 0066).
    */
-  async function publish(top: string, branch: string, commit: string, old: string): Promise<boolean> {
+  const publish = async (top: string, branch: string, commit: string, old: string): Promise<boolean> =>
+    (await place(top, branch, commit, old, false)) === "made";
+
+  /** `publish`, but when `bare` a checkout that has the branch (by now) is "checkedOut" and left alone. */
+  async function place(top: string, branch: string, commit: string, old: string, bare: boolean) {
     const checkout = await checkoutOf(top, branch);
-    if (checkout === null) return (await move(top, ["update-ref", `refs/heads/${branch}`, commit, old])).code === 0;
-    if ((await commitOf(checkout, "HEAD")) !== old) return false;
-    return (await move(checkout, ["merge", "--ff-only", "--no-stat", "--quiet", commit])).code === 0;
+    if (checkout === null) {
+      return (await move(top, ["update-ref", `refs/heads/${branch}`, commit, old])).code === 0 ? "made" : "busy";
+    }
+    if (bare) return "checkedOut";
+    if ((await commitOf(checkout, "HEAD")) !== old) return "busy";
+    return (await move(checkout, ["merge", "--ff-only", "--no-stat", "--quiet", commit])).code === 0 ? "made" : "busy";
   }
 
   /**
@@ -168,7 +168,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     if ("conflicts" in made) return "busy";
     const trees = (await git(top, ["rev-parse", `${made.commit}^{tree}`, `${old}^{tree}`])).stdout.split(/\r?\n/);
     if (trees[0] === trees[1]) return "same";
-    return (await publish(top, branch, made.commit, old)) ? "made" : "busy";
+    return place(top, branch, made.commit, old, guard.bare === true);
   }
 
   /** `git worktree remove --force`, tried again briefly while Windows still holds a file in it; true once gone. */

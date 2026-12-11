@@ -9,6 +9,8 @@ import type { KnowledgePermission } from "./types.ts";
 
 /** The role a story runs as by default, and the one the hand-in rule is for. */
 const DEVELOPER = "developer";
+/** The role that closes bugs, and the only one that may hand in for one. */
+const DEV_LEAD = "dev-lead";
 
 /** What becomes of the changes, under each setting that has a hand-in. */
 const OUTCOME: Record<Exclude<KnowledgePermission, "read-only">, string> = {
@@ -41,6 +43,25 @@ export function storyHandIn(knowledge: KnowledgePermission): string | null {
 
 /** The role as a chat of a project with `knowledge` runs it: the Developer's prompt ends with the hand-in rule. */
 export function roleWithHandIn(role: Role, knowledge: KnowledgePermission): Role {
-  const rule = role.id === DEVELOPER ? handInRule(knowledge) : null;
-  return rule ? { ...role, prompt: role.prompt.trim() ? `${role.prompt.trim()} ${rule}` : rule } : role;
+  return withRule(role, role.id === DEVELOPER ? handInRule(knowledge) : null);
 }
+
+/**
+ * The Dev Lead's bug hand-in rule (STORY-97 final review): a bug has no session of its own, so the Dev Lead, the only
+ * chat that may hand in for one, hands in what was learned when it closes it. None under Read only.
+ */
+export function bugHandInRule(knowledge: KnowledgePermission): string | null {
+  if (knowledge === "read-only") return null;
+  return (
+    `When you close a bug, hand in what was learned for it with ${HAND_IN_TOOL}, naming the bug as its card. ` +
+    `${OUTCOME[knowledge]}.`
+  );
+}
+
+/** The role as a project with `knowledge` runs it: the Dev Lead's prompt ends with the bug hand-in rule. */
+export function leadWithHandIn(role: Role, knowledge: KnowledgePermission): Role {
+  return withRule(role, role.id === DEV_LEAD ? bugHandInRule(knowledge) : null);
+}
+
+const withRule = (role: Role, rule: string | null): Role =>
+  rule ? { ...role, prompt: role.prompt.trim() ? `${role.prompt.trim()} ${rule}` : rule } : role;

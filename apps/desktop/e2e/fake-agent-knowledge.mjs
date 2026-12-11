@@ -1,7 +1,7 @@
 /**
  * The hand-in turn of fake-agent-sdk.mjs (STORY-97), through the Featra MCP's real hand_in_knowledge and update_card
  * tools; only the agent is faked. With FEATRA_E2E_REPORT=knowledge, a story session's first turn hands in a note, a
- * term and a decision, then moves its story to Acceptance, as the hand-in rule tells it to.
+ * term and a decision that supersedes one, then moves its story to Acceptance, as the hand-in rule tells it to.
  */
 import { callMcpTool } from "./fake-mcp-client.mjs";
 
@@ -14,6 +14,8 @@ const HANDED_IN = [
     decision: "Keep hand-ins on the card",
     why: "They travel with the story's branch.",
     rejected: [],
+    // The project's decisions.md has this one (knowledge-hand-in.spec.ts): the new decision replaces it.
+    supersedes: "Keep hand-ins in a side file",
   },
 ];
 

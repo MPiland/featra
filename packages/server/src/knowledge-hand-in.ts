@@ -35,6 +35,7 @@ import { diskCopy, readKnowledge, treeCopy } from "./knowledge-copy.ts";
 import { writeAllOrNone, type PlannedWrite } from "./knowledge-write.ts";
 import { nodeLogFs, type LogFs } from "./log-writer.ts";
 import { createMergeGit } from "./merge-git.ts";
+import { samePath } from "./same-path.ts";
 
 export const HAND_IN_ERRORS = {
   kind: (id: string) => `${id} isn't a story or a bug: only they hand in knowledge.`,
@@ -45,9 +46,24 @@ export const HAND_IN_ERRORS = {
   checkedOut: (id: string, branch: string, path: string) =>
     `${id} is on ${branch}, which is checked out at ${path}, and Featra doesn't write a hand-in into a checkout. ` +
     `Switch that folder to another branch, or start ${id} in a worktree of its own, then hand in again.`,
+  bugCheckedOut: (id: string, branch: string, path: string) =>
+    `${id} is on ${branch}, which is checked out at ${path}, and Featra doesn't write a hand-in into a checkout. ` +
+    `Switch that folder to another branch, then hand in again.`,
+  bugOnBase: (id: string, branch: string) =>
+    `${id} is on ${branch}, which the project's own folder has checked out. Featra doesn't write a hand-in there, ` +
+    `and a bug has no worktree of its own to take one, so nothing was handed in.`,
   noBranch: (branch: string) => `The branch ${branch} is gone, so nothing was handed in.`,
   moved: (branch: string) => `The branch ${branch} changed while Featra wrote the hand-in: hand in again.`,
 } as const;
+
+/**
+ * The refusal for a card whose branch is checked out at `path`: a story may start in a worktree of its own; a bug never
+ * does, so it may only have that folder switched, and not at all when it is the project's own folder on the base branch.
+ */
+function checkedOutError(id: string, bug: boolean, projectFolder: boolean, branch: string, path: string): string {
+  if (!bug) return HAND_IN_ERRORS.checkedOut(id, branch, path);
+  return projectFolder ? HAND_IN_ERRORS.bugOnBase(id, branch) : HAND_IN_ERRORS.bugCheckedOut(id, branch, path);
+}
 
 /** The hand-in's commit, on a branch nobody has checked out. */
 export const handInMessage = (id: string) => `${id}: knowledge handed in`;
@@ -77,6 +93,8 @@ interface BranchHandIn {
   path: string;
   text: string;
   writes: PlannedWrite[];
+  /** The refusal when the branch turns out to be checked out at a path. */
+  refusal: (path: string) => string;
 }
 
 /** Hands in knowledge for stories and bugs, through the card lane. */
@@ -114,11 +132,13 @@ export function createKnowledgeHandIn({
     const root = owner.kind === "worktree" ? owned.root : null;
     const noCopy = readOnlyReason(owned.owned, true, found.collected.git.baseBranch);
     if (noCopy !== null || (owner.kind === "worktree" && !root)) throw new ApiError(REPORT_MESSAGES.noCopy(id));
+    const refusal = (path: string) =>
+      checkedOutError(id, card.type === "bug", owner.kind === "main" && samePath(path, top), branch, path);
     let at: { root: string } | { commit: string };
     if (root) at = { root };
     else {
       const checkout = owned.root ?? (await git.checkoutOf(top, branch));
-      if (checkout) throw new ApiError(HAND_IN_ERRORS.checkedOut(id, branch, checkout));
+      if (checkout) throw new ApiError(refusal(checkout));
       const parent = found.collected.heads.get(locationKey(owner));
       if (!parent) throw new ApiError(REPORT_MESSAGES.noCopy(id));
       at = { commit: parent };
@@ -147,11 +167,13 @@ export function createKnowledgeHandIn({
             return { name: file.path, path: root ? fileIn(root, file.path) : file.path, text, base: file.base };
           })
         : [];
+    // A commit can't write under a link it has: refused before anything is made.
+    for (const w of writes) await copy.guard?.(w.path);
     const after = nextHandIn(before, state, plan.records);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       const text = serializeCard(withHandIn(card, after));
       if ("root" in at) await writeIn(at.root, cardPath, text, writes);
-      else await commitOn(top, branch, at.commit, { id, path: cardPath, text, writes });
+      else await commitOn(top, branch, at.commit, { id, path: cardPath, text, writes, refusal });
       await scan(dir);
     }
     return { card: id, state, files: writes.map((w) => w.name), kept: plan.kept.length, already: plan.already };
@@ -169,14 +191,19 @@ export function createKnowledgeHandIn({
   }
 
   /** One commit on `branch`, on the commit the scan read: the files and the card, or nothing. */
-  async function commitOn(top: string, branch: string, parent: string, { id, path, text, writes }: BranchHandIn) {
+  async function commitOn(
+    top: string,
+    branch: string,
+    parent: string,
+    { id, path, text, writes, refusal }: BranchHandIn,
+  ) {
     const files = writes.map((w) => ({ path: w.path, text: w.text }));
     const input = { path, text, message: handInMessage(id), files };
     const done = await git.commitCardOn(top, branch, input, { parent, bare: true });
     if (done === "missing") throw new ApiError(HAND_IN_ERRORS.noBranch(branch));
     if (done === "moved" || done === "busy") throw new ApiError(HAND_IN_ERRORS.moved(branch));
     if (done === "checkedOut") {
-      throw new ApiError(HAND_IN_ERRORS.checkedOut(id, branch, (await git.checkoutOf(top, branch)) ?? branch));
+      throw new ApiError(refusal((await git.checkoutOf(top, branch)) ?? branch));
     }
   }
 
