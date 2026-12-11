@@ -2,7 +2,7 @@
 id: STORY-97
 type: story
 title: Promote facts at hand-in
-status: New
+status: Done
 parent: FEAT-12
 order: 1
 origin: planned
@@ -11,12 +11,34 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-97-promote-facts-at-hand-in
+pr: "137"
 created: 2026-12-11T05:16:06Z
 history:
   - at: 2026-12-11T05:16:06Z
     field: status
     from: null
     to: New
+    by: user
+  - at: 2026-12-11T05:30:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-11T06:10:32Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
+  - at: 2026-12-11T20:12:09Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-11T20:12:09Z
+    field: status
+    from: Acceptance
+    to: Done
     by: user
 ---
 

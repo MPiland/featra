@@ -24,7 +24,16 @@ async function folder(opts: { git?: boolean } = {}) {
   return f.dir;
 }
 
-const ALL: SetupItemId[] = ["featra", "context", "decisions", "openQuestions", "adr", "changelog", "gitignore"];
+const ALL: SetupItemId[] = [
+  "featra",
+  "context",
+  "decisions",
+  "openQuestions",
+  "notes",
+  "adr",
+  "changelog",
+  "gitignore",
+];
 const nothingThere = ALL.map((id) => ({ id, exists: false }));
 const content = (id: SetupItemId) => {
   const entry = SETUP_ITEMS.find((i) => i.id === id)?.entry;

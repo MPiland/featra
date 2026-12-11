@@ -75,6 +75,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
         "CONTEXT.md",
         "decisions.md",
         "open-questions.md",
+        "NOTES.md",
         "docs/adr/",
         "CHANGELOG.md",
         ".gitignore",
@@ -93,6 +94,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
         ".featra/config.yaml",
         "CONTEXT.md",
         "decisions.md",
+        "NOTES.md",
         "docs/adr/",
         "docs/adr/README.md",
         "CHANGELOG.md",
@@ -105,7 +107,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
       const config = await readFile(join(project.dir, ".featra", "config.yaml"), "utf8");
       expect(config).toContain("version: 1");
       expect(config).toMatch(/progress: tasks/);
-      for (const file of ["CONTEXT.md", "decisions.md", ".gitignore", "docs/adr/README.md"]) {
+      for (const file of ["CONTEXT.md", "decisions.md", "NOTES.md", ".gitignore", "docs/adr/README.md"]) {
         expect(await exists(join(project.dir, file)), file).toBe(true);
       }
       expect(await exists(join(project.dir, "open-questions.md"))).toBe(false);
@@ -165,6 +167,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
         ".featra/config.yaml",
         "decisions.md",
         "open-questions.md",
+        "NOTES.md",
         "docs/adr/",
         "docs/adr/README.md",
       ]);

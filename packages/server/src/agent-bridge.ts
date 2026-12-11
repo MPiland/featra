@@ -29,6 +29,7 @@ import { ApiError } from "./api-error.ts";
 import type { BrowserAgent } from "./browser-agent.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CardReport } from "./card-report.ts";
+import type { KnowledgeHandIn } from "./knowledge-hand-in.ts";
 import type { DraftWriter } from "./draft-writer.ts";
 import type { AgentBridge } from "./agent-bridge-types.ts";
 import type { ProofQuestion } from "./proof-question.ts";
@@ -71,6 +72,8 @@ export interface AgentBridgeDeps extends Omit<LeadCallDeps, "mcpRefusal"> {
   spawns?: StorySpawn;
   /** Writes agents' reports on cards (STORY-10). Without it `card.update` is refused. */
   reports?: CardReport;
+  /** Writes or keeps stories' knowledge hand-ins (STORY-97). Without it `knowledge.handIn` is refused. */
+  handIns?: KnowledgeHandIn;
   /** Asks the user to do something for any chat's agent (STORY-68). Without it `action.request` is refused. */
   actions?: ActionRequestService;
   /** Drives the Browser pane for agents whose browser tools are on (STORY-40). Without it they are always off. */
@@ -98,6 +101,7 @@ export function createAgentBridge({
   starts,
   spawns,
   reports,
+  handIns,
   actions,
   browser,
   scenarios,
@@ -196,6 +200,13 @@ export function createAgentBridge({
     return reports.report(info.dir, { chat, story: info.storyId ?? null }, info.session, input.value, info.cwd);
   }
 
+  async function handIn(chat: string, info: ChatInfo, params: unknown) {
+    const off = await refusal(info.dir, AGENT_MESSAGES.handInReadOnly);
+    if (off !== null) throw new ApiError(off);
+    if (!handIns) throw new ApiError(AGENT_MESSAGES.noHandIn);
+    return handIns.handIn(info.dir, { chat, story: info.storyId ?? null }, info.session, params, info.cwd);
+  }
+
   return {
     setPort: (next) => {
       port = next;
@@ -246,6 +257,8 @@ export function createAgentBridge({
           return spawn(chat, info.dir, info.story, params);
         case "card.update":
           return update(chat, info, params);
+        case "knowledge.handIn":
+          return handIn(chat, info, params);
         case "session.message":
           return leads.message(chat, info.dir, info.story, params);
         case "checks.propose":

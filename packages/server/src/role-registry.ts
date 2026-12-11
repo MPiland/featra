@@ -13,7 +13,10 @@ import {
   fitModel,
   parseRoleFile,
   roleIdOf,
+  leadWithHandIn,
+  roleWithHandIn,
   ROLES_DIR,
+  type KnowledgePermission,
   type ModeRead,
   type Role,
   type RoleEdit,
@@ -28,8 +31,11 @@ import type { RoleFs } from "./role-fs.ts";
 export interface RoleRegistry {
   /** The roles a chat in the project can start from, in picker order. */
   list: (dir: string) => Promise<Role[]>;
-  /** One role by id, or null when the project has none by that id. */
-  get: (dir: string, id: string) => Promise<Role | null>;
+  /**
+   * One role by id, or null when the project has none by that id. `session`: for a story's or bug's own session, which
+   * `rolesWithHandIn` gives the hand-in rule.
+   */
+  get: (dir: string, id: string, session?: boolean) => Promise<Role | null>;
   /** The roles and what couldn't be read, for Settings. */
   read: (dir: string) => Promise<RoleList>;
   /** What to watch for the project's roles to show without a restart. */
@@ -179,6 +185,27 @@ export function createRoleRegistry(deps?: RoleRegistryDeps): RoleRegistry {
       } catch (e) {
         return { ok: false, error: `Couldn't save: ${errorMessage(e)}` };
       }
+    },
+  };
+}
+
+/**
+ * `roles` as a project's chats run them (STORY-97): a story's own session, as a Developer, ends its prompt with the
+ * hand-in rule its project's knowledge setting gives; the Dev Lead, the only chat that may hand in for a bug, ends its
+ * prompt with the rule for the bugs it closes. Neither is told anything under Read only, and any other chat owns no
+ * card to hand in for, so it is told nothing of one. Settings shows the roles as they are.
+ */
+export function rolesWithHandIn(
+  roles: RoleRegistry,
+  knowledge: (dir: string) => Promise<KnowledgePermission>,
+): RoleRegistry {
+  return {
+    ...roles,
+    get: async (dir, id, session) => {
+      const role = await roles.get(dir, id);
+      if (!role) return role;
+      const setting = await knowledge(dir);
+      return leadWithHandIn(session ? roleWithHandIn(role, setting) : role, setting);
     },
   };
 }

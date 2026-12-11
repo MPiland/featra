@@ -64,6 +64,13 @@ export interface CardEvidence {
   accepted: boolean;
 }
 
+/** One knowledge file a handed-in story changes (STORY-97), and each change as the Accept view lists it. */
+export interface KnowledgeGroup {
+  /** The file, as the project names it ("NOTES.md"), or "docs/adr/" for new ADRs. */
+  file: string;
+  changes: { label: string; text: string }[];
+}
+
 /** A story under a feature: what the pane lists so each can be opened. */
 export interface CardChild {
   id: string;
@@ -105,6 +112,8 @@ export interface CardView {
   prState?: CardPr;
   /** True on a story waiting in Acceptance, which Accept and Send back apply to (STORY-23); absent otherwise. */
   awaiting?: true;
+  /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
+  knowledge?: KnowledgeGroup[];
   /** True on an approved feature, which Start can give its branch (STORY-52); absent otherwise. */
   startable?: true;
   /** True on a Verified story in its own worktree, which Merge can merge into its feature (STORY-12); absent otherwise. */
@@ -225,6 +234,15 @@ const prOf = (raw: unknown): { prState?: CardPr } => {
   return prState ? { prState } : {};
 };
 
+/** The Accept view's knowledge changes (STORY-97), when there are any. */
+function knowledgeOf(raw: unknown): { knowledge?: KnowledgeGroup[] } {
+  const groups = list(raw, (g) => ({
+    file: text(g.file),
+    changes: list(g.changes, (c) => ({ label: text(c.label), text: text(c.text) })),
+  }));
+  return groups.length > 0 ? { knowledge: groups } : {};
+}
+
 /** A view's design review as a spread: empty when it has none or it is malformed. */
 function designReviewOf(raw: unknown): { designReview?: DesignReviewView } {
   const review = normalizeDesignReview(raw);
@@ -285,6 +303,7 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...(raw.preview === true ? { preview: true as const } : {}),
     ...(raw.browser === true ? { browser: true as const } : {}),
     ...designReviewOf(raw.designReview),
+    ...knowledgeOf(raw.knowledge),
     ...uatViewOf(raw.uat),
     ...(typeof raw.mergedInto === "string" && raw.mergedInto ? { mergedInto: raw.mergedInto } : {}),
     ...(typeof raw.held === "boolean" ? { held: raw.held } : {}),

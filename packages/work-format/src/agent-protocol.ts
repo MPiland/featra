@@ -9,6 +9,7 @@ import type { BrowserCall, BrowserReply } from "./browser-agent.ts";
 import type { BugReport } from "./bug-copy.ts";
 import type { ProposeInput } from "./checks.ts";
 import type { DraftInput, DraftResult } from "./card-draft-input.ts";
+import type { HandInInput, HandInResult } from "./knowledge-change.ts";
 import type { LogFile, LogInput } from "./knowledge-log.ts";
 import type { ReportInput } from "./card-report.ts";
 import type { SummaryInput } from "./feature-summary.ts";
@@ -41,6 +42,8 @@ export interface AgentMethods {
   "story.spawn": { params: SpawnInput; result: { chat: string; queued: boolean } };
   /** Reports progress on a card: a story session's own, or one of the Dev Lead's feature (STORY-10). `card` is the card's id. */
   "card.update": { params: ReportInput; result: { card: string; changes: string[] } };
+  /** STORY-97: a story's or bug's knowledge changes, written (Edit) or kept for review (Propose edits). */
+  "knowledge.handIn": { params: HandInInput; result: HandInResult };
   /** The Dev Lead tells a story's session something, which goes on its next turn; refused for any other chat (STORY-54). */
   "session.message": { params: MessageInput; result: { story: string } };
   /** The Dev Lead proposes the project's check command and linked-test command for the user to confirm (STORY-56). */
@@ -84,6 +87,7 @@ export const AGENT_METHODS = [
   "feature.start",
   "story.spawn",
   "card.update",
+  "knowledge.handIn",
   "session.message",
   "checks.propose",
   "story.requestMerge",

@@ -8,6 +8,7 @@ import { MenuButton } from "../controls/MenuButton.tsx";
 import { ChevronDownIcon } from "../icons.tsx";
 import { AcceptStory } from "./AcceptStory.tsx";
 import { DesignReview } from "./DesignReview.tsx";
+import { KnowledgeChanges } from "./KnowledgeChanges.tsx";
 import { PreviewStory } from "./PreviewStory.tsx";
 import { MergeStory } from "./MergeStory.tsx";
 import { useAbandon } from "./AbandonStory.tsx";
@@ -129,6 +130,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
         </p>
       )}
       {abandon.panel}
+      {view.awaiting === true && view.knowledge && <KnowledgeChanges id={id} groups={view.knowledge} />}
       {view.designReview && (
         <div className="draft-actions card-actions" data-actions="card">
           <DesignReview

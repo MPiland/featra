@@ -5,6 +5,7 @@ import {
   parseAgentPush,
   parseBrowserReply,
   parseDraftResult,
+  parseHandInResult,
   parseResponse,
   type AgentMethod,
   type AgentMethods,
@@ -136,6 +137,11 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
         throw new Error("Featra gave an unexpected answer.");
       }
       return { card: result.card, changes: changes.map(String) };
+    },
+    async handIn(input) {
+      const result = parseHandInResult(await call("knowledge.handIn", input));
+      if (!result) throw new Error("Featra gave an unexpected answer.");
+      return result;
     },
     async message(input) {
       const result = await call("session.message", input);

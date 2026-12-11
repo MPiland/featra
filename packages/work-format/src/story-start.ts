@@ -6,9 +6,10 @@
 import { serializeCard } from "./card.ts";
 import { setStatus } from "./history.ts";
 import { parseId, slugify } from "./ids.ts";
+import { storyHandIn } from "./knowledge-prompts.ts";
 import { briefOpening } from "./story-brief.ts";
 import { resumedStory } from "./story-stop.ts";
-import type { Card } from "./types.ts";
+import type { Card, KnowledgePermission } from "./types.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** The status a story has while its agent works. */
@@ -90,17 +91,20 @@ export interface FirstMessage {
   branch: string;
   worktree: string;
   brief?: string | null;
+  /** The project's knowledge setting, which says what becomes of the hand-in (STORY-97). */
+  knowledge: KnowledgePermission;
 }
 
 /**
  * The story agent's first message: the card (description, acceptance criteria, tasks and notes as its file has them),
  * its branch and worktree, pointers to CONTEXT.md and decisions.md, and the Dev Lead's brief.
  */
-export function storyFirstMessage({ card, branch, worktree, brief }: FirstMessage): string {
+export function storyFirstMessage({ card, branch, worktree, brief, knowledge }: FirstMessage): string {
   const parts = [
     `${briefOpening(card.id, card.title)}\n\n${serializeCard(card).trim()}`,
     `Branch: ${branch}\nWorktree: ${worktree}`,
     "Read CONTEXT.md for the project's language and decisions.md for what has been decided. Update only this card.",
+    storyHandIn(knowledge) ?? "",
     ...(brief?.trim() ? [`Brief from the Dev Lead:\n${brief.trim()}`] : []),
   ];
   return parts.filter(Boolean).join("\n\n");

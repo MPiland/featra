@@ -32,7 +32,7 @@ export interface ServiceAgentsDeps
     >,
     Pick<
       AgentBridgeDeps,
-      "starts" | "spawns" | "reports" | "checkSettings" | "changes" | "proofQuestion" | "scenarios"
+      "starts" | "spawns" | "reports" | "handIns" | "checkSettings" | "changes" | "proofQuestion" | "scenarios"
     > {
   scan: StoryMessageDeps["scan"];
   lane: CardLane;
@@ -70,6 +70,7 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
     starts: deps.starts,
     spawns: deps.spawns,
     reports: deps.reports,
+    handIns: deps.handIns,
     messages: createStoryMessage({ scan, chats, busy: deps.busy }),
     checkSettings: deps.checkSettings,
     merges: createMergeRequest({ scan, chats, merge: deps.merge, log }),

@@ -15,6 +15,7 @@ describe("setupRows", () => {
       "context:choice",
       "decisions:choice",
       "openQuestions:choice",
+      "notes:choice",
       "adr:choice",
       "changelog:choice",
       "gitignore:choice",
@@ -29,6 +30,7 @@ describe("setupRows", () => {
       "context:kept",
       "decisions:choice",
       "openQuestions:choice",
+      "notes:choice",
       "adr:kept",
       "changelog:choice",
     ]);
@@ -44,6 +46,7 @@ describe("initialChoice", () => {
     expect([...initialChoice(plan(true, ["decisions"]))]).toEqual([
       "context",
       "openQuestions",
+      "notes",
       "adr",
       "changelog",
       "gitignore",

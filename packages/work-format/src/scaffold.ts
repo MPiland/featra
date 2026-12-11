@@ -1,5 +1,6 @@
 import { CHANGELOG_FILE, newChangelog } from "./changelog.ts";
 import { NEW_CONFIG } from "./config.ts";
+import { NOTES_FILE } from "./knowledge-files.ts";
 
 /**
  * What Featra init puts in a project: the work folder and the project-knowledge files agents read and propose edits
@@ -31,6 +32,12 @@ const OPEN_QUESTIONS = `# Open questions
 Questions that still need an answer, with who can answer them. Move each to \`decisions.md\` once it is settled.
 `;
 
+const NOTES = `# Notes
+
+How-to notes and gotchas for working on this project: build quirks, test traps, commands. One short entry each, fixed
+in place when it changes.
+`;
+
 const ADR_README = `# Architecture decision records
 
 One file per decision that is hard to reverse or that a future contributor would question, numbered in order
@@ -51,6 +58,8 @@ export const FEATRA_SCAFFOLD: readonly ScaffoldEntry[] = [
   { kind: "folder", path: "docs/adr", seed: [{ name: "README.md", content: ADR_README }] },
   { kind: "file", path: "decisions.md", content: DECISIONS },
   { kind: "file", path: "open-questions.md", content: OPEN_QUESTIONS },
+  // What a story or bug learned about working on the project, handed in when it finishes (STORY-97, ADR 0067).
+  { kind: "file", path: NOTES_FILE, content: NOTES },
   // Agents add a plain-language line per change under Unreleased (STORY-88, ADR 0060).
   { kind: "file", path: CHANGELOG_FILE, content: newChangelog(), anyCase: true },
 ];
