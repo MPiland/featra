@@ -4,6 +4,7 @@ import {
   handInOf,
   KNOWLEDGE_KEY,
   nextHandIn,
+  normalizeCardView,
   parseCard,
   serializeCard,
   withHandIn,
@@ -92,5 +93,21 @@ describe("what the Accept view lists", () => {
     expect(acceptKnowledge(card())).toBeNull();
     expect(acceptKnowledge({ extra: { [KNOWLEDGE_KEY]: { state: "written", changes: [] } } })).toBeNull();
     expect(acceptKnowledge({ extra: { [KNOWLEDGE_KEY]: { state: "pending", changes } } })).toBeNull();
+  });
+});
+
+// A regression: the window reads every card view through normalizeCardView, which dropped the list, so the Accept view
+// never showed it.
+describe("the view the window gets", () => {
+  it("keeps the Accept view's list, and drops what isn't one", () => {
+    const knowledge = acceptKnowledge({ extra: { [KNOWLEDGE_KEY]: { state: "written", changes } } });
+    expect(normalizeCardView({ id: "STORY-97", knowledge })?.knowledge).toEqual(knowledge);
+    expect(normalizeCardView({ id: "STORY-97" })).not.toHaveProperty("knowledge");
+    expect(normalizeCardView({ id: "STORY-97", knowledge: "lots" })).not.toHaveProperty("knowledge");
+    expect(normalizeCardView({ id: "STORY-97", knowledge: [] })).not.toHaveProperty("knowledge");
+    expect(
+      normalizeCardView({ id: "STORY-97", knowledge: [{ file: "NOTES.md", changes: [{ label: 1, text: "x" }] }] })
+        ?.knowledge,
+    ).toEqual([{ file: "NOTES.md", changes: [{ label: "", text: "x" }] }]);
   });
 });

@@ -235,6 +235,15 @@ const prOf = (raw: unknown): { prState?: CardPr } => {
 };
 
 /** A view's design review as a spread: empty when it has none or it is malformed. */
+/** The Accept view's knowledge changes (STORY-97), when there are any. */
+function knowledgeOf(raw: unknown): { knowledge?: KnowledgeGroup[] } {
+  const groups = list(raw, (g) => ({
+    file: text(g.file),
+    changes: list(g.changes, (c) => ({ label: text(c.label), text: text(c.text) })),
+  }));
+  return groups.length > 0 ? { knowledge: groups } : {};
+}
+
 function designReviewOf(raw: unknown): { designReview?: DesignReviewView } {
   const review = normalizeDesignReview(raw);
   return review ? { designReview: review } : {};
@@ -294,6 +303,7 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...(raw.preview === true ? { preview: true as const } : {}),
     ...(raw.browser === true ? { browser: true as const } : {}),
     ...designReviewOf(raw.designReview),
+    ...knowledgeOf(raw.knowledge),
     ...uatViewOf(raw.uat),
     ...(typeof raw.mergedInto === "string" && raw.mergedInto ? { mergedInto: raw.mergedInto } : {}),
     ...(typeof raw.held === "boolean" ? { held: raw.held } : {}),

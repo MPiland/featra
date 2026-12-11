@@ -166,6 +166,9 @@ test("Send: annotations go to the story's session as one chip, then as screensho
     const sentShots = log.getByRole("list", { name: "Screenshots" });
     await expect(sentShots.getByRole("img").first()).toHaveAttribute("data-fit", "cover");
     await expect(sentShots.getByRole("img").first()).toHaveCSS("object-fit", "cover");
+    // The pointer is still where Send was; the thread scrolls under it as the message lands, so it can come to rest on
+    // the chip or its card. Take it off the thread: closed until hovered is what this checks.
+    await page.mouse.move(1, 1);
     await expect(sentCard).toBeHidden();
     await uxShot(page, "feat10-send-thread", log.locator(".chat-user").last());
     await sentChip.hover();

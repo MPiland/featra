@@ -21,6 +21,7 @@ import {
   parseCard,
   serializeCard,
   setStatus,
+  type CardView,
 } from "@featra/work-format";
 import {
   createAllowedProjects,
@@ -295,5 +296,32 @@ describe("hand_in_knowledge through the Featra MCP", () => {
     expect(text(instructions)).toBe(`Not handed in. ${HAND_IN_MESSAGES.file(1)}`);
     const other = await handIn(client, { card: "STORY-10", changes: [] });
     expect(text(other)).toBe("Not handed in. A story session can update only its own card, STORY-9.");
+  });
+
+  it("under Edit, writes them on the story's branch, and its Accept view lists them once it waits for acceptance", async () => {
+    const config = join(project, ".featra", "config.yaml");
+    const before = await readFile(config, "utf8");
+    await writeFile(config, `${before}knowledge: edit\n`);
+    try {
+      const listed = (await call("chat.list", { dir: project })) as { chats: { id: string; story?: { id: string } }[] };
+      const ten = await agent(listed.chats.find((c) => c.story?.id === "STORY-10")?.id ?? "");
+      const changes = [
+        { kind: "note", topic: "Unit suites", note: "Run them one at a time." },
+        { kind: "term", term: "Hand-in", definition: "What a story's session learned, handed in when it finishes." },
+        { kind: "decision", decision: "Keep hand-ins on the card", why: "They travel with it.", rejected: [] },
+      ];
+      const handed = await handIn(ten, { changes });
+      expect(text(handed)).toBe(
+        "Wrote 3 change(s) for STORY-10 to NOTES.md, CONTEXT.md, decisions.md. Not committed: commit them and the card with your work.",
+      );
+      const tree = join(project, ".claude", "worktrees", "STORY-10-spawn-ten");
+      expect(await readFile(join(tree, "NOTES.md"), "utf8")).toContain("- **Unit suites** — Run them one at a time.");
+      expect(isError(await update(ten, { stage: "Acceptance", note: "Handed in." }))).toBe(false);
+      const view = (await call("card.watch", { dir: project, id: "STORY-10" })) as CardView;
+      expect(view.awaiting).toBe(true);
+      expect(view.knowledge?.map((g) => g.file)).toEqual(["CONTEXT.md", "decisions.md", "NOTES.md"]);
+    } finally {
+      await writeFile(config, before);
+    }
   });
 });
