@@ -79,8 +79,8 @@ export function readKnowledge(dataDir: string | undefined): (dir: string) => Pro
 }
 
 /**
- * Whether a project's agents get the Featra tools at all: the MCP is on and the knowledge setting isn't read-only,
- * which withholds the whole MCP (agent-bridge's `attach`). A UAT Tester can't save its scenarios without them.
+ * Whether a project's agents get the Featra tools: the MCP is on and the knowledge setting isn't read-only, under
+ * which the MCP lists only the hand-in (STORY-99). A UAT Tester can't save its scenarios without them.
  */
 export function readAgentTools(dataDir: string | undefined): (dir: string) => Promise<boolean> {
   const enabled = readMcpEnabled(dataDir);

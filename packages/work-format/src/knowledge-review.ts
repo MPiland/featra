@@ -20,6 +20,8 @@ export const KNOWLEDGE_REVIEW_COPY = {
   done: "Done",
   reset: "Undo edits",
   kept: (kept: number, total: number) => `${kept} of ${total} kept`,
+  /** A change the Inbox's Approve couldn't write (STORY-99), before why. */
+  notFit: "Doesn't fit:",
 } as const;
 
 export const KNOWLEDGE_REVIEW_MESSAGES = {
@@ -68,15 +70,26 @@ export const fieldText = (change: KnowledgeChange, name: string): string => {
   return typeof value === "string" ? value : "";
 };
 
-/** The waiting changes as the Accept view lists them. */
+/** The waiting changes as the Accept view and the Inbox list them, each with why it wasn't written when it wasn't. */
 export const reviewItems = (pending: readonly StoredChange[]): KnowledgeReviewItem[] =>
-  pending.map((p) => ({ id: p.id, change: p.change, fields: reviewFields(p.change) }));
+  pending.map((p) => ({
+    id: p.id,
+    change: p.change,
+    fields: reviewFields(p.change),
+    ...(p.problem ? { problem: p.problem } : {}),
+  }));
 
 /** A problem with one change, without the "Change n: " a list's problem starts with: the form shows it by the change. */
 export const unnumbered = (problem: string): string => problem.replace(/^Change \d+: /, "");
 
-/** Whether knowledge changes wait on `card` for the user's review: its Accept is where they are reviewed. */
-export const reviewWaits = (card: Pick<Card, "extra">): boolean => (handInOf(card)?.pending.length ?? 0) > 0;
+/**
+ * Whether knowledge changes wait on `card` for the user's review at its Accept. Ones marked for the Inbox (STORY-99)
+ * don't: they are reviewed there once the work is finished, so they hold nothing back.
+ */
+export function reviewWaits(card: Pick<Card, "extra">): boolean {
+  const stored = handInOf(card);
+  return stored !== null && stored.pending.length > 0 && stored.inbox !== true;
+}
 
 /** A term's or note's kind and name, whatever its case: what its file already having it is judged by. */
 const named = (c: KnowledgeChange) => `${c.kind}:${changeName(c).toLowerCase()}`;
@@ -134,11 +147,10 @@ function parseReviewList(raw: unknown): ReviewedChange[] | null {
 }
 
 /**
- * The changes to write on accept: the waiting ones the review keeps, in their order, each as reworded. An Accept with
- * no review is refused while any wait (a Work row's or a chat's opens the card instead), and a review must name every
- * waiting change once, so none is ever written unseen.
+ * The waiting changes the review keeps, in their order, each as reworded with the id it waited under. A review must
+ * name every waiting change once, so none is ever written unseen; with none, it is refused while any wait.
  */
-export function reviewedChanges(pending: readonly StoredChange[], raw: unknown): Parsed<KnowledgeChange[]> {
+export function reviewedPending(pending: readonly StoredChange[], raw: unknown): Parsed<StoredChange[]> {
   if (pending.length === 0) return { ok: true, value: [] };
   if (raw === undefined || raw === null) return { ok: false, error: KNOWLEDGE_REVIEW_MESSAGES.needed };
   const review = parseReviewList(raw);
@@ -146,7 +158,7 @@ export function reviewedChanges(pending: readonly StoredChange[], raw: unknown):
   const byId = new Map(review.map((r) => [r.id, r]));
   if (byId.size !== review.length || review.length !== pending.length || pending.some((p) => !byId.has(p.id)))
     return { ok: false, error: KNOWLEDGE_REVIEW_MESSAGES.stale };
-  const kept: KnowledgeChange[] = [];
+  const kept: StoredChange[] = [];
   for (const p of pending) {
     const word = byId.get(p.id);
     if (!word?.keep) continue;
@@ -156,9 +168,18 @@ export function reviewedChanges(pending: readonly StoredChange[], raw: unknown):
         ok: false,
         error: KNOWLEDGE_REVIEW_MESSAGES.wording(namedProblems([change.error], [p.change])[0] ?? ""),
       };
-    kept.push(change.value);
+    kept.push({ id: p.id, change: change.value, markers: [] });
   }
   return { ok: true, value: kept };
+}
+
+/**
+ * The changes to write on accept: the waiting ones the review keeps, in their order, each as reworded. An Accept with
+ * no review is refused while any wait (a Work row's or a chat's opens the card instead).
+ */
+export function reviewedChanges(pending: readonly StoredChange[], raw: unknown): Parsed<KnowledgeChange[]> {
+  const kept = reviewedPending(pending, raw);
+  return kept.ok ? { ok: true, value: kept.value.map((k) => k.change) } : kept;
 }
 
 /** The file a waiting change is listed under: the first it touches. */

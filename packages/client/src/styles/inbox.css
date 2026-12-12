@@ -46,3 +46,17 @@
 .inbox-project {
   color: var(--tx3);
 }
+
+/* A finished work's knowledge to review (STORY-99): the Accept view's review, then Approve and Dismiss. */
+.inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.inbox-note {
+  color: var(--tx3);
+  font-size: var(--text-sm);
+}

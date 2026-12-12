@@ -23,6 +23,7 @@ export const alreadyLogged = (changes: readonly KnowledgeChange[]) =>
 export const HAND_IN_KNOWLEDGE: Tool = {
   name: HAND_IN_TOOL,
   failed: "Not handed in.",
+  readOnly: true,
   description: [
     "Hand in what the story or bug taught you about the project, before you move the card to Acceptance:",
     "one list of changes to the knowledge files, which Featra applies. Don't edit those files yourself.",
@@ -73,6 +74,8 @@ export const HAND_IN_KNOWLEDGE: Tool = {
     if (!parsed.ok) throw new ToolRefusal(parsed.error);
     const result = await host.handIn(parsed.value);
     const already = result.already.length ? ` ${alreadyLogged(result.already)}` : "";
+    if (result.state === "inbox")
+      return `Kept ${result.kept} change(s) on ${result.card} for the user to review in the Inbox once the work is finished; nothing written.${already}`;
     if (result.state === "pending")
       return `Kept ${result.kept} change(s) on ${result.card} for the user to review; nothing written yet.${already}`;
     if (result.files.length === 0) return `Nothing to write for ${result.card}.${already}`;

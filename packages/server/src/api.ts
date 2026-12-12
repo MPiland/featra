@@ -11,6 +11,7 @@ import { ApiError } from "./api-error.ts";
 import { apiGuards } from "./api-guards.ts";
 import type { Api, ApiDeps } from "./api-types.ts";
 import { createChatApi } from "./api-chat.ts";
+import { knowledgeCall } from "./api-inbox.ts";
 import { createBugApi } from "./api-bugs.ts";
 import { createEvidenceApi } from "./api-evidence.ts";
 import { createProofApi } from "./api-proof.ts";
@@ -52,6 +53,7 @@ export function createApi({
   agents,
   needs,
   uat,
+  knowledge,
   diffs,
   evidence,
   proof,
@@ -88,6 +90,7 @@ export function createApi({
     project,
     needs,
     uat,
+    knowledge,
     ...(busy ? { busy } : {}),
     ...(images ? { images } : {}),
     ...(image ? { image } : {}),
@@ -136,6 +139,9 @@ export function createApi({
         return method === "story.stop" ? stops.stop(...card(params)) : stops.resume(...card(params));
       case "story.accept":
         return acceptance.accept(...card(params), isRecord(params) ? params.review : undefined);
+      case "knowledge.approve":
+      case "knowledge.dismiss":
+        return knowledgeCall(knowledge, method, card(params), isRecord(params) ? params.review : undefined);
       case "story.merge":
       case "story.hold":
       case "story.abandonCheck":

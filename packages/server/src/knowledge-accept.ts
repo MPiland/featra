@@ -18,6 +18,7 @@ import {
   renamedOnto,
   reviewedChanges,
   reviewFile,
+  reviewWaits,
   serializeCard,
   KNOWLEDGE_REVIEW_MESSAGES,
   type BranchAt,
@@ -104,7 +105,8 @@ export function createKnowledgeAccept({
    */
   async function planned(card: Card, review: unknown, copy: TreeCopy) {
     const stored = handInOf(card);
-    if (!stored || stored.pending.length === 0) {
+    // Changes marked for the Inbox wait there once the work is finished, whatever its Accept (STORY-99).
+    if (!stored || !reviewWaits(card)) {
       if (Array.isArray(review) && review.length > 0) throw new ApiError(KNOWLEDGE_REVIEW_MESSAGES.stale);
       return null;
     }

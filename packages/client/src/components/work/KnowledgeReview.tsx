@@ -23,9 +23,10 @@ import {
 import { Button } from "../controls/Button.tsx";
 
 /**
- * The knowledge changes a hand-in left waiting for review (STORY-98), in the Accept view: by file, as the written ones
- * are listed (KnowledgeChanges), each with a tick to keep it and Edit to reword it in place. A new hand-in starts the
- * review over. Accept sends the review; the hook gives it to the Accept button.
+ * The knowledge changes a hand-in left waiting for review (STORY-98), in the Accept view and the Inbox (STORY-99): by
+ * file, as the written ones are listed (KnowledgeChanges), each with a tick to keep it and Edit to reword it in place,
+ * and why the Inbox's Approve couldn't write it when it couldn't. A new hand-in starts the review over. Accept or
+ * Approve sends the review; the hook gives it to that button.
  */
 export function useKnowledgeReview(id: string, items: readonly KnowledgeReviewItem[] | undefined) {
   const key = items ? reviewKey(items) : "";
@@ -118,6 +119,11 @@ function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items">
           </Button>
         )}
       </div>
+      {item.problem && (
+        <p className="knowledge-review-problem">
+          <span className="knowledge-change-label">{KNOWLEDGE_REVIEW_COPY.notFit}</span> {item.problem}
+        </p>
+      )}
       {editing && (
         <div
           ref={form}

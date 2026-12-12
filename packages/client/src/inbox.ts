@@ -3,10 +3,23 @@
  * stream of each as it is asked, which the host turns into a desktop notification. Deciding is not here: the Inbox
  * answers through the chat bridge's `approve` and `answer`, so it is never a second way to decide.
  */
-import { EMPTY_INBOX, normalizeInbox, normalizeInboxItem, type Inbox, type InboxItem } from "@featra/work-format/inbox";
+import {
+  EMPTY_INBOX,
+  normalizeInbox,
+  normalizeInboxItem,
+  type Inbox,
+  type InboxItem,
+  type KnowledgeItem,
+} from "@featra/work-format/inbox";
+import type { ReviewedChange } from "@featra/work-format";
+import { errorMessage, isRecord } from "@featra/work-format/guards";
 import type { ServerClient } from "./server-client.ts";
 
-export type { Inbox, InboxItem };
+export type { Inbox, InboxItem, KnowledgeItem };
+
+/** What the Inbox's Approve of a finished work's knowledge did (STORY-99), or why it was refused. */
+export type KnowledgeApproved = { ok: true; written: number; unfit: number } | { ok: false; error: string };
+export type KnowledgeDismissed = { ok: true } | { ok: false; error: string };
 
 /** What an Inbox watch hears: the requests past the wait, and why the list is out of date when it is. */
 export interface InboxUpdate {
@@ -19,6 +32,10 @@ export interface InboxBridge {
   watch: (dir: string | null, waitMs: number, listener: (update: InboxUpdate) => void) => () => void;
   /** Calls back with each request a chat of the project (any open project when `dir` is null) asks, as it is asked, whatever the wait; returns the stop. */
   asked: (dir: string | null, listener: (item: InboxItem) => void) => () => void;
+  /** Writes the finished work's knowledge changes `review` keeps, as reworded (STORY-99). */
+  approveKnowledge: (dir: string, id: string, review: ReviewedChange[]) => Promise<KnowledgeApproved>;
+  /** Drops every knowledge change waiting on the finished work (STORY-99). */
+  dismissKnowledge: (dir: string, id: string) => Promise<KnowledgeDismissed>;
 }
 
 /** What the page tells the host about the requests that arrive and what the host tells the page back. */
@@ -55,6 +72,16 @@ export function serverInbox(server: ServerClient): InboxBridge {
         error: (message) => listener({ inbox, error: message }),
       });
     },
+    approveKnowledge: (dir, id, review) =>
+      server.call("knowledge.approve", { dir, id, review }).then(
+        (r): KnowledgeApproved => ({ ok: true, written: countOf(r, "written"), unfit: countOf(r, "unfit") }),
+        (err: unknown): KnowledgeApproved => ({ ok: false, error: errorMessage(err) }),
+      ),
+    dismissKnowledge: (dir, id) =>
+      server.call("knowledge.dismiss", { dir, id }).then(
+        (): KnowledgeDismissed => ({ ok: true }),
+        (err: unknown): KnowledgeDismissed => ({ ok: false, error: errorMessage(err) }),
+      ),
     asked(dir, listener) {
       return server.watch("inbox.asked", dir === null ? {} : { dir }, {
         // The answer to the watch is null; each push is one request.
@@ -76,8 +103,15 @@ export function noInbox(): InboxBridge {
       return () => {};
     },
     asked: () => () => {},
+    approveKnowledge: () => Promise.resolve({ ok: false, error: NO_FOLDERS }),
+    dismissKnowledge: () => Promise.resolve({ ok: false, error: NO_FOLDERS }),
   };
 }
+
+/** A count of the server's answer, or 0 when it hasn't one. */
+const countOf = (r: unknown, key: string): number => (isRecord(r) && typeof r[key] === "number" ? r[key] : 0);
+
+const NO_FOLDERS = "Reviewing knowledge needs the desktop app.";
 
 export function noNotifications(): NotificationsBridge {
   return { asked() {}, onOpenChat: () => () => {} };

@@ -4,8 +4,9 @@
  * Nothing ever lands in the user's folder or another checkout: a card in its own worktree writes there (so onto its
  * branch, and the agent commits with its work), all or none; a card on a branch nobody has checked out (a bug filed on
  * a feature, say) gets one commit on that branch, made by plumbing, with the files and the card or nothing. A card on
- * a branch that is checked out is refused. Under Propose edits no file changes. Either way the list is kept on the
- * card, for the Accept view (and, later, review: STORY-98, STORY-99).
+ * a branch that is checked out is refused. Under Propose edits and Read only no file changes. Either way the list is
+ * kept on the card, for the Accept view and review at Accept (STORY-98), or for the Inbox once the work is finished
+ * (Read only, or Propose edits with acceptance off: STORY-99).
  */
 import { randomBytes } from "node:crypto";
 import { readdir } from "node:fs/promises";
@@ -22,6 +23,7 @@ import {
   serializeCard,
   type HandInInput,
   type HandInResult,
+  type HandInState,
   type KnowledgePermission,
   type Reporter,
 } from "@featra/work-format";
@@ -65,12 +67,21 @@ function checkedOutError(id: string, bug: boolean, projectFolder: boolean, branc
   return projectFolder ? HAND_IN_ERRORS.bugOnBase(id, branch) : HAND_IN_ERRORS.bugCheckedOut(id, branch, path);
 }
 
+/**
+ * Where a hand-in's changes go under the project's knowledge setting: written under Edit; reviewed at Accept under
+ * Propose edits with acceptance on; else, once the work is finished, in the Inbox (STORY-99, ADR 0067).
+ */
+export function handInState(knowledge: KnowledgePermission, requireAccept: boolean): HandInState {
+  if (knowledge === "edit") return "written";
+  return knowledge === "propose" && requireAccept ? "pending" : "inbox";
+}
+
 /** The hand-in's commit, on a branch nobody has checked out. */
 export const handInMessage = (id: string) => `${id}: knowledge handed in`;
 
 export interface KnowledgeHandInDeps extends Pick<CardReportDeps, "scan" | "leads"> {
   now: () => Date;
-  /** The project's knowledge setting: Edit writes the changes, Propose edits keeps them for review. */
+  /** The project's knowledge setting: Edit writes the changes, Propose edits and Read only keep them for review. */
   knowledge: (dir: string) => Promise<KnowledgePermission>;
   /** The lane every card write goes through, shared with the reports and the card pane's edits. */
   lane?: CardLane;
@@ -144,7 +155,7 @@ export function createKnowledgeHandIn({
       at = { commit: parent };
     }
 
-    const state = (await knowledge(dir)) === "edit" ? "written" : "pending";
+    const state = handInState(await knowledge(dir), found.collected.config.requireAccept);
     const copy =
       "root" in at ? diskCopy(at.root, (f) => fs.read(f), list) : treeCopy(git, top, at.commit, HAND_IN_ERRORS.outside);
     const read = await readKnowledge(copy);

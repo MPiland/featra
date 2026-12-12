@@ -24,6 +24,7 @@ import { callName, type ActionRequestService } from "./action-request.ts";
 import { createBrowserCalls } from "./agent-browser-calls.ts";
 import { createLeadCalls, type LeadCallDeps } from "./agent-lead.ts";
 import { createUatCalls, type UatCallDeps } from "./agent-uat.ts";
+import { readOnlyRefusal } from "./agent-read-only.ts";
 import { AGENT_MESSAGES } from "./agent-messages.ts";
 import { ApiError } from "./api-error.ts";
 import type { BrowserAgent } from "./browser-agent.ts";
@@ -55,7 +56,7 @@ export interface AgentBridgeDeps extends Omit<LeadCallDeps, "mcpRefusal"> {
   execPath?: string;
   /** Whether a project's agents get the MCP: its setting, then the app default (ADR 0006). */
   enabled: (dir: string) => Promise<boolean>;
-  /** What the project lets agents do to its knowledge files; read-only turns logging off. Propose by default. */
+  /** What the project lets agents do to its knowledge files; read-only leaves only the hand-in. Propose by default. */
   knowledge?: (dir: string) => Promise<KnowledgePermission>;
   /** Whether the MCP's script is there (it is missing from a build that didn't make it). */
   exists?: (file: string) => Promise<boolean>;
@@ -124,14 +125,7 @@ export function createAgentBridge({
   const leads = createLeadCalls({ mcpRefusal, ...leadDeps });
   const browsing = createBrowserCalls(browser, mcpRefusal);
   const uat = createUatCalls({ mcpRefusal, scenarios });
-
-  /**
-   * Why agents may not write to the project: the MCP is off, or its knowledge setting is read-only, which keeps agents
-   * from writing anything (logs and drafted cards alike), so the MCP is not offered at all (`attach`).
-   */
-  async function refusal(dir: string, readOnly: string = AGENT_MESSAGES.readOnly): Promise<string | null> {
-    return (await mcpRefusal(dir)) ?? ((await knowledge(dir)) === "read-only" ? readOnly : null);
-  }
+  const refusal = readOnlyRefusal(knowledge, mcpRefusal);
 
   /** Logs go where the agent works (a story session's worktree), never into the user's own checkout. */
   async function appendLog(chat: string, dir: string, cwd: string, session: string, params: unknown) {
@@ -201,7 +195,7 @@ export function createAgentBridge({
   }
 
   async function handIn(chat: string, info: ChatInfo, params: unknown) {
-    const off = await refusal(info.dir, AGENT_MESSAGES.handInReadOnly);
+    const off = await mcpRefusal(info.dir);
     if (off !== null) throw new ApiError(off);
     if (!handIns) throw new ApiError(AGENT_MESSAGES.noHandIn);
     return handIns.handIn(info.dir, { chat, story: info.storyId ?? null }, info.session, params, info.cwd);
@@ -213,7 +207,7 @@ export function createAgentBridge({
     },
     async attach({ id, dir }): Promise<McpServerSpec | null> {
       // A chat that is no longer offered the MCP loses its secret, so a running agent can't go on logging.
-      const offered = entry !== null && port !== null && (await refusal(dir)) === null;
+      const offered = entry !== null && port !== null && (await mcpRefusal(dir)) === null;
       const built = offered && (await exists(entry));
       if (offered && !built && !missingReported) {
         missingReported = true;
@@ -259,6 +253,8 @@ export function createAgentBridge({
           return update(chat, info, params);
         case "knowledge.handIn":
           return handIn(chat, info, params);
+        case "knowledge.readOnly":
+          return { on: (await knowledge(info.dir)) === "read-only" };
         case "session.message":
           return leads.message(chat, info.dir, info.story, params);
         case "checks.propose":

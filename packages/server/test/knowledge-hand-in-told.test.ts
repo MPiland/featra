@@ -113,9 +113,10 @@ describe("a story session keeps its hand-in rule", () => {
 });
 
 describe("the Dev Lead is told to hand in for the bugs it closes", () => {
-  it("follows the knowledge setting, and is told nothing under Read only", async () => {
+  // STORY-99 spec change: Read only proposes, so the Dev Lead is told to hand in under it too (was: told nothing).
+  it("follows the knowledge setting, Read only included", async () => {
     const a = app();
-    for (const k of ["edit", "propose"] as const) {
+    for (const k of ["edit", "propose", "read-only"] as const) {
       knowledge = k;
       const lead = await a.manager.start(project.dir, "dev-lead");
       const run = await turn(a, lead, "Plan the work.");
@@ -123,8 +124,5 @@ describe("the Dev Lead is told to hand in for the bugs it closes", () => {
       expect(prompt(run)).toContain(told(bugHandInRule(k)));
       expect(prompt(run)).not.toContain(told(handInRule(k)));
     }
-    knowledge = "read-only";
-    const lead = await a.manager.start(project.dir, "dev-lead");
-    expect(prompt(await turn(a, lead, "Plan the work."))).not.toContain(HAND_IN_TOOL);
   });
 });

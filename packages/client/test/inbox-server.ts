@@ -10,7 +10,7 @@ import {
   type PendingAsk,
   type ReadyItem,
 } from "@featra/work-format";
-import type { InboxBridge, InboxUpdate } from "../src/inbox.ts";
+import { noInbox, type InboxBridge, type InboxUpdate } from "../src/inbox.ts";
 
 /** What the Inbox shows of the chat a request belongs to. */
 export interface ChatFacts {
@@ -55,6 +55,7 @@ export function fakeInboxServer() {
     w.listener({ inbox: { items, ...(mine.length ? { ready: mine } : {}) }, error: null });
   };
   const bridge: InboxBridge = {
+    ...noInbox(),
     watch(dir, wait, listener) {
       watches.push({ dir, wait });
       const w: Watcher = { dir, wait, listener, sent: null };

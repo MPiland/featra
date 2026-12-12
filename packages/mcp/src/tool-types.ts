@@ -65,6 +65,8 @@ export interface FeatraHost {
   requestAction: (input: ActionRequest, signal?: AbortSignal) => Promise<ActionOutcome>;
   /** Whether this chat's project has UAT on (STORY-93); off, `save_scenarios` isn't listed. */
   uatTools: () => Promise<boolean>;
+  /** Whether this chat's project's knowledge is read-only (STORY-99); then only `hand_in_knowledge` is listed. */
+  readOnly: () => Promise<boolean>;
   /** Whether this chat's agent has the browser tools (STORY-40); off, none of them is listed. */
   browserTools: () => Promise<boolean>;
   /** One call on the Browser pane (STORY-40); `signal` is the call's, so a host question it waits on ends with it. */
@@ -87,6 +89,8 @@ export interface Tool {
   browser?: true;
   /** A UAT tool (STORY-93): listed, and run, only while the chat's project has UAT on. */
   uat?: true;
+  /** Listed, and run, under Read only too (STORY-99): the hand-in, whose changes wait for the Inbox. */
+  readOnly?: true;
   /** What a failure that isn't a refusal (the server said no, or is gone) starts with. Default: "Not logged." */
   failed?: string;
 }

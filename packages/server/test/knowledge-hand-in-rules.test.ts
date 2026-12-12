@@ -236,7 +236,7 @@ describe("where a hand-in writes", () => {
 const prompt = (run: { options: { systemPrompt?: unknown } }) => JSON.stringify(run.options.systemPrompt);
 
 describe("what a session is told", () => {
-  it("follows the knowledge setting: Featra writes them, they wait for review, or nothing at all", async () => {
+  it("follows the knowledge setting: Featra writes them, they wait for review, or they wait in the Inbox", async () => {
     expect(prompt(story.run)).toContain(JSON.stringify(handInRule("edit")).slice(1, -1));
     expect(story.run.heard[0]).toContain(storyHandIn("edit"));
     expect(handInRule("edit")).toContain("Featra writes them");
@@ -255,7 +255,7 @@ describe("what a session is told", () => {
     expect(prompt(w.claude.runs[runs]!)).toContain("You are a Developer");
     expect(prompt(w.claude.runs[runs]!)).not.toContain(HAND_IN_TOOL);
 
-    // Under Read only no story starts, and a Developer chat is told nothing of a hand-in.
+    // Under Read only no story starts, and a Developer chat that owns no card is told nothing of a hand-in.
     await setting("read-only");
     const dev = (await w.window.ask("chat.start", { dir: w.dir, role: "developer" })).result as { id: string };
     const before = w.claude.runs.length;
@@ -263,8 +263,9 @@ describe("what a session is told", () => {
     await w.until(() => (w.claude.runs[before]?.heard.length ?? 0) === 1);
     expect(prompt(w.claude.runs[before]!)).toContain("You are a Developer");
     expect(prompt(w.claude.runs[before]!)).not.toContain(HAND_IN_TOOL);
-    expect(handInRule("read-only")).toBeNull();
-    expect(storyHandIn("read-only")).toBeNull();
+    // STORY-99 spec change: Read only proposes, so its rule says the changes wait in the Inbox (was: no rule at all).
+    expect(handInRule("read-only")).toContain("they wait in the Inbox");
+    expect(storyHandIn("read-only")).toContain("they wait in the Inbox");
     await setting("edit");
   });
 });

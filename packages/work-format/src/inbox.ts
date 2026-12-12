@@ -3,6 +3,7 @@
  * and card. Pure, so the server decides what is due and the client reads what it sends with one copy of the rules.
  */
 import { normalizeChatEvent, type ChatEvent } from "./chat-events.ts";
+import { normalizeReviewItems, type KnowledgeReviewItem } from "./knowledge-review-types.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** An approval or a question: the two requests that block a turn until the user answers. */
@@ -29,12 +30,25 @@ export interface ReadyItem {
 }
 
 /**
- * What `inbox.watch` answers and pushes: the requests past the wait, oldest first, and the features ready to test,
- * when any is (STORY-93).
+ * A finished story's or bug's knowledge changes waiting for the user's review (STORY-99): its card, wherever it now
+ * is, and the changes as the Accept view lists them. `since` is the card's last change.
+ */
+export interface KnowledgeItem {
+  project: string;
+  card: string;
+  title: string;
+  since: string;
+  changes: KnowledgeReviewItem[];
+}
+
+/**
+ * What `inbox.watch` answers and pushes: the requests past the wait, oldest first, the features ready to test, when
+ * any is (STORY-93), and the knowledge waiting for review, when any does (STORY-99).
  */
 export interface Inbox {
   items: InboxItem[];
   ready?: ReadyItem[];
+  knowledge?: KnowledgeItem[];
 }
 
 export const EMPTY_INBOX: Inbox = { items: [] };
@@ -128,14 +142,26 @@ export function normalizeReadyItem(raw: unknown): ReadyItem | null {
     : null;
 }
 
+/** A knowledge item read from the socket, or null when it isn't one or lists no change. */
+export function normalizeKnowledgeItem(raw: unknown): KnowledgeItem | null {
+  if (!isRecord(raw)) return null;
+  const { project, card, title, since } = raw;
+  const changes = normalizeReviewItems(raw.changes);
+  return filled(project) && filled(card) && typeof title === "string" && filled(since) && changes.length
+    ? { project, card, title, since, changes }
+    : null;
+}
+
+const listOf = <T>(raw: unknown, key: string, read: (item: unknown) => T | null): T[] =>
+  (isRecord(raw) && Array.isArray(raw[key]) ? (raw[key] as unknown[]) : []).map(read).filter((i): i is T => i !== null);
+
 /** An inbox read from the socket; anything malformed in it is dropped. */
 export function normalizeInbox(raw: unknown): Inbox {
-  const items = isRecord(raw) && Array.isArray(raw.items) ? raw.items : [];
-  const ready = (isRecord(raw) && Array.isArray(raw.ready) ? raw.ready : [])
-    .map(normalizeReadyItem)
-    .filter((i): i is ReadyItem => i !== null);
+  const ready = listOf(raw, "ready", normalizeReadyItem);
+  const knowledge = listOf(raw, "knowledge", normalizeKnowledgeItem);
   return {
-    items: items.map(normalizeInboxItem).filter((i): i is InboxItem => i !== null),
+    items: listOf(raw, "items", normalizeInboxItem),
     ...(ready.length ? { ready } : {}),
+    ...(knowledge.length ? { knowledge } : {}),
   };
 }

@@ -108,6 +108,16 @@ export interface ServerMethods extends SettingsMethods {
    */
   "story.accept": { params: { dir: string; id: string; review?: ReviewedChange[] }; result: null };
   /**
+   * The Inbox's Approve of a finished story's or bug's knowledge (STORY-99): the changes `review` keeps, as reworded,
+   * written onto the branch its card is on; those that no longer fit wait on, with why.
+   */
+  "knowledge.approve": {
+    params: { dir: string; id: string; review: ReviewedChange[] };
+    result: { written: number; unfit: number };
+  };
+  /** The Inbox's Dismiss of a finished story's or bug's knowledge (STORY-99): every waiting change dropped. */
+  "knowledge.dismiss": { params: { dir: string; id: string }; result: null };
+  /**
    * Merges a Verified story into its feature branch with a merge commit (STORY-12): through its PR when the project uses
    * GitHub, else in git. Afterwards its session stops, and its worktree and branches go. Refused with why when it can't
    * merge; a conflict merges nothing, returns the story to In Progress and is refused with the files. `remains` says

@@ -70,3 +70,29 @@ describe("hand_in_knowledge through the Featra MCP", () => {
     }
   });
 });
+
+// STORY-99: Read only proposes rather than writes. The session is offered the hand-in alone, and its changes wait for
+// the user's review in the Inbox once the work is finished.
+describe("hand_in_knowledge under Read only", () => {
+  it("is the only tool listed, and keeps the changes for the Inbox, writing nothing", async () => {
+    const config = join(s.project, ".featra", "config.yaml");
+    const before = await readFile(config, "utf8");
+    await writeFile(config, `${before}knowledge: read-only\n`);
+    try {
+      const client = await agent(s.nine);
+      expect((await client.listTools()).tools.map((t) => t.name)).toEqual([HAND_IN_TOOL]);
+      const r = await handIn(client, { changes: [{ kind: "note", topic: "Read only", note: "It proposes." }] });
+      expect(text(r)).toBe(
+        "Kept 1 change(s) on STORY-9 for the user to review in the Inbox once the work is finished; nothing written.",
+      );
+      expect(handInOf(parseCard(await cardFile()))?.inbox).toBe(true);
+      await expect(readFile(join(s.worktree, "NOTES.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+      const moved = await update(client, { stage: "Acceptance", note: "Handed in." });
+      expect(isError(moved)).toBe(true);
+      expect(text(moved)).toBe("No such tool: update_card.");
+    } finally {
+      await writeFile(config, before);
+    }
+    expect((await (await agent(s.nine)).listTools()).tools.map((t) => t.name)).toContain("update_card");
+  });
+});

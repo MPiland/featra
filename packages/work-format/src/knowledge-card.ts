@@ -19,14 +19,21 @@ export const KNOWLEDGE_COPY = { heading: "Knowledge changes" } as const;
 /** The card's front matter field a hand-in is kept in. */
 export const KNOWLEDGE_KEY = "knowledge";
 
-/** Written onto the story's branch (Edit), or waiting for the user's review (Propose edits). */
-export type HandInState = "written" | "pending";
+/**
+ * Written onto the story's branch (Edit); waiting for the user's review at Accept (Propose edits); or waiting for it in
+ * the Inbox once the work is finished (Read only, or Propose edits with acceptance off: STORY-99).
+ */
+export type HandInState = "written" | "pending" | "inbox";
 
-/** One change kept on the card: its id, and the markers of the entries it wrote (none while it waits for review). */
+/**
+ * One change kept on the card: its id, and the markers of the entries it wrote (none while it waits for review). One the
+ * Inbox's Approve couldn't write keeps why (`problem`), and waits on (STORY-99).
+ */
 export interface StoredChange {
   id: string;
   change: KnowledgeChange;
   markers: string[];
+  problem?: string;
 }
 
 export interface StoredHandIn {
@@ -38,6 +45,8 @@ export interface StoredHandIn {
   applied: string[];
   /** Who handed in the waiting changes, as a reader knows them: the entries name them when they are written. */
   from?: string;
+  /** The waiting changes are reviewed in the Inbox once the work is finished, not at its Accept (STORY-99). */
+  inbox?: true;
 }
 
 const strings = (raw: unknown): string[] | null =>
@@ -48,7 +57,8 @@ function storedChange(raw: unknown): StoredChange | null {
   if (!isRecord(raw) || typeof raw.id !== "string") return null;
   const change = parseStoredChange(raw.change);
   const markers = strings(raw.markers ?? []);
-  return change && markers ? { id: raw.id, change, markers } : null;
+  const problem = typeof raw.problem === "string" && raw.problem ? { problem: raw.problem } : {};
+  return change && markers ? { id: raw.id, change, markers, ...problem } : null;
 }
 
 function storedList(raw: unknown): StoredChange[] | null {
@@ -73,7 +83,8 @@ export function handInOf(card: Pick<Card, "extra">): StoredHandIn | null {
   const pending = storedList(raw.pending ?? []);
   const applied = strings(raw.applied ?? []);
   const from = typeof raw.from === "string" ? { from: raw.from } : {};
-  return written && pending && applied ? { written, pending, applied, ...from } : null;
+  const inbox = raw.inbox === true ? { inbox: true as const } : {};
+  return written && pending && applied ? { written, pending, applied, ...from, ...inbox } : null;
 }
 
 /** The card with `stored` as its hand-in. */
@@ -86,6 +97,7 @@ export const withHandIn = (card: Card, stored: StoredHandIn): Card => ({
       pending: stored.pending,
       applied: stored.applied,
       ...(stored.pending.length > 0 && stored.from !== undefined ? { from: stored.from } : {}),
+      ...(stored.pending.length > 0 && stored.inbox ? { inbox: true } : {}),
     },
   },
 });
@@ -105,8 +117,8 @@ const onlyAdds = (change: KnowledgeChange) =>
  * One that removes an entry the card only added collapses with it: the pair leaves no trace in the list, and the add's
  * id is no longer applied; a removal is judged by its file first, so the same add and removal can be handed in again.
  * Each hand-in's changes waiting for review replace the last ones (STORY-98), with `from`, who handed them in, and
- * leave the written ones as they are. Written changes clear the waiting ones: an accept writes those it keeps and drops
- * the rest.
+ * leave the written ones as they are; under "inbox" they are marked to be reviewed in the Inbox (STORY-99).
+ * Written changes clear the waiting ones: an accept writes those it keeps and drops the rest.
  */
 export function nextHandIn(
   before: StoredHandIn | null,
@@ -114,10 +126,17 @@ export function nextHandIn(
   records: readonly ChangeRecord[],
   from?: string,
 ): StoredHandIn {
-  const prior = before ?? { written: [], pending: [], applied: [] };
-  if (state === "pending") {
+  const prior: StoredHandIn = before ?? { written: [], pending: [], applied: [] };
+  if (state !== "written") {
     const pending = records.map((r) => ({ id: r.id, change: r.change, markers: [] }));
-    return { written: prior.written, pending, applied: prior.applied, ...(from === undefined ? {} : { from }) };
+    const inbox = state === "inbox" ? { inbox: true as const } : {};
+    return {
+      written: prior.written,
+      pending,
+      applied: prior.applied,
+      ...(from === undefined ? {} : { from }),
+      ...inbox,
+    };
   }
   let written = prior.written;
   const applied = new Set(prior.applied);

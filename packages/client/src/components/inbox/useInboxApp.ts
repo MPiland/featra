@@ -19,5 +19,5 @@ export function useInboxApp(
   const inbox = useInbox(bridge.inbox, projectDir !== null, waitMs(inboxWaitMinutes));
   useNotifications(bridge.inbox, bridge.notifications, projectDir !== null, openChatIn);
   const needs = useProjectNeeds(bridge.needs);
-  return { items: inbox.items, ready: inbox.ready ?? [], openChatIn, needs };
+  return { items: inbox.items, ready: inbox.ready ?? [], knowledge: inbox.knowledge ?? [], openChatIn, needs };
 }
