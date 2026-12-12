@@ -17,6 +17,9 @@ const slowStart = JSON.parse(fs.readFileSync(statePath, "utf8")).viewStartDelayM
 if (slowStart && args[0] === "pr" && args[1] === "view") {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, slowStart);
 }
+// A slow GitHub (PR #140): each `gh api` call answers late, as on a loaded CI runner.
+const apiDelay = JSON.parse(fs.readFileSync(statePath, "utf8")).apiDelayMs;
+if (apiDelay && args[0] === "api") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, apiDelay);
 fs.appendFileSync(`${statePath}.calls`, `${JSON.stringify({ args, input })}\n`);
 
 const out = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);

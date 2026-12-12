@@ -17,6 +17,7 @@ import {
 } from "@featra/work-format";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
 import { checkCounter } from "./bug-check-command.ts";
+import { intervalTimers } from "./interval-timers.ts";
 import { fakeGh, FAKE_GH_TIMEOUT_MS, junitXml, type FakeGh, type GhCall } from "./fake-gh.ts";
 import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 
@@ -40,20 +41,8 @@ const verifiedAt = (commit: string) => {
   return ev.verified && ev.checkedHead === commit;
 };
 /** The timers the services set on the PR interval: firing them is the interval passing. */
-const timers = new Map<number, { run: () => void; ms: number }>();
-let nextTimer = 1;
-/** The interval passes, and every read it starts finishes: each sets its next interval once done. */
-const intervalPasses = async () => {
-  const last = nextTimer;
-  let fired = 0;
-  for (const [id, t] of timers) {
-    if (t.ms < 60_000) continue;
-    timers.delete(id);
-    t.run();
-    fired++;
-  }
-  await w.until(() => [...timers].filter(([id, t]) => id >= last && t.ms >= 60_000).length >= fired);
-};
+const interval = intervalTimers((check) => w.until(check), 0);
+const intervalPasses = () => interval.passes();
 /** The `gh` calls made after the first `from` of them that read a commit from GitHub. */
 const commitReads = async (from: number) =>
   (await gh.calls())
@@ -62,14 +51,8 @@ const commitReads = async (from: number) =>
 
 beforeAll(async () => {
   gh = await fakeGh({ prs: [{ number: 1, url: `https://github.com/${REPO}/pull/1`, head: "feature", state: "OPEN" }] });
-  const prTimers = {
-    set: (fn: () => void, ms: number) => {
-      const id = nextTimer++;
-      timers.set(id, { run: fn, ms });
-      return id;
-    },
-    clear: (id: unknown) => void timers.delete(id as number),
-  };
+  const { prTimers } = interval;
+
   w = await storyWorld({
     config: "checksWhere: ci\ntestReportArtifact: test-report-*\ncheckCommand: node check.cjs\n",
     github: { ghCommand: gh.command, ghTimeoutMs: FAKE_GH_TIMEOUT_MS, prTimers },

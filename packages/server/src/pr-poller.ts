@@ -39,10 +39,11 @@ export function createPrPoller({ timers, refresh, minutes, log, focusMs = FOCUS_
   const schedule = (dir: string, p: Project) => {
     unschedule(p);
     if (p.stopped) return;
+    // The read is returned, so a clock moved by hand can wait for it.
     p.timer = timers.set(
       () => {
         p.timer = null;
-        void tick(dir);
+        return tick(dir);
       },
       minutes(dir) * MINUTE_MS,
     );

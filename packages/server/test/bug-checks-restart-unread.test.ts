@@ -10,6 +10,7 @@ import { evidenceState } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createServices } from "../src/services.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
+import { intervalTimers as timersOn } from "./interval-timers.ts";
 import { fakeGh, FAKE_GH_TIMEOUT_MS, junitXml, type FakeGh } from "./fake-gh.ts";
 import { fakeClaude } from "./fake-query.ts";
 import { clockNow, storyWorld, type StoryWorld } from "./story-fixture.ts";
@@ -24,33 +25,7 @@ const FILE = "test/focus.test.ts";
 const passing = { runs: [{ name: "test", status: "completed", conclusion: "success" }], statuses: [] };
 
 /** A Featra's timers on the PR interval: firing them is the interval passing. */
-function intervalTimers() {
-  const timers = new Map<number, { run: () => void; ms: number }>();
-  let next = 1;
-  return {
-    prTimers: {
-      set: (fn: () => void, ms: number) => {
-        const id = next++;
-        timers.set(id, { run: fn, ms });
-        return id;
-      },
-      clear: (id: unknown) => void timers.delete(id as number),
-    },
-    /** The interval passes, and every read it starts finishes: each sets its next interval once done. */
-    async passes() {
-      await w.until(() => [...timers.values()].some((t) => t.ms >= 60_000));
-      const last = next;
-      let fired = 0;
-      for (const [id, t] of timers) {
-        if (t.ms < 60_000) continue;
-        timers.delete(id);
-        t.run();
-        fired++;
-      }
-      await w.until(() => [...timers].filter(([id, t]) => id >= last && t.ms >= 60_000).length >= fired);
-    },
-  };
-}
+const intervalTimers = () => timersOn((check) => w.until(check));
 const first = intervalTimers();
 const at = () => evidenceState(b.onBranch(bug));
 

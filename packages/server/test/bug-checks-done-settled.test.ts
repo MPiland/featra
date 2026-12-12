@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CANCELLED, ciVerdict, evidenceState } from "@featra/work-format";
 import { BUG_NOTES } from "../src/bug-checks.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
+import { intervalTimers } from "./interval-timers.ts";
 import { fakeGh, FAKE_GH_TIMEOUT_MS, type FakeGh } from "./fake-gh.ts";
 import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 
@@ -27,34 +28,12 @@ const config = (where: "local" | "ci") =>
   `version: 1\nchecksWhere: ${where}\nrequireAccept: false\ncheckCommand: ${COMMAND}\n`;
 const CHECK = `if (!require("fs").existsSync("fixed.txt")) process.exit(1);\n`;
 
-const timers = new Map<number, { run: () => void; ms: number }>();
-let next = 1;
-const prTimers = {
-  set: (fn: () => void, ms: number) => {
-    const id = next++;
-    timers.set(id, { run: fn, ms });
-    return id;
-  },
-  clear: (id: unknown) => void timers.delete(id as number),
-};
 /**
- * The PR intervals kept here: the story PRs' and the checks'. A poller whose list of cards changed starts again, reading
- * at once, and sets its interval only once that read is done.
+ * The PR intervals kept here: the story PRs' and the checks'. A poller that starts reads at once, and sets its interval
+ * only once that read is done.
  */
 const INTERVALS = 2;
-/** The PR interval passes, and every read it starts finishes: each sets its next interval once done. */
-async function passes() {
-  await w.until(() => [...timers.values()].filter((t) => t.ms >= 60_000).length >= INTERVALS);
-  const last = next;
-  let fired = 0;
-  for (const [id, t] of timers) {
-    if (t.ms < 60_000) continue;
-    timers.delete(id);
-    t.run();
-    fired++;
-  }
-  await w.until(() => [...timers].filter(([id, t]) => id >= last && t.ms >= 60_000).length >= fired);
-}
+const { prTimers, passes } = intervalTimers((check) => w.until(check), INTERVALS);
 /**
  * The PR interval passes until `seen` holds: the checks' poller picks up a card change from its own scan of the
  * project, which may land after the test's read, so the interval that first sees it isn't known ahead.
@@ -65,8 +44,24 @@ async function passesUntil(seen: () => Promise<boolean>) {
     return seen();
   });
 }
+/** What `gh` was asked about `commit`, each call's arguments as one line. */
+const callsAbout = async (commit: string) =>
+  (await gh.calls()).map((c) => c.args.join(" ")).filter((line) => line.includes(commit));
 /** How many times `gh` was asked about `commit`. */
-const askedAbout = async (commit: string) => (await gh.calls()).filter((c) => c.args.join(" ").includes(commit)).length;
+const askedAbout = async (commit: string) => (await callsAbout(commit)).length;
+/**
+ * The PR interval passes until one passes with no call about `commit`: a read the poller started before its scan saw
+ * the change may still be in flight.
+ */
+async function readsStop(commit: string) {
+  let seen = await askedAbout(commit);
+  await passesUntil(async () => {
+    const now = await askedAbout(commit);
+    const still = now === seen;
+    seen = now;
+    return still;
+  });
+}
 const rerun = (id: string) => w.window.ask("story.rerunChecks", { dir: w.dir, id });
 /** Where the project's checks run, as its config says. */
 async function checksIn(where: "local" | "ci") {
@@ -75,7 +70,11 @@ async function checksIn(where: "local" | "ci") {
 }
 
 beforeAll(async () => {
-  gh = await fakeGh({ prs: [{ number: 1, url: `https://github.com/${REPO}/pull/1`, head: "feature", state: "OPEN" }] });
+  // GitHub answers late, as on a loaded CI runner: an interval's reads are still running when the next timers are set.
+  gh = await fakeGh({
+    prs: [{ number: 1, url: `https://github.com/${REPO}/pull/1`, head: "feature", state: "OPEN" }],
+    apiDelayMs: 600,
+  });
   w = await storyWorld({
     config: config("local").replace("version: 1\n", ""),
     github: { ghCommand: gh.command, ghTimeoutMs: FAKE_GH_TIMEOUT_MS, prTimers },
@@ -123,11 +122,15 @@ describe("a bug Done on this computer's verdict", () => {
   it("done before its push is read once an interval until CI passes it, then settled and read no more", async () => {
     await b.commit("FEAT-2: open again", {}, [{ id: "FEAT-2", status: open }]);
     await b.read();
-    // GitHub doesn't have its commit: only "not yet". One cheap call an interval, and no checks read for it.
+    // GitHub doesn't have its commit: only "not yet". It is read again on the interval, each read one cheap call asking
+    // which PRs have the commit, and no checks read for it.
     await passesUntil(async () => (await askedAbout(own)) > 0);
+    // A whole interval more, so the read its card change started is done too.
+    await passes();
     const before = await askedAbout(own);
     await passes();
     expect((await askedAbout(own)) - before).toBe(1);
+    expect(new Set(await callsAbout(own))).toEqual(new Set([`api repos/${REPO}/commits/${own}/pulls`]));
     expect(ciVerdict(b.onBranch(bug))).toBe(false);
 
     await gh.change((s) => {
@@ -140,6 +143,7 @@ describe("a bug Done on this computer's verdict", () => {
     await w.until(() => ciVerdict(b.onBranch(bug)));
     expect(evidenceState(b.onBranch(bug))).toMatchObject({ verified: true, checkedHead: own });
     expect(b.onBranch(bug).status).toBe("Done");
+    await readsStop(own);
     const settled = await askedAbout(own);
     await passes();
     await passes();
@@ -160,14 +164,7 @@ describe("a bug Done on this computer's verdict", () => {
 
     await b.commit("FEAT-2: done", {}, [{ id: "FEAT-2", status: "done" }]);
     await b.read();
-    // Once its scan sees the feature Done, an interval passes with no read of it.
-    let seen = await askedAbout(fix);
-    await passesUntil(async () => {
-      const now = await askedAbout(fix);
-      const still = now === seen;
-      seen = now;
-      return still;
-    });
+    await readsStop(fix);
     const finished = await askedAbout(fix);
     await passes();
     await passes();

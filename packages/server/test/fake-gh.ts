@@ -61,6 +61,8 @@ export interface FakeGhState {
   viewFails?: string;
   /** How long `gh pr view` takes to start, before the call is recorded (BUG-21). */
   viewStartDelayMs?: number;
+  /** How long each `gh api` call takes to answer, as on a loaded CI runner (PR #140). */
+  apiDelayMs?: number;
   /** The repo's workflow runs (STORY-57). */
   runs?: FakeRun[];
   /** When set, downloading an artifact fails with this message. */
