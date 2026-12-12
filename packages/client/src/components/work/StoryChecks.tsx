@@ -24,7 +24,7 @@ export function StoryChecks({
 }) {
   const own = useAction();
   const { busy, error, run } = action ?? own;
-  const { running, idle, last, note } = checks;
+  const { running, idle, last, note, where } = checks;
   const failed = last !== null && !last.passed && !running;
   const status = running
     ? CARD_COPY.checks.running
@@ -47,6 +47,7 @@ export function StoryChecks({
         {status}
         {last && !running && <code title={last.command}>{last.command}</code>}
       </p>
+      {where && <p className="meta">{where}</p>}
       {note && <p className="meta">{note}</p>}
       {offer && error && (
         <p className="card-error" role="alert">

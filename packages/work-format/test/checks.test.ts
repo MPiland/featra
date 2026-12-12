@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  bugChecksApply,
   checksApply,
   checksSetParams,
   CHECKS_COPY,
@@ -22,7 +23,7 @@ import {
   type Card,
   type GithubDetection,
 } from "../src/index.ts";
-import { at, config, moves, story } from "./fixtures.ts";
+import { at, config, feature, moves, story } from "./fixtures.ts";
 
 const github = (over: Partial<GithubDetection> = {}): GithubDetection => ({
   remote: true,
@@ -101,6 +102,17 @@ describe("when checks apply to a story (AC3)", () => {
   it("applies to stories only", () => {
     const bug = story("BUG-1", "FEAT-1", { type: "bug" });
     expect(checksApply(moves(bug, [1, "In Progress"], [2, "In Review"]), config)).toBe(false);
+  });
+
+  // STORY-100 (ADR 0068): a bug's checks apply as a story's do, by a rule of their own.
+  it("applies to a bug's checks in review and Acceptance only, and to nothing else", () => {
+    const bug = story("BUG-1", "FEAT-1", { type: "bug" });
+    expect(bugChecksApply(moves(bug, [1, "In Progress"]), config)).toBe(false);
+    expect(bugChecksApply(moves(bug, [1, "In Progress"], [2, "In Review"]), config)).toBe(true);
+    expect(bugChecksApply(moves(bug, [1, "In Progress"], [2, "Acceptance"]), config)).toBe(true);
+    expect(bugChecksApply(moves(bug, [1, "In Progress"], [2, "Acceptance"], [3, "Done"]), config)).toBe(false);
+    expect(bugChecksApply(moves(story("STORY-1", "FEAT-1"), [1, "In Progress"], [2, "In Review"]), config)).toBe(false);
+    expect(bugChecksApply(feature("FEAT-2"), config)).toBe(false);
   });
 });
 
@@ -207,5 +219,8 @@ describe("what crosses the socket", () => {
       failedAcs: [1],
       note: null,
     });
+    // Where a bug's checks run (STORY-100), only when it is text.
+    expect(normalizeCardChecks({ where: "Checks run in CI." })?.where).toBe("Checks run in CI.");
+    expect(normalizeCardChecks({ where: 3 })).not.toHaveProperty("where");
   });
 });

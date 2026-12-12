@@ -7,10 +7,14 @@
  * still finishes, and counts for nothing. Worktrees a run left behind (the app quit mid-run) are pruned first.
  */
 import { CHECKS_COPY, toIso, type CardChecks, type FeatureChecks, type ProjectConfig } from "@featra/work-format";
+import { CHECKS_FAILED } from "./check-requests.ts";
 import { runCommand, type RunControl } from "./check-run.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { checkoutAt, removeCheckout } from "./temp-checkout.ts";
+
+/** What the temporary checkouts of feature checks are named after (ADR 0037). */
+export const FEATURE_CHECKS_PREFIX = "featra-feature-checks-";
 
 export interface FeatureChecksDeps {
   git: MergeGit;
@@ -41,7 +45,7 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
 
   /** Runs `command` at `tip` in a temporary detached worktree; its exit and output. */
   async function runAt(top: string, tip: string, command: string) {
-    const made = await checkoutAt(git, top, tip, "featra-feature-checks-");
+    const made = await checkoutAt(git, top, tip, FEATURE_CHECKS_PREFIX);
     if (!made.ok) return { code: null, output: made.error, timedOut: false };
     try {
       const control = runCommand(command, made.checkout.folder, timeoutMs);
@@ -95,7 +99,7 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
         log(`Checks for ${id} failed: ${why}`);
         // A run that threw must not leave the card saying it is still running.
         const last = kept.get(key)?.checks.last ?? null;
-        const checks = { running: false, idle: null, last, failedAcs: [], note: `Checks couldn't run: ${why}` };
+        const checks = { running: false, idle: null, last, failedAcs: [], note: `${CHECKS_FAILED}${why}` };
         kept.set(key, { tip: "", command: null, checks, noCommand: false });
         changed(dir);
       })

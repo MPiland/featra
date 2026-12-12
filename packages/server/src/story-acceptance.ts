@@ -6,7 +6,8 @@
  * story's session as a message first and only then writes the history, the stage and the optional criterion, as for a
  * draft (send-then-record.ts). A bug takes Accept too (STORY-98). Accept first writes the knowledge changes its hand-in
  * left waiting that the user's review keeps (knowledge-accept.ts), so a change that no longer fits leaves it unaccepted.
- * A bug whose feature's branch no checkout has is accepted by one commit on that branch, with its knowledge.
+ * A bug whose feature's branch no checkout has is accepted by one commit on that branch, with its knowledge. A bug's
+ * Verified is for its own commit (STORY-100, ADR 0068): knowledge its Accept commits withdraws it, as a story's.
  */
 import {
   acceptanceRefusal,
@@ -84,12 +85,17 @@ export function createStoryAcceptance({
     if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
     const { config } = scan.collected;
     const at = toIso(now());
+    // Verified for a commit before its own is already behind; knowledge written with the Accept moves its own commit.
+    const tip = await knowledge.ownCommit(scan, found.owned);
     await knowledge.acceptOnBranch(
       scan,
       found.owned,
       review,
       (card) => acceptanceRefusal(card, id, config),
-      (card, stored) => acceptedWithKnowledge(card, config, stored, "no", at),
+      (card, stored, writes) => {
+        const behind = verifiedBehind(card, { tip, pushed: null }) ? "already" : writes ? "moved" : "no";
+        return acceptedWithKnowledge(card, config, stored, behind, at);
+      },
     );
     await scanDir(dir);
   }
@@ -110,10 +116,13 @@ export function createStoryAcceptance({
         const scan = await scanDir(dir);
         const found = ownedIn(scan, id);
         if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
-        // Only a story's own branch is verified at its tip; a bug's commit lands on its feature's branch. What is
-        // decided from the branch as it is, so a retry after a failed card write still sees the commit.
+        // A story's own branch is verified at its tip; a bug at its own commit on its branch (ADR 0068), which its
+        // knowledge commit moves. What is decided from the branch as it is, so a retry after a failed card write still
+        // sees the commit.
         const own = found.owned.owner.kind === "worktree";
+        const bug = found.owned.card.type === "bug";
         const branchNow = async () => {
+          if (bug) return { tip: await knowledge.ownCommit(scan, found.owned), pushed: null };
           const where = own ? await knowledge.branchAt(scan, found.owned) : { tip: null, pushed: null };
           // With no upstream (an adopted PR), what CI verified is the PR's head.
           const { pr } = found.owned.card;

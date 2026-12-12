@@ -209,6 +209,34 @@ if (first === "--version") {
       fs.writeFileSync(to, text);
     }
   }
+} else if (
+  first === "api" &&
+  /^repos\/[^/]+\/[^/]+\/commits\/[0-9a-f]+\/(check-runs|status|pulls)(\?|$)/.test(second)
+) {
+  // A commit's check runs, statuses and PRs (STORY-100); signed out, gh reads nothing.
+  if (!state.signedIn) fail("You are not logged into any GitHub hosts. To log in, run: gh auth login");
+  const [route, query = ""] = second.split("?");
+  const [, , , , sha, what] = route.split("/");
+  // GitHub has a commit once it is pushed: one `commitPulls` or `commitChecks` names. Of any other, as of one not
+  // pushed yet, it says it has none (HTTP 422), and its combined status is an empty pending one.
+  const known = sha in (state.commitPulls ?? {}) || sha in (state.commitChecks ?? {});
+  if (!known && what !== "status") {
+    const message = `No commit found for SHA: ${sha}`;
+    process.stdout.write(JSON.stringify({ message, documentation_url: "https://docs.github.com/rest", status: "422" }));
+    fail(`gh: ${message} (HTTP 422)`);
+  }
+  if (what === "pulls") {
+    const numbers = (state.commitPulls ?? {})[sha] ?? [];
+    out(state.prs.filter((p) => numbers.includes(p.number)).map((p) => ({ number: p.number, html_url: p.url })));
+    process.exit(0);
+  }
+  // One page at a time, `per_page` (30 by default, at most 100) from `page` (1 by default), as GitHub pages them.
+  const params = new URLSearchParams(query);
+  const size = Math.min(Number(params.get("per_page") ?? 30), 100);
+  const page = (list) => list.slice((Number(params.get("page") ?? 1) - 1) * size).slice(0, size);
+  const at = (state.commitChecks ?? {})[sha] ?? { runs: [], statuses: [] };
+  if (what === "check-runs") out({ total_count: at.runs.length, check_runs: page(at.runs) });
+  else out({ state: "pending", total_count: at.statuses.length, statuses: page(at.statuses) });
 } else {
   fail(`unknown command: ${args.join(" ")}`);
 }

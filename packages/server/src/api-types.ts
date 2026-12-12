@@ -22,7 +22,7 @@ import type { StoryMerge } from "./story-merge.ts";
 import type { StoryAbandon } from "./story-abandon.ts";
 import type { StoryHold } from "./story-hold.ts";
 import type { CheckSettings } from "./check-settings.ts";
-import type { StoryChecks } from "./story-checks.ts";
+import type { WorkChecks } from "./work-checks.ts";
 import type { StoryPrs } from "./story-prs.ts";
 import type { StoryStop } from "./story-stop.ts";
 import type { Git } from "./git.ts";
@@ -55,7 +55,7 @@ export interface ApiDeps {
   bugs?: Pick<BugFiling, "propose" | "file">;
   /** Why a story's session takes no message from the user now: it is merging or being abandoned. */
   busy?: (dir: string, id: string) => string | null;
-  checks: StoryChecks;
+  checks: Pick<WorkChecks, "checksFor" | "rerun" | "focus">;
   checkSettings: CheckSettings;
   prs: Pick<StoryPrs, "prState" | "decorate" | "createPr" | "focus">;
   chats: ChatManager;

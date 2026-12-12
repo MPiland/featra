@@ -8,7 +8,7 @@
 import { LOCAL_RUN, normalizeCardView, type CardView } from "./card-view-types.ts";
 import { normalizeFeatureChanges, type FeatureChanges } from "./changes-types.ts";
 import { normalizeFeatureApproval, type FeatureApproval } from "./feature-end-copy.ts";
-import { httpsLink } from "./prs-types.ts";
+import { httpsLink, isCommitChecksLink } from "./prs-types.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 import { TONES, type ProgressCount, type Tone } from "./work-list-types.ts";
 
@@ -75,6 +75,7 @@ export const REVIEW_COPY = {
   filesChanged: "Files changed",
   localRun: "Local run",
   ciRun: "CI run",
+  ciChecks: "CI checks",
   added: "Added",
   loading: "Loading…",
   gone: "This feature isn't in progress.",
@@ -83,8 +84,9 @@ export const REVIEW_COPY = {
   openBugs: (n: number) => `${n} open ${n === 1 ? "bug" : "bugs"}`,
 } as const;
 
-/** What a proving run reads as: "Local run", or "CI run" linking to it. */
-export const runLabel = (run: string): string => (run === LOCAL_RUN ? REVIEW_COPY.localRun : REVIEW_COPY.ciRun);
+/** What a proving run reads as: "Local run", "CI run" linking to it, or "CI checks" linking to a commit's (STORY-100). */
+export const runLabel = (run: string): string =>
+  run === LOCAL_RUN ? REVIEW_COPY.localRun : isCommitChecksLink(run) ? REVIEW_COPY.ciChecks : REVIEW_COPY.ciRun;
 
 // Checks for the client: the review crosses the socket, so every field is read defensively.
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);

@@ -1,5 +1,6 @@
 /**
- * STORY-99: a merged story's knowledge changes, reviewed in the Inbox; a bug's wait on its card until STORY-100. The rules over the changes and the
+ * STORY-99: a merged story's knowledge changes, reviewed in the Inbox; a bug's wait on its card until it is done
+ * (STORY-100). The rules over the changes and the
  * card, run for real; only the card data and the files' texts are built here (fixtures call work-format's own
  * constructors).
  */
@@ -25,13 +26,14 @@ import {
   unnumbered,
   waitsForInbox,
   withHandIn,
+  CANCELLED,
   type Card,
   type KnowledgeChange,
   type KnowledgeTexts,
   type PlanContext,
   type StoredHandIn,
 } from "../src/index.ts";
-import { at, feature, moves, story } from "./fixtures.ts";
+import { at, config, feature, moves, story } from "./fixtures.ts";
 import { NOTE, records, TERM } from "./knowledge-review-fixtures.ts";
 
 const GONE: KnowledgeChange = { kind: "remove", file: "NOTES.md", entry: "Gone" };
@@ -66,23 +68,35 @@ describe("a hand-in kept for the Inbox", () => {
 });
 
 describe("finished work", () => {
-  // Spec change (STORY-99 review): Done alone no longer finishes a story, and a bug can't finish until STORY-100.
-  it("is a story merged into its feature; not one only Done, nor a bug, nor anything else", () => {
-    expect(finishedWork(inProgress())).toBe(false);
-    expect(finishedWork(merged(inProgress()))).toBe(true);
-    expect(finishedWork(moves(inProgress(), [5, "Done"]))).toBe(false);
-    expect(finishedWork(moves(story("BUG-1", null, { type: "bug" }), [5, "Done"]))).toBe(false);
-    expect(finishedWork(merged(feature("FEAT-1")))).toBe(false);
+  // Spec change (STORY-99 review): Done alone no longer finishes a story. Spec change (STORY-100): a Done bug is
+  // finished; this case expected `false` for it, as a bug couldn't reach Done.
+  it("is a story merged into its feature, or a bug that is done; not a story only Done, nor anything else", () => {
+    expect(finishedWork(inProgress(), config)).toBe(false);
+    expect(finishedWork(merged(inProgress()), config)).toBe(true);
+    expect(finishedWork(moves(inProgress(), [5, "Done"]), config)).toBe(false);
+    expect(finishedWork(moves(story("BUG-1", null, { type: "bug" }), [5, "Done"]), config)).toBe(true);
+    expect(finishedWork(moves(story("BUG-1", null, { type: "bug" }), [5, "Acceptance"]), config)).toBe(false);
+    expect(finishedWork(moves(story("BUG-1", null, { type: "bug" }), [5, CANCELLED]), config)).toBe(false);
+    expect(finishedWork(merged(feature("FEAT-1")), config)).toBe(false);
   });
 });
 
 describe("a bug's changes for the Inbox", () => {
-  it("wait on its card, which says so, until STORY-100 lets a bug finish", () => {
-    expect(waitsForInbox(withHandIn(bug(), inInbox([TERM])))).toBe(true);
-    expect(knowledgeItemOf("/p", moves(withHandIn(bug(), inInbox([TERM])), [5, "Done"]))).toBeNull();
-    expect(waitsForInbox(withHandIn(bug(), inInbox([])))).toBe(false);
-    expect(waitsForInbox(withHandIn(bug(), nextHandIn(null, "pending", records([TERM]))))).toBe(false);
-    expect(waitsForInbox(withHandIn(inProgress(), inInbox([TERM])))).toBe(false);
+  // Spec change (STORY-100): a Done bug's changes are an Inbox item; this case expected none, as a bug couldn't finish.
+  it("wait on its card, which says so, until it is done; then they are an Inbox item and the card no longer says so", () => {
+    expect(waitsForInbox(withHandIn(bug(), inInbox([TERM])), config)).toBe(true);
+    const done = moves(withHandIn(bug(), inInbox([TERM])), [5, "Done"]);
+    expect(waitsForInbox(done, config)).toBe(false);
+    expect(knowledgeItemOf("/p", done, config)).toEqual({
+      project: "/p",
+      card: "BUG-1",
+      title: "BUG-1",
+      since: at(5),
+      changes: reviewItems(handInOf(done)!.pending),
+    });
+    expect(waitsForInbox(withHandIn(bug(), inInbox([])), config)).toBe(false);
+    expect(waitsForInbox(withHandIn(bug(), nextHandIn(null, "pending", records([TERM]))), config)).toBe(false);
+    expect(waitsForInbox(withHandIn(inProgress(), inInbox([TERM])), config)).toBe(false);
   });
 });
 
@@ -91,24 +105,24 @@ describe("the Inbox item of a card", () => {
     const stored = inInbox([TERM, NOTE]);
     const problem = { ...stored, pending: [stored.pending[0]!, { ...stored.pending[1]!, problem: "No." }] };
     const card = merged(withHandIn(inProgress(), problem));
-    expect(knowledgeItemOf("/p", card)).toEqual({
+    expect(knowledgeItemOf("/p", card, config)).toEqual({
       project: "/p",
       card: "STORY-1",
       title: "STORY-1",
       since: at(9),
       changes: reviewItems(problem.pending),
     });
-    expect(knowledgeItemOf("/p", card)?.changes[1]?.problem).toBe("No.");
+    expect(knowledgeItemOf("/p", card, config)?.changes[1]?.problem).toBe("No.");
   });
 
   it("is none while the work runs, or with nothing waiting", () => {
-    expect(knowledgeItemOf("/p", withHandIn(inProgress(), inInbox([TERM])))).toBeNull();
-    expect(knowledgeItemOf("/p", merged(withHandIn(inProgress(), inInbox([]))))).toBeNull();
-    expect(knowledgeItemOf("/p", merged(inProgress()))).toBeNull();
+    expect(knowledgeItemOf("/p", withHandIn(inProgress(), inInbox([TERM])), config)).toBeNull();
+    expect(knowledgeItemOf("/p", merged(withHandIn(inProgress(), inInbox([]))), config)).toBeNull();
+    expect(knowledgeItemOf("/p", merged(inProgress()), config)).toBeNull();
   });
 
   it("comes through the Inbox's shape; an item with no changes is dropped", () => {
-    const item = knowledgeItemOf("/p", merged(withHandIn(inProgress(), inInbox([TERM]))));
+    const item = knowledgeItemOf("/p", merged(withHandIn(inProgress(), inInbox([TERM]))), config);
     expect(normalizeInbox({ items: [], knowledge: [item] })).toEqual({ ...EMPTY_INBOX, knowledge: [item] });
     expect(normalizeInbox({ items: [], knowledge: [{ ...item, changes: [] }] }).knowledge ?? []).toEqual([]);
   });
@@ -144,7 +158,7 @@ describe("Approve", () => {
       { id: changeId(GONE), change: GONE, markers: [], problem: alone.ok ? "" : unnumbered(alone.errors[0] ?? "") },
     ]);
     const card = merged(withHandIn(inProgress(), done.value.stored));
-    expect(knowledgeItemOf("/p", card)?.changes.map((c) => c.change)).toEqual([GONE]);
+    expect(knowledgeItemOf("/p", card, config)?.changes.map((c) => c.change)).toEqual([GONE]);
   });
 
   it("keeps a change reworded onto a name its file already has, saying so, as Accept refuses it", () => {

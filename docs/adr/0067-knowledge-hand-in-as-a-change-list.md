@@ -153,8 +153,9 @@ instead (`StoryRow.review`).
 
 **Review in the Inbox (amended 2026-12-11, STORY-99).** Read only proposes rather than writes. Under Read only, or
 under Propose edits with acceptance turned off, a story's hand-in waits for the user in the Inbox instead of at
-Accept. A bug's waits on its card, which counts it ("N knowledge changes waiting for the Inbox once it's done"); bug
-Inbox items arrive with STORY-100, which lets a bug finish.
+Accept. A bug's waits on its card, which counts it ("N knowledge changes waiting for the Inbox once it's done"), until
+the bug is done; then it is an Inbox item like a story's (amended 2026-12-12, STORY-100: a bug is checked and reaches
+Done, ADR 0068).
 
 - What a hand-in becomes is `handInState(knowledge, requireAccept)`: Edit writes (`written`); Propose edits with
   acceptance on waits for Accept (`pending`); anything else is kept for the Inbox (`inbox`): `pending` with
@@ -171,7 +172,8 @@ Inbox items arrive with STORY-100, which lets a bug finish.
 - **What "finished" means** (amended in review). A story is finished once it has merged into its feature
   (`isMerged`), and the scan has its card on the feature's (or base) branch, not the story's worktree. Done alone is
   not finished: Accept and the hand-in write the worktree's card without committing it, so the story's branch tip
-  disagrees with what the scan read until the merge. Until then it has no Inbox item.
+  disagrees with what the scan read until the merge. Until then it has no Inbox item. A bug is finished once it is in
+  a done stage: it has no worktree, so its card is on its branch already (STORY-100).
 - **Where the item lives.** On the card: its `pending`, wherever the card now is. A merged story's card is on the
   branch it merged into, so the item outlives the story's branch and worktree. The Inbox derives its items from each
   open project's work scan (`knowledgeItemOf`), so they hold across a restart and need no store of their own.

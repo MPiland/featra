@@ -3,11 +3,33 @@
  * write it here, on the story's owner copy, by `system`, read fresh inside the card lane. A result read for a commit
  * the story's branch has since moved past is dropped there (STORY-98): an Accept that committed knowledge withdrew
  * Verified, and a run or read that started before it must not give Verified back for the commit before.
+ *
+ * A bug's evidence (STORY-100, ADR 0068) is for its own commit, not its branch's tip, and where no checkout has its
+ * branch it is recorded by a commit of its card alone, which leaves that own commit where it was.
  */
-import { checksApply, serializeCard, toIso, withCheckEvidence, type CheckOutcome } from "@featra/work-format";
+import {
+  bugChecksApply,
+  checksApply,
+  checksRecordedMessage,
+  codeCommitArgs,
+  laterCommitsArgs,
+  loggedCommit,
+  newestMergeArgs,
+  SAME_CODE_LIMIT,
+  sameCodeArgs,
+  parseCard,
+  serializeCard,
+  toIso,
+  withCheckEvidence,
+  type Card,
+  type CheckOutcome,
+  type OwnedCard,
+} from "@featra/work-format";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import { branchTip } from "./github-prs.ts";
+import { branchOf } from "./knowledge-branch.ts";
+import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface EvidenceDeps {
@@ -40,5 +62,94 @@ export function recordEvidence(
     const next = withCheckEvidence(found.owned.card, config, outcome, "system", toIso(now()));
     if (next !== found.owned.card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
     return true;
+  });
+}
+
+/** The own commit of bug `owned` (ADR 0068): the newest on its branch that changes more than cards; null when gone. */
+export async function ownCommitOf(git: MergeGit, scan: Scan, owned: OwnedCard): Promise<string | null> {
+  return ownCommitAt(git, scan.collected.paths.top, `refs/heads/${branchOf(scan, owned)}`);
+}
+
+/**
+ * The own commit at `ref` (ADR 0068): the newest first-parent commit that changes more than cards, or a merge newer
+ * than it. Null when the branch is gone or has commits of cards alone: never a commit of cards.
+ */
+export async function ownCommitAt(git: MergeGit, top: string, ref: string): Promise<string | null> {
+  const logged = async (args: string[]) => {
+    const out = await git.git(top, args);
+    return out.code === 0 ? loggedCommit(out.stdout) : null;
+  };
+  const code = await logged(codeCommitArgs(ref));
+  return (await logged(newestMergeArgs(ref, code))) ?? code;
+}
+
+/**
+ * The commits after `own` on `ref`'s first-parent history whose code is `own`'s, nearest first and at most
+ * `SAME_CODE_LIMIT` (ADR 0068): each differs from it in cards alone, so CI's checks on it speak for `own`. CI reports
+ * only on pushed heads, and a fix pushed with a commit of cards on top has its checks there.
+ */
+export async function sameCodeCommits(git: MergeGit, top: string, own: string, ref: string): Promise<string[]> {
+  const later = await git.git(top, laterCommitsArgs(own, ref));
+  if (later.code !== 0) return [];
+  const commits = later.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, SAME_CODE_LIMIT);
+  const same: string[] = [];
+  for (const commit of commits) {
+    if ((await git.git(top, sameCodeArgs(own, commit))).code !== 0) break;
+    same.push(commit);
+  }
+  return same;
+}
+
+/** How often a bug's record is tried again when its branch moved, or was checked out, while it was written. */
+const TRIES = 3;
+
+/**
+ * Records `outcome` on bug `id` (ADR 0068): written where its branch is checked out, else committed on the branch as
+ * `<id>: checks recorded`, of its card alone. False, writing nothing, when it isn't in review, or `readAt` (its
+ * `head` unless given) isn't its own commit now.
+ */
+export function recordBugEvidence(
+  { scan, lane, now, git }: Omit<EvidenceDeps, "gitCommand"> & { git: MergeGit },
+  dir: string,
+  id: string,
+  outcome: CheckOutcome,
+  readAt: string | undefined = outcome.head,
+) {
+  return lane.exclusive(async () => {
+    for (let i = 0; i < TRIES; i++) {
+      const current = await scan(dir);
+      const found = ownedIn(current, id);
+      const config = current?.collected.config;
+      if (!current || !found || found.owned.ownerUnread || !config || !bugChecksApply(found.owned.card, config)) {
+        return false;
+      }
+      const own = await ownCommitOf(git, current, found.owned);
+      if (own === null || (readAt && own !== readAt)) return false;
+      const settle = (card: Card) => withCheckEvidence(card, config, outcome, "system", toIso(now()));
+      if (found.root) {
+        const next = settle(found.owned.card);
+        if (next !== found.owned.card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
+        return true;
+      }
+      // No checkout has the branch: the card as its tip has it, which the commit is made on.
+      const top = current.collected.paths.top;
+      const branch = branchOf(current, found.owned);
+      const tip = await git.commitOf(top, `refs/heads/${branch}`);
+      const shown = tip && (await git.git(top, ["show", `${tip}:${found.owned.path}`]));
+      if (!tip || !shown || shown.code !== 0) return false;
+      const card = parseCard(shown.stdout);
+      if (!bugChecksApply(card, config)) return false;
+      const next = settle(card);
+      if (next === card) return true;
+      const input = { path: found.owned.path, text: serializeCard(next), message: checksRecordedMessage(id) };
+      const made = await git.commitCardOn(top, branch, input, { parent: tip, bare: true });
+      if (made === "made" || made === "same") return true;
+      if (made === "missing") return false;
+    }
+    return false;
   });
 }

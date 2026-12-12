@@ -82,6 +82,30 @@ export function isCiRunOf(prUrl: string | null, url: unknown): url is string {
   return !!repo && !!link && link.startsWith(`${repo}/actions/runs/`) && /^\d+$/.test(link.slice(repo.length + 14));
 }
 
+/** A commit's checks page on GitHub: what a bug's proof from CI links to, as a bug has no PR (STORY-100). */
+const GITHUB_COMMIT_CHECKS = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/commit\/[0-9a-f]{40,64}\/checks$/;
+
+/** Whether `url` is a link Featra may open for the checks of one commit on GitHub. */
+export const isCommitChecksLink = (url: unknown): url is string =>
+  typeof url === "string" && GITHUB_COMMIT_CHECKS.test(url);
+
+/**
+ * Whether `url` is a commit's checks page Featra may keep for a card whose PR is at `prUrl`: any repository's for a card
+ * with no PR (a bug), else only one in that PR's repository, as for a run.
+ */
+export function isCommitChecksOf(prUrl: string | null, url: unknown): url is string {
+  if (!isCommitChecksLink(url)) return false;
+  if (prUrl === null) return true;
+  const repo = prRepoPage(prUrl);
+  return !!repo && url.startsWith(`${repo}/commit/`);
+}
+
+/** The checks page of commit `sha` in `repo` (`owner/name`); null when either isn't one. */
+export function commitChecksUrl(repo: string, sha: string): string | null {
+  const url = `https://github.com/${repo}/commit/${sha}/checks`;
+  return isCommitChecksLink(url) ? url : null;
+}
+
 /** The PR number in a PR's URL, or in a `pr` recorded as the number alone (`12`, `#12`); null when it has none. */
 export function prNumber(pr: string): number | null {
   const m = /\/pull\/(\d+)(?:[/?#]|$)/.exec(pr) ?? /^#?(\d+)$/.exec(pr.trim());

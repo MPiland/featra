@@ -92,6 +92,7 @@ export function buildCardView(
   const draftChat = card.type === "feature" && needsReview(card) ? draftedBy(card) : null;
   const readOnly = readOnlyReason(owned, checkedOut, ctx.config.baseBranch);
   const canSendBack = readOnly === null && sendBackRefusal(card, card.id, ctx.config) === null;
+  const onBranch = awaiting && readOnly !== null && acceptsOnBranch(owned);
   const gaps = evidenceGaps({
     type: card.type,
     inReview,
@@ -102,6 +103,10 @@ export function buildCardView(
     awaiting,
     canSendBack,
     readOnly: readOnly !== null,
+    // A bug's checks run, and its Accept is made, on its branch wherever it is (STORY-98, STORY-100).
+    ...(card.type === "bug"
+      ? { still: onBranch ? (["run-checks", "accept"] as const) : (["run-checks"] as const) }
+      : {}),
   });
   const held = holdOf(owned, ctx.config, readOnly === null);
   const notMerged = card.type === "story" ? notMergedOf(card) : null;
@@ -137,11 +142,11 @@ export function buildCardView(
     ...(checks ? { checks } : {}),
     ...(prState ? { prState } : {}),
     ...(awaiting ? { awaiting: true as const } : {}),
-    ...(awaiting && readOnly !== null && acceptsOnBranch(owned) ? { acceptOnBranch: true as const } : {}),
+    ...(onBranch ? { acceptOnBranch: true as const } : {}),
     ...(canSendBack && acceptedUnverified(card, ctx.config) ? { sendBack: true as const } : {}),
     ...(knowledge ? { knowledge } : {}),
     ...(review ? { review } : {}),
-    ...(waitsForInbox(card) ? { inboxWaits: handInOf(card)?.pending.length ?? 0 } : {}),
+    ...(waitsForInbox(card, ctx.config) ? { inboxWaits: handInOf(card)?.pending.length ?? 0 } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),
     ...(mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { mergeable: true as const } : {}),
     ...(abandonRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { abandonable: true as const } : {}),
