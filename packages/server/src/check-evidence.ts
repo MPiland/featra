@@ -10,8 +10,6 @@
 import {
   bugChecksApply,
   checksApply,
-  ciQuiet,
-  ciQuietEvent,
   evidenceState,
   checksRecordedMessage,
   codeCommitArgs,
@@ -21,7 +19,6 @@ import {
   SAME_CODE_LIMIT,
   sameCodeArgs,
   parseCard,
-  recordEvidence as withEvidenceEvent,
   serializeCard,
   toIso,
   withCheckEvidence,
@@ -132,15 +129,6 @@ export function recordBugEvidence(
   return writeBugCard(deps, dir, id, readAt, done, settle);
 }
 
-/**
- * Records on bug `id`, Done on this computer's verdict for `commit`, that CI won't speak for that commit, so it isn't
- * read from CI again, after a restart too (PR #140 re-review). False when that verdict or its feature moved on.
- */
-export const recordCiQuiet = (deps: BugEvidenceDeps, dir: string, id: string, commit: string) =>
-  writeBugCard(deps, dir, id, commit, true, (card) =>
-    ciQuiet(card) ? card : withEvidenceEvent(card, ciQuietEvent(commit), "system", toIso(deps.now())),
-  );
-
 type BugEvidenceDeps = Omit<EvidenceDeps, "gitCommand"> & { git: MergeGit };
 
 /** Writes `change` of bug `id`'s card, in the lane, as `recordBugEvidence` says. */
@@ -161,7 +149,7 @@ function writeBugCard(
       const { owner } = found.owned;
       const applies = (card: Card) =>
         done
-          ? doneReadFromCi(current, { card, owner }, true, true) && evidenceState(card).checkedHead === readAt
+          ? doneReadFromCi(current, { card, owner }, true) && evidenceState(card).checkedHead === readAt
           : bugChecksApply(card, config);
       if (!applies(found.owned.card)) return false;
       const own = done ? readAt : await ownCommitOf(git, current, found.owned);

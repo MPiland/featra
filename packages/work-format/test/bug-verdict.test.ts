@@ -1,13 +1,11 @@
 /**
  * Whose a bug's verdict is (STORY-100, PR #140 re-review): CI's replaces this computer's for the same commit, and the
- * card keeps which it holds, so a restart knows a verdict still waiting on CI, and one CI won't speak for. A Done bug
+ * card keeps which it holds, so a restart knows a verdict still waiting on CI. A Done bug
  * that CI then fails is reopened (the user's decision): back to Acceptance, its Accept withdrawn, by the system.
  */
 import { describe, expect, it } from "vitest";
 import {
   CI_REOPENED,
-  ciQuiet,
-  ciQuietEvent,
   ciVerdict,
   doneWaitsOnCi,
   evidenceState,
@@ -15,7 +13,6 @@ import {
   type Card,
   type CheckOutcome,
   recordAcceptance,
-  recordEvidence,
 } from "../src/index.ts";
 import { at, config, moves, story } from "./fixtures.ts";
 
@@ -81,16 +78,6 @@ describe("a bug's verdict", () => {
     expect(doneWaitsOnCi(passed, config)).toBe(false);
   });
 
-  it("waits on CI no more for a Done bug once its card says CI won't speak for its commit", () => {
-    const done = doneHere();
-    const quiet = recordEvidence(done, ciQuietEvent("aaa"), "system", at(6));
-    expect(ciQuiet(quiet)).toBe(true);
-    expect(doneWaitsOnCi(quiet, config)).toBe(false);
-    // Quiet for another commit, or before a newer verdict, says nothing of this one.
-    expect(ciQuiet(recordEvidence(done, ciQuietEvent("bbb"), "system", at(6)))).toBe(false);
-    const newer = record(quiet, { passed: true, acs: [], head: "ccc", source: "local" }, 7);
-    expect(ciQuiet(newer)).toBe(false);
-  });
   it("isn't waiting on CI for a bug that isn't Done, or Done on CI's pass", () => {
     expect(
       doneWaitsOnCi(record(bug("In Review"), { passed: true, acs: [], head: "aaa", source: "local" }), config),

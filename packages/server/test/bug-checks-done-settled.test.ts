@@ -1,15 +1,15 @@
 /**
  * PR #140 re-review: a bug Done on this computer's verdict is read from CI only while it can still matter, so it is
- * never polled forever. Not once its feature is merged or Done, so a project switched to CI doesn't start reading its
- * old Done bugs; not once its card says CI won't speak for its commit (GitHub doesn't have it), after a restart too; but
- * Run checks still reads it. Where checks run on this computer, Run checks on a Done bug says why nothing ran. Real
+ * never polled forever: until CI gives a finished verdict on its commit (a commit GitHub doesn't have yet is only "not
+ * yet", one cheap call an interval), and not once its feature is merged or Done, so a project switched to CI doesn't
+ * start reading its old Done bugs. Where checks run on this computer, Run checks on a Done bug says why nothing ran. Real
  * services, sockets, git, cards and evidence rules; GitHub (`gh`), the Agent SDK and the clock are faked, and the check
  * command is a small Node script of the project.
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CANCELLED, ciQuiet, evidenceState } from "@featra/work-format";
+import { CANCELLED, ciVerdict, evidenceState } from "@featra/work-format";
 import { BUG_NOTES } from "../src/bug-checks.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
 import { fakeGh, FAKE_GH_TIMEOUT_MS, type FakeGh } from "./fake-gh.ts";
@@ -37,9 +37,14 @@ const prTimers = {
   },
   clear: (id: unknown) => void timers.delete(id as number),
 };
+/**
+ * The PR intervals kept here: the story PRs' and the checks'. A poller whose list of cards changed starts again, reading
+ * at once, and sets its interval only once that read is done.
+ */
+const INTERVALS = 2;
 /** The PR interval passes, and every read it starts finishes: each sets its next interval once done. */
 async function passes() {
-  await w.until(() => [...timers.values()].some((t) => t.ms >= 60_000));
+  await w.until(() => [...timers.values()].filter((t) => t.ms >= 60_000).length >= INTERVALS);
   const last = next;
   let fired = 0;
   for (const [id, t] of timers) {
@@ -105,19 +110,52 @@ describe("a bug Done on this computer's verdict", () => {
     expect(b.onBranch(bug).status).toBe("Done");
   });
 
-  it("isn't read again once its card says GitHub doesn't have its commit, but Run checks reads it", async () => {
+  it("done before its push is read once an interval until CI passes it, then settled and read no more", async () => {
     await b.commit("FEAT-2: open again", {}, [{ id: "FEAT-2", status: open }]);
     await b.read();
-    await w.until(() => ciQuiet(b.onBranch(bug)));
-    const asked = await askedAbout(own);
-    expect(asked).toBeGreaterThan(0);
+    // GitHub doesn't have its commit: only "not yet". One cheap call an interval, and no checks read for it.
     await passes();
+    const before = await askedAbout(own);
     await passes();
-    expect(await askedAbout(own)).toBe(asked);
-    expect(b.onBranch(bug).status).toBe("Done");
+    expect((await askedAbout(own)) - before).toBe(1);
+    expect(ciVerdict(b.onBranch(bug))).toBe(false);
 
-    expect(await rerun(bug)).toMatchObject({ ok: true });
-    await w.until(async () => (await askedAbout(own)) > asked);
+    await gh.change((s) => {
+      s.commitPulls = { [own]: [1] };
+      s.commitChecks = {
+        [own]: { runs: [{ name: "test", status: "completed", conclusion: "success" }], statuses: [] },
+      };
+    });
+    await passes();
+    await w.until(() => ciVerdict(b.onBranch(bug)));
+    expect(evidenceState(b.onBranch(bug))).toMatchObject({ verified: true, checkedHead: own });
     expect(b.onBranch(bug).status).toBe("Done");
+    const settled = await askedAbout(own);
+    await passes();
+    await passes();
+    expect(await askedAbout(own)).toBe(settled);
+  });
+
+  it("isn't read any more once its feature is Done, while CI never reported on its commit", async () => {
+    const late = await b.fileBug("Lost cursor");
+    const fix = await b.commit("Fix cursor", { "cursor.txt": "fixed\n" }, [{ id: late, status: "Acceptance" }]);
+    await b.read();
+    await w.until(() => b.onBranch(late).status === "Done");
+    // A later commit of code, so the bug in review checks another commit than this one.
+    await b.commit("Tidy scroll", { "scroll.txt": "tidied\n" });
+    await b.read();
+    await passes();
+    const before = await askedAbout(fix);
+    await passes();
+    expect(await askedAbout(fix)).toBeGreaterThan(before);
+
+    await b.commit("FEAT-2: done", {}, [{ id: "FEAT-2", status: "done" }]);
+    await b.read();
+    await passes();
+    const finished = await askedAbout(fix);
+    await passes();
+    await passes();
+    expect(await askedAbout(fix)).toBe(finished);
+    expect(b.onBranch(late).status).toBe("Done");
   });
 });

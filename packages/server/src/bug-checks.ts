@@ -25,7 +25,7 @@ import { checksPlaces, doneReadFromCi } from "./bug-open.ts";
 import { planFor, reviewedBugs, waitsOnCi, type Plan } from "./bug-plan.ts";
 import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { ownCommitOf, recordBugEvidence, recordCiQuiet } from "./check-evidence.ts";
+import { ownCommitOf, recordBugEvidence } from "./check-evidence.ts";
 import { branchOf } from "./knowledge-branch.ts";
 import {
   blankChecks,
@@ -151,17 +151,16 @@ export function createBugChecks(deps: BugChecksDeps) {
   }
 
   /**
-   * CI's verdict for the commit bug `owned`, Done on this computer's verdict, was checked at: it replaces that verdict,
-   * and a failure reopens the bug. Only while its feature is open and checks run in CI; once CI won't speak for the
-   * commit the card says so, and it isn't read again unless the user asks. Nothing runs on this computer for it.
+   * CI's verdict for the commit bug `owned`, Done on this computer's verdict, was checked at: it replaces that verdict
+   * (a pass settles it), and a failure reopens the bug. Only while its feature is open and checks run in CI; until CI
+   * has a finished verdict on that code it is read again on the interval. Nothing runs on this computer for it.
    */
   async function readDone(dir: string, scan: Scan, owned: OwnedCard, at: { top: string; ref: string }, asked: boolean) {
     const { card } = owned;
     const checked = evidenceState(card).checkedHead;
     const ci = await inCi(dir, scan.collected.config);
-    if (checked === null || !doneReadFromCi(scan, owned, ci, asked)) return asked ? BUG_NOTES.done : null;
+    if (checked === null || !doneReadFromCi(scan, owned, ci)) return asked ? BUG_NOTES.done : null;
     const planned = await plan(dir, at, scan.collected.config, checked);
-    if (planned.silent) await recordCiQuiet(writes, dir, card.id, checked);
     await readCi(dir, scan, card, checked, planned, true);
     return null;
   }

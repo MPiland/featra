@@ -4291,3 +4291,13 @@ The user answered the open question on a Done bug that CI then fails: "Reopen it
   - `recordCiQuiet` in server `check-evidence.ts`.
   - `LATER_LIMIT` and `--max-count` in `laterCommitsArgs`.
   - New note `BUG_NOTES.done`.
+
+### Fourth re-review fixes (PR #140)
+
+The coordinator's call on the open question about the quiet rule: "the quiet rule as built undoes the user's "Reopen it" in the commonest case, a bug done before its fix is pushed. That isn't acceptable". It replaces "A Done bug CI won't speak for is settled on the card" above.
+
+- **A Done bug waits on CI until CI gives a finished verdict on its code.** HTTP 422 (GitHub doesn't have the commit) and "no checks yet" now mean only "not yet". A Done bug in an open feature is read again on the PR interval until CI passes it (settled: the `ci:` event at its own commit, so it isn't read again) or fails it (reopened). Merging or finishing the feature ends it. Regression tests, each failing on the quiet rule: server `bug-checks-ci-replace.test.ts` (done before its push, then pushed and failed by CI: reopened) and `bug-checks-done-settled.test.ts` (done before its push, then passed by CI: settled and read no more; a feature finished while CI never reported: read no more).
+- **One bound for cost.** While GitHub doesn't have the commit, each such bug makes one `gh api commits/<sha>/pulls` call an interval and no per-commit checks reads. `bug-checks-done-settled.test.ts` counts the calls.
+- **Spec changes**:
+  - Dropped: the `ci-quiet:<commit>` evidence event (`ciQuietEvent`, `ciQuiet`), `doneOnLocal`, `recordCiQuiet`, `Plan.silent` and the `asked` parameter of `doneReadFromCi`.
+  - `doneWaitsOnCi` is a Done bug with a checked commit and no CI verdict for it.

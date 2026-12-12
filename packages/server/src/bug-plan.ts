@@ -32,8 +32,6 @@ import type { Scan } from "./work-scan.ts";
 export interface Plan {
   where: string | null;
   ci: { repo: string; reporting: Reporting } | null;
-  /** CI won't speak for the commit: GitHub doesn't have it, or a PR has it and CI reported on none of its code. */
-  silent?: true;
 }
 
 export interface PlanDeps extends GithubPrDeps {
@@ -60,12 +58,12 @@ export async function planFor(
   if (!remote) return local(BUG_CHECKS_COPY.noRemote);
   const included = await prIncludes(dir, remote.repo, own, deps);
   if (included === null) return local(BUG_CHECKS_COPY.ciUnread);
-  if (included === "missing") return { ...local(BUG_CHECKS_COPY.local), silent: true };
-  if (!included) return local(BUG_CHECKS_COPY.local);
+  // GitHub doesn't have the commit yet: no PR includes it, and nothing more is asked about it.
+  if (!included || included === "missing") return local(BUG_CHECKS_COPY.local);
   const same = await sameCodeCommits(deps.git, at.top, own, at.ref);
   const reporting = await reportingOf(dir, remote.repo, [own, ...same], deps);
   if (reporting === null) return local(BUG_CHECKS_COPY.ciUnread);
-  if (reporting === "none") return { ...local(BUG_CHECKS_COPY.ciSilent), silent: true };
+  if (reporting === "none") return local(BUG_CHECKS_COPY.ciSilent);
   return { where: BUG_CHECKS_COPY.inCi, ci: { repo: remote.repo, reporting } };
 }
 

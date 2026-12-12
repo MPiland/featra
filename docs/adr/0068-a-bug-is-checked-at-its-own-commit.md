@@ -100,12 +100,15 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
 - **A Done bug is read from CI only while it can matter** (PR #140 re-review). It is read for the commit it was checked
   at only where checks run in CI as resolved (config, else what Featra found about GitHub), only while its feature is
   open (a feature card on that branch, not Done, cancelled or merged: `inOpenFeature`, server `bug-open.ts`), and only
-  until CI's verdict for that commit is recorded. So a project switched from local to CI doesn't start reading its old
-  Done bugs, and a bug whose feature merged is never reopened. When CI won't speak for the commit (GitHub doesn't have
-  it, HTTP 422, or a PR has it and CI reported on none of its code), the card records `ci-quiet:<commit>`
-  (`ciQuietEvent`, `ciQuiet`) and it isn't read again, after a restart too (`doneWaitsOnCi`); Run checks still reads it
-  then. Where checks run locally, Run checks on a Done bug says why nothing ran ("That bug is done, so its checks don't
-  run again.").- Before either, a Verified whose checked commit isn't the own commit any more is withdrawn by system, so a bug isn't
+  until CI gives a finished verdict on that code (`doneWaitsOnCi`): a pass settles it (the `ci:` event at the own
+  commit, so a restart doesn't read it again) and a failure reopens it. A commit GitHub doesn't have yet (HTTP 422), or
+  one CI hasn't reported on yet, means only "not yet": the bug is read again on the PR interval, so a bug done before
+  its fix is pushed is still reopened when CI then fails it. Cost is bounded: while GitHub doesn't have the commit each
+  such bug makes one `commits/<sha>/pulls` call an interval, with no per-commit checks reads; merging or finishing the
+  feature ends it. So a project switched from local to CI doesn't start reading its old Done bugs, and a bug whose
+  feature merged is never reopened. Where checks run locally, Run checks on a Done bug says why nothing ran ("That bug
+  is done, so its checks don't run again.").
+- Before either, a Verified whose checked commit isn't the own commit any more is withdrawn by system, so a bug isn't
   Verified for code it no longer is while its checks re-run.
 
 **Where the evidence is recorded.** On the bug's owner copy, in the card lane, as every check's evidence (ADR 0004):

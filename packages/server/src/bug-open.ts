@@ -1,13 +1,12 @@
 /**
  * Which Done bugs are still read from CI (PR #140 re-review). A bug Done on this computer's verdict is read until CI's
- * for that commit replaces it, and reopened when CI fails it; but only while its feature can still wait on it, and
- * never once its card says CI won't speak for the commit. Kept apart from the plan so evidence and planning share it.
+ * for that commit replaces it (a pass settles it, a failure reopens it), but only while its feature can still wait on
+ * it. Kept apart from the plan so evidence and planning share it.
  */
 import {
   CANCELLED,
   checksWhere,
-  ciQuiet,
-  doneOnLocal,
+  doneWaitsOnCi,
   type GithubDetection,
   type OwnedCard,
   type ProjectConfig,
@@ -36,16 +35,11 @@ export function inOpenFeature(scan: Scan, { owner }: Pick<OwnedCard, "owner">): 
 
 /**
  * Whether bug `owned`, Done on this computer's verdict, is still read from CI (`ci`: its project's checks run there, as
- * resolved). Not once its card says CI won't speak for the commit, unless the user `asked` (Run checks).
+ * resolved): until CI gives a finished verdict on that code, while its feature is open. A commit GitHub doesn't have
+ * yet, or CI not reporting yet, means only "not yet".
  */
-export const doneReadFromCi = (
-  scan: Scan,
-  owned: Pick<OwnedCard, "card" | "owner">,
-  ci: boolean,
-  asked = false,
-): boolean =>
-  ci && doneOnLocal(owned.card, scan.collected.config) && (asked || !ciQuiet(owned.card)) && inOpenFeature(scan, owned);
-
+export const doneReadFromCi = (scan: Scan, owned: Pick<OwnedCard, "card" | "owner">, ci: boolean): boolean =>
+  ci && doneWaitsOnCi(owned.card, scan.collected.config) && inOpenFeature(scan, owned);
 /** Where each project's checks run, as resolved from its config and what Featra last found about GitHub there. */
 export function checksPlaces(settings: Pick<CheckSettings, "github">) {
   const found = new Map<string, GithubDetection>();
