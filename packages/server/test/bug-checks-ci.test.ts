@@ -1,9 +1,9 @@
 /**
  * STORY-100: where a project's checks run in CI, a bug's are GitHub's checks on its own commit once a PR includes that
- * commit, read through `gh`: nothing reported yet is said on its card, a failing check is a failure with the checks
- * named (on every page GitHub lists), and a passing commit makes it Verified, with its criteria proven by CI's test
- * report, read again until it is ready, each proof linked to the commit's checks. A commit no PR includes yet is
- * checked on this computer. Real services, sockets, git, cards and evidence rules; GitHub (`gh`, with its PRs, check
+ * commit and CI has reported on it, read through `gh`: a running check is shown running, a failing check is a failure
+ * with the checks named (on every page GitHub lists), and a passing commit makes it Verified, with its criteria proven
+ * by CI's test report, read again until it is ready, each proof linked to the commit's checks. A commit no PR includes
+ * yet, or CI that can't be read, is checked on this computer (more in bug-checks-ci-local.test.ts). Real services, sockets, git, cards and evidence rules; GitHub (`gh`, with its PRs, check
  * runs, workflow runs and artifacts), the Agent SDK and the clock are faked, and the check command is a small Node
  * script of the project.
  */
@@ -80,10 +80,11 @@ beforeAll(async () => {
       }),
     },
   ]);
-  // The feature's PR includes the fix.
+  // The feature's PR includes the fix, and CI is running on it.
   await gh.change((s) => {
     s.prs = [{ number: 1, url: `https://github.com/${REPO}/pull/1`, head: b.feature, state: "OPEN" }];
     s.commitPulls = { [own]: [1] };
+    s.commitChecks = { [own]: { runs: [run("success", "lint"), run(null, "test")], statuses: [] } };
   });
   pane = await b.paneOf(bug);
 });
@@ -93,20 +94,12 @@ afterAll(async () => {
 });
 
 describe("a bug whose checks run in CI", () => {
-  it("says CI hasn't reported on its own commit yet, and that its checks run in CI", async () => {
-    await b.read();
-    await w.until(() => pane().checks?.idle === BUG_CHECKS_COPY.waiting(own));
-    expect(pane().checks?.where).toBe(BUG_CHECKS_COPY.inCi);
-    expect(evidenceState(onBranch()).checkedHead).toBeNull();
-  });
-
-  it("shows a running check as running, and records nothing yet", async () => {
-    await gh.change((s) => {
-      s.commitChecks = { [own]: { runs: [run("success", "lint"), run(null, "test")], statuses: [] } };
-    });
+  it("shows a running check as running, says its checks run in CI, and records nothing yet", async () => {
     expect(await rerun()).toMatchObject({ ok: true });
     expect(pane().checks?.running).toBe(true);
+    expect(pane().checks?.where).toBe(BUG_CHECKS_COPY.inCi);
     expect(evidenceState(onBranch()).checkedHead).toBeNull();
+    expect(await runs()).toBe(0);
   });
 
   it("records a failing check as a failure, naming it on the card", async () => {
@@ -148,8 +141,10 @@ describe("a bug whose checks run in CI", () => {
       s.runs = [report(8, next, "in_progress")];
     });
     await b.read();
-    await w.until(() => evidenceState(onBranch()).checkedHead === next && pane().checks?.note !== undefined);
-    await w.until(() => pane().checks?.note === BUG_CHECKS_COPY.reportPending);
+    // This commit's verdict read, and its report found still running.
+    await w.until(
+      () => evidenceState(onBranch()).checkedHead === next && pane().checks?.note === BUG_CHECKS_COPY.reportPending,
+    );
     expect(evidenceState(onBranch())).toMatchObject({ verified: true, checkedHead: next });
     // The proof from the earlier commit stands until this commit's report is read.
     expect(provenRuns(onBranch()).get(1)).toBe(commitChecksUrl(REPO, own));
@@ -187,13 +182,15 @@ describe("a bug whose checks run in CI", () => {
     own = solo;
   });
 
-  it("says when CI can't be read", async () => {
+  it("runs its checks on this computer when CI can't be read, and says why", async () => {
+    const before = await runs();
     await gh.change((s) => {
       s.signedIn = false;
     });
     expect(await rerun()).toMatchObject({ ok: true });
-    expect(pane().checks?.note).toBe(BUG_CHECKS_COPY.unread);
-    // What was recorded stands.
+    expect(pane().checks?.where).toBe(BUG_CHECKS_COPY.ciUnread);
+    expect(pane().checks?.last?.command).not.toBe("CI");
+    expect(await runs()).toBe(before + 1);
     expect(evidenceState(onBranch())).toMatchObject({ verified: true, checkedHead: own });
   });
 });

@@ -2,13 +2,15 @@
  * STORY-100 review: how often a bug's checks run. A new own commit of a Verified bug, whose withdrawal is itself a
  * commit of its card, runs the checks once, not again for that commit of cards; two bugs moved to Acceptance together
  * run once each, though each one's recorded evidence moves the branch under the other; and a story merged into the
- * feature is a new own commit, so a Verified bug is checked again there. Real services, sockets, git, cards and rules;
+ * feature is a new own commit, so a Verified bug is checked again there. A run whose own commit moved while it ran
+ * records nothing, and the new one is checked; a card gone from a branch that is still there is not in review, but a
+ * deleted branch is gone. Real services, sockets, git, cards and rules;
  * only the Agent SDK and the clock are faked, and the check command is a small Node script of the project.
  */
-import { writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { evidenceState } from "@featra/work-format";
+import { checkedEvent, evidenceState } from "@featra/work-format";
 import { BUG_NOTES } from "../src/bug-checks.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
 import { checkCounter } from "./bug-check-command.ts";
@@ -17,6 +19,7 @@ import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 let w: StoryWorld;
 let b: BugBranch;
 let runs: () => Promise<number>;
+let counter: ReturnType<typeof checkCounter>;
 const rerun = (id: string) => w.window.ask("story.rerunChecks", { dir: w.dir, id });
 /** Takes bugs out of review, by a commit of their cards alone, so later tests run only their own. */
 const park = (...ids: string[]) =>
@@ -33,7 +36,7 @@ const verifiedAt = (id: string, commit: string) => {
 beforeAll(async () => {
   w = await storyWorld({ drafted: true, config: "checksWhere: local\ncheckCommand: node check.cjs\n" });
   b = bugBranch(w);
-  const counter = checkCounter(w);
+  counter = checkCounter(w);
   runs = counter.runs;
   const confirmed = await w.window.ask("checks.set", { dir: w.dir, patch: { confirm: ["command"] } });
   if (confirmed.ok !== true) throw new Error("The check command wasn't confirmed.");
@@ -90,6 +93,36 @@ describe("a bug's checks", () => {
     await b.read();
     await w.until(() => verifiedAt(bug, merge));
     expect(evidenceState(b.onBranch(bug)).checkedHead).toBe(merge);
+  });
+
+  it("record nothing for a run whose own commit moved while it ran, and check the new one", async () => {
+    const bug = await b.fileBug("Lost caret");
+    const before = await runs();
+    const own = await b.commit(`${bug}: Acceptance`, { "check.cjs": counter.check(true), "caret.txt": "1\n" }, [
+      { id: bug, status: "Acceptance" },
+    ]);
+    await b.read();
+    // The run has started, and waits.
+    await w.until(async () => (await runs()) === before + 1);
+    const next = await b.commit("Tidy caret", { "caret.txt": "2\n" });
+    await counter.release();
+    await b.read();
+    await w.until(() => verifiedAt(bug, next));
+    expect(b.onBranch(bug).history.some((e) => e.field === "evidence" && e.to === checkedEvent(own))).toBe(false);
+    await park(bug);
+  });
+
+  it("say on Run checks that a bug whose card left its branch isn't in review", async () => {
+    const bug = await b.fileBug("Lost hover");
+    const own = await b.commit(`${bug}: Acceptance`, { "hover.txt": "1\n" }, [{ id: bug, status: "Acceptance" }]);
+    await b.read();
+    await w.until(() => verifiedAt(bug, own));
+    const file = b.fileOf(bug);
+    await w.repo.commitOn(b.feature, (tree) => rm(join(tree, file)), `${bug}: remove`);
+    await b.read();
+    // A Run checks while the read's own check of it is in flight joins that one: the next is refused on its own.
+    await w.until(async () => (await rerun(bug)).ok === false);
+    expect(await rerun(bug)).toMatchObject({ ok: false, error: BUG_NOTES.gone });
   });
 
   it("say on Run checks that a bug's branch is gone, once it is deleted", async () => {

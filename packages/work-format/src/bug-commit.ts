@@ -38,6 +38,28 @@ export const newestMergeArgs = (ref: string, after: string | null): string[] => 
   after ? `${after}..${ref}` : ref,
 ];
 
+/** How many of the commits after a bug's own commit are looked at for CI's checks on the same code (ADR 0068). */
+export const SAME_CODE_LIMIT = 10;
+
+/** The `git rev-list` arguments for the first-parent commits after `own` on `ref`, nearest first. */
+export const laterCommitsArgs = (own: string, ref: string): string[] => [
+  "rev-list",
+  "--first-parent",
+  "--reverse",
+  `${own}..${ref}`,
+];
+
+/** The `git diff` arguments that exit 0 when commits `a` and `b` differ in cards alone: their code is the same. */
+export const sameCodeArgs = (a: string, b: string): string[] => [
+  "diff",
+  "--quiet",
+  a,
+  b,
+  "--",
+  ":/",
+  `:(top,exclude)${CARDS_DIR}`,
+];
+
 /** The commit a `git log -n1 --format=%H` printed; null for none. */
 export function loggedCommit(out: string): string | null {
   const commit = out.trim();
@@ -87,13 +109,18 @@ export function commitChecks(runs: unknown, statuses: unknown): CommitChecks | n
 /** The message of Featra's commit recording a bug's check evidence on a branch no checkout has. */
 export const checksRecordedMessage = (id: string) => `${id}: checks recorded`;
 
-/** What a bug's card says of its checks when they run in CI (STORY-100). */
+/**
+ * What a bug's card says of its checks when the project's run in CI (STORY-100, ADR 0068): where they run, and why on
+ * this computer whenever CI can't speak for the bug's own commit.
+ */
 export const BUG_CHECKS_COPY = {
   ci: "CI",
-  waiting: (commit: string) => `CI hasn't reported on ${commit.slice(0, 7)} yet.`,
-  unread: "CI couldn't be read. Is gh signed in?",
   reportPending: "CI's test report isn't ready yet.",
+  reportUnread: "CI's test report couldn't be read.",
   local: "Checks run on this computer until a PR includes this commit.",
+  ciSilent: "Checks run on this computer: CI hasn't reported on this code.",
+  ciUnread: "Checks run on this computer: CI couldn't be read.",
+  noRemote: "Checks run on this computer: this project has no GitHub remote.",
   inCi: "Checks run in CI on this commit's PR.",
   failing: (names: readonly string[]) => (names.length > 0 ? `Failed: ${names.join(", ")}` : ""),
 } as const;

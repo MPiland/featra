@@ -12,8 +12,11 @@ import {
   checksApply,
   checksRecordedMessage,
   codeCommitArgs,
+  laterCommitsArgs,
   loggedCommit,
   newestMergeArgs,
+  SAME_CODE_LIMIT,
+  sameCodeArgs,
   parseCard,
   serializeCard,
   toIso,
@@ -78,6 +81,27 @@ export async function ownCommitAt(git: MergeGit, top: string, ref: string): Prom
   };
   const code = await logged(codeCommitArgs(ref));
   return (await logged(newestMergeArgs(ref, code))) ?? code;
+}
+
+/**
+ * The commits after `own` on `ref`'s first-parent history whose code is `own`'s, nearest first and at most
+ * `SAME_CODE_LIMIT` (ADR 0068): each differs from it in cards alone, so CI's checks on it speak for `own`. CI reports
+ * only on pushed heads, and a fix pushed with a commit of cards on top has its checks there.
+ */
+export async function sameCodeCommits(git: MergeGit, top: string, own: string, ref: string): Promise<string[]> {
+  const later = await git.git(top, laterCommitsArgs(own, ref));
+  if (later.code !== 0) return [];
+  const commits = later.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, SAME_CODE_LIMIT);
+  const same: string[] = [];
+  for (const commit of commits) {
+    if ((await git.git(top, sameCodeArgs(own, commit))).code !== 0) break;
+    same.push(commit);
+  }
+  return same;
 }
 
 /** How often a bug's record is tried again when its branch moved, or was checked out, while it was written. */

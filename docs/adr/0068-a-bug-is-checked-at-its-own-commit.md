@@ -58,13 +58,25 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
   aren't asked for: a bug has no PR whose base would say which are required; every check reported must pass, which is
   stricter. GitHub lists at most 100 a page: the pages are read up to ten, and a list shorter than its `total_count`
   reads as unread, never as a pass.
-- **CI only once a PR has the commit.** Until a pull request includes the own commit (`gh api
-  repos/<repo>/commits/<sha>/pulls`), nothing may run CI on it, so the bug's checks run on this computer, as in
-  local mode; once one does, CI is read. The card says which applies (`where`). GitHub that can't be read says so and
-  records nothing.
+- **Whenever CI can't speak for the own commit, the checks run on this computer, and the card says so** (Dev Lead
+  rule, PR #140 re-review). CI is used only when a pull request includes the own commit (`gh api
+  repos/<repo>/commits/<sha>/pulls`) _and_ CI has reported on a commit whose code is the same: the own commit, or the
+  nearest later first-parent commit that differs from it in cards alone (`sameCodeCommits`, `git diff --quiet` with
+  the cards left out; at most ten looked at). CI reports only on pushed heads, and a fix is often pushed with its card
+  on top. Every other case runs locally, with one short line on the card (`where`) saying why: not in a PR yet (a
+  commit GitHub doesn't have, HTTP 422, is one), CI hasn't reported on this code, CI couldn't be read (signed out,
+  offline), or no GitHub remote. Nothing waits on CI that may never come. Rejected: waiting for CI on the own commit
+  (once the card-only commit is the PR's head, CI never reports on the fix itself).
+- **A settled bug isn't read again.** A verdict recorded for the own commit settles it: neither the interval nor a
+  card commit reads GitHub or runs anything for it again, unless the user asks (Run checks). Two cases are read again
+  on the interval: a passing CI verdict whose test report wasn't read yet, and a failing one (its checks may be re-run
+  on GitHub). A verdict recorded locally is settled the same way; a PR that includes the commit later doesn't replace
+  it unless asked.
 - **The report is read until it is ready.** A passing commit is Verified at once; while CI's test report for it is
-  still running or can't be read, the card says so and the commit is read again on the interval, until its report has
-  been read (kept per bug and commit in memory: a restart reads it once more). Until then the earlier proof stands.
+  still running the card says so ("isn't ready yet"), and when it can't be read it says that instead; the commit is
+  read again on the interval until its report has been read (kept per bug and commit in memory: a restart reads it
+  once more). Until then the earlier proof stands. A commit CI has no runs for has no report to wait for: the card
+  says so, and it is settled. The report is read for the commit CI reported on.
 - Before either, a Verified whose checked commit isn't the own commit any more is withdrawn by system, so a bug isn't
   Verified for code it no longer is while its checks re-run.
 
@@ -95,12 +107,15 @@ card there and not committed, as a story's are; Approve and Dismiss in the Inbox
 card is committed, as for any card with changes there (STORY-99). Committing it is the user's or the Dev Lead's, as for
 a story in its worktree; Featra doesn't commit into a checkout.
 
-**Temporary checkouts.** The bug checks' checkouts (`featra-bug-checks-*`) and the feature checks' (`featra-feature-checks-*`)
-that a quit left behind are removed when their project opens, by one sweep (`createCheckoutSweep`), as the preview's are
-(STORY-74); one this run made and still uses is left alone.
+**Temporary checkouts.** The bug checks' checkouts (`featra-bug-checks-*`) and the feature checks'
+(`featra-feature-checks-*`) that a quit left behind are removed when their project opens, by one sweep
+(`createCheckoutSweep`). Two Featra processes may share a repository, so only checkouts clearly abandoned go: beside
+each is a file naming the process that made it (`<folder>.owner`), and a checkout goes when that process has ended, or
+when it is older than a day (well past any check run, and past a process id used again). One with no owner file goes
+on age alone. One this run made and still uses is left alone.
 
 **A branch deleted.** A bug whose branch is gone (its card with it) says so on Run checks, and what its card showed of
-its checks is forgotten.
+its checks is forgotten. A bug whose card left a branch that is still there isn't in review, and says so.
 
 ## Consequences
 
@@ -109,7 +124,8 @@ its checks is forgotten.
 - A story merging into the feature re-runs the checks of its bugs in review. A bug Done isn't checked again.
 - Featra's record commits sit on top of the commit they are for; the branch tip and the checked commit differ by cards
   only.
-- In CI mode a bug is verified only once GitHub has run checks on its own commit. A project whose CI runs only on pull
-  requests gets none until a PR has that commit, and the feature's PR is opened only once the feature is finished or
-  accepted; the card says CI hasn't reported on the commit yet. Whether Featra should push the branch or open the
-  feature's PR earlier is open.
+- In CI mode a bug is verified from GitHub only once a PR has its own commit and CI has reported on that code; until
+  then its checks run on this computer, so a bug is never held waiting for CI. Whether Featra should push the branch
+  or open the feature's PR earlier is open.
+- A check of a bug in CI mode costs at most a few `gh api` calls per interval while it is unsettled, and none once
+  settled.

@@ -54,6 +54,7 @@ bug reaches Done and its feature can be approved.
 - [x] Done for a bug, and its card's states
 - [x] Tests: evidence rules for bugs (unit); a server test of a bug checked, accepted and Done; an e2e journey of a bug reaching Done
 - [x] Review fixes (PR #140): CI only once a PR includes the commit, acceptance off, report re-read, commit checks link, pagination, branch gone, checkout sweep
+- [x] Re-review fixes (PR #140): local checks whenever CI can't speak for the own commit (unpushed, signed out, not reported), CI read from a commit of cards alone on top, checkout sweep safe across processes, no GitHub reads for a settled bug
 
 ## Notes
 
@@ -61,3 +62,4 @@ bug reaches Done and its feature can be approved.
 - Today checks apply only to stories (review-stages.ts `checksApply`), so a bug is never Verified and never reaches Done.
 - feature-checks.ts never writes results to the card on purpose; reuse its temporary checkout, not its silence.
 - AC2 reworded in review (Dev Lead): a story's Done doesn't wait for Proven, so a bug's doesn't either (decisions.md, STORY-100 review fixes).
+- Re-review (Dev Lead rule, ADR 0068): whenever CI can't speak for a bug's own commit, its checks run on this computer and the card says why.

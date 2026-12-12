@@ -65,7 +65,10 @@ export interface FakeGhState {
   runs?: FakeRun[];
   /** When set, downloading an artifact fails with this message. */
   downloadFails?: string;
-  /** Each commit's check runs and commit statuses, as the REST API lists them (STORY-100). */
+  /**
+   * Each commit's check runs and commit statuses, as the REST API lists them (STORY-100). A commit named neither here
+   * nor in `commitPulls` is one GitHub doesn't have (not pushed): it answers HTTP 422 for it, as GitHub does.
+   */
   commitChecks?: Record<string, { runs: unknown[]; statuses: unknown[] }>;
   /** The numbers of the PRs (of `prs`) that include each commit (STORY-100). */
   commitPulls?: Record<string, number[]>;

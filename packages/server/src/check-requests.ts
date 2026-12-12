@@ -19,8 +19,15 @@ export interface Reviewed {
   unread?: true;
 }
 
-/** One run of card `id`: null when it ran (or settled), else why not. `asked` when someone asked (Run checks). */
-export type Execute = (dir: string, id: string, stale: () => boolean, asked: boolean) => Promise<string | null>;
+/**
+ * One run of card `id`: null when it ran (or settled), else why not. `stale` once a newer run was asked for; `asked`
+ * when someone asked (Run checks).
+ */
+export type Execute = (
+  dir: string,
+  id: string,
+  run: { stale: () => boolean; asked: boolean },
+) => Promise<string | null>;
 
 export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 export const blankChecks = (): CardChecks => ({ running: false, idle: null, last: null, failedAcs: [], note: null });
@@ -65,7 +72,7 @@ export function createCheckRequests(
         mine.pending = false;
         mine.asked = false;
         try {
-          refusal = await execute(dir, id, () => mine.pending, now);
+          refusal = await execute(dir, id, { stale: () => mine.pending, asked: now });
         } catch (err) {
           const why = err instanceof Error ? err.message : String(err);
           log(`${what} for ${id} failed: ${why}`);

@@ -30,6 +30,7 @@ import {
   createCommandRunner,
   keyOf,
   type CommandRunner,
+  type Execute,
   type Reviewed,
 } from "./check-requests.ts";
 import type { CheckSettings } from "./check-settings.ts";
@@ -147,7 +148,7 @@ export function createStoryChecks({
     recordEvidence({ scan: scanDir, lane, now, gitCommand }, dir, id, outcome);
 
   /** One run: null when it ran, else why not. The result is written only if nothing newer was asked for meanwhile. */
-  async function execute(dir: string, id: string, stale: () => boolean): Promise<string | null> {
+  const execute: Execute = async (dir, id, { stale }) => {
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
@@ -172,7 +173,7 @@ export function createStoryChecks({
     checked.set(keyOf(dir, id), head);
     await show(dir, id, ran.shown(toIso(now())));
     return null;
-  }
+  };
 
   requests.runs(execute);
 

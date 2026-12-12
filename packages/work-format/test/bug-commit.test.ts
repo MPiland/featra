@@ -76,7 +76,6 @@ describe("GitHub's checks of a commit", () => {
     expect(commitChecks(runs(), statuses())?.verdict).toBe("none");
     expect(commitChecks(null, statuses())).toBeNull();
     expect(commitChecks(runs(), { message: "Not Found" })).toBeNull();
-    expect(BUG_CHECKS_COPY.waiting(sha(7))).toBe("CI hasn't reported on 7777777 yet.");
   });
 
   it("are unread when GitHub counts more than the answer lists, as a page left unread may hold a failure", () => {
