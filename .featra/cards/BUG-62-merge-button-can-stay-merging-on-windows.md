@@ -1,0 +1,41 @@
+---
+id: BUG-62
+type: bug
+title: Merge button can stay on Merging after the merge on Windows
+status: New
+parent: null
+order: 0
+origin: bug
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+created: 2026-12-12T12:00:00Z
+history:
+  - at: 2026-12-12T12:00:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+On Windows, a story's Merge button can keep saying "Merging..." for more than 5 seconds after the merge has finished
+and the row shows Merged.
+
+## Acceptance criteria
+
+- [ ] The Merge button goes away promptly once the merge and its cleanup finish, on every platform.
+- [ ] A regression test reproduces the slow step and fails before the fix.
+
+## Notes
+
+- Seen once in CI on PR #140 (run 48958103568, E2E Windows, first attempt): `apps/desktop/e2e/merge-story.spec.ts:100`,
+  `expect(merge).toHaveCount(0)` timed out after 5 s. A rerun passed.
+- Trace timeline: Merge was clicked at 398.47 s, the row showed Merged at 400.85 s, and the worktree and branches were
+  gone by 400.97 s. The server's merge call still hadn't answered 5 s later. The only step left is the final `scanDir`
+  in merge-settle.ts, so a stall in the per-project scan queue on Windows is suspected.
+- The STORY-100 review confirmed that its diff doesn't touch this path.
+- Until this is fixed, treat this failure as a known flake: one rerun only.
