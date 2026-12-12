@@ -142,13 +142,18 @@ describe("a bug checked on this computer before a PR includes its commit", () =>
     const own = await b.commit("Fix the check", { "broken.txt": "no\n" }, [{ id: other, status: "Acceptance" }]);
     await b.read();
     await w.until(() => at(other).verified && at(other).checkedHead === own);
+    // The fix is pushed and CI is still running on it as the bug is accepted: CI is to speak for it once it finishes.
+    await gh.change((s) => {
+      s.commitPulls = { ...s.commitPulls, [own]: [1] };
+      s.commitChecks = { ...s.commitChecks, [own]: { runs: [{ name: "test", status: "in_progress" }], statuses: [] } };
+    });
+    await first.passes();
     expect(await w.window.ask("story.accept", { dir: w.dir, id: other })).toMatchObject({ ok: true });
     await w.until(() => b.onBranch(other).status === "Done");
     expect(ciVerdict(b.onBranch(other))).toBe(false);
     expect(await approve()).toMatchObject({ ok: false, error: FEATURE_END_MESSAGES.unfinished("FEAT-2", 1) });
 
     await gh.change((s) => {
-      s.commitPulls = { ...s.commitPulls, [own]: [1] };
       s.commitChecks = { ...s.commitChecks, [own]: ci("failure") };
     });
     await first.passes();
