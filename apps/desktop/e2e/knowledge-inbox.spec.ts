@@ -78,7 +78,8 @@ test("a finished story's knowledge waits in the Inbox: unticked dropped, edited 
     await edit.getByRole("button", { name: KNOWLEDGE_REVIEW_COPY.done }).click();
 
     // Approve writes exactly the kept changes, as reworded, on the branch the story merged into, by one commit.
-    await item.getByRole("button", { name: KNOWLEDGE_INBOX_COPY.approve }).click();
+    // STORY-99 review spec change: Approve is named with its card (was: "Approve" alone).
+    await item.getByRole("button", { name: KNOWLEDGE_INBOX_COPY.approveLabel(id) }).click();
     await expect.poll(() => git(repo.dir, "rev-parse", "feature/2-shaping~1").trim(), { timeout: 30_000 }).toBe(tip);
     expect(git(repo.dir, "log", "-1", "--format=%s", "feature/2-shaping").trim()).toBe(`${id}: knowledge approved`);
     expect(onFeature("CONTEXT.md")).toContain("- **Hand-in** — What a session learned, reviewed in the Inbox.");
@@ -86,6 +87,10 @@ test("a finished story's knowledge waits in the Inbox: unticked dropped, edited 
     expect(onFeature("decisions.md")).toContain("Keep hand-ins on the card");
     expect(git(repo.dir, "ls-tree", "--name-only", "feature/2-shaping", "NOTES.md").trim()).toBe("");
     await expect(item).toHaveCount(0);
+    // What Approve wrote stays said once its item has gone.
+    const said = page.getByRole("status").filter({ hasText: KNOWLEDGE_INBOX_COPY.approved(2, 0) });
+    await expect(said).toBeVisible();
+    await uxShot(page, "feat12-inbox-knowledge-approved", said);
   } finally {
     await world.dispose();
   }

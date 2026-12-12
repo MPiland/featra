@@ -6,7 +6,7 @@ import { useOpenChatIn } from "./useOpenChatIn.ts";
 
 /**
  * The app's Inbox (STORY-7): the waiting requests of every open project, their notifications, and opening a chat; and
- * what each project needs from the user, for the project switcher (STORY-66).
+ * what each project needs from the user, for the project switcher (STORY-66). `view` is the Inbox view's lists.
  */
 export function useInboxApp(
   bridge: FeatraBridge,
@@ -19,5 +19,10 @@ export function useInboxApp(
   const inbox = useInbox(bridge.inbox, projectDir !== null, waitMs(inboxWaitMinutes));
   useNotifications(bridge.inbox, bridge.notifications, projectDir !== null, openChatIn);
   const needs = useProjectNeeds(bridge.needs);
-  return { items: inbox.items, ready: inbox.ready ?? [], knowledge: inbox.knowledge ?? [], openChatIn, needs };
+  const ready = inbox.ready ?? [];
+  const knowledge = inbox.knowledge ?? [];
+  // What the Inbox view lists, and acts on (STORY-99: finished work's knowledge), and how many that is.
+  const view = { items: inbox.items, ready, knowledge, knowledgeActions: bridge.inbox };
+  const count = inbox.items.length + ready.length + knowledge.length;
+  return { view, count, openChatIn, needs };
 }

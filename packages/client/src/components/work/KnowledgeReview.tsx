@@ -63,7 +63,7 @@ function KnowledgeReview({ id, items, drafts, onChange }: ReviewProps) {
           <h4 className="knowledge-file-name">{group.file}</h4>
           <ul aria-label={group.file} className="knowledge-review-list">
             {group.items.map((item) => (
-              <ReviewRow key={item.id} item={item} drafts={drafts} onChange={onChange} />
+              <ReviewRow key={item.id} id={id} item={item} drafts={drafts} onChange={onChange} />
             ))}
           </ul>
         </div>
@@ -72,7 +72,7 @@ function KnowledgeReview({ id, items, drafts, onChange }: ReviewProps) {
   );
 }
 
-function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items"> & { item: KnowledgeReviewItem }) {
+function ReviewRow({ id, item, drafts, onChange }: Omit<ReviewProps, "items"> & { item: KnowledgeReviewItem }) {
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLDivElement>(null);
@@ -87,7 +87,9 @@ function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items">
   const shown = shownChange(item, draft);
   const name = changeName(item.change);
   const edited = Object.keys(changedFields(item, draft)).length > 0;
-  const formId = `knowledge-edit-${item.id}`;
+  // Unique on the page: the review's own id (the Inbox's names the project and card) and the change's.
+  const formId = `${id}-edit-${item.id}`;
+  const problemId = `${id}-problem-${item.id}`;
   return (
     <li className="knowledge-review-item" data-kept={draft.keep}>
       <div className="knowledge-review-row">
@@ -96,6 +98,7 @@ function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items">
           className="checkbox"
           checked={draft.keep}
           aria-label={KNOWLEDGE_REVIEW_COPY.keep(name)}
+          aria-describedby={item.problem ? problemId : undefined}
           onChange={(e) => onChange(withKeep(drafts, item.id, e.currentTarget.checked))}
         />
         <span className="knowledge-review-text">
@@ -120,7 +123,7 @@ function ReviewRow({ item, drafts, onChange }: Omit<ReviewProps, "id" | "items">
         )}
       </div>
       {item.problem && (
-        <p className="knowledge-review-problem">
+        <p id={problemId} className="knowledge-review-problem">
           <span className="knowledge-change-label">{KNOWLEDGE_REVIEW_COPY.notFit}</span> {item.problem}
         </p>
       )}

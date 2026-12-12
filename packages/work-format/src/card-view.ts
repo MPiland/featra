@@ -23,7 +23,8 @@ import type { OwnedCard } from "./owner-copies.ts";
 import { holdOf } from "./story-hold.ts";
 import { CANCELLED, type Card } from "./types.ts";
 import { uatOf } from "./uat.ts";
-import { acceptKnowledge } from "./knowledge-card.ts";
+import { acceptKnowledge, handInOf } from "./knowledge-card.ts";
+import { waitsForInbox } from "./knowledge-inbox.ts";
 import { acceptReview } from "./knowledge-review.ts";
 
 /**
@@ -140,6 +141,7 @@ export function buildCardView(
     ...(canSendBack && acceptedUnverified(card, ctx.config) ? { sendBack: true as const } : {}),
     ...(knowledge ? { knowledge } : {}),
     ...(review ? { review } : {}),
+    ...(waitsForInbox(card) ? { inboxWaits: handInOf(card)?.pending.length ?? 0 } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),
     ...(mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { mergeable: true as const } : {}),
     ...(abandonRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { abandonable: true as const } : {}),

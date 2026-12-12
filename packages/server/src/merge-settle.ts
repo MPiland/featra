@@ -13,7 +13,7 @@ import { mergedStory, serializeCard, toIso, type Card } from "@featra/work-forma
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import type { GithubRemote } from "./github-detect.ts";
+import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -36,6 +36,25 @@ export const SETTLE_NOTES = {
   ahead: (branch: string, commits: number) =>
     `${branch} has ${commits === 1 ? "one commit" : `${commits} commits`} GitHub doesn't have yet; send ${commits === 1 ? "it" : "them"} to GitHub.`,
 } as const;
+
+/**
+ * How far `branch` is ahead of its copy on project `dir`'s GitHub remote, as SETTLE_NOTES.ahead says it; null when it
+ * isn't, there is no such remote, or git can't tell. Fetches that branch's copy first.
+ */
+export async function aheadNote(
+  git: MergeGit,
+  dir: string,
+  top: string,
+  branch: string,
+  gitCommand?: string,
+): Promise<string | null> {
+  const remote = await githubRemote(dir, gitCommand);
+  const there = remote ? await git.fetchTip(top, remote.name, branch) : null;
+  if (!there) return null;
+  const r = await git.git(top, ["rev-list", "--count", `${there}..refs/heads/${branch}`]);
+  const commits = Number(r.stdout.trim());
+  return r.code === 0 && commits > 0 ? SETTLE_NOTES.ahead(branch, commits) : null;
+}
 
 /** The branch story `card` merges into: its feature's, while that isn't merged itself; null when there is none. */
 export function featureBranchOf(scan: Scan | null, card: Card | undefined): string | null {

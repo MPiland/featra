@@ -29,7 +29,17 @@ import {
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { runGit } from "./git-run.ts";
-import { readKnowledge, treeCopy } from "./knowledge-copy.ts";
+import {
+  branchOf,
+  branchTip,
+  BY_USER,
+  outsideOnBranch,
+  tipOf,
+  type BranchTip,
+  type CommitFile,
+  type TreeCopy,
+} from "./knowledge-branch.ts";
+import { readKnowledge } from "./knowledge-copy.ts";
 import { createMergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -37,7 +47,7 @@ export const ACCEPT_KNOWLEDGE_ERRORS = {
   noBranch: (branch: string) => `The branch ${branch} is gone, so nothing was accepted.`,
   busy: (branch: string) =>
     `${branch} changed, or its checkout has changes to the knowledge files, so nothing was accepted. Try again.`,
-  outside: (file: string) => `${file} is a link on the branch, so the knowledge changes can't be written.`,
+  outside: outsideOnBranch,
 } as const;
 
 /** The knowledge commit's message. */
@@ -45,9 +55,6 @@ export const acceptKnowledgeMessage = (id: string) => `${id}: knowledge accepted
 
 /** The message of a bug's Accept committed onto its feature's branch with no knowledge to write (STORY-98). */
 export const acceptedMessage = (id: string) => `${id}: accepted by the user`;
-
-/** Who the entries name when the hand-in didn't say who made it. */
-const BY_USER = "Accepted by the user";
 
 export interface KnowledgeAcceptDeps {
   now: () => Date;
@@ -85,18 +92,8 @@ export function createKnowledgeAccept({
     return settled(at.branch, await git.commitCardOn(at.top, at.branch, input, { parent: at.tip }));
   }
 
-  /** The commit the branch `owned`'s knowledge lands on is at, read from git now; null when it is gone. */
-  const tipOf = (scan: Scan, owned: OwnedCard) =>
-    git.commitOf(scan.collected.paths.top, `refs/heads/${branchOf(scan, owned)}`);
-
   /** The branch `owned`'s knowledge lands on, at its tip now, and a copy of it there to plan on. */
-  async function branchTip(scan: Scan, owned: OwnedCard): Promise<BranchTip> {
-    const top = scan.collected.paths.top;
-    const branch = branchOf(scan, owned);
-    const tip = await tipOf(scan, owned);
-    if (!tip) throw new ApiError(ACCEPT_KNOWLEDGE_ERRORS.noBranch(branch));
-    return { top, branch, tip, copy: treeCopy(git, top, tip, ACCEPT_KNOWLEDGE_ERRORS.outside) };
-  }
+  const tipNow = (scan: Scan, owned: OwnedCard) => branchTip(git, scan, owned, ACCEPT_KNOWLEDGE_ERRORS.noBranch);
 
   /**
    * The files the changes waiting on `card` that `review` keeps write on `copy`, and what its hand-in becomes; null when
@@ -140,7 +137,7 @@ export function createKnowledgeAccept({
     async branchAt(scan: Scan, owned: OwnedCard): Promise<BranchAt> {
       const top = scan.collected.paths.top;
       const [tip, pushed] = await Promise.all([
-        tipOf(scan, owned),
+        tipOf(git, scan, owned),
         git.commitOf(top, `refs/heads/${branchOf(scan, owned)}@{upstream}`),
       ]);
       return { tip, pushed };
@@ -151,7 +148,7 @@ export function createKnowledgeAccept({
      * none wait. Throws, writing nothing, when the review is stale or a kept change no longer fits.
      */
     async land(scan: Scan, owned: OwnedCard, review: unknown): Promise<AcceptedKnowledge | null> {
-      const at = await branchTip(scan, owned);
+      const at = await tipNow(scan, owned);
       const plan = await planned(owned.card, review, at.copy);
       if (plan === null) return null;
       const moved = plan.list.length > 0 && (await commit(at, owned, plan.list));
@@ -170,7 +167,7 @@ export function createKnowledgeAccept({
       refusal: (card: Card) => string | null,
       accepted: (card: Card, stored: StoredHandIn | null) => Card,
     ): Promise<void> {
-      const at = await branchTip(scan, owned);
+      const at = await tipNow(scan, owned);
       const text = await at.copy.read(owned.path);
       if (text === null) throw new ApiError(ACCEPT_KNOWLEDGE_ERRORS.noBranch(at.branch));
       const card = parseCard(text);
@@ -183,26 +180,6 @@ export function createKnowledgeAccept({
       settled(at.branch, await git.commitCardOn(at.top, at.branch, input, { parent: at.tip, bare: true }));
     },
   };
-}
-
-/** The branch the knowledge of `owned` lands on: its owner's, the base branch for a card on main. */
-const branchOf = (scan: Scan, { owner }: OwnedCard) =>
-  owner.kind === "main" ? scan.collected.git.baseBranch : owner.branch;
-
-type TreeCopy = ReturnType<typeof treeCopy>;
-
-/** A file a knowledge commit writes. */
-interface CommitFile {
-  path: string;
-  text: string;
-}
-
-/** The branch a knowledge commit lands on, the commit it is at, and a copy of the branch there. */
-interface BranchTip {
-  top: string;
-  branch: string;
-  tip: string;
-  copy: TreeCopy;
 }
 
 export type KnowledgeAccept = ReturnType<typeof createKnowledgeAccept>;

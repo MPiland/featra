@@ -1,10 +1,12 @@
 /**
- * The Inbox's knowledge to review (STORY-99, ADR 0067). A finished story's or bug's changes that wait on its card are
- * one Inbox item, read from each open project's scan, so it holds across a restart and outlives the story's branch: a
- * merged story's card is on the branch it merged into. Approve writes the changes the review keeps, change by change
- * (work-format's `approveHandIn`), with the card, as one commit on that branch, made by plumbing as Accept's knowledge
- * commit is (STORY-98): a checkout that has the branch is fast-forwarded, which git refuses when one of those files
- * has changes there. Dismiss drops them all, in a commit of the card alone. Both run in the card lane.
+ * The Inbox's knowledge to review (STORY-99, ADR 0067). A merged story's changes that wait on its card are one Inbox
+ * item, read from each open project's scan, so it holds across a restart and outlives the story's branch: a merged
+ * story's card is on the branch it merged into, never its own. Approve writes the changes the review keeps, change by
+ * change (work-format's `approveHandIn`), with the card, as one commit on that branch, made by plumbing as Accept's
+ * knowledge commit is (STORY-98): a checkout that has the branch is fast-forwarded, which git refuses when one of those
+ * files has changes there. The card is read at the branch's tip and must be the one the Inbox listed; a copy of it with
+ * changes not committed, where the branch is checked out, is refused by name rather than lost. Dismiss drops them all,
+ * in a commit of the card alone. Both run in the card lane, and say how far that leaves the branch ahead of GitHub.
  */
 import { randomBytes } from "node:crypto";
 import {
@@ -18,15 +20,19 @@ import {
   withHandIn,
   KNOWLEDGE_INBOX_MESSAGES as MESSAGES,
   type Card,
+  type KnowledgeApproveResult,
   type KnowledgeItem,
+  type OwnedCard,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { runGit } from "./git-run.ts";
-import { readKnowledge, treeCopy, type KnowledgeCopy } from "./knowledge-copy.ts";
+import { branchTip, BY_USER, type BranchTip } from "./knowledge-branch.ts";
+import { readKnowledge } from "./knowledge-copy.ts";
 import { createMergeGit } from "./merge-git.ts";
+import { aheadNote } from "./merge-settle.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
@@ -34,9 +40,6 @@ import type { WorkWatches } from "./work-watch.ts";
 /** The commit messages of Approve and Dismiss. */
 export const approvedMessage = (id: string) => `${id}: knowledge approved`;
 export const dismissedMessage = (id: string) => `${id}: knowledge dismissed`;
-
-/** Who the entries name when the hand-in didn't say who made it. */
-const BY_USER = "Approved by the user";
 
 export interface KnowledgeInboxDeps {
   scan: WorkWatches["scan"];
@@ -51,27 +54,24 @@ export interface KnowledgeInboxDeps {
   gitRun?: typeof runGit;
 }
 
-/** What Approve did: how many changes it wrote, and how many wait on because they no longer fit. */
-export interface ApproveOutcome {
-  written: number;
-  unfit: number;
-}
+/**
+ * The Inbox item of `owned`, project `dir`'s card, or null: a merged story's waiting changes, on the branch it merged
+ * into. A worktree still owning it (git doesn't see the merge yet) has it on its own branch, so it isn't one yet.
+ */
+const itemOf = (dir: string, owned: OwnedCard) =>
+  owned.owner.kind === "worktree" ? null : knowledgeItemOf(dir, owned.card);
 
 /** The knowledge items of `scan`, project `dir`'s, in the order its cards are. */
 function itemsOf(dir: string, scan: Scan | null): KnowledgeItem[] {
   if (!scan) return [];
-  const config = scan.collected.config;
-  return scan.resolution.cards.flatMap(({ card }) => knowledgeItemOf(dir, card, config) ?? []);
+  return scan.resolution.cards.flatMap((owned) => itemOf(dir, owned) ?? []);
 }
 
 /** Card `id`'s waiting knowledge as its branch has it now: where it is, the card there, and a copy to plan on. */
-interface Waiting {
-  top: string;
-  branch: string;
-  tip: string;
+interface Waiting extends BranchTip {
+  dir: string;
   path: string;
   card: Card;
-  copy: KnowledgeCopy;
 }
 
 export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
@@ -110,29 +110,38 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
 
   const projects = watchProjects(allowed, watchProject, log, "Knowledge inbox");
 
-  /** Card `id`'s waiting knowledge, read fresh from the tip of the branch its card is on; throws when none waits. */
+  /**
+   * Card `id`'s waiting knowledge, read fresh from the tip of the branch its card is on. Throws when none waits there as
+   * the Inbox lists it, or when the card has changes not committed where that branch is checked out, which a commit on
+   * the branch would leave behind or refuse.
+   */
   async function waiting(dir: string, id: string): Promise<Waiting> {
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
-    if (!scan || !found) throw new ApiError(MESSAGES.gone(id));
-    const { owner, path } = found.owned;
-    const top = scan.collected.paths.top;
-    const branch = owner.kind === "main" ? scan.collected.git.baseBranch : owner.branch;
-    const tip = await git.commitOf(top, `refs/heads/${branch}`);
-    if (!tip) throw new ApiError(MESSAGES.noBranch(branch));
-    const copy = treeCopy(git, top, tip, MESSAGES.outside);
-    const text = await copy.read(path);
+    if (!scan || !found || !itemOf(dir, found.owned)) throw new ApiError(MESSAGES.gone(id));
+    const { path } = found.owned;
+    const at = await branchTip(git, scan, found.owned, MESSAGES.noBranch);
+    const checkout = await git.checkoutOf(at.top, at.branch);
+    if (checkout !== null && (await git.uncommitted(checkout, "")).includes(path)) {
+      throw new ApiError(MESSAGES.edited(id));
+    }
+    const text = await at.copy.read(path);
     const card = text === null ? null : parseCard(text);
-    if (!card || !knowledgeItemOf(dir, card, scan.collected.config)) throw new ApiError(MESSAGES.gone(id));
-    return { top, branch, tip, path, card, copy };
+    const same = card !== null && JSON.stringify(handInOf(card)) === JSON.stringify(handInOf(found.owned.card));
+    if (!card || !same || !knowledgeItemOf(dir, card)) throw new ApiError(MESSAGES.gone(id));
+    return { ...at, dir, path, card };
   }
 
-  /** Commits the card, as `next`, and `files` on the branch `at` was read from; throws when git refused it. */
+  /**
+   * Commits the card, as `next`, and `files` on the branch `at` was read from; throws when git refused it. Says how far
+   * that leaves the branch ahead of GitHub, as Merge does; null when it isn't.
+   */
   async function commit(at: Waiting, next: Card, message: string, files: { path: string; text: string }[]) {
     const input = { path: at.path, text: serializeCard(next), message, files };
     const done = await git.commitCardOn(at.top, at.branch, input, { parent: at.tip });
     if (done === "missing") throw new ApiError(MESSAGES.noBranch(at.branch));
     if (done !== "made" && done !== "same") throw new ApiError(MESSAGES.busy(at.branch));
+    return aheadNote(git, at.dir, at.top, at.branch, deps.gitCommand).catch(() => null);
   }
 
   return {
@@ -141,7 +150,7 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
      * whole when the review is stale or a rewording breaks the rules; else a change that no longer fits waits on with
      * why, and the rest are written.
      */
-    async approve(dir: string, id: string, review: unknown): Promise<ApproveOutcome> {
+    async approve(dir: string, id: string, review: unknown): Promise<KnowledgeApproveResult> {
       const outcome = await lane.exclusive(async () => {
         const at = await waiting(dir, id);
         const stored = handInOf(at.card);
@@ -160,8 +169,8 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
         const { texts, written, unfit } = approved.value;
         const files = Object.entries(texts).map(([path, text]) => ({ path: read.place(path).path, text }));
         for (const file of files) await at.copy.guard?.(file.path);
-        await commit(at, withHandIn(at.card, approved.value.stored), approvedMessage(id), files);
-        return { written, unfit };
+        const note = await commit(at, withHandIn(at.card, approved.value.stored), approvedMessage(id), files);
+        return note === null ? { written, unfit } : { written, unfit, note };
       });
       await scanDir(dir).catch(() => null);
       return outcome;

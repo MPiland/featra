@@ -56,7 +56,12 @@
   margin-top: var(--space-3);
 }
 
-.inbox-note {
-  color: var(--tx3);
-  font-size: var(--text-sm);
+/* What the last Approve wrote, kept said once its item has gone; there before it says anything, so it is announced. */
+.inbox-approved {
+  margin: 0 0 var(--space-3);
+  color: var(--tx2);
+}
+
+.inbox-approved:empty {
+  display: none;
 }

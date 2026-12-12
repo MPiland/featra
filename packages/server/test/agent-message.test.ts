@@ -1,7 +1,7 @@
 /**
  * STORY-54 AC3: `session.message` through the real agent bridge and the real message module. The MCP's off switch
- * applies; the knowledge setting does not (a message writes no card or knowledge file, and a read-only project withholds
- * the whole MCP before any call); a story session may not message; a server without the module says so.
+ * applies, and so does Read only, whose chats are given the MCP for their hand-in alone (STORY-99); a story session may
+ * not message; a server without the module says so.
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { MESSAGE_MESSAGES, type KnowledgePermission } from "@featra/work-format";
@@ -52,9 +52,11 @@ describe("session.message on the bridge", () => {
     await expect(bridge(true).call("chat-1", "session.message", params)).rejects.toThrow(AGENT_MESSAGES.mcpOff);
   });
 
-  it("is not refused for a read-only knowledge setting: it writes none", async () => {
+  // Spec change (STORY-99): Read only used to withhold the whole MCP, so this call never came; now its chats have the
+  // MCP for their hand-in, and the server refuses every other call, this one included.
+  it("is refused for a read-only knowledge setting, which lets only the hand-in through", async () => {
     settings.knowledge = "read-only";
-    await expect(bridge(true).call("chat-1", "session.message", params)).rejects.toThrow(MESSAGE_MESSAGES.gone);
+    await expect(bridge(true).call("chat-1", "session.message", params)).rejects.toThrow(AGENT_MESSAGES.readOnly);
   });
 
   it("is refused to a story session, whatever it names", async () => {

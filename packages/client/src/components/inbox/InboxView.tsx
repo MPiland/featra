@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-request";
 import type { InboxItem, KnowledgeItem, ReadyItem } from "@featra/work-format/inbox";
 import { toolLabel } from "@featra/work-format/tool-label";
@@ -86,6 +87,8 @@ export function InboxView({
 }: InboxViewProps) {
   const shownKnowledge = knowledgeActions ? knowledge : NO_KNOWLEDGE;
   const total = items.length + ready.length + shownKnowledge.length;
+  // What the last Approve did stays said, as its item goes once all its changes are written.
+  const [approved, setApproved] = useState<string | null>(null);
   return (
     <Page className="inbox" labelledBy="inbox-title">
       <PageHeader
@@ -93,6 +96,9 @@ export function InboxView({
         title={INBOX_COPY.title}
         description={total > 0 ? INBOX_COPY.count(total) : undefined}
       />
+      <p className="inbox-approved" role="status">
+        {approved}
+      </p>
       {total === 0 ? (
         <PageEmpty icon={<ViewIcon view="inbox" size={24} />} title={INBOX_COPY.empty} help={INBOX_COPY.emptyHelp} />
       ) : (
@@ -119,6 +125,7 @@ export function InboxView({
                   item={k}
                   project={projectName(projects, k.project)}
                   actions={knowledgeActions}
+                  onApproved={setApproved}
                 />
               ))}
             {items.map((item) => (

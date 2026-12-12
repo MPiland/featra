@@ -21,22 +21,36 @@ const OUTCOME: Record<KnowledgePermission, string> = {
 };
 
 /**
+ * When a session hands in: before it moves the card to Acceptance, or under Read only, where it can't move the card,
+ * once the work is done (STORY-99 review). Story rule, a story's first message, and the Dev Lead's bug rule.
+ */
+const WHEN = {
+  rule: (k: KnowledgePermission) =>
+    k === "read-only"
+      ? "When the work is done, before you end your turn,"
+      : "When the work is done, before you move the card to Acceptance,",
+  story: (k: KnowledgePermission) =>
+    k === "read-only" ? "When the work is done," : "Before you move this card to Acceptance,",
+  bug: (k: KnowledgePermission) => (k === "read-only" ? "When a bug's work is done," : "When you close a bug,"),
+};
+
+/**
  * The Developer's hand-in rule: before the card moves to Acceptance, the session sweeps what it learned into one list
  * of knowledge changes and hands it in, rather than editing the knowledge files itself.
  */
 export function handInRule(knowledge: KnowledgePermission): string {
   return (
-    `When the work is done, before you move the card to Acceptance, hand in what you learned with ${HAND_IN_TOOL}: ` +
+    `${WHEN.rule(knowledge)} hand in what you learned with ${HAND_IN_TOOL}: ` +
     "new terms, decisions, answered or open questions, how-to notes and gotchas, fixes to ones that are wrong, and " +
     `removals of your own entries that no longer hold. ${OUTCOME[knowledge]}; don't edit those files yourself. ` +
     "Hand in an empty list when there is nothing to add."
   );
 }
 
-/** The hand-in line of a story's first message: the sweep comes before Acceptance. */
+/** The hand-in line of a story's first message: the sweep comes before Acceptance, or under Read only at the end. */
 export function storyHandIn(knowledge: KnowledgePermission): string {
   return (
-    `Before you move this card to Acceptance, hand in what you learned with ${HAND_IN_TOOL}, as one list of changes ` +
+    `${WHEN.story(knowledge)} hand in what you learned with ${HAND_IN_TOOL}, as one list of changes ` +
     `to the knowledge files. ${OUTCOME[knowledge]}.`
   );
 }
@@ -52,7 +66,7 @@ export function roleWithHandIn(role: Role, knowledge: KnowledgePermission): Role
  */
 export function bugHandInRule(knowledge: KnowledgePermission): string {
   return (
-    `When you close a bug, hand in what was learned for it with ${HAND_IN_TOOL}, naming the bug as its card. ` +
+    `${WHEN.bug(knowledge)} hand in what was learned for it with ${HAND_IN_TOOL}, naming the bug as its card. ` +
     `${OUTCOME[knowledge]}.`
   );
 }

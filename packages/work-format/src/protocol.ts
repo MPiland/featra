@@ -9,6 +9,7 @@ import type { ApprovalChoice } from "./approvals.ts";
 import type { BugPlacements } from "./bug-copy.ts";
 import type { Answers } from "./questions.ts";
 import type { SettingsMethods } from "./protocol-settings.ts";
+import type { KnowledgeInboxMethods, ReviewedChange } from "./protocol-knowledge.ts";
 import type { EvidenceFile } from "./evidence-link.ts";
 import type { ChatControlState, SettingsChange } from "./chat-controls.ts";
 import type { ChatSnapshot } from "./chat-events.ts";
@@ -23,7 +24,6 @@ import type { SetupItemId, SetupPlan } from "./setup-plan.ts";
 import type { InitResult, ProjectSetup } from "./protocol-setup.ts";
 import type { UatResultAnswer, UatResultParams } from "./uat-run.ts";
 import type { WorkList } from "./work-list-types.ts";
-import type { ReviewedChange } from "./knowledge-review-types.ts";
 
 /** Only loopback, always: the server must not be reachable from another machine (docs/architecture.md). */
 export const SERVER_HOST = "127.0.0.1";
@@ -35,7 +35,7 @@ export const SERVER_PATH = "/v1";
 export type CopyActionResult = { ok: true } | { ok: false; error: string };
 
 /** Every method, its params and its result (settings ones in protocol-settings.ts). A new method is added here first. */
-export interface ServerMethods extends SettingsMethods {
+export interface ServerMethods extends SettingsMethods, KnowledgeInboxMethods {
   /** Whether the project folder is a git repository and holds `.featra/`. */
   "project.setupStatus": { params: { dir: string }; result: ProjectSetup };
   /** Runs `git init` in a folder that is not yet in a repository; answers with the new status. */
@@ -107,16 +107,6 @@ export interface ServerMethods extends SettingsMethods {
    * `review` says which waiting knowledge changes to write, as reworded, on its branch first (STORY-98).
    */
   "story.accept": { params: { dir: string; id: string; review?: ReviewedChange[] }; result: null };
-  /**
-   * The Inbox's Approve of a finished story's or bug's knowledge (STORY-99): the changes `review` keeps, as reworded,
-   * written onto the branch its card is on; those that no longer fit wait on, with why.
-   */
-  "knowledge.approve": {
-    params: { dir: string; id: string; review: ReviewedChange[] };
-    result: { written: number; unfit: number };
-  };
-  /** The Inbox's Dismiss of a finished story's or bug's knowledge (STORY-99): every waiting change dropped. */
-  "knowledge.dismiss": { params: { dir: string; id: string }; result: null };
   /**
    * Merges a Verified story into its feature branch with a merge commit (STORY-12): through its PR when the project uses
    * GitHub, else in git. Afterwards its session stops, and its worktree and branches go. Refused with why when it can't

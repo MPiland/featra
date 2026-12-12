@@ -24,7 +24,7 @@ import { callName, type ActionRequestService } from "./action-request.ts";
 import { createBrowserCalls } from "./agent-browser-calls.ts";
 import { createLeadCalls, type LeadCallDeps } from "./agent-lead.ts";
 import { createUatCalls, type UatCallDeps } from "./agent-uat.ts";
-import { readOnlyRefusal } from "./agent-read-only.ts";
+import { readOnlyGate, readOnlyRefusal } from "./agent-read-only.ts";
 import { AGENT_MESSAGES } from "./agent-messages.ts";
 import { ApiError } from "./api-error.ts";
 import type { BrowserAgent } from "./browser-agent.ts";
@@ -126,6 +126,7 @@ export function createAgentBridge({
   const browsing = createBrowserCalls(browser, mcpRefusal);
   const uat = createUatCalls({ mcpRefusal, scenarios });
   const refusal = readOnlyRefusal(knowledge, mcpRefusal);
+  const gated = readOnlyGate(knowledge);
 
   /** Logs go where the agent works (a story session's worktree), never into the user's own checkout. */
   async function appendLog(chat: string, dir: string, cwd: string, session: string, params: unknown) {
@@ -242,6 +243,7 @@ export function createAgentBridge({
     async call(chat, method, params, link = {}) {
       const info = chats.info(chat);
       if (!info) throw new ApiError("No such chat.");
+      if (await gated(method, info.dir)) throw new ApiError(AGENT_MESSAGES.readOnly);
       switch (method) {
         case "cards.draft":
           return draft(chat, info.dir, params);
@@ -297,7 +299,7 @@ export function createAgentBridge({
     },
     connected: browsing.connected,
     browserTools: (chat, on) => browsing.switch(chat, on),
-    settingsSaved: browsing.settingsSaved,
+    settingsSaved: () => browsing.settingsSaved(),
     async undo(chat, id) {
       await writer.undo(chat, id);
       chats.report(chat, { type: "log-undone", entry: id });

@@ -30,8 +30,8 @@ export interface ReadyItem {
 }
 
 /**
- * A finished story's or bug's knowledge changes waiting for the user's review (STORY-99): its card, wherever it now
- * is, and the changes as the Accept view lists them. `since` is the card's last change.
+ * A merged story's knowledge changes waiting for the user's review (STORY-99): its card, on the branch it merged into
+ * (a bug's arrive with STORY-100), and the changes as the Accept view lists them. `since` is the card's last change.
  */
 export interface KnowledgeItem {
   project: string;

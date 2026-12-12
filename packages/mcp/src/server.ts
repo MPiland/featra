@@ -18,7 +18,8 @@ export function createMcpServer(host: FeatraHost, tools: readonly Tool[] = TOOLS
    * Read only only those marked for it.
    */
   async function listed(): Promise<readonly Tool[]> {
-    if (await host.readOnly().catch(() => false)) return tools.filter((t) => t.readOnly);
+    // Fails closed: when Featra can't say, only what Read only allows is offered.
+    if (await host.readOnly().catch(() => true)) return tools.filter((t) => t.readOnly);
     const browsing = tools.some((t) => t.browser) && (await host.browserTools().catch(() => false));
     const uat = tools.some((t) => t.uat) && (await host.uatTools().catch(() => false));
     return tools.filter((t) => (!t.browser || browsing) && (!t.uat || uat));

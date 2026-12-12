@@ -162,7 +162,6 @@ export function createServices({
   // What the user annotates in a run's preview goes with them, with the screenshots the Dev Lead takes (STORY-96).
   const shots = createUatAnnotations({ dataDir, takes: (chat) => chats.imageLimits(chat) });
   const uat = createUat({ ...watched, chats, bugs, tools: readAgentTools(dataDir), gitCommand, shots });
-  // A finished story's or bug's knowledge waits in the Inbox, under Read only or with acceptance off (STORY-99).
   const knowledgeInbox = createKnowledgeInbox(watched);
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).

@@ -17,8 +17,10 @@ import type { ServerClient } from "./server-client.ts";
 
 export type { Inbox, InboxItem, KnowledgeItem };
 
-/** What the Inbox's Approve of a finished work's knowledge did (STORY-99), or why it was refused. */
-export type KnowledgeApproved = { ok: true; written: number; unfit: number } | { ok: false; error: string };
+/** What the Inbox's Approve of a merged story's knowledge did (STORY-99), or why it was refused. */
+export type KnowledgeApproved =
+  | { ok: true; written: number; unfit: number; note?: string }
+  | { ok: false; error: string };
 export type KnowledgeDismissed = { ok: true } | { ok: false; error: string };
 
 /** What an Inbox watch hears: the requests past the wait, and why the list is out of date when it is. */
@@ -74,7 +76,10 @@ export function serverInbox(server: ServerClient): InboxBridge {
     },
     approveKnowledge: (dir, id, review) =>
       server.call("knowledge.approve", { dir, id, review }).then(
-        (r): KnowledgeApproved => ({ ok: true, written: countOf(r, "written"), unfit: countOf(r, "unfit") }),
+        (r): KnowledgeApproved => {
+          const note = isRecord(r) && typeof r.note === "string" ? { note: r.note } : {};
+          return { ok: true, written: countOf(r, "written"), unfit: countOf(r, "unfit"), ...note };
+        },
         (err: unknown): KnowledgeApproved => ({ ok: false, error: errorMessage(err) }),
       ),
     dismissKnowledge: (dir, id) =>
