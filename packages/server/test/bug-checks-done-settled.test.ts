@@ -55,6 +55,16 @@ async function passes() {
   }
   await w.until(() => [...timers].filter(([id, t]) => id >= last && t.ms >= 60_000).length >= fired);
 }
+/**
+ * The PR interval passes until `seen` holds: the checks' poller picks up a card change from its own scan of the
+ * project, which may land after the test's read, so the interval that first sees it isn't known ahead.
+ */
+async function passesUntil(seen: () => Promise<boolean>) {
+  await w.until(async () => {
+    await passes();
+    return seen();
+  });
+}
 /** How many times `gh` was asked about `commit`. */
 const askedAbout = async (commit: string) => (await gh.calls()).filter((c) => c.args.join(" ").includes(commit)).length;
 const rerun = (id: string) => w.window.ask("story.rerunChecks", { dir: w.dir, id });
@@ -114,7 +124,7 @@ describe("a bug Done on this computer's verdict", () => {
     await b.commit("FEAT-2: open again", {}, [{ id: "FEAT-2", status: open }]);
     await b.read();
     // GitHub doesn't have its commit: only "not yet". One cheap call an interval, and no checks read for it.
-    await passes();
+    await passesUntil(async () => (await askedAbout(own)) > 0);
     const before = await askedAbout(own);
     await passes();
     expect((await askedAbout(own)) - before).toBe(1);
@@ -144,14 +154,20 @@ describe("a bug Done on this computer's verdict", () => {
     // A later commit of code, so the bug in review checks another commit than this one.
     await b.commit("Tidy scroll", { "scroll.txt": "tidied\n" });
     await b.read();
-    await passes();
     const before = await askedAbout(fix);
-    await passes();
+    await passesUntil(async () => (await askedAbout(fix)) > before);
     expect(await askedAbout(fix)).toBeGreaterThan(before);
 
     await b.commit("FEAT-2: done", {}, [{ id: "FEAT-2", status: "done" }]);
     await b.read();
-    await passes();
+    // Once its scan sees the feature Done, an interval passes with no read of it.
+    let seen = await askedAbout(fix);
+    await passesUntil(async () => {
+      const now = await askedAbout(fix);
+      const still = now === seen;
+      seen = now;
+      return still;
+    });
     const finished = await askedAbout(fix);
     await passes();
     await passes();
