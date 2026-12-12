@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/story-100-bugs-earn-their-evidence
+pr: "140"
 created: 2026-12-11T23:40:00Z
 history:
   - at: 2026-12-11T23:40:00Z
