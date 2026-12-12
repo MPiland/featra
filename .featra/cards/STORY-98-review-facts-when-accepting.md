@@ -2,7 +2,7 @@
 id: STORY-98
 type: story
 title: Review facts when accepting
-status: Acceptance
+status: Done
 parent: FEAT-12
 order: 2
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-12T04:09:02Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-12T04:09:02Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
