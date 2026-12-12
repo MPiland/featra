@@ -8,7 +8,6 @@ import {
   BUG_CHECKS_COPY,
   bugChecksApply,
   checksWhere,
-  doneWaitsOnCi,
   ciVerdict,
   evidenceState,
   provenCommits,
@@ -16,6 +15,7 @@ import {
   type ProjectConfig,
 } from "@featra/work-format";
 import { prIncludes, reportingOf, type Reporting } from "./bug-ci.ts";
+import { doneReadFromCi } from "./bug-open.ts";
 import { sameCodeCommits } from "./check-evidence.ts";
 import type { Reviewed } from "./check-requests.ts";
 import type { CheckSettings } from "./check-settings.ts";
@@ -32,6 +32,8 @@ import type { Scan } from "./work-scan.ts";
 export interface Plan {
   where: string | null;
   ci: { repo: string; reporting: Reporting } | null;
+  /** CI won't speak for the commit: GitHub doesn't have it, or a PR has it and CI reported on none of its code. */
+  silent?: true;
 }
 
 export interface PlanDeps extends GithubPrDeps {
@@ -58,11 +60,12 @@ export async function planFor(
   if (!remote) return local(BUG_CHECKS_COPY.noRemote);
   const included = await prIncludes(dir, remote.repo, own, deps);
   if (included === null) return local(BUG_CHECKS_COPY.ciUnread);
+  if (included === "missing") return { ...local(BUG_CHECKS_COPY.local), silent: true };
   if (!included) return local(BUG_CHECKS_COPY.local);
   const same = await sameCodeCommits(deps.git, at.top, own, at.ref);
   const reporting = await reportingOf(dir, remote.repo, [own, ...same], deps);
   if (reporting === null) return local(BUG_CHECKS_COPY.ciUnread);
-  if (reporting === "none") return local(BUG_CHECKS_COPY.ciSilent);
+  if (reporting === "none") return { ...local(BUG_CHECKS_COPY.ciSilent), silent: true };
   return { where: BUG_CHECKS_COPY.inCi, ci: { repo: remote.repo, reporting } };
 }
 
@@ -81,16 +84,17 @@ export function waitsOnCi(card: Card, config: ProjectConfig, own: string, unread
 
 /**
  * The bugs of `scan` each with what a new check depends on, its stage and its branch's tip: those in review, and where
- * checks may run in CI those Done on this computer's verdict, which CI's is still to replace.
+ * its checks run in CI (`ci`, as resolved) those Done on this computer's verdict in a feature still open, which CI's is
+ * still to replace.
  */
-export function reviewedBugs(scan: Scan | null): Reviewed[] {
+export function reviewedBugs(scan: Scan | null, ci: boolean): Reviewed[] {
   if (!scan) return [];
   const { config, heads } = scan.collected;
-  return scan.resolution.cards.flatMap(({ card, owner, ownerUnread }): Reviewed[] => {
+  return scan.resolution.cards.flatMap((owned): Reviewed[] => {
+    const { card, owner, ownerUnread } = owned;
     if (card.type !== "bug") return [];
     if (ownerUnread) return [{ id: card.id, trigger: "", unread: true }];
-    const waiting = config.checksWhere !== "local" && doneWaitsOnCi(card, config);
-    if (!bugChecksApply(card, config) && !waiting) return [];
+    if (!bugChecksApply(card, config) && !doneReadFromCi(scan, owned, ci)) return [];
     return [{ id: card.id, trigger: `${card.status}@${heads.get(locationKey(owner)) ?? ""}` }];
   });
 }

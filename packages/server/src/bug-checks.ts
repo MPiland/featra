@@ -8,24 +8,24 @@
  * `system`.
  */
 import {
-  BUG_CHECKS_COPY,
   bugChecksApply,
-  checksWhere,
-  doneWaitsOnCi,
   evidenceState,
+  isDoneBug,
   toIso,
   type Card,
   type CardChecks,
   type CheckOutcome,
+  type OwnedCard,
   type ProjectConfig,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { readBugCi } from "./bug-ci.ts";
+import { checksPlaces, doneReadFromCi } from "./bug-open.ts";
 import { planFor, reviewedBugs, waitsOnCi, type Plan } from "./bug-plan.ts";
 import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { ownCommitOf, recordBugEvidence } from "./check-evidence.ts";
+import { ownCommitOf, recordBugEvidence, recordCiQuiet } from "./check-evidence.ts";
 import { branchOf } from "./knowledge-branch.ts";
 import {
   blankChecks,
@@ -62,6 +62,7 @@ export interface BugChecksDeps extends GithubPrDeps {
 export const BUG_NOTES = {
   gone: "That bug isn't in review here.",
   branchGone: "That bug's branch is gone.",
+  done: "That bug is done, so its checks don't run again.",
 } as const;
 
 /** What the temporary checkouts of bug checks are named after (ADR 0068). */
@@ -80,8 +81,9 @@ export function createBugChecks(deps: BugChecksDeps) {
   const scanDir = (dir: string) => (requests.isClosed() ? Promise.resolve(null) : deps.scan(dir));
   const requests = createCheckRequests(scanDir, log, "Bug checks");
   const { states, show, request } = requests;
+  const writes = { scan: scanDir, lane, now, git };
   const record = (dir: string, id: string, outcome: CheckOutcome, readAt?: string, done = false) =>
-    recordBugEvidence({ scan: scanDir, lane, now, git }, dir, id, outcome, readAt, done);
+    recordBugEvidence(writes, dir, id, outcome, readAt, done);
   const plan = (dir: string, at: { top: string; ref: string }, config: ProjectConfig, own: string) =>
     planFor({ ...deps, git }, dir, at, config, own);
 
@@ -90,10 +92,9 @@ export function createBugChecks(deps: BugChecksDeps) {
    * report wasn't read yet, or its checks failed and may be run again.
    */
   const rereads = new Map<string, string>();
-  /** The bugs checked since Featra started: a restart reads CI once more for a pass whose report may be unread. */
+  /** The bugs read from CI since Featra started: a restart reads CI once more for a pass whose report may be unread. */
   const checkedOnce = new Set<string>();
-  /** The commit of each bug Done on this computer's verdict that a PR includes and CI won't report on. */
-  const quiet = new Map<string, string>();
+  const { inCi, knownInCi, learn } = checksPlaces(settings);
   /** The branch each bug was last seen on, to tell a deleted branch from a card that left review. */
   const branches = new Map<string, { top: string; ref: string }>();
 
@@ -142,22 +143,25 @@ export function createBugChecks(deps: BugChecksDeps) {
       states.delete(key);
       return;
     }
+    // Only a read that gave a verdict uses up the read a restart makes again.
+    if (read.outcome) checkedOnce.add(key);
     if (!done && read.outcome && (!read.reported || !read.outcome.passed)) rereads.set(key, own);
     else rereads.delete(key);
     await show(dir, card.id, planned.where ? { ...read.checks, where: planned.where } : read.checks);
   }
 
   /**
-   * CI's verdict for the commit bug `card`, Done on this computer's verdict, was checked at: it replaces that verdict,
-   * and Done stands whatever it says. Nothing runs on this computer again.
+   * CI's verdict for the commit bug `owned`, Done on this computer's verdict, was checked at: it replaces that verdict,
+   * and a failure reopens the bug. Only while its feature is open and checks run in CI; once CI won't speak for the
+   * commit the card says so, and it isn't read again unless the user asks. Nothing runs on this computer for it.
    */
-  async function readDone(dir: string, scan: Scan, card: Card, at: { top: string; ref: string }) {
-    const key = keyOf(dir, card.id);
+  async function readDone(dir: string, scan: Scan, owned: OwnedCard, at: { top: string; ref: string }, asked: boolean) {
+    const { card } = owned;
     const checked = evidenceState(card).checkedHead;
-    if (checked === null || quiet.get(key) === checked) return null;
+    const ci = await inCi(dir, scan.collected.config);
+    if (checked === null || !doneReadFromCi(scan, owned, ci, asked)) return asked ? BUG_NOTES.done : null;
     const planned = await plan(dir, at, scan.collected.config, checked);
-    // A PR has the commit and CI reported on none with its code: nothing will come to wait for.
-    if (planned.where === BUG_CHECKS_COPY.ciSilent) quiet.set(key, checked);
+    if (planned.silent) await recordCiQuiet(writes, dir, card.id, checked);
     await readCi(dir, scan, card, checked, planned, true);
     return null;
   }
@@ -177,7 +181,7 @@ export function createBugChecks(deps: BugChecksDeps) {
   /** Whether the verdict recorded for `own` waits on CI still, where checks run there (`waitsOnCi`). */
   async function unsettled(dir: string, key: string, card: Card, config: ProjectConfig, own: string) {
     if (rereads.get(key) === own) return true;
-    if (checksWhere(config, await settings.github(dir)) !== "ci") return false;
+    if (!(await inCi(dir, config))) return false;
     return waitsOnCi(card, config, own, !checkedOnce.has(key));
   }
 
@@ -192,7 +196,7 @@ export function createBugChecks(deps: BugChecksDeps) {
     if (!found) return missing(dir, id);
     const at = { top: scan.collected.paths.top, ref: `refs/heads/${branchOf(scan, found.owned)}` };
     branches.set(key, at);
-    if (doneWaitsOnCi(found.owned.card, config)) return readDone(dir, scan, found.owned.card, at);
+    if (isDoneBug(found.owned.card, config)) return readDone(dir, scan, found.owned, at, asked);
     if (!bugChecksApply(found.owned.card, config)) return BUG_NOTES.gone;
     const own = await ownCommitOf(git, scan, found.owned);
     if (own === null) return missing(dir, id);
@@ -203,7 +207,6 @@ export function createBugChecks(deps: BugChecksDeps) {
     // nothing), but CI that has more to say for it, or is still to replace this computer's verdict.
     const recorded = before.checkedHead === own;
     if (!asked && recorded && !(await unsettled(dir, key, found.owned.card, config, own))) return null;
-    checkedOnce.add(key);
     const planned = await plan(dir, at, config, own);
     // This computer's verdict stands until CI can speak for the commit: it isn't run again unless asked.
     if (!asked && recorded && !planned.ci) return null;
@@ -228,7 +231,7 @@ export function createBugChecks(deps: BugChecksDeps) {
     log,
     refresh: async (dir) => {
       const seen = latest.get(dir);
-      if (!seen || checksWhere(seen.config, await settings.github(dir)) !== "ci") return;
+      if (!seen || !(await inCi(dir, seen.config))) return;
       await Promise.all(seen.bugs.flatMap((b) => (b.unread ? [] : [request(dir, b.id)])));
     },
   });
@@ -246,8 +249,10 @@ export function createBugChecks(deps: BugChecksDeps) {
   };
 
   async function watchProject(dir: string) {
+    // Where checks run, as resolved, before the first scan: which Done bugs are read depends on it.
+    await learn(dir);
     const stop = await requests.watch(dir, observe, (scan) => {
-      const bugs = reviewedBugs(scan);
+      const bugs = reviewedBugs(scan, !!scan && knownInCi(dir, scan.collected.config));
       if (scan) latest.set(dir, { config: scan.collected.config, bugs });
       // Outside the scan's listeners: starting reads at once.
       queueMicrotask(() => follow(dir));

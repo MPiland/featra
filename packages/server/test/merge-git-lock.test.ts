@@ -8,6 +8,7 @@
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { BUSY_RETRY, whileLocked } from "../src/card-commit.ts";
 import { createMergeGit } from "../src/merge-git.ts";
 import { runGit } from "../src/git-run.ts";
 import { cardRepo, type CardRepo } from "./card-repo.ts";
@@ -70,5 +71,17 @@ describe("a card commit on a branch nobody has checked out", () => {
     expect(done).toBe("busy");
     expect(tries).toBe(1);
     expect(git(repo.main, "log", "-1", "--format=%s", "topic")).toBe("other");
+  });
+});
+
+describe("a git write held by a lock that is never let go", () => {
+  it("is run once and retried 20 times, 100 ms apart, as the docs say, then given up", async () => {
+    expect(BUSY_RETRY).toEqual({ maxRetries: 20, retryDelay: 100 });
+    let runs = 0;
+    const held = { code: 128, stdout: "", stderr: "fatal: Unable to create 'x/refs/heads/topic.lock': File exists." };
+    const started = Date.now();
+    expect(await whileLocked(async () => (runs++, held))).toBe(held);
+    expect(runs).toBe(21);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(20 * 100 - 50);
   });
 });

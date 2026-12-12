@@ -10,7 +10,8 @@
 import {
   bugChecksApply,
   checksApply,
-  doneWaitsOnCi,
+  ciQuiet,
+  ciQuietEvent,
   evidenceState,
   checksRecordedMessage,
   codeCommitArgs,
@@ -20,13 +21,16 @@ import {
   SAME_CODE_LIMIT,
   sameCodeArgs,
   parseCard,
+  recordEvidence as withEvidenceEvent,
   serializeCard,
   toIso,
   withCheckEvidence,
   type Card,
   type CheckOutcome,
   type OwnedCard,
+  type ProjectConfig,
 } from "@featra/work-format";
+import { doneReadFromCi } from "./bug-open.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import { branchTip } from "./github-prs.ts";
@@ -112,16 +116,41 @@ const TRIES = 3;
 /**
  * Records `outcome` on bug `id` (ADR 0068): written where its branch is checked out, else committed on the branch as
  * `<id>: checks recorded`, of its card alone. False, writing nothing, when it isn't in review, or `readAt` (its
- * `head` unless given) isn't its own commit now. `done`: CI's verdict on a bug Done on this computer's, for the
- * commit that verdict was for, whatever its own commit is now.
+ * `head` unless given) isn't its own commit now. `done`: CI's verdict on a bug Done on this computer's verdict, for the
+ * commit that verdict was for, whatever its own commit is now, while its feature is still open (a failure reopens it).
  */
 export function recordBugEvidence(
-  { scan, lane, now, git }: Omit<EvidenceDeps, "gitCommand"> & { git: MergeGit },
+  deps: BugEvidenceDeps,
   dir: string,
   id: string,
   outcome: CheckOutcome,
   readAt: string | undefined = outcome.head,
   done = false,
+) {
+  const settle = (card: Card, config: ProjectConfig) =>
+    withCheckEvidence(card, config, outcome, "system", toIso(deps.now()));
+  return writeBugCard(deps, dir, id, readAt, done, settle);
+}
+
+/**
+ * Records on bug `id`, Done on this computer's verdict for `commit`, that CI won't speak for that commit, so it isn't
+ * read from CI again, after a restart too (PR #140 re-review). False when that verdict or its feature moved on.
+ */
+export const recordCiQuiet = (deps: BugEvidenceDeps, dir: string, id: string, commit: string) =>
+  writeBugCard(deps, dir, id, commit, true, (card) =>
+    ciQuiet(card) ? card : withEvidenceEvent(card, ciQuietEvent(commit), "system", toIso(deps.now())),
+  );
+
+type BugEvidenceDeps = Omit<EvidenceDeps, "gitCommand"> & { git: MergeGit };
+
+/** Writes `change` of bug `id`'s card, in the lane, as `recordBugEvidence` says. */
+function writeBugCard(
+  { scan, lane, git }: BugEvidenceDeps,
+  dir: string,
+  id: string,
+  readAt: string | undefined,
+  done: boolean,
+  change: (card: Card, config: ProjectConfig) => Card,
 ) {
   return lane.exclusive(async () => {
     for (let i = 0; i < TRIES; i++) {
@@ -129,14 +158,16 @@ export function recordBugEvidence(
       const found = ownedIn(current, id);
       const config = current?.collected.config;
       if (!current || !found || found.owned.ownerUnread || !config) return false;
+      const { owner } = found.owned;
       const applies = (card: Card) =>
-        done ? doneWaitsOnCi(card, config) && evidenceState(card).checkedHead === readAt : bugChecksApply(card, config);
+        done
+          ? doneReadFromCi(current, { card, owner }, true, true) && evidenceState(card).checkedHead === readAt
+          : bugChecksApply(card, config);
       if (!applies(found.owned.card)) return false;
       const own = done ? readAt : await ownCommitOf(git, current, found.owned);
       if (!own || (readAt && own !== readAt)) return false;
-      const settle = (card: Card) => withCheckEvidence(card, config, outcome, "system", toIso(now()));
       if (found.root) {
-        const next = settle(found.owned.card);
+        const next = change(found.owned.card, config);
         if (next !== found.owned.card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
         return true;
       }
@@ -148,7 +179,7 @@ export function recordBugEvidence(
       if (!tip || !shown || shown.code !== 0) return false;
       const card = parseCard(shown.stdout);
       if (!applies(card)) return false;
-      const next = settle(card);
+      const next = change(card, config);
       if (next === card) return true;
       const input = { path: found.owned.path, text: serializeCard(next), message: checksRecordedMessage(id) };
       const made = await git.commitCardOn(top, branch, input, { parent: tip, bare: true });

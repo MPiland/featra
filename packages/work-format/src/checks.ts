@@ -5,7 +5,7 @@
  * is written to the card's history by `system`, only when it changes, so a re-run adds nothing while nothing differs.
  */
 import { settleDone } from "./acceptance.ts";
-import { ciEvent, ciVerdict } from "./bug-verdict.ts";
+import { ciEvent, ciVerdict, reopenedBug, reopensBug } from "./bug-verdict.ts";
 import { COMMAND_MAX } from "./config.ts";
 import {
   checkedEvent,
@@ -98,6 +98,8 @@ export function withCheckEvidence(card: Card, config: ProjectConfig, outcome: Ch
     if (passed && isRun(run, card.pr) && run !== kept) next = recordEvidence(next, ranEvent(ac, run), by, at);
     if (!passed && proven) next = recordEvidence(next, unprovenEvent(ac), by, at);
   }
+  // A bug Done on this computer's verdict that CI then fails is reopened (PR #140 re-review, the user's decision).
+  if (reopensBug(card, config, outcome)) return reopenedBug(next, config, by, at);
   return next === card ? card : settleDone(next, config, by, at);
 }
 

@@ -56,6 +56,7 @@ bug reaches Done and its feature can be approved.
 - [x] Review fixes (PR #140): CI only once a PR includes the commit, acceptance off, report re-read, commit checks link, pagination, branch gone, checkout sweep
 - [x] Re-review fixes (PR #140): local checks whenever CI can't speak for the own commit (unpushed, signed out, not reported), CI read from a commit of cards alone on top, checkout sweep safe across processes, no GitHub reads for a settled bug
 - [x] Second re-review fixes (PR #140): CI replaces a local verdict in CI mode, a Done bug shows a CI failure as a gap, what waits on CI is read from the card after a restart, a busy ref is retried, CI read from the nearest finished commit, checkout owner file cleanup
+- [x] Third re-review fixes (PR #140): a Done bug that CI then fails is reopened (the user's decision), a Done bug is read from CI only while its feature is open and not once CI won't speak for its commit (recorded on the card), Run checks on a Done bug says why nothing ran, the restart re-read survives an unreadable first read, the later-commits list is bounded, and the busy-ref docs match the code
 
 ## Notes
 

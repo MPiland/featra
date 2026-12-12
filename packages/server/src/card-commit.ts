@@ -21,12 +21,13 @@ const MOVED = /but expected|reference already exists/i;
 /**
  * A git that writes a ref or the index, tried again briefly while another git holds a lock it needs (PR #140
  * re-review): the ref's or index's lock, or on Windows the ref file a reader still has open as git renames its lock
- * over it. A refusal for any other reason, the ref having moved among them, is final.
+ * over it. Run once, then retried up to `BUSY_RETRY.maxRetries` times (so 21 runs at most), as `rm` counts its
+ * retries. A refusal for any other reason, the ref having moved among them, is final.
  */
 export async function whileLocked(run: () => Promise<Run>): Promise<Run> {
-  for (let tries = 0; ; tries++) {
+  for (let retries = 0; ; retries++) {
     const r = await run();
-    if (r.code === 0 || tries >= BUSY_RETRY.maxRetries || !LOCKED.test(r.stderr) || MOVED.test(r.stderr)) return r;
+    if (r.code === 0 || retries >= BUSY_RETRY.maxRetries || !LOCKED.test(r.stderr) || MOVED.test(r.stderr)) return r;
     await sleep(BUSY_RETRY.retryDelay);
   }
 }

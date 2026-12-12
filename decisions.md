@@ -4269,3 +4269,25 @@ The user's decision A (run locally until a PR includes the commit, then use CI) 
   - `BUG_CHECKS_COPY.local` is now "Checked on this computer until a PR includes this commit. CI's result then replaces it."
   - `doneWaitsOnCi` and `doneButCiFailed` in work-format `bug-verdict.ts`.
   - `planFor` and `waitsOnCi` moved to server `bug-plan.ts`.
+
+### Third re-review fixes (PR #140)
+
+The user answered the open question on a Done bug that CI then fails: "Reopen it". That replaces the coordinator's stay-Done call above. The rest are Dev Lead-level calls, conservative option, recorded in ADR 0068.
+
+- **A Done bug that CI then fails is reopened** (the user's decision). It moves back to Acceptance, Verified and its Accept are withdrawn, and a `reopened` event by system says "CI failed after it was done.". Its failed checks and their next steps show as for any bug in review, and its feature's approval waits on it again. With acceptance on it needs Accept again; with acceptance off a later CI pass takes it back to Done. Regression tests: work-format `bug-verdict.test.ts`, server `bug-checks-ci-replace.test.ts` (the feature's approval held by it again; after a restart it stays in Acceptance).
+- **A Done bug is read from CI only while its feature is open.** Once its feature is merged, Done or cancelled, CI isn't read for it and it is never reopened. A project switched from local to CI therefore doesn't start polling its old Done bugs. Which bugs are read now follows where checks run as resolved (config, else GitHub detection), not only the config. Regression test: server `bug-checks-done-settled.test.ts` (no `gh` call for the old Done bug).
+- **A Done bug CI won't speak for is settled on the card.** When GitHub doesn't have its commit (HTTP 422), or a PR has it and CI reported on none of its code, the card records `ci-quiet:<commit>` and it isn't polled again, after a restart too. Run checks still reads it. Regression test: `bug-checks-done-settled.test.ts`.
+- **Run checks on a Done bug says why nothing ran** where checks run on this computer: "That bug is done, so its checks don't run again." Regression test: `bug-checks-done-settled.test.ts`.
+- **The restart re-read is used up only by a read that gave a verdict.** A first read after a restart that can't reach GitHub no longer skips the unread test report. Regression test: server `bug-checks-restart-unread.test.ts`.
+- **The commits after a bug's own commit are bounded**: `git rev-list` lists at most the newest 100. Regression test: work-format `bug-commit.test.ts`.
+- **A busy ref is run once and retried up to 20 times, 100 ms apart** (21 runs at most). The code already did this; the "20 tries" above was wrong. `merge-git-lock.test.ts` pins the count. It passes before the fix, since only the docs changed.
+- **The card CI's verdict writes into a checkout.** A Done bug in a merged feature is never written now. A Done bug in an open feature whose branch is checked out (the main checkout among them) still has its card changed there, uncommitted, as any bug's evidence is. Recorded in ADR 0068.
+- **Spec changes**:
+  - Dropped: the stay-Done rule, `GAP_COPY.ciFailedDone` and `doneButCiFailed`.
+  - New: `reopensBug`, `reopenedBug` and `CI_REOPENED` in work-format `bug-verdict.ts`, applied by `withCheckEvidence`.
+  - New evidence event `ci-quiet:<commit>` (`ciQuietEvent`, `ciQuiet`). `doneWaitsOnCi` excludes it; `doneOnLocal` doesn't.
+  - New server `bug-open.ts`: `inOpenFeature`, `doneReadFromCi` and `checksPlaces`. `reviewedBugs` takes the resolved mode.
+  - `prIncludes` returns `"missing"` for a commit GitHub doesn't have. `Plan.silent`.
+  - `recordCiQuiet` in server `check-evidence.ts`.
+  - `LATER_LIMIT` and `--max-count` in `laterCommitsArgs`.
+  - New note `BUG_NOTES.done`.

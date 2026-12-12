@@ -9,6 +9,8 @@ import {
   checksRecordedMessage,
   codeCommitArgs,
   commitChecks,
+  LATER_LIMIT,
+  laterCommitsArgs,
   loggedCommit,
   newestMergeArgs,
   setStatus,
@@ -37,6 +39,17 @@ describe("the queries for a bug's own commit", () => {
     expect(newestMergeArgs(ref, sha(1)).at(-1)).toBe(`${sha(1)}..${ref}`);
     expect(newestMergeArgs(ref, null).at(-1)).toBe(ref);
     expect(newestMergeArgs(ref, null)).toContain("--merges");
+  });
+
+  it("ask git for at most the newest hundred first-parent commits after it, so a long branch stays cheap", () => {
+    expect(LATER_LIMIT).toBe(100);
+    expect(laterCommitsArgs(sha(1), "refs/heads/feature/x")).toEqual([
+      "rev-list",
+      "--first-parent",
+      "--max-count=100",
+      "--reverse",
+      `${sha(1)}..refs/heads/feature/x`,
+    ]);
   });
 
   it("read the one commit printed, and none for no output", () => {

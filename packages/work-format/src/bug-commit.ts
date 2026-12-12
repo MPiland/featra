@@ -41,10 +41,17 @@ export const newestMergeArgs = (ref: string, after: string | null): string[] => 
 /** How many of the commits after a bug's own commit are looked at for CI's checks on the same code (ADR 0068). */
 export const SAME_CODE_LIMIT = 10;
 
-/** The `git rev-list` arguments for the first-parent commits after `own` on `ref`, nearest first. */
+/** The most commits after a bug's own commit `git rev-list` lists: the newest of them, so a long branch stays cheap. */
+export const LATER_LIMIT = 100;
+
+/**
+ * The `git rev-list` arguments for the first-parent commits after `own` on `ref`, nearest first: at most the newest
+ * `LATER_LIMIT` of them (git limits before it reverses).
+ */
 export const laterCommitsArgs = (own: string, ref: string): string[] => [
   "rev-list",
   "--first-parent",
+  `--max-count=${LATER_LIMIT}`,
   "--reverse",
   `${own}..${ref}`,
 ];

@@ -95,13 +95,18 @@ async function checksOn(dir: string, repo: string, sha: string, deps: CiReportDe
 }
 
 /**
- * Whether a PR in `repo` includes commit `sha`, so CI runs on it: never one GitHub doesn't have (not pushed yet);
- * null when GitHub can't be read.
+ * Whether a PR in `repo` includes commit `sha`, so CI runs on it: `missing` for one GitHub doesn't have (not pushed
+ * yet), which no PR includes; null when GitHub can't be read.
  */
-export async function prIncludes(dir: string, repo: string, sha: string, deps: CiReportDeps): Promise<boolean | null> {
+export async function prIncludes(
+  dir: string,
+  repo: string,
+  sha: string,
+  deps: CiReportDeps,
+): Promise<boolean | "missing" | null> {
   if (!safe(repo, sha)) return null;
   const answer = await api(dir, `repos/${repo}/commits/${sha}/pulls`, deps);
-  if (answer === "unknown") return false;
+  if (answer === "unknown") return "missing";
   return Array.isArray(answer?.value) ? answer.value.length > 0 : null;
 }
 
