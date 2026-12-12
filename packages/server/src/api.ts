@@ -167,6 +167,7 @@ export function createApi({
         return prs.createPr(...card(params));
       case "prs.refresh":
         prs.focus();
+        checks.focus();
         features?.focus();
         return null;
       case "proof.load":

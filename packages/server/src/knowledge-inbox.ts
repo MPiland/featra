@@ -1,6 +1,7 @@
 /**
- * The Inbox's knowledge to review (STORY-99, ADR 0067). A merged story's changes that wait on its card are one Inbox
- * item, read from each open project's scan, so it holds across a restart and outlives the story's branch: a merged
+ * The Inbox's knowledge to review (STORY-99, ADR 0067). A merged story's (or a done bug's, STORY-100) changes that wait
+ * on its card are one Inbox item, read from each open project's scan, so it holds across a restart and outlives the
+ * story's branch: a merged
  * story's card is on the branch it merged into, never its own, even while a worktree kept after the merge still holds a
  * copy (`landedOf`). Approve writes the changes the review keeps, change by change (work-format's `approveHandIn`),
  * with the card, as one commit on that branch, made by plumbing as Accept's knowledge commit is (STORY-98): a checkout
@@ -25,6 +26,7 @@ import {
   type KnowledgeApproveResult,
   type KnowledgeItem,
   type OwnedCard,
+  type ProjectConfig,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
@@ -58,17 +60,18 @@ export interface KnowledgeInboxDeps {
 
 /**
  * The Inbox item of `owned`, project `dir`'s card, or null: a merged story's waiting changes, on the branch it merged
- * into, though a kept worktree still owns its card (`landedOf`). One a worktree owns that hasn't merged isn't one yet.
+ * into, though a kept worktree still owns its card (`landedOf`), or a done bug's (STORY-100). One a worktree owns that
+ * hasn't merged isn't one yet.
  */
-function itemOf(dir: string, owned: OwnedCard) {
+function itemOf(dir: string, owned: OwnedCard, config: ProjectConfig) {
   const landed = landedOf(owned);
-  return landed ? knowledgeItemOf(dir, landed.card) : null;
+  return landed ? knowledgeItemOf(dir, landed.card, config) : null;
 }
 
 /** The knowledge items of `scan`, project `dir`'s, in the order its cards are. */
 function itemsOf(dir: string, scan: Scan | null): KnowledgeItem[] {
   if (!scan) return [];
-  return scan.resolution.cards.flatMap((owned) => itemOf(dir, owned) ?? []);
+  return scan.resolution.cards.flatMap((owned) => itemOf(dir, owned, scan.collected.config) ?? []);
 }
 
 /** Card `id`'s waiting knowledge as its branch has it now: where it is, the card there, and a copy to plan on. */
@@ -125,7 +128,7 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const landed = found ? landedOf(found.owned) : null;
-    if (!scan || !landed || !itemOf(dir, landed)) throw new ApiError(MESSAGES.gone(id));
+    if (!scan || !landed || !itemOf(dir, landed, scan.collected.config)) throw new ApiError(MESSAGES.gone(id));
     const { path } = landed;
     const at = await branchTip(git, scan, landed, MESSAGES.noBranch);
     const checkout = await git.checkoutOf(at.top, at.branch);
@@ -135,7 +138,7 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
     const text = await at.copy.read(path);
     const card = text === null ? null : parseCard(text);
     const same = card !== null && JSON.stringify(handInOf(card)) === JSON.stringify(handInOf(landed.card));
-    if (!card || !same || !knowledgeItemOf(dir, card)) throw new ApiError(MESSAGES.gone(id));
+    if (!card || !same || !knowledgeItemOf(dir, card, scan.collected.config)) throw new ApiError(MESSAGES.gone(id));
     const kept = found?.owned.owner.kind === "worktree" ? found.root : null;
     return { ...at, dir, path, card, kept };
   }

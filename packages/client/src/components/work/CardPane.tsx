@@ -222,7 +222,8 @@ export function CardPane({
         {view.checks && (
           <StoryChecks
             checks={view.checks}
-            readOnly={readOnly && !feature}
+            // A feature's checks and a bug's run on its branch wherever it is (STORY-100), so a read-only card offers them.
+            readOnly={readOnly && !feature && view.type !== "bug"}
             onRerun={() => (feature ? work.rerunFeatureChecks(dir, id) : work.rerunChecks(dir, id))}
             action={checksRun}
             offer={!offers.has("run-checks")}

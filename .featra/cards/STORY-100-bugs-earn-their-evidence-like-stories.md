@@ -2,7 +2,7 @@
 id: STORY-100
 type: story
 title: Bugs earn their evidence like stories
-status: New
+status: Acceptance
 parent: FEAT-12
 order: 4
 origin: planned
@@ -11,6 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-100-bugs-earn-their-evidence
 created: 2026-12-11T23:40:00Z
 history:
   - at: 2026-12-11T23:40:00Z
@@ -18,6 +19,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-12T03:00:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-12T03:30:00Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: developer
 ---
 
 ## Description
@@ -27,20 +38,20 @@ bug reaches Done and its feature can be approved.
 
 ## Acceptance criteria
 
-- [ ] The project's checks run for a bug in Acceptance on the branch its fix lives on, at the bug's own commit, locally or from CI. A pass marks it Verified and its linked tests mark it Proven, as for a story.
-- [ ] A bug that is Verified, Proven where it has criteria, and accepted by the user moves to Done on its own, and its feature's approval is no longer held by it.
-- [ ] A new commit on the bug's branch after its checks passed, such as its knowledge commit at Accept, withdraws Verified and the checks run again. A commit that only records the bug's own evidence doesn't.
-- [ ] A failed check shows on the bug's card with the same next steps a story gets.
-- [ ] Under Read only, or Propose edits with acceptance off, a bug's handed-in knowledge changes become an Inbox item once the bug is done, as a story's do once merged.
-- [ ] CHANGELOG.md has a plain-language line under Unreleased.
+- [x] The project's checks run for a bug in Acceptance on the branch its fix lives on, at the bug's own commit, locally or from CI. A pass marks it Verified and its linked tests mark it Proven, as for a story.
+- [x] A bug that is Verified, Proven where it has criteria, and accepted by the user moves to Done on its own, and its feature's approval is no longer held by it.
+- [x] A new commit on the bug's branch after its checks passed, such as its knowledge commit at Accept, withdraws Verified and the checks run again. A commit that only records the bug's own evidence doesn't.
+- [x] A failed check shows on the bug's card with the same next steps a story gets.
+- [x] Under Read only, or Propose edits with acceptance off, a bug's handed-in knowledge changes become an Inbox item once the bug is done, as a story's do once merged.
+- [x] CHANGELOG.md has a plain-language line under Unreleased.
 
 ## Tasks
 
-- [ ] Decide where a bug's evidence is recorded without moving the branch past the commit it was checked at (ADR)
-- [ ] Local checks for a bug on a branch with no checkout of its own
-- [ ] CI results for a bug read from its feature's PR or the commit's status
-- [ ] Done for a bug, and its card's states
-- [ ] Tests: evidence rules for bugs (unit); a server test of a bug checked, accepted and Done; an e2e journey of a bug reaching Done
+- [x] Decide where a bug's evidence is recorded without moving the branch past the commit it was checked at (ADR)
+- [x] Local checks for a bug on a branch with no checkout of its own
+- [x] CI results for a bug read from its feature's PR or the commit's status
+- [x] Done for a bug, and its card's states
+- [x] Tests: evidence rules for bugs (unit); a server test of a bug checked, accepted and Done; an e2e journey of a bug reaching Done
 
 ## Notes
 

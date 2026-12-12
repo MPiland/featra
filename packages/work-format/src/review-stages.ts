@@ -34,6 +34,9 @@ export function inReview(status: string, config: ProjectConfig): boolean {
   return from >= 0 && at >= from && at <= to && stageCategory(status, config) === "active";
 }
 
-/** Whether checks apply to `card` now: a story in its review stage or in Acceptance. Not while it is being built. */
+/**
+ * Whether checks apply to `card` now: a story or bug in its review stage or in Acceptance (a bug since STORY-100, ADR
+ * 0068). Not while it is being built.
+ */
 export const checksApply = (card: Card, config: ProjectConfig): boolean =>
-  card.type === "story" && inReview(card.status, config);
+  (card.type === "story" || card.type === "bug") && inReview(card.status, config);

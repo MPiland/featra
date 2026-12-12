@@ -99,3 +99,4 @@ What becomes easier or harder, and what we must now do.
 | [0065](0065-uat-runs-in-the-preview.md)                            | UAT runs in the preview, and annotations go with the open scenario                                       | proposed |
 | [0066](0066-own-commits-make-the-watch-read-git.md)                | Featra's own commits make the watch read git again                                                       | proposed |
 | [0067](0067-knowledge-hand-in-as-a-change-list.md)                 | A story hands in its knowledge as a list of changes, kept on its card                                    | proposed |
+| [0068](0068-a-bug-is-checked-at-its-own-commit.md)                 | A bug is checked at its own commit, and its evidence is recorded without moving past it                  | proposed |

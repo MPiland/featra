@@ -22,7 +22,7 @@ import {
   type Card,
   type GithubDetection,
 } from "../src/index.ts";
-import { at, config, moves, story } from "./fixtures.ts";
+import { at, config, feature, moves, story } from "./fixtures.ts";
 
 const github = (over: Partial<GithubDetection> = {}): GithubDetection => ({
   remote: true,
@@ -98,9 +98,14 @@ describe("when checks apply to a story (AC3)", () => {
     );
   });
 
-  it("applies to stories only", () => {
+  // Spec change (STORY-100, ADR 0068): a bug is checked as a story is; this case expected `false` for a bug.
+  it("applies to stories and bugs, in review and Acceptance only", () => {
     const bug = story("BUG-1", "FEAT-1", { type: "bug" });
-    expect(checksApply(moves(bug, [1, "In Progress"], [2, "In Review"]), config)).toBe(false);
+    expect(checksApply(moves(bug, [1, "In Progress"]), config)).toBe(false);
+    expect(checksApply(moves(bug, [1, "In Progress"], [2, "In Review"]), config)).toBe(true);
+    expect(checksApply(moves(bug, [1, "In Progress"], [2, "Acceptance"]), config)).toBe(true);
+    expect(checksApply(moves(bug, [1, "In Progress"], [2, "Acceptance"], [3, "Done"]), config)).toBe(false);
+    expect(checksApply(feature("FEAT-2"), config)).toBe(false);
   });
 });
 

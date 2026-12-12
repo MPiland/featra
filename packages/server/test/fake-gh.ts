@@ -65,6 +65,8 @@ export interface FakeGhState {
   runs?: FakeRun[];
   /** When set, downloading an artifact fails with this message. */
   downloadFails?: string;
+  /** Each commit's check runs and commit statuses, as the REST API lists them (STORY-100). */
+  commitChecks?: Record<string, { runs: unknown[]; statuses: unknown[] }>;
 }
 
 /** A workflow run of one commit, with its artifacts: each a map of a file's path inside it to the file's text. */

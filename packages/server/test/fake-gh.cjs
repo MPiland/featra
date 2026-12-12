@@ -209,6 +209,13 @@ if (first === "--version") {
       fs.writeFileSync(to, text);
     }
   }
+} else if (first === "api" && /^repos\/[^/]+\/[^/]+\/commits\/[0-9a-f]+\/(check-runs|status)(\?|$)/.test(second)) {
+  // A commit's check runs and statuses, as the REST API lists them (STORY-100); signed out, gh reads nothing.
+  if (!state.signedIn) fail("You are not logged into any GitHub hosts. To log in, run: gh auth login");
+  const [, , , , sha, what] = second.split("?")[0].split("/");
+  const at = (state.commitChecks ?? {})[sha] ?? { runs: [], statuses: [] };
+  if (what === "check-runs") out({ total_count: at.runs.length, check_runs: at.runs });
+  else out({ state: "pending", statuses: at.statuses });
 } else {
   fail(`unknown command: ${args.join(" ")}`);
 }
