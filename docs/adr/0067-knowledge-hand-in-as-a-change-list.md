@@ -97,6 +97,59 @@ not depend on a hand-in.
 
 NOTES.md becomes a scaffold and setup item, beside the other knowledge files.
 
+**Review at Accept (amended 2026-12-11, STORY-98).** Under Propose edits, a story or bug waiting in Acceptance lists
+its `pending` changes in the Accept view, each ticked, grouped by file (`CardView.review`). The user may untick one, or
+reword its wording field by field; the file, the entry a change names and what it supersedes can't be changed. Accept
+sends the review with `story.accept` (`ReviewedChange[]`: id, keep, the fields reworded). While any change waits, an
+Accept with no review is refused, so nothing is written unseen: Accept on a Work row or in a chat opens the card
+instead (`StoryRow.review`).
+
+- The review must name every waiting change once (`reviewedChanges`), so a hand-in that came after the list was shown
+  is never written unseen; the user is asked to look again. A rewording is read by `parseChange`, the rule for a
+  session's input, so it can't forge a marker or name another path.
+- Accept writes the kept changes by `planHandIn` on the commit at the tip of the card's branch, as one commit
+  `<id>: knowledge accepted` with the card as it was there (`commitCardOn` on that tip). Its parent is the tip it read,
+  so a branch that moved meanwhile refuses it. A worktree that has the branch checked out is fast-forwarded to it. A
+  story's branch is its own; a bug's is its feature's (or the base branch). Then the card records the accept, with the
+  changes in `written` and `pending` empty. All of it runs in the card lane, and nothing is recorded if the commit
+  isn't made.
+- A change that no longer fits (its entry was edited or removed since) refuses the Accept, naming the change; nothing
+  is written and the story stays in Acceptance with its changes waiting. So does a term or note reworded to a name its
+  file already has, which would otherwise be left out as already there. Unticked changes are dropped.
+- Verified is withdrawn by system whenever the branch's tip is not the commit the checks passed on
+  (`evidenceState(card).checkedHead`), not only when this Accept made the commit, so an Accept retried after its card
+  write failed still withdraws it. The story stays accepted in Acceptance until its checks pass on the new tip. A check
+  result read before the commit (a local run, or CI read for the PR head) is dropped, in the lane, when its head is not
+  the branch's tip now (`recordEvidence`), so it can't restore Verified for the old commit.
+- A CI verdict is for the commit pushed: the branch's upstream, or with none (an adopted PR) the PR's head as last read.
+- With GitHub, the branch is pushed to its PR (never forced) when its local tip is past the head its PR was read at
+  (`pushNeed`: that head is an ancestor of the tip). The push runs in the background after the lane, so Accept doesn't
+  wait on the network or show an error for an Accept that was recorded; the PR poller pushes again, at each read, an
+  accepted story whose PR lacks its local commits. When the PR has commits the branch lacks (GitHub's Update branch, say)
+  nothing is pushed and the push doesn't withdraw Verified: the card says so once (`PR_NOTES.behind`), and the note
+  goes once the branch is no longer behind, accepted or not. With checks in CI, each PR read still withdraws Verified
+  while the branch's tip isn't the PR's head (`ciRead`), as for any story: the verdict isn't for the local commit.
+- Merge, by the button or on its own, is refused while changes wait and the story isn't accepted
+  (`MERGE_MESSAGES.knowledgeWaits`), so a merge can't take the branch away from under them; auto-merge waits for Accept.
+  Only when the project requires acceptance: with it off nothing would ever accept them, so the changes stay pending on
+  the card and don't block the merge (STORY-99 makes them an Inbox item).
+- A hand-in on an accepted card that leaves changes waiting withdraws the Accept, by system (`handedIn`), so the review
+  and Accept are offered again and Merge waits for them; the Accept can't let new changes past the gate unseen.
+- An accepted story that lost Verified after its Accept (the knowledge commit withdrew it, or its checks then failed)
+  can be sent back: Send back clears the Accept, so the session can fix it and it is accepted again. Only a withdrawal
+  recorded after the latest Accept counts, so the knowledge commit's withdrawal is recorded after the Accept it follows.
+  A story accepted while its checks hadn't passed (never, or not since a push) still refuses Send back, as before; so
+  does one whose Verified was already behind its branch's tip at Accept (its checks to run again): that withdrawal is
+  recorded before the Accept.
+- The card keeps the hand-in's session name (`from`) while changes wait, so the entries Accept writes name the session
+  that handed them in. Send back keeps `pending`; the next hand-in replaces it.
+- A bug is accepted as a story is (its Accept was refused before). It has no session to send back to, so it has no
+  Send back. The Dev Lead hands in for a bug only while its feature's branch has no checkout, so a bug's Accept is
+  offered there too (`acceptsOnBranch`; `CardView.acceptOnBranch` on its otherwise read-only card): its accepted card,
+  made from the card at the branch's tip, and the kept changes are one commit on that branch (`commitCardOn` with the
+  tip as parent, `bare`), so neither lands without the other. Where the branch is checked out, its Accept is a card
+  mark there, as before.
+
 ## Consequences
 
 - One shape serves the write now and the reviews later. STORY-98 adds ticks and edits over `pending`, and STORY-99

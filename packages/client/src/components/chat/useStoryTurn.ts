@@ -28,6 +28,7 @@ export function useStoryTurn(work: WorkBridge, { chats, chat, dir }: Pick<ChatVi
     resumable: row !== undefined && !row.merged && canResume(stopped, summary.stalled, row.tone),
     queued: summary.queued,
     awaiting: row?.awaiting === true,
+    reviewFirst: row?.review === true,
     mergeable: row?.mergeable === true,
     notMerged: row?.notMerged ?? null,
   };

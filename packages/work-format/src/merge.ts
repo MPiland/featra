@@ -10,6 +10,7 @@ import { stageCategory } from "./config.ts";
 import { evidenceState } from "./evidence.ts";
 import { appendHistory, isMerged, setStatus } from "./history.ts";
 import { parseId } from "./ids.ts";
+import { reviewWaits } from "./knowledge-review.ts";
 import type { OwnedCard } from "./owner-copies.ts";
 import { resumedStory } from "./story-stop.ts";
 import type { Card, ProjectConfig } from "./types.ts";
@@ -25,6 +26,8 @@ export const MERGE_MESSAGES = {
   readOnly: "Can't edit it here.",
   notReady: (id: string, status: string) => `${id} is ${status}. A story merges from review on.`,
   notVerified: (id: string) => `${id} isn't Verified.`,
+  /** Knowledge changes wait for review (STORY-98): Accept writes them on the story's branch, so it merges after. */
+  knowledgeWaits: (id: string) => `${id} has knowledge changes to review. Accept it first.`,
   merging: (id: string) => `${id} is already merging.`,
   /** A message or Resume asked while the story merges: its session is about to end. */
   busy: (id: string) => `${id} is merging. Try again once it's done.`,
@@ -70,7 +73,10 @@ export function mergeRefusal(
   if (owned.owner.kind !== "worktree") return MERGE_MESSAGES.noWorktree(id);
   if (!writable) return MERGE_MESSAGES.readOnly;
   if (!readyStage(card, config)) return MERGE_MESSAGES.notReady(id, card.status);
-  if (!evidenceState(card).verified) return MERGE_MESSAGES.notVerified(id);
+  const ev = evidenceState(card);
+  if (!ev.verified) return MERGE_MESSAGES.notVerified(id);
+  // Only when acceptance is required: with it off, nothing would ever accept them, so they stay pending (ADR 0067).
+  if (config.requireAccept && !ev.accepted && reviewWaits(card)) return MERGE_MESSAGES.knowledgeWaits(id);
   return null;
 }
 

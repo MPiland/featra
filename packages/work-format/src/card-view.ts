@@ -2,7 +2,7 @@
  * A card as the card pane shows it (ADR 0017): its text, evidence marks, each AC's proof, and the status and parent
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
-import { awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
+import { acceptedUnverified, acceptsOnBranch, awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
@@ -24,6 +24,7 @@ import { holdOf } from "./story-hold.ts";
 import { CANCELLED, type Card } from "./types.ts";
 import { uatOf } from "./uat.ts";
 import { acceptKnowledge } from "./knowledge-card.ts";
+import { acceptReview } from "./knowledge-review.ts";
 
 /**
  * Why the card can't be edited, or null when it can. Edits go to the owner's copy only (ADR 0002), on disk, so the
@@ -106,6 +107,7 @@ export function buildCardView(
   const mergedInto = card.history.findLast((e) => e.field === "merged")?.to ?? null;
   const uat = uatOf(card, ctx.cards, ctx.config);
   const knowledge = awaiting ? acceptKnowledge(card) : null;
+  const review = awaiting ? acceptReview(card) : null;
   return {
     id: card.id,
     type: card.type,
@@ -134,7 +136,10 @@ export function buildCardView(
     ...(checks ? { checks } : {}),
     ...(prState ? { prState } : {}),
     ...(awaiting ? { awaiting: true as const } : {}),
+    ...(awaiting && readOnly !== null && acceptsOnBranch(owned) ? { acceptOnBranch: true as const } : {}),
+    ...(canSendBack && acceptedUnverified(card, ctx.config) ? { sendBack: true as const } : {}),
     ...(knowledge ? { knowledge } : {}),
+    ...(review ? { review } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),
     ...(mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { mergeable: true as const } : {}),
     ...(abandonRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { abandonable: true as const } : {}),

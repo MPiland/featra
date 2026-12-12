@@ -1,11 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addEntry, formatEntry, LOG_FILES, newLogFile } from "@featra/work-format";
+import { LOG_FILES } from "@featra/work-format";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { decisions } from "./knowledge-decisions.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 
@@ -17,13 +18,6 @@ import { atReviewSize, uxShot } from "./ux-shot.ts";
  * moves its story to Acceptance through `update_card`.
  */
 
-/** The decision the project has already, written as the MCP's decision log writes one; the hand-in supersedes it. */
-const SIDE_FILE = { decision: "Keep hand-ins in a side file", why: "One file per story.", rejected: [], card: null };
-const decisions = () =>
-  addEntry(
-    newLogFile(LOG_FILES.decision),
-    formatEntry({ kind: "decision", ...SIDE_FILE }, { date: "2026-11-20", session: "Dev Lead", id: "side-file" }),
-  );
 test("a story handed in under Edit shows its knowledge changes by file in the Accept view, written on its branch", async () => {
   const userData = await tempUserData();
   const repo = await project("version: 1\nknowledge: edit\n");

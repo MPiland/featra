@@ -82,6 +82,8 @@ export function createServices({
   const lane = createCardLane();
   // How the services that reach GitHub run git and `gh`.
   const gh = { gitCommand, ghCommand, ghTimeoutMs };
+  // What most card services take: the project's scan, the clock and the card lane.
+  const at = { scan: watches.scan, now, lane };
   const copies = createCopyActions({ git: repoGit, scan: watches.scan, now, lane });
   const cards = createCardActions({
     scan: watches.scan,
@@ -92,7 +94,16 @@ export function createServices({
   });
   const checkSettings = createCheckSettings({ scan: watches.scan, now, dataDir, gitCommand, ghCommand, ghTimeoutMs });
   // What the services that watch open projects' stories and features share.
-  const watched = { scan: watches.scan, observe: watches.observe, allowed, settings: checkSettings, now, lane, log };
+  const watched = {
+    scan: watches.scan,
+    observe: watches.observe,
+    allowed,
+    settings: checkSettings,
+    now,
+    lane,
+    log,
+    gitCommand,
+  };
   const checks = createStoryChecks({ ...watched, timeoutMs: checkTimeoutMs });
   const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
   const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
@@ -138,16 +149,11 @@ export function createServices({
     stopDevServer: (dir, id) => proof.servers.stop(dir, id),
   });
   const { busy, merges, autoMerges, abandons } = ends;
-  const stops = createStoryStop({
-    scan: watches.scan,
-    now,
-    lane,
-    chats,
-    busy,
-    ...(interruptMs ? { interruptMs } : {}),
-  });
-  const holds = createStoryHold({ scan: watches.scan, now, lane });
-  const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
+  const stops = createStoryStop({ ...at, chats, busy, ...(interruptMs ? { interruptMs } : {}) });
+  const holds = createStoryHold(at);
+  // Accept writes the knowledge changes kept, on the story's branch, and pushes it to its PR (STORY-98).
+  const { pushAgain, headOf: prHead } = prs;
+  const acceptance = createStoryAcceptance({ ...at, chats, busy, gitCommand, pushAgain, prHead });
   const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
   const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
@@ -164,15 +170,7 @@ export function createServices({
     chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : []));
   const reports = createCardReport({ scan: watches.scan, now, lane, leads, proof: proof.capture, review: design });
   // What a story's session learned, handed in when it finishes (STORY-97).
-  const handIns = createKnowledgeHandIn({
-    ...handInDisk,
-    scan: watches.scan,
-    now,
-    lane,
-    leads,
-    knowledge,
-    gitCommand,
-  });
+  const handIns = createKnowledgeHandIn({ ...handInDisk, ...at, leads, knowledge, gitCommand });
   const agents = createServiceAgents({
     scan: watches.scan,
     lane,

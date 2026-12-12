@@ -2,7 +2,7 @@
 id: STORY-98
 type: story
 title: Review facts when accepting
-status: New
+status: Done
 parent: FEAT-12
 order: 2
 origin: planned
@@ -11,12 +11,34 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-98-review-facts-when-accepting
+pr: "138"
 created: 2026-12-11T05:16:06Z
 history:
   - at: 2026-12-11T05:16:06Z
     field: status
     from: null
     to: New
+    by: user
+  - at: 2026-12-11T14:00:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-11T21:45:16Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
+  - at: 2026-12-12T04:09:02Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-12T04:09:02Z
+    field: status
+    from: Acceptance
+    to: Done
     by: user
 ---
 

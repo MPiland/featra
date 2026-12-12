@@ -4,29 +4,34 @@
  * action, with no confirmation, so they work from any client, and both write the card's owner copy in the card lane.
  * Accept records Accepted and moves the story to Done when its evidence allows. Send back puts the reason in the
  * story's session as a message first and only then writes the history, the stage and the optional criterion, as for a
- * draft (send-then-record.ts).
+ * draft (send-then-record.ts). A bug takes Accept too (STORY-98). Accept first writes the knowledge changes its hand-in
+ * left waiting that the user's review keeps (knowledge-accept.ts), so a change that no longer fits leaves it unaccepted.
+ * A bug whose feature's branch no checkout has is accepted by one commit on that branch, with its knowledge.
  */
 import {
   acceptanceRefusal,
+  acceptedWithKnowledge,
+  acceptsOnBranch,
   sendBackRefusal,
-  acceptedStory,
   ACCEPT_MESSAGES,
   SEND_BACK_MAX,
   sendBackMessage,
   sentBackStory,
   toIso,
+  verifiedBehind,
   type Card,
   type ProjectConfig,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { writeAtomic } from "./card-actions.ts";
+import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardMark } from "./card-mark.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { createKnowledgeAccept, type KnowledgeAcceptDeps } from "./knowledge-accept.ts";
 import { sendThenRecord, type SendBackResult } from "./send-then-record.ts";
 import type { Scan } from "./work-scan.ts";
 
-export interface StoryAcceptanceDeps {
+export interface StoryAcceptanceDeps extends Pick<KnowledgeAcceptDeps, "newId" | "gitCommand" | "gitRun"> {
   scan: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. */
@@ -36,6 +41,10 @@ export interface StoryAcceptanceDeps {
   write?: (file: string, text: string) => Promise<void>;
   /** Why the story takes no Send back now (STORY-12, STORY-58): it is merging or being abandoned, so its session is about to end. Null when it does. */
   busy?: (dir: string, id: string) => string | null;
+  /** A story's branch took the accepted knowledge's commit: pushed to its PR, when it has one (STORY-98). */
+  pushAgain?: (dir: string, id: string) => Promise<void>;
+  /** The head commit a story's PR had when last read, null when unknown: what an adopted PR's CI verdict is for. */
+  prHead?: (dir: string, id: string, url: string) => string | null;
 }
 
 export function createStoryAcceptance({
@@ -45,8 +54,12 @@ export function createStoryAcceptance({
   chats,
   write = writeAtomic,
   busy = () => null,
+  pushAgain = async () => undefined,
+  prHead = () => null,
+  ...gitDeps
 }: StoryAcceptanceDeps) {
   const marks = createCardMark({ scan: scanDir, write });
+  const knowledge = createKnowledgeAccept({ now, ...gitDeps });
   const MESSAGES = { gone: ACCEPT_MESSAGES.gone, readOnly: ACCEPT_MESSAGES.readOnly };
 
   /** The story as its owner has it now, where to write it, and why Accept and Send back can't be used on it. */
@@ -61,13 +74,67 @@ export function createStoryAcceptance({
     refusalOf = acceptanceRefusal,
   ) => marks.mark(dir, id, (card, config) => refusalOf(card, id, config), MESSAGES, change);
 
+  /**
+   * Accepts a bug whose feature's branch no checkout has (STORY-98): the Accept and the knowledge kept are one commit on
+   * the branch, made from its card there, which the same refusals as any Accept are checked on.
+   */
+  async function acceptOnBranch(dir: string, id: string, review: unknown) {
+    const scan = await scanDir(dir);
+    const found = ownedIn(scan, id);
+    if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
+    const { config } = scan.collected;
+    const at = toIso(now());
+    await knowledge.acceptOnBranch(
+      scan,
+      found.owned,
+      review,
+      (card) => acceptanceRefusal(card, id, config),
+      (card, stored) => acceptedWithKnowledge(card, config, stored, "no", at),
+    );
+    await scanDir(dir);
+  }
+
   return {
-    /** Records the user's Accept on story `id`, and moves it to Done when it is also Verified (or needs Accept only). */
-    accept: (dir: string, id: string): Promise<null> =>
-      lane.exclusive(async () => {
-        await mark(dir, id, (card, config) => acceptedStory(card, config, "user", toIso(now())));
-        return null;
-      }),
+    /**
+     * Records the user's Accept on story or bug `id`, and moves it to Done when it is also Verified (or needs Accept
+     * only). The knowledge changes waiting on it are written first, as `review` keeps them; one is needed while any wait.
+     */
+    async accept(dir: string, id: string, review?: unknown): Promise<null> {
+      const unpushed = await lane.exclusive(async () => {
+        const onBranch = ownedIn(await scanDir(dir), id);
+        if (onBranch && !onBranch.root && acceptsOnBranch(onBranch.owned)) {
+          await acceptOnBranch(dir, id, review);
+          return false;
+        }
+        await fresh(dir, id);
+        const scan = await scanDir(dir);
+        const found = ownedIn(scan, id);
+        if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
+        // Only a story's own branch is verified at its tip; a bug's commit lands on its feature's branch. What is
+        // decided from the branch as it is, so a retry after a failed card write still sees the commit.
+        const own = found.owned.owner.kind === "worktree";
+        const branchNow = async () => {
+          const where = own ? await knowledge.branchAt(scan, found.owned) : { tip: null, pushed: null };
+          // With no upstream (an adopted PR), what CI verified is the PR's head.
+          const { pr } = found.owned.card;
+          if (own && where.pushed === null && pr !== null) where.pushed = prHead(dir, id, pr);
+          return where;
+        };
+        // Behind before this Accept: accepted while its checks re-run, not Verified lost by accepting (ADR 0067).
+        const already = verifiedBehind(found.owned.card, await branchNow());
+        const landed = await knowledge.land(scan, found.owned, review);
+        const branch = await branchNow();
+        const moved = (own && landed?.moved === true) || verifiedBehind(found.owned.card, branch);
+        const behind = already ? "already" : moved ? "moved" : "no";
+        const at = toIso(now());
+        await mark(dir, id, (card, config) => acceptedWithKnowledge(card, config, landed?.stored ?? null, behind, at));
+        return found.owned.card.pr !== null && branch.tip !== null && branch.tip !== branch.pushed;
+      });
+      // In the background, outside the lane: pushing reads the PR and may write the card's evidence through the lane,
+      // and the Accept is done whatever the network does. A push that fails is tried again by the PR poller.
+      if (unpushed) void pushAgain(dir, id).catch(() => undefined);
+      return null;
+    },
 
     /** Sends `reason` to the session of story `id`, then records the send-back: In Progress, history, the criterion. */
     async sendBack(dir: string, id: string, reason: string, addCriterion: boolean): Promise<SendBackResult> {

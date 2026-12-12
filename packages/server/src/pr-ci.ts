@@ -4,6 +4,7 @@
  * branch has moved past remove Verified and never grant it.
  */
 import { prCiOutcome, type Card, type CheckOutcome } from "@featra/work-format";
+import { runGit } from "./git-run.ts";
 import { branchTip, requiredChecks, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 
 /** Whether `pr`'s head isn't the commit the story's branch is at in the repository at `dir`; false when unknown. */
@@ -11,6 +12,19 @@ export async function headIsStale(dir: string, card: Card, pr: FoundPr, deps: Gi
   if (pr.head === null) return false;
   const tip = await branchTip(dir, card.branch, deps);
   return tip !== null && tip !== pr.head;
+}
+
+/**
+ * What a push of the story's branch would do for `pr` (STORY-98): "push" when the branch has commits past the PR's head,
+ * "behind" when the PR has commits the branch lacks (GitHub's Update branch, say), which a push can't take and only the
+ * user can bring in; "none" when they are at the same commit or either is unknown.
+ */
+export async function pushNeed(dir: string, card: Card, pr: FoundPr, deps: GithubPrDeps = {}) {
+  if (pr.head === null || !/^[0-9a-f]{7,64}$/i.test(pr.head)) return "none";
+  const tip = await branchTip(dir, card.branch, deps);
+  if (tip === null || tip === pr.head) return "none";
+  const ahead = await runGit(deps.gitCommand ?? "git", dir, ["merge-base", "--is-ancestor", pr.head, tip]);
+  return ahead.code === 0 ? "push" : "behind";
 }
 
 /** The evidence of a read of `pr`, whose head was `lastHead` at the read before (unknown when undefined). */

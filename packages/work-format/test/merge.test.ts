@@ -7,6 +7,7 @@ import {
   acceptedStory,
   buildCardView,
   buildWorkList,
+  changeId,
   conflictedStory,
   conflictMessage,
   evidenceState,
@@ -18,17 +19,21 @@ import {
   mergeRefusal,
   messageRefusal,
   MESSAGE_MESSAGES,
+  nextHandIn,
   normalizeCardView,
   normalizeWorkList,
   parseCard,
   parseRequestMergeInput,
+  recordAcceptance,
   recordEvidence,
   REQUEST_MERGE_MESSAGES,
   resumeRefusal,
   serializeCard,
   STOP_MESSAGES,
   withCheckEvidence,
+  withHandIn,
   type Card,
+  type KnowledgeChange,
   type OwnedCard,
   type OwnerLocation,
 } from "../src/index.ts";
@@ -63,6 +68,20 @@ describe("when a story can merge (AC1)", () => {
     expect(mergeRefusal(owned(inReview()), "STORY-1", config, true)).toBe(MERGE_MESSAGES.notVerified("STORY-1"));
     const unverified = recordEvidence(verified(inReview()), "unverified", "system", at(4));
     expect(mergeRefusal(owned(unverified), "STORY-1", config, true)).toBe(MERGE_MESSAGES.notVerified("STORY-1"));
+  });
+
+  it("waits for Accept while knowledge changes wait for review, so Accept writes them first (STORY-98)", () => {
+    const change: KnowledgeChange = { kind: "note", topic: "Unit suites", note: "Run them one at a time." };
+    const handIn = nextHandIn(null, "pending", [{ id: changeId(change), change, markers: [], removed: [] }]);
+    const waiting = withHandIn(verified(moves(inReview(), [4, "Acceptance"])), handIn);
+    expect(mergeRefusal(owned(waiting), "STORY-1", config, true)).toBe(MERGE_MESSAGES.knowledgeWaits("STORY-1"));
+    const accepted = recordAcceptance(waiting, true, "user", at(5));
+    expect(mergeRefusal(owned(accepted), "STORY-1", config, true)).toBeNull();
+    const none = withHandIn(waiting, nextHandIn(null, "pending", []));
+    expect(mergeRefusal(owned(none), "STORY-1", config, true)).toBeNull();
+    // With acceptance off nothing would accept them: the changes stay pending on the card and don't block the merge.
+    const lenient = { ...config, requireAccept: false };
+    expect(mergeRefusal(owned(waiting), "STORY-1", lenient, true)).toBeNull();
   });
 
   it.each(["New", "In Progress"])("refuses a story in %s, before review", (stage) => {

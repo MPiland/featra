@@ -6,8 +6,9 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GITHUB_COPY, serializeCard } from "@featra/work-format";
+import { GITHUB_COPY, recordAcceptance, serializeCard } from "@featra/work-format";
 import { detectGithubUse } from "../src/github-detect.ts";
+import { PR_NOTES } from "../src/github-prs.ts";
 import { PR_REFUSALS } from "../src/story-prs.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
 import { FEATURE_BRANCH, prWorld, STORY_BRANCH, storyCard } from "./story-prs-world.ts";
@@ -108,6 +109,83 @@ describe("a story moving into review (AC2)", () => {
     await w.settle();
     expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(pushed);
     expect(await w.callsOf("api")).toHaveLength(1);
+  });
+
+  it("pushes again when the story's branch takes Featra's own commit, its accepted knowledge (STORY-98)", async () => {
+    await w.start();
+    await w.moveOn("In Review");
+    w.repo.commit(w.tree, "STORY-1: knowledge accepted");
+    await w.prs.pushAgain(w.repo.main, "STORY-1");
+    const tip = w.repo.git(w.tree, "rev-parse", "HEAD").trim();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(tip);
+    expect(await w.callsOf("api")).toHaveLength(1);
+  });
+
+  it("pushes an accepted story's commits its PR lacks at the next read, when the push after Accept failed", async () => {
+    await w.start();
+    await w.moveOn("In Review");
+    await w.moveOn("Acceptance");
+    // Accepted, its knowledge committed, and the push after Accept never got there.
+    await w.repo.write(w.tree, recordAcceptance(await w.read(), true, "user", w.clock.now().toISOString()));
+    w.repo.commit(w.tree, "STORY-1: knowledge accepted");
+    const tip = w.repo.git(w.tree, "rev-parse", "HEAD").trim();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).not.toBe(tip);
+    await w.prs.refresh(w.repo.main);
+    await w.settle();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(tip);
+    expect(await w.callsOf("api")).toHaveLength(1);
+  });
+
+  it("tells once, and doesn't push, when the PR has commits the accepted story's branch lacks (STORY-98)", async () => {
+    await w.start();
+    await w.moveOn("In Review");
+    await w.moveOn("Acceptance");
+    await w.repo.write(w.tree, recordAcceptance(await w.read(), true, "user", w.clock.now().toISOString()));
+    w.repo.commit(w.tree, "Accepted");
+    w.repo.git(w.tree, "push", "-q", "origin", `HEAD:${STORY_BRANCH}`);
+    // GitHub's Update branch: the PR's branch gains a commit the worktree doesn't have.
+    w.repo.commit(w.tree, "Merge the feature branch");
+    w.repo.git(w.tree, "push", "-q", "origin", `HEAD:${STORY_BRANCH}`);
+    w.repo.git(w.tree, "reset", "-q", "--hard", "HEAD~1");
+    const remote = w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim();
+    for (const _ of [1, 2]) {
+      await w.prs.refresh(w.repo.main);
+      await w.settle();
+      expect(prOf()?.note).toBe(PR_NOTES.behind);
+    }
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(remote);
+    // The PR's head as read, which an Accept compares a CI verdict with when the branch has no upstream.
+    expect(w.prs.headOf(w.repo.main, "STORY-1", (await w.read()).pr ?? "")).toBe(remote);
+    // Brought in, with a commit of its own after: pushed again, and the note goes.
+    w.repo.git(w.tree, "merge", "-q", "--ff-only", remote);
+    w.repo.commit(w.tree, "STORY-1: knowledge accepted");
+    const tip = w.repo.git(w.tree, "rev-parse", "HEAD").trim();
+    await w.prs.refresh(w.repo.main);
+    await w.settle();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(tip);
+    expect(prOf()?.note ?? null).toBeNull();
+  });
+
+  it("clears the note once the PR's commits are brought in, on a story not accepted (STORY-98)", async () => {
+    await w.start();
+    await w.moveOn("In Review");
+    await w.moveOn("Acceptance");
+    await w.settle();
+    w.repo.commit(w.tree, "In Acceptance");
+    w.repo.git(w.tree, "push", "-q", "origin", `HEAD:${STORY_BRANCH}`);
+    w.repo.commit(w.tree, "Merge the feature branch");
+    w.repo.git(w.tree, "push", "-q", "origin", `HEAD:${STORY_BRANCH}`);
+    w.repo.git(w.tree, "reset", "-q", "--hard", "HEAD~1");
+    const remote = w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim();
+    await w.prs.refresh(w.repo.main);
+    await w.prs.pushAgain(w.repo.main, "STORY-1");
+    await w.settle();
+    expect(prOf()?.note).toBe(PR_NOTES.behind);
+    w.repo.git(w.tree, "merge", "-q", "--ff-only", remote);
+    await w.prs.refresh(w.repo.main);
+    await w.settle();
+    expect(prOf()?.note ?? null).toBeNull();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(remote);
   });
 
   it("adopts the open PR from the story's branch instead of opening another", async () => {

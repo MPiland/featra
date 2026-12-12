@@ -1,6 +1,6 @@
 import { useCallback, useRef, type ReactNode } from "react";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
-import type { CardBridge, CardView } from "../../card-pane.ts";
+import { CARD_COPY, type CardBridge, type CardView } from "../../card-pane.ts";
 import { EVIDENCE_COPY } from "../../card-evidence.ts";
 import type { MenuNode } from "../../menu.ts";
 import { BrowserButton } from "../browser/BrowserButton.tsx";
@@ -9,10 +9,12 @@ import { ChevronDownIcon } from "../icons.tsx";
 import { AcceptStory } from "./AcceptStory.tsx";
 import { DesignReview } from "./DesignReview.tsx";
 import { KnowledgeChanges } from "./KnowledgeChanges.tsx";
+import { useKnowledgeReview } from "./KnowledgeReview.tsx";
 import { PreviewStory } from "./PreviewStory.tsx";
 import { MergeStory } from "./MergeStory.tsx";
 import { useAbandon } from "./AbandonStory.tsx";
 import { ReviewButton } from "./ReviewButton.tsx";
+import { SendBack } from "./SendBack.tsx";
 import { StoryAgent } from "./story-agents.tsx";
 import { useAction } from "./useAction.ts";
 
@@ -37,6 +39,10 @@ export interface CardStageActionsProps {
  */
 export function CardStageActions({ work, dir, id, view, readOnly, onClose, children }: CardStageActionsProps) {
   const isStory = view.type === "story";
+  // Accept where the card can be edited, and on a bug whose feature's branch has no checkout, which it commits onto.
+  const accepting = view.awaiting === true && (!readOnly || view.acceptOnBranch === true);
+  // The hand-in's waiting knowledge changes, ticked and reworded here, go with Accept (STORY-98).
+  const knowledge = useKnowledgeReview(id, accepting ? view.review : undefined);
   const moreRef = useRef<HTMLSpanElement>(null);
   const hold = useAction();
   const focusMore = useCallback(() => moreRef.current?.querySelector("button")?.focus(), []);
@@ -79,14 +85,25 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
         aria-label={EVIDENCE_COPY.actions}
         data-actions="card"
       >
-        {view.awaiting === true && !readOnly && (
+        {accepting && (
           <AcceptStory
             key={`accept-${id}`}
             id={id}
+            sendBack={view.type !== "bug"}
             actions={{
-              accept: (story) => work.acceptStory(dir, story),
+              accept: (story) => work.acceptStory(dir, story, knowledge.review),
               sendBack: (story, reason, addCriterion) => work.sendBackStory(dir, story, reason, addCriterion),
             }}
+          />
+        )}
+        {/* Accepted, then its checks failed (STORY-98): Send back clears the Accept so the session can fix it. */}
+        {view.sendBack === true && !readOnly && (
+          <SendBack
+            criterion
+            size="sm"
+            name={CARD_COPY.sendBackOf(id)}
+            unavailable={null}
+            onSend={(reason, addCriterion) => work.sendBackStory(dir, id, reason, addCriterion)}
           />
         )}
         {ends && (
@@ -94,7 +111,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
             key={`merge-${id}`}
             id={id}
             mergeable={view.mergeable === true}
-            besideAccept={view.awaiting === true && !readOnly}
+            besideAccept={accepting}
             merge={(story) => work.mergeStory(dir, story)}
           />
         )}
@@ -131,6 +148,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
       )}
       {abandon.panel}
       {view.awaiting === true && view.knowledge && <KnowledgeChanges id={id} groups={view.knowledge} />}
+      {knowledge.panel}
       {view.designReview && (
         <div className="draft-actions card-actions" data-actions="card">
           <DesignReview

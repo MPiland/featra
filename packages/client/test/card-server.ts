@@ -11,8 +11,6 @@ import {
   DEFAULT_CONFIG,
   draftStories,
   type FeatureMergeState,
-  isMerged,
-  MAIN,
   planApproval,
   type StoryTurn,
   type Card,
@@ -21,7 +19,6 @@ import {
   type CardPr,
   type CardView,
   type OwnedCard,
-  type OwnerLocation,
   type ProjectConfig,
   type UatMergeRead,
   type WorkList,
@@ -31,6 +28,7 @@ import {
 import type { CardBridge, CardUpdate } from "../src/card-pane.ts";
 import { clearDesignReviewFake, previewFake, withProof, type CardProof } from "./card-server-proof.ts";
 import { featureEndFakes, type FeatureActions } from "./card-server-features.ts";
+import { featureBranch, owned } from "./card-server-owners.ts";
 import { storyEndFakes, type StoryEndActions } from "./card-server-story-end.ts";
 import { storyFlowFakes, type StoryFlowActions } from "./card-server-story-flow.ts";
 import { uatFake, type UatFakeContext } from "./card-server-uat.ts";
@@ -59,20 +57,6 @@ export type { CardProof };
 /** The time the fake server stamps on a card edit. */
 export const EDIT_AT = "2026-11-05T12:00:00Z";
 
-/**
- * Where a card lives, as the server resolves it (ADR 0002): a started story in its worktree until it merges, then on
- * its feature branch (STORY-12); everything else on main. Every location is checked out here.
- */
-function ownerOf(card: Card): OwnerLocation {
-  if (!card.branch) return MAIN;
-  if (isMerged(card)) return { kind: "feature", branch: featureBranch(card) };
-  return { kind: "worktree", branch: card.branch, path: `/worktrees/${card.id}` };
-}
-const featureBranch = (story: Card) => `feature/${story.parent ?? ""}`;
-const owned = (card: Card): OwnedCard => {
-  const owner = ownerOf(card);
-  return { card, owner, shownFrom: owner, path: `.featra/cards/${card.id}.md` };
-};
 const replace = (cards: Card[], card: Card) => cards.map((c) => (c.id === card.id ? card : c));
 
 /**
@@ -111,8 +95,11 @@ export function fakeCardServer(
   uat: Pick<UatFakeContext, "answer" | "lead"> & {
     readOf?: (dir: string, id: string) => UatMergeRead | undefined;
   } = {},
+  /** The cards on their feature's branch that no checkout has (STORY-98): read-only here. */
+  away: (dir: string, id: string) => boolean = () => false,
 ) {
   const cardSets = new Map(Object.entries(given));
+  const ownedIn = (dir: string) => (card: Card) => owned(card, away(dir, card.id));
   const watchers = new Map<string, Set<(u: CardUpdate) => void>>();
   /** Who else hears a folder's cards change: the review screen's fake (STORY-69). */
   const changes = new Set<(dir: string) => void>();
@@ -120,13 +107,21 @@ export function fakeCardServer(
     const cards = cardSets.get(dir) ?? [];
     const card = cards.find((c) => c.id === id);
     if (!card) return null;
-    const view = buildCardView(owned(card), true, { config: configOf(dir), cards }, checksOf(dir, id), prOf(dir, id));
+    const home = !away(dir, id);
+    const view = buildCardView(
+      ownedIn(dir)(card),
+      home,
+      { config: configOf(dir), cards },
+      checksOf(dir, id),
+      prOf(dir, id),
+    );
     return withProof(uatWithRead(view, uat.readOf?.(dir, id)), proofOf(dir, id));
   };
   const listOf = (dir: string): WorkList | null => {
     const cards = cardSets.get(dir);
     if (!cards) return null;
-    const list = buildWorkList({ cards: cards.map(owned), stale: [], problems: [] }, configOf(dir));
+    const canEdit = (o: OwnedCard) => !away(dir, o.card.id);
+    const list = buildWorkList({ cards: cards.map(ownedIn(dir)), stale: [], problems: [] }, configOf(dir), canEdit);
     const withPrs = withPrStatus(list, (id) => prOf(dir, id)?.status ?? undefined);
     return withUatChecks(withPrs, (id) => uat.readOf?.(dir, id));
   };

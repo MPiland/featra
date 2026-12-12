@@ -1,13 +1,16 @@
 // The fake card server's Stop and Resume, Accept and Send back, and Merge of a story, with work-format's rules.
 import {
   acceptanceRefusal,
-  acceptedStory,
+  acceptedWithKnowledge,
   DEFAULT_CONFIG,
+  handInOf,
   isStopped,
   mergedStory,
   mergeRefusal,
+  nextHandIn,
   resumedStory,
   resumeRefusal,
+  reviewedChanges,
   sendBackRefusal,
   sentBackStory,
   stageTone,
@@ -74,13 +77,18 @@ export function storyFlowFakes({
     },
     // Accept and Send back are the server's to prove (the lane, the session): the fake records the call and applies
     // work-format's rules to the card, as the server does.
-    acceptStory: async (dir, id) => {
-      calls.push(`acceptStory:${dir}:${id}`);
-      if (review.acceptStory) return review.acceptStory(dir, id);
+    // The knowledge review is read with work-format's rules too; writing the kept changes is the server's to prove.
+    acceptStory: async (dir, id, kept) => {
+      calls.push(`acceptStory:${dir}:${id}${kept === undefined ? "" : `:${JSON.stringify(kept)}`}`);
+      if (review.acceptStory) return review.acceptStory(dir, id, kept);
       const card = find(dir, id);
       const why = acceptanceRefusal(card, id, DEFAULT_CONFIG);
       if (why !== null || !card) return { ok: false, error: why ?? "That card is gone." };
-      changed(dir, acceptedStory(card, DEFAULT_CONFIG, "user", at));
+      const stored = handInOf(card);
+      const read = stored ? reviewedChanges(stored.pending, kept) : null;
+      if (read && !read.ok) return { ok: false, error: read.error };
+      const after = stored ? nextHandIn(stored, "written", []) : null;
+      changed(dir, acceptedWithKnowledge(card, DEFAULT_CONFIG, after, "no", at));
       return { ok: true };
     },
     sendBackStory: async (dir, id, reason, addCriterion) => {

@@ -113,3 +113,68 @@
 .knowledge-change-label {
   color: var(--tx3);
 }
+
+/* The knowledge changes waiting for review (STORY-98), in the Accept view: listed as the written ones are, each with
+   a tick to keep it and Edit to reword it in place. An unticked change reads as dropped. */
+.knowledge-review-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.knowledge-review-count {
+  color: var(--tx3);
+}
+
+.knowledge-file .knowledge-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: 0;
+  list-style: none;
+}
+
+.knowledge-review-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.knowledge-review-row .checkbox {
+  flex: none;
+  margin-top: var(--space-0-5);
+}
+
+.knowledge-review-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.knowledge-review-item[data-kept="false"] .knowledge-review-text {
+  color: var(--tx3);
+  text-decoration: line-through;
+}
+
+.knowledge-review-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2) var(--space-6);
+}
+
+.knowledge-review-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.knowledge-review-field-label {
+  color: var(--tx2);
+}
+
+.knowledge-review-edit-actions {
+  display: flex;
+  gap: var(--space-2);
+}

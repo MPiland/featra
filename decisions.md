@@ -4144,3 +4144,32 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Bugs too**, the same way.
 - **Stories**: STORY-97 Promote facts at hand-in, STORY-98 Review facts when accepting, STORY-99 Review facts in the Inbox.
 - **Settles the STORY-47 question**: under Propose edits, logging during the work still goes straight in with Undo; the review comes at hand-in, where the story's own unneeded entries can be pruned.
+
+## 2026-12-11 — STORY-98: Review facts when accepting (developer)
+
+- **Accept writes the kept changes by one commit on the card's branch** (ADR 0067, amended): `<id>: knowledge accepted`, made on the tip the scan read and fast-forwarding a checkout that has the branch, then the accept is recorded. All in the card lane; a change that no longer fits refuses the Accept and names it, writing nothing. Rejected: writing into the worktree uncommitted (the merge takes the branch, so the files would be lost if the session never commits again).
+- **The commit moves a story's branch, so Verified is withdrawn by system** and the story stays accepted in Acceptance until its checks pass on the new commit; with GitHub the branch is pushed to its PR, never forced. Rejected: keeping Verified, which would merge a commit no check ran on.
+- **A review names every waiting change**, else it is refused as stale, so a later hand-in is never written unseen. An Accept with no review (a Work row, a chat) keeps them all as handed in, as the view lists them ticked.
+- **Bugs have Accept, no Send back.** **Spec change**: STORY-23's rule that only a story is accepted is reversed for bugs, as STORY-98 asks; `acceptance.test.ts`'s case that a bug in Acceptance is refused now expects it accepted, and the case for a project with no Acceptance stage is kept on its own. A bug's Accept is still offered only where its feature's branch is checked out (roadmap: Accept a bug from anywhere).
+- **The hand-in's session is kept on the card while changes wait** (`knowledge.from`), so entries written at Accept name the session that handed them in, not the user.
+
+## 2026-12-11 — STORY-98: review fixes (developer)
+
+- **Merge waits for Accept while knowledge changes wait** (ADR 0067, amended): the Merge button and auto-merge are refused for an unaccepted story with `pending` changes, so a merge can't strand them.
+- **An Accept with no review is refused while changes wait.** **Spec change**: the earlier rule (no review keeps them all) is reversed; `knowledge-review.test.ts`'s "are all the waiting ones, as handed in, with no review" now expects the refusal. Accept on a Work row or in a chat opens the card to review them instead.
+- **A bug is accepted from anywhere**: with its feature's branch not checked out, its accepted card and the kept changes are one commit on that branch, from its tip. Rejected: a second commit for the card mark (a crash between them leaves knowledge written and the bug unaccepted). The roadmap entry "Accept a bug from anywhere" is done and removed. The rule for a bug reaching Done (nothing records Verified on a bug) is held for the user's answer.
+- **Verified and the push follow the branch, not the call**: Verified is withdrawn when the tip isn't the commit the checks passed on, and the branch is pushed when its tip isn't the PR head, so a retried Accept after a failed card write settles the same way. A check result read for an older head is dropped in the lane. The push runs in the background and the PR poller retries it; Accept no longer waits on the network.
+- **Send back after a lost Verified**: an accepted story whose checks then failed can be sent back, clearing the Accept. **Spec change, narrowed**: STORY-23 AC4 (no Send back after Accept) still holds for a story accepted before it was ever Verified; only a story whose Verified was withdrawn after Accept is let through. Rejected: any accepted, unverified story (it would break STORY-23's case of Accept before the checks pass).
+- **A term or note reworded to a name its file already has refuses the Accept**, naming the change, instead of being dropped silently as already there.
+- **A rewording's problem is shown without "Change 1:"**: the form is for one change. **Spec change**: the client test's expected text drops the prefix.
+
+## 2026-12-11 — STORY-98: re-review fixes (developer)
+
+- **Send back counts only a Verified lost after the latest Accept.** A story verified, then unverified by a push, then accepted while its checks re-run keeps Send back refused (STORY-23 AC4). The knowledge commit's withdrawal is now recorded after the Accept, not before it. Rejected: any withdrawal in the history, which let that story through.
+- **A new hand-in on an accepted card withdraws the Accept** (by system), when it leaves changes waiting, so the review and Accept are offered again and the merge gate applies. Rejected: keeping the Accept, which let new changes merge unreviewed.
+- **The merge gate applies only when acceptance is required.** With it off, the changes stay pending on the card and don't block merging; STORY-99 turns them into an Inbox item. Rejected: gating anyway, which strands the story since nothing would accept it.
+- **Push again only when the branch is ahead of the PR.** When the PR has commits the branch lacks, nothing is pushed and the push doesn't withdraw Verified; the card shows one note, which the PR poller clears once the branch is no longer behind, accepted or not. With checks in CI, a PR read still withdraws Verified while the branch's tip isn't the PR's head, as for any story. Rejected: retrying the push at every poll.
+- **An adopted PR's CI verdict is compared with the PR's head** when the branch has no upstream.
+- **A second Accept of a bug on its feature's branch is told it is already accepted**, checked before the review.
+- **A Verified already behind the branch's tip at Accept is withdrawn before the Accept entry**, so a story accepted while its checks re-run keeps Send back refused, in local-checks mode as in CI. A withdrawal the Accept's own knowledge commit causes still follows the Accept and allows Send back. Known edge: an Accept retried after its card write failed sees its own earlier knowledge commit as already behind.
+- The bug Done rule is STORY-100's.

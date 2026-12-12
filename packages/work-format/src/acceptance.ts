@@ -4,13 +4,16 @@
  * sign-off and, when the evidence allows, moves the story to Done; Send back returns it to the first active stage with
  * the user's reason, which can also become a new acceptance criterion. Accepted is a fact in the
  * card's history (`accepted`), never a stage, so a story accepted before its CI has passed stays in Acceptance until
- * Verified arrives, and `settleDone` is what moves it then.
+ * Verified arrives, and `settleDone` is what moves it then. A bug waits for Accept the same way (STORY-98); it has no
+ * session of its own, so it has no Send back.
  */
 import { recorded } from "./card-edit.ts";
 import { stageCeiling } from "./card-report.ts";
 import { designReviewState } from "./design-review.ts";
-import { checkTransition, evidenceState } from "./evidence.ts";
+import { checkTransition, evidenceState, UNVERIFIED } from "./evidence.ts";
 import { recordAcceptance, recordSentBack, SEND_BACK_REFUSALS, setStatus } from "./history.ts";
+import { sameLocation } from "./ownership.ts";
+import type { OwnedCard } from "./owner-copies.ts";
 import { resumedStory } from "./story-stop.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 
@@ -26,25 +29,55 @@ export const ACCEPT_MESSAGES = {
 export const activeStage = (config: ProjectConfig): string | null =>
   config.stages.find((s) => s.category === "active")?.name ?? null;
 
-/** Whether Accept and Send back apply: a story in the acceptance stage that the user hasn't accepted. */
+/** Whether a card is accepted at all: a story, and a bug (STORY-98). */
+const isAcceptable = (card: Card) => card.type === "story" || card.type === "bug";
+
+/** Whether Accept applies: a story or bug in the acceptance stage that the user hasn't accepted (Send back: a story). */
 export function awaitingAcceptance(card: Card, config: ProjectConfig): boolean {
-  return card.type === "story" && card.status === stageCeiling(config) && !evidenceState(card).accepted;
+  return isAcceptable(card) && card.status === stageCeiling(config) && !evidenceState(card).accepted;
 }
 
-/** Why Accept and Send back can't be used on `card`, or null when they can. */
+/**
+ * Whether `owned` is a bug its feature's branch owns, whose Accept is committed onto that branch (STORY-98): the Dev
+ * Lead hands in for a bug only while no checkout has the branch, so the user accepts it from anywhere, not only where
+ * the branch is checked out.
+ */
+export const acceptsOnBranch = (owned: OwnedCard): boolean =>
+  owned.card.type === "bug" &&
+  owned.owner.kind === "feature" &&
+  !owned.ownerUnread &&
+  sameLocation(owned.shownFrom, owned.owner);
+
+/** Why Accept can't be used on `card`, or null when it can. */
 export function acceptanceRefusal(card: Card | undefined, id: string, config: ProjectConfig): string | null {
   if (!card) return ACCEPT_MESSAGES.gone;
-  if (card.type !== "story") return ACCEPT_MESSAGES.notStory(id);
+  if (!isAcceptable(card)) return ACCEPT_MESSAGES.notStory(id);
   if (evidenceState(card).accepted) return ACCEPT_MESSAGES.accepted(id);
   if (!awaitingAcceptance(card, config)) return ACCEPT_MESSAGES.notWaiting(id, card.status);
   return null;
 }
 
 /**
+ * Whether `card` is a story the user accepted that waits in Acceptance having lost its Verified since that Accept
+ * (STORY-98): its knowledge commit withdrew it, or its checks failed since, so Merge refuses it and Send back, which
+ * clears the Accept, is the way out. One accepted while its checks hadn't passed (never, or not since a push) just waits
+ * for them, and keeps Send back refused (STORY-23): only a withdrawal recorded after the latest Accept counts.
+ */
+export function acceptedUnverified(card: Card, config: ProjectConfig): boolean {
+  const ev = evidenceState(card);
+  const since = card.history.findLastIndex((e) => e.field === "accepted" && e.to === "accepted");
+  const lost = card.history.slice(since + 1).some((e) => e.field === "evidence" && e.to === UNVERIFIED);
+  return card.type === "story" && card.status === stageCeiling(config) && ev.accepted && !ev.verified && lost;
+}
+
+/**
  * Why Send back can't be used on card, or null when it can: as for Accept, and also while it waits in review for its
- * design review (STORY-73), so the user can send it back when the Dev Lead that reviews it is gone.
+ * design review (STORY-73), so the user can send it back when the Dev Lead that reviews it is gone, and once accepted
+ * while it isn't Verified (STORY-98).
  */
 export function sendBackRefusal(card: Card | undefined, id: string, config: ProjectConfig): string | null {
+  if (card && card.type !== "story") return ACCEPT_MESSAGES.notStory(id);
+  if (card && acceptedUnverified(card, config)) return null;
   const review = card ? designReviewState(card, config) : null;
   return review !== null && review.status !== "cleared" ? null : acceptanceRefusal(card, id, config);
 }
@@ -60,7 +93,7 @@ export const doneStage = (config: ProjectConfig): string | null =>
  */
 export function settleDone(card: Card, config: ProjectConfig, by: string, at: string): Card {
   const done = doneStage(config);
-  if (done === null || card.type !== "story" || card.status !== stageCeiling(config)) return card;
+  if (done === null || !isAcceptable(card) || card.status !== stageCeiling(config)) return card;
   if (!evidenceState(card).accepted) return card;
   return checkTransition(card, done, config).ok ? setStatus(card, done, by, at) : card;
 }
@@ -75,7 +108,8 @@ export const reasonAsCriterion = (reason: string): string => reason.replace(/\s+
 
 /**
  * The card as sent back: the reason in its history, the story active again, a stopped mark cleared (the user is
- * directing the session), and with `addCriterion` the reason as a new, unchecked acceptance criterion.
+ * directing the session), an Accept withdrawn (STORY-98), and with `addCriterion` the reason as a new, unchecked
+ * acceptance criterion.
  */
 export function sentBackStory(
   card: Card,
@@ -85,7 +119,9 @@ export function sentBackStory(
   by: string,
   at: string,
 ): Card {
-  const back = recordSentBack(resumedStory(card, by, at), reason, by, at);
+  const resumed = resumedStory(card, by, at);
+  const open = evidenceState(resumed).accepted ? recordAcceptance(resumed, false, by, at) : resumed;
+  const back = recordSentBack(open, reason, by, at);
   const next = setStatus(back, activeStage(config) ?? card.status, by, at);
   if (!addCriterion) return next;
   const acs = [...next.acs, { text: reasonAsCriterion(reason), done: false, test: null }];

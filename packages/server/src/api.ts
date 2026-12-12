@@ -4,6 +4,7 @@ import {
   sendBackParams,
   storySendBackParams,
   checksSetParams,
+  isRecord,
   starter,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
@@ -134,7 +135,7 @@ export function createApi({
       case "story.resume":
         return method === "story.stop" ? stops.stop(...card(params)) : stops.resume(...card(params));
       case "story.accept":
-        return acceptance.accept(...card(params));
+        return acceptance.accept(...card(params), isRecord(params) ? params.review : undefined);
       case "story.merge":
       case "story.hold":
       case "story.abandonCheck":

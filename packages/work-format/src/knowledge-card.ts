@@ -36,6 +36,8 @@ export interface StoredHandIn {
   pending: StoredChange[];
   /** The ids of the answers, supersedes, removals and ADRs written, so one handed in again is left out. */
   applied: string[];
+  /** Who handed in the waiting changes, as a reader knows them: the entries name them when they are written. */
+  from?: string;
 }
 
 const strings = (raw: unknown): string[] | null =>
@@ -70,7 +72,8 @@ export function handInOf(card: Pick<Card, "extra">): StoredHandIn | null {
   const written = storedList(raw.written ?? []);
   const pending = storedList(raw.pending ?? []);
   const applied = strings(raw.applied ?? []);
-  return written && pending && applied ? { written, pending, applied } : null;
+  const from = typeof raw.from === "string" ? { from: raw.from } : {};
+  return written && pending && applied ? { written, pending, applied, ...from } : null;
 }
 
 /** The card with `stored` as its hand-in. */
@@ -78,7 +81,12 @@ export const withHandIn = (card: Card, stored: StoredHandIn): Card => ({
   ...card,
   extra: {
     ...card.extra,
-    [KNOWLEDGE_KEY]: { written: stored.written, pending: stored.pending, applied: stored.applied },
+    [KNOWLEDGE_KEY]: {
+      written: stored.written,
+      pending: stored.pending,
+      applied: stored.applied,
+      ...(stored.pending.length > 0 && stored.from !== undefined ? { from: stored.from } : {}),
+    },
   },
 });
 
@@ -96,17 +104,21 @@ const onlyAdds = (change: KnowledgeChange) =>
  * since those are in the files too, and the ids of answers, supersedes, removals and ADRs are applied (`judgedById`).
  * One that removes an entry the card only added collapses with it: the pair leaves no trace in the list, and the add's
  * id is no longer applied; a removal is judged by its file first, so the same add and removal can be handed in again.
- * Each hand-in's changes waiting for review replace the
- * last ones (STORY-98), and leave the written ones as they are.
+ * Each hand-in's changes waiting for review replace the last ones (STORY-98), with `from`, who handed them in, and
+ * leave the written ones as they are. Written changes clear the waiting ones: an accept writes those it keeps and drops
+ * the rest.
  */
 export function nextHandIn(
   before: StoredHandIn | null,
   state: HandInState,
   records: readonly ChangeRecord[],
+  from?: string,
 ): StoredHandIn {
   const prior = before ?? { written: [], pending: [], applied: [] };
-  if (state === "pending")
-    return { ...prior, pending: records.map((r) => ({ id: r.id, change: r.change, markers: [] })) };
+  if (state === "pending") {
+    const pending = records.map((r) => ({ id: r.id, change: r.change, markers: [] }));
+    return { written: prior.written, pending, applied: prior.applied, ...(from === undefined ? {} : { from }) };
+  }
   let written = prior.written;
   const applied = new Set(prior.applied);
   for (const record of records) {
@@ -172,12 +184,13 @@ export function describeChange(change: KnowledgeChange): Described[] {
   }
 }
 
-const FILE_ORDER: readonly string[] = [...ENTRY_FILES, ADR_GROUP];
+/** The order the Accept view lists files in: the entry files, then the ADRs. */
+export const KNOWLEDGE_FILE_ORDER: readonly string[] = [...ENTRY_FILES, ADR_GROUP];
 
 /** The changes by file, in the files' usual order, each file's in the order they were handed in. */
 export function knowledgeGroups(changes: readonly KnowledgeChange[]): KnowledgeGroup[] {
   const lines = changes.flatMap(describeChange);
-  return FILE_ORDER.flatMap((file) => {
+  return KNOWLEDGE_FILE_ORDER.flatMap((file) => {
     const mine = lines.filter((l) => l.file === file).map(({ label, text }) => ({ label, text }));
     return mine.length ? [{ file, changes: mine }] : [];
   });

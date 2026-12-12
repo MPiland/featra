@@ -113,6 +113,8 @@ export interface HostOptions extends ChatHost, RolesHost {
    * chat does, or takes it while the card doesn't record it (`unrecorded`). Default: it takes it. Mutable.
    */
   uatLead?: UatLead;
+  /** Cards on their feature's branch that no checkout has (STORY-98): read-only, a bug's Accept commits there. */
+  away?: string[];
   /** The project has a dev server Featra can start (STORY-96): a UAT run shows its preview. Default: none. */
   preview?: boolean;
   /** What git says each story, bug or feature changed, by id, on the review screen (STORY-69). Default: unknown. */
