@@ -88,7 +88,7 @@ export function storyFlowFakes({
       const read = stored ? reviewedChanges(stored.pending, kept) : null;
       if (read && !read.ok) return { ok: false, error: read.error };
       const after = stored ? nextHandIn(stored, "written", []) : null;
-      changed(dir, acceptedWithKnowledge(card, DEFAULT_CONFIG, after, false, at));
+      changed(dir, acceptedWithKnowledge(card, DEFAULT_CONFIG, after, "no", at));
       return { ok: true };
     },
     sendBackStory: async (dir, id, reason, addCriterion) => {

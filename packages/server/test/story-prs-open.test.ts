@@ -166,6 +166,28 @@ describe("a story moving into review (AC2)", () => {
     expect(prOf()?.note ?? null).toBeNull();
   });
 
+  it("clears the note once the PR's commits are brought in, on a story not accepted (STORY-98)", async () => {
+    await w.start();
+    await w.moveOn("In Review");
+    await w.moveOn("Acceptance");
+    await w.settle();
+    w.repo.commit(w.tree, "In Acceptance");
+    w.repo.git(w.tree, "push", "-q", "origin", `HEAD:${STORY_BRANCH}`);
+    w.repo.commit(w.tree, "Merge the feature branch");
+    w.repo.git(w.tree, "push", "-q", "origin", `HEAD:${STORY_BRANCH}`);
+    w.repo.git(w.tree, "reset", "-q", "--hard", "HEAD~1");
+    const remote = w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim();
+    await w.prs.refresh(w.repo.main);
+    await w.prs.pushAgain(w.repo.main, "STORY-1");
+    await w.settle();
+    expect(prOf()?.note).toBe(PR_NOTES.behind);
+    w.repo.git(w.tree, "merge", "-q", "--ff-only", remote);
+    await w.prs.refresh(w.repo.main);
+    await w.settle();
+    expect(prOf()?.note ?? null).toBeNull();
+    expect(w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim()).toBe(remote);
+  });
+
   it("adopts the open PR from the story's branch instead of opening another", async () => {
     const url = "https://github.com/acme/app/pull/14";
     await w.start({

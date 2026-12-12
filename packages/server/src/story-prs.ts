@@ -159,11 +159,12 @@ export function createStoryPrs(deps: StoryPrsDeps) {
         changed = (await proven.read(dir, card, config, pr)) || changed;
       }
       // An accepted story whose branch has commits its PR lacks (its accepted knowledge, STORY-98) is pushed again,
-      // until a push takes: the one after Accept may have failed. One whose PR has commits it lacks is told once.
-      const need =
-        checksApply(card, config) && evidenceState(card).accepted ? await pushNeed(dir, card, pr, deps) : null;
-      if (need === "push") void pushOnce(dir, card.id);
-      else if (need !== null) changed = behind(dir, card.id, need === "behind") || changed;
+      // until a push takes: the one after Accept may have failed. One whose PR has commits it lacks is told once, and
+      // the note goes once they're brought in, accepted or not (a push after Accept may have set it).
+      if (category === "done") continue;
+      const need = await pushNeed(dir, card, pr, deps);
+      if (need === "push" && checksApply(card, config) && evidenceState(card).accepted) void pushOnce(dir, card.id);
+      changed = behind(dir, card.id, need === "behind") || changed;
     }
     if (changed) await push(dir);
   }

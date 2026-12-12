@@ -26,7 +26,7 @@ describe("accepting with knowledge", () => {
   it("records the accept with the hand-in as written, and Done when Verified", () => {
     const card = verified(withHandIn(inAcceptance(), waitingOn([TERM])));
     const stored = nextHandIn(handInOf(card), "written", records([TERM]));
-    const next = acceptedWithKnowledge(card, config, stored, false, at(5));
+    const next = acceptedWithKnowledge(card, config, stored, "no", at(5));
     expect(handInOf(next)).toEqual(stored);
     expect(evidenceState(next).accepted).toBe(true);
     expect(next.status).toBe("Done");
@@ -34,7 +34,7 @@ describe("accepting with knowledge", () => {
 
   it("withdraws Verified when the knowledge commit moved the story's branch: it waits for checks on it", () => {
     const card = verified(withHandIn(inAcceptance(), waitingOn([TERM])));
-    const next = acceptedWithKnowledge(card, config, nextHandIn(handInOf(card), "written", []), true, at(5));
+    const next = acceptedWithKnowledge(card, config, nextHandIn(handInOf(card), "written", []), "moved", at(5));
     expect(evidenceState(next)).toMatchObject({ accepted: true, verified: false });
     expect(next.status).toBe("Acceptance");
     expect(next.history.find((e) => e.field === "evidence" && e.to === "unverified")?.by).toBe("system");

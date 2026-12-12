@@ -39,7 +39,7 @@ describe("Send back after Verified was lost (STORY-98)", () => {
   // refuses it, so Send back is the way out. It clears the Accept, and the user accepts again once it's fixed.
   it("takes back an accepted story whose Verified was lost, clearing the Accept (STORY-98)", () => {
     // Accepted with knowledge that moved its branch: Verified withdrawn, and its checks then fail on the new commit.
-    const accepted = acceptedWithKnowledge(verified(waiting()), config, null, true, at(5));
+    const accepted = acceptedWithKnowledge(verified(waiting()), config, null, "moved", at(5));
     expect(evidenceState(accepted)).toMatchObject({ accepted: true, verified: false });
     expect(sendBackRefusal(accepted, "STORY-1", config)).toBeNull();
     // Accepted before its checks ever passed, it waits for them: Send back stays refused (AC4).
@@ -74,11 +74,21 @@ describe("Send back after Verified was lost (STORY-98)", () => {
   });
 
   it("records the knowledge commit's withdrawal after the Accept it follows", () => {
-    const accepted = acceptedWithKnowledge(verified(waiting()), config, null, true, at(5));
+    const accepted = acceptedWithKnowledge(verified(waiting()), config, null, "moved", at(5));
     expect(accepted.history.slice(-2).map((e) => [e.field, e.to, e.by])).toEqual([
       ["accepted", "accepted", "user"],
       ["evidence", UNVERIFIED, "system"],
     ]);
+  });
+
+  it("records a withdrawal before the Accept when Verified was already behind, so Send back stays refused", () => {
+    const accepted = acceptedWithKnowledge(verified(waiting()), config, null, "already", at(5));
+    expect(accepted.history.slice(-2).map((e) => [e.field, e.to, e.by])).toEqual([
+      ["evidence", UNVERIFIED, "system"],
+      ["accepted", "accepted", "user"],
+    ]);
+    expect(evidenceState(accepted)).toMatchObject({ accepted: true, verified: false });
+    expect(sendBackRefusal(accepted, "STORY-1", config)).toBe(ACCEPT_MESSAGES.accepted("STORY-1"));
   });
 });
 

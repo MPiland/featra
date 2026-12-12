@@ -89,7 +89,7 @@ export function createStoryAcceptance({
       found.owned,
       review,
       (card) => acceptanceRefusal(card, id, config),
-      (card, stored) => acceptedWithKnowledge(card, config, stored, false, at),
+      (card, stored) => acceptedWithKnowledge(card, config, stored, "no", at),
     );
     await scanDir(dir);
   }
@@ -110,15 +110,22 @@ export function createStoryAcceptance({
         const scan = await scanDir(dir);
         const found = ownedIn(scan, id);
         if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
-        const landed = await knowledge.land(scan, found.owned, review);
         // Only a story's own branch is verified at its tip; a bug's commit lands on its feature's branch. What is
-        // decided from the branch as it is now, so a retry after a failed card write still sees the commit.
+        // decided from the branch as it is, so a retry after a failed card write still sees the commit.
         const own = found.owned.owner.kind === "worktree";
-        const branch = own ? await knowledge.branchAt(scan, found.owned) : { tip: null, pushed: null };
-        // With no upstream (an adopted PR), what CI verified is the PR's head.
-        const { pr } = found.owned.card;
-        if (own && branch.pushed === null && pr !== null) branch.pushed = prHead(dir, id, pr);
-        const behind = (own && landed?.moved === true) || verifiedBehind(found.owned.card, branch);
+        const branchNow = async () => {
+          const where = own ? await knowledge.branchAt(scan, found.owned) : { tip: null, pushed: null };
+          // With no upstream (an adopted PR), what CI verified is the PR's head.
+          const { pr } = found.owned.card;
+          if (own && where.pushed === null && pr !== null) where.pushed = prHead(dir, id, pr);
+          return where;
+        };
+        // Behind before this Accept: accepted while its checks re-run, not Verified lost by accepting (ADR 0067).
+        const already = verifiedBehind(found.owned.card, await branchNow());
+        const landed = await knowledge.land(scan, found.owned, review);
+        const branch = await branchNow();
+        const moved = (own && landed?.moved === true) || verifiedBehind(found.owned.card, branch);
+        const behind = already ? "already" : moved ? "moved" : "no";
         const at = toIso(now());
         await mark(dir, id, (card, config) => acceptedWithKnowledge(card, config, landed?.stored ?? null, behind, at));
         return found.owned.card.pr !== null && branch.tip !== null && branch.tip !== branch.pushed;

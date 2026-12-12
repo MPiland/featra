@@ -5,7 +5,7 @@
  * repository, worktree, scanner, card lane and work-format rules; the push (GitHub) and the clock are faked.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { evidenceState, parseCard, recordEvidence } from "@featra/work-format";
+import { ACCEPT_MESSAGES, checkedEvent, evidenceState, parseCard, recordEvidence } from "@featra/work-format";
 import { createStoryAcceptance } from "../src/story-acceptance.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
@@ -15,6 +15,7 @@ let scanner: ReturnType<typeof createScanner>;
 let repo: CardRepo;
 let tree: string;
 const clock = new Date("2026-11-12T09:30:00Z");
+const NO_CHATS = { storySession: () => null, open: async () => {}, send: () => {} };
 const story = () => ({ ...card("STORY-1", "story", "FEAT-1", "Acceptance"), pr: "https://github.com/acme/app/pull/1" });
 
 /** Accept, with `pushAgain` standing in for the push to GitHub. */
@@ -22,7 +23,7 @@ const acceptWith = (pushAgain: () => Promise<void>) =>
   createStoryAcceptance({
     scan: scanner.scan,
     now: () => clock,
-    chats: { storySession: () => null, open: async () => {}, send: () => {} },
+    chats: NO_CHATS,
     pushAgain,
   }).accept(repo.main, "STORY-1");
 
@@ -72,7 +73,7 @@ async function acceptAt(head: (tip: string) => string) {
   await createStoryAcceptance({
     scan: scanner.scan,
     now: () => clock,
-    chats: { storySession: () => null, open: async () => {}, send: () => {} },
+    chats: NO_CHATS,
     prHead: (_dir, id, url) => (id === "STORY-1" && url === story().pr ? head(tip) : null),
   }).accept(repo.main, "STORY-1");
   return parseCard(await repo.read(tree, "STORY-1"));
@@ -89,5 +90,23 @@ describe("a CI-verified story whose PR was adopted, so its branch has no upstrea
     const accepted = await acceptAt(() => "0".repeat(40));
     expect(evidenceState(accepted)).toMatchObject({ accepted: true, verified: false });
     expect(accepted.status).toBe("Acceptance");
+  });
+});
+
+describe("a story verified by local checks whose branch moved on before Accept", () => {
+  it("is accepted while its checks re-run: Verified withdrawn before the Accept, so Send back stays refused", async () => {
+    repo.commit(tree, "work");
+    const checked = repo.git(tree, "rev-parse", "HEAD").trim();
+    const verified = recordEvidence(story(), checkedEvent(checked), "system", "2026-11-12T09:00:00Z");
+    await repo.write(tree, recordEvidence(verified, "verified", "system", "2026-11-12T09:00:00Z"));
+    repo.commit(tree, "more work, its checks not run yet");
+    await acceptWith(async () => {});
+    const accepted = parseCard(await repo.read(tree, "STORY-1"));
+    expect(evidenceState(accepted)).toMatchObject({ accepted: true, verified: false });
+    expect(accepted.status).toBe("Acceptance");
+    const acceptance = createStoryAcceptance({ scan: scanner.scan, now: () => clock, chats: NO_CHATS });
+    await expect(acceptance.sendBack(repo.main, "STORY-1", "Fix it", false)).rejects.toThrow(
+      ACCEPT_MESSAGES.accepted("STORY-1"),
+    );
   });
 });

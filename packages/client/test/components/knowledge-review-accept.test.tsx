@@ -96,7 +96,8 @@ describe("a bug on its feature's branch, which no checkout has", () => {
 });
 
 const verified = (story: Card) => recordEvidence(story, "verified", "system", AT);
-const accepted = (story: Card, lost: boolean) => acceptedWithKnowledge(story, DEFAULT_CONFIG, null, lost, AT);
+const accepted = (story: Card, lost: boolean) =>
+  acceptedWithKnowledge(story, DEFAULT_CONFIG, null, lost ? "moved" : "no", AT);
 const story = () =>
   cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status: "Acceptance", title: "Spawn five" });
 

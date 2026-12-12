@@ -126,7 +126,9 @@ instead (`StoryRow.review`).
   (`pushNeed`: that head is an ancestor of the tip). The push runs in the background after the lane, so Accept doesn't
   wait on the network or show an error for an Accept that was recorded; the PR poller pushes again, at each read, an
   accepted story whose PR lacks its local commits. When the PR has commits the branch lacks (GitHub's Update branch, say)
-  nothing is pushed or withdrawn: the card says so once (`PR_NOTES.behind`), until the user brings them in.
+  nothing is pushed and the push doesn't withdraw Verified: the card says so once (`PR_NOTES.behind`), and the note
+  goes once the branch is no longer behind, accepted or not. With checks in CI, each PR read still withdraws Verified
+  while the branch's tip isn't the PR's head (`ciRead`), as for any story: the verdict isn't for the local commit.
 - Merge, by the button or on its own, is refused while changes wait and the story isn't accepted
   (`MERGE_MESSAGES.knowledgeWaits`), so a merge can't take the branch away from under them; auto-merge waits for Accept.
   Only when the project requires acceptance: with it off nothing would ever accept them, so the changes stay pending on
@@ -136,7 +138,9 @@ instead (`StoryRow.review`).
 - An accepted story that lost Verified after its Accept (the knowledge commit withdrew it, or its checks then failed)
   can be sent back: Send back clears the Accept, so the session can fix it and it is accepted again. Only a withdrawal
   recorded after the latest Accept counts, so the knowledge commit's withdrawal is recorded after the Accept it follows.
-  A story accepted while its checks hadn't passed (never, or not since a push) still refuses Send back, as before.
+  A story accepted while its checks hadn't passed (never, or not since a push) still refuses Send back, as before; so
+  does one whose Verified was already behind its branch's tip at Accept (its checks to run again): that withdrawal is
+  recorded before the Accept.
 - The card keeps the hand-in's session name (`from`) while changes wait, so the entries Accept writes name the session
   that handed them in. Send back keeps `pending`; the next hand-in replaces it.
 - A bug is accepted as a story is (its Accept was refused before). It has no session to send back to, so it has no

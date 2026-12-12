@@ -41,19 +41,27 @@ export function handedIn(card: Card, handIn: StoredHandIn, at: string): Card {
 }
 
 /**
+ * Where a story's Verified stood against its branch at Accept: `already` behind the tip before this Accept (its checks
+ * were to run again), `moved` behind only by the commit this Accept made, or `no`.
+ */
+export type BehindAtAccept = "no" | "already" | "moved";
+
+/**
  * The card accepted by the user, with its hand-in as the accept left it (STORY-98). When its Verified is for a commit
- * before its branch's tip (`behind`: the knowledge commit moved a story's own branch), it is withdrawn: the story
- * waits in Acceptance, accepted, until its checks pass on the new commit, as any story accepted before its CI has.
+ * before its branch's tip (`behind`), it is withdrawn: the story waits in Acceptance, accepted, until its checks pass
+ * on the new commit, as any story accepted before its CI has.
  */
 export function acceptedWithKnowledge(
   card: Card,
   config: ProjectConfig,
   stored: StoredHandIn | null,
-  behind: boolean,
+  behind: BehindAtAccept,
   at: string,
 ): Card {
   const kept = stored ? withHandIn(card, stored) : card;
-  if (!behind || !evidenceState(kept).verified) return acceptedStory(kept, config, "user", at);
-  // The withdrawal follows the Accept, so Send back reads it as Verified lost after accepting (acceptedUnverified).
+  if (behind === "no" || !evidenceState(kept).verified) return acceptedStory(kept, config, "user", at);
+  // Already behind: withdrawn before the Accept, so it was accepted while its checks re-run and Send back is refused.
+  // Moved by this Accept: the withdrawal follows it, so Send back reads Verified lost after accepting.
+  if (behind === "already") return acceptedStory(recordEvidence(kept, UNVERIFIED, "system", at), config, "user", at);
   return recordEvidence(recordAcceptance(kept, true, "user", at), UNVERIFIED, "system", at);
 }
