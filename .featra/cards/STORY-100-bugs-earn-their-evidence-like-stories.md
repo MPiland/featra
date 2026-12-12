@@ -31,6 +31,7 @@ bug reaches Done and its feature can be approved.
 - [ ] A bug that is Verified, Proven where it has criteria, and accepted by the user moves to Done on its own, and its feature's approval is no longer held by it.
 - [ ] A new commit on the bug's branch after its checks passed, such as its knowledge commit at Accept, withdraws Verified and the checks run again. A commit that only records the bug's own evidence doesn't.
 - [ ] A failed check shows on the bug's card with the same next steps a story gets.
+- [ ] Under Read only, or Propose edits with acceptance off, a bug's handed-in knowledge changes become an Inbox item once the bug is done, as a story's do once merged.
 - [ ] CHANGELOG.md has a plain-language line under Unreleased.
 
 ## Tasks
