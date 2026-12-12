@@ -5,15 +5,16 @@
  */
 import { acceptedStory } from "./acceptance.ts";
 import { evidenceState, UNVERIFIED } from "./evidence.ts";
-import { recordEvidence } from "./history.ts";
+import { recordAcceptance, recordEvidence } from "./history.ts";
 import { withHandIn, type StoredHandIn } from "./knowledge-card.ts";
+import { reviewWaits } from "./knowledge-review.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 
 /** Where a story's branch is now, read from git as the Accept writes: its tip, and the commit its PR was pushed at. */
 export interface BranchAt {
   /** The branch's tip; null when unknown. */
   tip: string | null;
-  /** The commit its upstream (the PR's branch) was last pushed at; null when it has none. */
+  /** The commit its upstream (the PR's branch) was last pushed at, or with none its PR's head as last read; null when unknown. */
   pushed: string | null;
 }
 
@@ -31,6 +32,15 @@ export function verifiedBehind(card: Card, { tip, pushed }: BranchAt): boolean {
 }
 
 /**
+ * The card with a new hand-in kept on it (STORY-98, ADR 0067). One that leaves changes waiting for review withdraws an
+ * Accept already given, by the system, so the review and Accept are offered again and Merge waits for them.
+ */
+export function handedIn(card: Card, handIn: StoredHandIn, at: string): Card {
+  const next = withHandIn(card, handIn);
+  return evidenceState(next).accepted && reviewWaits(next) ? recordAcceptance(next, false, "system", at) : next;
+}
+
+/**
  * The card accepted by the user, with its hand-in as the accept left it (STORY-98). When its Verified is for a commit
  * before its branch's tip (`behind`: the knowledge commit moved a story's own branch), it is withdrawn: the story
  * waits in Acceptance, accepted, until its checks pass on the new commit, as any story accepted before its CI has.
@@ -43,6 +53,7 @@ export function acceptedWithKnowledge(
   at: string,
 ): Card {
   const kept = stored ? withHandIn(card, stored) : card;
-  const checked = behind && evidenceState(kept).verified ? recordEvidence(kept, UNVERIFIED, "system", at) : kept;
-  return acceptedStory(checked, config, "user", at);
+  if (!behind || !evidenceState(kept).verified) return acceptedStory(kept, config, "user", at);
+  // The withdrawal follows the Accept, so Send back reads it as Verified lost after accepting (acceptedUnverified).
+  return recordEvidence(recordAcceptance(kept, true, "user", at), UNVERIFIED, "system", at);
 }

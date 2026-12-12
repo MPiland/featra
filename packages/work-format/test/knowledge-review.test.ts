@@ -4,12 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  acceptedWithKnowledge,
   acceptReview,
   buildCardView,
-  buildWorkList,
   changeId,
-  evidenceState,
   handInOf,
   KNOWLEDGE_REVIEW_MESSAGES,
   MAIN,
@@ -17,8 +14,6 @@ import {
   nextHandIn,
   normalizeCardView,
   normalizeReviewItems,
-  normalizeWorkList,
-  recordEvidence,
   reviewedChanges,
   reviewFields,
   reviewGroups,
@@ -26,28 +21,15 @@ import {
   rewordChange,
   sentBackStory,
   unnumbered,
-  verifiedBehind,
-  withCheckEvidence,
   withHandIn,
-  type Card,
-  type ChangeRecord,
   type KnowledgeChange,
-  type StoredHandIn,
 } from "../src/index.ts";
 import { at, config, moves, story } from "./fixtures.ts";
 
-const TERM: KnowledgeChange = { kind: "term", term: "Hand-in", definition: "What a session learned." };
-const NOTE: KnowledgeChange = { kind: "note", topic: "Unit suites", note: "Run them one at a time." };
-const DECISION: KnowledgeChange = { kind: "decision", decision: "Use a socket", why: "It is live.", rejected: [] };
-const records = (changes: KnowledgeChange[]): ChangeRecord[] =>
-  changes.map((change) => ({ id: changeId(change), change, markers: [], removed: [] }));
-/** The hand-in of `changes`, waiting for review, by `from`. */
-const waitingOn = (changes: KnowledgeChange[], from = "Developer (STORY-1)"): StoredHandIn =>
-  nextHandIn(null, "pending", records(changes), from);
+import { DECISION, inAcceptance, NOTE, records, TERM, waitingOn } from "./knowledge-review-fixtures.ts";
+
 const pending = (changes: KnowledgeChange[]) => waitingOn(changes).pending;
 const ids = (changes: KnowledgeChange[]) => changes.map(changeId);
-const inAcceptance = (): Card =>
-  moves(story("STORY-1", "FEAT-1"), [1, "In Progress"], [2, "In Review"], [3, "Acceptance"]);
 
 describe("the fields a change can be reworded in", () => {
   it("are its wording, never the entry, file or decision it names", () => {
@@ -239,66 +221,6 @@ describe("the Accept view's list", () => {
     const building = withHandIn(moves(story("STORY-1", "FEAT-1"), [1, "In Progress"]), waitingOn([NOTE]));
     expect(buildCardView({ ...owned, card: building }, true, { config, cards: [building] }).review).toBeUndefined();
     expect(acceptReview(withHandIn(inAcceptance(), waitingOn([])))).toBeNull();
-  });
-});
-
-const verified = (card: Card) => recordEvidence(card, "verified", "system", at(4));
-
-describe("accepting with knowledge", () => {
-  it("records the accept with the hand-in as written, and Done when Verified", () => {
-    const card = verified(withHandIn(inAcceptance(), waitingOn([TERM])));
-    const stored = nextHandIn(handInOf(card), "written", records([TERM]));
-    const next = acceptedWithKnowledge(card, config, stored, false, at(5));
-    expect(handInOf(next)).toEqual(stored);
-    expect(evidenceState(next).accepted).toBe(true);
-    expect(next.status).toBe("Done");
-  });
-
-  it("withdraws Verified when the knowledge commit moved the story's branch: it waits for checks on it", () => {
-    const card = verified(withHandIn(inAcceptance(), waitingOn([TERM])));
-    const next = acceptedWithKnowledge(card, config, nextHandIn(handInOf(card), "written", []), true, at(5));
-    expect(evidenceState(next)).toMatchObject({ accepted: true, verified: false });
-    expect(next.status).toBe("Acceptance");
-    expect(next.history.find((e) => e.field === "evidence" && e.to === "unverified")?.by).toBe("system");
-  });
-});
-
-const checkedAt = (head: string) =>
-  withCheckEvidence(inAcceptance(), config, { passed: true, acs: [], head }, "system", at(4));
-
-describe("Verified given for a commit the branch has left (review fix 3)", () => {
-  it("is behind when checks ran locally at another commit than the branch's tip", () => {
-    expect(verifiedBehind(checkedAt("aaa"), { tip: "bbb", pushed: null })).toBe(true);
-    expect(verifiedBehind(checkedAt("aaa"), { tip: "aaa", pushed: "zzz" })).toBe(false);
-  });
-
-  it("is behind, when CI gave it (no commit named), while the branch has commits not pushed", () => {
-    const ci = verified(inAcceptance());
-    expect(verifiedBehind(ci, { tip: "bbb", pushed: "aaa" })).toBe(true);
-    expect(verifiedBehind(ci, { tip: "aaa", pushed: "aaa" })).toBe(false);
-    expect(verifiedBehind(ci, { tip: "aaa", pushed: null })).toBe(false);
-  });
-
-  it("is never behind when not Verified, or when the branch is gone", () => {
-    expect(verifiedBehind(inAcceptance(), { tip: "bbb", pushed: "aaa" })).toBe(false);
-    expect(verifiedBehind(checkedAt("aaa"), { tip: null, pushed: null })).toBe(false);
-  });
-});
-
-const rowOf = (card: Card) => {
-  const owned = { card, owner: MAIN, shownFrom: MAIN, path: `${card.id}.md` };
-  const list = buildWorkList({ cards: [owned], stale: [], problems: [] }, config);
-  return { list, rows: list.epics.flatMap((e) => e.features.flatMap((f) => f.stories)) };
-};
-
-describe("the Work row of a story whose knowledge changes wait (review fix 6)", () => {
-  it("says so, so its Accept opens the card where they are reviewed; it survives the socket", () => {
-    const waiting = withHandIn(inAcceptance(), waitingOn([TERM]));
-    const { list, rows } = rowOf(waiting);
-    expect(rows[0]).toMatchObject({ awaiting: true, review: true });
-    expect(normalizeWorkList(JSON.parse(JSON.stringify(list)))).toEqual(list);
-    expect(rowOf(inAcceptance()).rows[0]?.review).toBeUndefined();
-    expect(rowOf(withHandIn(inAcceptance(), waitingOn([]))).rows[0]?.review).toBeUndefined();
   });
 });
 

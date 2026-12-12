@@ -79,6 +79,9 @@ describe("when a story can merge (AC1)", () => {
     expect(mergeRefusal(owned(accepted), "STORY-1", config, true)).toBeNull();
     const none = withHandIn(waiting, nextHandIn(null, "pending", []));
     expect(mergeRefusal(owned(none), "STORY-1", config, true)).toBeNull();
+    // With acceptance off nothing would accept them: the changes stay pending on the card and don't block the merge.
+    const lenient = { ...config, requireAccept: false };
+    expect(mergeRefusal(owned(waiting), "STORY-1", lenient, true)).toBeNull();
   });
 
   it.each(["New", "In Progress"])("refuses a story in %s, before review", (stage) => {

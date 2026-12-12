@@ -121,14 +121,22 @@ instead (`StoryRow.review`).
   write failed still withdraws it. The story stays accepted in Acceptance until its checks pass on the new tip. A check
   result read before the commit (a local run, or CI read for the PR head) is dropped, in the lane, when its head is not
   the branch's tip now (`recordEvidence`), so it can't restore Verified for the old commit.
-- With GitHub, the branch is pushed to its PR (never forced) whenever its local tip is not the head its PR was read at.
-  The push runs in the background after the lane, so Accept doesn't wait on the network or show an error for an Accept
-  that was recorded; the PR poller pushes again, at each read, an accepted story whose PR lacks its local commits.
+- A CI verdict is for the commit pushed: the branch's upstream, or with none (an adopted PR) the PR's head as last read.
+- With GitHub, the branch is pushed to its PR (never forced) when its local tip is past the head its PR was read at
+  (`pushNeed`: that head is an ancestor of the tip). The push runs in the background after the lane, so Accept doesn't
+  wait on the network or show an error for an Accept that was recorded; the PR poller pushes again, at each read, an
+  accepted story whose PR lacks its local commits. When the PR has commits the branch lacks (GitHub's Update branch, say)
+  nothing is pushed or withdrawn: the card says so once (`PR_NOTES.behind`), until the user brings them in.
 - Merge, by the button or on its own, is refused while changes wait and the story isn't accepted
   (`MERGE_MESSAGES.knowledgeWaits`), so a merge can't take the branch away from under them; auto-merge waits for Accept.
-- An accepted story that lost Verified this way (its checks then failed on the knowledge commit) can be sent back:
-  Send back clears the Accept, so the session can fix it and it is accepted again. A story accepted before it was ever
-  Verified still refuses Send back, as before.
+  Only when the project requires acceptance: with it off nothing would ever accept them, so the changes stay pending on
+  the card and don't block the merge (STORY-99 makes them an Inbox item).
+- A hand-in on an accepted card that leaves changes waiting withdraws the Accept, by system (`handedIn`), so the review
+  and Accept are offered again and Merge waits for them; the Accept can't let new changes past the gate unseen.
+- An accepted story that lost Verified after its Accept (the knowledge commit withdrew it, or its checks then failed)
+  can be sent back: Send back clears the Accept, so the session can fix it and it is accepted again. Only a withdrawal
+  recorded after the latest Accept counts, so the knowledge commit's withdrawal is recorded after the Accept it follows.
+  A story accepted while its checks hadn't passed (never, or not since a push) still refuses Send back, as before.
 - The card keeps the hand-in's session name (`from`) while changes wait, so the entries Accept writes name the session
   that handed them in. Send back keeps `pending`; the next hand-in replaces it.
 - A bug is accepted as a story is (its Accept was refused before). It has no session to send back to, so it has no

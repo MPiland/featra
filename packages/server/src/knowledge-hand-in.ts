@@ -12,6 +12,7 @@ import { readdir } from "node:fs/promises";
 import {
   appliedIds,
   errorMessage,
+  handedIn,
   handInOf,
   nextHandIn,
   parseHandIn,
@@ -19,7 +20,6 @@ import {
   readOnlyReason,
   reportCardError,
   serializeCard,
-  withHandIn,
   type HandInInput,
   type HandInResult,
   type KnowledgePermission,
@@ -171,7 +171,7 @@ export function createKnowledgeHandIn({
     for (const w of writes) await copy.guard?.(w.path);
     const after = nextHandIn(before, state, plan.records, session);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
-      const text = serializeCard(withHandIn(card, after));
+      const text = serializeCard(handedIn(card, after, now().toISOString()));
       if ("root" in at) await writeIn(at.root, cardPath, text, writes);
       else await commitOn(top, branch, at.commit, { id, path: cardPath, text, writes, refusal });
       await scan(dir);

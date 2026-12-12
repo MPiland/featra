@@ -27,15 +27,15 @@ import { createCiProven } from "./ci-proven.ts";
 import type { CiReportDeps } from "./ci-report.ts";
 import { recordEvidence } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
-import { githubRemote } from "./github-detect.ts";
-import { pushStory, readPrAt, PR_NOTES } from "./github-prs.ts";
+import { readPrAt, PR_NOTES } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
-import { ciRead, headIsStale, UNVERIFY } from "./pr-ci.ts";
+import { ciRead, pushNeed, type UNVERIFY } from "./pr-ci.ts";
 import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
 import { openStoryPr, PR_REFUSALS } from "./story-pr-open.ts";
+import { createPrPush } from "./story-pr-push.ts";
 import { recordPr } from "./story-pr-record.ts";
-import { baseOf, keyOf, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
+import { keyOf, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -82,43 +82,24 @@ export function createStoryPrs(deps: StoryPrsDeps) {
   const evidence = (dir: string, id: string, outcome: typeof UNVERIFY, readAt?: string) =>
     closed || !seen.has(dir) ? false : recordEvidence(evidenceDeps, dir, id, outcome, readAt);
   const proven = createCiProven({ ...deps, record: evidence });
+  const { pushAgain, pushOnce, behind } = createPrPush({
+    scan: scanDir,
+    settings,
+    git: deps,
+    notes,
+    shown: push,
+    track,
+    evidence,
+    headMoved: proven.headMoved,
+    readSoon: (dir) => {
+      if (!closed) void poller.now(dir);
+    },
+  });
 
   /** Opens story `id`'s PR, showing Opening meanwhile and the reason on the card when it can't. */
   function open(dir: string, id: string): Promise<string | null> {
     if (opening.has(keyOf(dir, id))) return Promise.resolve(null);
     return track(openShown(dir, id));
-  }
-
-  /**
-   * A story with a PR came back into review: its branch is pushed again (never forced) so the PR has its commits.
-   * Verified given for an older commit goes first, when checks run in CI.
-   */
-  async function pushAgain(dir: string, id: string) {
-    const scan = await scanDir(dir);
-    const found = ownedIn(scan, id);
-    if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return;
-    const { card } = found.owned;
-    const remote = await githubRemote(dir, deps.gitCommand);
-    if (!card.pr || !card.branch || !remote) return;
-    const pr = await readPrAt(dir, card.pr, deps);
-    const ci = checksWhere(scan.collected.config, await settings.github(dir)) === "ci";
-    if (ci && pr && (await headIsStale(dir, card, pr, deps))) {
-      await evidence(dir, id, UNVERIFY);
-      await proven.headMoved(dir, card, scan.collected.config);
-    }
-    const note = await pushStory(found.root, remote, baseOf(scan, card), card.branch, deps);
-    if (note !== null) notes.set(keyOf(dir, id), note);
-    await push(dir);
-    if (!closed) void poller.now(dir);
-  }
-
-  /** Pushes story `id` again in the background, tracked, unless a push of it is under way. */
-  const pushing = new Set<string>();
-  function pushOnce(dir: string, id: string): Promise<void> {
-    const key = keyOf(dir, id);
-    if (pushing.has(key)) return Promise.resolve();
-    pushing.add(key);
-    return track(pushAgain(dir, id).finally(() => pushing.delete(key)));
   }
 
   async function openShown(dir: string, id: string): Promise<string | null> {
@@ -178,9 +159,11 @@ export function createStoryPrs(deps: StoryPrsDeps) {
         changed = (await proven.read(dir, card, config, pr)) || changed;
       }
       // An accepted story whose branch has commits its PR lacks (its accepted knowledge, STORY-98) is pushed again,
-      // until a push takes: the one after Accept may have failed.
-      if (checksApply(card, config) && evidenceState(card).accepted && (await headIsStale(dir, card, pr, deps)))
-        void pushOnce(dir, card.id);
+      // until a push takes: the one after Accept may have failed. One whose PR has commits it lacks is told once.
+      const need =
+        checksApply(card, config) && evidenceState(card).accepted ? await pushNeed(dir, card, pr, deps) : null;
+      if (need === "push") void pushOnce(dir, card.id);
+      else if (need !== null) changed = behind(dir, card.id, need === "behind") || changed;
     }
     if (changed) await push(dir);
   }
@@ -273,6 +256,12 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     /** Story `id`'s branch has a commit of Featra's own (its accepted knowledge, STORY-98): pushed to its PR, if any. */
     pushAgain: (dir: string, id: string): Promise<void> =>
       usable.get(dir) === true ? pushOnce(dir, id) : Promise.resolve(),
+
+    /** The head commit story `id`'s PR at `url` had when last read; null when unknown. */
+    headOf: (dir: string, id: string, url: string): string | null => {
+      const last = read.get(keyOf(dir, id));
+      return last?.url === url ? last.head : null;
+    },
 
     /** The window regained focus: read every project's open PRs soon. */
     focus: () => poller.focus(),

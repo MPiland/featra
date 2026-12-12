@@ -30,6 +30,7 @@ export const PR_NOTES = {
   branch: "The story's branch name isn't safe to send to GitHub.",
   push: "Couldn't send the story's branch to GitHub",
   open: "Couldn't open the PR",
+  behind: "The PR has commits the story's branch doesn't. Bring them into the branch to send it again.",
 } as const;
 
 /** The line that says why: git's `error:` or `fatal:` line when there is one, else the first. */

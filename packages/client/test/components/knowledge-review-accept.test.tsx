@@ -50,6 +50,28 @@ describe("Accept while knowledge changes wait for review", () => {
     expect(app.calls.some((c) => c.startsWith("acceptStory:"))).toBe(false);
   });
 
+  it("at the end of its chat opens the card pane, to review them, and accepts nothing", async () => {
+    const app = await workList(
+      cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status: "New", title: "Spawn five" }),
+    );
+    await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
+    await within(rowOf("Spawn five")).findByRole("button", { name: "Open the session of STORY-5" });
+    app.chats.emit("story-chat-1", { type: "user", text: "Do STORY-5." }, { type: "started", model: "opus" });
+    app.chats.emit(
+      "story-chat-1",
+      { type: "text", block: "m1:0", delta: "Done." },
+      { type: "turn-end", outcome: "done" },
+    );
+    const card = app.cardsIn(PROJECT.dir).find((c) => c.id === "STORY-5") as Card;
+    app.pushCard(PROJECT.dir, waiting(setStatus(card, "Acceptance", "session:story-chat-1", AT)));
+    await app.user.click(within(rowOf("Spawn five")).getByRole("button", { name: "Open the session of STORY-5" }));
+    const session = await screen.findByRole("region", { name: "Developer" });
+    await app.user.click(await within(session).findByRole("button", { name: "Accept STORY-5" }));
+    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    expect(within(pane).getByRole("checkbox", { name: "Keep Unit suites" })).toBeTruthy();
+    expect(app.calls.some((c) => c.startsWith("acceptStory:"))).toBe(false);
+  });
+
   it("on the Work row accepts at once when none wait", async () => {
     const story = cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status: "Acceptance", title: "Spawn five" });
     const app = await workList(story);

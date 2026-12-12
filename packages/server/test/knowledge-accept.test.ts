@@ -9,11 +9,15 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   changeId,
+  DEFAULT_CONFIG as config,
   evidenceState,
   handInOf,
   KNOWLEDGE_REVIEW_MESSAGES,
+  MERGE_MESSAGES,
+  mergeRefusal,
   recordEvidence,
   setStatus,
+  type CardView,
   type KnowledgeChange,
 } from "@featra/work-format";
 import { acceptKnowledgeMessage } from "../src/knowledge-accept.ts";
@@ -158,5 +162,20 @@ describe("accepting a story whose hand-in waits for review", () => {
     // Accepted, and waiting in Acceptance for its checks on the new commit: Verified was for the one before.
     expect(evidenceState(card)).toMatchObject({ accepted: true, verified: false });
     expect(card.status).toBe("Acceptance");
+  });
+
+  it("withdraws the Accept on a new hand-in, so the review and Accept are offered again and Merge waits", async () => {
+    expect(await handIn([NOTE])).toMatchObject({ ok: true, result: { state: "pending", kept: 1 } });
+    const card = await w.card("STORY-5", five());
+    expect(evidenceState(card).accepted).toBe(false);
+    expect(card.history.at(-1)).toMatchObject({ field: "accepted", to: "withdrawn", by: "system" });
+    const view = (await w.window.ask("card.watch", { dir: w.dir, id: "STORY-5" })).result as CardView;
+    expect(view.awaiting).toBe(true);
+    expect(view.review?.map((r) => r.id)).toEqual([changeId(NOTE)]);
+    const owner = { kind: "worktree" as const, branch: branch(), path: five() };
+    const verified = recordEvidence(card, "verified", "system", "2026-11-10T13:00:00Z");
+    expect(mergeRefusal({ card: verified, owner, shownFrom: owner, path: "c.md" }, "STORY-5", config, true)).toBe(
+      MERGE_MESSAGES.knowledgeWaits("STORY-5"),
+    );
   });
 });

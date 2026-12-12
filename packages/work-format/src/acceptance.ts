@@ -58,13 +58,15 @@ export function acceptanceRefusal(card: Card | undefined, id: string, config: Pr
 }
 
 /**
- * Whether `card` is a story the user accepted that waits in Acceptance having lost its Verified (STORY-98): its knowledge
- * commit withdrew it, or its checks failed since, so Merge refuses it and Send back, which clears the Accept, is the way
- * out. One accepted before its checks ever passed just waits for them, and keeps Send back refused (STORY-23).
+ * Whether `card` is a story the user accepted that waits in Acceptance having lost its Verified since that Accept
+ * (STORY-98): its knowledge commit withdrew it, or its checks failed since, so Merge refuses it and Send back, which
+ * clears the Accept, is the way out. One accepted while its checks hadn't passed (never, or not since a push) just waits
+ * for them, and keeps Send back refused (STORY-23): only a withdrawal recorded after the latest Accept counts.
  */
 export function acceptedUnverified(card: Card, config: ProjectConfig): boolean {
   const ev = evidenceState(card);
-  const lost = card.history.some((e) => e.field === "evidence" && e.to === UNVERIFIED);
+  const since = card.history.findLastIndex((e) => e.field === "accepted" && e.to === "accepted");
+  const lost = card.history.slice(since + 1).some((e) => e.field === "evidence" && e.to === UNVERIFIED);
   return card.type === "story" && card.status === stageCeiling(config) && ev.accepted && !ev.verified && lost;
 }
 

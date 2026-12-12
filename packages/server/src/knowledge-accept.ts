@@ -159,17 +159,21 @@ export function createKnowledgeAccept({
     /**
      * Accepts bug `owned` on its feature's branch, which no checkout has (STORY-98): its card as `accepted` leaves it,
      * read at the branch's tip, and the waiting changes `review` keeps, as one commit, so neither lands without the other.
+     * `refusal` is checked on that card first, so a card already accepted is told so, not that its review is stale.
      */
     async acceptOnBranch(
       scan: Scan,
       owned: OwnedCard,
       review: unknown,
+      refusal: (card: Card) => string | null,
       accepted: (card: Card, stored: StoredHandIn | null) => Card,
     ): Promise<void> {
       const at = await branchTip(scan, owned);
       const text = await at.copy.read(owned.path);
       if (text === null) throw new ApiError(ACCEPT_KNOWLEDGE_ERRORS.noBranch(at.branch));
       const card = parseCard(text);
+      const refused = refusal(card);
+      if (refused !== null) throw new ApiError(refused);
       const plan = await planned(card, review, at.copy);
       const next = serializeCard(accepted(card, plan?.stored ?? null));
       const message = plan?.list.length ? acceptKnowledgeMessage(card.id) : acceptedMessage(card.id);

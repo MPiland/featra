@@ -4162,3 +4162,13 @@ Built on the card's decisions of 2026-11-24 (dev lead); ADR 0044 records the dev
 - **Send back after a lost Verified**: an accepted story whose checks then failed can be sent back, clearing the Accept. **Spec change, narrowed**: STORY-23 AC4 (no Send back after Accept) still holds for a story accepted before it was ever Verified; only a story whose Verified was withdrawn after Accept is let through. Rejected: any accepted, unverified story (it would break STORY-23's case of Accept before the checks pass).
 - **A term or note reworded to a name its file already has refuses the Accept**, naming the change, instead of being dropped silently as already there.
 - **A rewording's problem is shown without "Change 1:"**: the form is for one change. **Spec change**: the client test's expected text drops the prefix.
+
+## 2026-12-11 — STORY-98: re-review fixes (developer)
+
+- **Send back counts only a Verified lost after the latest Accept.** A story verified, then unverified by a push, then accepted while its checks re-run keeps Send back refused (STORY-23 AC4). The knowledge commit's withdrawal is now recorded after the Accept, not before it. Rejected: any withdrawal in the history, which let that story through.
+- **A new hand-in on an accepted card withdraws the Accept** (by system), when it leaves changes waiting, so the review and Accept are offered again and the merge gate applies. Rejected: keeping the Accept, which let new changes merge unreviewed.
+- **The merge gate applies only when acceptance is required.** With it off, the changes stay pending on the card and don't block merging; STORY-99 turns them into an Inbox item. Rejected: gating anyway, which strands the story since nothing would accept it.
+- **Push again only when the branch is ahead of the PR.** When the PR has commits the branch lacks, nothing is pushed or withdrawn; the card shows one note until the user brings them in. Rejected: retrying the push at every poll.
+- **An adopted PR's CI verdict is compared with the PR's head** when the branch has no upstream.
+- **A second Accept of a bug on its feature's branch is told it is already accepted**, checked before the review.
+- The bug Done rule is STORY-100's.

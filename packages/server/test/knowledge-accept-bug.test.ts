@@ -138,6 +138,16 @@ describe("accepting a bug whose hand-in waits for review", () => {
     expect(handInOf(card)?.pending).toEqual([]);
     expect(card.status).toBe("Acceptance");
   });
+
+  it("tells a second Accept that the bug is already accepted, not that its review is stale", async () => {
+    const tip = git("rev-parse", feature);
+    const review = [{ id: changeId(NOTE_TOO), keep: true }];
+    expect(await w.window.ask("story.accept", { dir: w.dir, id: bug, review })).toMatchObject({
+      ok: false,
+      error: ACCEPT_MESSAGES.accepted(bug),
+    });
+    expect(git("rev-parse", feature)).toBe(tip);
+  });
 });
 
 const NOTE_TOO: KnowledgeChange = { kind: "note", topic: "Scroll", note: "The list keeps its place." };

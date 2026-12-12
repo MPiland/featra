@@ -1,10 +1,11 @@
 /**
  * STORY-98 review fix: the push of a story's branch after Accept runs in the background. Accept neither waits for the
- * network nor fails with it; a push that fails is the PR poller's to try again (story-prs-open.test.ts). Real
+ * network nor fails with it; a push that fails is the PR poller's to try again (story-prs-open.test.ts). A branch with
+ * no upstream (an adopted PR) has its Verified judged against the PR's head as last read. Real
  * repository, worktree, scanner, card lane and work-format rules; the push (GitHub) and the clock are faked.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { evidenceState, parseCard } from "@featra/work-format";
+import { evidenceState, parseCard, recordEvidence } from "@featra/work-format";
 import { createStoryAcceptance } from "../src/story-acceptance.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
@@ -60,5 +61,33 @@ describe("the push after Accept", () => {
       }),
     ).resolves.toBeNull();
     expect(evidenceState(parseCard(await repo.read(tree, "STORY-1"))).accepted).toBe(true);
+  });
+});
+
+/** Accepts the verified story, its PR's head as last read being `head`. */
+async function acceptAt(head: (tip: string) => string) {
+  await repo.write(tree, recordEvidence(story(), "verified", "system", "2026-11-12T09:00:00Z"));
+  repo.commit(tree, "work");
+  const tip = repo.git(tree, "rev-parse", "HEAD").trim();
+  await createStoryAcceptance({
+    scan: scanner.scan,
+    now: () => clock,
+    chats: { storySession: () => null, open: async () => {}, send: () => {} },
+    prHead: (_dir, id, url) => (id === "STORY-1" && url === story().pr ? head(tip) : null),
+  }).accept(repo.main, "STORY-1");
+  return parseCard(await repo.read(tree, "STORY-1"));
+}
+
+describe("a CI-verified story whose PR was adopted, so its branch has no upstream", () => {
+  it("keeps Verified when the PR's head is the branch's tip, and moves it to Done", async () => {
+    const accepted = await acceptAt((tip) => tip);
+    expect(evidenceState(accepted)).toMatchObject({ accepted: true, verified: true });
+    expect(accepted.status).toBe("Done");
+  });
+
+  it("withdraws Verified when the branch has moved past the PR's head", async () => {
+    const accepted = await acceptAt(() => "0".repeat(40));
+    expect(evidenceState(accepted)).toMatchObject({ accepted: true, verified: false });
+    expect(accepted.status).toBe("Acceptance");
   });
 });

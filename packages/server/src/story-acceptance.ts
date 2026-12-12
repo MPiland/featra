@@ -43,6 +43,8 @@ export interface StoryAcceptanceDeps extends Pick<KnowledgeAcceptDeps, "newId" |
   busy?: (dir: string, id: string) => string | null;
   /** A story's branch took the accepted knowledge's commit: pushed to its PR, when it has one (STORY-98). */
   pushAgain?: (dir: string, id: string) => Promise<void>;
+  /** The head commit a story's PR had when last read, null when unknown: what an adopted PR's CI verdict is for. */
+  prHead?: (dir: string, id: string, url: string) => string | null;
 }
 
 export function createStoryAcceptance({
@@ -53,6 +55,7 @@ export function createStoryAcceptance({
   write = writeAtomic,
   busy = () => null,
   pushAgain = async () => undefined,
+  prHead = () => null,
   ...gitDeps
 }: StoryAcceptanceDeps) {
   const marks = createCardMark({ scan: scanDir, write });
@@ -81,11 +84,13 @@ export function createStoryAcceptance({
     if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
     const { config } = scan.collected;
     const at = toIso(now());
-    await knowledge.acceptOnBranch(scan, found.owned, review, (card, stored) => {
-      const refused = acceptanceRefusal(card, id, config);
-      if (refused !== null) throw new ApiError(refused);
-      return acceptedWithKnowledge(card, config, stored, false, at);
-    });
+    await knowledge.acceptOnBranch(
+      scan,
+      found.owned,
+      review,
+      (card) => acceptanceRefusal(card, id, config),
+      (card, stored) => acceptedWithKnowledge(card, config, stored, false, at),
+    );
     await scanDir(dir);
   }
 
@@ -110,6 +115,9 @@ export function createStoryAcceptance({
         // decided from the branch as it is now, so a retry after a failed card write still sees the commit.
         const own = found.owned.owner.kind === "worktree";
         const branch = own ? await knowledge.branchAt(scan, found.owned) : { tip: null, pushed: null };
+        // With no upstream (an adopted PR), what CI verified is the PR's head.
+        const { pr } = found.owned.card;
+        if (own && branch.pushed === null && pr !== null) branch.pushed = prHead(dir, id, pr);
         const behind = (own && landed?.moved === true) || verifiedBehind(found.owned.card, branch);
         const at = toIso(now());
         await mark(dir, id, (card, config) => acceptedWithKnowledge(card, config, landed?.stored ?? null, behind, at));

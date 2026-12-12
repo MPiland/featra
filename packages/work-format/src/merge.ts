@@ -75,7 +75,8 @@ export function mergeRefusal(
   if (!readyStage(card, config)) return MERGE_MESSAGES.notReady(id, card.status);
   const ev = evidenceState(card);
   if (!ev.verified) return MERGE_MESSAGES.notVerified(id);
-  if (!ev.accepted && reviewWaits(card)) return MERGE_MESSAGES.knowledgeWaits(id);
+  // Only when acceptance is required: with it off, nothing would ever accept them, so they stay pending (ADR 0067).
+  if (config.requireAccept && !ev.accepted && reviewWaits(card)) return MERGE_MESSAGES.knowledgeWaits(id);
   return null;
 }
 
