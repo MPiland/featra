@@ -1,0 +1,38 @@
+---
+id: BUG-64
+type: bug
+title: Browser preview cleanup can remove another Featra's checkout
+status: New
+parent: null
+order: 0
+origin: bug
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+created: 2026-12-12T18:00:00Z
+history:
+  - at: 2026-12-12T18:00:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+When two copies of Featra have the same project open, for example a dev build and the installed app, one copy's browser
+preview cleanup can remove the feature preview checkout the other copy is still using.
+
+## Acceptance criteria
+
+- [ ] The browser preview cleanup removes only checkouts that are clearly abandoned: their owner process has ended, or
+      they are older than any preview could run.
+- [ ] A regression test with a real second process fails before the fix.
+
+## Notes
+
+- `browser-preview.ts` `sweep` (STORY-74) removes every `featra-feature-preview-*` checkout.
+- STORY-100 solved the same problem for check checkouts with an owner file holding the process id, plus an age limit
+  (temp-checkout.ts and its sweep). Reuse that rule rather than writing a second one.
