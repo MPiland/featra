@@ -23,9 +23,12 @@ Two things a story's rules take for granted fail for a bug:
 ## Decision
 
 **A bug's own commit** is the newest commit on its branch, following first parents from the tip, that changes
-something other than cards: the first that is a merge, a root, or changes a file outside `.featra/cards/`
-(`ownCommit`, work-format `bug-commit.ts`; read with one `git log --first-parent --name-only`). A commit that changes
-only cards (any card, by anyone) is skipped:
+something other than cards, or a merge newer than that one (`ownCommitAt`, server `check-evidence.ts`). Git finds it:
+`git log --first-parent -n1 <ref> -- :/ ":(top,exclude).featra/cards"` gives the newest commit with a change outside
+the cards (work-format `codeCommitArgs`), and `git log --first-parent --merges -n1 <code>..<ref>` a merge after it
+(`newestMergeArgs`). Two bounded queries, whatever the branch's length. A commit that changes only cards (any card,
+by anyone) is skipped, and so is an empty one; a branch whose every commit changes only cards has no own commit, and a
+bug there isn't checked (no fix to check yet):
 
 - Featra's own record commits (`<id>: checks recorded`, a bug's Accept with no knowledge `<id>: accepted by the user`)
   change the bug's card alone, so they never withdraw what they record.
@@ -38,8 +41,9 @@ only cards (any card, by anyone) is skipped:
   Rejected: recognising Featra's record commits by their message (a user committing the card by hand would re-run the
   checks; a message is easy to fake and to miss).
 
-**Checks apply to a bug** in review or Acceptance, as to a story (`checksApply`). A bug's branch is its owner's
-(`branchOf`: the feature's branch, the base branch for a project bug).
+**Checks apply to a bug** in review or Acceptance, as to a story (`bugChecksApply`; a story's stays `checksApply`, so
+rules that ask it of a story, such as the review capture at a move to Acceptance, don't ask it of a bug). A bug's
+branch is its owner's (`branchOf`: the feature's branch, the base branch for a project bug).
 
 - **Locally**, the project's confirmed check command and each linked test run at the own commit in a temporary
   detached checkout (`checkoutAt`, as a feature's checks do: ADR 0037), so no checkout of the user's is touched and a
@@ -47,10 +51,20 @@ only cards (any card, by anyone) is skipped:
   watch's trigger is its stage and the branch's head), not at startup, as for a story; a bug whose card already records
   a verdict for its own commit isn't run again unless the user asks (Run checks).
 - **In CI**, a bug's verdict is everything GitHub reports for its own commit (`gh api` check runs and commit statuses
-  on that SHA): all must pass. That is the feature PR's result when the PR's head is that commit, and a push's when CI
-  runs on pushes. It is read on the PR interval (and on Run checks), with Proven from CI's test report for that commit
-  when the project names one. Featra doesn't push for a bug. Required checks aren't asked for: a bug has no PR whose
-  base would say which are required; every check reported must pass, which is stricter.
+  on that SHA, every page of them): all must pass. That is the feature PR's result when the PR's head is that commit,
+  and a push's when CI runs on pushes. It is read on the PR interval (and on Run checks), with Proven from CI's test
+  report for that commit when the project names one; each proof links to the commit's checks page on GitHub
+  (`commitChecksUrl`), as a bug has no PR whose run page to link. Featra doesn't push for a bug. Required checks
+  aren't asked for: a bug has no PR whose base would say which are required; every check reported must pass, which is
+  stricter. GitHub lists at most 100 a page: the pages are read up to ten, and a list shorter than its `total_count`
+  reads as unread, never as a pass.
+- **CI only once a PR has the commit.** Until a pull request includes the own commit (`gh api
+  repos/<repo>/commits/<sha>/pulls`), nothing may run CI on it, so the bug's checks run on this computer, as in
+  local mode; once one does, CI is read. The card says which applies (`where`). GitHub that can't be read says so and
+  records nothing.
+- **The report is read until it is ready.** A passing commit is Verified at once; while CI's test report for it is
+  still running or can't be read, the card says so and the commit is read again on the interval, until its report has
+  been read (kept per bug and commit in memory: a restart reads it once more). Until then the earlier proof stands.
 - Before either, a Verified whose checked commit isn't the own commit any more is withdrawn by system, so a bug isn't
   Verified for code it no longer is while its checks re-run.
 
@@ -64,7 +78,9 @@ only cards (any card, by anyone) is skipped:
 
 **Done.** A bug Verified and accepted moves to Done on its own (`settleDone`, as for a story), whichever came last: the
 Accept, or the record of its checks passing. Proven is shown on the ladder and asked for as a gap, as for a story, not
-an extra gate. At Accept, a Verified already behind the own commit is withdrawn before the Accept; a knowledge commit
+an extra gate: a story's Done doesn't wait for Proven either (`checkTransition`), and a bug's rules match a story's.
+With acceptance off (`requireAccept: false`) a Verified bug moves to Done without Accept: a story then merges without
+one (ADR 0067), and a bug has no merge, so Verified is what settles it. At Accept, a Verified already behind the own commit is withdrawn before the Accept; a knowledge commit
 the Accept makes moves the own commit, so Verified is withdrawn after it and the checks run again; an Accept with no
 knowledge changes only the card, so Verified stands and the bug is Done at once.
 
@@ -74,7 +90,17 @@ edited where it is still offers Run checks (its checks don't write into a checko
 
 **Knowledge.** A bug is finished once it is in a done stage, which only the card on its branch can be (it has no
 worktree), so changes it handed in for the Inbox become an Inbox item then (`finishedWork`), and its card stops
-counting them as waiting.
+counting them as waiting. Where its branch is checked out, the bug's evidence and its move to Done are written to the
+card there and not committed, as a story's are; Approve and Dismiss in the Inbox then refuse it as edited until that
+card is committed, as for any card with changes there (STORY-99). Committing it is the user's or the Dev Lead's, as for
+a story in its worktree; Featra doesn't commit into a checkout.
+
+**Temporary checkouts.** The bug checks' checkouts (`featra-bug-checks-*`) and the feature checks' (`featra-feature-checks-*`)
+that a quit left behind are removed when their project opens, by one sweep (`createCheckoutSweep`), as the preview's are
+(STORY-74); one this run made and still uses is left alone.
+
+**A branch deleted.** A bug whose branch is gone (its card with it) says so on Run checks, and what its card showed of
+its checks is forgotten.
 
 ## Consequences
 

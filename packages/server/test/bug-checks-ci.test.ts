@@ -1,82 +1,91 @@
 /**
- * STORY-100: where a project's checks run in CI, a bug's are GitHub's checks on its own commit, read through `gh`:
- * nothing reported yet is said on its card, a failing check is a failure with the checks named, and a passing commit
- * makes it Verified, with its criteria proven by CI's test report. Real services, sockets, git, cards and evidence
- * rules; GitHub (`gh`, with its check runs, workflow runs and artifacts), the Agent SDK and the clock are faked.
+ * STORY-100: where a project's checks run in CI, a bug's are GitHub's checks on its own commit once a PR includes that
+ * commit, read through `gh`: nothing reported yet is said on its card, a failing check is a failure with the checks
+ * named (on every page GitHub lists), and a passing commit makes it Verified, with its criteria proven by CI's test
+ * report, read again until it is ready, each proof linked to the commit's checks. A commit no PR includes yet is
+ * checked on this computer. Real services, sockets, git, cards and evidence rules; GitHub (`gh`, with its PRs, check
+ * runs, workflow runs and artifacts), the Agent SDK and the clock are faked, and the check command is a small Node
+ * script of the project.
  */
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  BUG_CHECKS_COPY,
-  evidenceState,
-  parseCard,
-  serializeCard,
-  setStatus,
-  type CardView,
-} from "@featra/work-format";
-import { fakeGh, FAKE_GH_TIMEOUT_MS, junitXml, type FakeGh } from "./fake-gh.ts";
+import { BUG_CHECKS_COPY, commitChecksUrl, evidenceState, provenRuns, type CardView } from "@featra/work-format";
+import { bugBranch, type BugBranch } from "./bug-branch.ts";
+import { checkCounter } from "./bug-check-command.ts";
+import { fakeGh, FAKE_GH_TIMEOUT_MS, junitXml, type FakeGh, type FakeRun } from "./fake-gh.ts";
 import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 
 let w: StoryWorld;
 let gh: FakeGh;
-let feature = "";
+let b: BugBranch;
 let bug = "";
 let own = "";
-const git = (...args: string[]) => w.repo.git(w.repo.main, ...args).trim();
+let runs: () => Promise<number>;
+const REPO = "acme/app";
 const FILE = "test/focus.test.ts";
-const fileOf = (id: string) =>
-  `.featra/cards/${
-    git("ls-tree", "--name-only", `${feature}:.featra/cards`)
-      .split("\n")
-      .find((n) => n.startsWith(`${id}-`)) ?? ""
-  }`;
-const onBranch = () => parseCard(git("show", `${feature}:${fileOf(bug)}`));
+const onBranch = () => b.onBranch(bug);
 const run = (conclusion: string | null, name: string) => ({
   name,
   status: conclusion === null ? "in_progress" : "completed",
   conclusion,
 });
+const passing = { runs: [run("success", "lint"), run("success", "test")], statuses: [] };
+const report = (id: number, sha: string, status?: FakeRun["status"]): FakeRun => ({
+  id,
+  headSha: sha,
+  ...(status ? { status } : {}),
+  artifacts: { "test-report-ubuntu": { "junit.xml": junitXml([[FILE, "focus > returns", "passed"]]) } },
+});
 let pane: () => CardView;
 const rerun = () => w.window.ask("story.rerunChecks", { dir: w.dir, id: bug });
+/** The timers the services set on the PR interval: firing them is the interval passing. */
+const timers = new Map<number, { run: () => void; ms: number }>();
+let nextTimer = 1;
+const intervalPasses = () => {
+  for (const [id, t] of timers) {
+    if (t.ms < 60_000) continue;
+    timers.delete(id);
+    t.run();
+  }
+};
 
 beforeAll(async () => {
   gh = await fakeGh();
-  w = await storyWorld({
-    config: "checksWhere: ci\ntestReportArtifact: test-report-*\n",
-    github: { ghCommand: gh.command, ghTimeoutMs: FAKE_GH_TIMEOUT_MS, prTimers: { set: () => 0, clear: () => {} } },
-  });
-  git("remote", "add", "origin", "https://github.com/acme/app.git");
-  feature = git("for-each-ref", "--format=%(refname:short)", "refs/heads/feature/").split("\n")[0]!;
-  const filed = await w.window.ask("bug.file", {
-    dir: w.dir,
-    title: "Lost focus",
-    description: "",
-    cause: "FEAT-2",
-    placement: "feature:FEAT-2",
-  });
-  bug = (filed.result as { id: string }).id;
-  // The fix and the card in Acceptance, with a criterion linked to its test, in one commit nobody has checked out.
-  const path = fileOf(bug);
-  const fixed = {
-    ...setStatus(onBranch(), "Acceptance", "dev-lead", "2026-11-10T12:00:00Z"),
-    acs: [{ text: "Focus returns after a send", done: false, test: `${FILE}::focus > returns` }],
-  };
-  await w.repo.commitOn(
-    feature,
-    async (tree) => {
-      await writeFile(join(tree, "fixed.txt"), "fixed\n");
-      await writeFile(join(tree, path), serializeCard(fixed));
+  const prTimers = {
+    set: (fn: () => void, ms: number) => {
+      const id = nextTimer++;
+      timers.set(id, { run: fn, ms });
+      return id;
     },
-    "Fix focus",
-  );
-  own = git("rev-parse", feature);
-  const answered = await w.window.ask("card.watch", { dir: w.dir, id: bug });
-  pane = () =>
-    w.window.socket.frames
-      .filter((f) => f.event === "card.view" && f.watch === answered.id)
-      .map((f) => f.data as CardView)
-      .at(-1) ?? (answered.result as CardView);
+    clear: (id: unknown) => void timers.delete(id as number),
+  };
+  w = await storyWorld({
+    config: "checksWhere: ci\ntestReportArtifact: test-report-*\ncheckCommand: node check.cjs\n",
+    github: { ghCommand: gh.command, ghTimeoutMs: FAKE_GH_TIMEOUT_MS, prTimers },
+  });
+  b = bugBranch(w);
+  b.git("remote", "add", "origin", `https://github.com/${REPO}.git`);
+  const counter = checkCounter(w);
+  runs = counter.runs;
+  const confirmed = await w.window.ask("checks.set", { dir: w.dir, patch: { confirm: ["command"] } });
+  if (confirmed.ok !== true) throw new Error("The check command wasn't confirmed.");
+  bug = await b.fileBug("Lost focus");
+  // The fix and the card in Acceptance, with a criterion linked to its test, in one commit nobody has checked out.
+  own = await b.commit("Fix focus", { "check.cjs": counter.check(), "fixed.txt": "fixed\n" }, [
+    {
+      id: bug,
+      status: "Acceptance",
+      edit: (c) => ({
+        ...c,
+        acs: [{ text: "Focus returns after a send", done: false, test: `${FILE}::focus > returns` }],
+      }),
+    },
+  ]);
+  // The feature's PR includes the fix.
+  await gh.change((s) => {
+    s.prs = [{ number: 1, url: `https://github.com/${REPO}/pull/1`, head: b.feature, state: "OPEN" }];
+    s.commitPulls = { [own]: [1] };
+  });
+  pane = await b.paneOf(bug);
 });
 afterAll(async () => {
   await w.close();
@@ -84,9 +93,10 @@ afterAll(async () => {
 });
 
 describe("a bug whose checks run in CI", () => {
-  it("says CI hasn't reported on its own commit yet", async () => {
-    await w.window.ask("checks.load", { dir: w.dir });
+  it("says CI hasn't reported on its own commit yet, and that its checks run in CI", async () => {
+    await b.read();
     await w.until(() => pane().checks?.idle === BUG_CHECKS_COPY.waiting(own));
+    expect(pane().checks?.where).toBe(BUG_CHECKS_COPY.inCi);
     expect(evidenceState(onBranch()).checkedHead).toBeNull();
   });
 
@@ -109,26 +119,72 @@ describe("a bug whose checks run in CI", () => {
     expect(pane().gaps.find((g) => g.step === "verified")?.action).toBe("run-checks");
   });
 
-  it("is Verified once every check passes, and Proven by CI's test report", async () => {
+  it("reads every page of the commit's checks: a failure past the first hundred is a failure", async () => {
+    const many = Array.from({ length: 150 }, (_, i) => run(i === 120 ? "failure" : "success", `job ${i}`));
     await gh.change((s) => {
-      s.commitChecks = {
-        [own]: {
-          runs: [run("success", "lint"), run("success", "test")],
-          statuses: [{ context: "deploy", state: "success" }],
-        },
-      };
-      s.runs = [
-        {
-          id: 7,
-          headSha: own,
-          artifacts: { "test-report-ubuntu": { "junit.xml": junitXml([[FILE, "focus > returns", "passed"]]) } },
-        },
-      ];
+      s.commitChecks = { [own]: { runs: many, statuses: [] } };
+    });
+    expect(await rerun()).toMatchObject({ ok: true });
+    expect(pane().checks?.last).toMatchObject({ passed: false, command: "CI", output: "Failed: job 120" });
+    expect(evidenceState(onBranch())).toMatchObject({ verified: false, checkedHead: own });
+  });
+
+  it("is Verified once every check passes, and Proven by CI's test report, linked to the commit's checks", async () => {
+    await gh.change((s) => {
+      s.commitChecks = { [own]: { ...passing, statuses: [{ context: "deploy", state: "success" }] } };
+      s.runs = [report(7, own)];
     });
     expect(await rerun()).toMatchObject({ ok: true });
     expect(pane().checks?.last).toMatchObject({ passed: true, command: "CI" });
-    const ev = evidenceState(onBranch());
-    expect(ev).toMatchObject({ verified: true, proven: true, checkedHead: own });
+    expect(evidenceState(onBranch())).toMatchObject({ verified: true, proven: true, checkedHead: own });
+    expect(provenRuns(onBranch()).get(1)).toBe(commitChecksUrl(REPO, own));
+  });
+
+  it("reads CI's test report again until it is ready, then is Proven by it", async () => {
+    const next = await b.commit("Tidy focus", { "fixed.txt": "tidied\n" });
+    await gh.change((s) => {
+      s.commitPulls = { ...s.commitPulls, [next]: [1] };
+      s.commitChecks = { ...s.commitChecks, [next]: passing };
+      s.runs = [report(8, next, "in_progress")];
+    });
+    await b.read();
+    await w.until(() => evidenceState(onBranch()).checkedHead === next && pane().checks?.note !== undefined);
+    await w.until(() => pane().checks?.note === BUG_CHECKS_COPY.reportPending);
+    expect(evidenceState(onBranch())).toMatchObject({ verified: true, checkedHead: next });
+    // The proof from the earlier commit stands until this commit's report is read.
+    expect(provenRuns(onBranch()).get(1)).toBe(commitChecksUrl(REPO, own));
+    expect(pane().checks?.note).toBe(BUG_CHECKS_COPY.reportPending);
+
+    await gh.change((s) => {
+      s.runs = [report(8, next)];
+    });
+    intervalPasses();
+    await w.until(() => provenRuns(onBranch()).get(1) === commitChecksUrl(REPO, next) && !pane().checks?.note);
+    expect(evidenceState(onBranch())).toMatchObject({ verified: true, proven: true, checkedHead: next });
+    expect(provenRuns(onBranch()).get(1)).toBe(commitChecksUrl(REPO, next));
+    own = next;
+  });
+
+  it("runs its checks on this computer until a PR includes its commit, then reads CI", async () => {
+    const before = await runs();
+    const solo = await b.commit("Focus on send", { "fixed.txt": "on send\n" });
+    await b.read();
+    await w.until(() => evidenceState(onBranch()).checkedHead === solo && pane().checks?.running === false);
+    expect(evidenceState(onBranch())).toMatchObject({ verified: true, checkedHead: solo });
+    expect(pane().checks?.where).toBe(BUG_CHECKS_COPY.local);
+    expect(pane().checks?.last?.command).not.toBe("CI");
+    expect(await runs()).toBe(before + 1);
+
+    await gh.change((s) => {
+      s.commitPulls = { ...s.commitPulls, [solo]: [1] };
+      s.commitChecks = { ...s.commitChecks, [solo]: passing };
+      s.runs = [report(9, solo)];
+    });
+    expect(await rerun()).toMatchObject({ ok: true });
+    expect(pane().checks?.where).toBe(BUG_CHECKS_COPY.inCi);
+    expect(pane().checks?.last).toMatchObject({ passed: true, command: "CI" });
+    expect(await runs()).toBe(before + 1);
+    own = solo;
   });
 
   it("says when CI can't be read", async () => {

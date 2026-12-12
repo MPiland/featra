@@ -6,63 +6,43 @@ import { describe, expect, it } from "vitest";
 import {
   BUG_CHECKS_COPY,
   buildCardView,
-  cardsOnly,
   checksRecordedMessage,
+  codeCommitArgs,
   commitChecks,
-  firstParentLogArgs,
-  ownCommit,
-  parseFirstParentLog,
+  loggedCommit,
+  newestMergeArgs,
   setStatus,
   type CardChecks,
-  type FirstParentCommit,
   type OwnedCard,
 } from "../src/index.ts";
 import { at, config, feature, story } from "./fixtures.ts";
 
 const sha = (n: number) => String(n).repeat(40).slice(0, 40);
-const block = (commit: string, parents: string[], files: string[]) =>
-  `\x1e${commit}\x1f${parents.join(" ")}\n\n${files.join("\n")}\n`;
-const c = (n: number, files: string[], parents = 1): FirstParentCommit => ({ commit: sha(n), parents, files });
 const CARD = ".featra/cards/BUG-1-x.md";
-const OTHER = ".featra/cards/BUG-2-y.md";
 
-describe("a branch's first-parent log", () => {
-  it("is read newest first, with each commit's parents and the files it changed", () => {
-    const out = [
-      block(sha(3), [sha(2)], [CARD]),
-      block(sha(2), [sha(1), sha(9)], []),
-      block(sha(1), [], ["src/a.ts", CARD]),
-    ].join("");
-    expect(parseFirstParentLog(out)).toEqual([c(3, [CARD]), c(2, [], 2), c(1, ["src/a.ts", CARD], 0)]);
-    expect(parseFirstParentLog("")).toEqual([]);
-    expect(firstParentLogArgs("refs/heads/feature/2-x")).toContain("--first-parent");
-    expect(firstParentLogArgs("refs/heads/feature/2-x").at(-1)).toBe("refs/heads/feature/2-x");
-  });
-});
-
-describe("a bug's own commit", () => {
-  it("is the newest that changes more than cards", () => {
-    expect(ownCommit([c(3, [CARD]), c(2, ["src/fix.ts", CARD]), c(1, ["src/a.ts"])])).toBe(sha(2));
-    expect(ownCommit([c(2, ["src/fix.ts"]), c(1, [CARD])])).toBe(sha(2));
+// Which commit is the bug's own is git's to find, in a real repository: server test/bug-own-commit.test.ts.
+describe("the queries for a bug's own commit", () => {
+  it("ask git for the newest first-parent commit outside the cards folder, and the merges after it", () => {
+    const ref = "refs/heads/feature/2-x";
+    expect(codeCommitArgs(ref)).toEqual([
+      "log",
+      "--first-parent",
+      "-n1",
+      "--format=%H",
+      ref,
+      "--",
+      ":/",
+      ":(top,exclude).featra/cards",
+    ]);
+    expect(newestMergeArgs(ref, sha(1)).at(-1)).toBe(`${sha(1)}..${ref}`);
+    expect(newestMergeArgs(ref, null).at(-1)).toBe(ref);
+    expect(newestMergeArgs(ref, null)).toContain("--merges");
   });
 
-  it("isn't moved by a commit recording its own evidence or Accept, nor by another bug's", () => {
-    const fix = c(1, ["src/fix.ts"]);
-    // BUG-1's checks recorded, then BUG-2's: neither moves the other's own commit, so neither runs the other's again.
-    expect(ownCommit([c(3, [OTHER]), c(2, [CARD]), fix])).toBe(sha(1));
-    expect(cardsOnly(c(2, [CARD, OTHER]))).toBe(true);
-  });
-
-  it("is moved by a knowledge commit, a merge, or a commit that changes no file", () => {
-    expect(ownCommit([c(3, ["CONTEXT.md", CARD]), c(1, ["src/fix.ts"])])).toBe(sha(3));
-    expect(ownCommit([c(3, [CARD], 2), c(1, ["src/fix.ts"])])).toBe(sha(3));
-    expect(ownCommit([c(3, []), c(1, ["src/fix.ts"])])).toBe(sha(3));
-    expect(ownCommit([c(3, [CARD], 0)])).toBe(sha(3));
-  });
-
-  it("is the oldest read when every commit read is of cards alone, and none for no history", () => {
-    expect(ownCommit([c(3, [CARD]), c(2, [OTHER])])).toBe(sha(2));
-    expect(ownCommit([])).toBeNull();
+  it("read the one commit printed, and none for no output", () => {
+    expect(loggedCommit(`${sha(3)}\n`)).toBe(sha(3));
+    expect(loggedCommit("")).toBeNull();
+    expect(loggedCommit("fatal: bad revision")).toBeNull();
   });
 });
 
@@ -97,6 +77,15 @@ describe("GitHub's checks of a commit", () => {
     expect(commitChecks(null, statuses())).toBeNull();
     expect(commitChecks(runs(), { message: "Not Found" })).toBeNull();
     expect(BUG_CHECKS_COPY.waiting(sha(7))).toBe("CI hasn't reported on 7777777 yet.");
+  });
+
+  it("are unread when GitHub counts more than the answer lists, as a page left unread may hold a failure", () => {
+    const passing = run("test", "completed", "success");
+    expect(commitChecks({ total_count: 101, check_runs: [passing] }, statuses())).toBeNull();
+    expect(commitChecks(runs(passing), { total_count: 2, statuses: [status("ci", "success")] })).toBeNull();
+    expect(commitChecks(runs(passing), { total_count: 1, statuses: [status("ci", "success")] })?.verdict).toBe(
+      "passing",
+    );
   });
 
   it("are recorded, where no checkout has the branch, by a commit that says so", () => {

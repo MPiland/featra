@@ -62,7 +62,6 @@ export const CHECK_NOTES = {
     "The check command was changed in the project's config. Confirm it in Project settings; nothing runs until then.",
   testChanged: "The linked test command was changed in the project's config. Confirm it in Project settings.",
 } as const;
-const NOTES = CHECK_NOTES;
 
 /**
  * What runs `card`'s checks in `root`: its confirmed check command, else why nothing runs (none set, or one changed
@@ -76,7 +75,7 @@ export async function trustedChecks(settings: StoryChecksDeps["settings"], dir: 
   return {
     command: null,
     testCommand: null,
-    idle: config.checkCommand === null ? CHECKS_COPY.noCommand : NOTES.checkChanged,
+    idle: config.checkCommand === null ? CHECKS_COPY.noCommand : CHECK_NOTES.checkChanged,
   };
 }
 
@@ -93,7 +92,7 @@ export async function runChecksIn(
   stale: () => boolean,
 ) {
   const main = await run(trusted.command, root);
-  const without = config.linkedTestCommand === null ? LINKED_NOTES.noTemplate : NOTES.testChanged;
+  const without = config.linkedTestCommand === null ? LINKED_NOTES.noTemplate : CHECK_NOTES.testChanged;
   const linked = await runLinkedTests({ card, template: trusted.testCommand, without, root, run, stale });
   const passed = main.code === 0;
   const output = passed ? linked.failures : `${main.timedOut ? "Timed out.\n" : ""}${main.output}`;
@@ -152,9 +151,9 @@ export function createStoryChecks({
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
-    if (!scan || !config || !found?.root || found.owned.owner.kind !== "worktree") return NOTES.gone;
-    if (!checksApply(found.owned.card, config)) return NOTES.gone;
-    if (checksWhere(config, await settings.github(dir)) !== "local") return NOTES.ci;
+    if (!scan || !config || !found?.root || found.owned.owner.kind !== "worktree") return CHECK_NOTES.gone;
+    if (!checksApply(found.owned.card, config)) return CHECK_NOTES.gone;
+    if (checksWhere(config, await settings.github(dir)) !== "local") return CHECK_NOTES.ci;
     const trusted = await trustedChecks(settings, dir, config);
     if (trusted.command === null) {
       await show(dir, id, { ...blank(), idle: trusted.idle });

@@ -7,7 +7,7 @@
  * the window socket, the real services, agent socket, card lane and work-format rules; only the Agent SDK and the clock
  * are faked, and the check command is a small Node script of the project.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -16,77 +16,29 @@ import {
   evidenceState,
   handInOf,
   parseCard,
-  serializeCard,
-  setStatus,
   type CardView,
   type Inbox,
   type KnowledgeChange,
 } from "@featra/work-format";
 import { acceptKnowledgeMessage } from "../src/knowledge-accept.ts";
+import { bugBranch, type BugBranch } from "./bug-branch.ts";
+import { checkCounter } from "./bug-check-command.ts";
 import { storyWorld, type Client, type StoryWorld } from "./story-fixture.ts";
 
 let w: StoryWorld;
+let b: BugBranch;
 let lead: Client;
 let feature = "";
-const git = (...args: string[]) => w.repo.git(w.repo.main, ...args).trim();
-const runsLog = () => join(w.repo.root, "runs.log");
-/** How many times the check command has run. */
-const runs = async () => (await readFile(runsLog(), "utf8").catch(() => "")).split("\n").filter(Boolean).length;
-
-/** The project's check: it fails until the fix is in, and counts its runs outside the checkout it runs in. */
-const check = () => `const fs = require("fs");
-fs.appendFileSync(${JSON.stringify(runsLog())}, "x\\n");
-if (!fs.existsSync("fixed.txt")) { console.log("still loses focus"); process.exit(1); }
-`;
-
-/** The card file of bug `id` on the feature's branch. */
-const fileOf = (id: string) =>
-  `.featra/cards/${
-    git("ls-tree", "--name-only", `${feature}:.featra/cards`)
-      .split("\n")
-      .find((n) => n.startsWith(`${id}-`)) ?? ""
-  }`;
-const onBranch = (id: string) => parseCard(git("show", `${feature}:${fileOf(id)}`));
-
-/** Commits `files` (and the bug's card, when given) on the feature's branch, where nobody has it checked out. */
-async function commit(message: string, files: Record<string, string>, card?: { id: string; status: string }) {
-  const path = card ? fileOf(card.id) : "";
-  const moved = card ? setStatus(onBranch(card.id), card.status, "dev-lead", "2026-11-10T12:00:00Z") : null;
-  await w.repo.commitOn(
-    feature,
-    async (tree) => {
-      for (const [name, text] of Object.entries(files)) await writeFile(join(tree, name), text);
-      if (moved) await writeFile(join(tree, path), serializeCard(moved));
-    },
-    message,
-  );
-  return git("rev-parse", feature);
-}
-
-async function fileBug(title: string) {
-  const filed = await w.window.ask("bug.file", {
-    dir: w.dir,
-    title,
-    description: "",
-    cause: "FEAT-2",
-    placement: "feature:FEAT-2",
-  });
-  return (filed.result as { id: string }).id;
-}
-
-/** The card pane's watch of bug `id`: what it was last pushed. */
-async function paneOf(id: string) {
-  const answered = await w.window.ask("card.watch", { dir: w.dir, id });
-  const watch = answered.id as number;
-  return () =>
-    w.window.socket.frames
-      .filter((f) => f.event === "card.view" && f.watch === watch)
-      .map((f) => f.data as CardView)
-      .at(-1) ?? (answered.result as CardView);
-}
-
-/** Featra reads the project again, as a file watcher would make it on a new commit. */
-const read = () => w.window.ask("checks.load", { dir: w.dir });
+const git = (...args: string[]) => b.git(...args);
+const fileOf = (id: string) => b.fileOf(id);
+const onBranch = (id: string) => b.onBranch(id);
+const commit = (message: string, files: Record<string, string>, card?: { id: string; status: string }) =>
+  b.commit(message, files, card ? [card] : []);
+const fileBug = (title: string) => b.fileBug(title);
+const paneOf = (id: string) => b.paneOf(id);
+const read = () => b.read();
+let runs: () => Promise<number>;
+let check: () => string;
 
 const NOTE: KnowledgeChange = { kind: "note", topic: "Focus", note: "The composer takes focus back after a send." };
 
@@ -95,7 +47,9 @@ beforeAll(async () => {
     drafted: true,
     config: "knowledge: propose\nchecksWhere: local\ncheckCommand: node check.cjs\n",
   });
-  feature = git("for-each-ref", "--format=%(refname:short)", "refs/heads/feature/").split("\n")[0]!;
+  b = bugBranch(w);
+  feature = b.feature;
+  ({ runs, check } = checkCounter(w));
   lead = await w.agentOf(w.drafter);
   const confirmed = await w.window.ask("checks.set", { dir: w.dir, patch: { confirm: ["command"] } });
   if (confirmed.ok !== true) throw new Error("The check command wasn't confirmed.");
@@ -154,6 +108,8 @@ describe("a bug in Acceptance on a branch nobody has checked out", () => {
   });
 
   it("moves to Done on Accept, and holds the feature's approval no more", async () => {
+    // Acceptance on: Verified alone leaves it waiting for the user.
+    expect(onBranch(bug).status).toBe("Acceptance");
     expect(pane().gaps.find((g) => g.step === "accepted")?.action).toBe("accept");
     expect(await w.window.ask("story.accept", { dir: w.dir, id: bug })).toMatchObject({ ok: true });
     const done = onBranch(bug);

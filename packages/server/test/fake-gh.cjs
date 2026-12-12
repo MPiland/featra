@@ -212,10 +212,21 @@ if (first === "--version") {
 } else if (first === "api" && /^repos\/[^/]+\/[^/]+\/commits\/[0-9a-f]+\/(check-runs|status)(\?|$)/.test(second)) {
   // A commit's check runs and statuses, as the REST API lists them (STORY-100); signed out, gh reads nothing.
   if (!state.signedIn) fail("You are not logged into any GitHub hosts. To log in, run: gh auth login");
-  const [, , , , sha, what] = second.split("?")[0].split("/");
+  // One page at a time, `per_page` (30 by default, at most 100) from `page` (1 by default), as GitHub pages them.
+  const [route, query = ""] = second.split("?");
+  const [, , , , sha, what] = route.split("/");
+  const params = new URLSearchParams(query);
+  const size = Math.min(Number(params.get("per_page") ?? 30), 100);
+  const page = (list) => list.slice((Number(params.get("page") ?? 1) - 1) * size).slice(0, size);
   const at = (state.commitChecks ?? {})[sha] ?? { runs: [], statuses: [] };
-  if (what === "check-runs") out({ total_count: at.runs.length, check_runs: at.runs });
-  else out({ state: "pending", statuses: at.statuses });
+  if (what === "check-runs") out({ total_count: at.runs.length, check_runs: page(at.runs) });
+  else out({ state: "pending", total_count: at.statuses.length, statuses: page(at.statuses) });
+} else if (first === "api" && /^repos\/[^/]+\/[^/]+\/commits\/[0-9a-f]+\/pulls$/.test(second)) {
+  // The PRs that include a commit (STORY-100): those `commitPulls` lists for it.
+  if (!state.signedIn) fail("You are not logged into any GitHub hosts. To log in, run: gh auth login");
+  const sha = second.split("/")[4];
+  const numbers = (state.commitPulls ?? {})[sha] ?? [];
+  out(state.prs.filter((p) => numbers.includes(p.number)).map((p) => ({ number: p.number, html_url: p.url })));
 } else {
   fail(`unknown command: ${args.join(" ")}`);
 }

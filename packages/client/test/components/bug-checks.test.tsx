@@ -7,7 +7,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { GAP_COPY } from "@featra/work-format/evidence-ladder";
-import type { Card, CardChecks } from "@featra/work-format";
+import { BUG_CHECKS_COPY, type Card, type CardChecks } from "@featra/work-format";
 import { CARD_COPY } from "../../src/card-pane.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 import { PROJECT, renderApp, type HostOptions } from "../harness.tsx";
@@ -30,7 +30,7 @@ async function openAway(card: Card, host: HostOptions = {}) {
   const app = renderApp({
     ...host,
     away: [card.id],
-    cardChecks: { [card.id]: FAILED },
+    cardChecks: host.cardChecks ?? { [card.id]: FAILED },
     cards: { [PROJECT.dir]: [FEATURE, card] },
   });
   await screen.findByRole("region", { name: "Work list" });
@@ -48,6 +48,13 @@ describe("a bug's checks on a branch nobody has checked out", () => {
     const gaps = within(pane).getByRole("group", { name: EVIDENCE_COPY.gaps });
     await user.click(within(gaps).getByRole("button", { name: GAP_COPY.actions["run-checks"] }));
     await waitFor(() => expect(calls).toContain(`rerunChecks:${PROJECT.dir}:BUG-3`));
+  });
+
+  it("say where they run, when that depends on whether a PR includes the bug's commit", async () => {
+    const where = { ...FAILED, where: BUG_CHECKS_COPY.local };
+    const { pane } = await openAway(BUG, { cardChecks: { [BUG.id]: where } });
+    const checks = await within(pane).findByRole("region", { name: CARD_COPY.checks.title });
+    expect(within(checks).getByText(BUG_CHECKS_COPY.local)).toBeTruthy();
   });
 
   it("offers a story's none while it is read-only", async () => {

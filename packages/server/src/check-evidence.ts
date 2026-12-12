@@ -8,12 +8,13 @@
  * branch it is recorded by a commit of its card alone, which leaves that own commit where it was.
  */
 import {
+  bugChecksApply,
   checksApply,
   checksRecordedMessage,
-  firstParentLogArgs,
-  ownCommit,
+  codeCommitArgs,
+  loggedCommit,
+  newestMergeArgs,
   parseCard,
-  parseFirstParentLog,
   serializeCard,
   toIso,
   withCheckEvidence,
@@ -63,8 +64,20 @@ export function recordEvidence(
 
 /** The own commit of bug `owned` (ADR 0068): the newest on its branch that changes more than cards; null when gone. */
 export async function ownCommitOf(git: MergeGit, scan: Scan, owned: OwnedCard): Promise<string | null> {
-  const log = await git.git(scan.collected.paths.top, firstParentLogArgs(`refs/heads/${branchOf(scan, owned)}`));
-  return log.code === 0 ? ownCommit(parseFirstParentLog(log.stdout)) : null;
+  return ownCommitAt(git, scan.collected.paths.top, `refs/heads/${branchOf(scan, owned)}`);
+}
+
+/**
+ * The own commit at `ref` (ADR 0068): the newest first-parent commit that changes more than cards, or a merge newer
+ * than it. Null when the branch is gone or has commits of cards alone: never a commit of cards.
+ */
+export async function ownCommitAt(git: MergeGit, top: string, ref: string): Promise<string | null> {
+  const logged = async (args: string[]) => {
+    const out = await git.git(top, args);
+    return out.code === 0 ? loggedCommit(out.stdout) : null;
+  };
+  const code = await logged(codeCommitArgs(ref));
+  return (await logged(newestMergeArgs(ref, code))) ?? code;
 }
 
 /** How often a bug's record is tried again when its branch moved, or was checked out, while it was written. */
@@ -87,7 +100,7 @@ export function recordBugEvidence(
       const current = await scan(dir);
       const found = ownedIn(current, id);
       const config = current?.collected.config;
-      if (!current || !found || found.owned.ownerUnread || !config || !checksApply(found.owned.card, config)) {
+      if (!current || !found || found.owned.ownerUnread || !config || !bugChecksApply(found.owned.card, config)) {
         return false;
       }
       const own = await ownCommitOf(git, current, found.owned);
@@ -105,7 +118,7 @@ export function recordBugEvidence(
       const shown = tip && (await git.git(top, ["show", `${tip}:${found.owned.path}`]));
       if (!tip || !shown || shown.code !== 0) return false;
       const card = parseCard(shown.stdout);
-      if (!checksApply(card, config)) return false;
+      if (!bugChecksApply(card, config)) return false;
       const next = settle(card);
       if (next === card) return true;
       const input = { path: found.owned.path, text: serializeCard(next), message: checksRecordedMessage(id) };

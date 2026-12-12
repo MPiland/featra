@@ -25,7 +25,8 @@ export type Execute = (dir: string, id: string, stale: () => boolean, asked: boo
 export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 export const blankChecks = (): CardChecks => ({ running: false, idle: null, last: null, failedAcs: [], note: null });
 
-const FAILED = "Checks couldn't run: ";
+/** What a card says before why its checks couldn't run. */
+export const CHECKS_FAILED = "Checks couldn't run: ";
 const NONE: Execute = async () => null;
 
 export function createCheckRequests(
@@ -73,7 +74,7 @@ export function createCheckRequests(
             ...(states.get(key) ?? blankChecks()),
             running: false,
             idle: null,
-            note: `${FAILED}${why}`,
+            note: `${CHECKS_FAILED}${why}`,
           });
           await scan(dir).catch(() => null);
           refusal = null;

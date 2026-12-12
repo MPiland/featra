@@ -22,7 +22,7 @@ import type { ChecksWhere, GithubDetection } from "./checks-types.ts";
 import { isRecord } from "./utils/guards.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 
-export { checksApply, inReview, reviewStage } from "./review-stages.ts";
+export { bugChecksApply, checksApply, inReview, reviewStage } from "./review-stages.ts";
 
 export const CHECKS_COPY = {
   ci: "Public on GitHub with workflows, so CI runs the checks.",

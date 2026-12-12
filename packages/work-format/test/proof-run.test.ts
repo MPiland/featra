@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCardView,
   ciRunUrl,
+  commitChecksUrl,
   LOCAL_RUN,
   normalizeCardView,
   parseCard,
@@ -139,6 +140,29 @@ describe("the proving run kept with the proof (AC4)", () => {
     expect([...provenRuns(prove({ ...card, pr: null }, [{ ac: 1, passed: true, run: LOCAL_RUN }]))]).toEqual([
       [1, LOCAL_RUN],
     ]);
+  });
+});
+
+describe("a bug's proof from CI (STORY-100)", () => {
+  const CHECKS = `https://github.com/acme/app/commit/${HEAD}/checks`;
+  const bug: Card = { ...card, id: "BUG-1", type: "bug", pr: null };
+
+  it("keeps the commit's checks page, as a bug has no PR to link a run from", () => {
+    expect(commitChecksUrl("acme/app", HEAD)).toBe(CHECKS);
+    expect(commitChecksUrl("acme/app", "nope")).toBeNull();
+    expect(commitChecksUrl("acme app", HEAD)).toBeNull();
+    const next = prove(bug, [{ ac: 1, passed: true, run: CHECKS }]);
+    expect(provenRuns(next).get(1)).toBe(CHECKS);
+    expect(normalizeCardView(JSON.parse(JSON.stringify(viewOf(next))))?.acs[0]?.run).toBe(CHECKS);
+  });
+
+  it("refuses a checks page of another repository than the card's PR, or that isn't one commit's", () => {
+    const other = `https://github.com/other/app/commit/${HEAD}/checks`;
+    expect([...provenRuns(prove(card, [{ ac: 1, passed: true, run: other }]))]).toEqual([]);
+    expect(provenRuns(prove(card, [{ ac: 1, passed: true, run: CHECKS }])).get(1)).toBe(CHECKS);
+    for (const run of [`${CHECKS}/x`, `https://github.com/acme/app/commit/main/checks`, `http://github.com/acme/app`]) {
+      expect([...provenRuns(prove(bug, [{ ac: 1, passed: true, run }]))]).toEqual([]);
+    }
   });
 });
 

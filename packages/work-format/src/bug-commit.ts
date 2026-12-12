@@ -10,49 +10,38 @@ import { checksVerdict, entryVerdict } from "./prs.ts";
 import type { PrChecks } from "./prs-types.ts";
 import { isRecord } from "./utils/guards.ts";
 
-/** One commit of a branch's first-parent history: itself, how many parents it has, the files it changed. */
-export interface FirstParentCommit {
-  commit: string;
-  parents: number;
-  files: string[];
-}
-
-/** How many commits back a bug's own commit is looked for. */
-export const OWN_COMMIT_DEPTH = 200;
-
-/** The `git log` arguments whose output `parseFirstParentLog` reads, for `ref`. */
-export const firstParentLogArgs = (ref: string): string[] => [
+/**
+ * The `git log` arguments, run at the repository's top, for the newest first-parent commit of `ref` that changes a file
+ * outside the cards folder: git walks the history itself, however many commits of cards alone lie on top.
+ */
+export const codeCommitArgs = (ref: string): string[] => [
   "log",
   "--first-parent",
-  `-n${OWN_COMMIT_DEPTH}`,
-  "--format=%x1e%H%x1f%P",
-  "--name-only",
-  "--no-renames",
+  "-n1",
+  "--format=%H",
   ref,
+  "--",
+  ":/",
+  `:(top,exclude)${CARDS_DIR}`,
 ];
 
-/** The commits of `firstParentLogArgs`' output, newest first. */
-export function parseFirstParentLog(out: string): FirstParentCommit[] {
-  return out.split("\x1e").flatMap((block) => {
-    const [head = "", ...files] = block.split(/\r?\n/);
-    const [commit = "", parents = ""] = head.split("\x1f");
-    if (!/^[0-9a-f]{7,64}$/i.test(commit.trim())) return [];
-    return [
-      { commit: commit.trim(), parents: parents.split(" ").filter(Boolean).length, files: files.filter(Boolean) },
-    ];
-  });
-}
-
-/** Whether `c` changes cards and nothing else: one parent, and every file it changes under the cards folder. */
-export const cardsOnly = (c: FirstParentCommit): boolean =>
-  c.parents === 1 && c.files.length > 0 && c.files.every((f) => f.startsWith(`${CARDS_DIR}/`));
-
 /**
- * The bug's own commit in `history` (newest first): the first that changes more than cards. When every commit read is
- * of cards alone, the oldest read; null for no history.
+ * The `git log` arguments for the newest merge on `ref`'s first-parent history, newer than `after` when given: a merge
+ * moves a bug's own commit whatever files it brings in.
  */
-export function ownCommit(history: readonly FirstParentCommit[]): string | null {
-  return (history.find((c) => !cardsOnly(c)) ?? history.at(-1))?.commit ?? null;
+export const newestMergeArgs = (ref: string, after: string | null): string[] => [
+  "log",
+  "--first-parent",
+  "--merges",
+  "-n1",
+  "--format=%H",
+  after ? `${after}..${ref}` : ref,
+];
+
+/** The commit a `git log -n1 --format=%H` printed; null for none. */
+export function loggedCommit(out: string): string | null {
+  const commit = out.trim();
+  return /^[0-9a-f]{7,64}$/i.test(commit) ? commit : null;
 }
 
 /** What GitHub reports for one commit, as one verdict, and the names of what failed. */
@@ -61,10 +50,15 @@ export interface CommitChecks {
   failing: string[];
 }
 
-/** The entries of a GitHub list answer at `key` (`check_runs`, `statuses`); null when it isn't one. */
+/**
+ * The entries of a GitHub list answer at `key` (`check_runs`, `statuses`); null when it isn't one, or when it holds
+ * fewer than its `total_count`: a page left unread may hold a failure.
+ */
 function listOf(raw: unknown, key: string): unknown[] | null {
   const list = isRecord(raw) ? raw[key] : undefined;
-  return Array.isArray(list) ? list : null;
+  if (!isRecord(raw) || !Array.isArray(list)) return null;
+  const total = raw.total_count;
+  return typeof total === "number" && total > list.length ? null : list;
 }
 
 const nameOf = (entry: unknown): string => {
@@ -75,7 +69,8 @@ const nameOf = (entry: unknown): string => {
 
 /**
  * Every check GitHub reports for a commit (the check runs and commit statuses REST answers) as one verdict: all must
- * pass, a failure wins over one still running, and none at all is `none`. Null when either answer can't be read.
+ * pass, a failure wins over one still running, and none at all is `none`. Null when either answer can't be read, or
+ * lists fewer than GitHub counts.
  */
 export function commitChecks(runs: unknown, statuses: unknown): CommitChecks | null {
   const a = listOf(runs, "check_runs");
@@ -97,5 +92,8 @@ export const BUG_CHECKS_COPY = {
   ci: "CI",
   waiting: (commit: string) => `CI hasn't reported on ${commit.slice(0, 7)} yet.`,
   unread: "CI couldn't be read. Is gh signed in?",
+  reportPending: "CI's test report isn't ready yet.",
+  local: "Checks run on this computer until a PR includes this commit.",
+  inCi: "Checks run in CI on this commit's PR.",
   failing: (names: readonly string[]) => (names.length > 0 ? `Failed: ${names.join(", ")}` : ""),
 } as const;

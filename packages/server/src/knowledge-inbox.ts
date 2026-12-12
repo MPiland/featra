@@ -1,9 +1,8 @@
 /**
  * The Inbox's knowledge to review (STORY-99, ADR 0067). A merged story's (or a done bug's, STORY-100) changes that wait
  * on its card are one Inbox item, read from each open project's scan, so it holds across a restart and outlives the
- * story's branch: a merged
- * story's card is on the branch it merged into, never its own, even while a worktree kept after the merge still holds a
- * copy (`landedOf`). Approve writes the changes the review keeps, change by change (work-format's `approveHandIn`),
+ * story's branch: a merged story's card is on the branch it merged into, never its own, even while a worktree kept
+ * after the merge still holds a copy (`landedOf`). Approve writes the changes the review keeps, change by change (work-format's `approveHandIn`),
  * with the card, as one commit on that branch, made by plumbing as Accept's knowledge commit is (STORY-98): a checkout
  * that has the branch is fast-forwarded, which git refuses when one of those files has changes there. The card is read
  * at the branch's tip and must be the one the Inbox listed; a copy of it with changes not committed, where the branch

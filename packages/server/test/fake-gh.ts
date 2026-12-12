@@ -67,6 +67,8 @@ export interface FakeGhState {
   downloadFails?: string;
   /** Each commit's check runs and commit statuses, as the REST API lists them (STORY-100). */
   commitChecks?: Record<string, { runs: unknown[]; statuses: unknown[] }>;
+  /** The numbers of the PRs (of `prs`) that include each commit (STORY-100). */
+  commitPulls?: Record<string, number[]>;
 }
 
 /** A workflow run of one commit, with its artifacts: each a map of a file's path inside it to the file's text. */
