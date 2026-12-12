@@ -3,7 +3,7 @@
  * branch for a card on main, read at its tip now with a copy of the branch there to plan on. Shared by Accept's
  * knowledge and the Inbox's Approve, so both read and name the branch alike.
  */
-import type { OwnedCard } from "@featra/work-format";
+import { isMerged, type OwnedCard, type StoredHandIn } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { treeCopy } from "./knowledge-copy.ts";
 import type { createMergeGit } from "./merge-git.ts";
@@ -15,8 +15,11 @@ type MergeGit = ReturnType<typeof createMergeGit>;
 export const outsideOnBranch = (file: string) =>
   `${file} is a link on the branch, so the knowledge changes can't be written.`;
 
-/** Who the entries name when the hand-in didn't say which session made it: the user who reviewed them. */
-export const BY_USER = "Reviewed by the user";
+/**
+ * Who the entries of `stored` name: the session that handed them in, or, when the hand-in didn't say, the user, by
+ * what they did with them: "Accepted" at Accept, "Reviewed" in the Inbox.
+ */
+export const sessionOf = (stored: StoredHandIn, act: "Accepted" | "Reviewed") => stored.from ?? `${act} by the user`;
 
 export type TreeCopy = ReturnType<typeof treeCopy>;
 
@@ -32,6 +35,19 @@ export interface BranchTip {
   branch: string;
   tip: string;
   copy: TreeCopy;
+}
+
+/**
+ * Where a merged story's card lives for the Inbox: the branch it merged into, its last merge says which. A story
+ * worktree git still has (a locked folder, or files of its own not committed) keeps owning the card in the scan, as
+ * branch rules never mark a story worktree merged; the merge put the card on that branch all the same. Null for a card
+ * a story worktree owns that hasn't merged: its knowledge isn't the Inbox's yet. Any other owner is as it is.
+ */
+export function landedOf(owned: OwnedCard): OwnedCard | null {
+  if (owned.owner.kind !== "worktree") return owned;
+  if (!isMerged(owned.card)) return null;
+  const into = owned.card.history.findLast((e) => e.field === "merged")?.to;
+  return typeof into === "string" && into ? { ...owned, owner: { kind: "feature", branch: into } } : null;
 }
 
 /** The branch the knowledge of `owned` lands on: its owner's, the base branch for a card on main. */

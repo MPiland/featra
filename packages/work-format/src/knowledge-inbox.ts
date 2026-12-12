@@ -46,6 +46,8 @@ export const KNOWLEDGE_INBOX_MESSAGES = {
   edited: (id: string) =>
     `${id}'s card has changes that aren't committed yet, so nothing was written. Commit or undo them, then try again.`,
   taken: (name: string, file: string) => `${file} already has "${name}". Give it another name.`,
+  /** The plan refused the changes without saying why. */
+  unplanned: "The knowledge changes couldn't be written. Try again.",
 } as const;
 
 /**
@@ -94,7 +96,9 @@ export function problemsByChange(
     if (i === null || i < 0 || i >= changes) whole.push(problem);
     else bad.set(i, [...(bad.get(i) ?? []), unnumbered(problem)]);
   }
-  if (whole.length > 0 || bad.size === 0) return { error: (whole.length ? whole : errors).join(" ") };
+  if (whole.length > 0 || bad.size === 0) {
+    return { error: (whole.length ? whole : errors).join(" ") || KNOWLEDGE_INBOX_MESSAGES.unplanned };
+  }
   return bad;
 }
 

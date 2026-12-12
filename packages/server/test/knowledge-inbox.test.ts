@@ -6,6 +6,7 @@
  * worktrees, work watch and work-format rules; only the Agent SDK, the clock and GitHub (a bare remote) are faked.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -14,12 +15,15 @@ import {
   handInOf,
   isMerged,
   KNOWLEDGE_INBOX_MESSAGES,
+  nextHandIn,
   parseCard,
   planHandIn,
   reviewWaits,
+  serializeCard,
   setStatus,
   unnumbered,
   withCheckEvidence,
+  withHandIn,
   type Inbox,
   type KnowledgeChange,
 } from "@featra/work-format";
@@ -70,6 +74,12 @@ async function listedNow() {
 const FIX: KnowledgeChange = { kind: "term", term: "Hand-in", definition: "What a session learned.", fix: true };
 const NOTE: KnowledgeChange = { kind: "note", topic: "Unit suites", note: "Run them one at a time." };
 const REVIEW: KnowledgeChange = { kind: "term", term: "Review", definition: "What the user does in the Inbox." };
+const DECISION: KnowledgeChange = {
+  kind: "decision",
+  decision: "Review in the Inbox",
+  why: "Merged work.",
+  rejected: [],
+};
 const WATCH = 777;
 
 beforeAll(async () => {
@@ -138,7 +148,11 @@ describe("a merged story's knowledge in the Inbox", () => {
   it("is one Inbox item once merged, listing each change, its card on the feature's branch", async () => {
     finish(run, "Done.");
     await w.until(async () => (await w.sessions()).find((c) => c.story?.id === "STORY-5")?.running === false);
+    // A locked folder (as one in use on Windows is) keeps the story's worktree after the merge: its card is still read
+    // from there, yet it has merged, so its knowledge is the Inbox's, on the feature's branch.
+    git(w.repo.main, "worktree", "lock", five());
     expect(await ask("story.merge")).toMatchObject({ ok: true });
+    expect(existsSync(five())).toBe(true);
     const frame = await pushed(WATCH, (inbox) => changesOf(inbox).length === 3);
     const item = frame.data?.knowledge?.[0];
     expect(item).toMatchObject({ project: w.dir, card: "STORY-5", title: "Spawn five" });
@@ -216,7 +230,11 @@ describe("a merged story's knowledge in the Inbox", () => {
 
   it("drops what waits on Dismiss, writing no knowledge file, and the item goes", async () => {
     const notes = onFeature("NOTES.md");
+    // Dismiss writes no knowledge, so it says nothing of GitHub, and doesn't reach it: nothing is fetched.
+    const tracked = `refs/remotes/origin/${feature}`;
+    git(w.repo.main, "update-ref", "-d", tracked);
     expect(await ask("knowledge.dismiss")).toMatchObject({ ok: true, result: null });
+    expect(git(w.repo.main, "for-each-ref", tracked)).toBe("");
     expect(git(w.repo.main, "log", "-1", "--format=%s", feature)).toBe(dismissedMessage("STORY-5"));
     expect(git(w.repo.main, "show", "--name-only", "--format=", feature)).toMatch(/^\.featra\/cards\/STORY-5-[^\n]*$/);
     expect(onFeature("NOTES.md")).toBe(notes);
@@ -226,6 +244,30 @@ describe("a merged story's knowledge in the Inbox", () => {
       ok: false,
       error: KNOWLEDGE_INBOX_MESSAGES.gone("STORY-5"),
     });
+  });
+
+  it("names the user who reviewed it in an entry whose hand-in names no session", async () => {
+    // A decision waiting on the merged card as one handed in before sessions were named: it doesn't say which made it.
+    const none = { "CONTEXT.md": null, "decisions.md": null, "open-questions.md": null, "NOTES.md": null };
+    const planned = planHandIn(none, [DECISION], {
+      card: "STORY-5",
+      date: "2026-11-10",
+      session: "x",
+      newId: () => "a",
+      adrs: [],
+    });
+    if (!planned.ok) throw new Error(planned.errors.join("\n"));
+    const card = cardOnFeature();
+    const waiting = serializeCard(withHandIn(card, nextHandIn(handInOf(card), "inbox", planned.records)));
+    const file = cardPath("STORY-5");
+    await w.repo.commitOn(feature, (tree) => writeFile(join(tree, file), waiting), "Handed in");
+    // The story's worktree, kept after the merge, has the same copy, which the scan reads.
+    await writeFile(join(five(), file), waiting);
+    await pushed(WATCH, (inbox) => changesOf(inbox).length === 1);
+
+    const review = [{ id: changeId(DECISION), keep: true }];
+    expect(await ask("knowledge.approve", { review })).toMatchObject({ ok: true, result: { written: 1, unfit: 0 } });
+    expect(onFeature("decisions.md")).toContain("  - Session: Reviewed by the user\n");
   });
 
   it("is kept for the Inbox under Read only, even with acceptance on", async () => {

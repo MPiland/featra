@@ -12,8 +12,11 @@ interface KnowledgeInboxItemProps {
   /** The project's name, as the Inbox shows it. */
   project: string;
   actions: KnowledgeActions;
-  /** What a done Approve said, for the Inbox to show, and keep showing once the item has gone. */
-  onApproved: (text: string) => void;
+  /**
+   * What a done Approve said, for the Inbox to show, and keep showing once the item has gone; null as the user next
+   * acts on it (Approve or Dismiss), which clears what was said.
+   */
+  onApproved: (text: string | null) => void;
 }
 
 /** What Approve said: its count, then how far ahead of GitHub that left the branch, when it did. */
@@ -49,6 +52,7 @@ export function KnowledgeInboxItem({ item, project, actions, onApproved }: Knowl
   }
   const approve = () =>
     run(async () => {
+      onApproved(null);
       const r = await actions.approveKnowledge(item.project, item.card, review ?? []);
       if (r.ok) onApproved(approvedText(r));
       return r;
@@ -104,7 +108,10 @@ export function KnowledgeInboxItem({ item, project, actions, onApproved }: Knowl
             size="sm"
             disabled={busy}
             label={KNOWLEDGE_INBOX_COPY.dismissLabel(item.card)}
-            onClick={() => setAsking(true)}
+            onClick={() => {
+              onApproved(null);
+              setAsking(true);
+            }}
           >
             {KNOWLEDGE_INBOX_COPY.dismiss}
           </Button>

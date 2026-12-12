@@ -32,7 +32,7 @@ import type { runGit } from "./git-run.ts";
 import {
   branchOf,
   branchTip,
-  BY_USER,
+  sessionOf,
   outsideOnBranch,
   tipOf,
   type BranchTip,
@@ -118,7 +118,7 @@ export function createKnowledgeAccept({
     const plan = planHandIn(read.files, kept.value, {
       card: card.id,
       date: now().toISOString().slice(0, 10),
-      session: stored.from ?? BY_USER,
+      session: sessionOf(stored, "Accepted"),
       newId,
       adrs: read.adrs,
       adrIndex: read.index,

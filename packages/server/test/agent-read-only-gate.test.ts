@@ -5,8 +5,9 @@
  * refused for want of its service instead, which shows it got past.
  */
 import { beforeEach, describe, expect, it } from "vitest";
-import type { AgentMethod, KnowledgePermission } from "@featra/work-format";
+import { AGENT_METHODS, type KnowledgePermission } from "@featra/work-format";
 import { AGENT_MESSAGES, createAgentBridge } from "../src/agent-bridge.ts";
+import { OWN_REFUSAL, UNDER_READ_ONLY } from "../src/agent-read-only.ts";
 import { createLogWriter } from "../src/log-writer.ts";
 
 const settings: { knowledge: KnowledgePermission } = { knowledge: "read-only" };
@@ -26,21 +27,11 @@ const bridge = () =>
     writer,
   });
 
-/** The calls that write, or wait on the user, which say nothing of Read only themselves. */
-const GATED: AgentMethod[] = [
-  "feature.summary",
-  "feature.changesHandled",
-  "bug.report",
-  "uat.scenarios",
-  "uat.routeFailure",
-  "uat.routeFeedback",
-  "uat.markAffected",
-  "session.message",
-  "checks.propose",
-  "story.requestMerge",
-  "action.request",
-  "browser.call",
-];
+/**
+ * The calls that write, or wait on the user, which say nothing of Read only themselves: every agent call but those Read
+ * only lets through and those that refuse it themselves, so a new call is held to Read only here as it is added.
+ */
+const GATED = AGENT_METHODS.filter((m) => !UNDER_READ_ONLY.has(m) && !OWN_REFUSAL.has(m));
 
 beforeEach(() => {
   settings.knowledge = "read-only";
@@ -57,6 +48,7 @@ describe("a Read only chat's agent calls", () => {
   });
 
   it("are refused for every call that writes or asks the user", async () => {
+    expect(GATED).toEqual(expect.arrayContaining(["feature.summary", "bug.report", "session.message", "browser.call"]));
     for (const method of GATED) {
       await expect(bridge().call("chat-1", method, {}), method).rejects.toThrow(AGENT_MESSAGES.readOnly);
     }

@@ -16,6 +16,7 @@ import {
   parseCard,
   serializeCard,
   setStatus,
+  withHandIn,
   type KnowledgeChange,
 } from "@featra/work-format";
 import { acceptKnowledgeMessage } from "../src/knowledge-accept.ts";
@@ -147,6 +148,30 @@ describe("accepting a bug whose hand-in waits for review", () => {
       error: ACCEPT_MESSAGES.accepted(bug),
     });
     expect(git("rev-parse", feature)).toBe(tip);
+  });
+
+  it("names the user who accepted it in an entry whose hand-in names no session", async () => {
+    const filed = await w.window.ask("bug.file", {
+      dir: w.dir,
+      title: "Lost sort",
+      description: "",
+      cause: "FEAT-2",
+      placement: "feature:FEAT-2",
+    });
+    bug = (filed.result as { id: string }).id;
+    const id = Math.floor(Math.random() * 1e9);
+    lead.socket.send({ id, method: "knowledge.handIn", params: { card: bug, changes: [DECISION] } });
+    expect(await lead.socket.next((f) => f.id === id)).toMatchObject({ ok: true, result: { state: "pending" } });
+    // The hand-in as one made before sessions were named: it doesn't say which made it.
+    const { from, ...unnamed } = handInOf(bugCard())!;
+    expect(from).toEqual(expect.any(String));
+    const file = bugFile();
+    const waiting = setStatus(withHandIn(bugCard(), unnamed), "Acceptance", "dev-lead", "2026-11-10T12:00:00Z");
+    await w.repo.commitOn(feature, (tree) => writeFile(join(tree, file), serializeCard(waiting)), "Fixed");
+
+    const review = [{ id: changeId(DECISION), keep: true }];
+    expect(await w.window.ask("story.accept", { dir: w.dir, id: bug, review })).toMatchObject({ ok: true });
+    expect(git("show", `${feature}:decisions.md`)).toContain("  - Session: Accepted by the user\n");
   });
 });
 

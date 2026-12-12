@@ -87,8 +87,18 @@ export function InboxView({
 }: InboxViewProps) {
   const shownKnowledge = knowledgeActions ? knowledge : NO_KNOWLEDGE;
   const total = items.length + ready.length + shownKnowledge.length;
-  // What the last Approve did stays said, as its item goes once all its changes are written.
+  // What the last Approve did stays said, as its item goes once all its changes are written, till the next Inbox action.
   const [approved, setApproved] = useState<string | null>(null);
+  const answering: Answering = {
+    approve: (...args) => {
+      setApproved(null);
+      return chats.approve(...args);
+    },
+    answer: (...args) => {
+      setApproved(null);
+      return chats.answer(...args);
+    },
+  };
   return (
     <Page className="inbox" labelledBy="inbox-title">
       <PageHeader
@@ -141,7 +151,7 @@ export function InboxView({
                   {item.project && <span className="inbox-project">{projectName(projects, item.project)}</span>}
                   {item.card && <span className="inbox-card">{item.card}</span>}
                 </div>
-                <Request item={item} chats={chats} />
+                <Request item={item} chats={answering} />
               </li>
             ))}
           </ul>

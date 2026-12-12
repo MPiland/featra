@@ -142,6 +142,18 @@ describe("a finished work's knowledge in the Inbox", () => {
     expect((await screen.findByRole("status")).textContent).toBe(KNOWLEDGE_INBOX_COPY.approved(1, 1));
   });
 
+  it("clears what Approve said at the next Inbox action, a polite status still", async () => {
+    const { bridge } = actions({ ok: true, written: 1, unfit: 0 });
+    const { user } = show([itemOf([NOTE]), { ...itemOf([TERM]), card: "STORY-6" }], bridge);
+    await user.click(screen.getByRole("button", { name: APPROVE }));
+    const status = screen.getByRole("status");
+    expect((await screen.findByText(KNOWLEDGE_INBOX_COPY.approved(1, 0))).getAttribute("role")).toBe("status");
+    await user.click(screen.getByRole("button", { name: KNOWLEDGE_INBOX_COPY.dismissLabel("STORY-6") }));
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("");
+    expect(status.getAttribute("aria-live")).not.toBe("assertive");
+  });
+
   it("says too when Approve left the branch ahead of GitHub", async () => {
     const ahead = "feature/2-x has one commit GitHub doesn't have yet; send it to GitHub.";
     const { bridge } = actions({ ok: true, written: 2, unfit: 0, note: ahead });

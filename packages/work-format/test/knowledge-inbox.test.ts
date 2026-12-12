@@ -198,6 +198,11 @@ describe("a plan's problems", () => {
       error: "Change 3: there is no entry in NOTES.md.",
     });
   });
+
+  it("still say why when a plan refused but gave no reason", () => {
+    expect(problemsByChange([], 2)).toEqual({ error: KNOWLEDGE_INBOX_MESSAGES.unplanned });
+    expect(KNOWLEDGE_INBOX_MESSAGES.unplanned).not.toBe("");
+  });
 });
 
 describe("Dismiss", () => {

@@ -1,12 +1,14 @@
 /**
  * The Inbox's knowledge to review (STORY-99, ADR 0067). A merged story's changes that wait on its card are one Inbox
  * item, read from each open project's scan, so it holds across a restart and outlives the story's branch: a merged
- * story's card is on the branch it merged into, never its own. Approve writes the changes the review keeps, change by
- * change (work-format's `approveHandIn`), with the card, as one commit on that branch, made by plumbing as Accept's
- * knowledge commit is (STORY-98): a checkout that has the branch is fast-forwarded, which git refuses when one of those
- * files has changes there. The card is read at the branch's tip and must be the one the Inbox listed; a copy of it with
- * changes not committed, where the branch is checked out, is refused by name rather than lost. Dismiss drops them all,
- * in a commit of the card alone. Both run in the card lane, and say how far that leaves the branch ahead of GitHub.
+ * story's card is on the branch it merged into, never its own, even while a worktree kept after the merge still holds a
+ * copy (`landedOf`). Approve writes the changes the review keeps, change by change (work-format's `approveHandIn`),
+ * with the card, as one commit on that branch, made by plumbing as Accept's knowledge commit is (STORY-98): a checkout
+ * that has the branch is fast-forwarded, which git refuses when one of those files has changes there. The card is read
+ * at the branch's tip and must be the one the Inbox listed; a copy of it with changes not committed, where the branch
+ * is checked out, is refused by name rather than lost. Dismiss drops them all, in a commit of the card alone. Both run
+ * in the card lane; Approve then says, outside it, how far that left the branch ahead of GitHub. Dismiss writes no
+ * knowledge, so it doesn't ask GitHub.
  */
 import { randomBytes } from "node:crypto";
 import {
@@ -26,10 +28,10 @@ import {
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
-import { ownedIn } from "./card-actions.ts";
+import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { runGit } from "./git-run.ts";
-import { branchTip, BY_USER, type BranchTip } from "./knowledge-branch.ts";
+import { branchTip, sessionOf, landedOf, type BranchTip } from "./knowledge-branch.ts";
 import { readKnowledge } from "./knowledge-copy.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { aheadNote } from "./merge-settle.ts";
@@ -56,10 +58,12 @@ export interface KnowledgeInboxDeps {
 
 /**
  * The Inbox item of `owned`, project `dir`'s card, or null: a merged story's waiting changes, on the branch it merged
- * into. A worktree still owning it (git doesn't see the merge yet) has it on its own branch, so it isn't one yet.
+ * into, though a kept worktree still owns its card (`landedOf`). One a worktree owns that hasn't merged isn't one yet.
  */
-const itemOf = (dir: string, owned: OwnedCard) =>
-  owned.owner.kind === "worktree" ? null : knowledgeItemOf(dir, owned.card);
+function itemOf(dir: string, owned: OwnedCard) {
+  const landed = landedOf(owned);
+  return landed ? knowledgeItemOf(dir, landed.card) : null;
+}
 
 /** The knowledge items of `scan`, project `dir`'s, in the order its cards are. */
 function itemsOf(dir: string, scan: Scan | null): KnowledgeItem[] {
@@ -72,6 +76,8 @@ interface Waiting extends BranchTip {
   dir: string;
   path: string;
   card: Card;
+  /** The story worktree kept after the merge, whose copy of the card the scan still reads; null when there is none. */
+  kept: string | null;
 }
 
 export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
@@ -118,30 +124,32 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
   async function waiting(dir: string, id: string): Promise<Waiting> {
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
-    if (!scan || !found || !itemOf(dir, found.owned)) throw new ApiError(MESSAGES.gone(id));
-    const { path } = found.owned;
-    const at = await branchTip(git, scan, found.owned, MESSAGES.noBranch);
+    const landed = found ? landedOf(found.owned) : null;
+    if (!scan || !landed || !itemOf(dir, landed)) throw new ApiError(MESSAGES.gone(id));
+    const { path } = landed;
+    const at = await branchTip(git, scan, landed, MESSAGES.noBranch);
     const checkout = await git.checkoutOf(at.top, at.branch);
     if (checkout !== null && (await git.uncommitted(checkout, "")).includes(path)) {
       throw new ApiError(MESSAGES.edited(id));
     }
     const text = await at.copy.read(path);
     const card = text === null ? null : parseCard(text);
-    const same = card !== null && JSON.stringify(handInOf(card)) === JSON.stringify(handInOf(found.owned.card));
+    const same = card !== null && JSON.stringify(handInOf(card)) === JSON.stringify(handInOf(landed.card));
     if (!card || !same || !knowledgeItemOf(dir, card)) throw new ApiError(MESSAGES.gone(id));
-    return { ...at, dir, path, card };
+    const kept = found?.owned.owner.kind === "worktree" ? found.root : null;
+    return { ...at, dir, path, card, kept };
   }
 
   /**
-   * Commits the card, as `next`, and `files` on the branch `at` was read from; throws when git refused it. Says how far
-   * that leaves the branch ahead of GitHub, as Merge does; null when it isn't.
+   * Commits the card, as `next`, and `files` on the branch `at` was read from; throws when git refused it. A kept
+   * worktree's copy of the card, which the scan reads, is written the same, as settle wrote the merged card there.
    */
   async function commit(at: Waiting, next: Card, message: string, files: { path: string; text: string }[]) {
     const input = { path: at.path, text: serializeCard(next), message, files };
     const done = await git.commitCardOn(at.top, at.branch, input, { parent: at.tip });
     if (done === "missing") throw new ApiError(MESSAGES.noBranch(at.branch));
     if (done !== "made" && done !== "same") throw new ApiError(MESSAGES.busy(at.branch));
-    return aheadNote(git, at.dir, at.top, at.branch, deps.gitCommand).catch(() => null);
+    if (at.kept !== null) await writeAtomic(fileIn(at.kept, at.path), input.text);
   }
 
   return {
@@ -159,7 +167,7 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
         const approved = approveHandIn(stored, review, read.files, {
           card: id,
           date: now().toISOString().slice(0, 10),
-          session: stored.from ?? BY_USER,
+          session: sessionOf(stored, "Reviewed"),
           newId,
           adrs: read.adrs,
           adrIndex: read.index,
@@ -169,11 +177,14 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
         const { texts, written, unfit } = approved.value;
         const files = Object.entries(texts).map(([path, text]) => ({ path: read.place(path).path, text }));
         for (const file of files) await at.copy.guard?.(file.path);
-        const note = await commit(at, withHandIn(at.card, approved.value.stored), approvedMessage(id), files);
-        return note === null ? { written, unfit } : { written, unfit, note };
+        await commit(at, withHandIn(at.card, approved.value.stored), approvedMessage(id), files);
+        return { written, unfit, at };
       });
       await scanDir(dir).catch(() => null);
-      return outcome;
+      // How far that left the branch ahead of GitHub, as Merge says it: a fetch, so outside the lane.
+      const { written, unfit, at } = outcome;
+      const note = await aheadNote(git, at.dir, at.top, at.branch, deps.gitCommand).catch(() => null);
+      return note === null ? { written, unfit } : { written, unfit, note };
     },
 
     /** Drops every change waiting on card `id`, writing none. */

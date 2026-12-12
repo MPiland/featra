@@ -8,10 +8,13 @@ import type { AgentMethod, KnowledgePermission } from "@featra/work-format";
 import { AGENT_MESSAGES } from "./agent-messages.ts";
 
 /** The agent calls Read only lets through: the hand-in, and asking whether Read only is on. */
-const UNDER_READ_ONLY: ReadonlySet<AgentMethod> = new Set<AgentMethod>(["knowledge.handIn", "knowledge.readOnly"]);
+export const UNDER_READ_ONLY: ReadonlySet<AgentMethod> = new Set<AgentMethod>([
+  "knowledge.handIn",
+  "knowledge.readOnly",
+]);
 
 /** The calls that refuse Read only themselves, each saying why (agent-bridge.ts): the gate leaves them to it. */
-const OWN_REFUSAL: ReadonlySet<AgentMethod> = new Set<AgentMethod>([
+export const OWN_REFUSAL: ReadonlySet<AgentMethod> = new Set<AgentMethod>([
   "cards.draft",
   "feature.start",
   "story.spawn",
