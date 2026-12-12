@@ -2,7 +2,7 @@
 id: STORY-99
 type: story
 title: Review facts in the Inbox
-status: New
+status: Acceptance
 parent: FEAT-12
 order: 3
 origin: planned
@@ -11,6 +11,8 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/story-99-review-facts-in-the-inbox
+pr: "139"
 created: 2026-12-11T05:16:06Z
 history:
   - at: 2026-12-11T05:16:06Z
@@ -18,6 +20,16 @@ history:
     from: null
     to: New
     by: user
+  - at: 2026-12-12T04:30:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: developer
+  - at: 2026-12-12T05:13:01Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
 ---
 
 ## Description
