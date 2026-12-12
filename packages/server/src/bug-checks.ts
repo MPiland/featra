@@ -3,13 +3,15 @@
  * where other work moves on too, so it is checked at its own commit, the newest that changes more than cards. When
  * checks run on this computer they run there in a temporary checkout, whether or not the branch is checked out; when
  * they run in CI, GitHub's checks on that commit (or a later one with its code) are read on the PR interval, and
- * whenever CI can't speak for the commit they run on this computer instead. Either way a new own commit withdraws a
- * Verified for the one before first, and the evidence goes to the card by `system`.
+ * whenever CI can't speak for the commit they run on this computer instead, until CI's verdict replaces that one.
+ * Either way a new own commit withdraws a Verified for the one before first, and the evidence goes to the card by
+ * `system`.
  */
 import {
   BUG_CHECKS_COPY,
   bugChecksApply,
   checksWhere,
+  doneWaitsOnCi,
   evidenceState,
   toIso,
   type Card,
@@ -19,10 +21,11 @@ import {
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
-import { prIncludes, readBugCi, reportingOf, type Reporting } from "./bug-ci.ts";
+import { readBugCi } from "./bug-ci.ts";
+import { planFor, reviewedBugs, waitsOnCi, type Plan } from "./bug-plan.ts";
 import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { ownCommitOf, recordBugEvidence, sameCodeCommits } from "./check-evidence.ts";
+import { ownCommitOf, recordBugEvidence } from "./check-evidence.ts";
 import { branchOf } from "./knowledge-branch.ts";
 import {
   blankChecks,
@@ -34,8 +37,6 @@ import {
   type Reviewed,
 } from "./check-requests.ts";
 import type { CheckSettings } from "./check-settings.ts";
-import { locationKey } from "./collect.ts";
-import { githubRemote } from "./github-detect.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { createMergeGit } from "./merge-git.ts";
@@ -66,35 +67,11 @@ export const BUG_NOTES = {
 /** What the temporary checkouts of bug checks are named after (ADR 0068). */
 export const BUG_CHECKS_PREFIX = "featra-bug-checks-";
 
-/** Checks run on this computer, the card saying why with `where`. */
-const local = (where: string): Plan => ({ where, ci: null });
-
-/**
- * Where a bug's checks run for its own commit: in CI on `repo`, from what it reported, or on this computer (`ci`
- * null); `where` is what its card says of it, null where the project runs its checks on this computer anyway.
- */
-interface Plan {
-  where: string | null;
-  ci: { repo: string; reporting: Reporting } | null;
-}
-
 /** What a bug's card shows, with where its checks run when that is said. */
 type Placed = (checks: CardChecks) => CardChecks;
 
 /** A Verified withdrawn: its commit is no longer the bug's own. */
 const WITHDRAW: CheckOutcome = { passed: false, acs: [] };
-
-/** The bugs of `scan` in review, each with what a new check depends on: its stage and its branch's tip. */
-function reviewedBugs(scan: Scan | null): Reviewed[] {
-  if (!scan) return [];
-  const { config, heads } = scan.collected;
-  return scan.resolution.cards.flatMap(({ card, owner, ownerUnread }): Reviewed[] => {
-    if (card.type !== "bug") return [];
-    if (ownerUnread) return [{ id: card.id, trigger: "", unread: true }];
-    if (!bugChecksApply(card, config)) return [];
-    return [{ id: card.id, trigger: `${card.status}@${heads.get(locationKey(owner)) ?? ""}` }];
-  });
-}
 
 export function createBugChecks(deps: BugChecksDeps) {
   const { observe, allowed, settings, now, lane = createCardLane(), log, runner, timers } = deps;
@@ -103,34 +80,22 @@ export function createBugChecks(deps: BugChecksDeps) {
   const scanDir = (dir: string) => (requests.isClosed() ? Promise.resolve(null) : deps.scan(dir));
   const requests = createCheckRequests(scanDir, log, "Bug checks");
   const { states, show, request } = requests;
-  const record = (dir: string, id: string, outcome: CheckOutcome, readAt?: string) =>
-    recordBugEvidence({ scan: scanDir, lane, now, git }, dir, id, outcome, readAt);
+  const record = (dir: string, id: string, outcome: CheckOutcome, readAt?: string, done = false) =>
+    recordBugEvidence({ scan: scanDir, lane, now, git }, dir, id, outcome, readAt, done);
+  const plan = (dir: string, at: { top: string; ref: string }, config: ProjectConfig, own: string) =>
+    planFor({ ...deps, git }, dir, at, config, own);
 
   /**
    * The own commit each bug's CI is read again for, on the interval, though a verdict is recorded for it: CI's test
-   * report wasn't read yet, or its checks failed and may be run again. Any other recorded verdict is settled.
+   * report wasn't read yet, or its checks failed and may be run again.
    */
   const rereads = new Map<string, string>();
+  /** The bugs checked since Featra started: a restart reads CI once more for a pass whose report may be unread. */
+  const checkedOnce = new Set<string>();
+  /** The commit of each bug Done on this computer's verdict that a PR includes and CI won't report on. */
+  const quiet = new Map<string, string>();
   /** The branch each bug was last seen on, to tell a deleted branch from a card that left review. */
   const branches = new Map<string, { top: string; ref: string }>();
-
-  /**
-   * Where bug checks run for `own` (ADR 0068): in CI only once a PR includes it and CI has reported on it or on a later
-   * commit with its code; on this computer otherwise, with the card saying why.
-   */
-  async function planFor(dir: string, top: string, ref: string, config: ProjectConfig, own: string): Promise<Plan> {
-    if (checksWhere(config, await settings.github(dir)) === "local") return { where: null, ci: null };
-    const remote = await githubRemote(dir, deps.gitCommand);
-    if (!remote) return local(BUG_CHECKS_COPY.noRemote);
-    const included = await prIncludes(dir, remote.repo, own, deps);
-    if (included === null) return local(BUG_CHECKS_COPY.ciUnread);
-    if (!included) return local(BUG_CHECKS_COPY.local);
-    const same = await sameCodeCommits(git, top, own, ref);
-    const reporting = await reportingOf(dir, remote.repo, [own, ...same], deps);
-    if (reporting === null) return local(BUG_CHECKS_COPY.ciUnread);
-    if (reporting === "none") return local(BUG_CHECKS_COPY.ciSilent);
-    return { where: BUG_CHECKS_COPY.inCi, ci: { repo: remote.repo, reporting } };
-  }
 
   /**
    * Runs the check command at `own` in a temporary checkout. A request that came in meanwhile doesn't make the run
@@ -156,36 +121,64 @@ export function createBugChecks(deps: BugChecksDeps) {
         closed,
       );
       if (closed()) return;
-      if (!(await record(dir, id, { passed: ran.passed, acs: ran.acs, head: own }))) states.delete(keyOf(dir, id));
+      const outcome: CheckOutcome = { passed: ran.passed, acs: ran.acs, head: own, source: "local" };
+      if (!(await record(dir, id, outcome))) states.delete(keyOf(dir, id));
       else await show(dir, id, placed(ran.shown(toIso(now()))));
     } finally {
       await removeCheckout(git, made.checkout);
     }
   }
 
-  /** Reads what CI reported for `own`, and records its verdict once every check has finished. */
-  async function readCi(dir: string, scan: Scan, card: Card, own: string, ci: NonNullable<Plan["ci"]>, placed: Placed) {
+  /**
+   * Reads what CI reported for `own`, and records its verdict once every check has finished. `done`: for a bug Done on
+   * this computer's verdict for `own`, which CI's replaces.
+   */
+  async function readCi(dir: string, scan: Scan, card: Card, own: string, planned: Plan, done = false) {
     const key = keyOf(dir, card.id);
+    const ci = planned.ci;
+    if (!ci) return;
     const read = await readBugCi(dir, card, scan.collected.config, ci.repo, own, ci.reporting, now(), deps);
-    if (read.outcome && !(await record(dir, card.id, read.outcome))) {
+    if (read.outcome && !(await record(dir, card.id, read.outcome, own, done))) {
       states.delete(key);
       return;
     }
-    if (read.outcome && (!read.reported || !read.outcome.passed)) rereads.set(key, own);
+    if (!done && read.outcome && (!read.reported || !read.outcome.passed)) rereads.set(key, own);
     else rereads.delete(key);
-    await show(dir, card.id, placed(read.checks));
+    await show(dir, card.id, planned.where ? { ...read.checks, where: planned.where } : read.checks);
+  }
+
+  /**
+   * CI's verdict for the commit bug `card`, Done on this computer's verdict, was checked at: it replaces that verdict,
+   * and Done stands whatever it says. Nothing runs on this computer again.
+   */
+  async function readDone(dir: string, scan: Scan, card: Card, at: { top: string; ref: string }) {
+    const key = keyOf(dir, card.id);
+    const checked = evidenceState(card).checkedHead;
+    if (checked === null || quiet.get(key) === checked) return null;
+    const planned = await plan(dir, at, scan.collected.config, checked);
+    // A PR has the commit and CI reported on none with its code: nothing will come to wait for.
+    if (planned.where === BUG_CHECKS_COPY.ciSilent) quiet.set(key, checked);
+    await readCi(dir, scan, card, checked, planned, true);
+    return null;
   }
 
   /** Why bug `id` can't be checked now that its card or own commit can't be found: its branch is gone, or it left. */
   async function missing(dir: string, id: string): Promise<string> {
     const key = keyOf(dir, id);
-    const seen = branches.get(key);
-    if (!seen || (await git.commitOf(seen.top, seen.ref))) return BUG_NOTES.gone;
+    const seenOn = branches.get(key);
+    if (!seenOn || (await git.commitOf(seenOn.top, seenOn.ref))) return BUG_NOTES.gone;
     // Its branch deleted takes its card with it: what was shown of its checks goes too.
     states.delete(key);
     rereads.delete(key);
     branches.delete(key);
     return BUG_NOTES.branchGone;
+  }
+
+  /** Whether the verdict recorded for `own` waits on CI still, where checks run there (`waitsOnCi`). */
+  async function unsettled(dir: string, key: string, card: Card, config: ProjectConfig, own: string) {
+    if (rereads.get(key) === own) return true;
+    if (checksWhere(config, await settings.github(dir)) !== "ci") return false;
+    return waitsOnCi(card, config, own, !checkedOnce.has(key));
   }
 
   /** One check of bug `id`: null when it ran or needn't, else why not. */
@@ -197,9 +190,9 @@ export function createBugChecks(deps: BugChecksDeps) {
     const config = scan?.collected.config;
     if (!scan || !config) return BUG_NOTES.gone;
     if (!found) return missing(dir, id);
-    const top = scan.collected.paths.top;
-    const ref = `refs/heads/${branchOf(scan, found.owned)}`;
-    branches.set(key, { top, ref });
+    const at = { top: scan.collected.paths.top, ref: `refs/heads/${branchOf(scan, found.owned)}` };
+    branches.set(key, at);
+    if (doneWaitsOnCi(found.owned.card, config)) return readDone(dir, scan, found.owned.card, at);
     if (!bugChecksApply(found.owned.card, config)) return BUG_NOTES.gone;
     const own = await ownCommitOf(git, scan, found.owned);
     if (own === null) return missing(dir, id);
@@ -207,22 +200,25 @@ export function createBugChecks(deps: BugChecksDeps) {
     // A Verified for a commit that is no longer the bug's own is withdrawn before anything runs (ADR 0068).
     if (before.verified && before.checkedHead !== own) await record(dir, id, WITHDRAW);
     // Its own commit has a verdict already: nothing runs or is read again unless asked (a commit of cards alone moves
-    // nothing), but CI that has more to say for it.
-    if (!asked && before.checkedHead === own && rereads.get(key) !== own) return null;
-    const plan = await planFor(dir, top, ref, config, own);
-    const fresh = before.checkedHead === own ? scan : ((await scanDir(dir)) ?? scan);
+    // nothing), but CI that has more to say for it, or is still to replace this computer's verdict.
+    const recorded = before.checkedHead === own;
+    if (!asked && recorded && !(await unsettled(dir, key, found.owned.card, config, own))) return null;
+    checkedOnce.add(key);
+    const planned = await plan(dir, at, config, own);
+    // This computer's verdict stands until CI can speak for the commit: it isn't run again unless asked.
+    if (!asked && recorded && !planned.ci) return null;
+    const fresh = recorded ? scan : ((await scanDir(dir)) ?? scan);
     // The card as recorded since (a Verified withdrawn), else as first read.
     const card = ownedIn(fresh, id)?.owned.card ?? found.owned.card;
-    const placed: Placed = (checks) => (plan.where ? { ...checks, where: plan.where } : checks);
-    if (plan.ci) await readCi(dir, fresh, card, own, plan.ci, placed);
+    if (planned.ci) await readCi(dir, fresh, card, own, planned);
     else {
       rereads.delete(key);
+      const placed: Placed = (checks) => (planned.where ? { ...checks, where: planned.where } : checks);
       await runLocal(dir, fresh, card, own, placed);
     }
     return null;
   };
   requests.runs(execute);
-
   /** Each project as its watch last saw it: its config and its bugs in review. */
   const latest = new Map<string, { config: ProjectConfig; bugs: Reviewed[] }>();
   // Where checks run in CI, its bugs' checks are read again on the project's PR interval, and on focus.

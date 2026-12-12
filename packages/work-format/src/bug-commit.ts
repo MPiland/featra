@@ -117,7 +117,7 @@ export const BUG_CHECKS_COPY = {
   ci: "CI",
   reportPending: "CI's test report isn't ready yet.",
   reportUnread: "CI's test report couldn't be read.",
-  local: "Checks run on this computer until a PR includes this commit.",
+  local: "Checked on this computer until a PR includes this commit. CI's result then replaces it.",
   ciSilent: "Checks run on this computer: CI hasn't reported on this code.",
   ciUnread: "Checks run on this computer: CI couldn't be read.",
   noRemote: "Checks run on this computer: this project has no GitHub remote.",

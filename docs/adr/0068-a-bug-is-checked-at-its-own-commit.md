@@ -67,16 +67,34 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
   commit GitHub doesn't have, HTTP 422, is one), CI hasn't reported on this code, CI couldn't be read (signed out,
   offline), or no GitHub remote. Nothing waits on CI that may never come. Rejected: waiting for CI on the own commit
   (once the card-only commit is the PR's head, CI never reports on the fix itself).
-- **A settled bug isn't read again.** A verdict recorded for the own commit settles it: neither the interval nor a
-  card commit reads GitHub or runs anything for it again, unless the user asks (Run checks). Two cases are read again
-  on the interval: a passing CI verdict whose test report wasn't read yet, and a failing one (its checks may be re-run
-  on GitHub). A verdict recorded locally is settled the same way; a PR that includes the commit later doesn't replace
-  it unless asked.
+- **A local verdict is provisional in CI mode** (the user's decision: run locally until a PR includes the commit, then
+  use CI; PR #140 re-review). Where checks run in CI, a verdict recorded on this computer stands only until CI can speak
+  for the same code: the bug stays on the PR interval, and once a PR includes the own commit and CI has finished on it
+  (or on a later same-code commit), CI's verdict replaces the local one. Verified, failed and Proven then follow CI. The
+  card records whose verdict it shows: the evidence event `ci:<commit>` follows `checked:<commit>` when the verdict is
+  CI's (`ciEvent`, `ciVerdict`), and a later `checked:` resets it. The Checks section shows the command that ran (CI or
+  the check command) and its `where` line.
+- **A settled bug isn't read again.** CI's verdict for the own commit settles it: neither the interval nor a card
+  commit reads GitHub or runs anything for it again, unless the user asks (Run checks). Two cases are read again on the
+  interval: a failing CI verdict (its checks may be re-run on GitHub), and a passing one whose test report wasn't read
+  yet while a linked criterion isn't proven at the own commit. A local verdict where checks run locally
+  (`checksWhere: local`) is settled the same way.
+- **What waits on CI is read from the card** (`waitsOnCi`, server `bug-plan.ts`), so a Featra started again reads it
+  too: a local verdict in CI mode, a CI failure, and a CI pass with a linked criterion unproven at the own commit (its
+  report is read once after a restart). Kept in memory only: that the report was read this run, and a commit just read
+  whose report wasn't ready (read again on the interval).
 - **The report is read until it is ready.** A passing commit is Verified at once; while CI's test report for it is
   still running the card says so ("isn't ready yet"), and when it can't be read it says that instead; the commit is
-  read again on the interval until its report has been read (kept per bug and commit in memory: a restart reads it
-  once more). Until then the earlier proof stands. A commit CI has no runs for has no report to wait for: the card
-  says so, and it is settled. The report is read for the commit CI reported on.
+  read again on the interval until its report has been read. Until then the earlier proof stands. A commit CI has no
+  runs for has no report to wait for: the card says so, and it is settled. The report is read for the commit CI
+  reported on: the nearest same-code commit CI finished on, or, when it finished on none, the nearest one it is still
+  running on (`reportingOf`).
+- **A bug Done on a local pass stays Done when CI then fails it** (Dev Lead rule). Done was the user's Accept (or
+  acceptance is off) on a verdict the card showed; Featra doesn't move a card back out of Done on its own. CI's failure
+  is recorded (Verified withdrawn) and the card shows it as a gap, "Not verified: CI failed after this bug was done."
+  (`doneButCiFailed`). Such a bug is read on the interval for the commit it was checked at, until CI's pass turns it
+  (`doneWaitsOnCi`); nothing runs locally for a Done bug, and once a PR includes that commit but CI is silent on it, it
+  isn't read again that run.
 - Before either, a Verified whose checked commit isn't the own commit any more is withdrawn by system, so a bug isn't
   Verified for code it no longer is while its checks re-run.
 
@@ -115,7 +133,14 @@ when it is older than a day (well past any check run, and past a process id used
 on age alone. One this run made and still uses is left alone.
 
 **A branch deleted.** A bug whose branch is gone (its card with it) says so on Run checks, and what its card showed of
-its checks is forgotten. A bug whose card left a branch that is still there isn't in review, and says so.
+its checks is forgotten. A bug whose card left a branch that is still there isn't in review, and says so. After a
+restart the branch is unknown (the card that named it is gone with it), so Run checks then says only that the bug
+isn't in review.
+
+**A busy ref.** Writing a branch where no checkout has it (`update-ref <new> <old>`, or the fast-forward where one
+does) is retried, briefly and a bounded number of times (`whileLocked`, server `card-commit.ts`), when git couldn't take
+the ref's lock, as when another git process holds it for a moment on Windows. A branch that moved meanwhile isn't
+retried: that answer stands (busy), and the lane's caller reads the branch again.
 
 ## Consequences
 
@@ -128,4 +153,5 @@ its checks is forgotten. A bug whose card left a branch that is still there isn'
   then its checks run on this computer, so a bug is never held waiting for CI. Whether Featra should push the branch
   or open the feature's PR earlier is open.
 - A check of a bug in CI mode costs at most a few `gh api` calls per interval while it is unsettled, and none once
-  settled.
+  settled. A bug checked locally in CI mode stays unsettled until CI speaks for its code.
+- A bug can be Done with a failing CI verdict; its card says so. Whether that should reopen it is the user's call.

@@ -4248,3 +4248,24 @@ Dev Lead rule, recorded in ADR 0068: **whenever CI can't speak for a bug's own c
 - **A run whose own commit moved mid-run records nothing**, and the new commit is checked: pinned by a test with a check command held until the commit has moved (`bug-checks-runs.test.ts`).
 - **Tidying**: a check run's `Execute` takes `{ stale, asked }`, so the bug check has no unused `stale` parameter; the report re-read test waits for what it means (the read for the new commit, its report pending).
 - **Spec changes**: `bug-checks-ci.test.ts` loses "says CI hasn't reported on its own commit yet" (CI that hasn't reported now runs locally; the new case is in `bug-checks-ci-local.test.ts`), starts with CI running on the commit, and its "says when CI can't be read" is now "runs its checks on this computer when CI can't be read, and says why". `check-checkout-sweep.test.ts` leftovers carry an owner file of an ended process or an old date, as a plain new folder is now kept. `BUG_CHECKS_COPY.waiting` and `unread` are gone (`bug-commit.test.ts` no longer asserts `waiting`), replaced by `ciSilent`, `ciUnread`, `noRemote` and `reportUnread`; `BUG_NOTES.noRemote` is gone. `fake-gh.cjs` answers 422 for a commit named in neither `commitPulls` nor `commitChecks`.
+
+### Second re-review fixes (PR #140)
+
+The user's decision A (run locally until a PR includes the commit, then use CI) now holds after a local verdict too. Dev Lead-level calls, conservative option, recorded in ADR 0068.
+
+- **CI replaces a local verdict in CI mode.** A verdict from this computer was settled for good, so CI never spoke for that bug. It is now provisional: the bug stays on the PR interval, and once a PR includes the commit and CI finished on the same code, CI's verdict replaces it; Verified, failed and Proven follow CI. Regression tests: server `bug-checks-ci-replace.test.ts` (a local pass replaced by a CI failure, a local failure by a CI pass).
+- **A bug Done on a local pass stays Done when CI fails it** (coordinator's call). Verified is withdrawn and the card shows the gap "Not verified: CI failed after this bug was done."; the bug is read on the interval until CI passes. Nothing moves it out of Done. Regression tests: `bug-checks-ci-replace.test.ts`, work-format `bug-verdict.test.ts`.
+- **What waits on CI is read from the card, so a restart reads it.** It was kept in memory only, so after a restart a CI failure or a report not yet read was skipped as settled. Now a local verdict in CI mode, a CI failure, and a CI pass with a linked criterion unproven at the own commit are read again on the interval. Regression test: `bug-checks-ci-replace.test.ts` starts a second services instance on the same repository.
+- **A busy ref is retried.** Writing a branch nobody has checked out (`update-ref`) or fast-forwarding one that is checked out now retries briefly (20 tries, 100 ms apart) when git couldn't take the ref's lock; a branch that moved isn't retried. This is the likely cause of the Inbox Dismiss refusal seen once under load in `bug-done.test.ts`. It couldn't be reproduced in about 13 loaded runs. The refusal was most likely "busy": "gone" needs a changed hand-in, and "edited" needs a checkout, which that test doesn't have. Regression test: server `merge-git-lock.test.ts`, with a real held `.lock` file. `bug-done.test.ts`'s Dismiss assertion now prints the refusal it got.
+- **CI is read from the nearest commit it finished on**: a commit still running is used only when CI finished on none of the same-code commits.
+- **A commit GitHub stops having after the first page of its checks can't be read** (it read as no checks). Regression test: `bug-ci-reporting.test.ts`.
+- **A commit with no checks at all no longer reads as running.**
+- **A check checkout whose owner file can't be written is removed** with its folder, and the sweep removes an owner file whose checkout is gone. Regression tests: `temp-checkout-owner.test.ts`, `check-checkout-sweep.test.ts`.
+- **Left as is**: Run checks after a restart for a bug whose branch is gone says only that it isn't in review. The branch was named by the card, which went with it, so there is no simple last-known branch.
+- **Spec changes**:
+  - New evidence event `ci:<commit>`: the verdict at `checked:<commit>` is CI's. A later `checked:` resets it.
+  - `CheckOutcome.source`.
+  - New gap copy `GAP_COPY.ciFailedDone`.
+  - `BUG_CHECKS_COPY.local` is now "Checked on this computer until a PR includes this commit. CI's result then replaces it."
+  - `doneWaitsOnCi` and `doneButCiFailed` in work-format `bug-verdict.ts`.
+  - `planFor` and `waitsOnCi` moved to server `bug-plan.ts`.

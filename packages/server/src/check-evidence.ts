@@ -10,6 +10,8 @@
 import {
   bugChecksApply,
   checksApply,
+  doneWaitsOnCi,
+  evidenceState,
   checksRecordedMessage,
   codeCommitArgs,
   laterCommitsArgs,
@@ -110,7 +112,8 @@ const TRIES = 3;
 /**
  * Records `outcome` on bug `id` (ADR 0068): written where its branch is checked out, else committed on the branch as
  * `<id>: checks recorded`, of its card alone. False, writing nothing, when it isn't in review, or `readAt` (its
- * `head` unless given) isn't its own commit now.
+ * `head` unless given) isn't its own commit now. `done`: CI's verdict on a bug Done on this computer's, for the
+ * commit that verdict was for, whatever its own commit is now.
  */
 export function recordBugEvidence(
   { scan, lane, now, git }: Omit<EvidenceDeps, "gitCommand"> & { git: MergeGit },
@@ -118,17 +121,19 @@ export function recordBugEvidence(
   id: string,
   outcome: CheckOutcome,
   readAt: string | undefined = outcome.head,
+  done = false,
 ) {
   return lane.exclusive(async () => {
     for (let i = 0; i < TRIES; i++) {
       const current = await scan(dir);
       const found = ownedIn(current, id);
       const config = current?.collected.config;
-      if (!current || !found || found.owned.ownerUnread || !config || !bugChecksApply(found.owned.card, config)) {
-        return false;
-      }
-      const own = await ownCommitOf(git, current, found.owned);
-      if (own === null || (readAt && own !== readAt)) return false;
+      if (!current || !found || found.owned.ownerUnread || !config) return false;
+      const applies = (card: Card) =>
+        done ? doneWaitsOnCi(card, config) && evidenceState(card).checkedHead === readAt : bugChecksApply(card, config);
+      if (!applies(found.owned.card)) return false;
+      const own = done ? readAt : await ownCommitOf(git, current, found.owned);
+      if (!own || (readAt && own !== readAt)) return false;
       const settle = (card: Card) => withCheckEvidence(card, config, outcome, "system", toIso(now()));
       if (found.root) {
         const next = settle(found.owned.card);
@@ -142,7 +147,7 @@ export function recordBugEvidence(
       const shown = tip && (await git.git(top, ["show", `${tip}:${found.owned.path}`]));
       if (!tip || !shown || shown.code !== 0) return false;
       const card = parseCard(shown.stdout);
-      if (!bugChecksApply(card, config)) return false;
+      if (!applies(card)) return false;
       const next = settle(card);
       if (next === card) return true;
       const input = { path: found.owned.path, text: serializeCard(next), message: checksRecordedMessage(id) };

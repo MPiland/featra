@@ -107,7 +107,8 @@ describe("a bug with acceptance off", () => {
     await b.read();
     await w.until(async () => (await listed(other)) !== null);
     expect(await listed(other)).toMatchObject({ card: other, changes: [{ id: changeId(DRAFT) }] });
-    expect(await w.window.ask("knowledge.dismiss", { dir: w.dir, id: other })).toMatchObject({ ok: true });
+    const dismissed = await w.window.ask("knowledge.dismiss", { dir: w.dir, id: other });
+    expect(dismissed, JSON.stringify(dismissed)).toMatchObject({ ok: true });
     expect(lastOf(other)).toBe(dismissedMessage(other));
     expect(await listed(other)).toBeNull();
   });

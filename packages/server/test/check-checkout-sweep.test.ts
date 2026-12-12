@@ -81,4 +81,24 @@ describe("Check checkouts a quit left behind", () => {
     for (const folder of [preview, another, fresh]) await removeCheckout(git, { top: r.main, folder });
     await removeCheckout(git, inUse.checkout);
   });
+
+  it("take with them an owner file whose checkout is gone, and leave one whose checkout is there", async () => {
+    repo = await cardRepo();
+    repo.commit(repo.main, "first");
+    const git = createMergeGit();
+    const tip = repo.git(repo.main, "rev-parse", "HEAD").trim();
+    // A checkout removed by hand, or by the OS, leaves its owner file behind.
+    const stray = ownerFileOf(join(tmpdir(), `${BUG_CHECKS_PREFIX}gone${process.pid}`));
+    await writeFile(stray, `${await otherProcess(true)}\n`);
+    const inUse = await checkoutAt(git, repo.main, tip, BUG_CHECKS_PREFIX);
+    if (!inUse.ok) throw new Error("The checkout wasn't made.");
+    const sweep = createCheckoutSweep(git, [BUG_CHECKS_PREFIX], () => {});
+
+    sweep.sweep([repo.main]);
+    await sweep.idle();
+
+    expect(existsSync(stray)).toBe(false);
+    expect(existsSync(ownerFileOf(inUse.checkout.folder))).toBe(true);
+    await removeCheckout(git, inUse.checkout);
+  });
 });

@@ -14,7 +14,8 @@ import type { CardPr } from "./prs-types.ts";
 import { draftedBy, needsReview } from "./card-draft-guard.ts";
 import { notStartableReason } from "./card-start.ts";
 import { evidenceState } from "./evidence.ts";
-import { acStanding, evidenceGaps, evidenceLadder } from "./evidence-ladder.ts";
+import { acStanding, evidenceGaps, evidenceLadder, GAP_COPY, type EvidenceGap } from "./evidence-ladder.ts";
+import { doneButCiFailed } from "./bug-verdict.ts";
 import { prBesideStage } from "./pr-stage.ts";
 import { stageTone } from "./work-tones.ts";
 import { locationLabel, sameLocation } from "./ownership.ts";
@@ -108,6 +109,10 @@ export function buildCardView(
       ? { still: onBranch ? (["run-checks", "accept"] as const) : (["run-checks"] as const) }
       : {}),
   });
+  // A bug Done on this computer's pass stays Done when CI then fails its commit: its card says so (STORY-100).
+  const ciGap: EvidenceGap[] = doneButCiFailed(card, ctx.config)
+    ? [{ step: "verified", text: GAP_COPY.ciFailedDone, action: null }]
+    : [];
   const held = holdOf(owned, ctx.config, readOnly === null);
   const notMerged = card.type === "story" ? notMergedOf(card) : null;
   const mergedInto = card.history.findLast((e) => e.field === "merged")?.to ?? null;
@@ -125,7 +130,7 @@ export function buildCardView(
     description: card.description,
     evidence: marks,
     ladder: evidenceLadder(marks, proofs),
-    gaps,
+    gaps: [...ciGap, ...gaps],
     acs: card.acs.map((ac, i) => {
       const p = proof(i);
       const run = p === "passed" ? runs.get(i + 1) : undefined;

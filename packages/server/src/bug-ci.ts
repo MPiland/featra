@@ -63,15 +63,16 @@ async function api(dir: string, path: string, deps: CiReportDeps): Promise<{ val
 
 /**
  * The list at `key` of GitHub's answers for `path`, page after page until its `total_count` is read, as one answer;
- * null when a page can't be read. Past `MAX_PAGES` it says fewer than its count, which reads as unread.
+ * null when a page can't be read, or GitHub stops having the commit after its first page. Past `MAX_PAGES` it says
+ * fewer than its count, which reads as unread.
  */
 async function allPages(dir: string, path: string, key: string, deps: CiReportDeps) {
   const all: unknown[] = [];
   let total: unknown;
   for (let page = 1; page <= MAX_PAGES; page++) {
     const answer = await api(dir, `${path}?per_page=${PAGE}&page=${page}`, deps);
-    // A commit GitHub doesn't have has no checks.
-    if (answer === "unknown") return { total_count: 0, [key]: [] };
+    // A commit GitHub doesn't have has no checks; one it stopped having between pages can't be read.
+    if (answer === "unknown") return page === 1 ? { total_count: 0, [key]: [] } : null;
     const raw = answer?.value;
     const list: unknown = isRecord(raw) ? raw[key] : undefined;
     if (!isRecord(raw) || !Array.isArray(list)) return null;
@@ -111,8 +112,9 @@ export interface Reporting {
 }
 
 /**
- * The first of `shas` (the own commit, then later ones with its code, nearest first) that CI reported on, with what
- * it reported; `none` when CI reported on none of them; null when GitHub can't be read.
+ * The first of `shas` (the own commit, then later ones with its code, nearest first) that CI finished checking, with
+ * what it reported; else the first it is still checking (running); `none` when CI reported on none of them; null when
+ * GitHub can't be read.
  */
 export async function reportingOf(
   dir: string,
@@ -120,12 +122,14 @@ export async function reportingOf(
   shas: readonly string[],
   deps: CiReportDeps,
 ): Promise<Reporting | "none" | null> {
+  let running: Reporting | null = null;
   for (const sha of shas) {
     const checks = await checksOn(dir, repo, sha, deps);
     if (checks === null) return null;
-    if (checks.verdict !== "none") return { sha, checks };
+    if (checks.verdict === "passing" || checks.verdict === "failing") return { sha, checks };
+    if (checks.verdict === "pending") running ??= { sha, checks };
   }
-  return "none";
+  return running ?? "none";
 }
 
 /**
@@ -143,19 +147,20 @@ export async function readBugCi(
   at: Date,
   deps: CiReportDeps = {},
 ): Promise<BugCiRead> {
-  if (read.verdict === "pending" || read.verdict === "none") {
-    return { outcome: null, reported: false, checks: shown({ running: true }) };
-  }
+  // Still checking: shown running. Nothing reported (`reportingOf` gives no such commit): shown as nothing yet.
+  if (read.verdict === "pending") return { outcome: null, reported: false, checks: shown({ running: true }) };
+  if (read.verdict === "none") return { outcome: null, reported: false, checks: shown({}) };
   const passed = read.verdict === "passing";
   const last = { passed, command: BUG_CHECKS_COPY.ci, at: toIso(at), output: BUG_CHECKS_COPY.failing(read.failing) };
   const artifact = config.testReportArtifact;
-  if (!passed || !artifact) return { outcome: { passed, acs: [], head: own }, checks: shown({ last }), reported: true };
+  const verdict = { passed, acs: [], head: own, source: "ci" } as const;
+  if (!passed || !artifact) return { outcome: verdict, checks: shown({ last }), reported: true };
   const found = await readCiRunReports(dir, sha, { artifact, files: config.testReportFiles }, deps);
   // Verified now; the report's proof once it can be read, on a later read of the same commit. A commit with no CI
   // runs has no report to wait for: that is read, and said (`noRuns`).
   if (!found || found.kind === "running") {
     const checks = shown({ last, note: found ? BUG_CHECKS_COPY.reportPending : BUG_CHECKS_COPY.reportUnread });
-    return { outcome: { passed, acs: [], head: own }, checks, reported: false };
+    return { outcome: verdict, checks, reported: false };
   }
   const { acs, proof } = ciProof(
     card,
@@ -165,7 +170,7 @@ export async function readBugCi(
   // A bug has no PR to link a run's page from: each proof links to the commit's checks.
   const run = commitChecksUrl(repo, sha) ?? undefined;
   return {
-    outcome: { passed, acs: acs.map((a) => (a.passed && run ? { ac: a.ac, passed: a.passed, run } : a)), head: own },
+    outcome: { ...verdict, acs: acs.map((a) => (a.passed && run ? { ac: a.ac, passed: a.passed, run } : a)) },
     checks: shown({ last, failedAcs: proof.failedAcs, note: proof.note }),
     reported: true,
   };

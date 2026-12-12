@@ -55,6 +55,7 @@ bug reaches Done and its feature can be approved.
 - [x] Tests: evidence rules for bugs (unit); a server test of a bug checked, accepted and Done; an e2e journey of a bug reaching Done
 - [x] Review fixes (PR #140): CI only once a PR includes the commit, acceptance off, report re-read, commit checks link, pagination, branch gone, checkout sweep
 - [x] Re-review fixes (PR #140): local checks whenever CI can't speak for the own commit (unpushed, signed out, not reported), CI read from a commit of cards alone on top, checkout sweep safe across processes, no GitHub reads for a settled bug
+- [x] Second re-review fixes (PR #140): CI replaces a local verdict in CI mode, a Done bug shows a CI failure as a gap, what waits on CI is read from the card after a restart, a busy ref is retried, CI read from the nearest finished commit, checkout owner file cleanup
 
 ## Notes
 

@@ -115,3 +115,4 @@ export * from "./uat-run.ts";
 export * from "./uat-back.ts";
 export * from "./uat-feedback.ts";
 export * from "./bug-commit.ts";
+export * from "./bug-verdict.ts";

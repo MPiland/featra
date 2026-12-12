@@ -5,7 +5,7 @@
  * and a bug's checks' ones by one sweep when their project opens (ADR 0068), the preview's by its own. Beside each is
  * a file naming the process that made it, so a sweep in one Featra leaves another's checkouts be.
  */
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { errorMessage } from "@featra/work-format";
@@ -63,13 +63,27 @@ export async function checkoutAt(
   await git.move(top, ["worktree", "prune"]);
   const folder = await mkdtemp(join(tmpdir(), prefix));
   live.add(folder);
-  await writeFile(ownerFileOf(folder), `${process.pid}\n`);
-  const added = await git.move(top, ["worktree", "add", "--detach", "--quiet", folder, tip]);
-  if (added.code === 0) return { ok: true, checkout: { top, folder } };
+  const owned = await writeFile(ownerFileOf(folder), `${process.pid}\n`).then(
+    () => null,
+    (err: unknown) => errorMessage(err),
+  );
+  const added = owned === null ? await git.move(top, ["worktree", "add", "--detach", "--quiet", folder, tip]) : null;
+  if (added?.code === 0) return { ok: true, checkout: { top, folder } };
   live.delete(folder);
   await rm(folder, { recursive: true, force: true }).catch(() => {});
   await rm(ownerFileOf(folder), { force: true }).catch(() => {});
-  return { ok: false, error: added.stderr.trim() };
+  return { ok: false, error: owned ?? added?.stderr.trim() ?? "" };
+}
+
+/** Removes the owner files named `prefix…` in the temp folder whose checkout is gone (removed by hand, or by the OS). */
+async function sweepOwnerFiles(prefix: string): Promise<void> {
+  const names = await readdir(tmpdir()).catch(() => []);
+  for (const name of names) {
+    if (!name.startsWith(prefix) || !name.endsWith(".owner")) continue;
+    const owner = join(tmpdir(), name);
+    const folder = owner.slice(0, -".owner".length);
+    if (!(await stat(folder).catch(() => null))) await rm(owner, { force: true }).catch(() => {});
+  }
 }
 
 /** Removes a checkout: git's worktree, then whatever is left of its folder. */
@@ -109,6 +123,7 @@ export function createCheckoutSweep(git: MergeGit, prefixes: readonly string[], 
               if ([...live].some((mine) => samePath(mine, folder))) continue;
               if (await abandoned(folder, Date.now())) await removeCheckout(git, { top: dir, folder });
             }
+            await sweepOwnerFiles(prefix);
           }
         })().catch((err: unknown) => log(`Couldn't sweep check checkouts: ${errorMessage(err)}`));
         sweeps.set(dir, swept);

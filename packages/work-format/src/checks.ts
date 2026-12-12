@@ -5,6 +5,7 @@
  * is written to the card's history by `system`, only when it changes, so a re-run adds nothing while nothing differs.
  */
 import { settleDone } from "./acceptance.ts";
+import { ciEvent, ciVerdict } from "./bug-verdict.ts";
 import { COMMAND_MAX } from "./config.ts";
 import {
   checkedEvent,
@@ -60,6 +61,8 @@ export interface CheckOutcome {
   /** The commit the verdict is for (STORY-12): recorded as `checked:<commit>` when the check command ran on it, and
    * with each criterion it proves (`proven:<n>@<commit>`, STORY-59). */
   head?: string;
+  /** A bug's verdict: CI's, or this computer's, which CI's replaces (STORY-100). A story's says neither. */
+  source?: "ci" | "local";
 }
 
 /**
@@ -72,8 +75,12 @@ export function withCheckEvidence(card: Card, config: ProjectConfig, outcome: Ch
   let next = card;
   // The commit first, so the verdict stays the run's last word on the card.
   // A verdict whose commit isn't known clears the one before: Verified is then for no known commit.
-  if (outcome.passed !== null && (outcome.head || null) !== before.checkedHead) {
-    next = recordEvidence(next, checkedEvent(outcome.head ?? ""), by, at);
+  // A bug's verdict from this computer after CI's for the same commit says the commit again: the verdict is its now.
+  const fromCi = ciVerdict(card);
+  const moved = (outcome.head || null) !== before.checkedHead || (outcome.source === "local" && fromCi);
+  if (outcome.passed !== null && moved) next = recordEvidence(next, checkedEvent(outcome.head ?? ""), by, at);
+  if (outcome.passed !== null && outcome.source === "ci" && outcome.head && (moved || !fromCi)) {
+    next = recordEvidence(next, ciEvent(outcome.head), by, at);
   }
   if (outcome.passed === true && !before.verified) next = recordEvidence(next, VERIFIED, by, at);
   if (outcome.passed === false && before.verified) next = recordEvidence(next, UNVERIFIED, by, at);

@@ -109,6 +109,7 @@ export const GAP_COPY = {
   prPending: "Not verified: the PR's checks are running.",
   prPassing: "Not verified yet: the PR's checks passed and are being recorded.",
   noCi: "Not verified: no checks have passed.",
+  ciFailedDone: "Not verified: CI failed after this bug was done.",
   notProven: (parts: string) => `Not proven: ${parts}.`,
   proofParts: {
     failed: (n: number) => `${n} failed`,
