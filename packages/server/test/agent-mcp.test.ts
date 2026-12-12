@@ -177,10 +177,20 @@ describe("turning the MCP off reaches chats that are already running", () => {
 });
 
 describe("a project whose knowledge is read-only", () => {
-  it("is offered no tools", async () => {
-    const { started } = await setup({ knowledge: "read-only" }).chat();
-    expect(started.options.mcpServers).toBeUndefined();
-    expect(started.options.allowedTools).toBeUndefined();
+  // STORY-99 spec change: Read only proposes rather than writes, so the MCP is offered for the hand-in (was: no tools
+  // at all). The MCP asks whether Read only is on, and then lists only the hand-in (mcp's read-only test).
+  it("is offered the MCP, which is told Read only is on", async () => {
+    const { bridge, chat: start } = setup({ knowledge: "read-only" });
+    const c = await start();
+    expect(c.started.options.mcpServers).toBeDefined();
+    expect(c.started.options.allowedTools).toEqual(["mcp__featra"]);
+    await expect(bridge.call(c.id, "knowledge.readOnly", null)).resolves.toEqual({ on: true });
+  });
+
+  it("says Read only is off under Edit", async () => {
+    const { bridge, chat: start } = setup({ knowledge: "edit" });
+    const c = await start();
+    await expect(bridge.call(c.id, "knowledge.readOnly", null)).resolves.toEqual({ on: false });
   });
 
   it("refuses a log from a chat that is running, writing nothing", async () => {

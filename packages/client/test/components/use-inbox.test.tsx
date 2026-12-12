@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Inbox, InboxItem } from "@featra/work-format/inbox";
-import type { InboxBridge, InboxUpdate } from "../../src/inbox.ts";
+import { noInbox, type InboxBridge, type InboxUpdate } from "../../src/inbox.ts";
 import { useInbox } from "../../src/components/inbox/useInbox.ts";
 
 const item = (chat: string): InboxItem => ({
@@ -17,6 +17,7 @@ const inboxOf = (...chats: string[]): Inbox => ({ items: chats.map(item) });
 function lateBridge() {
   const watches: { wait: number; push: (inbox: Inbox) => void; stopped: boolean }[] = [];
   const bridge: InboxBridge = {
+    ...noInbox(),
     watch(_dir, wait, listener: (u: InboxUpdate) => void) {
       const w = { wait, push: (inbox: Inbox) => listener({ inbox, error: null }), stopped: false };
       watches.push(w);

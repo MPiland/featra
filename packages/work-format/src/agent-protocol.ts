@@ -42,8 +42,13 @@ export interface AgentMethods {
   "story.spawn": { params: SpawnInput; result: { chat: string; queued: boolean } };
   /** Reports progress on a card: a story session's own, or one of the Dev Lead's feature (STORY-10). `card` is the card's id. */
   "card.update": { params: ReportInput; result: { card: string; changes: string[] } };
-  /** STORY-97: a story's or bug's knowledge changes, written (Edit) or kept for review (Propose edits). */
+  /**
+   * STORY-97: a story's or bug's knowledge changes, written (Edit) or kept for review (Propose edits), or for the Inbox
+   * (Read only: STORY-99).
+   */
   "knowledge.handIn": { params: HandInInput; result: HandInResult };
+  /** Whether the project's knowledge is read-only (STORY-99): then the chat's MCP lists only `hand_in_knowledge`. */
+  "knowledge.readOnly": { params: null; result: { on: boolean } };
   /** The Dev Lead tells a story's session something, which goes on its next turn; refused for any other chat (STORY-54). */
   "session.message": { params: MessageInput; result: { story: string } };
   /** The Dev Lead proposes the project's check command and linked-test command for the user to confirm (STORY-56). */
@@ -88,6 +93,7 @@ export const AGENT_METHODS = [
   "story.spawn",
   "card.update",
   "knowledge.handIn",
+  "knowledge.readOnly",
   "session.message",
   "checks.propose",
   "story.requestMerge",

@@ -157,6 +157,12 @@
   text-decoration: line-through;
 }
 
+/* Why the Inbox's Approve couldn't write a change (STORY-99): under it, as a note. */
+.knowledge-review-problem {
+  margin: var(--space-0-5) 0 0 var(--space-6);
+  color: var(--tone);
+}
+
 .knowledge-review-edit {
   display: flex;
   flex-direction: column;

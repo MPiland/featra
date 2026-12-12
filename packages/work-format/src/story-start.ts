@@ -104,7 +104,7 @@ export function storyFirstMessage({ card, branch, worktree, brief, knowledge }: 
     `${briefOpening(card.id, card.title)}\n\n${serializeCard(card).trim()}`,
     `Branch: ${branch}\nWorktree: ${worktree}`,
     "Read CONTEXT.md for the project's language and decisions.md for what has been decided. Update only this card.",
-    storyHandIn(knowledge) ?? "",
+    storyHandIn(knowledge),
     ...(brief?.trim() ? [`Brief from the Dev Lead:\n${brief.trim()}`] : []),
   ];
   return parts.filter(Boolean).join("\n\n");

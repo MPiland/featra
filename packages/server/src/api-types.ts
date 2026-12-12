@@ -15,6 +15,7 @@ import type { CopyActions } from "./copy-actions.ts";
 import type { DraftActions } from "./draft-actions.ts";
 import type { DraftReview } from "./draft-review.ts";
 import type { FeatureStart } from "./feature-start.ts";
+import type { KnowledgeInbox } from "./knowledge-inbox.ts";
 import type { StorySpawn } from "./story-spawn.ts";
 import type { StoryAcceptance } from "./story-acceptance.ts";
 import type { StoryMerge } from "./story-merge.ts";
@@ -65,6 +66,8 @@ export interface ApiDeps {
   needs?: ChatApiDeps["needs"];
   /** The features ready to test, for the Inbox; New chat's roles; and "Write scenarios again" (STORY-93). */
   uat?: ChatApiDeps["uat"] & FeatureApiDeps["uat"];
+  /** The finished work's knowledge to review in the Inbox, and its Approve and Dismiss (STORY-99). */
+  knowledge?: ChatApiDeps["knowledge"] & Pick<KnowledgeInbox, "approve" | "dismiss">;
   /** Reads the images a message is sent with (STORY-76). */
   images?: ChatApiDeps["images"];
   /** Reads a sent screenshot for the thread (STORY-76). */

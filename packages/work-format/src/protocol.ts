@@ -9,6 +9,7 @@ import type { ApprovalChoice } from "./approvals.ts";
 import type { BugPlacements } from "./bug-copy.ts";
 import type { Answers } from "./questions.ts";
 import type { SettingsMethods } from "./protocol-settings.ts";
+import type { KnowledgeInboxMethods, ReviewedChange } from "./protocol-knowledge.ts";
 import type { EvidenceFile } from "./evidence-link.ts";
 import type { ChatControlState, SettingsChange } from "./chat-controls.ts";
 import type { ChatSnapshot } from "./chat-events.ts";
@@ -23,7 +24,6 @@ import type { SetupItemId, SetupPlan } from "./setup-plan.ts";
 import type { InitResult, ProjectSetup } from "./protocol-setup.ts";
 import type { UatResultAnswer, UatResultParams } from "./uat-run.ts";
 import type { WorkList } from "./work-list-types.ts";
-import type { ReviewedChange } from "./knowledge-review-types.ts";
 
 /** Only loopback, always: the server must not be reachable from another machine (docs/architecture.md). */
 export const SERVER_HOST = "127.0.0.1";
@@ -35,7 +35,7 @@ export const SERVER_PATH = "/v1";
 export type CopyActionResult = { ok: true } | { ok: false; error: string };
 
 /** Every method, its params and its result (settings ones in protocol-settings.ts). A new method is added here first. */
-export interface ServerMethods extends SettingsMethods {
+export interface ServerMethods extends SettingsMethods, KnowledgeInboxMethods {
   /** Whether the project folder is a git repository and holds `.featra/`. */
   "project.setupStatus": { params: { dir: string }; result: ProjectSetup };
   /** Runs `git init` in a folder that is not yet in a repository; answers with the new status. */

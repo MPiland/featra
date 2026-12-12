@@ -2,6 +2,7 @@ import { createApi } from "./api.ts";
 import { createCardActions } from "./card-actions.ts";
 import { createCardReport } from "./card-report.ts";
 import { createKnowledgeHandIn } from "./knowledge-hand-in.ts";
+import { createKnowledgeInbox } from "./knowledge-inbox.ts";
 import { createDesignReviews } from "./design-reviews.ts";
 import { createCardLane } from "./card-lane.ts";
 import { createCheckSettings } from "./check-settings.ts";
@@ -161,6 +162,7 @@ export function createServices({
   // What the user annotates in a run's preview goes with them, with the screenshots the Dev Lead takes (STORY-96).
   const shots = createUatAnnotations({ dataDir, takes: (chat) => chats.imageLimits(chat) });
   const uat = createUat({ ...watched, chats, bugs, tools: readAgentTools(dataDir), gitCommand, shots });
+  const knowledgeInbox = createKnowledgeInbox(watched);
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
@@ -240,6 +242,7 @@ export function createServices({
     agents,
     needs: async (listener) => needs.watch(listener),
     uat,
+    knowledge: knowledgeInbox,
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
     image: (path) => readImage(dataDir, path),
     files: (paths, rules, takes) => readFiles(dataDir, paths, rules, takes),
@@ -274,6 +277,7 @@ export function createServices({
       prs.close();
       features.close();
       uat.close();
+      knowledgeInbox.close();
       autoMerges.close();
       needs.close();
       diffs.close();
@@ -281,6 +285,7 @@ export function createServices({
       await prs.idle();
       await features.idle();
       await uat.idle();
+      await knowledgeInbox.idle();
       await autoMerges.idle();
       await needs.ready();
       await diffs.idle();

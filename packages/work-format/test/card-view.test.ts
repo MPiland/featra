@@ -3,16 +3,19 @@ import {
   buildCardView,
   cardUpdateParams,
   normalizeCardUpdateResult,
+  nextHandIn,
   normalizeCardView,
   parseCardEdit,
   provenEvent,
   readOnlyReason,
   recordEvidence,
   setStatus,
+  withHandIn,
   type Card,
   type OwnedCard,
 } from "../src/index.ts";
 import { at, config, feature, story } from "./fixtures.ts";
+import { NOTE, records, TERM } from "./knowledge-review-fixtures.ts";
 
 const card: Card = {
   ...setStatus(story("STORY-4", "FEAT-2", { status: "Ready" }), "In Progress", "session:abc", at(5)),
@@ -118,5 +121,15 @@ describe("card params", () => {
     const view = buildCardView(owned, true, ctx);
     expect(normalizeCardUpdateResult({ ok: false, error: "No.", view })).toEqual({ ok: false, error: "No.", view });
     expect(normalizeCardUpdateResult({ ok: true })).toEqual({ ok: false, error: "Something went wrong.", view: null });
+  });
+
+  it("says how many of a bug's knowledge changes wait for the Inbox (STORY-99), and nothing for a story's", () => {
+    const inbox = nextHandIn(null, "inbox", records([TERM, NOTE]), "Developer (BUG-4)");
+    const bug = withHandIn({ ...card, id: "BUG-4", type: "bug" }, inbox);
+    const view = buildCardView({ ...owned, card: bug }, true, ctx);
+    expect(view.inboxWaits).toBe(2);
+    expect(normalizeCardView(JSON.parse(JSON.stringify(view)))?.inboxWaits).toBe(2);
+    expect(buildCardView({ ...owned, card: withHandIn(card, inbox) }, true, ctx).inboxWaits).toBeUndefined();
+    expect(buildCardView(owned, true, ctx).inboxWaits).toBeUndefined();
   });
 });

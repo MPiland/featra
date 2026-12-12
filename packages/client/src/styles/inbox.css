@@ -46,3 +46,22 @@
 .inbox-project {
   color: var(--tx3);
 }
+
+/* A finished work's knowledge to review (STORY-99): the Accept view's review, then Approve and Dismiss. */
+.inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* What the last Approve wrote, kept said once its item has gone; there before it says anything, so it is announced. */
+.inbox-approved {
+  margin: 0 0 var(--space-3);
+  color: var(--tx2);
+}
+
+.inbox-approved:empty {
+  display: none;
+}

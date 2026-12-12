@@ -1,4 +1,5 @@
 import { useCallback, useRef, type ReactNode } from "react";
+import { KNOWLEDGE_INBOX_COPY } from "@featra/work-format";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
 import { CARD_COPY, type CardBridge, type CardView } from "../../card-pane.ts";
 import { EVIDENCE_COPY } from "../../card-evidence.ts";
@@ -149,6 +150,9 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
       {abandon.panel}
       {view.awaiting === true && view.knowledge && <KnowledgeChanges id={id} groups={view.knowledge} />}
       {knowledge.panel}
+      {view.inboxWaits !== undefined && (
+        <p className="meta knowledge-inbox-waits">{KNOWLEDGE_INBOX_COPY.bugWaits(view.inboxWaits)}</p>
+      )}
       {view.designReview && (
         <div className="draft-actions card-actions" data-actions="card">
           <DesignReview

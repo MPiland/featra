@@ -6,7 +6,7 @@
 import { alternatives, LOG_LIMITS, lineField, withoutMarkers, type Parsed } from "./knowledge-log.ts";
 import { ENTRY_FILES, isEntryFile, knowledgeFile, type EntryFile } from "./knowledge-files.ts";
 import { parseId } from "./ids.ts";
-import { assertNever, isRecord } from "./utils/guards.ts";
+import { assertNever, isOneOf, isRecord } from "./utils/guards.ts";
 
 export { HAND_IN_TOOL } from "./knowledge-files.ts";
 
@@ -39,11 +39,13 @@ export interface HandInInput {
  */
 export interface HandInResult {
   card: string;
-  state: "written" | "pending";
+  state: "written" | "pending" | "inbox";
   files: string[];
   kept: number;
   already: KnowledgeChange[];
 }
+
+const HAND_IN_STATES: readonly HandInResult["state"][] = ["written", "pending", "inbox"];
 
 /** How long a hand-in and its fields may be: an entry stays an entry, an ADR stays short. */
 export const HAND_IN_LIMITS = { changes: 30, adr: 4000 } as const;
@@ -215,8 +217,7 @@ export function parseHandIn(raw: unknown): Parsed<HandInInput> {
 
 /** The server's answer to a hand-in, checked by the MCP: null when it isn't one. */
 export function parseHandInResult(raw: unknown): HandInResult | null {
-  if (!isRecord(raw) || typeof raw.card !== "string" || (raw.state !== "written" && raw.state !== "pending"))
-    return null;
+  if (!isRecord(raw) || typeof raw.card !== "string" || !isOneOf(HAND_IN_STATES, raw.state)) return null;
   if (!Array.isArray(raw.files) || !raw.files.every((f) => typeof f === "string")) return null;
   if (typeof raw.kept !== "number") return null;
   const already = parseList(raw.already ?? [], null);

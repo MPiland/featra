@@ -66,6 +66,8 @@ export * from "./knowledge-review.ts";
 export * from "./knowledge-accepted.ts";
 export * from "./knowledge-adr.ts";
 export * from "./knowledge-prompts.ts";
+export * from "./knowledge-inbox.ts";
+export type { KnowledgeApproveResult } from "./protocol-knowledge.ts";
 export * from "./agent-protocol.ts";
 export * from "./card-draft-guard.ts";
 export * from "./card-draft-input.ts";

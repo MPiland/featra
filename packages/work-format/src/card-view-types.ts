@@ -121,6 +121,8 @@ export interface CardView {
   knowledge?: KnowledgeGroup[];
   /** On a story or bug waiting in Acceptance, its hand-in's changes waiting for review (STORY-98); absent when none. */
   review?: KnowledgeReviewItem[];
+  /** On a bug, how many of its hand-in's changes wait for the Inbox, which they reach with STORY-100; absent when none. */
+  inboxWaits?: number;
   /** True on an approved feature, which Start can give its branch (STORY-52); absent otherwise. */
   startable?: true;
   /** True on a Verified story in its own worktree, which Merge can merge into its feature (STORY-12); absent otherwise. */
@@ -258,6 +260,7 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...designReviewOf(raw.designReview),
     ...knowledgeOf(raw.knowledge),
     ...reviewOf(raw.review),
+    ...(typeof raw.inboxWaits === "number" && raw.inboxWaits > 0 ? { inboxWaits: raw.inboxWaits } : {}),
     ...uatViewOf(raw.uat),
     ...(typeof raw.mergedInto === "string" && raw.mergedInto ? { mergedInto: raw.mergedInto } : {}),
     ...(typeof raw.held === "boolean" ? { held: raw.held } : {}),

@@ -10,11 +10,8 @@ import {
   chatSnapshot,
   chatStartParams,
   chatUndoParams,
-  inboxParams,
   newChatRoles,
-  type Inbox,
   type NeedsList,
-  type ReadyItem,
   type ServerMethod,
   type ServerMethods,
 } from "@featra/work-format";
@@ -31,6 +28,7 @@ import type { ImageAttachment, ImageLimits } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 import type { Connection } from "./api.ts";
 import type { UatService } from "./uat-service.ts";
+import { watchInbox, type InboxWatchDeps } from "./api-inbox.ts";
 
 const NEEDS_UNAVAILABLE = "Project needs aren't available.";
 
@@ -59,6 +57,8 @@ export interface ChatApiDeps {
    * New chat offers the Tester with. Without it the Tester isn't offered.
    */
   uat?: Pick<UatService, "watch" | "on">;
+  /** The finished work's knowledge to review, told in the Inbox beside the requests (STORY-99). */
+  knowledge?: InboxWatchDeps["knowledge"];
   /** Reads the images a message is sent with (STORY-76), from the attachments folder; by default the temp folder's. */
   images?: (paths: readonly string[], takes: ImageLimits | undefined) => Promise<ImageAttachment[]>;
   /** A sent screenshot as a data URL for the thread (STORY-76), from the attachments folder; by default the temp folder's. */
@@ -81,6 +81,7 @@ export function createChatApi({
   busy = () => null,
   needs,
   uat,
+  knowledge,
   images = (paths, takes) => readAttachments(undefined, paths, takes),
   image = (path) => readImage(undefined, path),
   files = (paths, rules, takes) => readFiles(undefined, paths, rules, takes),
@@ -206,42 +207,8 @@ export function createChatApi({
         connection.keep(id, stop);
         return { count };
       }
-      case "inbox.watch": {
-        const p = inboxParams(params);
-        if (!p) throw new ApiError("Expected { dir, waitMs }.");
-        const dir = p.dir === undefined ? null : allow(p.dir);
-        await chats.ready();
-        // Chats of a project that is no longer open are closed with it, so one Inbox over every project never shows them.
-        const open = (inbox: Inbox): Inbox =>
-          dir === null ? { items: inbox.items.filter((i) => allowed.has(i.project ?? "")) } : inbox;
-        // Features ready to test (STORY-93) are told beside the requests, for this project or every open one.
-        const mine = (items: readonly ReadyItem[]) =>
-          items.filter((i) => (dir === null ? allowed.has(i.project) : i.project === dir));
-        const both = (inbox: Inbox, ready: ReadyItem[]): Inbox =>
-          ready.length ? { ...open(inbox), ready } : open(inbox);
-        const push = () => {
-          if (dir === null || allowed.has(dir)) connection.push("inbox.list", id, both(held, ready));
-        };
-        let ready: ReadyItem[] = [];
-        let held: Inbox = { items: [] };
-        const chatWatch = chats.watchInbox(dir, p.waitMs, (next) => {
-          held = next;
-          push();
-        });
-        held = chatWatch.inbox;
-        const readyWatch = uat?.watch((next) => {
-          const kept = mine(next);
-          if (JSON.stringify(kept) === JSON.stringify(ready)) return;
-          ready = kept;
-          push();
-        });
-        ready = mine(readyWatch?.ready ?? []);
-        connection.keep(id, () => {
-          chatWatch.stop();
-          readyWatch?.stop();
-        });
-        return both(held, ready);
-      }
+      case "inbox.watch":
+        return watchInbox({ chats, allowed, allow, uat, knowledge }, params, id, connection);
       case "inbox.asked": {
         const p = askedParams(params);
         if (!p) throw new ApiError("Expected { dir } or nothing.");

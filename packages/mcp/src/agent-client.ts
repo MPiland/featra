@@ -174,6 +174,10 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
       const result = await call("uat.tools", null);
       return isRecord(result) && result.on === true;
     },
+    async readOnly() {
+      const result = await call("knowledge.readOnly", null);
+      return isRecord(result) && result.on === true;
+    },
     async browserTools() {
       const result = await call("browser.tools", null);
       return isRecord(result) && result.on === true;

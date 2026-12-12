@@ -28,12 +28,11 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CheckSettings } from "./check-settings.ts";
-import { githubRemote } from "./github-detect.ts";
 import { closePr } from "./github-merge.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit, REMOVE_NOTES } from "./merge-git.ts";
-import { featureBranchOf, SETTLE_NOTES } from "./merge-settle.ts";
+import { aheadNote, featureBranchOf } from "./merge-settle.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -125,16 +124,6 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     return session;
   }
 
-  /** How far the feature branch is ahead of GitHub's copy, as STORY-12's note; null when it isn't, or can't tell. */
-  async function aheadNote(dir: string, top: string, feature: string): Promise<string | null> {
-    const remote = await githubRemote(dir, deps.gitCommand);
-    const there = remote ? await git.fetchTip(top, remote.name, feature) : null;
-    if (!there) return null;
-    const r = await git.git(top, ["rev-list", "--count", `${there}..refs/heads/${feature}`]);
-    const commits = Number(r.stdout.trim());
-    return r.code === 0 && commits > 0 ? SETTLE_NOTES.ahead(feature, commits) : null;
-  }
-
   /**
    * Keeps the card as Cancelled, or deletes it, on the feature branch, so a story in its own worktree leaves its card
    * there; nothing when the branch has it so already (an abandon tried again). Throws, with nothing changed, when the
@@ -157,7 +146,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     if (done === "missing") throw new ApiError(ABANDON_MESSAGES.noFeature(id));
     if (done === "busy") throw new ApiError(ABANDON_MESSAGES.featureBusy(feature));
     if (done === "moved") throw new ApiError(ABANDON_MESSAGES.featureMoved(feature));
-    return aheadNote(dir, top, feature);
+    return aheadNote(git, dir, top, feature, deps.gitCommand);
   }
 
   /** The story's worktree, then its local and remote branches, removed; what stayed, as notes. */

@@ -3,7 +3,7 @@
  * (STORY-54), proposing a check command (STORY-56), asking the user to merge a story (STORY-12), reporting a bug for the
  * user to place (STORY-13), writing a feature's summary for its review screen (STORY-69), and marking the changes the
  * user asked on a feature handled (STORY-71). Only the summary and the changes write a card, the feature's own; only
- * the MCP's off switch applies (the read-only setting withholds the whole MCP at `attach` anyway).
+ * the MCP's off switch applies (under the read-only setting the MCP lists only the hand-in, STORY-99).
  */
 import {
   DEV_LEAD_ROLE,

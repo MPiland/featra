@@ -80,7 +80,8 @@ The lists have no length limit; the limit of 30 is for one hand-in's input.
   handed in again.
 - Under **Propose edits**, nothing is written. The hand-in's changes replace `pending`, for STORY-98 and STORY-99 to
   review, and `written` stays as it was, so switching from Edit keeps the record of what was written.
-- Under **read-only**, the MCP is withheld, as it already is for every agent write.
+- Under **read-only**, the MCP is withheld, as it already is for every agent write. (Amended by STORY-99, below: Read
+  only proposes, and its changes wait for the Inbox.)
 
 In a worktree Featra commits nothing: the agent commits the files and the card with its work. On a branch with no
 checkout, Featra's one commit is the hand-in. The Accept view lists the written
@@ -149,6 +150,45 @@ instead (`StoryRow.review`).
   made from the card at the branch's tip, and the kept changes are one commit on that branch (`commitCardOn` with the
   tip as parent, `bare`), so neither lands without the other. Where the branch is checked out, its Accept is a card
   mark there, as before.
+
+**Review in the Inbox (amended 2026-12-11, STORY-99).** Read only proposes rather than writes. Under Read only, or
+under Propose edits with acceptance turned off, a story's hand-in waits for the user in the Inbox instead of at
+Accept. A bug's waits on its card, which counts it ("N knowledge changes waiting for the Inbox once it's done"); bug
+Inbox items arrive with STORY-100, which lets a bug finish.
+
+- What a hand-in becomes is `handInState(knowledge, requireAccept)`: Edit writes (`written`); Propose edits with
+  acceptance on waits for Accept (`pending`); anything else is kept for the Inbox (`inbox`): `pending` with
+  `inbox: true` on the card. Changes kept for the Inbox hold nothing back: `reviewWaits` ignores them, so there is no
+  Accept review, no merge gate, no withdrawn Accept, and Accept leaves them on the card.
+- Under Read only the MCP is offered again, but lists only `hand_in_knowledge` (tools marked `readOnly`; the MCP asks
+  the server `knowledge.readOnly` each time it lists or calls, and takes Read only as on when it can't tell). The
+  server is the gate (`readOnlyGate`, amended in review): under Read only every agent call other than
+  `knowledge.handIn` and `knowledge.readOnly` is refused with "Read only is on", whatever its tool says, so no other
+  write reopens. Saving the knowledge setting tells every running chat's MCP its tools changed. The hand-in rules and
+  the story's first line are given under Read only too, saying the changes wait in the Inbox for review once the work
+  is finished; under Read only they hand in when the work is done (a session can't move its card there), and the Dev
+  Lead when a bug's work is done.
+- **What "finished" means** (amended in review). A story is finished once it has merged into its feature
+  (`isMerged`), and the scan has its card on the feature's (or base) branch, not the story's worktree. Done alone is
+  not finished: Accept and the hand-in write the worktree's card without committing it, so the story's branch tip
+  disagrees with what the scan read until the merge. Until then it has no Inbox item.
+- **Where the item lives.** On the card: its `pending`, wherever the card now is. A merged story's card is on the
+  branch it merged into, so the item outlives the story's branch and worktree. The Inbox derives its items from each
+  open project's work scan (`knowledgeItemOf`), so they hold across a restart and need no store of their own.
+- **Approve** reads the card fresh from the tip of the branch it is on, and goes ahead only when that card's hand-in is
+  the one the scan listed. Where that branch is checked out with the card changed and not committed, Approve and
+  Dismiss are refused, saying so, rather than leaving the change behind. Approve then takes the same review as Accept
+  (`reviewedPending`: every waiting change named once, rewordings read by `rewordChange` and `parseChange`). Unlike
+  Accept it writes change by change (`planEach` over `planHandIn`): each kept change that no longer fits its file, or
+  that a rewording names after an entry the file already has, stays in `pending`, as reworded, with why (`problem`),
+  and the Inbox item stays with it for the user to reword again or dismiss. The rest are written. The files and the
+  card are one commit `<id>: knowledge approved` on that branch, with its tip as parent (`commitCardOn`), by the
+  user's git identity; a checkout that has the branch is fast-forwarded, as at Accept. When the branch is on GitHub,
+  the result says it is now ahead, as Merge does (`aheadNote`). A stale review or a rewording the rules refuse is
+  refused whole, writing nothing. A problem that names no change is the item's error, not every change's.
+- **Dismiss**, once the user confirms, drops every waiting change in a commit of the card alone,
+  `<id>: knowledge dismissed`.
+- Both run in the card lane, like every other card write.
 
 ## Consequences
 

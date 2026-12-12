@@ -18,6 +18,8 @@ export interface KnowledgeReviewItem {
   id: string;
   change: KnowledgeChange;
   fields: ReviewField[];
+  /** Why the Inbox's Approve didn't write it: it no longer fits its file (STORY-99). */
+  problem?: string;
 }
 
 /** The user's word on one waiting change: keep it or not, and its rewording, field by field (only those changed). */
@@ -59,6 +61,7 @@ export function normalizeReviewItems(raw: unknown): KnowledgeReviewItem[] {
   return (raw as unknown[]).flatMap((item) => {
     if (!isRecord(item) || typeof item.id !== "string" || !isChangeShape(item.change)) return [];
     const fields = Array.isArray(item.fields) ? (item.fields as unknown[]).flatMap(fieldOf) : [];
-    return [{ id: item.id, change: item.change, fields }];
+    const problem = typeof item.problem === "string" && item.problem ? { problem: item.problem } : {};
+    return [{ id: item.id, change: item.change, fields, ...problem }];
   });
 }

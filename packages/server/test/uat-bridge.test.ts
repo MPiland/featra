@@ -1,7 +1,7 @@
 /**
  * STORY-93: the Tester's `save_scenarios` through the real agent bridge and the real UAT service (uat-world.ts). The
- * MCP's off switch applies; the knowledge setting does not, as for the Dev Lead's summary: the save writes the
- * feature's card, no knowledge file. The MCP lists the tool only while the project has UAT on.
+ * MCP's off switch applies, and so does Read only, which lets only the hand-in through (STORY-99). The MCP lists the
+ * tool only while the project has UAT on.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -55,9 +55,18 @@ afterEach(async () => {
 });
 
 describe("uat.scenarios on the bridge", () => {
-  it("saves with the knowledge setting read-only: it writes the feature's card, no knowledge file", async () => {
+  // Spec change (STORY-99): Read only used to withhold the whole MCP, so a Tester never had this tool (uat-service.ts);
+  // now its chats have the MCP for their hand-in alone, and the server refuses this call, as that did.
+  it("is refused with the knowledge setting read-only, which lets only the hand-in through", async () => {
     await w.start();
     settings.knowledge = "read-only";
+    await expect(bridge().call("chat-1", "uat.scenarios", params)).rejects.toThrow(AGENT_MESSAGES.readOnly);
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
+  });
+
+  it("saves under Propose edits: it writes the feature's card, no knowledge file", async () => {
+    await w.start();
+    settings.knowledge = "propose";
     await expect(bridge().call("chat-1", "uat.scenarios", params)).resolves.toEqual({
       feature: "FEAT-1",
       message: UAT_MESSAGES.saved("FEAT-1", 1),

@@ -1,13 +1,15 @@
 /**
  * STORY-97 (the user's side): a story waiting in Acceptance lists the knowledge changes its hand-in wrote, grouped by
- * file, with no ticks; nothing shows when there are none. The real App over a fake host whose card server builds the
- * card view with work-format's own rules from the card's stored hand-in.
+ * file, with no ticks; nothing shows when there are none. A bug's changes kept for the Inbox are counted on its card
+ * till it can finish (STORY-99). The real App over a fake host whose card server builds the card view with
+ * work-format's own rules from the card's stored hand-in.
  */
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   changeId,
   KNOWLEDGE_COPY,
+  KNOWLEDGE_INBOX_COPY,
   withHandIn,
   type KnowledgeChange,
   type StoredChange,
@@ -33,8 +35,8 @@ const kept = (written: KnowledgeChange[], pending: KnowledgeChange[] = []): Stor
   applied: written.map(changeId),
 });
 
-async function openStory(status: string, stored: StoredHandIn | null) {
-  const story = cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status, title: "Spawn five" });
+async function openStory(status: string, stored: StoredHandIn | null, type: "story" | "bug" = "story") {
+  const story = cardOf({ id: "STORY-5", type, parent: "FEAT-2", status, title: "Spawn five" });
   const app = renderApp({
     cards: {
       [PROJECT.dir]: [
@@ -77,5 +79,15 @@ describe("the Accept view's knowledge changes", () => {
     expect(list(await openStory("Acceptance", kept([], CHANGES)))).toBeNull();
     cleanup();
     expect(list(await openStory("In Review", kept(CHANGES)))).toBeNull();
+  });
+});
+
+describe("a bug's knowledge changes kept for the Inbox", () => {
+  it("are counted on its card, and a story's aren't", async () => {
+    const inbox: StoredHandIn = { ...kept([], CHANGES), inbox: true };
+    const pane = await openStory("In Progress", inbox, "bug");
+    expect(within(pane).getByText(KNOWLEDGE_INBOX_COPY.bugWaits(3))).toBeTruthy();
+    cleanup();
+    expect(within(await openStory("In Progress", inbox)).queryByText(KNOWLEDGE_INBOX_COPY.bugWaits(3))).toBeNull();
   });
 });
