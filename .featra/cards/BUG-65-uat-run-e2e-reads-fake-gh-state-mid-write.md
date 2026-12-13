@@ -36,3 +36,7 @@ it.
 - Seen in CI on PR #140 (run 49004153150, first try, E2E macOS): `uat-run.spec.ts` failed with "SyntaxError: Expected
   ',' or '}' … in JSON" while reading the fake gh state. A rerun passed.
 - Check every reader and writer of the fake's state file, not just this spec.
+- Fixed in PR #140 (merged into feature/12-knowledge-promotion as 35945fab): `fake-gh.ts` and `fake-gh.cjs` write the
+  state to a temporary file and rename it into place, retrying on Windows EPERM, EACCES or EBUSY.
+  `packages/server/test/fake-gh-state.test.ts` failed on the old fake and passes now. Its checks still need to run
+  here before it's Verified.
