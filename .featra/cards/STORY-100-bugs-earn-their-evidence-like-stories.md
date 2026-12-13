@@ -2,7 +2,7 @@
 id: STORY-100
 type: story
 title: Bugs earn their evidence like stories
-status: Acceptance
+status: Done
 parent: FEAT-12
 order: 4
 origin: planned
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: developer
+  - at: 2026-12-13T04:53:44Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-13T04:53:44Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
