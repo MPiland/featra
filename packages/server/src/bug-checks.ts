@@ -100,8 +100,6 @@ export function createBugChecks(deps: BugChecksDeps) {
   const { inCi, knownInCi, learn, forget } = checksPlaces(settings);
   /** The branch each bug was last seen on, to tell a deleted branch from a card that left review. */
   const branches = new Map<string, { top: string; ref: string }>();
-  /** The feature branches whose PR merged on GitHub, as last read: nothing waits on their bugs, so none is read. */
-  const landed = new Set<string>();
 
   /**
    * Runs the check command at `own` in a temporary checkout. A request that came in meanwhile doesn't make the run
@@ -181,11 +179,11 @@ export function createBugChecks(deps: BugChecksDeps) {
     const checked = evidenceState(card).checkedHead;
     const ci = await inCi(dir, scan.collected.config);
     const branch = branchOf(scan, owned);
-    const open = doneReadFromCi(scan, owned, ci) && !landed.has(keyOf(dir, branch));
-    if (checked === null || !open) return asked ? BUG_NOTES.done : null;
+    if (checked === null || !doneReadFromCi(scan, owned, ci)) return asked ? BUG_NOTES.done : null;
     const planned = await plan(dir, at, scan.collected.config, checked, branch);
-    if (planned.landed) landed.add(keyOf(dir, branch));
-    else if (planned.later) await settle(dir, card, checked, true);
+    // Its feature's PR merged on GitHub: nothing waits on the bug, though Featra hasn't recorded the merge yet.
+    if (planned.landed) return asked ? BUG_NOTES.done : null;
+    if (planned.later) await settle(dir, card, checked, true);
     else await readCi(dir, scan, card, checked, planned, true);
     return null;
   }
@@ -262,7 +260,6 @@ export function createBugChecks(deps: BugChecksDeps) {
       stop();
       // What was found about the project's GitHub goes with it: it is read again when the project opens again.
       forget(dir);
-      for (const key of landed) if (key.startsWith(keyOf(dir, ""))) landed.delete(key);
       polling.saw(dir);
     };
   }

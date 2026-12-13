@@ -12,10 +12,11 @@ import {
   ciVerdict,
   evidenceState,
   provenCommits,
+  sameCodeArgs,
   type Card,
   type ProjectConfig,
 } from "@featra/work-format";
-import { prsWith, reportingOf, type Reporting } from "./bug-ci.ts";
+import { prsWith, reportingOf, type PrWith, type Reporting } from "./bug-ci.ts";
 import { doneReadFromCi } from "./bug-open.ts";
 import { sameCodeCommits } from "./check-evidence.ts";
 import type { Reviewed } from "./check-requests.ts";
@@ -48,6 +49,13 @@ export interface PlanDeps extends GithubPrDeps {
 const local = (where: string): Plan => ({ where, ci: null });
 
 /**
+ * Whether `feature`'s PR merged on GitHub, among the PRs that include a commit: one merged from that branch, and none
+ * from it open again (a branch reused after its merge is open once more).
+ */
+const landedFrom = (prs: PrWith[], feature: string) =>
+  prs.some((pr) => pr.merged && pr.branch === feature) && !prs.some((pr) => pr.open && pr.branch === feature);
+
+/**
  * Where bug checks run for `own` (ADR 0068): in CI only once a PR includes it and CI has reported on it or on a later
  * commit on `ref` with its code; on this computer otherwise, with the card saying why. Once CI finished on a PR's later
  * head with other code, and on none with this code, it never will: this computer's verdict stands (`later`). With
@@ -68,14 +76,21 @@ export async function planFor(
   if (prs === null) return local(BUG_CHECKS_COPY.ciUnread);
   // GitHub doesn't have the commit yet: no PR includes it, and nothing more is asked about it.
   if (prs === "missing" || prs.length === 0) return local(BUG_CHECKS_COPY.local);
-  if (feature && prs.some((pr) => pr.merged && pr.branch === feature)) return { where: null, ci: null, landed: true };
+  if (feature && landedFrom(prs, feature)) return { where: null, ci: null, landed: true };
   const same = await sameCodeCommits(deps.git, at.top, own, at.ref);
-  const reporting = await reportingOf(dir, remote.repo, [own, ...same], deps);
+  // Each PR's head is compared with `own` itself, wherever it is on the branch: one this computer doesn't have (a merge
+  // GitHub made, as Update branch does) is taken for other code.
+  const heads = { same: [] as string[], other: [] as string[] };
+  for (const head of new Set(prs.flatMap((pr) => (pr.head && pr.head !== own ? [pr.head] : [])))) {
+    if (same.includes(head)) continue;
+    const quiet = (await deps.git.git(at.top, sameCodeArgs(own, head))).code === 0;
+    (quiet ? heads.same : heads.other).push(head);
+  }
+  const reporting = await reportingOf(dir, remote.repo, [own, ...same, ...heads.same], deps);
   if (reporting === null) return local(BUG_CHECKS_COPY.ciUnread);
   if (reporting !== "none") return { where: BUG_CHECKS_COPY.inCi, ci: { repo: remote.repo, reporting } };
-  // CI on a later head is that commit's verdict, never this code's: it only says CI won't report on this code.
-  const heads = new Set(prs.flatMap(({ head }) => (head && head !== own && !same.includes(head) ? [head] : [])));
-  const later = await reportingOf(dir, remote.repo, [...heads], deps);
+  // CI on a head with other code is that commit's verdict, never this code's: it only says CI won't report on this code.
+  const later = await reportingOf(dir, remote.repo, heads.other, deps);
   if (later === null) return local(BUG_CHECKS_COPY.ciUnread);
   if (later !== "none" && later.checks.verdict !== "pending") return { ...local(BUG_CHECKS_COPY.ciLater), later: true };
   return local(BUG_CHECKS_COPY.ciSilent);

@@ -10,10 +10,13 @@ import type { Must } from "./card-commit.ts";
 /** The folders in a worktree's git dir that a rebase in progress keeps, each naming the branch in `head-name`. */
 const REBASES = ["rebase-merge", "rebase-apply"] as const;
 
-/** The branch ref the worktree at `path` is rebasing, or null when it isn't rebasing (or can't be read). */
+/**
+ * The branch ref the worktree at `path` is rebasing, or null when it isn't rebasing (or can't be read). A folder gone
+ * from the disk, as a temporary checkout removed since git listed it, isn't rebasing: git can't even start in it.
+ */
 async function rebasing(git: Must, path: string): Promise<string | null> {
-  const r = await git(path, ["rev-parse", "--absolute-git-dir"]);
-  if (r.code !== 0) return null;
+  const r = await git(path, ["rev-parse", "--absolute-git-dir"]).catch(() => null);
+  if (r === null || r.code !== 0) return null;
   const dir = r.stdout.trim();
   for (const name of REBASES) {
     const head = await readFile(join(dir, name, "head-name"), "utf8").catch(() => null);

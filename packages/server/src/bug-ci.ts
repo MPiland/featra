@@ -95,11 +95,15 @@ async function checksOn(dir: string, repo: string, sha: string, deps: CiReportDe
   return commitChecks(runs, statuses);
 }
 
-/** A PR that includes a commit, as GitHub lists it: its head branch and commit (null when not said), and if merged. */
+/**
+ * A PR that includes a commit, as GitHub lists it: its head branch and commit (null when not said), whether it merged,
+ * and whether it is open.
+ */
 export interface PrWith {
   branch: string | null;
   head: string | null;
   merged: boolean;
+  open: boolean;
 }
 
 const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
@@ -124,6 +128,7 @@ export async function prsWith(
       branch: isRecord(head) ? text(head.ref) : null,
       head: isRecord(head) ? text(head.sha) : null,
       merged: isRecord(pr) && text(pr.merged_at) !== null,
+      open: isRecord(pr) && pr.state === "open",
     };
   });
 }

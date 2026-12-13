@@ -2,13 +2,31 @@
  * The GitHub CLI faked for the story PR tests (STORY-11): `fake-gh.cjs` behind a `gh` (or `gh.cmd`) in a temp folder,
  * with its GitHub in a JSON file the test reads and changes. Never the real `gh`, nor its login.
  */
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { PathLike } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { writeAtomic } from "../src/atomic-write.ts";
 
 export const FAKE_GH_SCRIPT = fileURLToPath(new URL("fake-gh.cjs", import.meta.url));
+
+/**
+ * Renames the state into place as `fake-gh.cjs` does: on Windows the rename is refused while a `gh` call has the file
+ * open, and calls read it all the time, so it is tried again as often as the fake's own writes are.
+ */
+async function renameWhileRead(from: PathLike, to: PathLike) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await rename(from, to);
+    } catch (err) {
+      const code = (err as { code?: string }).code ?? "";
+      if (tries >= 200 || !["EPERM", "EACCES", "EBUSY"].includes(code)) throw err;
+      await delay(10);
+    }
+  }
+}
 
 /**
  * The time limit the tests give `gh`: none (Node's `timeout: 0`). The product gives up on a `gh` after 15 s, as on a
@@ -135,7 +153,7 @@ export async function fakeGh(initial: Partial<FakeGhState> = {}) {
   const bin = await mkdtemp(join(tmpdir(), "featra-gh-"));
   const { command, state } = await writeGhWrapper(bin);
   // Written whole, then renamed into place (BUG-65): a `gh` call reading it sees the old state or the new one.
-  const save = (s: FakeGhState) => writeAtomic(state, JSON.stringify(s, null, 2));
+  const save = (s: FakeGhState) => writeAtomic(state, JSON.stringify(s, null, 2), { rename: renameWhileRead });
   await save({ signedIn: true, prs: [], next: 1, ...initial });
   const load = async (): Promise<FakeGhState> => JSON.parse(await readFile(state, "utf8")) as FakeGhState;
   return {

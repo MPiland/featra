@@ -2,12 +2,13 @@
  * PR #140 re-review: a bug Done on this computer's verdict whose own commit CI will never report on, as when it was
  * pushed with a later commit of code and CI ran on that one only, is settled: its local verdict stands, the card says
  * so, and GitHub isn't asked about it again. CI's verdict on the later commit is never taken for the bug's, so a failure
- * there doesn't reopen it. A feature whose PR merged on GitHub isn't open, before Featra records the merge: its Done
- * bugs aren't read from CI nor reopened. Real services, sockets, git, cards and evidence rules; GitHub (`gh`), the Agent
+ * there doesn't reopen it; a PR head with its code, however far after it, is its code's, and CI's failure there does.
+ * A feature whose PR merged on GitHub isn't open, before Featra records the merge, until a PR from its branch is open
+ * again: its Done bugs aren't read from CI nor reopened. Real services, sockets, git, cards and evidence rules; GitHub (`gh`), the Agent
  * SDK and the clock are faked, and the check command is a small Node script of the project.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BUG_CHECKS_COPY, CANCELLED, ciVerdict, evidenceState } from "@featra/work-format";
+import { BUG_CHECKS_COPY, CANCELLED, ciVerdict, evidenceState, SAME_CODE_LIMIT, type Card } from "@featra/work-format";
 import { BUG_NOTES } from "../src/bug-checks.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
 import { intervalTimers } from "./interval-timers.ts";
@@ -29,20 +30,6 @@ const rerun = (id: string) => w.window.ask("story.rerunChecks", { dir: w.dir, id
 /** How many times `gh` was asked about any of `commits`. */
 const askedAbout = async (...commits: string[]) =>
   (await gh.calls()).filter((c) => commits.some((commit) => c.args.join(" ").includes(commit))).length;
-/** The PR interval passes until one passes with no call about `commits`, then two more pass with none. */
-async function readsStop(...commits: string[]) {
-  let seen = await askedAbout(...commits);
-  await w.until(async () => {
-    await passes();
-    const now = await askedAbout(...commits);
-    const still = now === seen;
-    seen = now;
-    return still;
-  });
-  await passes();
-  await passes();
-  expect(await askedAbout(...commits)).toBe(seen);
-}
 /** A bug filed and fixed by a commit of its own, Done on this computer's pass: GitHub doesn't have that commit yet. */
 async function doneHere(title: string, file: string) {
   const bug = await b.fileBug(title);
@@ -52,6 +39,12 @@ async function doneHere(title: string, file: string) {
   expect(evidenceState(b.onBranch(bug))).toMatchObject({ verified: true, checkedHead: own });
   return { bug, own };
 }
+/** A change to the left-over story's card alone: a commit of cards, the code as it was. */
+const noted = (i: number) => ({
+  id: "STORY-13",
+  status: b.onBranch("STORY-13").status,
+  edit: (c: Card) => ({ ...c, title: `Later note ${i}` }),
+});
 const reopened = (id: string) => b.onBranch(id).history.filter((e) => e.field === "reopened");
 
 beforeAll(async () => {
@@ -101,21 +94,45 @@ describe("a bug Done on this computer's verdict", () => {
     expect(await askedAbout(own, later)).toBe(settled);
   });
 
-  it("isn't read from CI nor reopened once its feature's PR merged on GitHub, before Featra records it", async () => {
+  it("is reopened by CI's failure on a PR head of its code past the nearest commits looked at", async () => {
+    const { bug, own } = await doneHere("Lost hover", "hover.txt");
+    // More commits of cards alone after the fix than are looked at, the PR's head on the last: CI failed there.
+    let head = own;
+    for (let i = 1; i <= SAME_CODE_LIMIT + 1; i++) head = await b.commit(`Note ${i}`, {}, [noted(i)]);
+    await gh.change((s) => {
+      s.prs = [{ number: 2, url: `https://github.com/${REPO}/pull/2`, head: b.feature, headSha: head, state: "OPEN" }];
+      s.commitPulls = { [own]: [2], [head]: [2] };
+      s.commitChecks = { [head]: failing };
+    });
+    await w.until(async () => {
+      if (armed()) await passes();
+      return reopened(bug).length > 0;
+    });
+    expect(b.onBranch(bug).status).not.toBe("Done");
+    expect(ciVerdict(b.onBranch(bug))).toBe(true);
+    expect(b.onBranch(bug).history.some((e) => e.to === `ci-later:${own}`)).toBe(false);
+    // Out of review: in it, the next fix on the branch would be its own commit, and it would read CI for that.
+    await b.commit("Drop it", {}, [{ id: bug, status: CANCELLED }]);
+    await w.until(() => b.onBranch(bug).status === CANCELLED);
+  });
+
+  it("isn't read from CI nor reopened once its feature's PR merged on GitHub, until a PR from its branch is open again", async () => {
     const { bug, own } = await doneHere("Lost scroll", "scroll.txt");
+    const merged = { number: 3, url: `https://github.com/${REPO}/pull/3`, head: b.feature, headSha: own };
     // The feature's PR, with the fix in it, merged on GitHub; CI failed the fix.
     await gh.change((s) => {
-      s.prs = s.prs.map((pr) => ({ ...pr, headSha: own, state: "MERGED" as const }));
-      s.commitPulls = { ...s.commitPulls, [own]: [1] };
-      s.commitChecks = { ...s.commitChecks, [own]: failing };
+      s.prs = [{ ...merged, state: "MERGED" }];
+      s.commitPulls = { [own]: [3] };
+      s.commitChecks = { [own]: failing };
     });
     const before = (await gh.calls()).length;
     const pulls = `api repos/${REPO}/commits/${own}/pulls`;
+    const pullsSince = async (from: number) =>
+      (await gh.calls()).slice(from).filter((c) => c.args.join(" ") === pulls).length;
     await w.until(async () => {
-      await passes();
-      return (await gh.calls()).slice(before).some((c) => c.args.join(" ") === pulls);
+      if (armed()) await passes();
+      return (await pullsSince(before)) >= 3;
     });
-    await readsStop(own);
     expect(b.onBranch(bug).status).toBe("Done");
     expect(reopened(bug)).toEqual([]);
     expect(ciVerdict(b.onBranch(bug))).toBe(false);
@@ -123,5 +140,18 @@ describe("a bug Done on this computer's verdict", () => {
     expect(new Set((await gh.calls()).map((c) => c.args.join(" ")).filter((l) => l.includes(own)))).toEqual(
       new Set([pulls]),
     );
+    // The branch reused: a PR from it is open again with the fix in it, so CI's failure there is the bug's.
+    await gh.change((s) => {
+      s.prs = [
+        { ...merged, state: "MERGED" },
+        { ...merged, number: 4, url: `https://github.com/${REPO}/pull/4`, state: "OPEN" },
+      ];
+      s.commitPulls = { [own]: [3, 4] };
+    });
+    await w.until(async () => {
+      if (armed()) await passes();
+      return reopened(bug).length > 0;
+    });
+    expect(ciVerdict(b.onBranch(bug))).toBe(true);
   });
 });

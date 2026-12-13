@@ -70,9 +70,11 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
   the interval until CI speaks for its code, or can be known never to (next point). Rejected: waiting for CI on the
   own commit (once the card-only commit is the PR's head, CI never reports on the fix itself).
 - **CI that ran on a later commit only settles the local verdict** (Dev Lead rule, PR #140 re-review: "run locally
-  until a PR"). A PR includes the own commit, CI finished on a PR's head (`gh api .../pulls` gives each PR's head
-  commit), and that head has other code than the own commit, while CI reported on no commit with the own commit's
-  code: the fix was pushed with a later commit of code, and CI will never report on the fix itself. The bug is then
+  until a PR"). Each PR that includes the own commit gives its head commit (`gh api .../pulls`), and each head is
+  compared with the own commit itself (`sameCodeArgs`, `git diff --quiet` with the cards left out), however far after it
+  it is. A head with the same code is the bug's code: CI's verdict on it counts as the bug's, a failure included. A head
+  this computer doesn't have (a merge GitHub made, as Update branch does) is taken for other code. When CI finished on a
+  head with other code, and reported on no commit with the own commit's code, the fix was pushed with a later commit of code, and CI will never report on the fix itself. The bug is then
   settled: its local verdict stands, an evidence event `ci-later:<commit>` after its `checked:<commit>` records that
   (`ciLaterEvent`, `ciLater`), it isn't read again, and the card says "CI ran on a later commit, so this bug's local
   result stands." (`BUG_CHECKS_COPY.ciLater`). CI's verdict on the later commit is never taken for the bug's, so its
@@ -121,10 +123,10 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
   or one CI hasn't reported on yet, means only "not yet": the bug is read again on the PR interval, so a bug done
   before its fix is pushed is still reopened when CI then fails it. The cost an interval, until settled: one
   `commits/<sha>/pulls` call while GitHub doesn't have the commit or no PR includes it; once one does,
-  1 + 2×(1+k) calls, k being the later commits with its code (check runs and statuses, a page each, for the own commit
-  and each of them), and 2 more for each PR head with other code while CI reported on none of those. A feature whose
-  PR merged on GitHub is remembered for the run, so its bugs then cost nothing; merging or finishing the feature ends
-  it. So a project switched from local to CI doesn't start reading its old Done bugs, and a bug whose feature merged
+  1 + 2×(1+k) calls, k being the later commits and PR heads with its code (check runs and statuses, a page each, for the own commit
+  and each of them), and 2 more for each PR head with other code while CI reported on none of those. While the feature's PR
+  has merged on GitHub (and no PR from its branch is open again), each such bug costs one `pulls` call an interval and
+  is never read nor reopened; merging or finishing the feature in Featra ends it. So a project switched from local to CI doesn't start reading its old Done bugs, and a bug whose feature merged
   is never reopened. Where checks run locally, Run checks on a Done bug says why nothing ran ("That bug is done, so its
   checks don't run again.").
 - Before either, a Verified whose checked commit isn't the own commit any more is withdrawn by system, so a bug isn't
