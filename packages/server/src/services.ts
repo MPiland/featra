@@ -6,7 +6,7 @@ import { createKnowledgeInbox } from "./knowledge-inbox.ts";
 import { createDesignReviews } from "./design-reviews.ts";
 import { createCardLane } from "./card-lane.ts";
 import { createCheckSettings } from "./check-settings.ts";
-import { createStoryChecks } from "./story-checks.ts";
+import { createWorkChecks } from "./work-checks.ts";
 import { createFeatureEnd } from "./feature-end.ts";
 import { createUatAnnotations } from "./uat-annotations.ts";
 import { createUat } from "./uat-service.ts";
@@ -105,7 +105,7 @@ export function createServices({
     log,
     gitCommand,
   };
-  const checks = createStoryChecks({ ...watched, timeoutMs: checkTimeoutMs });
+  const checks = createWorkChecks({ ...watched, ...gh, timers: prTimers, timeoutMs: checkTimeoutMs });
   const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
   const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());

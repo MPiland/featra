@@ -2,12 +2,31 @@
  * The GitHub CLI faked for the story PR tests (STORY-11): `fake-gh.cjs` behind a `gh` (or `gh.cmd`) in a temp folder,
  * with its GitHub in a JSON file the test reads and changes. Never the real `gh`, nor its login.
  */
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { PathLike } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { writeAtomic } from "../src/atomic-write.ts";
 
 export const FAKE_GH_SCRIPT = fileURLToPath(new URL("fake-gh.cjs", import.meta.url));
+
+/**
+ * Renames the state into place as `fake-gh.cjs` does: on Windows the rename is refused while a `gh` call has the file
+ * open, and calls read it all the time, so it is tried again as often as the fake's own writes are.
+ */
+async function renameWhileRead(from: PathLike, to: PathLike) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await rename(from, to);
+    } catch (err) {
+      const code = (err as { code?: string }).code ?? "";
+      if (tries >= 200 || !["EPERM", "EACCES", "EBUSY"].includes(code)) throw err;
+      await delay(10);
+    }
+  }
+}
 
 /**
  * The time limit the tests give `gh`: none (Node's `timeout: 0`). The product gives up on a `gh` after 15 s, as on a
@@ -21,6 +40,8 @@ export interface FakePr {
   number: number;
   url: string;
   head: string;
+  /** Its head commit, where no `remote` has its branch (STORY-100). */
+  headSha?: string;
   base?: string;
   title?: string;
   body?: string;
@@ -61,10 +82,19 @@ export interface FakeGhState {
   viewFails?: string;
   /** How long `gh pr view` takes to start, before the call is recorded (BUG-21). */
   viewStartDelayMs?: number;
+  /** How long each `gh api` call takes to answer, as on a loaded CI runner (PR #140). */
+  apiDelayMs?: number;
   /** The repo's workflow runs (STORY-57). */
   runs?: FakeRun[];
   /** When set, downloading an artifact fails with this message. */
   downloadFails?: string;
+  /**
+   * Each commit's check runs and commit statuses, as the REST API lists them (STORY-100). A commit named neither here
+   * nor in `commitPulls` is one GitHub doesn't have (not pushed): it answers HTTP 422 for it, as GitHub does.
+   */
+  commitChecks?: Record<string, { runs: unknown[]; statuses: unknown[] }>;
+  /** The numbers of the PRs (of `prs`) that include each commit (STORY-100). */
+  commitPulls?: Record<string, number[]>;
 }
 
 /** A workflow run of one commit, with its artifacts: each a map of a file's path inside it to the file's text. */
@@ -122,7 +152,8 @@ export async function writeGhWrapper(bin: string, script = FAKE_GH_SCRIPT) {
 export async function fakeGh(initial: Partial<FakeGhState> = {}) {
   const bin = await mkdtemp(join(tmpdir(), "featra-gh-"));
   const { command, state } = await writeGhWrapper(bin);
-  const save = (s: FakeGhState) => writeFile(state, JSON.stringify(s, null, 2));
+  // Written whole, then renamed into place (BUG-65): a `gh` call reading it sees the old state or the new one.
+  const save = (s: FakeGhState) => writeAtomic(state, JSON.stringify(s, null, 2), { rename: renameWhileRead });
   await save({ signedIn: true, prs: [], next: 1, ...initial });
   const load = async (): Promise<FakeGhState> => JSON.parse(await readFile(state, "utf8")) as FakeGhState;
   return {

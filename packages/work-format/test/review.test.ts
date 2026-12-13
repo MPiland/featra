@@ -143,6 +143,7 @@ describe("the review as the client reads it (STORY-69)", () => {
   it("names a run on this computer and links a CI run", () => {
     expect(runLabel("local")).toBe(REVIEW_COPY.localRun);
     expect(runLabel("https://github.com/acme/app/actions/runs/9")).toBe(REVIEW_COPY.ciRun);
+    expect(runLabel(`https://github.com/acme/app/commit/${"a".repeat(40)}/checks`)).toBe(REVIEW_COPY.ciChecks);
     expect(REVIEW_COPY.diff({ files: 1, added: 3, removed: 0 })).toBe("1 file · +3 −0");
   });
 });

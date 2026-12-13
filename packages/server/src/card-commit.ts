@@ -6,11 +6,31 @@
  * publishes it with `update-ref` (or a fast-forward of the checkout that has the branch).
  */
 import { rm } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import { join } from "node:path";
 import type { GitOptions, Run } from "./git-run.ts";
 
 /** How long a file Windows still holds is retried before giving up: briefly, as `rm` does here. */
 export const BUSY_RETRY = { maxRetries: 20, retryDelay: 100 } as const;
+
+/** What git says when another git holds a lock it needs, or Windows a file it renames a lock over. */
+const LOCKED = /\.lock'?: File exists|unable to create .*\.lock|unable to (?:rename|write|append)|permission denied/i;
+/** What git says when a ref isn't at the commit it was to move from. */
+const MOVED = /but expected|reference already exists/i;
+
+/**
+ * A git that writes a ref or the index, tried again briefly while another git holds a lock it needs (PR #140
+ * re-review): the ref's or index's lock, or on Windows the ref file a reader still has open as git renames its lock
+ * over it. Run once, then retried up to `BUSY_RETRY.maxRetries` times (so 21 runs at most), as `rm` counts its
+ * retries. A refusal for any other reason, the ref having moved among them, is final.
+ */
+export async function whileLocked(run: () => Promise<Run>): Promise<Run> {
+  for (let retries = 0; ; retries++) {
+    const r = await run();
+    if (r.code === 0 || retries >= BUSY_RETRY.maxRetries || !LOCKED.test(r.stderr) || MOVED.test(r.stderr)) return r;
+    await sleep(BUSY_RETRY.retryDelay);
+  }
+}
 
 /** Runs git in `root` and throws when it fails. */
 export type Must = (root: string, args: string[], options?: GitOptions) => Promise<Run>;

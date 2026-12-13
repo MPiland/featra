@@ -1,0 +1,76 @@
+/**
+ * A bug's feature branch as the bug tests use it (STORY-100): the cards on it read from git, commits made on it where
+ * nobody has it checked out, a bug filed through the window socket, and a card pane's watch. Shared by the bug
+ * checks tests so each reads the branch the same way.
+ */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { parseCard, serializeCard, setStatus, type Card, type CardView } from "@featra/work-format";
+import type { StoryWorld } from "./story-fixture.ts";
+
+export function bugBranch(w: StoryWorld) {
+  const git = (...args: string[]) => w.repo.git(w.repo.main, ...args).trim();
+  const feature = git("for-each-ref", "--format=%(refname:short)", "refs/heads/feature/").split("\n")[0]!;
+
+  /** The card file of card `id` on the feature's branch. */
+  const fileOf = (id: string) =>
+    `.featra/cards/${
+      git("ls-tree", "--name-only", `${feature}:.featra/cards`)
+        .split("\n")
+        .find((n) => n.startsWith(`${id}-`)) ?? ""
+    }`;
+  const onBranch = (id: string) => parseCard(git("show", `${feature}:${fileOf(id)}`));
+
+  /**
+   * Commits `files` (and each card moved to its stage, or changed by `edit`) on the feature's branch, where nobody has
+   * it checked out; returns the new tip.
+   */
+  async function commit(
+    message: string,
+    files: Record<string, string>,
+    cards: { id: string; status: string; edit?: (card: Card) => Card }[] = [],
+  ) {
+    const moved = cards.map(({ id, status, edit = (c) => c }) => ({
+      path: fileOf(id),
+      card: edit(setStatus(onBranch(id), status, "dev-lead", "2026-11-10T12:00:00Z")),
+    }));
+    await w.repo.commitOn(
+      feature,
+      async (tree) => {
+        for (const [name, text] of Object.entries(files)) await writeFile(join(tree, name), text);
+        for (const { path, card } of moved) await writeFile(join(tree, path), serializeCard(card));
+      },
+      message,
+    );
+    return git("rev-parse", feature);
+  }
+
+  async function fileBug(title: string) {
+    const filed = await w.window.ask("bug.file", {
+      dir: w.dir,
+      title,
+      description: "",
+      cause: "FEAT-2",
+      placement: "feature:FEAT-2",
+    });
+    return (filed.result as { id: string }).id;
+  }
+
+  /** The card pane's watch of card `id`: what it was last pushed. */
+  async function paneOf(id: string) {
+    const answered = await w.window.ask("card.watch", { dir: w.dir, id });
+    const watch = answered.id as number;
+    return () =>
+      w.window.socket.frames
+        .filter((f) => f.event === "card.view" && f.watch === watch)
+        .map((f) => f.data as CardView)
+        .at(-1) ?? (answered.result as CardView);
+  }
+
+  /** Featra reads the project again, as a file watcher would make it on a new commit. */
+  const read = () => w.window.ask("checks.load", { dir: w.dir });
+
+  return { git, feature, fileOf, onBranch, commit, fileBug, paneOf, read };
+}
+
+export type BugBranch = ReturnType<typeof bugBranch>;

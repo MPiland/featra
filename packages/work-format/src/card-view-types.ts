@@ -3,7 +3,7 @@
  * the checks for data that crosses the socket only, so the client can import it without the card parser.
  */
 import { normalizeCardChecks, type CardChecks } from "./checks-types.ts";
-import { isCiRunOf, normalizeCardPr, type CardPr } from "./prs-types.ts";
+import { isCiRunOf, isCommitChecksOf, normalizeCardPr, type CardPr } from "./prs-types.ts";
 import { normalizeDesignReview, type DesignReviewView } from "./design-review-types.ts";
 import { normalizeReviewItems, type KnowledgeReviewItem } from "./knowledge-review-types.ts";
 import { normalizeProofNote, type ProofNote } from "./proof-types.ts";
@@ -26,10 +26,12 @@ export type { AcProof } from "./evidence-ladder.ts";
 export const LOCAL_RUN = "local";
 
 /**
- * A proving run Featra keeps and shows for a card whose PR is at `pr`: `local`, or a GitHub Actions run in that PR's
- * repository. Any other link, as an edited card might hold, is refused, so the card never offers it to open.
+ * A proving run Featra keeps and shows for a card whose PR is at `pr`: `local`, a GitHub Actions run in that PR's
+ * repository, or a commit's checks page on GitHub (in that repository too, when there is a PR), which a bug's proof
+ * from CI links to (STORY-100). Any other link, as an edited card might hold, is refused, so the card never offers it.
  */
-export const isRun = (run: unknown, pr: string | null): run is string => run === LOCAL_RUN || isCiRunOf(pr, run);
+export const isRun = (run: unknown, pr: string | null): run is string =>
+  run === LOCAL_RUN || isCiRunOf(pr, run) || isCommitChecksOf(pr, run);
 
 export interface CardViewAc {
   text: string;

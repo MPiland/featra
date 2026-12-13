@@ -28,6 +28,7 @@ import {
   type StoredHandIn,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
+import { ownCommitOf } from "./check-evidence.ts";
 import type { runGit } from "./git-run.ts";
 import {
   branchOf,
@@ -143,6 +144,9 @@ export function createKnowledgeAccept({
       return { tip, pushed };
     },
 
+    /** The own commit of bug `owned` (ADR 0068): what its Verified is for, which its branch's tip may be past. */
+    ownCommit: (scan: Scan, owned: OwnedCard) => ownCommitOf(git, scan, owned),
+
     /**
      * Writes the waiting changes of `owned` that `review` keeps onto its branch: what its hand-in becomes, or null when
      * none wait. Throws, writing nothing, when the review is stale or a kept change no longer fits.
@@ -159,13 +163,14 @@ export function createKnowledgeAccept({
      * Accepts bug `owned` on its feature's branch, which no checkout has (STORY-98): its card as `accepted` leaves it,
      * read at the branch's tip, and the waiting changes `review` keeps, as one commit, so neither lands without the other.
      * `refusal` is checked on that card first, so a card already accepted is told so, not that its review is stale.
+     * `accepted` is told whether knowledge files are written with it, which moves the bug's own commit (STORY-100).
      */
     async acceptOnBranch(
       scan: Scan,
       owned: OwnedCard,
       review: unknown,
       refusal: (card: Card) => string | null,
-      accepted: (card: Card, stored: StoredHandIn | null) => Card,
+      accepted: (card: Card, stored: StoredHandIn | null, writes: boolean) => Card,
     ): Promise<void> {
       const at = await tipNow(scan, owned);
       const text = await at.copy.read(owned.path);
@@ -174,7 +179,7 @@ export function createKnowledgeAccept({
       const refused = refusal(card);
       if (refused !== null) throw new ApiError(refused);
       const plan = await planned(card, review, at.copy);
-      const next = serializeCard(accepted(card, plan?.stored ?? null));
+      const next = serializeCard(accepted(card, plan?.stored ?? null, (plan?.list.length ?? 0) > 0));
       const message = plan?.list.length ? acceptKnowledgeMessage(card.id) : acceptedMessage(card.id);
       const input = { path: owned.path, text: next, message, files: plan?.list ?? [] };
       settled(at.branch, await git.commitCardOn(at.top, at.branch, input, { parent: at.tip, bare: true }));

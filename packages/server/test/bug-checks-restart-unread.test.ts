@@ -1,0 +1,94 @@
+/**
+ * PR #140 re-review: a Featra started again reads CI once more for a bug whose pass may have had its test report
+ * unread, since only the card is left to say so. A first read that can't reach GitHub doesn't use that read up: the
+ * next interval reads it, and the report proves the bug. Real services, sockets, git, cards and evidence rules;
+ * GitHub (`gh`, with its PRs, checks, workflow runs and artifacts), the Agent SDK and the clock are faked.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { evidenceState } from "@featra/work-format";
+import { bugBranch, type BugBranch } from "./bug-branch.ts";
+import { featraAgain } from "./featra-again.ts";
+import { intervalTimers } from "./interval-timers.ts";
+import { fakeGh, FAKE_GH_TIMEOUT_MS, junitXml, type FakeGh } from "./fake-gh.ts";
+import { storyWorld, type StoryWorld } from "./story-fixture.ts";
+
+let w: StoryWorld;
+let gh: FakeGh;
+let b: BugBranch;
+let bug = "";
+let own = "";
+const REPO = "acme/app";
+const FILE = "test/focus.test.ts";
+const passing = { runs: [{ name: "test", status: "completed", conclusion: "success" }], statuses: [] };
+
+/** The first Featra's timers on the PR interval: firing them is the interval passing. */
+const first = intervalTimers((check) => w.until(check));
+const at = () => evidenceState(b.onBranch(bug));
+
+beforeAll(async () => {
+  gh = await fakeGh();
+  w = await storyWorld({
+    config: "checksWhere: ci\ntestReportArtifact: test-report-*\ncheckCommand: node check.cjs\n",
+    github: { ghCommand: gh.command, ghTimeoutMs: FAKE_GH_TIMEOUT_MS, prTimers: first.prTimers },
+  });
+  b = bugBranch(w);
+  b.git("remote", "add", "origin", `https://github.com/${REPO}.git`);
+  bug = await b.fileBug("Lost focus");
+  own = await b.commit("Fix focus", { "fixed.txt": "fixed\n" }, [
+    {
+      id: bug,
+      status: "Acceptance",
+      edit: (c) => ({
+        ...c,
+        acs: [{ text: "Focus returns after a send", done: false, test: `${FILE}::focus > returns` }],
+      }),
+    },
+  ]);
+  // CI passed the fix; its test report isn't there yet.
+  await gh.change((s) => {
+    s.prs = [{ number: 1, url: `https://github.com/${REPO}/pull/1`, head: b.feature, state: "OPEN" }];
+    s.commitPulls = { [own]: [1] };
+    s.commitChecks = { [own]: passing };
+  });
+});
+afterAll(async () => {
+  await w.close();
+  await gh.dispose();
+});
+
+describe("a Featra started again", () => {
+  it("reads CI once more for an unread report on the next interval when its first read can't reach GitHub", async () => {
+    await b.read();
+    await w.until(() => at().verified && at().checkedHead === own);
+    expect(at().proven).toBe(false);
+
+    // The first Featra closes the project; GitHub can't be read as the next one starts.
+    const again = featraAgain(w, gh);
+    await gh.change((s) => {
+      s.signedIn = false;
+    });
+    try {
+      const before = (await gh.calls()).length;
+      again.open();
+      await w.until(async () => (await gh.calls()).slice(before).some((c) => c.args.join(" ").includes(own)));
+      // An interval passes with GitHub still unreadable: every read it starts, the first among them, is finished.
+      await again.passes();
+      // GitHub can be read again, and the report is there.
+      await gh.change((s) => {
+        s.signedIn = true;
+        s.runs = [
+          {
+            id: 7,
+            headSha: own,
+            artifacts: { "test-report-ubuntu": { "junit.xml": junitXml([[FILE, "focus > returns", "passed"]]) } },
+          },
+        ];
+      });
+      await again.passes();
+      await w.until(() => at().proven);
+      expect(at()).toMatchObject({ verified: true, proven: true, checkedHead: own });
+    } finally {
+      await again.close();
+    }
+  });
+});

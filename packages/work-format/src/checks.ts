@@ -5,6 +5,7 @@
  * is written to the card's history by `system`, only when it changes, so a re-run adds nothing while nothing differs.
  */
 import { settleDone } from "./acceptance.ts";
+import { ciEvent, ciVerdict, reopenedBug, reopensBug, settledByLaterCi } from "./bug-verdict.ts";
 import { COMMAND_MAX } from "./config.ts";
 import {
   checkedEvent,
@@ -22,7 +23,7 @@ import type { ChecksWhere, GithubDetection } from "./checks-types.ts";
 import { isRecord } from "./utils/guards.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 
-export { checksApply, inReview, reviewStage } from "./review-stages.ts";
+export { bugChecksApply, checksApply, inReview, reviewStage } from "./review-stages.ts";
 
 export const CHECKS_COPY = {
   ci: "Public on GitHub with workflows, so CI runs the checks.",
@@ -60,6 +61,11 @@ export interface CheckOutcome {
   /** The commit the verdict is for (STORY-12): recorded as `checked:<commit>` when the check command ran on it, and
    * with each criterion it proves (`proven:<n>@<commit>`, STORY-59). */
   head?: string;
+  /**
+   * A bug's verdict: CI's, or this computer's, which CI's replaces (STORY-100). A story's says neither. `ci-later`, with
+   * no verdict (`passed` null): CI reported on a later commit than `head` only, so this computer's verdict for it stands.
+   */
+  source?: "ci" | "local" | "ci-later";
 }
 
 /**
@@ -68,12 +74,17 @@ export interface CheckOutcome {
  * when Verified arrives (`settleDone`). The same card, unchanged, when the run changes nothing.
  */
 export function withCheckEvidence(card: Card, config: ProjectConfig, outcome: CheckOutcome, by: string, at: string) {
+  if (outcome.source === "ci-later") return settledByLaterCi(card, outcome.head, by, at);
   const before = evidenceState(card);
   let next = card;
   // The commit first, so the verdict stays the run's last word on the card.
   // A verdict whose commit isn't known clears the one before: Verified is then for no known commit.
-  if (outcome.passed !== null && (outcome.head || null) !== before.checkedHead) {
-    next = recordEvidence(next, checkedEvent(outcome.head ?? ""), by, at);
+  // A bug's verdict from this computer after CI's for the same commit says the commit again: the verdict is its now.
+  const fromCi = ciVerdict(card);
+  const moved = (outcome.head || null) !== before.checkedHead || (outcome.source === "local" && fromCi);
+  if (outcome.passed !== null && moved) next = recordEvidence(next, checkedEvent(outcome.head ?? ""), by, at);
+  if (outcome.passed !== null && outcome.source === "ci" && outcome.head && (moved || !fromCi)) {
+    next = recordEvidence(next, ciEvent(outcome.head), by, at);
   }
   if (outcome.passed === true && !before.verified) next = recordEvidence(next, VERIFIED, by, at);
   if (outcome.passed === false && before.verified) next = recordEvidence(next, UNVERIFIED, by, at);
@@ -91,6 +102,8 @@ export function withCheckEvidence(card: Card, config: ProjectConfig, outcome: Ch
     if (passed && isRun(run, card.pr) && run !== kept) next = recordEvidence(next, ranEvent(ac, run), by, at);
     if (!passed && proven) next = recordEvidence(next, unprovenEvent(ac), by, at);
   }
+  // A bug Done on this computer's verdict that CI then fails is reopened (PR #140 re-review, the user's decision).
+  if (reopensBug(card, config, outcome)) return reopenedBug(next, config, by, at);
   return next === card ? card : settleDone(next, config, by, at);
 }
 

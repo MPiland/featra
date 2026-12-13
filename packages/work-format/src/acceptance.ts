@@ -89,12 +89,15 @@ export const doneStage = (config: ProjectConfig): string | null =>
 /**
  * The story moved to Done by `by` when it is waiting in Acceptance, the user has accepted it and nothing else is
  * missing (Verified, for a story with a PR; a Researcher story needs Accept only). Otherwise the card as it was.
- * Whatever writes Verified later calls this too, so an accepted story moves the moment its CI passes.
+ * Whatever writes Verified later calls this too, so an accepted story moves the moment its CI passes. A bug in a
+ * project that doesn't require Accept needs no Accept to move: nothing merges it, so Verified alone settles it
+ * (STORY-100, ADR 0068), as a story merges then without one (ADR 0067).
  */
 export function settleDone(card: Card, config: ProjectConfig, by: string, at: string): Card {
   const done = doneStage(config);
   if (done === null || !isAcceptable(card) || card.status !== stageCeiling(config)) return card;
-  if (!evidenceState(card).accepted) return card;
+  const needsAccept = card.type === "story" || config.requireAccept;
+  if (needsAccept && !evidenceState(card).accepted) return card;
   return checkTransition(card, done, config).ok ? setStatus(card, done, by, at) : card;
 }
 

@@ -72,6 +72,8 @@ export interface WorldOptions {
   proof?: Pick<ServiceOptions, "capturePage" | "devServers">;
   /** The disk a hand-in writes the knowledge files and the card to (STORY-97). */
   handIns?: ServiceOptions["handIns"];
+  /** The `gh` the services run and the timers their PR reads wait on (STORY-100). */
+  github?: Pick<ServiceOptions, "ghCommand" | "ghTimeoutMs" | "prTimers">;
 }
 
 export async function storyWorld({
@@ -83,6 +85,7 @@ export async function storyWorld({
   watched = false,
   proof = {},
   handIns,
+  github = {},
 }: WorldOptions = {}) {
   const allowed = createAllowedProjects();
   const services = createServices({
@@ -94,6 +97,7 @@ export async function storyWorld({
     ...(interruptMs ? { interruptMs } : {}),
     ...proof,
     ...(handIns ? { handIns } : {}),
+    ...github,
   });
   const repo: CardRepo = await cardRepo();
   repo.git(repo.main, "config", "user.name", "Test");

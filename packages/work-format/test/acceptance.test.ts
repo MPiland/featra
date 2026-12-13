@@ -142,6 +142,16 @@ describe("settling to Done once Verified arrives (AC2, the rule STORY-11 and STO
     expect(settleDone(card, config, "system", at(6))).toBe(card);
   });
 
+  it("moves a Verified bug on its own with acceptance off, and waits for Accept with it on (STORY-100)", () => {
+    const bug = verified(moves(story("BUG-1", "FEAT-1", { type: "bug" }), [1, "Acceptance"]));
+    const next = settleDone(bug, lenient, "system", at(6));
+    expect(next.status).toBe("Done");
+    expect(next.history.at(-1)).toMatchObject({ field: "status", to: "Done", by: "system" });
+    expect(settleDone(bug, config, "system", at(6))).toBe(bug);
+    const unverified = moves(story("BUG-2", "FEAT-1", { type: "bug" }), [1, "Acceptance"]);
+    expect(settleDone(unverified, lenient, "system", at(6))).toBe(unverified);
+  });
+
   it("does nothing for a feature or when the project has no done stage", () => {
     const card = verified(acceptedStory(waiting(), config, "user", at(5)));
     expect(doneStage(config)).toBe("Done");

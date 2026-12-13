@@ -133,8 +133,10 @@ export interface GapFacts {
   awaiting: boolean;
   /** Send back is open to it (waiting on the user, no design review pending): the Proven gap can point to it. */
   canSendBack?: boolean;
-  /** The card can't be edited where it is (read-only): its gaps still say what is missing, but offer no action. */
+  /** The card can't be edited where it is (read-only): its gaps still say what is missing, but offer no action... */
   readOnly?: boolean;
+  /** ...but these, which act on its branch wherever it is: a bug's checks and its Accept there (STORY-100). */
+  still?: readonly GapAction[];
 }
 
 const gap = (text: string, action: GapAction | null = null): EvidenceGap => ({ step: "verified", text, action });
@@ -168,7 +170,8 @@ function provenGap(f: GapFacts): EvidenceGap {
 /**
  * What a story or bug in review is missing on the ladder, step by step: Verified (its checks), Proven (its criteria
  * without a passing test) and Accepted (while it waits on the user). Reported isn't asked for: it is an agent's word.
- * A run-checks action never comes twice; the first gap that offers it keeps it. A read-only card's gaps offer none.
+ * A run-checks action never comes twice; the first gap that offers it keeps it. A read-only card's gaps offer none but
+ * those it `still` has.
  */
 export function evidenceGaps(f: GapFacts): EvidenceGap[] {
   if ((f.type !== "story" && f.type !== "bug") || !f.inReview) return [];
@@ -177,7 +180,8 @@ export function evidenceGaps(f: GapFacts): EvidenceGap[] {
   if (!f.marks.proven && f.proofs.some((p) => p !== "passed")) gaps.push(provenGap(f));
   if (!f.marks.accepted && f.awaiting) gaps.push({ step: "accepted", text: GAP_COPY.notAccepted, action: "accept" });
   const runs = gaps.findIndex((g) => g.action === "run-checks");
-  for (const [i, g] of gaps.entries()) if (f.readOnly || (g.action === "run-checks" && i !== runs)) g.action = null;
+  const held = (a: GapAction | null) => f.readOnly && !(a !== null && f.still?.includes(a));
+  for (const [i, g] of gaps.entries()) if (held(g.action) || (g.action === "run-checks" && i !== runs)) g.action = null;
   return gaps;
 }
 

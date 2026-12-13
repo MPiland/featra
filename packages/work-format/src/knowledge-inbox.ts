@@ -2,9 +2,9 @@
  * Reviewing a finished story's knowledge in the Inbox (STORY-99, ADR 0067). Under Read only, or Propose edits with
  * acceptance off, a hand-in's changes wait on the card marked for the Inbox, and hold nothing back. Once the story is
  * merged into its feature they are one Inbox item, read from the card on the branch it merged into, so the item outlives
- * the story's branch. A bug's wait on its card, said there, until STORY-100 brings them to the Inbox. The review is the
- * Accept view's: each change kept or not, reworded by the same rules. Unlike Accept, Approve writes change by change: one
- * that no longer fits its file stays on the card with why, and the rest are written. Pure.
+ * the story's branch. A bug's are one once it is done (STORY-100), and wait on its card, said there, until then. The
+ * review is the Accept view's: each change kept or not, reworded by the same rules. Unlike Accept, Approve writes change
+ * by change: one that no longer fits its file stays on the card with why, and the rest are written. Pure.
  */
 import { changeId, changeName, type KnowledgeChange } from "./knowledge-change.ts";
 import { handInOf, nextHandIn, type StoredChange, type StoredHandIn } from "./knowledge-card.ts";
@@ -13,7 +13,8 @@ import { renamedOnto, reviewedPending, reviewFile, reviewItems, unnumbered } fro
 import type { KnowledgeItem } from "./inbox.ts";
 import { isMerged } from "./history.ts";
 import type { Parsed } from "./knowledge-log.ts";
-import type { Card } from "./types.ts";
+import { stageCategory } from "./config.ts";
+import { CANCELLED, type Card, type ProjectConfig } from "./types.ts";
 
 /** `n` of `one`, plural when it isn't 1: "1 change", "2 changes". */
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -33,7 +34,7 @@ export const KNOWLEDGE_INBOX_COPY = {
   cancel: "Cancel",
   /** Dismiss drops every change: asked first. */
   confirmDismiss: (id: string) => `Dismiss all of ${id}'s knowledge changes? None is written.`,
-  /** A bug's changes on its card, which reach the Inbox only once STORY-100 lets a bug finish. */
+  /** A bug's changes on its card, which reach the Inbox once it is done (STORY-100). */
   bugWaits: (n: number) => `${count(n, "knowledge change", "knowledge changes")} waiting for the Inbox once it's done.`,
 } as const;
 
@@ -53,18 +54,24 @@ export const KNOWLEDGE_INBOX_MESSAGES = {
 /**
  * Whether `card` is finished as the Inbox reads it: a story merged into its feature, so its card is on that branch (or
  * the base branch), never its own. Done alone isn't: a Done story's card may still have changes in its worktree, which
- * its merge commits. A bug can't finish yet; STORY-100 brings its changes to the Inbox.
+ * its merge commits. A bug is finished once done (STORY-100): it has no worktree, so its card is on its branch already.
  */
-export const finishedWork = (card: Card): boolean => card.type === "story" && isMerged(card);
+export const finishedWork = (card: Card, config: ProjectConfig): boolean =>
+  card.type === "story"
+    ? isMerged(card)
+    : card.type === "bug" && card.status !== CANCELLED && stageCategory(card.status, config) === "done";
 
-/** Whether `card`'s changes wait for an Inbox it hasn't reached yet: a bug's, said on its card till STORY-100. */
-export const waitsForInbox = (card: Card): boolean =>
-  card.type === "bug" && (handInOf(card)?.inbox ?? false) && (handInOf(card)?.pending.length ?? 0) > 0;
+/** Whether `card`'s changes wait for an Inbox it hasn't reached yet: a bug's, said on its card until it is done. */
+export const waitsForInbox = (card: Card, config: ProjectConfig): boolean =>
+  card.type === "bug" &&
+  !finishedWork(card, config) &&
+  (handInOf(card)?.inbox ?? false) &&
+  (handInOf(card)?.pending.length ?? 0) > 0;
 
 /** The Inbox item for `card` of project `project`: its waiting changes once it is finished, else null. */
-export function knowledgeItemOf(project: string, card: Card): KnowledgeItem | null {
+export function knowledgeItemOf(project: string, card: Card, config: ProjectConfig): KnowledgeItem | null {
   const stored = handInOf(card);
-  if (!stored || stored.pending.length === 0 || !finishedWork(card)) return null;
+  if (!stored || stored.pending.length === 0 || !finishedWork(card, config)) return null;
   const since = card.history.at(-1)?.at ?? "";
   return { project, card: card.id, title: card.title, since, changes: reviewItems(stored.pending) };
 }

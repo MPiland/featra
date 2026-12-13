@@ -8,7 +8,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { BUSY_RETRY, commitWithCard, type CardWriteGuard, type CommitFile, type Must } from "./card-commit.ts";
+import {
+  BUSY_RETRY,
+  commitWithCard,
+  whileLocked,
+  type CardWriteGuard,
+  type CommitFile,
+  type Must,
+} from "./card-commit.ts";
 import { checkoutOf as checkoutIn } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
@@ -131,11 +138,13 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   async function place(top: string, branch: string, commit: string, old: string, bare: boolean) {
     const checkout = await checkoutOf(top, branch);
     if (checkout === null) {
-      return (await move(top, ["update-ref", `refs/heads/${branch}`, commit, old])).code === 0 ? "made" : "busy";
+      const moved = await whileLocked(() => move(top, ["update-ref", `refs/heads/${branch}`, commit, old]));
+      return moved.code === 0 ? "made" : "busy";
     }
     if (bare) return "checkedOut";
     if ((await commitOf(checkout, "HEAD")) !== old) return "busy";
-    return (await move(checkout, ["merge", "--ff-only", "--no-stat", "--quiet", commit])).code === 0 ? "made" : "busy";
+    const ff = ["merge", "--ff-only", "--no-stat", "--quiet", commit];
+    return (await whileLocked(() => move(checkout, ff))).code === 0 ? "made" : "busy";
   }
 
   /**

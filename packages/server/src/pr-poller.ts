@@ -12,6 +12,8 @@ export interface PrPollerDeps {
   /** The project's interval, in minutes, read each time the next read is scheduled. */
   minutes: (dir: string) => number;
   log: (message: string) => void;
+  /** What the poller reads, named on its interval timers. */
+  what?: string;
   /** How long focus changes settle before the read; a second focus within it doesn't read twice. */
   focusMs?: number;
 }
@@ -27,7 +29,7 @@ interface Project {
   done: Promise<void>;
 }
 
-export function createPrPoller({ timers, refresh, minutes, log, focusMs = FOCUS_SETTLE_MS }: PrPollerDeps) {
+export function createPrPoller({ timers, refresh, minutes, log, what, focusMs = FOCUS_SETTLE_MS }: PrPollerDeps) {
   const projects = new Map<string, Project>();
   let focusTimer: unknown = null;
   let closed = false;
@@ -39,12 +41,14 @@ export function createPrPoller({ timers, refresh, minutes, log, focusMs = FOCUS_
   const schedule = (dir: string, p: Project) => {
     unschedule(p);
     if (p.stopped) return;
+    // The read is returned, and the timer named, so a clock moved by hand can wait for this poller's own read.
     p.timer = timers.set(
       () => {
         p.timer = null;
-        void tick(dir);
+        return tick(dir);
       },
       minutes(dir) * MINUTE_MS,
+      what,
     );
   };
 

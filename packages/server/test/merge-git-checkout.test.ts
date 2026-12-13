@@ -47,6 +47,19 @@ describe("a bare card commit", () => {
     expect(git(late, "status", "--porcelain")).toBe("");
   });
 
+  it("is made while a detached checkout listed by git is gone from the disk, as a temporary one removed meanwhile", async () => {
+    // A bug's or a feature's checks remove their temporary checkout as they end: git lists it until it is pruned.
+    const gone = join(repo.root, "gone");
+    git(repo.main, "worktree", "add", "--detach", gone, "topic");
+    await rm(gone, { recursive: true, force: true });
+    expect(git(repo.main, "worktree", "list", "--porcelain")).toContain("detached");
+    const tip = git(repo.main, "rev-parse", "topic");
+    const mg = createMergeGit();
+    expect(await mg.checkoutOf(repo.main, "topic")).toBeNull();
+    expect(await mg.commitCardOn(repo.main, "topic", input, { parent: tip, bare: true })).toBe("made");
+    expect(git(repo.main, "rev-parse", "topic")).not.toBe(tip);
+  });
+
   for (const backend of ["--merge", "--apply"] as const) {
     it(`is refused while a worktree is rebasing the branch (${backend}), and nothing moves`, async () => {
       // The branch and main change the same line, so the rebase stops on a conflict with the branch half rebased.
