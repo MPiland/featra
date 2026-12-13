@@ -68,6 +68,9 @@ export const BUG_NOTES = {
 /** What the temporary checkouts of bug checks are named after (ADR 0068). */
 export const BUG_CHECKS_PREFIX = "featra-bug-checks-";
 
+/** What the bug checks' PR reads are named on their interval timers. */
+export const BUG_CHECKS_READS = "Bug checks";
+
 /** What a bug's card shows, with where its checks run when that is said. */
 type Placed = (checks: CardChecks) => CardChecks;
 
@@ -79,7 +82,7 @@ export function createBugChecks(deps: BugChecksDeps) {
   const git = createMergeGit(deps.gitCommand);
   // Once closed, a check in flight scans nothing more: the project's watches and scanner may be gone.
   const scanDir = (dir: string) => (requests.isClosed() ? Promise.resolve(null) : deps.scan(dir));
-  const requests = createCheckRequests(scanDir, log, "Bug checks");
+  const requests = createCheckRequests(scanDir, log, BUG_CHECKS_READS);
   const { states, show, request } = requests;
   const writes = { scan: scanDir, lane, now, git };
   const record = (dir: string, id: string, outcome: CheckOutcome, readAt?: string, done = false) =>
@@ -228,6 +231,7 @@ export function createBugChecks(deps: BugChecksDeps) {
     timers,
     minutes: (dir) => latest.get(dir)?.config.prRefreshMinutes ?? 2,
     log,
+    what: BUG_CHECKS_READS,
     refresh: async (dir) => {
       const seen = latest.get(dir);
       if (!seen || !(await inCi(dir, seen.config))) return;

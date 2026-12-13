@@ -26,14 +26,14 @@ const REPO = "acme/app";
 const COMMAND = "node check.cjs";
 const config = (where: "local" | "ci") =>
   `version: 1\nchecksWhere: ${where}\nrequireAccept: false\ncheckCommand: ${COMMAND}\n`;
-const CHECK = `if (!require("fs").existsSync("fixed.txt")) process.exit(1);\n`;
+/** Passes once `fixed.txt` is in; `fails.txt` saying yes fails it, so a bug fixed that way stays in review. */
+const CHECK = `const fs = require("fs");
+if (!fs.existsSync("fixed.txt")) process.exit(1);
+if (fs.existsSync("fails.txt") && fs.readFileSync("fails.txt", "utf8") === "yes\\n") process.exit(1);
+`;
 
-/**
- * The PR intervals kept here: the story PRs' and the checks'. A poller that starts reads at once, and sets its interval
- * only once that read is done.
- */
-const INTERVALS = 2;
-const { prTimers, passes } = intervalTimers((check) => w.until(check), INTERVALS);
+/** The bug checks' PR interval: each pass is one read of theirs. */
+const { prTimers, passes } = intervalTimers((check) => w.until(check));
 /**
  * The PR interval passes until `seen` holds: the checks' poller picks up a card change from its own scan of the
  * project, which may land after the test's read, so the interval that first sees it isn't known ahead.
@@ -106,13 +106,17 @@ describe("a bug Done on this computer's verdict", () => {
   });
 
   it("isn't read from CI once its feature is Done, when the project switches to CI", async () => {
-    // A bug in review keeps the PR interval going: it is checked on this computer until a PR includes its commit.
+    // A bug in review keeps the PR interval going: it is checked on this computer until a PR includes its commit, and
+    // its check fails there, so it stays in review.
     const sentinel = await b.fileBug("Lost scroll");
     await b.commit("FEAT-2: done", {}, [{ id: "FEAT-2", status: "done" }]);
     await checksIn("ci");
-    const at = await b.commit("Fix scroll", { "scroll.txt": "fixed\n" }, [{ id: sentinel, status: "Acceptance" }]);
+    const at = await b.commit("Fix scroll", { "scroll.txt": "fixed\n", "fails.txt": "yes\n" }, [
+      { id: sentinel, status: "Acceptance" },
+    ]);
     await b.read();
     await w.until(() => evidenceState(b.onBranch(sentinel)).checkedHead === at);
+    expect(b.onBranch(sentinel).status).toBe("Acceptance");
     await passes();
     await passes();
     expect(await askedAbout(own)).toBe(0);
@@ -152,12 +156,20 @@ describe("a bug Done on this computer's verdict", () => {
 
   it("isn't read any more once its feature is Done, while CI never reported on its commit", async () => {
     const late = await b.fileBug("Lost cursor");
-    const fix = await b.commit("Fix cursor", { "cursor.txt": "fixed\n" }, [{ id: late, status: "Acceptance" }]);
+    const fix = await b.commit("Fix cursor", { "cursor.txt": "fixed\n", "fails.txt": "no\n" }, [
+      { id: late, status: "Acceptance" },
+    ]);
     await b.read();
     await w.until(() => b.onBranch(late).status === "Done");
-    // A later commit of code, so the bug in review checks another commit than this one.
-    await b.commit("Tidy scroll", { "scroll.txt": "tidied\n" });
+    // A later commit of code, so a bug in review checks another commit than this one. Its check fails, so it stays in
+    // review and keeps the PR interval going once the feature is Done.
+    const keeper = await b.fileBug("Lost tab");
+    const tidy = await b.commit("Tidy scroll", { "scroll.txt": "tidied\n", "fails.txt": "yes\n" }, [
+      { id: keeper, status: "Acceptance" },
+    ]);
     await b.read();
+    await w.until(() => evidenceState(b.onBranch(keeper)).checkedHead === tidy);
+    expect(b.onBranch(keeper).status).toBe("Acceptance");
     const before = await askedAbout(fix);
     await passesUntil(async () => (await askedAbout(fix)) > before);
     expect(await askedAbout(fix)).toBeGreaterThan(before);

@@ -41,7 +41,7 @@ const verifiedAt = (commit: string) => {
   return ev.verified && ev.checkedHead === commit;
 };
 /** The timers the services set on the PR interval: firing them is the interval passing. */
-const interval = intervalTimers((check) => w.until(check), 0);
+const interval = intervalTimers((check) => w.until(check));
 const intervalPasses = () => interval.passes();
 /** The `gh` calls made after the first `from` of them that read a commit from GitHub. */
 const commitReads = async (from: number) =>

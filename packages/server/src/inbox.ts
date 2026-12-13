@@ -17,8 +17,11 @@ import { tellAll } from "./chat-list-watch.ts";
 
 /** The timers the Inbox sets: `setTimeout` and `clearTimeout`; tests give a clock they move by hand. */
 export interface Timers {
-  /** Runs `run` after `ms`. It may return the work it starts, so a clock moved by hand can wait for that work. */
-  set: (run: () => unknown, ms: number) => unknown;
+  /**
+   * Runs `run` after `ms`. It may return the work it starts, and name what the timer is for, so a clock moved by hand
+   * can tell timers apart and wait for that work.
+   */
+  set: (run: () => unknown, ms: number, what?: string) => unknown;
   clear: (timer: unknown) => void;
 }
 

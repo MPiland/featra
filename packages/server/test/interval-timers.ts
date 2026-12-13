@@ -1,36 +1,36 @@
 /**
- * A Featra's timers on the PR interval, moved by hand (PR #140): firing them is the interval passing. A PR poller's
- * timer returns its read, so `passes` waits for exactly the reads that interval started. Waiting for the next timer to
- * be set instead raced on a loaded runner: another poller could set one first, while the read was still running.
+ * A Featra's timers on the PR interval, moved by hand (PR #140): the interval passing is the bug checks' own timer
+ * firing, and `passes` waits for exactly the read it starts. Counting timers set, or timers armed, raced on a loaded
+ * runner: another poller's timers could meet the count while the bug checks' read was still running.
  */
-
-/** Anything at or past a minute is a PR interval; shorter timers (focus settling) are left alone. */
-const INTERVAL_MS = 60_000;
+import { BUG_CHECKS_READS } from "../src/bug-checks.ts";
 
 type Until = (check: () => boolean | Promise<boolean>) => Promise<unknown>;
 
-/** `armed`: how many pollers wait on the interval before it passes, once each has finished the read it started with. */
-export function intervalTimers(until: Until, armed = 1) {
-  const timers = new Map<number, { run: () => unknown; ms: number }>();
+/** The interval of the poller that names its timers `what` (the bug checks' by default). */
+export function intervalTimers(until: Until, what: string = BUG_CHECKS_READS) {
+  const timers = new Map<number, { run: () => unknown; what: string | undefined }>();
   let next = 1;
-  const intervals = () => [...timers].filter(([, t]) => t.ms >= INTERVAL_MS);
+  const own = () => [...timers].find(([, t]) => t.what === what);
   return {
     prTimers: {
-      set: (run: () => unknown, ms: number) => {
+      set: (run: () => unknown, _ms: number, named?: string) => {
         const id = next++;
-        timers.set(id, { run, ms });
+        timers.set(id, { run, what: named });
         return id;
       },
       clear: (id: unknown) => void timers.delete(id as number),
     },
-    /** The interval passes, and every read it starts finishes. */
+    /**
+     * The interval passes once the poller has finished the read in progress (its timer is set only then), and the read
+     * it starts finishes.
+     */
     passes: async () => {
-      await until(() => intervals().length >= armed);
-      const reads = intervals().map(([id, t]) => {
-        timers.delete(id);
-        return t.run();
-      });
-      await Promise.all(reads);
+      await until(() => own() !== undefined);
+      const [id, timer] = own() ?? [];
+      if (id === undefined || !timer) throw new Error(`${what}' timer is gone.`);
+      timers.delete(id);
+      await timer.run();
     },
   };
 }
