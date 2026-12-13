@@ -9,7 +9,20 @@ const { execFileSync } = require("node:child_process");
 
 const statePath = process.env.FAKE_GH_STATE;
 const read = () => JSON.parse(fs.readFileSync(statePath, "utf8"));
-const write = (state) => fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
+// Written whole, then renamed into place (BUG-65): a call or test reading it sees the old state or the new one.
+const write = (state) => {
+  const next = `${statePath}.${process.pid}.tmp`;
+  fs.writeFileSync(next, JSON.stringify(state, null, 2));
+  // On Windows the rename is refused while a reader has the file open: it is tried again shortly.
+  for (let tries = 0; ; tries++) {
+    try {
+      return fs.renameSync(next, statePath);
+    } catch (err) {
+      if (tries >= 200 || !["EPERM", "EACCES", "EBUSY"].includes(err.code)) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  }
+};
 const args = process.argv.slice(2);
 const input = args.includes("--input") ? fs.readFileSync(0, "utf8") : "";
 // A slow start (BUG-21): `gh pr view` is late to begin, as a process spawned under load is.

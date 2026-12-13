@@ -6,6 +6,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeAtomic } from "../src/atomic-write.ts";
 
 export const FAKE_GH_SCRIPT = fileURLToPath(new URL("fake-gh.cjs", import.meta.url));
 
@@ -131,7 +132,8 @@ export async function writeGhWrapper(bin: string, script = FAKE_GH_SCRIPT) {
 export async function fakeGh(initial: Partial<FakeGhState> = {}) {
   const bin = await mkdtemp(join(tmpdir(), "featra-gh-"));
   const { command, state } = await writeGhWrapper(bin);
-  const save = (s: FakeGhState) => writeFile(state, JSON.stringify(s, null, 2));
+  // Written whole, then renamed into place (BUG-65): a `gh` call reading it sees the old state or the new one.
+  const save = (s: FakeGhState) => writeAtomic(state, JSON.stringify(s, null, 2));
   await save({ signedIn: true, prs: [], next: 1, ...initial });
   const load = async (): Promise<FakeGhState> => JSON.parse(await readFile(state, "utf8")) as FakeGhState;
   return {
