@@ -8,13 +8,14 @@ import {
   BUG_CHECKS_COPY,
   bugChecksApply,
   checksWhere,
+  ciLater,
   ciVerdict,
   evidenceState,
   provenCommits,
   type Card,
   type ProjectConfig,
 } from "@featra/work-format";
-import { prIncludes, reportingOf, type Reporting } from "./bug-ci.ts";
+import { prsWith, reportingOf, type Reporting } from "./bug-ci.ts";
 import { doneReadFromCi } from "./bug-open.ts";
 import { sameCodeCommits } from "./check-evidence.ts";
 import type { Reviewed } from "./check-requests.ts";
@@ -32,6 +33,10 @@ import type { Scan } from "./work-scan.ts";
 export interface Plan {
   where: string | null;
   ci: { repo: string; reporting: Reporting } | null;
+  /** CI finished on a later commit with other code only (a PR's head): this computer's verdict stands for good. */
+  later?: boolean;
+  /** The feature's PR merged on GitHub: nothing can wait on the bug any more, so nothing is read for it. */
+  landed?: boolean;
 }
 
 export interface PlanDeps extends GithubPrDeps {
@@ -44,7 +49,9 @@ const local = (where: string): Plan => ({ where, ci: null });
 
 /**
  * Where bug checks run for `own` (ADR 0068): in CI only once a PR includes it and CI has reported on it or on a later
- * commit on `ref` with its code; on this computer otherwise, with the card saying why.
+ * commit on `ref` with its code; on this computer otherwise, with the card saying why. Once CI finished on a PR's later
+ * head with other code, and on none with this code, it never will: this computer's verdict stands (`later`). With
+ * `feature`, a Done bug's feature branch: its PR merged on GitHub (`landed`) means nothing waits on the bug.
  */
 export async function planFor(
   deps: PlanDeps,
@@ -52,19 +59,26 @@ export async function planFor(
   at: { top: string; ref: string },
   config: ProjectConfig,
   own: string,
+  feature?: string,
 ): Promise<Plan> {
   if (checksWhere(config, await deps.settings.github(dir)) === "local") return { where: null, ci: null };
   const remote = await githubRemote(dir, deps.gitCommand);
   if (!remote) return local(BUG_CHECKS_COPY.noRemote);
-  const included = await prIncludes(dir, remote.repo, own, deps);
-  if (included === null) return local(BUG_CHECKS_COPY.ciUnread);
+  const prs = await prsWith(dir, remote.repo, own, deps);
+  if (prs === null) return local(BUG_CHECKS_COPY.ciUnread);
   // GitHub doesn't have the commit yet: no PR includes it, and nothing more is asked about it.
-  if (!included || included === "missing") return local(BUG_CHECKS_COPY.local);
+  if (prs === "missing" || prs.length === 0) return local(BUG_CHECKS_COPY.local);
+  if (feature && prs.some((pr) => pr.merged && pr.branch === feature)) return { where: null, ci: null, landed: true };
   const same = await sameCodeCommits(deps.git, at.top, own, at.ref);
   const reporting = await reportingOf(dir, remote.repo, [own, ...same], deps);
   if (reporting === null) return local(BUG_CHECKS_COPY.ciUnread);
-  if (reporting === "none") return local(BUG_CHECKS_COPY.ciSilent);
-  return { where: BUG_CHECKS_COPY.inCi, ci: { repo: remote.repo, reporting } };
+  if (reporting !== "none") return { where: BUG_CHECKS_COPY.inCi, ci: { repo: remote.repo, reporting } };
+  // CI on a later head is that commit's verdict, never this code's: it only says CI won't report on this code.
+  const heads = new Set(prs.flatMap(({ head }) => (head && head !== own && !same.includes(head) ? [head] : [])));
+  const later = await reportingOf(dir, remote.repo, [...heads], deps);
+  if (later === null) return local(BUG_CHECKS_COPY.ciUnread);
+  if (later !== "none" && later.checks.verdict !== "pending") return { ...local(BUG_CHECKS_COPY.ciLater), later: true };
+  return local(BUG_CHECKS_COPY.ciSilent);
 }
 
 /**
@@ -74,6 +88,7 @@ export async function planFor(
  * can't know but from a linked criterion not proven at `own`.
  */
 export function waitsOnCi(card: Card, config: ProjectConfig, own: string, unreadReport: boolean): boolean {
+  if (ciLater(card)) return false;
   if (!ciVerdict(card) || !evidenceState(card).verified) return true;
   if (!unreadReport || !config.testReportArtifact) return false;
   const proven = provenCommits(card);

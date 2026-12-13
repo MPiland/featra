@@ -5,7 +5,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
-import { ownCommitAt } from "../src/check-evidence.ts";
+import { ownCommitAt, sameCodeCommits } from "../src/check-evidence.ts";
 import { createMergeGit } from "../src/merge-git.ts";
 import { cardPath, cardRepo, type CardRepo } from "./card-repo.ts";
 import { cleanGitEnv } from "./temp-folder.ts";
@@ -81,6 +81,19 @@ describe("a bug's own commit, read from git", () => {
       ].join(""),
     );
     expect(await own(repo)).toBe(markOf(repo, 1));
+  });
+
+  it("has the commits of cards just after it found as its code, under more later commits than git lists at once", async () => {
+    repo = await cardRepo();
+    repo.commit(repo.main, "first");
+    const base = repo.git(repo.main, "rev-parse", "HEAD");
+    const later = Array.from({ length: 150 }, (_, i) => commit(i + 3, null, { "src/later.ts": `v${i}` }));
+    fastImport(
+      repo.main,
+      [commit(1, base, { "src/fix.ts": "fixed" }), commit(2, null, { [CARD]: "recorded" }), ...later].join(""),
+    );
+    const same = await sameCodeCommits(createMergeGit(), repo.main, markOf(repo, 151), BRANCH);
+    expect(same).toEqual([markOf(repo, 150)]);
   });
 
   it("is none when the branch has only commits of cards, or is gone", async () => {

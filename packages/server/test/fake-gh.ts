@@ -22,6 +22,8 @@ export interface FakePr {
   number: number;
   url: string;
   head: string;
+  /** Its head commit, where no `remote` has its branch (STORY-100). */
+  headSha?: string;
   base?: string;
   title?: string;
   body?: string;

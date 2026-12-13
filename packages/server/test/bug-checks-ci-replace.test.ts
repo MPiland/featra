@@ -7,7 +7,6 @@
  * cards and evidence rules; GitHub (`gh`), the Agent SDK and the clock are faked, and the check command is a small
  * Node script of the project.
  */
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   BUG_CHECKS_COPY,
@@ -18,13 +17,11 @@ import {
   FEATURE_END_MESSAGES,
   type CardView,
 } from "@featra/work-format";
-import { createAllowedProjects } from "../src/allowed-projects.ts";
-import { createServices } from "../src/services.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
-import { intervalTimers as timersOn } from "./interval-timers.ts";
+import { featraAgain } from "./featra-again.ts";
+import { intervalTimers } from "./interval-timers.ts";
 import { fakeGh, FAKE_GH_TIMEOUT_MS, type FakeGh } from "./fake-gh.ts";
-import { fakeClaude } from "./fake-query.ts";
-import { clockNow, storyWorld, type StoryWorld } from "./story-fixture.ts";
+import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 
 let w: StoryWorld;
 let gh: FakeGh;
@@ -44,9 +41,8 @@ const broken = fs.existsSync("broken.txt") && fs.readFileSync("broken.txt", "utf
 if (broken || !fs.existsSync("fixed.txt")) { console.log("still loses focus"); process.exit(1); }
 `;
 
-/** A Featra's timers on the PR interval: firing them is the interval passing. */
-const intervalTimers = () => timersOn((check) => w.until(check));
-const first = intervalTimers();
+/** The first Featra's timers on the PR interval: firing them is the interval passing. */
+const first = intervalTimers((check) => w.until(check));
 
 const at = (id: string) => evidenceState(b.onBranch(id));
 const approve = () => w.window.ask("feature.approve", { dir: w.dir, id: "FEAT-2" });
@@ -147,24 +143,12 @@ describe("a Featra started again", () => {
     const own = at(bug).checkedHead ?? "";
     expect(own).toBe(at(other).checkedHead);
     // The first Featra closes the project; GitHub's checks are run again and pass.
-    w.allowed.set([]);
+    const again = featraAgain(w, gh);
     await gh.change((s) => {
       s.commitChecks = { ...s.commitChecks, [own]: ci("success") };
     });
-    const again = intervalTimers();
-    const allowed = createAllowedProjects();
-    const later = createServices({
-      allowed,
-      log: () => {},
-      now: () => clockNow,
-      claude: fakeClaude().deps,
-      mcpEntry: fileURLToPath(import.meta.url),
-      ghCommand: gh.command,
-      ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
-      prTimers: again.prTimers,
-    });
     try {
-      allowed.set([w.dir]);
+      again.open();
       await again.passes();
       await w.until(() => at(bug).verified && at(other).verified);
       expect(at(bug).checkedHead).toBe(own);
@@ -173,7 +157,7 @@ describe("a Featra started again", () => {
       expect(at(other).accepted).toBe(false);
       expect(ciVerdict(b.onBranch(other))).toBe(true);
     } finally {
-      await later.close();
+      await again.close();
     }
   });
 });

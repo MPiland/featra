@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CI_REOPENED,
+  ciLater,
+  ciLaterEvent,
   ciVerdict,
   doneWaitsOnCi,
   evidenceState,
@@ -84,5 +86,30 @@ describe("a bug's verdict", () => {
     ).toBe(false);
     const passed = record(bug("Done"), { passed: true, acs: [], head: "aaa", source: "ci" });
     expect(doneWaitsOnCi(passed, config)).toBe(false);
+  });
+
+  it("stands for good once CI reported on a later commit only: settled, still this computer's, and kept Done", () => {
+    const later = { passed: null, acs: [], head: "aaa", source: "ci-later" } as const;
+    const settled = record(doneHere(), later, 6);
+    expect(ciLater(settled)).toBe(true);
+    expect(ciVerdict(settled)).toBe(false);
+    expect(doneWaitsOnCi(settled, config)).toBe(false);
+    expect(settled.status).toBe("Done");
+    expect(evidenceState(settled)).toMatchObject({ verified: true, accepted: true, checkedHead: "aaa" });
+    expect(settled.history.at(-1)).toEqual({
+      at: at(6),
+      field: "evidence",
+      from: null,
+      to: ciLaterEvent("aaa"),
+      by: "system",
+    });
+    // Once only, and never for a commit the verdict isn't for.
+    expect(record(settled, later, 7)).toBe(settled);
+    expect(record(doneHere(), { ...later, head: "bbb" }, 6)).toEqual(doneHere());
+  });
+
+  it("isn't settled by a later commit's CI once this computer checks another commit", () => {
+    const settled = record(doneHere(), { passed: null, acs: [], head: "aaa", source: "ci-later" }, 6);
+    expect(ciLater(record(settled, { passed: true, acs: [], head: "bbb", source: "local" }, 7))).toBe(false);
   });
 });

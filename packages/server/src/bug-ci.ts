@@ -4,7 +4,8 @@
  * required ones; the feature PR's checks are among them when its head is that commit. With the project's test report
  * named, a passing commit's report proves the bug's criteria too, as a story's PR's does (STORY-57), each proof linking
  * to the commit's checks on GitHub. CI speaks for the commit only once a PR includes it and CI has reported on it, or on
- * a later commit with the same code; the bug's checks (bug-checks.ts) run on this computer whenever it can't.
+ * a later commit with the same code; the bug's checks (bug-checks.ts) run on this computer whenever it can't. The PRs
+ * that include it also give their heads (CI on a later commit only settles the local verdict) and whether they merged.
  */
 import {
   BUG_CHECKS_COPY,
@@ -94,20 +95,37 @@ async function checksOn(dir: string, repo: string, sha: string, deps: CiReportDe
   return commitChecks(runs, statuses);
 }
 
+/** A PR that includes a commit, as GitHub lists it: its head branch and commit (null when not said), and if merged. */
+export interface PrWith {
+  branch: string | null;
+  head: string | null;
+  merged: boolean;
+}
+
+const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
+
 /**
- * Whether a PR in `repo` includes commit `sha`, so CI runs on it: `missing` for one GitHub doesn't have (not pushed
+ * The PRs in `repo` that include commit `sha`, so CI runs on it: `missing` for one GitHub doesn't have (not pushed
  * yet), which no PR includes; null when GitHub can't be read.
  */
-export async function prIncludes(
+export async function prsWith(
   dir: string,
   repo: string,
   sha: string,
   deps: CiReportDeps,
-): Promise<boolean | "missing" | null> {
+): Promise<PrWith[] | "missing" | null> {
   if (!safe(repo, sha)) return null;
   const answer = await api(dir, `repos/${repo}/commits/${sha}/pulls`, deps);
   if (answer === "unknown") return "missing";
-  return Array.isArray(answer?.value) ? answer.value.length > 0 : null;
+  if (!Array.isArray(answer?.value)) return null;
+  return answer.value.map((pr): PrWith => {
+    const head: unknown = isRecord(pr) ? pr.head : undefined;
+    return {
+      branch: isRecord(head) ? text(head.ref) : null,
+      head: isRecord(head) ? text(head.sha) : null,
+      merged: isRecord(pr) && text(pr.merged_at) !== null,
+    };
+  });
 }
 
 /** The commit CI reported on, of a bug's own commit and those with its code, and what it reported. */

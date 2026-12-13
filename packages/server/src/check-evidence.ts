@@ -117,29 +117,15 @@ const TRIES = 3;
  * commit that verdict was for, whatever its own commit is now, while its feature is still open (a failure reopens it).
  */
 export function recordBugEvidence(
-  deps: BugEvidenceDeps,
+  { scan, lane, git, now }: Omit<EvidenceDeps, "gitCommand"> & { git: MergeGit },
   dir: string,
   id: string,
   outcome: CheckOutcome,
   readAt: string | undefined = outcome.head,
   done = false,
 ) {
-  const settle = (card: Card, config: ProjectConfig) =>
-    withCheckEvidence(card, config, outcome, "system", toIso(deps.now()));
-  return writeBugCard(deps, dir, id, readAt, done, settle);
-}
-
-type BugEvidenceDeps = Omit<EvidenceDeps, "gitCommand"> & { git: MergeGit };
-
-/** Writes `change` of bug `id`'s card, in the lane, as `recordBugEvidence` says. */
-function writeBugCard(
-  { scan, lane, git }: BugEvidenceDeps,
-  dir: string,
-  id: string,
-  readAt: string | undefined,
-  done: boolean,
-  change: (card: Card, config: ProjectConfig) => Card,
-) {
+  const change = (card: Card, config: ProjectConfig) =>
+    withCheckEvidence(card, config, outcome, "system", toIso(now()));
   return lane.exclusive(async () => {
     for (let i = 0; i < TRIES; i++) {
       const current = await scan(dir);

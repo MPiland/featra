@@ -4,16 +4,13 @@
  * next interval reads it, and the report proves the bug. Real services, sockets, git, cards and evidence rules;
  * GitHub (`gh`, with its PRs, checks, workflow runs and artifacts), the Agent SDK and the clock are faked.
  */
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { evidenceState } from "@featra/work-format";
-import { createAllowedProjects } from "../src/allowed-projects.ts";
-import { createServices } from "../src/services.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
-import { intervalTimers as timersOn } from "./interval-timers.ts";
+import { featraAgain } from "./featra-again.ts";
+import { intervalTimers } from "./interval-timers.ts";
 import { fakeGh, FAKE_GH_TIMEOUT_MS, junitXml, type FakeGh } from "./fake-gh.ts";
-import { fakeClaude } from "./fake-query.ts";
-import { clockNow, storyWorld, type StoryWorld } from "./story-fixture.ts";
+import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 
 let w: StoryWorld;
 let gh: FakeGh;
@@ -24,9 +21,8 @@ const REPO = "acme/app";
 const FILE = "test/focus.test.ts";
 const passing = { runs: [{ name: "test", status: "completed", conclusion: "success" }], statuses: [] };
 
-/** A Featra's timers on the PR interval: firing them is the interval passing. */
-const intervalTimers = () => timersOn((check) => w.until(check));
-const first = intervalTimers();
+/** The first Featra's timers on the PR interval: firing them is the interval passing. */
+const first = intervalTimers((check) => w.until(check));
 const at = () => evidenceState(b.onBranch(bug));
 
 beforeAll(async () => {
@@ -67,25 +63,13 @@ describe("a Featra started again", () => {
     expect(at().proven).toBe(false);
 
     // The first Featra closes the project; GitHub can't be read as the next one starts.
-    w.allowed.set([]);
+    const again = featraAgain(w, gh);
     await gh.change((s) => {
       s.signedIn = false;
     });
-    const again = intervalTimers();
-    const allowed = createAllowedProjects();
-    const later = createServices({
-      allowed,
-      log: () => {},
-      now: () => clockNow,
-      claude: fakeClaude().deps,
-      mcpEntry: fileURLToPath(import.meta.url),
-      ghCommand: gh.command,
-      ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
-      prTimers: again.prTimers,
-    });
     try {
       const before = (await gh.calls()).length;
-      allowed.set([w.dir]);
+      again.open();
       await w.until(async () => (await gh.calls()).slice(before).some((c) => c.args.join(" ").includes(own)));
       // An interval passes with GitHub still unreadable: every read it starts, the first among them, is finished.
       await again.passes();
@@ -104,7 +88,7 @@ describe("a Featra started again", () => {
       await w.until(() => at().proven);
       expect(at()).toMatchObject({ verified: true, proven: true, checkedHead: own });
     } finally {
-      await later.close();
+      await again.close();
     }
   });
 });

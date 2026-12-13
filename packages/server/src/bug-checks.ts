@@ -8,6 +8,7 @@
  * `system`.
  */
 import {
+  BUG_CHECKS_COPY,
   bugChecksApply,
   evidenceState,
   isDoneBug,
@@ -23,6 +24,7 @@ import { ApiError } from "./api-error.ts";
 import { readBugCi } from "./bug-ci.ts";
 import { checksPlaces, doneReadFromCi } from "./bug-open.ts";
 import { planFor, reviewedBugs, waitsOnCi, type Plan } from "./bug-plan.ts";
+import { createBugPolling } from "./bug-polling.ts";
 import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { ownCommitOf, recordBugEvidence } from "./check-evidence.ts";
@@ -34,13 +36,11 @@ import {
   keyOf,
   type CommandRunner,
   type Execute,
-  type Reviewed,
 } from "./check-requests.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { createMergeGit } from "./merge-git.ts";
-import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
 import { runChecksIn, trustedChecks } from "./story-checks.ts";
 import { checkoutAt, removeCheckout } from "./temp-checkout.ts";
@@ -87,8 +87,8 @@ export function createBugChecks(deps: BugChecksDeps) {
   const writes = { scan: scanDir, lane, now, git };
   const record = (dir: string, id: string, outcome: CheckOutcome, readAt?: string, done = false) =>
     recordBugEvidence(writes, dir, id, outcome, readAt, done);
-  const plan = (dir: string, at: { top: string; ref: string }, config: ProjectConfig, own: string) =>
-    planFor({ ...deps, git }, dir, at, config, own);
+  const plan = (dir: string, at: { top: string; ref: string }, config: ProjectConfig, own: string, feature?: string) =>
+    planFor({ ...deps, git }, dir, at, config, own, feature);
 
   /**
    * The own commit each bug's CI is read again for, on the interval, though a verdict is recorded for it: CI's test
@@ -97,9 +97,11 @@ export function createBugChecks(deps: BugChecksDeps) {
   const rereads = new Map<string, string>();
   /** The bugs read from CI since Featra started: a restart reads CI once more for a pass whose report may be unread. */
   const checkedOnce = new Set<string>();
-  const { inCi, knownInCi, learn } = checksPlaces(settings);
+  const { inCi, knownInCi, learn, forget } = checksPlaces(settings);
   /** The branch each bug was last seen on, to tell a deleted branch from a card that left review. */
   const branches = new Map<string, { top: string; ref: string }>();
+  /** The feature branches whose PR merged on GitHub, as last read: nothing waits on their bugs, so none is read. */
+  const landed = new Set<string>();
 
   /**
    * Runs the check command at `own` in a temporary checkout. A request that came in meanwhile doesn't make the run
@@ -154,17 +156,37 @@ export function createBugChecks(deps: BugChecksDeps) {
   }
 
   /**
+   * Settles bug `card`'s verdict for `own`, this computer's, for good: CI finished on a later commit only, which is
+   * never taken for the bug's (PR #140 re-review). The card says so.
+   */
+  async function settle(dir: string, card: Card, own: string, done = false) {
+    const key = keyOf(dir, card.id);
+    const later: CheckOutcome = { passed: null, acs: [], head: own, source: "ci-later" };
+    if (!(await record(dir, card.id, later, own, done))) {
+      states.delete(key);
+      return;
+    }
+    rereads.delete(key);
+    await show(dir, card.id, { ...(states.get(key) ?? blankChecks()), where: BUG_CHECKS_COPY.ciLater });
+  }
+
+  /**
    * CI's verdict for the commit bug `owned`, Done on this computer's verdict, was checked at: it replaces that verdict
-   * (a pass settles it), and a failure reopens the bug. Only while its feature is open and checks run in CI; until CI
-   * has a finished verdict on that code it is read again on the interval. Nothing runs on this computer for it.
+   * (a pass settles it), and a failure reopens the bug. Only while its feature is open (its PR not merged on GitHub
+   * either) and checks run in CI; until CI has a finished verdict on that code, or on a later commit only, it is read
+   * again on the interval. Nothing runs on this computer for it.
    */
   async function readDone(dir: string, scan: Scan, owned: OwnedCard, at: { top: string; ref: string }, asked: boolean) {
     const { card } = owned;
     const checked = evidenceState(card).checkedHead;
     const ci = await inCi(dir, scan.collected.config);
-    if (checked === null || !doneReadFromCi(scan, owned, ci)) return asked ? BUG_NOTES.done : null;
-    const planned = await plan(dir, at, scan.collected.config, checked);
-    await readCi(dir, scan, card, checked, planned, true);
+    const branch = branchOf(scan, owned);
+    const open = doneReadFromCi(scan, owned, ci) && !landed.has(keyOf(dir, branch));
+    if (checked === null || !open) return asked ? BUG_NOTES.done : null;
+    const planned = await plan(dir, at, scan.collected.config, checked, branch);
+    if (planned.landed) landed.add(keyOf(dir, branch));
+    else if (planned.later) await settle(dir, card, checked, true);
+    else await readCi(dir, scan, card, checked, planned, true);
     return null;
   }
 
@@ -210,6 +232,7 @@ export function createBugChecks(deps: BugChecksDeps) {
     const recorded = before.checkedHead === own;
     if (!asked && recorded && !(await unsettled(dir, key, found.owned.card, config, own))) return null;
     const planned = await plan(dir, at, config, own);
+    if (!asked && recorded && planned.later) await settle(dir, found.owned.card, own);
     // This computer's verdict stands until CI can speak for the commit: it isn't run again unless asked.
     if (!asked && recorded && !planned.ci) return null;
     const fresh = recorded ? scan : ((await scanDir(dir)) ?? scan);
@@ -224,47 +247,23 @@ export function createBugChecks(deps: BugChecksDeps) {
     return null;
   };
   requests.runs(execute);
-  /** Each project as its watch last saw it: its config and its bugs in review. */
-  const latest = new Map<string, { config: ProjectConfig; bugs: Reviewed[] }>();
-  // Where checks run in CI, its bugs' checks are read again on the project's PR interval, and on focus.
-  const poller = createPrPoller({
-    timers,
-    minutes: (dir) => latest.get(dir)?.config.prRefreshMinutes ?? 2,
-    log,
-    what: BUG_CHECKS_READS,
-    refresh: async (dir) => {
-      const seen = latest.get(dir);
-      if (!seen || !(await inCi(dir, seen.config))) return;
-      await Promise.all(seen.bugs.flatMap((b) => (b.unread ? [] : [request(dir, b.id)])));
-    },
-  });
-
-  /** The projects read on the interval: only while one has a bug in review and its checks may run in CI. */
-  const polling = new Map<string, () => void>();
-  const follow = (dir: string) => {
-    const seen = latest.get(dir);
-    const wanted = !!seen && seen.bugs.length > 0 && seen.config.checksWhere !== "local";
-    if (wanted && !polling.has(dir) && !requests.isClosed()) polling.set(dir, poller.start(dir));
-    if (!wanted && polling.has(dir)) {
-      polling.get(dir)?.();
-      polling.delete(dir);
-    }
-  };
+  const { isClosed } = requests;
+  const polling = createBugPolling({ timers, log, what: BUG_CHECKS_READS, inCi, request, isClosed });
 
   async function watchProject(dir: string) {
     // Where checks run, as resolved, before the first scan: which Done bugs are read depends on it.
     await learn(dir);
     const stop = await requests.watch(dir, observe, (scan) => {
       const bugs = reviewedBugs(scan, !!scan && knownInCi(dir, scan.collected.config));
-      if (scan) latest.set(dir, { config: scan.collected.config, bugs });
-      // Outside the scan's listeners: starting reads at once.
-      queueMicrotask(() => follow(dir));
+      if (scan) polling.saw(dir, { config: scan.collected.config, bugs });
       return bugs;
     });
     return () => {
       stop();
-      latest.delete(dir);
-      follow(dir);
+      // What was found about the project's GitHub goes with it: it is read again when the project opens again.
+      forget(dir);
+      for (const key of landed) if (key.startsWith(keyOf(dir, ""))) landed.delete(key);
+      polling.saw(dir);
     };
   }
   const projects = watchProjects(allowed, watchProject, log, "Bug checks");
@@ -281,17 +280,17 @@ export function createBugChecks(deps: BugChecksDeps) {
     },
 
     /** The window regained focus: CI is read again once things settle. */
-    focus: () => poller.focus(),
+    focus: () => polling.focus(),
 
     /** Waits for the checks in flight. */
     async idle() {
-      await poller.idle();
+      await polling.idle();
       await requests.idle();
     },
 
     close() {
       requests.close();
-      poller.close();
+      polling.close();
       projects.close();
     },
   };

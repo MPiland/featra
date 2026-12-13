@@ -17,7 +17,8 @@ import type { Scan } from "./work-scan.ts";
 /**
  * Whether bug `owned` is in a feature that isn't merged or Done (PR #140 re-review): only then can anything still wait
  * on it, so only then is a Done bug reopened, or read from CI at all. A project bug, or one whose feature merged (its
- * card is on the base branch then), never is.
+ * card is on the base branch then), never is. A feature whose PR merged on GitHub, before Featra records that, isn't
+ * open either: GitHub says so in the read itself (`planFor`), and the bug checks remember it.
  */
 export function inOpenFeature(scan: Scan, { owner }: Pick<OwnedCard, "owner">): boolean {
   if (owner.kind !== "feature") return false;
@@ -51,6 +52,8 @@ export function checksPlaces(settings: Pick<CheckSettings, "github">) {
   };
   return {
     learn,
+    /** Forgets what was found in project `dir`, closed. */
+    forget: (dir: string) => found.delete(dir),
     /** Whether project `dir`'s checks run in CI, as resolved: GitHub read now. */
     inCi: async (dir: string, config: ProjectConfig) => checksWhere(config, await learn(dir)) === "ci",
     /** As `inCi`, from what was last read: a project not read yet runs in CI only when its config says so. */

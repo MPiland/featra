@@ -5,7 +5,7 @@
  * is written to the card's history by `system`, only when it changes, so a re-run adds nothing while nothing differs.
  */
 import { settleDone } from "./acceptance.ts";
-import { ciEvent, ciVerdict, reopenedBug, reopensBug } from "./bug-verdict.ts";
+import { ciEvent, ciVerdict, reopenedBug, reopensBug, settledByLaterCi } from "./bug-verdict.ts";
 import { COMMAND_MAX } from "./config.ts";
 import {
   checkedEvent,
@@ -61,8 +61,11 @@ export interface CheckOutcome {
   /** The commit the verdict is for (STORY-12): recorded as `checked:<commit>` when the check command ran on it, and
    * with each criterion it proves (`proven:<n>@<commit>`, STORY-59). */
   head?: string;
-  /** A bug's verdict: CI's, or this computer's, which CI's replaces (STORY-100). A story's says neither. */
-  source?: "ci" | "local";
+  /**
+   * A bug's verdict: CI's, or this computer's, which CI's replaces (STORY-100). A story's says neither. `ci-later`, with
+   * no verdict (`passed` null): CI reported on a later commit than `head` only, so this computer's verdict for it stands.
+   */
+  source?: "ci" | "local" | "ci-later";
 }
 
 /**
@@ -71,6 +74,7 @@ export interface CheckOutcome {
  * when Verified arrives (`settleDone`). The same card, unchanged, when the run changes nothing.
  */
 export function withCheckEvidence(card: Card, config: ProjectConfig, outcome: CheckOutcome, by: string, at: string) {
+  if (outcome.source === "ci-later") return settledByLaterCi(card, outcome.head, by, at);
   const before = evidenceState(card);
   let next = card;
   // The commit first, so the verdict stays the run's last word on the card.

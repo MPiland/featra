@@ -243,7 +243,15 @@ if (first === "--version") {
   }
   if (what === "pulls") {
     const numbers = (state.commitPulls ?? {})[sha] ?? [];
-    out(state.prs.filter((p) => numbers.includes(p.number)).map((p) => ({ number: p.number, html_url: p.url })));
+    // As the REST API lists a PR: its head branch and commit, its state, and when it merged.
+    const listed = (p) => ({
+      number: p.number,
+      html_url: p.url,
+      state: p.state === "OPEN" ? "open" : "closed",
+      merged_at: p.state === "MERGED" ? "2026-11-10T12:00:00Z" : null,
+      head: { ref: p.head, sha: p.headSha ?? tipOf(p.head) },
+    });
+    out(state.prs.filter((p) => numbers.includes(p.number)).map(listed));
     process.exit(0);
   }
   // One page at a time, `per_page` (30 by default, at most 100) from `page` (1 by default), as GitHub pages them.

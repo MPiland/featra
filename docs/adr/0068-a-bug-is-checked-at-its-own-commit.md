@@ -62,11 +62,23 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
   rule, PR #140 re-review). CI is used only when a pull request includes the own commit (`gh api
   repos/<repo>/commits/<sha>/pulls`) _and_ CI has reported on a commit whose code is the same: the own commit, or the
   nearest later first-parent commit that differs from it in cards alone (`sameCodeCommits`, `git diff --quiet` with
-  the cards left out; at most ten looked at, among the newest hundred commits after it: `LATER_LIMIT`). CI reports only on pushed heads, and a fix is often pushed with its card
-  on top. Every other case runs locally, with one short line on the card (`where`) saying why: not in a PR yet (a
-  commit GitHub doesn't have, HTTP 422, is one), CI hasn't reported on this code, CI couldn't be read (signed out,
-  offline), or no GitHub remote. Nothing waits on CI that may never come. Rejected: waiting for CI on the own commit
-  (once the card-only commit is the PR's head, CI never reports on the fix itself).
+  the cards left out; the ten nearest the own commit are looked at, git listing every later one so the nearest are
+  never cut off). CI reports only on pushed heads, and a fix is often pushed with its card on top. Every other case
+  runs locally, with one short line on the card (`where`) saying why: not in a PR yet (a commit GitHub doesn't have,
+  HTTP 422, is one), CI hasn't reported on this code, CI couldn't be read (signed out, offline), or no GitHub remote.
+  The local verdict stands meanwhile, so a bug is never held waiting; but where checks run in CI it is read again on
+  the interval until CI speaks for its code, or can be known never to (next point). Rejected: waiting for CI on the
+  own commit (once the card-only commit is the PR's head, CI never reports on the fix itself).
+- **CI that ran on a later commit only settles the local verdict** (Dev Lead rule, PR #140 re-review: "run locally
+  until a PR"). A PR includes the own commit, CI finished on a PR's head (`gh api .../pulls` gives each PR's head
+  commit), and that head has other code than the own commit, while CI reported on no commit with the own commit's
+  code: the fix was pushed with a later commit of code, and CI will never report on the fix itself. The bug is then
+  settled: its local verdict stands, an evidence event `ci-later:<commit>` after its `checked:<commit>` records that
+  (`ciLaterEvent`, `ciLater`), it isn't read again, and the card says "CI ran on a later commit, so this bug's local
+  result stands." (`BUG_CHECKS_COPY.ciLater`). CI's verdict on the later commit is never taken for the bug's, so its
+  failure there reopens nothing: it may be that commit's own fault. Rejected: reading the later commit's CI as the
+  bug's (it blames the bug for code it doesn't have); reading it again for ever (it costs calls on every interval for
+  a verdict that can't come).
 - **A local verdict is provisional in CI mode** (the user's decision: run locally until a PR includes the commit, then
   use CI; PR #140 re-review). Where checks run in CI, a verdict recorded on this computer stands only until CI can speak
   for the same code: the bug stays on the PR interval, and once a PR includes the own commit and CI has finished on it
@@ -78,7 +90,7 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
   commit reads GitHub or runs anything for it again, unless the user asks (Run checks). Two cases are read again on the
   interval: a failing CI verdict (its checks may be re-run on GitHub), and a passing one whose test report wasn't read
   yet while a linked criterion isn't proven at the own commit. A local verdict where checks run locally
-  (`checksWhere: local`) is settled the same way.
+  (`checksWhere: local`) is settled the same way, and so is one CI ran on a later commit only (`ci-later:`).
 - **What waits on CI is read from the card** (`waitsOnCi`, server `bug-plan.ts`), so a Featra started again reads it
   too: a local verdict in CI mode, a CI failure, and a CI pass with a linked criterion unproven at the own commit (its
   report is read once after a restart, until a read gives a verdict: one that couldn't reach GitHub doesn't use it up).
@@ -96,18 +108,25 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
   failed after it was done." (`reopensBug`, `reopenedBug`, applied by `withCheckEvidence`). Its card then shows the
   failed checks and their next steps as any bug's in review does, and its feature's approval waits on it again. With
   acceptance on it needs the user's Accept again once fixed; with acceptance off a later pass (CI's) takes it back to
-  Done. A local failure never reopens a Done bug: nothing runs locally for one.
+  Done. A local failure never reopens a Done bug: nothing runs locally for one. The feature's own Accept isn't
+  withdrawn when one of its bugs reopens: the feature's merge waits on the bug again, as for any unfinished item, and
+  the user's Accept of the feature stands.
 - **A Done bug is read from CI only while it can matter** (PR #140 re-review). It is read for the commit it was checked
   at only where checks run in CI as resolved (config, else what Featra found about GitHub), only while its feature is
-  open (a feature card on that branch, not Done, cancelled or merged: `inOpenFeature`, server `bug-open.ts`), and only
-  until CI gives a finished verdict on that code (`doneWaitsOnCi`): a pass settles it (the `ci:` event at the own
-  commit, so a restart doesn't read it again) and a failure reopens it. A commit GitHub doesn't have yet (HTTP 422), or
-  one CI hasn't reported on yet, means only "not yet": the bug is read again on the PR interval, so a bug done before
-  its fix is pushed is still reopened when CI then fails it. Cost is bounded: while GitHub doesn't have the commit each
-  such bug makes one `commits/<sha>/pulls` call an interval, with no per-commit checks reads; merging or finishing the
-  feature ends it. So a project switched from local to CI doesn't start reading its old Done bugs, and a bug whose
-  feature merged is never reopened. Where checks run locally, Run checks on a Done bug says why nothing ran ("That bug
-  is done, so its checks don't run again.").
+  open (a feature card on that branch, not Done, cancelled or merged: `inOpenFeature`, server `bug-open.ts`; nor its
+  PR merged on GitHub, which the read itself gives, before Featra records the merge: the fix can't go into that branch
+  any more), and only until CI gives a finished verdict on that code, or on a later commit only (`doneWaitsOnCi`): a
+  pass settles it (the `ci:` event at the own commit, so a restart doesn't read it again), a failure reopens it, and CI
+  on a later commit only settles it with its local verdict (`ci-later:`). A commit GitHub doesn't have yet (HTTP 422),
+  or one CI hasn't reported on yet, means only "not yet": the bug is read again on the PR interval, so a bug done
+  before its fix is pushed is still reopened when CI then fails it. The cost an interval, until settled: one
+  `commits/<sha>/pulls` call while GitHub doesn't have the commit or no PR includes it; once one does,
+  1 + 2×(1+k) calls, k being the later commits with its code (check runs and statuses, a page each, for the own commit
+  and each of them), and 2 more for each PR head with other code while CI reported on none of those. A feature whose
+  PR merged on GitHub is remembered for the run, so its bugs then cost nothing; merging or finishing the feature ends
+  it. So a project switched from local to CI doesn't start reading its old Done bugs, and a bug whose feature merged
+  is never reopened. Where checks run locally, Run checks on a Done bug says why nothing ran ("That bug is done, so its
+  checks don't run again.").
 - Before either, a Verified whose checked commit isn't the own commit any more is withdrawn by system, so a bug isn't
   Verified for code it no longer is while its checks re-run.
 
@@ -123,9 +142,10 @@ branch is its owner's (`branchOf`: the feature's branch, the base branch for a p
 Accept, or the record of its checks passing. Proven is shown on the ladder and asked for as a gap, as for a story, not
 an extra gate: a story's Done doesn't wait for Proven either (`checkTransition`), and a bug's rules match a story's.
 With acceptance off (`requireAccept: false`) a Verified bug moves to Done without Accept: a story then merges without
-one (ADR 0067), and a bug has no merge, so Verified is what settles it. At Accept, a Verified already behind the own commit is withdrawn before the Accept; a knowledge commit
-the Accept makes moves the own commit, so Verified is withdrawn after it and the checks run again; an Accept with no
-knowledge changes only the card, so Verified stands and the bug is Done at once.
+one (ADR 0067), and a bug has no merge, so Verified is what settles it. At Accept, a Verified already behind the own
+commit is withdrawn before the Accept; a knowledge commit the Accept makes moves the own commit, so Verified is
+withdrawn after it and the checks run again; an Accept with no knowledge changes only the card, so Verified stands
+and the bug is Done at once.
 
 **On the card.** A bug's checks show as a story's do (the Checks section, the evidence gaps, Run checks), and a failed
 check gives it the same next steps, but Send back, which a bug doesn't have (STORY-98). A bug's card that can't be
@@ -154,9 +174,9 @@ restart the branch is unknown (the card that named it is gone with it), so Run c
 isn't in review.
 
 **A busy ref.** Writing a branch where no checkout has it (`update-ref <new> <old>`, or the fast-forward where one
-does) is run once and retried up to 20 times, 100 ms apart (`whileLocked`, `BUSY_RETRY`, server `card-commit.ts`), when git couldn't take
-the ref's lock, as when another git process holds it for a moment on Windows. A branch that moved meanwhile isn't
-retried: that answer stands (busy), and the lane's caller reads the branch again.
+does) is run once and retried up to 20 times, 100 ms apart (`whileLocked`, `BUSY_RETRY`, server `card-commit.ts`),
+when git couldn't take the ref's lock, as when another git process holds it for a moment on Windows. A branch that
+moved meanwhile isn't retried: that answer stands (busy), and the lane's caller reads the branch again.
 
 ## Consequences
 
@@ -169,7 +189,10 @@ retried: that answer stands (busy), and the lane's caller reads the branch again
 - In CI mode a bug is verified from GitHub only once a PR has its own commit and CI has reported on that code; until
   then its checks run on this computer, so a bug is never held waiting for CI. Whether Featra should push the branch
   or open the feature's PR earlier is open.
-- A check of a bug in CI mode costs at most a few `gh api` calls per interval while it is unsettled, and none once
-  settled. A bug checked locally in CI mode stays unsettled until CI speaks for its code.
+- A check of a bug in CI mode costs 1 + 2×(1+k) `gh api` calls an interval while a PR includes its commit and it is
+  unsettled (more when its checks run to further pages, 2 more a PR head with other code), one while no PR does, and
+  none once settled. A bug checked locally in CI mode stays unsettled until CI speaks for its code or is known never
+  to (CI finished on a later commit only). Where CI never runs at all on a PR that includes it, it is read on every
+  interval while it is in review or its feature is open.
 - A bug Done on a local pass can leave Done again when CI fails it, until its feature is merged or Done; after that
   CI isn't read for it at all.

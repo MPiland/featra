@@ -21,6 +21,8 @@ export function intervalTimers(until: Until, what: string = BUG_CHECKS_READS) {
       },
       clear: (id: unknown) => void timers.delete(id as number),
     },
+    /** Whether the poller waits on the interval now: it stops once nothing is left for it to read. */
+    armed: () => own() !== undefined,
     /**
      * The interval passes once the poller has finished the read in progress (its timer is set only then), and the read
      * it starts finishes.
