@@ -1,9 +1,10 @@
-import { rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
   newCard,
   parseCard,
+  recordEvidence,
   serializeCard,
   setStatus,
   withScenarios,
@@ -99,6 +100,49 @@ export async function featureAtUat(titles: string[], config = "version: 1\nuat: 
     await github.dispose();
   };
   return { repo, remote, feature, onBranch, dispose };
+}
+
+/**
+ * A project with UAT on: FEAT-2 in progress on its branch, its one story STORY-2 waiting in Acceptance, verified, and the
+ * branch checked out beside main (`side`), so its cards can be edited there: the story's Accept among them.
+ * `onBranch` reads the feature's card there: its owner copy, which the user's Accept and the Tester edit.
+ */
+export async function lastStoryAtAcceptance() {
+  const repo = await project("version: 1\nuat: true\n");
+  const feature = setStatus(
+    newCard(
+      { id: "FEAT-2", type: "feature", title: "Ship", status: "approved", description: "People ship." },
+      "user",
+      AT,
+    ),
+    "active",
+    "user",
+    AT,
+  );
+  const story = recordEvidence(
+    newCard({ id: "STORY-2", type: "story", title: "Ship it", status: "Acceptance", parent: "FEAT-2" }, "user", AT),
+    "verified",
+    "system",
+    AT,
+  );
+  const cards = join(repo.dir, ".featra", "cards");
+  await writeFile(join(cards, "FEAT-2-ship.md"), serializeCard(feature), "utf8");
+  await writeFile(join(cards, "STORY-2-ship-it.md"), serializeCard(story), "utf8");
+  git(repo.dir, "add", "-A");
+  git(repo.dir, "commit", "-q", "-m", "FEAT-2 in progress");
+  git(repo.dir, "checkout", "-q", "-b", BRANCH);
+  await writeFile(join(repo.dir, "feature.txt"), "the feature's work\n");
+  git(repo.dir, "add", "feature.txt");
+  git(repo.dir, "commit", "-q", "-m", "The feature's work");
+  git(repo.dir, "checkout", "-q", "main");
+  const side = join(repo.dir, "..", `${repo.dir.split(/[\\/]/).at(-1)}-feature`);
+  git(repo.dir, "worktree", "add", "-q", side, BRANCH);
+  const onBranch = async () => parseCard(await readFile(join(side, FEATURE_CARD), "utf8"));
+  const dispose = async () => {
+    git(repo.dir, "worktree", "remove", "--force", side);
+    await repo.dispose();
+  };
+  return { repo, side, onBranch, dispose };
 }
 
 /** A new Dev Lead chat, made FEAT-2's Dev Lead as the chat that drafted it is: resolves with its id. */
