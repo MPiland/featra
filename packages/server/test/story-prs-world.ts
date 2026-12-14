@@ -4,7 +4,7 @@
  * behind `ghCommand`, the remote is a bare repository on disk whose path names github.com (so it reads as a GitHub
  * remote and pushes stay on this computer), and the clock and timers are moved by hand.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { parseCard, setStatus, type Card } from "@featra/work-format";
@@ -17,6 +17,7 @@ import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, moved, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh, type FakeGhState } from "./fake-gh.ts";
 import { manualClock } from "./manual-clock.ts";
+import { bareRemote } from "./bare-remote.ts";
 
 export const STORY_BRANCH = "featra/story-1-pr";
 export const FEATURE_BRANCH = "feature/1-prs";
@@ -121,9 +122,7 @@ export function prWorld(): PrWorld {
     const { repo } = w;
     await writeFile(join(repo.main, ".featra", "config.yaml"), `version: 1\n${yaml}`);
     repo.commit(repo.main, "config");
-    w.remote = join(repo.root, "github.com", "acme", "app.git").replace(/\\/g, "/");
-    await mkdir(w.remote, { recursive: true });
-    repo.git(w.remote, "init", "-q", "--bare");
+    w.remote = bareRemote(join(repo.root, "github.com", "acme", "app.git"));
     if (remote) repo.git(repo.main, "remote", "add", remoteName, w.remote);
     repo.git(repo.main, "branch", FEATURE_BRANCH);
     w.tree = repo.worktree(STORY_BRANCH, "story-1", FEATURE_BRANCH);

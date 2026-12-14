@@ -6,7 +6,7 @@
  * from a file), and the chat manager, which records the notices it is asked to post. `beforeLane` stands in for
  * something else on the computer acting at a given moment: it runs once, as the next job enters the real card lane.
  */
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { parseCard, serializeCard, toIso, withFeatureAccepted, type Card, type Notice } from "@featra/work-format";
@@ -22,6 +22,7 @@ import { card, cardPath, cardRepo, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh, type FakeGhState } from "./fake-gh.ts";
 import { manualClock, MINUTE } from "./manual-clock.ts";
 import { TEST_PROCESS_LIMIT_MS } from "./until.ts";
+import { bareRemote } from "./bare-remote.ts";
 
 export const FEATURE_BRANCH = "feature/1-ship";
 export const LEAD = "lead-1";
@@ -190,9 +191,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     await writeFile(join(repo.main, "verdict.txt"), "pass\n");
     if (story2) await repo.write(repo.main, card("STORY-2", "story", "FEAT-1", story2));
     repo.commit(repo.main, "project");
-    w.remote = join(repo.root, "github.com", "acme", "app.git").replace(/\\/g, "/");
-    await mkdir(w.remote, { recursive: true });
-    repo.git(w.remote, "init", "-q", "--bare");
+    w.remote = bareRemote(join(repo.root, "github.com", "acme", "app.git"));
     if (remote) {
       repo.git(repo.main, "remote", "add", "origin", w.remote);
       repo.git(repo.main, "push", "-q", "origin", "main");

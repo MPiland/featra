@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { delimiter, join, relative } from "node:path";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { evidenceState, parseCard, provenAt, serializeCard } from "@featra/work-format";
@@ -9,6 +9,7 @@ import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
  * STORY-61: holding a story back from auto-merge. The real app, its real local server and real git; only the platform,
@@ -33,9 +34,7 @@ test("A held story doesn't merge on its own until Hold is turned off", async () 
   const userData = await tempUserData();
   const repo = await project("version: 1\nchecksWhere: ci\ntestReportArtifact: test-report-*\n");
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
   const gh = await fakeGh({ remote });
   const bin = await standInClaude();

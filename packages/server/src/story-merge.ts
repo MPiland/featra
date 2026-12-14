@@ -120,7 +120,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const { scan: scanDir, now, log, settings, chats, checkedHead, write = writeAtomic } = deps;
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
-  const { settle } = createMergeSettle({ scan: scanDir, now, lane, chats, git, write });
+  const { settle } = createMergeSettle({ scan: scanDir, now, lane, chats, git, write, log });
   const ending = deps.ending ?? createStoryEnding();
 
   async function ready(dir: string, id: string, { auto = false }: MergeOptions): Promise<Ready> {

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { PathLike } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { writeAtomic } from "../src/atomic-write.ts";
+import { noHousekeeping } from "./bare-remote.ts";
 
 export const FAKE_GH_SCRIPT = fileURLToPath(new URL("fake-gh.cjs", import.meta.url));
 
@@ -150,6 +151,8 @@ export async function writeGhWrapper(bin: string, script = FAKE_GH_SCRIPT) {
 }
 
 export async function fakeGh(initial: Partial<FakeGhState> = {}) {
+  // The remote stands in for GitHub, so it does no housekeeping in a pusher's time (bare-remote.ts).
+  if (initial.remote) noHousekeeping(initial.remote);
   const bin = await mkdtemp(join(tmpdir(), "featra-gh-"));
   const { command, state } = await writeGhWrapper(bin);
   // Written whole, then renamed into place (BUG-65): a `gh` call reading it sees the old state or the new one.

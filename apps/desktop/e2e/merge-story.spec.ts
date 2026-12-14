@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { checkRun, fakeGh } from "../../../packages/server/test/fake-gh.ts";
@@ -8,6 +8,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
  * STORY-12: merging a Verified story into its feature. The real app, its real local server and real git; only the
@@ -20,9 +21,7 @@ test("Merge a Verified story: its PR merges with a merge commit, and its worktre
   const userData = await tempUserData();
   const repo = await project("version: 1\nchecksWhere: ci\n");
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
   // GitHub's copy is the bare remote, so a PR's head commit is its branch's tip there, and a merge happens there.
   const gh = await fakeGh({ remote });
