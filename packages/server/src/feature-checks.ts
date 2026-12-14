@@ -22,8 +22,8 @@ export interface FeatureChecksDeps {
   now: () => Date;
   log: (message: string) => void;
   timeoutMs?: number;
-  /** A run started or ended: the card shows it. */
-  changed: (dir: string) => void;
+  /** Feature `id`'s run started or ended: the card shows it. */
+  changed: (dir: string, id: string) => void;
 }
 
 /** What a feature's checks are: the commit and the project's check command they ran with, and what the card shows. */
@@ -60,22 +60,23 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
     }
   }
 
+  /** Feature `id`'s checks run at `tip` from the request on, before anything is awaited; the last result still shows. */
+  function start(dir: string, id: string, tip: string, command: string) {
+    const key = keyOf(dir, id);
+    const before = kept.get(key)?.checks.last ?? null;
+    const checks = { running: true, idle: null, last: before, failedAcs: [], note: null };
+    kept.set(key, { tip, command, checks, noCommand: false });
+    changed(dir, id);
+  }
+
   async function execute(dir: string, id: string, top: string, tip: string, config: ProjectConfig) {
     const key = keyOf(dir, id);
     const command = (await settings.confirmed(dir, config)).command;
     const ran = config.checkCommand;
     if (ran === null || command === null) {
       kept.set(key, { tip, command: ran, checks: idle(CHECKS_COPY.noCommand), noCommand: true });
-      return changed(dir);
+      return changed(dir, id);
     }
-    const before = kept.get(key)?.checks.last ?? null;
-    kept.set(key, {
-      tip,
-      command: ran,
-      checks: { running: true, idle: null, last: before, failedAcs: [], note: null },
-      noCommand: false,
-    });
-    changed(dir);
     const result = await runAt(top, tip, command);
     if (closed) return;
     const passed = result.code === 0;
@@ -83,7 +84,7 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
     const last = { passed, command, at: toIso(now()), output };
     const checks = { running: false, idle: null, last, failedAcs: [], note: null };
     kept.set(key, { tip, command: ran, checks, noCommand: false });
-    changed(dir);
+    changed(dir, id);
   }
 
   /** Runs feature `id`'s checks at `tip`, unless they ran there with this command or run now. `again` runs them anyway. */
@@ -93,6 +94,8 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
     if (running) return running;
     const k = kept.get(key);
     if (!again && k?.tip === tip && k.command === config.checkCommand) return Promise.resolve();
+    // Running at once (BUG-63): a read between the request and the run must not judge the last result as this one.
+    if (config.checkCommand !== null) start(dir, id, tip, config.checkCommand);
     const run = execute(dir, id, top, tip, config)
       .catch((err: unknown) => {
         const why = err instanceof Error ? err.message : String(err);
@@ -101,7 +104,7 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
         const last = kept.get(key)?.checks.last ?? null;
         const checks = { running: false, idle: null, last, failedAcs: [], note: `${CHECKS_FAILED}${why}` };
         kept.set(key, { tip: "", command: null, checks, noCommand: false });
-        changed(dir);
+        changed(dir, id);
       })
       .finally(() => runs.delete(key));
     runs.set(key, run);
@@ -119,6 +122,9 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
       if (k.checks.running) return "running";
       return k.checks.last?.passed ? "passed" : "failed";
     },
+
+    /** Whether feature `id`'s checks run now, at whatever commit. */
+    running: (dir: string, id: string): boolean => kept.get(keyOf(dir, id))?.checks.running === true,
 
     /** What the card pane shows of feature `id`'s checks; undefined before any run. */
     checksFor: (dir: string, id: string): CardChecks | undefined => kept.get(keyOf(dir, id))?.checks,

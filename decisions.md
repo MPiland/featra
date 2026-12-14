@@ -4339,3 +4339,46 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **The fix is in the fake, not the product.** GitHub never makes a pusher wait for its housekeeping, so the product's merge already answers promptly against GitHub. The e2e and server tests stand GitHub in with a bare repository on disk, which did. `fakeGh` now sets `receive.autogc false` on the remote it is given, so the stand-in behaves as GitHub does. No timeouts or waits changed, and the product code is unchanged, so there is no CHANGELOG line and no ADR.
 - **Regression test, failing on the old code:** server `fake-gh-remote.test.ts`. It makes housekeeping due on the fake's remote (`gc.auto 256`, 1,000 loose objects) and keeps it in the foreground (`maintenance.autoDetach false`), as on Windows, on every platform, then deletes a branch with a push. Before the fix the push packed the remote's loose objects (count 0); after it they are untouched.
 - **Left as it is:** a merge without GitHub still deletes the branch from every remote (`deleteFromRemotes`), and a user's own bare remote on disk on Windows makes that push wait for its housekeeping. That is the remote's own work, not Featra's, and it is not what the card saw.
+
+## 2026-12-14 — BUG-63: Approve while a feature's checks run again (developer)
+
+- **Root cause**: Run checks on a feature answered before its run marked itself running (the run's first await came
+  first), and the merge facts read before it still said the checks passed. The review screen kept offering Approve
+  on the last result until the next read; a click then recorded the Accept and the merge failed with "Checks are
+  running."
+- **A run is running from the request on**, before anything is awaited, so nothing reads the last result as this
+  one's. While any run of the feature is under way here, its merge state says the checks are running, whatever the
+  facts read before it said. A run that ends drops the facts read before it, so the screen waits ("Checking…") until
+  they are read again. Run checks answers once the watchers have heard. Rejected: answering when the run ends (a long
+  run would hold the click), and a generation count on every facts read (more code for the same window).
+- **A merge refused only because the checks still run records nothing** (the user's call, option B): no Accept on the
+  branch and no kept approval, so Approve stays the step and is offered again once they pass. Every other refusal
+  still records the Accept, as STORY-70 decided. Running checks are a wait, not a verdict. ADR 0037's Approve
+  amendment names the exception.
+- **A local run under way turns Approve off in CI mode too.** Run checks only shows for a feature whose checks ran
+  here, so this needs a project that switched to CI after a local run; Approve then waits for that run to end.
+
+### Also fixed here: a Run checks behind a run in flight lost its refusal
+
+- **The race**: in `check-requests.ts`, a request for a card's checks that arrived while a run of that card was in
+  flight waited behind it and then always answered null, as if its own run ran. Run checks on a Done bug, arriving
+  while the read that its evidence commit had started was still going, answered OK instead of "That bug is done…".
+  An asked run followed by one nobody asked for lost its refusal the same way, because the later run's answer
+  replaced it.
+- **Already on main**: `bug-checks-done-later.test.ts:93` failed on main's own CI at 842de4c6 (run 49305034670) and
+  on PRs #143, #144 and #145. It passed only by chance, depending on whether the evidence commit's read was still
+  running when Run checks came.
+- **Fix**: each request hears the run made for it, which is the first to start after it, by its place among the
+  card's runs. Regression test: server `check-requests.test.ts`, whose two tests failed on the old code.
+
+### Review fixes (PR #145)
+
+- **A run started by the merge's own read counts as running.** `checksAt` read the verdict before it requested the
+  run, so the read that started one said "pending". An Approve right after the tip moved (no "behind") then failed
+  with "Checks haven't passed…", which wasn't taken as still checking, and the Accept was recorded. It now reads the
+  verdict again after the request.
+- **Only the Approve this click kept is dropped.** An earlier Approve, kept because its Accept couldn't be recorded,
+  stays when a later one is refused while the checks run: `approving` says whether it added the Approve.
+- **Decision B goes by the refusal's kind, not its words.** The merge throws `ChecksStillRunning` when the checks are
+  running and, with them passed, nothing else would stop it. So a refusal where something else also stops the merge
+  (conflicts, behind) still records the Accept, as every other refusal does.

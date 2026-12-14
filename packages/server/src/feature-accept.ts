@@ -3,7 +3,8 @@
  * every story and bug under it is Done or Cancelled. It merges the feature with the Accept carried in the Done card, so
  * nothing is committed to the branch between judging the merge and making it; the Approve is kept (feature-approvals)
  * until the merge settles. When the merge doesn't happen, the Accept is recorded on the branch all the same: the user
- * approved, and Merge to main is then the retry.
+ * approved, and Merge to main is then the retry. The one exception is a merge refused because the checks still run
+ * (BUG-63): nothing is recorded, and Approve is offered again once they pass.
  */
 import {
   featureAcceptRefusal,
@@ -16,7 +17,7 @@ import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import { lookAt, writeFeature } from "./feature-look.ts";
-import type { FeatureMerge } from "./feature-merge.ts";
+import { ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -26,8 +27,10 @@ export interface FeatureAcceptDeps {
   lane: CardLane;
   now: () => Date;
   merges: Pick<FeatureMerge, "merge" | "isMerging">;
-  /** Keeps the user's Approve of a finished feature, before it goes on to its merge. */
-  approving: (dir: string, scan: Scan, id: string) => Promise<void>;
+  /** Keeps the user's Approve of a finished feature, before it goes on to its merge; false when it was kept already. */
+  approving: (dir: string, scan: Scan, id: string) => Promise<boolean>;
+  /** Drops the Approve this click kept: its merge was refused because the checks still run. */
+  withdrawn: (dir: string, scan: Scan, id: string) => Promise<void>;
   log: (message: string) => void;
 }
 
@@ -39,7 +42,7 @@ export function acceptRefusal(scan: Scan | null, id: string): string | null {
 }
 
 export function createFeatureAccept(deps: FeatureAcceptDeps) {
-  const { scan: scanDir, git, lane, now, merges, approving, log } = deps;
+  const { scan: scanDir, git, lane, now, merges, approving, withdrawn, log } = deps;
 
   /** Records the user's Accept on the feature branch, read fresh in the lane. */
   const record = (dir: string, id: string) =>
@@ -58,10 +61,16 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
       const why = acceptRefusal(scan, id);
       if (why !== null || !scan) throw new ApiError(why ?? FEATURE_END_MESSAGES.gone);
       if (merges.isMerging(dir, id)) throw new ApiError(FEATURE_END_MESSAGES.merging(id));
-      await approving(dir, scan, id);
+      const added = await approving(dir, scan, id);
       try {
         return await merges.merge(dir, id, true);
       } catch (err) {
+        // Checks still running is a wait, not a verdict (BUG-63): Approve stays the step, so no Accept is recorded, and
+        // only what this click kept is dropped (an earlier Approve whose Accept couldn't be recorded stays).
+        if (err instanceof ChecksStillRunning) {
+          if (added) await withdrawn(dir, scan, id);
+          throw err;
+        }
         await record(dir, id).catch((e: unknown) =>
           log(`${id}'s Accept couldn't be recorded: ${e instanceof Error ? e.message : String(e)}`),
         );
