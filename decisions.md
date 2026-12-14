@@ -4416,3 +4416,7 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   worked out from the temp folder prefixes in the e2e files, so it doesn't depend on a lucky name. It failed before
   the fix with 74 sites.
 - **No CHANGELOG line**: only tests changed; users see nothing different.
+- **CI fix (run 49417031032)**: with a count, Chromium names the Inbox "Inbox , 1 waiting": the count's screen-reader
+  text is a block of its own, so a space comes before the comma. The helper's first pattern wanted "Inbox, " and timed
+  out in `knowledge-inbox` and `uat-scenarios`. It now wants the title at the start as a whole word, followed by
+  anything but a letter or digit. `e2e-nav.test.ts` has that name as a case; the old pattern fails it.

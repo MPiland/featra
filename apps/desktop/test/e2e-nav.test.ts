@@ -18,6 +18,8 @@ describe("the e2e sidebar view names (BUG-71)", () => {
     expect(viewName("Inbox").test("Inbox")).toBe(true);
     expect(viewName("Inbox").test("Inbox, 2 waiting")).toBe(true);
     expect(viewName("UAT").test("UAT, 1 waiting")).toBe(true);
+    // As Chromium names it in CI run 49417031032: the count's screen-reader text is a block, so a space comes first.
+    expect(viewName("Inbox").test("Inbox , 1 waiting")).toBe(true);
   });
 
   it("doesn't match the switcher, a chat or another view that holds the title", () => {
