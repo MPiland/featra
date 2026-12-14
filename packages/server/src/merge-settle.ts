@@ -15,6 +15,7 @@ import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
+import { logIfSlow, timed } from "./slow-log.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface MergeSettleDeps {
@@ -24,6 +25,8 @@ export interface MergeSettleDeps {
   chats: Pick<ChatManager, "storySession" | "retire">;
   git: MergeGit;
   write?: (file: string, text: string) => Promise<void>;
+  /** Where a slow step is logged (BUG-62); nowhere by default. */
+  log?: (message: string) => void;
 }
 
 /** What a merge left behind, as the user is told it; empty when it all went. */
@@ -95,38 +98,56 @@ export async function cardOnBranch(
   return { ahead: ahead.code === 0 && commits > 0 ? commits : null };
 }
 
-export function createMergeSettle({ scan: scanDir, now, lane, chats, git, write = writeAtomic }: MergeSettleDeps) {
+/** The platform clock, read at each step rather than bound once, so a test can stand in for it. */
+const clock = () => performance.now();
+
+export function createMergeSettle(deps: MergeSettleDeps) {
+  const { scan: scanDir, now, lane, chats, git, write = writeAtomic, log = () => {} } = deps;
+
   /**
    * Settles story `id`, merged into `into`: on GitHub through `remote`, or locally (null), where the merge commit has
-   * the card already. Does nothing for a story whose worktree is gone.
+   * the card already. Does nothing for a story whose worktree is gone. Each step that is slow is logged by name, so a
+   * merge that answers late says where it waited (BUG-62).
    */
   async function settle(dir: string, id: string, into: string, remote: GithubRemote | null): Promise<MergeResult> {
+    const step = <T>(what: string, work: () => Promise<T>) => timed(log, `Settling ${id}: ${what}`, work, clock);
     const session = chats.storySession(dir, id);
-    if (session !== null) await chats.retire(session);
+    if (session !== null) await step("ending its session", () => chats.retire(session));
+    const queued = clock();
     return lane.exclusive(async () => {
-      const scan = await scanDir(dir);
+      logIfSlow(log, `Settling ${id}: waiting for the card lane`, clock() - queued);
+      const scan = await step("reading the cards", () => scanDir(dir));
       const found = ownedIn(scan, id);
       if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return { remains: [] };
+      const { root } = found;
       const { card, path, owner } = found.owned;
       const text = serializeCard(mergedStory(card, into, "system", toIso(now())));
       const top = scan.collected.paths.top;
       const remains: string[] = [];
       if (remote) {
         // The card is written only once the feature branch has it: until then the story reads as not merged yet.
-        const made = await cardOnBranch(git, top, remote.name, into, { path, text, id });
+        const merged = { path, text, id };
+        const made = await step("committing its card", () => cardOnBranch(git, top, remote.name, into, merged));
         if (typeof made === "string") return { remains: [made] };
         if (made.ahead !== null) remains.push(SETTLE_NOTES.ahead(into, made.ahead));
       }
-      await write(fileIn(found.root, path), text);
-      const removed = await git.removeStory(top, found.root, path, owner.branch, into);
+      await step("writing its card", () => write(fileIn(root, path), text));
+      const removed = await step("removing its worktree and branch", () =>
+        git.removeStory(top, root, path, owner.branch, into),
+      );
       remains.push(...removed.remains);
       if (removed.removed && remote) {
-        const note = await git.deleteRemote(top, remote.name, owner.branch, git.mergedInto(top, owner.branch, into));
+        const safe = git.mergedInto(top, owner.branch, into);
+        const note = await step("deleting its remote branch", () =>
+          git.deleteRemote(top, remote.name, owner.branch, safe),
+        );
         if (note !== null) remains.push(note);
       } else if (removed.removed) {
-        remains.push(...(await git.deleteFromRemotes(top, owner.branch, into)));
+        remains.push(
+          ...(await step("deleting its remote branches", () => git.deleteFromRemotes(top, owner.branch, into))),
+        );
       }
-      await scanDir(dir);
+      await step("reading the cards again", () => scanDir(dir));
       return { remains };
     });
   }

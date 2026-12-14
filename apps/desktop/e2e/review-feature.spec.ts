@@ -17,6 +17,7 @@ import { launch, tempUserData } from "./app.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 const FEATURE = "feature/2-review";
 const DONE_BRANCH = "featra/story-2-summary";
@@ -49,9 +50,7 @@ test("Review a feature: summary, proof and run links, Files changed, then the De
   const userData = await tempUserData();
   const repo = await project();
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
 
   const feature = setStatus(

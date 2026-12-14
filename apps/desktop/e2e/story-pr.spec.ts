@@ -1,6 +1,6 @@
-import { mkdir } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 import { checkRun, fakeGh } from "../../../packages/server/test/fake-gh.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, openedExternal, tempUserData } from "./app.ts";
@@ -19,9 +19,7 @@ test("A story moving to review opens its PR, the chip shows it, and CI checks ve
   const userData = await tempUserData();
   const repo = await project("version: 1\nchecksWhere: ci\n");
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
   const gh = await fakeGh();
   const bin = await standInClaude();

@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { evidenceState, FEATURE_END_MESSAGES, newCard, parseCard, serializeCard, setStatus } from "@featra/work-format";
@@ -7,6 +7,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 const FEATURE = "feature/2-ship";
 const PR = "https://github.com/acme/app/pull/1";
@@ -25,9 +26,7 @@ test("Approve a feature on its review screen: off until CI passes, then one clic
   const userData = await tempUserData();
   const repo = await project("version: 1\nchecksWhere: ci\n");
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
 
   // FEAT-2 in progress with its story Done, on main and on its branch, which has work of its own.

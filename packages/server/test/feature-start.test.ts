@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { featureBranchName, parseCard, scopeBaseline } from "@featra/work-format";
 import { cardViewIn } from "../src/card-actions.ts";
 import { gitEnv } from "../src/git-run.ts";
+import { bareRemote } from "./bare-remote.ts";
 import { lines } from "./draft-review-fixture.ts";
 import { BRANCH, startFixture } from "./feature-start-fixture.ts";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
@@ -72,8 +73,7 @@ describe("AC1: Start creates the feature's branch and the feature is active on i
   it("works while main's checkout is on another branch, and never pushes", async () => {
     const feature = await approved();
     git("checkout", "-q", "-b", "scratch");
-    const remote = join(f.repo.root, "remote.git");
-    execFileSync("git", ["init", "-q", "--bare", remote], { env: gitEnv() });
+    const remote = bareRemote(join(f.repo.root, "remote.git"));
     git("remote", "add", "origin", remote);
     await s.starts.start(f.repo.main, feature, "user");
     expect(git("symbolic-ref", "HEAD")).toBe("refs/heads/scratch");
