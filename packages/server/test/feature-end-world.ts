@@ -6,7 +6,7 @@
  * from a file), and the chat manager, which records the notices it is asked to post. `beforeLane` stands in for
  * something else on the computer acting at a given moment: it runs once, as the next job enters the real card lane.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { parseCard, serializeCard, toIso, withFeatureAccepted, type Card, type Notice } from "@featra/work-format";
@@ -27,7 +27,9 @@ export const FEATURE_BRANCH = "feature/1-ship";
 export const LEAD = "lead-1";
 export const PR = "https://github.com/acme/app/pull/1";
 
-const CHECK = `const fs = require("fs");
+/** The check command; while `hold` exists, each run waits before it reads its verdict. */
+const check = (hold: string) => `const fs = require("fs");
+while (fs.existsSync(${JSON.stringify(hold)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 const verdict = fs.readFileSync("verdict.txt", "utf8").trim();
 if (verdict === "hang") setInterval(() => {}, 1000);
 else if (verdict !== "pass") { console.log("boom: " + verdict); process.exit(1); }
@@ -84,6 +86,9 @@ export interface FeatureWorld {
   restart: () => Promise<void>;
   /** The feature's PR merged on GitHub by someone else, at the branch's tip there; the merge commit. */
   mergedOnGithub: () => Promise<string>;
+  /** The check runs from now wait, after they start, until `releaseChecks`. */
+  holdChecks: () => Promise<void>;
+  releaseChecks: () => Promise<void>;
   tip: (branch: string) => string;
   parents: (cwd: string, rev: string) => string[];
   remoteGit: (...args: string[]) => string;
@@ -95,6 +100,8 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
   let scanner: ReturnType<typeof createScanner>;
   let lead = true;
   const w = {} as FeatureWorld;
+  /** Outside the repository, so no scan or commit sees it. */
+  const holdFile = () => join(w.repo.root, "checks.hold");
   const chats = {
     list: () =>
       (lead ? [{ id: "chat-1", story: { id: "STORY-1", parent: LEAD } }] : []) as unknown as ReturnType<
@@ -165,6 +172,8 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     const accepted = withFeatureAccepted(w.onFeature(), "user", toIso(w.clock.now()));
     return w.commitOn(FEATURE_BRANCH, cardPath("FEAT-1"), serializeCard(accepted));
   };
+  w.holdChecks = () => writeFile(holdFile(), "");
+  w.releaseChecks = () => rm(holdFile(), { force: true });
   w.tip = (branch) => w.repo.git(w.repo.main, "rev-parse", `refs/heads/${branch}`).trim();
   w.parents = (cwd, rev) => w.repo.git(cwd, "log", "-1", "--format=%P", rev).trim().split(" ").filter(Boolean);
   w.remoteGit = (...args) => w.repo.git(w.remote, ...args).trim();
@@ -177,7 +186,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     lead = options.lead ?? true;
     const where = checks === "local" ? "checksWhere: local\ncheckCommand: node check.cjs\n" : "checksWhere: ci\n";
     await writeFile(join(repo.main, ".featra", "config.yaml"), `version: 1\n${where}${yaml}`);
-    await writeFile(join(repo.main, "check.cjs"), CHECK);
+    await writeFile(join(repo.main, "check.cjs"), check(holdFile()));
     await writeFile(join(repo.main, "verdict.txt"), "pass\n");
     if (story2) await repo.write(repo.main, card("STORY-2", "story", "FEAT-1", story2));
     repo.commit(repo.main, "project");

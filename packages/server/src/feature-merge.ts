@@ -20,6 +20,7 @@ import {
   featureItemsRefusal,
   FEATURE_END_MESSAGES,
   GITHUB_COPY,
+  type FeatureMergeFacts,
   mergeCommitMessage,
   mergeStateOf,
   parseCard,
@@ -59,6 +60,17 @@ export const MERGE_NOTES = {
 } as const;
 
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
+
+/** A merge refused only because the feature's checks still run: a wait, not a verdict (BUG-63). */
+export class ChecksStillRunning extends ApiError {
+  constructor(blocked: string | null) {
+    super(blocked ?? FEATURE_END_MESSAGES.running);
+  }
+}
+
+/** Whether `facts` stop the merge only while the checks run: as passed, nothing else would. */
+const waitsOnChecks = (facts: FeatureMergeFacts) =>
+  facts.checks === "running" && mergeStateOf({ ...facts, checks: "passed" }).mergeable;
 
 /** What stays to do after the merge: a checkout of the feature branch keeps its cards there. */
 const leftover = (look: FeatureLook) => (look.root ? [MERGE_NOTES.checkedOut(look.branch, look.base)] : []);
@@ -216,6 +228,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       once(dir, id, async () => {
         const judged = await deps.check(dir, await ready(dir, id, approve));
         const state = mergeStateOf(judged.facts);
+        if (!state.mergeable && waitsOnChecks(judged.facts)) throw new ChecksStillRunning(state.blocked);
         if (!state.mergeable) throw new ApiError(state.blocked ?? MERGE_NOTES.failed);
         const github = await deps.github(dir);
         return github ? mergeOnGithub(dir, id, judged, approve) : mergeLocally(dir, id, judged, approve);

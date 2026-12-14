@@ -88,8 +88,10 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       return passed === true ? "passed" : passed === false ? "failed" : "pending";
     }
     const verdict = checks.verdict(dir, look.card.id, look.tip, look.config.checkCommand);
-    if (verdict === "pending") void checks.request(dir, look.card.id, look.top, look.tip, look.config);
-    return verdict;
+    if (verdict !== "pending") return verdict;
+    void checks.request(dir, look.card.id, look.top, look.tip, look.config);
+    // Read again: the run this read just started is running from its request on (BUG-63), not still to start.
+    return checks.verdict(dir, look.card.id, look.tip, look.config.checkCommand);
   }
 
   return {

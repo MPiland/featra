@@ -75,7 +75,9 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     now,
     log,
     timeoutMs: deps.checkTimeoutMs,
-    changed: (dir) => {
+    changed: (dir, id) => {
+      // A run that ended makes the facts read before it stale (BUG-63): none count until they are read again.
+      if (!checks.running(dir, id)) facts.delete(keyOf(dir, id));
       void push(dir);
       if (!closed) void poller.now(dir);
     },
@@ -94,6 +96,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     git,
     merges,
     approving: (dir, scan, id) => approvals.add(dir, scan, id),
+    withdrawn: (dir, scan, id) => approvals.withdraw(dir, scan, id),
   });
 
   const refresh = createFeatureRefresh({
@@ -189,12 +192,16 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       return null;
     },
 
-    /** Runs the finished feature's checks here again, at the commit its branch is at. */
+    /**
+     * Runs the finished feature's checks here again, at the commit its branch is at; answers once the watchers have
+     * heard they run, so no screen offers Approve on the result before (BUG-63).
+     */
     async rerunChecks(dir: string, id: string): Promise<null> {
       const look = await featureOf(dir, id);
       const why = unfinished(look);
       if (why !== null) throw new ApiError(why);
       void checks.request(dir, id, look.top, look.tip, look.config, true);
+      await push(dir);
       return null;
     },
 
@@ -209,11 +216,15 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       }
     },
 
-    /** Whether finished feature `id` can merge now, as last read; undefined before the first read. */
+    /**
+     * Whether finished feature `id` can merge now, as last read, with its checks running while a run here is under way
+     * (BUG-63: the last read may predate it); undefined before the first read.
+     */
     mergeState(dir: string, id: string): FeatureMergeState | undefined {
       if (merges.isMerging(dir, id)) return { mergeable: false, blocked: FEATURE_END_MESSAGES.merging(id) };
       const known = facts.get(keyOf(dir, id));
-      return known ? mergeStateOf(known) : undefined;
+      if (!known) return undefined;
+      return mergeStateOf(checks.running(dir, id) ? { ...known, checks: "running" } : known);
     },
 
     /**
