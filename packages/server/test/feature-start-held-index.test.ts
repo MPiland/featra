@@ -84,6 +84,24 @@ describe("BUG-67: a temporary index Windows still holds doesn't hold up Start", 
     expect(s.logged).toContainEqual(`Start ${feature}: waited ${SLOW_MS + 100} ms for other card writes`);
   });
 
+  it("logs a step of a Start that was slow, such as reading the cards behind a queued scan", async () => {
+    const feature = await approved();
+    // Only the clock is faked: the first scan Start runs, a real one, takes longer than SLOW_MS by that clock.
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const scan = f.scanner.scan.bind(f.scanner);
+    const slow = vi.spyOn(f.scanner, "scan").mockImplementationOnce(async (dir) => {
+      vi.advanceTimersByTime(SLOW_MS + 50);
+      return scan(dir);
+    });
+    try {
+      await expect(s.starts.start(f.repo.main, feature, "user")).resolves.toEqual({ branch: BRANCH });
+    } finally {
+      slow.mockRestore();
+      vi.useRealTimers();
+    }
+    expect(s.logged).toContainEqual(`Start ${feature}: reading the cards took ${SLOW_MS + 50} ms`);
+  });
+
   it("is started, not failed, when Windows never lets the index go", async () => {
     const feature = await approved();
     hold("refused");

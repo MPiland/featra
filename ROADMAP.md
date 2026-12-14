@@ -84,6 +84,9 @@ epics in `.featra/cards/`.
 - **Test hygiene:** a shared `startChat(page, role)` e2e helper. The picker-then-composer sequence is hand-rolled in
   about 11 specs (chat, chat-log, composer, draft, inbox, review-draft, chat-approvals, chat-questions, chat-list,
   chat-restore, roles), so a fix like BUG-17's has to be made in each.
+- **Test hygiene:** a shared e2e helper for Approve, then Start, then polling for the feature's branch. Specs such as
+  design-review, start-feature, knowledge-inbox and accept-story each poll for the branch their own way (BUG-67), so a
+  change to how a test waits for Start has to be made in each.
 
 - **Tell users when a built-in preset they've overridden changes.** An override's own prompt is kept as it is
   (STORY-88), so it misses new rules, such as the changelog rule, without the user knowing.

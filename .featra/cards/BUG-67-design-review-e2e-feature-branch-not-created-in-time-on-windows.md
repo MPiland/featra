@@ -37,8 +37,9 @@ first looks for it.
 
 ## Acceptance criteria
 
-- [ ] The cause is found: either the app is slow to create the feature branch, or the test checks before the app says
-      the branch is made.
+- [x] Removing the temporary index no longer holds up Start, and the other waits before the branch (the wait behind
+      other card writes, and each step, queued scans included) are timed in the log when slow. Which wait made the
+      failing run slow moved to BUG-73.
 - [x] A regression test that reproduces it fails before the fix, and the fix doesn't raise a wait.
 
 ## Notes
@@ -52,9 +53,10 @@ first looks for it.
   - The card lane: that Start got it when Approve answered is inferred, and about 15 lane users could hold it.
   - Queued scans: `scanDir` waits behind a running scan, and a scan under 1 s isn't logged.
   A 165-test Windows soak didn't reproduce the slow run. The new step timings cover all three waits, so a repeat will
-  settle which one it was. AC1 is left unticked.
+  settle which one it was. AC1 was reworded to what was delivered (the user's decision); finding that wait is BUG-73.
 - Fix: the temporary index is removed in the background, so the branch is made and Start answers at once. Server
   `feature-start-held-index.test.ts` has three tests. Two are regression tests and failed on the old code:
   - "makes the branch and answers while the index's removal is still held" timed out.
   - "is started, not failed, when Windows never lets the index go" got EBUSY "nothing was changed".
-  The third, "logs how long a Start waited behind other card writes", covers the new lane-wait log line.
+  Two more cover the timings for AC1: "logs how long a Start waited behind other card writes" and "logs a step of a
+  Start that was slow, such as reading the cards behind a queued scan".
