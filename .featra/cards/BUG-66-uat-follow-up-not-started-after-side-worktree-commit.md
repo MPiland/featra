@@ -79,3 +79,6 @@ notice the change. No updated work list arrives and the Tester's follow-up run n
 - PR #146 re-review: git's reason shows apart, as its last lines. Try again and the scan share one rule: a feature that
   needs a Tester, or says `writing` with no Tester chat on it, which a restart now starts. The Tester's save clears the
   item, and a new commit where the start was refused is tried without a click.
+- PR #146 second re-review: a Tester chat counts only for the start its card last recorded, so an earlier run's Tester
+  doesn't block Try again; the rule is applied in the card lane; UAT waits for the saved chats before its first scan;
+  the Inbox's sentence is true of both refusals.

@@ -139,12 +139,13 @@ beforeAll(async () => {
       // The Tester on FEAT-1, its Dev Lead, and the Dev Lead's story session on STORY-1.
       list: () =>
         [
-          { id: TESTER, card: "FEAT-1", role: { id: TESTER_ROLE } },
+          { id: TESTER, card: "FEAT-1", role: { id: TESTER_ROLE }, startedAt: now().toISOString() },
           { id: LEAD, role: { id: "dev-lead" } },
           { id: DEVELOPER, story: { id: "STORY-1", parent: LEAD }, role: { id: "developer" } },
         ] as unknown as ChatSummary[],
       open: async () => {},
       dirOf: () => project,
+      ready: async () => {},
     },
     tools: async () => true,
     log: () => {},

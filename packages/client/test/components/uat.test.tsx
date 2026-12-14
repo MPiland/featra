@@ -252,6 +252,8 @@ describe("BUG-66: the Inbox says when a Tester couldn't start", () => {
     expect(li.dataset.stalled).toBe("FEAT-2");
     expect(within(li).getByText("Sign-in")).toBeTruthy();
     expect(reason(li).textContent).toBe(WHY);
+    // True of both refusals, the start's and the "didn't start" one's, whose card still says `writing` (PR #146).
+    expect(within(li).getByText("Git didn't save it, so the Tester didn't start.")).toBeTruthy();
     expect(inbox.querySelector(".page-description")!.textContent).toBe(INBOX_COPY.count(1));
     await app.user.click(within(li).getByRole("button", { name: UAT_COPY.tryAgainLabel("FEAT-2") }));
     expect(app.calls).toContain(`writeScenarios:${PROJECT.dir}:FEAT-2`);

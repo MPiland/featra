@@ -15,8 +15,8 @@ interface StalledInboxItemProps {
 
 /**
  * A feature whose Tester couldn't start because git refused to record it (BUG-66): what that means, git's reason apart
- * from it as git printed it (its first lines, `stalledReason`), and Try again, which says why when it is refused again.
- * The item goes once a start is recorded.
+ * from it as git printed it (its last lines, `stalledReason`), and Try again, which says why when it is refused again.
+ * The item goes once a start or the Tester's scenarios are recorded.
  */
 export function StalledInboxItem({ item, project, onTryAgain }: StalledInboxItemProps) {
   const action = useAction();

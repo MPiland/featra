@@ -209,6 +209,37 @@ describe("BUG-66: what a refused start leaves stays retryable, and no more (PR #
     expect(stalled()).toEqual([]);
   });
 
+  it("starts the Tester on Try again when only an earlier run's Tester chat is still listed", async () => {
+    w.others = [{ id: "tester-0", role: TESTER_ROLE, card: "FEAT-1", startedAt: "2026-11-30T10:00:00Z" }];
+    await leftWriting();
+    await w.uat.retry(dir(), "FEAT-1");
+    expect(w.started).toHaveLength(1);
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
+    expect(stalled()).toEqual([]);
+  });
+
+  it("waits for the saved chats before it starts a Tester on a card that says writing", async () => {
+    await storyTo("Done");
+    expect(w.started).toHaveLength(1);
+    w.loading = true;
+    await w.restart();
+    expect(w.started).toHaveLength(1);
+    expect(w.loading).toBe(false);
+  });
+
+  it("asks for the Tester chats again in the card lane, where it starts one", async () => {
+    await leftWriting();
+    const list = w.chats.list;
+    let calls = 0;
+    w.chats.list = (d) => {
+      const listed = list(d);
+      if (++calls === 1) w.started.push({ dir: dir(), role: TESTER_ROLE, card: "FEAT-1", id: "from-new-chat" });
+      return listed;
+    };
+    await w.uat.retry(dir(), "FEAT-1");
+    expect(w.started.map((c) => c.id)).toEqual(["from-new-chat"]);
+  });
+
   it("holds no start back where no checkout has the branch: nothing there can loop", () => {
     const own = createUatStalled(() => new Date("2026-12-01T10:00:00Z"));
     own.set(dir(), { id: "FEAT-1", title: "Ship it" }, new Error("Not now"), null);

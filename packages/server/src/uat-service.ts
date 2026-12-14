@@ -11,8 +11,9 @@
  *
  * A Tester that can't save, because the project's agents get no Featra tools, isn't started: the card says `no-tools`.
  * One whose start fails leaves the card `failed`, not `writing`. Either way the user's "Write scenarios again" (`retry`)
- * starts it once the cause is fixed. A card left `writing` with no Tester chat on it, as when git refused to record
- * `failed`, is started again like one that needs a Tester (uat-seen.ts `startable`).
+ * starts it once the cause is fixed. A card left `writing` with no Tester chat on it since, as when git refused to
+ * record `failed`, is started again like one that needs a Tester (uat-seen.ts `startable`), once the saved chats are
+ * listed.
  */
 import {
   atUat,
@@ -46,7 +47,7 @@ import { watchProjects } from "./project-watch.ts";
 import { createUatAnnotations, type UatAnnotations } from "./uat-annotations.ts";
 import { createUatBack, type UatBackDeps } from "./uat-back.ts";
 import { createUatResult } from "./uat-result.ts";
-import { checkoutAt, seenOf, startable, type MayStart, type UatSeen } from "./uat-seen.ts";
+import { checkoutAt, seenOf, startable, testerSince, writingSince, type MayStart, type UatSeen } from "./uat-seen.ts";
 import { createUatStalled } from "./uat-stalled.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -56,7 +57,8 @@ export interface UatDeps {
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
   lane: CardLane;
   now: () => Date;
-  chats: Pick<ChatManager, "start" | "send" | "list" | "open" | "dirOf">;
+  /** `ready` once the saved chats are listed: until then a Tester on a `writing` card can't be told from none. */
+  chats: Pick<ChatManager, "start" | "send" | "list" | "open" | "dirOf" | "ready">;
   /** Files a UAT failure that fits no story as a bug under its feature (STORY-95). */
   bugs?: UatBackDeps["bugs"];
   /**
@@ -105,9 +107,12 @@ export function createUat(deps: UatDeps) {
     stalled.clear(dir, look.card.id);
   }
 
-  /** Whether a Tester chat is on feature `id`: one started by UAT or from New chat. */
-  const hasTester = (dir: string, id: string) =>
-    chats.list(dir).some((c) => c.role.id === TESTER_ROLE && c.card === id);
+  /** Whether a Tester may start on a feature of project `dir`, asking for its chats when the rule is applied. */
+  const mayStartIn = (dir: string): MayStart =>
+    startable((card) => {
+      const since = writingSince(card);
+      return since !== null && testerSince(chats.list(dir), card.id, since);
+    });
 
   /**
    * Records on feature `id`, read fresh, where `may` says it should get a Tester, what happens: `no-tools` when the
@@ -164,10 +169,10 @@ export function createUat(deps: UatDeps) {
   }
 
   function begin(dir: string, start: UatSeen["start"]) {
-    for (const { id, at, writing } of start)
-      if (!stalled.refusedAt(dir, id, at) && !(writing && hasTester(dir, id)))
+    for (const { id, at, since } of start)
+      if (!stalled.refusedAt(dir, id, at) && !(since !== null && testerSince(chats.list(dir), id, since)))
         void once(dir, id, () =>
-          startTester(dir, id, startable(hasTester(dir, id))).catch((err: unknown) =>
+          startTester(dir, id, mayStartIn(dir)).catch((err: unknown) =>
             log(`UAT can't start the Tester on ${id}: ${errorMessage(err)}`),
           ),
         );
@@ -183,6 +188,7 @@ export function createUat(deps: UatDeps) {
   }
 
   async function watchProject(dir: string): Promise<() => void> {
+    await chats.ready();
     const { value, stop } = await observe(
       dir,
       (scan) => seenOf(dir, scan),
@@ -234,7 +240,7 @@ export function createUat(deps: UatDeps) {
     async retry(dir: string, id: string): Promise<null> {
       const look = await lookAt(git, await scanDir(dir), id);
       const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
-      const free = startable(hasTester(dir, id));
+      const free = mayStartIn(dir);
       const may: MayStart = (...a) => canRetryTester(...a) || free(...a);
       if (!look || !may(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notStuck(id));
       const job = once(dir, id, () => startTester(dir, id, may));
