@@ -2,7 +2,7 @@
 id: BUG-62
 type: bug
 title: Merge button can stay on Merging after the merge on Windows
-status: In Progress
+status: Acceptance
 parent: null
 order: 0
 origin: bug
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-62-merge-stays-merging
+pr: "144"
 created: 2026-12-12T12:00:00Z
 history:
   - at: 2026-12-12T12:00:00Z
@@ -24,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-14T16:25:45Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
 ---
 
 ## Description
@@ -33,8 +39,8 @@ and the row shows Merged.
 
 ## Acceptance criteria
 
-- [ ] The Merge button goes away promptly once the merge and its cleanup finish, on every platform.
-- [ ] A regression test reproduces the slow step and fails before the fix.
+- [x] The Merge button goes away promptly once the merge and its cleanup finish, on every platform.
+- [x] A regression test reproduces the slow step and fails before the fix.
 
 ## Notes
 
