@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-71-exact-nav-locators
+pr: https://github.com/MPiland/featra/pull/149
 created: 2026-12-14T16:00:00Z
 history:
   - at: 2026-12-14T16:00:00Z
