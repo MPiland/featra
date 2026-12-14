@@ -92,7 +92,16 @@ export async function commitFeature(git: MergeGit, look: FeatureLook, text: stri
   const r = await git.move(look.root, ["commit", "-q", "-m", message, "--", look.path]);
   if (r.code === 0) return;
   await writeAtomic(file, before);
-  throw new ApiError(UAT_MESSAGES.notCommitted(look.card.id, (r.stderr || r.stdout).trim()));
+  throw new CommitRefused(look.card.id, (r.stderr || r.stdout).trim());
+}
+
+/** Git refused to commit a feature's card where its branch is checked out; `said` is git's reason, as it printed it. */
+export class CommitRefused extends ApiError {
+  readonly said: string;
+  constructor(id: string, said: string) {
+    super(UAT_MESSAGES.notCommitted(id, said));
+    this.said = said;
+  }
 }
 
 /** Writes `text` as the feature's card, as `look` read it; throws, with nothing changed, when the branch can't take it. */

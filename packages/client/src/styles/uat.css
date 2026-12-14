@@ -168,6 +168,12 @@
   margin-bottom: 0;
 }
 
+/* A stalled Tester's Inbox item (BUG-66): git's reason, as checks output shows, held to a few lines. */
+.inbox-reason {
+  max-height: calc(7 * 1.5em);
+  color: var(--tx2);
+}
+
 /* The card's UAT line: where the feature stands, then the link to its run. */
 .card-uat {
   display: flex;

@@ -9,6 +9,7 @@ import {
   type InboxItem,
   type PendingAsk,
   type ReadyItem,
+  type StalledItem,
 } from "@featra/work-format";
 import { noInbox, type InboxBridge, type InboxUpdate } from "../src/inbox.ts";
 
@@ -44,16 +45,29 @@ export function fakeInboxServer() {
       w.wait,
       now,
     );
-  /** The features ready to test across the projects (STORY-93), as the server's UAT service tells them. */
+  /**
+   * The features ready to test across the projects (STORY-93), and those whose Tester couldn't start (BUG-66), as the
+   * server's UAT service tells them.
+   */
   let ready: ReadyItem[] = [];
+  let stalled: StalledItem[] = [];
   const send = (w: Watcher) => {
     const items = itemsOf(w);
-    const mine = ready.filter((r) => w.dir === null || r.project === w.dir);
-    const ids = JSON.stringify([items.map((i) => keyOf(i.chat, i.request.id)), mine]);
+    const mine = <T extends { project: string }>(list: T[]) =>
+      list.filter((r) => w.dir === null || r.project === w.dir);
+    const [r, s] = [mine(ready), mine(stalled)];
+    const ids = JSON.stringify([items.map((i) => keyOf(i.chat, i.request.id)), r, s]);
     if (ids === w.sent) return;
     w.sent = ids;
-    w.listener({ inbox: { items, ...(mine.length ? { ready: mine } : {}) }, error: null });
+    w.listener({
+      inbox: { items, ...(r.length ? { ready: r } : {}), ...(s.length ? { stalled: s } : {}) },
+      error: null,
+    });
   };
+  const tellAll = () =>
+    act(() => {
+      for (const w of watchers) send(w);
+    });
   const bridge: InboxBridge = {
     ...noInbox(),
     watch(dir, wait, listener) {
@@ -96,11 +110,15 @@ export function fakeInboxServer() {
         for (const w of watchers) send(w);
       }),
     /** The Tester saved a feature's scenarios: the server tells the Inbox the features ready to test. */
-    ready: (items: ReadyItem[]) =>
-      act(() => {
-        ready = items;
-        for (const w of watchers) send(w);
-      }),
+    ready: (items: ReadyItem[]) => {
+      ready = items;
+      tellAll();
+    },
+    /** Git refused to record a Tester's start, or a start was recorded since: the server tells the Inbox (BUG-66). */
+    stalled: (items: StalledItem[]) => {
+      stalled = items;
+      tellAll();
+    },
     watching: () => watchers.size,
     watches,
   };

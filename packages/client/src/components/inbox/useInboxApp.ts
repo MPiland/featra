@@ -20,9 +20,18 @@ export function useInboxApp(
   useNotifications(bridge.inbox, bridge.notifications, projectDir !== null, openChatIn);
   const needs = useProjectNeeds(bridge.needs);
   const ready = inbox.ready ?? [];
+  const stalled = inbox.stalled ?? [];
   const knowledge = inbox.knowledge ?? [];
-  // What the Inbox view lists, and acts on (STORY-99: finished work's knowledge), and how many that is.
-  const view = { items: inbox.items, ready, knowledge, knowledgeActions: bridge.inbox };
-  const count = inbox.items.length + ready.length + knowledge.length;
+  // What the Inbox view lists, and acts on (STORY-99: finished work's knowledge; BUG-66: a Tester's Try again), and
+  // how many that is.
+  const view = {
+    items: inbox.items,
+    ready,
+    stalled,
+    onTryStart: bridge.work.writeScenarios,
+    knowledge,
+    knowledgeActions: bridge.inbox,
+  };
+  const count = inbox.items.length + ready.length + stalled.length + knowledge.length;
   return { view, count, openChatIn, needs };
 }

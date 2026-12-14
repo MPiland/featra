@@ -133,11 +133,17 @@ beforeAll(async () => {
       send: () => {},
       list: () =>
         [
-          ...started.map((c) => ({ id: c.id, card: c.card, role: { id: TESTER_ROLE } })),
+          ...started.map((c) => ({
+            id: c.id,
+            card: c.card,
+            role: { id: TESTER_ROLE },
+            startedAt: now().toISOString(),
+          })),
           { id: DEVELOPER, card: "FEAT-1", role: { id: "developer" } },
         ] as unknown as ChatSummary[],
       open: async () => {},
       dirOf: () => project,
+      ready: async () => {},
     },
     tools: async () => true,
     log: () => {},
