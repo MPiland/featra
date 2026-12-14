@@ -5,7 +5,7 @@
  * project opens (ADR 0068): the checks' ones by one sweep, the preview's by another of its own. Beside each is a file
  * naming the process that made it, so a sweep in one Featra leaves another's checkouts be (BUG-64).
  */
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { errorMessage } from "@featra/work-format";
@@ -61,7 +61,9 @@ export async function checkoutAt(
 ): Promise<{ ok: true; checkout: TempCheckout } | { ok: false; error: string }> {
   // Worktrees whose folder is gone (removed by hand, or by the OS) are forgotten first.
   await git.move(top, ["worktree", "prune"]);
-  const folder = await mkdtemp(join(tmpdir(), prefix));
+  // By its real path, as git lists worktrees: a temp folder reached through a link (macOS's /var is /private/var)
+  // would otherwise not be known as this process's own by a sweep, which would remove it in use.
+  const folder = await realpath(await mkdtemp(join(tmpdir(), prefix)));
   live.add(folder);
   const owned = await writeFile(ownerFileOf(folder), `${process.pid}\n`).then(
     () => null,

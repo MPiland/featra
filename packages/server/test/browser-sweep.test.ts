@@ -5,6 +5,9 @@
  * real repository; the other processes are real ones, and nothing runs a dev server.
  */
 import { existsSync } from "node:fs";
+import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createBrowserPreview, PREVIEW_PREFIX } from "../src/browser-preview.ts";
 import { createDevServers } from "../src/dev-servers.ts";
@@ -76,5 +79,34 @@ describe("Preview checkouts a quit left behind", () => {
     expect(listed).not.toContain(nameOf(old));
     await removeCheckout(git, { top: r.main, folder: another });
     await removeCheckout(git, mine.checkout);
+  });
+
+  // Regression (BUG-64 review): macOS's temp folder (/var/folders) is a link to /private/var, and git lists a worktree
+  // by its real path, so the sweep didn't know this one's own in-use checkout and removed it. A link stands in for it.
+  it("keep this one's in use when the temp folder is reached through a link", async () => {
+    const { r, git, tip, browser } = await sweptRepo();
+    const real = await mkdtemp(join(tmpdir(), "featra-linked-temp-"));
+    const link = `${real}-link`;
+    await symlink(real, link, "junction");
+    const was = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP };
+    try {
+      Object.assign(process.env, { TMPDIR: link, TEMP: link, TMP: link });
+      const mine = await checkoutAt(git, r.main, tip, PREVIEW_PREFIX);
+      if (!mine.ok) throw new Error("The checkout wasn't made.");
+
+      browser.sweep([r.main]);
+      await browser.close();
+
+      expect(existsSync(mine.checkout.folder)).toBe(true);
+      expect(r.git(r.main, "worktree", "list")).toContain(nameOf(mine.checkout.folder));
+      await removeCheckout(git, mine.checkout);
+    } finally {
+      for (const [name, value] of Object.entries(was)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      await rm(link, { force: true });
+      await rm(real, { recursive: true, force: true });
+    }
   });
 });
