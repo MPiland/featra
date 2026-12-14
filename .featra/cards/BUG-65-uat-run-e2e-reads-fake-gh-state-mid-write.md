@@ -2,7 +2,7 @@
 id: BUG-65
 type: bug
 title: The UAT run end-to-end test can read the fake GitHub state mid-write
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -11,6 +11,8 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: null
+pr: null
 created: 2026-12-12T22:00:00Z
 history:
   - at: 2026-12-12T22:00:00Z
@@ -18,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-14T15:23:12Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-14T15:23:12Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -27,9 +39,10 @@ it.
 
 ## Acceptance criteria
 
-- [ ] The fake GitHub CLI writes its state file atomically (write a temporary file, then rename), and every reader
-      sees either the old state or the new one.
-- [ ] A regression test with a reader and writer running at the same time fails before the fix.
+- [x] The fake GitHub CLI writes its state file atomically (write a temporary file, then rename), and every reader sees either the old state or the new one.
+- [x] A regression test with a reader and writer running at the same time fails before the fix.
+
+## Tasks
 
 ## Notes
 
