@@ -4350,8 +4350,16 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   amendment names the exception.
 - **A local run under way turns Approve off in CI mode too.** Run checks only shows for a feature whose checks ran
   here, so this needs a project that switched to CI after a local run; Approve then waits for that run to end.
-- **Found on this PR's CI, already on main (bug-checks-done-later.test.ts, also failing PRs #143 and #144)**: a
-  request for a card's checks that waited behind a run in flight always answered as if it ran. Run checks on a Done
-  bug, arriving while the read its evidence commit started was still going, then said nothing instead of "That bug is
-  done…"; an asked run followed by one nobody asked for lost its refusal too. Each request now hears the run made for
-  it: the first to start after it (check-requests.ts, with a unit test that failed first).
+
+### Also fixed here: a Run checks behind a run in flight lost its refusal
+
+- **The race**: in `check-requests.ts`, a request for a card's checks that arrived while a run of that card was in
+  flight waited behind it and then always answered null, as if its own run ran. Run checks on a Done bug, arriving
+  while the read that its evidence commit had started was still going, answered OK instead of "That bug is done…".
+  An asked run followed by one nobody asked for lost its refusal the same way, because the later run's answer
+  replaced it.
+- **Already on main**: `bug-checks-done-later.test.ts:93` failed on main's own CI at 842de4c6 (run 49305034670) and
+  on PRs #143, #144 and #145. It passed only by chance, depending on whether the evidence commit's read was still
+  running when Run checks came.
+- **Fix**: each request hears the run made for it, which is the first to start after it, by its place among the
+  card's runs. Regression test: server `check-requests.test.ts`, whose two tests failed on the old code.
