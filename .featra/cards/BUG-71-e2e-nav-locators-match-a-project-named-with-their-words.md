@@ -56,3 +56,4 @@ million, per locator.
   temp folder prefixes the e2e files make and the 6 random letters and digits `mkdtemp` adds. Before the fix it failed
   and listed all 74 sites. `apps/desktop/test/e2e-nav.test.ts` proves the helper's name matches "Work" and
   "Inbox, 2 waiting" but not "Switch project: featra-draft-e2e-lwoRkQ".
+- Merging main brought in BUG-66's `uat-start-refused.spec.ts`, whose Work and Inbox locators now use the helper.

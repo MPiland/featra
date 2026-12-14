@@ -56,7 +56,7 @@ export interface ChatApiDeps {
    * The features ready to test (STORY-93), told in the Inbox beside the requests; and whether a project has UAT on, which
    * New chat offers the Tester with. Without it the Tester isn't offered.
    */
-  uat?: Pick<UatService, "watch" | "on">;
+  uat?: Pick<UatService, "watch" | "watchStalled" | "on">;
   /** The finished work's knowledge to review, told in the Inbox beside the requests (STORY-99). */
   knowledge?: InboxWatchDeps["knowledge"];
   /** Reads the images a message is sent with (STORY-76), from the attachments folder; by default the temp folder's. */

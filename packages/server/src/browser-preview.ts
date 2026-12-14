@@ -15,7 +15,7 @@ import { lookAt } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { ProofSettings } from "./proof-settings.ts";
 import { samePath } from "./same-path.ts";
-import { checkoutAt, checkoutsNamed, removeCheckout, type TempCheckout } from "./temp-checkout.ts";
+import { checkoutAt, createCheckoutSweep, removeCheckout, type TempCheckout } from "./temp-checkout.ts";
 import type { Scan } from "./work-scan.ts";
 
 /** What a feature's preview checkout is named: ones a quit left behind are known by it, and removed. */
@@ -72,8 +72,8 @@ export function createBrowserPreview(deps: BrowserPreviewDeps) {
   const sessions = new Map<string, Session>();
   /** The checkout each running feature server runs in, by server: it goes when that server stops. */
   const temps = new Map<string, TempCheckout>();
-  /** Each project's sweep of checkouts a quit left behind; a start there waits for it. */
-  const sweeps = new Map<string, Promise<void>>();
+  /** Each project's sweep of the checkouts a quit left behind (ADR 0068); a start there waits for it. */
+  const sweep = createCheckoutSweep(git, [PREVIEW_PREFIX], log);
   /** Each pane's starts and stops, one at a time and in order: a stop sent during a start stops what it launched. */
   const turns = new Map<string, Promise<unknown>>();
   function inTurn<T>(pane: string, step: () => Promise<T>): Promise<T> {
@@ -125,7 +125,7 @@ export function createBrowserPreview(deps: BrowserPreviewDeps) {
 
   /** A new pane: where its server runs, with the checkout made and its install started when it needs one. */
   async function prepare(pane: string, dir: string, id: string, tie: BrowserTie): Promise<Session> {
-    await sweeps.get(dir);
+    await sweep.swept(dir);
     const scanned = await scan(dir);
     if (!scanned) throw new ApiError(PROOF_COPY.noBrowser(id));
     const config = scanned.collected.config;
@@ -214,15 +214,7 @@ export function createBrowserPreview(deps: BrowserPreviewDeps) {
       return { ...view, browser: true as const };
     },
     /** Removes the preview checkouts a quit left behind in each project not swept yet: it just opened. */
-    sweep(dirs: readonly string[]) {
-      for (const dir of dirs) {
-        if (sweeps.has(dir)) continue;
-        const swept = (async () => {
-          for (const folder of await checkoutsNamed(git, dir, PREVIEW_PREFIX)) await remove({ top: dir, folder });
-        })().catch((err: unknown) => log(`Couldn't sweep preview checkouts: ${why(err)}`));
-        sweeps.set(dir, swept);
-      }
-    },
+    sweep: (dirs: readonly string[]) => sweep.sweep(dirs),
     /** Lets go of what every open pane holds: the server is closing. Waits a while for each server to end. */
     async close() {
       await Promise.all(
@@ -231,7 +223,7 @@ export function createBrowserPreview(deps: BrowserPreviewDeps) {
           return inTurn(pane, () => end(pane, quitMs));
         }),
       );
-      await Promise.all(sweeps.values());
+      await sweep.idle();
     },
   };
 }
