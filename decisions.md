@@ -4350,3 +4350,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   amendment names the exception.
 - **A local run under way turns Approve off in CI mode too.** Run checks only shows for a feature whose checks ran
   here, so this needs a project that switched to CI after a local run; Approve then waits for that run to end.
+- **Found on this PR's CI, already on main (bug-checks-done-later.test.ts, also failing PRs #143 and #144)**: a
+  request for a card's checks that waited behind a run in flight always answered as if it ran. Run checks on a Done
+  bug, arriving while the read its evidence commit started was still going, then said nothing instead of "That bug is
+  done…"; an asked run followed by one nobody asked for lost its refusal too. Each request now hears the run made for
+  it: the first to start after it (check-requests.ts, with a unit test that failed first).
