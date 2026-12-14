@@ -2,7 +2,7 @@
 id: FEAT-12
 type: feature
 title: Knowledge promotion
-status: active
+status: done
 parent: EPIC-2
 order: 12
 origin: planned
@@ -23,6 +23,16 @@ history:
     from: approved
     to: active
     by: dev-lead
+  - at: 2026-12-14T13:52:25Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-14T13:52:25Z
+    field: status
+    from: active
+    to: done
+    by: user
 ---
 
 ## Description
