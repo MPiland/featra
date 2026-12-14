@@ -54,15 +54,16 @@ export function createFeatureApprovals(log: (message: string) => void) {
   }
 
   return {
-    /** Records the user's Approve of feature `id`, before its merge starts. */
-    async add(dir: string, scan: Scan, id: string): Promise<void> {
+    /** Records the user's Approve of feature `id`, before its merge starts; false when it was recorded already. */
+    async add(dir: string, scan: Scan, id: string): Promise<boolean> {
       const ids = await load(dir, scan);
-      if (ids.has(id)) return;
+      if (ids.has(id)) return false;
       ids.add(id);
       await save(fileOf(scan), ids);
+      return true;
     },
 
-    /** Drops the user's Approve of feature `id`: its merge was refused before it started, and nothing stands (BUG-63). */
+    /** Drops the Approve of feature `id` that a click just added: its merge was refused before it started (BUG-63). */
     async withdraw(dir: string, scan: Scan, id: string): Promise<void> {
       const ids = await load(dir, scan);
       if (ids.delete(id)) await save(fileOf(scan), ids);

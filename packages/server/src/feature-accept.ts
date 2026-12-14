@@ -17,7 +17,7 @@ import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import { lookAt, writeFeature } from "./feature-look.ts";
-import type { FeatureMerge } from "./feature-merge.ts";
+import { ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -27,9 +27,9 @@ export interface FeatureAcceptDeps {
   lane: CardLane;
   now: () => Date;
   merges: Pick<FeatureMerge, "merge" | "isMerging">;
-  /** Keeps the user's Approve of a finished feature, before it goes on to its merge. */
-  approving: (dir: string, scan: Scan, id: string) => Promise<void>;
-  /** Drops that Approve again: its merge was refused because the checks still run. */
+  /** Keeps the user's Approve of a finished feature, before it goes on to its merge; false when it was kept already. */
+  approving: (dir: string, scan: Scan, id: string) => Promise<boolean>;
+  /** Drops the Approve this click kept: its merge was refused because the checks still run. */
   withdrawn: (dir: string, scan: Scan, id: string) => Promise<void>;
   log: (message: string) => void;
 }
@@ -40,9 +40,6 @@ export function acceptRefusal(scan: Scan | null, id: string): string | null {
   const cards = scan.resolution.cards.map((c) => c.card);
   return featureAcceptRefusal(ownedIn(scan, id)?.owned.card, id, cards, scan.collected.config);
 }
-
-/** Whether the merge was refused only because the feature's checks still run. */
-const stillChecking = (err: unknown) => err instanceof ApiError && err.message === FEATURE_END_MESSAGES.running;
 
 export function createFeatureAccept(deps: FeatureAcceptDeps) {
   const { scan: scanDir, git, lane, now, merges, approving, withdrawn, log } = deps;
@@ -64,13 +61,14 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
       const why = acceptRefusal(scan, id);
       if (why !== null || !scan) throw new ApiError(why ?? FEATURE_END_MESSAGES.gone);
       if (merges.isMerging(dir, id)) throw new ApiError(FEATURE_END_MESSAGES.merging(id));
-      await approving(dir, scan, id);
+      const added = await approving(dir, scan, id);
       try {
         return await merges.merge(dir, id, true);
       } catch (err) {
-        // Checks still running is a wait, not a verdict (BUG-63): Approve stays the step, so no Accept is recorded.
-        if (stillChecking(err)) {
-          await withdrawn(dir, scan, id);
+        // Checks still running is a wait, not a verdict (BUG-63): Approve stays the step, so no Accept is recorded, and
+        // only what this click kept is dropped (an earlier Approve whose Accept couldn't be recorded stays).
+        if (err instanceof ChecksStillRunning) {
+          if (added) await withdrawn(dir, scan, id);
           throw err;
         }
         await record(dir, id).catch((e: unknown) =>

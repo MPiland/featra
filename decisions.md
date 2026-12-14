@@ -4363,3 +4363,15 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   running when Run checks came.
 - **Fix**: each request hears the run made for it, which is the first to start after it, by its place among the
   card's runs. Regression test: server `check-requests.test.ts`, whose two tests failed on the old code.
+
+### Review fixes (PR #145)
+
+- **A run started by the merge's own read counts as running.** `checksAt` read the verdict before it requested the
+  run, so the read that started one said "pending". An Approve right after the tip moved (no "behind") then failed
+  with "Checks haven't passed…", which wasn't taken as still checking, and the Accept was recorded. It now reads the
+  verdict again after the request.
+- **Only the Approve this click kept is dropped.** An earlier Approve, kept because its Accept couldn't be recorded,
+  stays when a later one is refused while the checks run: `approving` says whether it added the Approve.
+- **Decision B goes by the refusal's kind, not its words.** The merge throws `ChecksStillRunning` when the checks are
+  running and, with them passed, nothing else would stop it. So a refusal where something else also stops the merge
+  (conflicts, behind) still records the Accept, as every other refusal does.

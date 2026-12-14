@@ -5,11 +5,12 @@
  * end, accept, checks, merge, scanner, watches, card lane and work-format rules on a real repository; the clock, the
  * check command (held until the test lets it go) and the chat manager are the stand-ins.
  */
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { evidenceState, FEATURE_END_MESSAGES, featureApprovalOf, type FeatureMergeState } from "@featra/work-format";
 import { ownedIn } from "../src/card-actions.ts";
+import { ChecksStillRunning } from "../src/feature-merge.ts";
 import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
 
 const w = featureWorld();
@@ -33,8 +34,9 @@ async function approval() {
 }
 
 /** The Approves kept for the project until their merge settles (feature-approvals.ts), as its file has them. */
+const approvedFile = () => join(dir(), ".git", "featra", "approved.json");
 const kept = async (): Promise<string[]> =>
-  JSON.parse(await readFile(join(dir(), ".git", "featra", "approved.json"), "utf8").catch(() => "[]")) as string[];
+  JSON.parse(await readFile(approvedFile(), "utf8").catch(() => "[]")) as string[];
 
 /** What a watcher of the project last heard of FEAT-1's merge state, as the review watch reads it. */
 async function heard() {
@@ -80,5 +82,36 @@ describe("a feature's checks run again (BUG-63)", () => {
     await w.releaseChecks();
     await w.settle();
     expect(await approval()).toEqual({ step: "approve", ready: true, reason: null, base: "main" });
+  });
+
+  it("refuses an Approve whose own read starts the run as still checking, recording no Accept", async () => {
+    await w.start({ remote: false });
+    await w.holdChecks();
+    // The tip moved, and the click comes before any read of it: the merge's own read is the one that starts the run.
+    await w.commitOn(FEATURE_BRANCH, "more.txt", "more\n");
+    const tip = w.tip(FEATURE_BRANCH);
+    const refused = w.features.approve(dir(), ID);
+    // Decision B goes by the refusal's kind, not its words: a copy change can't make it record the Accept.
+    await expect(refused).rejects.toBeInstanceOf(ChecksStillRunning);
+    await expect(refused).rejects.toThrow(m.running);
+    expect(w.tip(FEATURE_BRANCH)).toBe(tip);
+    expect(evidenceState(w.onFeature()).accepted).toBe(false);
+    expect(await kept()).not.toContain(ID);
+    await w.releaseChecks();
+    await w.settle();
+  });
+
+  it("keeps an earlier Approve when one refused while they run comes after it", async () => {
+    await w.start({ remote: false });
+    // An earlier Approve, kept because its Accept couldn't be recorded on the branch.
+    await mkdir(dirname(approvedFile()), { recursive: true });
+    await writeFile(approvedFile(), JSON.stringify([ID]), "utf8");
+    await w.restart();
+    await w.holdChecks();
+    await rerun();
+    await expect(w.features.approve(dir(), ID)).rejects.toThrow(m.running);
+    expect(await kept()).toEqual([ID]);
+    await w.releaseChecks();
+    await w.settle();
   });
 });
