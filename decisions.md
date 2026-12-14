@@ -4342,3 +4342,46 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Try again and the scan start a Tester on the same rule (re-review of PR #146).** A feature may start one when it needs a Tester, or when its card says `writing` while no Tester chat is on it (`uat-seen.ts` `startable`), the state a refused "didn't start" commit leaves; "Write scenarios again" also takes a stuck card. A loose "any feature at UAT with the item" let Try again start a second Tester beside one started from New chat. The item goes once a start, a failed start or the Tester's scenarios are committed, the feature leaves those states, or the project closes. It isn't persisted: after a restart the first scan starts the Tester on a card left `writing` with no Tester chat, and brings the item back if git still refuses. Git's reason shows on its own, apart from what it means, as its last six non-blank lines after "…": a hook such as commitlint prints its verdict last.
 - No watch design changed, so no ADR: the watcher and ADR 0066's own-commit channel worked as designed here.
 - Regression tests, server `uat-back.test.ts`, "BUG-66": "keeps the follow-up's Tester on the branch once that checkout is removed, and the Tester picks the run" failed on the old code (`expected 'sent' to be 'writing'`). "starts the Tester once that checkout is gone, when its start couldn't be committed there" (a `commit-msg` hook refusing the start's commit) guards the new failure mode the commit brings. It passed before the second change too, because the scan right after the removal still listed the gone checkout and so said something new. That timing isn't guaranteed, so the change stays; this test is a guard, not a fail-first regression test. The deterministic one is "starts the Tester once that checkout leaves the branch…": the checkout switches to a detached HEAD, so its folder stays and only the branch's checkout changes, which the work watch hears through the side worktree's HEAD under git's `worktrees` folder. With the checkout left out of what the service hears, it fails (`expected [ {…} ] to have a length of 2 but got 1`). Server `uat-stalled.test.ts` covers the Inbox item; its "doesn't try again on its own…" test fails with the `refusedAt` check taken out (12 refusals, not 1).
+
+## 2026-12-14 — BUG-63: Approve while a feature's checks run again (developer)
+
+- **Root cause**: Run checks on a feature answered before its run marked itself running (the run's first await came
+  first), and the merge facts read before it still said the checks passed. The review screen kept offering Approve
+  on the last result until the next read; a click then recorded the Accept and the merge failed with "Checks are
+  running."
+- **A run is running from the request on**, before anything is awaited, so nothing reads the last result as this
+  one's. While any run of the feature is under way here, its merge state says the checks are running, whatever the
+  facts read before it said. A run that ends drops the facts read before it, so the screen waits ("Checking…") until
+  they are read again. Run checks answers once the watchers have heard. Rejected: answering when the run ends (a long
+  run would hold the click), and a generation count on every facts read (more code for the same window).
+- **A merge refused only because the checks still run records nothing** (the user's call, option B): no Accept on the
+  branch and no kept approval, so Approve stays the step and is offered again once they pass. Every other refusal
+  still records the Accept, as STORY-70 decided. Running checks are a wait, not a verdict. ADR 0037's Approve
+  amendment names the exception.
+- **A local run under way turns Approve off in CI mode too.** Run checks only shows for a feature whose checks ran
+  here, so this needs a project that switched to CI after a local run; Approve then waits for that run to end.
+
+### Also fixed here: a Run checks behind a run in flight lost its refusal
+
+- **The race**: in `check-requests.ts`, a request for a card's checks that arrived while a run of that card was in
+  flight waited behind it and then always answered null, as if its own run ran. Run checks on a Done bug, arriving
+  while the read that its evidence commit had started was still going, answered OK instead of "That bug is done…".
+  An asked run followed by one nobody asked for lost its refusal the same way, because the later run's answer
+  replaced it.
+- **Already on main**: `bug-checks-done-later.test.ts:93` failed on main's own CI at 842de4c6 (run 49305034670) and
+  on PRs #143, #144 and #145. It passed only by chance, depending on whether the evidence commit's read was still
+  running when Run checks came.
+- **Fix**: each request hears the run made for it, which is the first to start after it, by its place among the
+  card's runs. Regression test: server `check-requests.test.ts`, whose two tests failed on the old code.
+
+### Review fixes (PR #145)
+
+- **A run started by the merge's own read counts as running.** `checksAt` read the verdict before it requested the
+  run, so the read that started one said "pending". An Approve right after the tip moved (no "behind") then failed
+  with "Checks haven't passed…", which wasn't taken as still checking, and the Accept was recorded. It now reads the
+  verdict again after the request.
+- **Only the Approve this click kept is dropped.** An earlier Approve, kept because its Accept couldn't be recorded,
+  stays when a later one is refused while the checks run: `approving` says whether it added the Approve.
+- **Decision B goes by the refusal's kind, not its words.** The merge throws `ChecksStillRunning` when the checks are
+  running and, with them passed, nothing else would stop it. So a refusal where something else also stops the merge
+  (conflicts, behind) still records the Accept, as every other refusal does.

@@ -35,6 +35,15 @@ export const blankChecks = (): CardChecks => ({ running: false, idle: null, last
 /** What a card says before why its checks couldn't run. */
 export const CHECKS_FAILED = "Checks couldn't run: ";
 const NONE: Execute = async () => null;
+/** Why a run didn't run, or null when it did. */
+type Refusal = string | null;
+/** A card's runs in flight: one more is `pending`, `asked` or not; `refused` says why each run so far didn't, in order. */
+interface Slot {
+  pending: boolean;
+  asked: boolean;
+  settled: Promise<void>;
+  refused: Refusal[];
+}
 
 export function createCheckRequests(
   scan: (dir: string) => Promise<Scan | null>,
@@ -42,7 +51,7 @@ export function createCheckRequests(
   what: string,
 ) {
   const states = new Map<string, CardChecks>();
-  const slots = new Map<string, { pending: boolean; asked: boolean; settled: Promise<void> }>();
+  const slots = new Map<string, Slot>();
   let closed = false;
   let execute: Execute = NONE;
   const isClosed = () => closed;
@@ -53,24 +62,30 @@ export function createCheckRequests(
     if (!closed) await scan(dir);
   };
 
-  /** Asks for a run of card `id`; one already running makes this one wait behind it. Resolves once it has settled. */
+  /**
+   * Asks for a run of card `id`; one already running makes this one wait behind it. Resolves once it has settled, with
+   * why the run made for this request didn't run (the first to start after it), whatever ran behind it.
+   */
   function request(dir: string, id: string, asked = false): Promise<string | null> {
     // Once closed nothing new runs: a watch's last scan, or a poller's last read, may still ask.
     if (closed) return Promise.resolve(null);
     const key = keyOf(dir, id);
+    // The run this request makes, by its place among the slot's runs: one that waits gets the next, so a Run checks
+    // behind a run nobody asked for still hears why its own was refused.
+    const answer = (s: Slot, run: number) => s.settled.then(() => s.refused[run] ?? null);
     const slot = slots.get(key);
     if (slot) {
       slot.pending = true;
       slot.asked ||= asked;
-      return slot.settled.then(() => null);
+      return answer(slot, slot.refused.length + 1);
     }
-    const mine = { pending: false, asked, settled: Promise.resolve() };
-    let refusal: string | null = null;
+    const mine: Slot = { pending: false, asked, settled: Promise.resolve(), refused: [] };
     mine.settled = (async () => {
       do {
         const now = mine.asked;
         mine.pending = false;
         mine.asked = false;
+        let refusal: Refusal;
         try {
           refusal = await execute(dir, id, { stale: () => mine.pending, asked: now });
         } catch (err) {
@@ -86,11 +101,12 @@ export function createCheckRequests(
           await scan(dir).catch(() => null);
           refusal = null;
         }
+        mine.refused.push(refusal);
       } while (mine.pending && !isClosed());
       slots.delete(key);
     })();
     slots.set(key, mine);
-    return mine.settled.then(() => refusal);
+    return answer(mine, 0);
   }
 
   // What each project's cards were last seen as, so a stage or commit that changed starts a run and nothing else does.
