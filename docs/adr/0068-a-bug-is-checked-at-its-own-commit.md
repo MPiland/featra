@@ -165,10 +165,13 @@ changed, uncommitted, as any bug's evidence there is.
 
 **Temporary checkouts.** The bug checks' checkouts (`featra-bug-checks-*`) and the feature checks'
 (`featra-feature-checks-*`) that a quit left behind are removed when their project opens, by one sweep
-(`createCheckoutSweep`). Two Featra processes may share a repository, so only checkouts clearly abandoned go: beside
+(`createCheckoutSweep`). The Browser pane's feature preview checkouts (`featra-feature-preview-*`, ADR 0047) go by the
+same rule and code, in a sweep of their own that a preview start in the project waits for (BUG-64). Two Featra processes may share a repository, so only checkouts clearly abandoned go: beside
 each is a file naming the process that made it (`<folder>.owner`), and a checkout goes when that process has ended, or
 when it is older than a day (well past any check run, and past a process id used again). One with no owner file goes
-on age alone. One this run made and still uses is left alone.
+on age alone. One this run made and still uses is left alone. A preview can stay open longer than a day: another
+running Featra's preview checkout that old is taken as left behind too, the price of not trusting a process id that
+old.
 
 **A branch deleted.** A bug whose branch is gone (its card with it) says so on Run checks, and what its card showed of
 its checks is forgotten. A bug whose card left a branch that is still there isn't in review, and says so. After a
