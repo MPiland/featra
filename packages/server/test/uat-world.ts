@@ -8,7 +8,7 @@
  */
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
-import { parseCard, type ChatSummary } from "@featra/work-format";
+import { parseCard, toIso, type ChatSummary } from "@featra/work-format";
 import type { SentAnnotation } from "@featra/work-format/annotations";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createBugFiling } from "../src/bug-filing.ts";
@@ -35,7 +35,8 @@ export interface UatWorld {
   repo: CardRepo;
   watches: WorkWatches;
   uat: UatService;
-  started: { dir: string; role: string; card?: string; id: string }[];
+  /** The chats started, listed as started now unless one says `startedAt`. */
+  started: { dir: string; role: string; card?: string; id: string; startedAt?: string }[];
   sent: { id: string; text: string }[];
   /** What went with each message sent that took annotations (STORY-96): their screenshots read, and their details. */
   attached: { id: string; images: ImageAttachment[]; annotations: SentAnnotation[] }[];
@@ -52,12 +53,17 @@ export interface UatWorld {
   running: Set<string>;
   /** Chat `id`'s turn ended, or died. */
   turnEnds: (id: string) => void;
-  /** The chats that are the project's, beside the Testers started: a Dev Lead's, for one (STORY-95). */
-  others: { id: string; role: string; story?: { id: string; parent: string } }[];
+  /**
+   * The chats that are the project's, beside the Testers started: a Dev Lead's, for one (STORY-95), or an earlier run's
+   * Tester, started at `startedAt` (default: now, as the Testers started are).
+   */
+  others: { id: string; role: string; card?: string; startedAt?: string; story?: { id: string; parent: string } }[];
+  /** The saved chats aren't listed yet: the chat manager's `ready` lists them only after the project's next scan. */
+  loading: boolean;
   /** The UAT service's card lane: the one bug filing shares (STORY-95). */
   lane: ReturnType<typeof createCardLane>;
   /** The faked chat manager the UAT service is given, for other services over the same project (BUG-61). */
-  chats: Pick<ChatManager, "start" | "send" | "list" | "open" | "dirOf">;
+  chats: Pick<ChatManager, "start" | "send" | "list" | "open" | "dirOf" | "ready">;
   /** How many scans read git rather than reuse its last answer (BUG-61). */
   gitReads: number;
   /** FEAT-1 as its branch has it. */
@@ -109,10 +115,28 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
       world.running.add(id);
     },
     list: () =>
-      [
-        ...world.started.map((c) => ({ id: c.id, card: c.card, role: { id: c.role, name: c.role }, ...busy(c.id) })),
-        ...world.others.map((c) => ({ id: c.id, story: c.story, role: { id: c.role, name: c.role }, ...busy(c.id) })),
-      ] as unknown as ChatSummary[],
+      (world.loading
+        ? []
+        : [
+            ...world.started.map((c) => ({
+              id: c.id,
+              card: c.card,
+              startedAt: c.startedAt ?? toIso(now()),
+              role: { id: c.role, name: c.role },
+              ...busy(c.id),
+            })),
+            ...world.others.map((c) => ({
+              startedAt: toIso(now()),
+              ...c,
+              role: { id: c.role, name: c.role },
+              ...busy(c.id),
+            })),
+          ]) as unknown as ChatSummary[],
+    ready: async () => {
+      if (!world.loading) return;
+      await watches.scan(repo.main);
+      world.loading = false;
+    },
     open: async () => {},
     dirOf: (id: string) =>
       world.started.some((c) => c.id === id) || world.others.some((c) => c.id === id) ? repo.main : null,
@@ -133,6 +157,7 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     running: new Set(),
     turnEnds: (id) => world.running.delete(id),
     others: [],
+    loading: false,
     lane,
     chats,
     gitReads: 0,
