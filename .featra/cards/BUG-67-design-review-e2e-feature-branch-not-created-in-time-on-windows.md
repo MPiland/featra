@@ -47,9 +47,14 @@ first looks for it.
   every job just before. `design-review.spec.ts:61`: the poll for `feature/2-shaping` in `git branch` got only "main"
   after 5 s.
 - Cause (decisions.md, BUG-67): the app was slow, not the test. Start had not answered about 9 s after its click, with
-  no stall and nothing slow logged. Before it made the branch, Start waited for its temporary index to be removed, and
-  Windows can hold that file for up to about 21 s, or fail the Start. A 165-test Windows soak didn't reproduce the slow
-  run, so this cause is found by elimination. AC1 is left unticked because no test can prove it.
-- Fix: the temporary index is removed in the background, so the branch is made and Start answers at once. Regression
-  tests are in server `feature-start-held-index.test.ts`. Both failed on the old code: one timed out, and one got
-  EBUSY "nothing was changed".
+  no stall and nothing slow logged. Three silent waits before the branch fit that:
+  - Its temporary index being removed, which Windows can hold for up to about 21 s, or fail the Start. This is fixed.
+  - The card lane: that Start got it when Approve answered is inferred, and about 15 lane users could hold it.
+  - Queued scans: `scanDir` waits behind a running scan, and a scan under 1 s isn't logged.
+  A 165-test Windows soak didn't reproduce the slow run. The new step timings cover all three waits, so a repeat will
+  settle which one it was. AC1 is left unticked.
+- Fix: the temporary index is removed in the background, so the branch is made and Start answers at once. Server
+  `feature-start-held-index.test.ts` has three tests. Two are regression tests and failed on the old code:
+  - "makes the branch and answers while the index's removal is still held" timed out.
+  - "is started, not failed, when Windows never lets the index go" got EBUSY "nothing was changed".
+  The third, "logs how long a Start waited behind other card writes", covers the new lane-wait log line.
