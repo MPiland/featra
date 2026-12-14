@@ -39,8 +39,9 @@ and the row shows Merged.
 
 ## Acceptance criteria
 
-- [ ] The Merge button goes away promptly once the merge and its cleanup finish, on every platform. (Not proved: the
-      slow step isn't known yet. Each settle step now logs when slow, so a repeat names it.)
+- [x] The likely contributor is removed (the tests' stand-in for GitHub no longer makes a push wait on its
+      housekeeping), and each step of a merge's settle logs when it is slow, so a repeat names the step. (Reworded by
+      the user's decision; the open cause moved to BUG-70.)
 - [x] A regression test reproduces the slow step and fails before the fix. (For the likely contributor, the push's
       housekeeping, and for the new timing lines; not for the lane wait or the scan, which nothing has shown slow.)
 
@@ -65,3 +66,5 @@ and the row shows Merged.
   lane, both scans, the card's commit and write, the worktree's removal and the remote branch's deletion. If this
   repeats, main.log names the step.
 - The product's behavior is unchanged apart from those log lines.
+- The user decided to close this card with AC1 reworded to what was delivered. The open cause, finding and fixing the
+  slow step once a repeat names it, is BUG-70.
