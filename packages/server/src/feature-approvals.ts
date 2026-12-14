@@ -62,6 +62,12 @@ export function createFeatureApprovals(log: (message: string) => void) {
       await save(fileOf(scan), ids);
     },
 
+    /** Drops the user's Approve of feature `id`: its merge was refused before it started, and nothing stands (BUG-63). */
+    async withdraw(dir: string, scan: Scan, id: string): Promise<void> {
+      const ids = await load(dir, scan);
+      if (ids.delete(id)) await save(fileOf(scan), ids);
+    },
+
     /** Whether the user approved feature `id` and its Accept isn't on its branch yet. */
     has: async (dir: string, scan: Scan, id: string): Promise<boolean> => (await load(dir, scan)).has(id),
 

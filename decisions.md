@@ -4332,3 +4332,21 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **The merged-PR test is self-contained.** It sets its own PRs, rather than mapping test 1's. The reopen test before it now takes its reopened bug out of review (cancelled) once it has made its point. Left in review, that bug's own commit became the next test's fix, the newest code commit on the shared branch, and it read CI for that fix: the hook's full run failed on the merged-PR test's "only the pulls call" assertion.
 - **The bug-done Dismiss flake was a vanished temporary checkout** (`bug-done.test.ts` "has its knowledge dropped by Dismiss in the Inbox", failing under parallel load). Captured in a later run, Dismiss answered `ok: false` with "Git isn't installed or isn't on the PATH" at line 111. It wasn't busy, moved, or a stale list. `checkoutOf` (server `git-checkout.ts`, STORY-97) runs `git rev-parse` inside each detached worktree that `git worktree list` gives, to see if it is rebasing the branch. The bug checks' and feature checks' temporary checkouts are detached, and they are removed as their checks end. When one was removed between the list and the `rev-parse`, git couldn't start in the missing folder: spawn ENOENT, which `runGit` reports as Git missing. So Dismiss, Approve or any card commit could fail while a check ended. A folder git can't start in now counts as not rebasing. Regression test, failing on the old code with that exact error: server `merge-git-checkout.test.ts`, a detached worktree deleted from the disk but still listed. This is a product bug outside STORY-100's own code; it is fixed here because the story's tests hit it, and filing its card is left to the lead.
 - **The fake `gh`'s state is saved with the fake's own patience** (local regression run, `fake-gh-state.test.ts`: EPERM on the rename). The test side saved through the product's `writeAtomic`, which gives up after 5 tries (about 250 ms). The fake's own writer in `fake-gh.cjs` tries 200 times, 10 ms apart, and calls read the state all the time. `fake-gh.ts` now renames with that same budget (`renameWhileRead`). It is a test-harness fix, and the product's budget is unchanged. It failed once under parallel load and can't be made to fail on demand, so the test that caught it is its regression test.
+
+## 2026-12-14 — BUG-63: Approve while a feature's checks run again (developer)
+
+- **Root cause**: Run checks on a feature answered before its run marked itself running (the run's first await came
+  first), and the merge facts read before it still said the checks passed. The review screen kept offering Approve
+  on the last result until the next read; a click then recorded the Accept and the merge failed with "Checks are
+  running."
+- **A run is running from the request on**, before anything is awaited, so nothing reads the last result as this
+  one's. While any run of the feature is under way here, its merge state says the checks are running, whatever the
+  facts read before it said. A run that ends drops the facts read before it, so the screen waits ("Checking…") until
+  they are read again. Run checks answers once the watchers have heard. Rejected: answering when the run ends (a long
+  run would hold the click), and a generation count on every facts read (more code for the same window).
+- **A merge refused only because the checks still run records nothing** (the user's call, option B): no Accept on the
+  branch and no kept approval, so Approve stays the step and is offered again once they pass. Every other refusal
+  still records the Accept, as STORY-70 decided. Running checks are a wait, not a verdict. ADR 0037's Approve
+  amendment names the exception.
+- **A local run under way turns Approve off in CI mode too.** Run checks only shows for a feature whose checks ran
+  here, so this needs a project that switched to CI after a local run; Approve then waits for that run to end.

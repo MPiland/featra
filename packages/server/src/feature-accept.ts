@@ -3,7 +3,8 @@
  * every story and bug under it is Done or Cancelled. It merges the feature with the Accept carried in the Done card, so
  * nothing is committed to the branch between judging the merge and making it; the Approve is kept (feature-approvals)
  * until the merge settles. When the merge doesn't happen, the Accept is recorded on the branch all the same: the user
- * approved, and Merge to main is then the retry.
+ * approved, and Merge to main is then the retry. The one exception is a merge refused because the checks still run
+ * (BUG-63): nothing is recorded, and Approve is offered again once they pass.
  */
 import {
   featureAcceptRefusal,
@@ -28,6 +29,8 @@ export interface FeatureAcceptDeps {
   merges: Pick<FeatureMerge, "merge" | "isMerging">;
   /** Keeps the user's Approve of a finished feature, before it goes on to its merge. */
   approving: (dir: string, scan: Scan, id: string) => Promise<void>;
+  /** Drops that Approve again: its merge was refused because the checks still run. */
+  withdrawn: (dir: string, scan: Scan, id: string) => Promise<void>;
   log: (message: string) => void;
 }
 
@@ -38,8 +41,11 @@ export function acceptRefusal(scan: Scan | null, id: string): string | null {
   return featureAcceptRefusal(ownedIn(scan, id)?.owned.card, id, cards, scan.collected.config);
 }
 
+/** Whether the merge was refused only because the feature's checks still run. */
+const stillChecking = (err: unknown) => err instanceof ApiError && err.message === FEATURE_END_MESSAGES.running;
+
 export function createFeatureAccept(deps: FeatureAcceptDeps) {
-  const { scan: scanDir, git, lane, now, merges, approving, log } = deps;
+  const { scan: scanDir, git, lane, now, merges, approving, withdrawn, log } = deps;
 
   /** Records the user's Accept on the feature branch, read fresh in the lane. */
   const record = (dir: string, id: string) =>
@@ -62,6 +68,11 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
       try {
         return await merges.merge(dir, id, true);
       } catch (err) {
+        // Checks still running is a wait, not a verdict (BUG-63): Approve stays the step, so no Accept is recorded.
+        if (stillChecking(err)) {
+          await withdrawn(dir, scan, id);
+          throw err;
+        }
         await record(dir, id).catch((e: unknown) =>
           log(`${id}'s Accept couldn't be recorded: ${e instanceof Error ? e.message : String(e)}`),
         );
