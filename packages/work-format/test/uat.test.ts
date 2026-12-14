@@ -17,6 +17,8 @@ import {
   normalizeChecksView,
   normalizeFeatureUat,
   normalizeInbox,
+  stalledReason,
+  STALLED_REASON_LINES,
   normalizeWorkList,
   parseCard,
   parseChecksPatch,
@@ -243,6 +245,15 @@ describe("the Inbox says when a feature is ready to test (AC4)", () => {
     const bare = { ...item, why: "" };
     expect(normalizeInbox({ items: [], stalled: [item, bare] })).toEqual({ items: [], stalled: [item] });
     expect(normalizeInbox({ items: [], stalled: [bare] })).toEqual({ items: [] });
+  });
+
+  it("keeps git's reason line for line, without blank lines, and only its last lines (BUG-66)", () => {
+    expect(stalledReason("  Not now  \r\n")).toBe("  Not now");
+    expect(stalledReason("a\n\n  \nb\r\nc")).toBe("a\nb\nc");
+    const lines = Array.from({ length: STALLED_REASON_LINES + 2 }, (_, i) => `line ${i + 1}`);
+    expect(stalledReason(lines.join("\n"))).toBe(["…", ...lines.slice(2)].join("\n"));
+    expect(stalledReason(lines.slice(0, STALLED_REASON_LINES).join("\n")).split("\n")).toHaveLength(6);
+    expect(stalledReason("\n \n")).toBe("");
   });
 
   it("labels the Tester's save for the transcript", () => {

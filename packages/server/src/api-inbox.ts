@@ -1,7 +1,8 @@
 /**
  * The Inbox's watch (STORY-7), with what it tells beside the chats' requests: the features ready to test (STORY-93),
- * those whose Tester couldn't start (BUG-66) and the finished work's knowledge to review (STORY-99), for one project or every open one. And the knowledge
- * items' Approve and Dismiss, the user's clicks; without the knowledge inbox both are refused.
+ * those whose Tester couldn't start (BUG-66) and the finished work's knowledge to review (STORY-99), for one project or
+ * every open one. And the knowledge items' Approve and Dismiss, the user's clicks; without the knowledge inbox both are
+ * refused.
  */
 import { inboxParams, type Inbox, type KnowledgeItem, type ReadyItem, type StalledItem } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";

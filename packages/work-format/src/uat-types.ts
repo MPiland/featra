@@ -177,6 +177,9 @@ export const UAT_COPY = {
   inboxReady: (id: string) => `${id} is ready to test`,
   /** A Tester whose start git refused to record (BUG-66), and starting it again. */
   inboxStalled: (id: string) => `The Tester couldn't start on ${id}`,
+  stalledWhy: "Git didn't save the start, so nothing changed.",
+  gitSaid: "Git's reason",
+  noReason: "Git gave no reason.",
   tryAgain: "Try again",
   tryAgainLabel: (id: string) => `Try again to start the Tester on ${id}`,
   setting: "User acceptance testing",

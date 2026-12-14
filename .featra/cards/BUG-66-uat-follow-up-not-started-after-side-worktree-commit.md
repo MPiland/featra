@@ -50,9 +50,10 @@ notice the change. No updated work list arrives and the Tester's follow-up run n
       right after > keeps the follow-up's Tester on the branch once that checkout is removed, and the Tester picks the
       run)
 - [x] A Tester start that git refuses to record shows in the Inbox with git's reason and Try again, which starts the
-      Tester. The item goes once a start is recorded or the feature leaves UAT. (test:
+      Tester. The item goes once a start or the Tester's scenarios are recorded or the feature leaves UAT. (test:
       packages/server/test/uat-stalled.test.ts::BUG-66: a Tester's start that git refuses to record shows in the
-      Inbox; packages/client/test/components/uat.test.tsx::BUG-66: the Inbox says when a Tester couldn't start;
+      Inbox; packages/server/test/uat-stalled.test.ts::BUG-66: what a refused start leaves stays retryable, and no more
+      (PR #146 review); packages/client/test/components/uat.test.tsx::BUG-66: the Inbox says when a Tester couldn't start;
       apps/desktop/e2e/uat-start-refused.spec.ts::A Tester's start that git refuses shows in the Inbox, and Try again
       starts it)
 
@@ -75,3 +76,6 @@ notice the change. No updated work list arrives and the Tester's follow-up run n
   the "didn't start" commit is refused and the card is left at `writing`. While the feature stays at the checkout that
   refused, the start isn't tried again on its own: each refused try wrote and restored the card there, which started
   the next try without end. The removal test is now backed by a deterministic one that detaches the checkout's HEAD.
+- PR #146 re-review: git's reason shows apart, as its last lines. Try again and the scan share one rule: a feature that
+  needs a Tester, or says `writing` with no Tester chat on it, which a restart now starts. The Tester's save clears the
+  item, and a new commit where the start was refused is tried without a click.

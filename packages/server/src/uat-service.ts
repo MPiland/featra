@@ -11,7 +11,8 @@
  *
  * A Tester that can't save, because the project's agents get no Featra tools, isn't started: the card says `no-tools`.
  * One whose start fails leaves the card `failed`, not `writing`. Either way the user's "Write scenarios again" (`retry`)
- * starts it once the cause is fixed.
+ * starts it once the cause is fixed. A card left `writing` with no Tester chat on it, as when git refused to record
+ * `failed`, is started again like one that needs a Tester (uat-seen.ts `startable`).
  */
 import {
   atUat,
@@ -21,13 +22,11 @@ import {
   errorMessage,
   itemsOf,
   hasRun,
-  needsTester,
   scenariosOf,
   serializeCard,
   testerBrief,
   TESTER_ROLE,
   toIso,
-  uatOf,
   uatStatusOf,
   UAT_BACK_MESSAGES,
   UAT_MESSAGES,
@@ -38,7 +37,6 @@ import {
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
-import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { commitFeature, lookAt, type FeatureLook } from "./feature-look.ts";
@@ -48,8 +46,8 @@ import { watchProjects } from "./project-watch.ts";
 import { createUatAnnotations, type UatAnnotations } from "./uat-annotations.ts";
 import { createUatBack, type UatBackDeps } from "./uat-back.ts";
 import { createUatResult } from "./uat-result.ts";
+import { checkoutAt, seenOf, startable, type MayStart, type UatSeen } from "./uat-seen.ts";
 import { createUatStalled } from "./uat-stalled.ts";
-import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
 export interface UatDeps {
@@ -77,35 +75,6 @@ const STARTED = "UAT scenarios being written";
 const NO_TOOLS = "UAT scenarios can't be written: no Featra tools";
 const FAILED = "UAT Tester didn't start";
 
-/**
- * One scan's UAT in a project: the features a Tester should start on, each with its branch's checkout (null for none),
- * as a start refused in a checkout is tried again once that changes (BUG-66); those ready to test; those at UAT.
- */
-interface UatSeen {
-  start: { id: string; at: string | null }[];
-  ready: ReadyItem[];
-  atUat: string[];
-}
-
-function seenOf(dir: string, scan: Scan | null): UatSeen {
-  if (!scan) return { start: [], ready: [], atUat: [] };
-  const config = scan.collected.config;
-  const cards = scan.resolution.cards.map((c) => c.card);
-  const features = cards.filter((c) => c.type === "feature");
-  return {
-    atUat: features.filter((f) => atUat(f, cards, config)).map((f) => f.id),
-    start: features
-      .filter((f) => needsTester(f, cards, config))
-      .map((f) => ({ id: f.id, at: ownedIn(scan, f.id)?.root ?? null })),
-    ready: features.flatMap((f) => {
-      const uat = uatOf(f, cards, config);
-      if (uat?.status !== "ready" || uat.merge) return [];
-      const since = f.history.findLast((e) => e.field === "uat")?.at ?? "";
-      return [{ project: dir, feature: f.id, title: f.title, since }];
-    }),
-  };
-}
-
 export function createUat(deps: UatDeps) {
   const { scan: scanDir, observe, allowed, lane, now, chats, tools, log } = deps;
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
@@ -130,17 +99,21 @@ export function createUat(deps: UatDeps) {
     try {
       await commitFeature(git, look, serializeCard(next), message);
     } catch (err) {
-      stalled.set(dir, look.card.id, look.card.title, errorMessage(err), look.root);
+      stalled.set(dir, look.card, err, checkoutAt(look.scan, look.card.id));
       throw err;
     }
     stalled.clear(dir, look.card.id);
   }
 
+  /** Whether a Tester chat is on feature `id`: one started by UAT or from New chat. */
+  const hasTester = (dir: string, id: string) =>
+    chats.list(dir).some((c) => c.role.id === TESTER_ROLE && c.card === id);
+
   /**
    * Records on feature `id`, read fresh, where `may` says it should get a Tester, what happens: `no-tools` when the
    * project's agents get no Featra tools to save with, else `writing`, and the Tester's prompt. Null when it needn't.
    */
-  async function record(dir: string, id: string, may: typeof needsTester): Promise<string | null> {
+  async function record(dir: string, id: string, may: MayStart): Promise<string | null> {
     return lane.exclusive(async () => {
       const look = await lookAt(git, await scanDir(dir), id);
       const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
@@ -163,7 +136,7 @@ export function createUat(deps: UatDeps) {
   }
 
   /** Starts feature `id`'s Tester where `may` says it should get one; a start that fails is recorded on the card. */
-  async function startTester(dir: string, id: string, may: typeof needsTester): Promise<void> {
+  async function startTester(dir: string, id: string, may: MayStart): Promise<void> {
     const prompt = await record(dir, id, may);
     await scanDir(dir).catch(() => null);
     if (prompt === null) return;
@@ -191,17 +164,17 @@ export function createUat(deps: UatDeps) {
   }
 
   function begin(dir: string, start: UatSeen["start"]) {
-    for (const { id, at } of start)
-      if (!stalled.refusedAt(dir, id, at))
+    for (const { id, at, writing } of start)
+      if (!stalled.refusedAt(dir, id, at) && !(writing && hasTester(dir, id)))
         void once(dir, id, () =>
-          startTester(dir, id, needsTester).catch((err: unknown) =>
+          startTester(dir, id, startable(hasTester(dir, id))).catch((err: unknown) =>
             log(`UAT can't start the Tester on ${id}: ${errorMessage(err)}`),
           ),
         );
   }
 
   function seen(dir: string, value: UatSeen) {
-    stalled.keep(dir, value.atUat);
+    stalled.keep(dir, value.retryable);
     begin(dir, value.start);
     const before = JSON.stringify(ready.get(dir) ?? []);
     if (value.ready.length) ready.set(dir, value.ready);
@@ -243,6 +216,7 @@ export function createUat(deps: UatDeps) {
         if (stray) throw new ApiError(UAT_MESSAGES.notStory(stray.story, id));
         const next = withScenarios(look.card, input.scenarios, draftAuthor(chat), toIso(now()));
         await commitFeature(git, look, serializeCard(next), `${id}: UAT scenarios by the Tester`);
+        stalled.clear(dir, id);
       });
       await scanDir(dir).catch(() => null);
       return { feature: id, message: UAT_MESSAGES.saved(id, input.scenarios.length) };
@@ -254,12 +228,14 @@ export function createUat(deps: UatDeps) {
     /**
      * The user's "Write scenarios again" on feature `id`, where no Tester could start: it starts one now, or records
      * that the project's agents still get no Featra tools. Refused while a Tester is on it or it isn't waiting at UAT.
-     * The Inbox's Try again too, on a feature whose start git refused to record (BUG-66): its card may say `writing`.
+     * The Inbox's Try again too, on a feature whose start git refused to record (BUG-66): its card may say it needs a
+     * Tester, or `writing` with no Tester chat on it (`startable`).
      */
     async retry(dir: string, id: string): Promise<null> {
       const look = await lookAt(git, await scanDir(dir), id);
       const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
-      const may = stalled.has(dir, id) ? atUat : canRetryTester;
+      const free = startable(hasTester(dir, id));
+      const may: MayStart = (...a) => canRetryTester(...a) || free(...a);
       if (!look || !may(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notStuck(id));
       const job = once(dir, id, () => startTester(dir, id, may));
       if (!job) throw new ApiError(UAT_MESSAGES.notStuck(id));

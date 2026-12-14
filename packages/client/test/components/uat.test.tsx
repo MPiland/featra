@@ -222,8 +222,12 @@ describe("AC4: the Inbox says when a feature is ready to test", () => {
   });
 });
 
+/** A stalled item's git reason: its own block, apart from the sentence before it. */
+const reason = (li: HTMLElement) => within(li).getByLabelText(UAT_COPY.gitSaid);
+
 describe("BUG-66: the Inbox says when a Tester couldn't start", () => {
-  const WHY = "Couldn't commit FEAT-2's card, so nothing was saved. Not now";
+  /** Git's reason as the server keeps it: what the hook printed, two lines here. */
+  const WHY = "✖ subject may not be empty\n✖ type may not be empty";
   const STALLED = {
     project: PROJECT.dir,
     feature: "FEAT-2",
@@ -247,7 +251,7 @@ describe("BUG-66: the Inbox says when a Tester couldn't start", () => {
     const { inbox, li } = await stalledItem(app);
     expect(li.dataset.stalled).toBe("FEAT-2");
     expect(within(li).getByText("Sign-in")).toBeTruthy();
-    expect(within(li).getByText(WHY)).toBeTruthy();
+    expect(reason(li).textContent).toBe(WHY);
     expect(inbox.querySelector(".page-description")!.textContent).toBe(INBOX_COPY.count(1));
     await app.user.click(within(li).getByRole("button", { name: UAT_COPY.tryAgainLabel("FEAT-2") }));
     expect(app.calls).toContain(`writeScenarios:${PROJECT.dir}:FEAT-2`);
@@ -265,6 +269,16 @@ describe("BUG-66: the Inbox says when a Tester couldn't start", () => {
     const { li } = await stalledItem(app);
     await app.user.click(within(li).getByRole("button", { name: UAT_COPY.tryAgainLabel("FEAT-2") }));
     expect((await within(li).findByRole("alert")).textContent).toBe(why);
-    expect(within(li).getByText(WHY)).toBeTruthy();
+    expect(reason(li).textContent).toBe(WHY);
+  });
+
+  it("shows git's reason apart from what it means, line for line", async () => {
+    const { li } = await stalledItem(renderApp({ cards: cards(writing), uat: true }));
+    const said = reason(li);
+    expect(said.tagName).toBe("PRE");
+    expect(said.textContent.split("\n")).toEqual(["✖ subject may not be empty", "✖ type may not be empty"]);
+    const meaning = within(li).getByText(UAT_COPY.stalledWhy);
+    expect(meaning.contains(said)).toBe(false);
+    expect(meaning.nextElementSibling).toBe(said);
   });
 });

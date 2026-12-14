@@ -6,9 +6,19 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parseCard, serializeCard, setStatus, UAT_MESSAGES, uatStatusOf, type Inbox } from "@featra/work-format";
+import {
+  parseCard,
+  serializeCard,
+  setStatus,
+  TESTER_ROLE,
+  UAT_MESSAGES,
+  uatStatusOf,
+  type Inbox,
+  type Scenario,
+} from "@featra/work-format";
 import { watchInbox } from "../src/api-inbox.ts";
 import type { Connection } from "../src/api-types.ts";
+import { createUatStalled } from "../src/uat-stalled.ts";
 import { cardPath } from "./card-repo.ts";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
 import { BRANCH, uatWorld, type UatWorld } from "./uat-world.ts";
@@ -30,17 +40,19 @@ afterEach(async () => {
 });
 
 const dir = () => w.repo.main;
+const ONE: Scenario = { title: "Sign in", steps: ["Sign in"], expected: "Home shows", story: "STORY-1" };
 const stalled = () => w.uat.watchStalled(() => {}).stalled;
 
 const hooks = () => join(w.repo.root, "hooks");
 /** How many commits the hook refused. */
 const refusals = async () => (await readFile(join(hooks(), "refused"), "utf8").catch(() => "")).length;
 
-/** The checkout's commit hook refuses a commit whose message has `words`, saying "Not now", and counts it. */
-async function refuse(words: string) {
+/** The checkout's commit hook refuses a commit whose message has `words`, printing `say` (lines), and counts it. */
+async function refuse(words: string, say: readonly string[] = ["Not now"]) {
   await mkdir(hooks(), { recursive: true });
   const count = `printf x >> "${join(hooks(), "refused").replaceAll("\\", "/")}"`;
-  const hook = `#!/bin/sh\nif grep -q "${words}" "$1"; then ${count}; echo "Not now" >&2; exit 1; fi\nexit 0\n`;
+  const print = `printf '%s\\n' ${say.map((l) => `'${l}'`).join(" ")} >&2`;
+  const hook = `#!/bin/sh\nif grep -q "${words}" "$1"; then ${count}; ${print}; exit 1; fi\nexit 0\n`;
   await writeFile(join(hooks(), "commit-msg"), hook, { mode: 0o755 });
   w.repo.git(dir(), "config", "core.hooksPath", hooks());
 }
@@ -56,12 +68,12 @@ async function storyTo(status: string) {
   await w.settle();
 }
 
+/** The one item, FEAT-1's, with git's reason `why` on its own: the Inbox says the rest (PR #146 visual review). */
 function expectStalled(why: string) {
   const [item, ...more] = stalled();
   expect(more).toEqual([]);
   expect(item).toMatchObject({ project: dir(), feature: "FEAT-1", title: "Ship it", since: "2026-12-01T10:00:00Z" });
-  expect(item?.why.startsWith(UAT_MESSAGES.notCommitted("FEAT-1", "").trim())).toBe(true);
-  expect(item?.why).toContain(why);
+  expect(item?.why).toBe(why);
 }
 
 describe("BUG-66: a Tester's start that git refuses to record shows in the Inbox", () => {
@@ -106,6 +118,16 @@ describe("BUG-66: a Tester's start that git refuses to record shows in the Inbox
     expectStalled("Not now");
   });
 
+  it("keeps the last lines of a hook's long reason, without its blank lines", async () => {
+    const input = ["⧗ input: FEAT-1: UAT scenarios being written", "", "  body"];
+    const lint = ["✖ subject may not be empty", "✖ type may not be empty", ""];
+    const end = ["✖ found 2 problems, 0 warnings", "ⓘ Get help: https://example.com/commitlint", "", "x", "y"];
+    await refuse("being written", [...input, ...lint, ...end]);
+    await storyTo("Done");
+    expect(await refusals()).toBe(1);
+    expectStalled(["…", ...lint.filter(Boolean), ...end.filter(Boolean)].join("\n"));
+  });
+
   it("drops the item once the feature leaves UAT", async () => {
     await refuse("being written");
     await storyTo("Done");
@@ -133,5 +155,66 @@ describe("BUG-66: a Tester's start that git refuses to record shows in the Inbox
     allow();
     await w.uat.retry(dir(), "FEAT-1");
     expect(pushes.at(-1)?.stalled).toBeUndefined();
+  });
+});
+
+/** The start is recorded, the Tester doesn't start, and git refuses to record that: the card says `writing`. */
+async function leftWriting() {
+  await refuse("didn't start");
+  w.startFails = "The provider isn't signed in.";
+  await storyTo("Done");
+  expect(uatStatusOf(w.onBranch())).toBe("writing");
+  expectStalled("Not now");
+  w.startFails = null;
+}
+
+describe("BUG-66: what a refused start leaves stays retryable, and no more (PR #146 review)", () => {
+  it("drops the item once a Tester started from New chat saves, and Try again is then refused", async () => {
+    await leftWriting();
+    const tester = await w.chats.start(dir(), TESTER_ROLE, "FEAT-1");
+    await w.uat.save(dir(), { feature: "FEAT-1", scenarios: [ONE] }, tester);
+    expect(stalled()).toEqual([]);
+    await expect(w.uat.retry(dir(), "FEAT-1")).rejects.toThrow(UAT_MESSAGES.notStuck("FEAT-1"));
+    expect(uatStatusOf(w.onBranch())).toBe("ready");
+    expect(w.started).toHaveLength(1);
+  });
+
+  it("refuses Try again while a Tester chat is on a feature that says writing", async () => {
+    await leftWriting();
+    await w.chats.start(dir(), TESTER_ROLE, "FEAT-1");
+    await expect(w.uat.retry(dir(), "FEAT-1")).rejects.toThrow(UAT_MESSAGES.notStuck("FEAT-1"));
+    expect(w.started).toHaveLength(1);
+  });
+
+  it("starts the Tester after a restart on a card left writing with no Tester chat", async () => {
+    await leftWriting();
+    allow();
+    await w.restart();
+    expect(w.started).toHaveLength(1);
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
+    expect(stalled()).toEqual([]);
+  });
+
+  it("tries again on its own once a new commit lands where it was refused", async () => {
+    await refuse("being written");
+    await storyTo("Done");
+    expectStalled("Not now");
+    allow();
+    await writeFile(join(side, "notes.txt"), "more\n");
+    w.repo.git(side, "add", "notes.txt");
+    w.repo.git(side, "commit", "-q", "-m", "More notes");
+    await w.settle();
+    expect(w.started).toHaveLength(1);
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
+    expect(stalled()).toEqual([]);
+  });
+
+  it("holds no start back where no checkout has the branch: nothing there can loop", () => {
+    const own = createUatStalled(() => new Date("2026-12-01T10:00:00Z"));
+    own.set(dir(), { id: "FEAT-1", title: "Ship it" }, new Error("Not now"), null);
+    expect(own.refusedAt(dir(), "FEAT-1", null)).toBe(false);
+    own.set(dir(), { id: "FEAT-1", title: "Ship it" }, new Error("Not now"), "side\0abc");
+    expect(own.refusedAt(dir(), "FEAT-1", "side\0abc")).toBe(true);
+    expect(own.refusedAt(dir(), "FEAT-1", "side\0def")).toBe(false);
   });
 });

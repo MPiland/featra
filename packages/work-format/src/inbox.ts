@@ -31,8 +31,8 @@ export interface ReadyItem {
 
 /**
  * A feature at UAT whose Tester couldn't start because git refused the commit that records it (BUG-66): its start, or
- * a start that failed, so the branch would say a Tester is on it while none is. `why` is the refusal, with git's reason;
- * `since` is when. The user's Try again starts the Tester.
+ * a start that failed, so the branch would say a Tester is on it while none is. `why` is git's reason as git printed
+ * it (`stalledReason`); `since` is when. The user's Try again starts the Tester.
  */
 export interface StalledItem {
   project: string;
@@ -40,6 +40,22 @@ export interface StalledItem {
   title: string;
   why: string;
   since: string;
+}
+
+/** The most lines of git's reason a stalled item keeps: a commit hook such as commitlint can print many. */
+export const STALLED_REASON_LINES = 6;
+
+/**
+ * Git's reason as a stalled item keeps it: its non-blank lines, the last STALLED_REASON_LINES after "…" for more, as a
+ * hook or gate says what went wrong last.
+ */
+export function stalledReason(output: string): string {
+  const lines = output
+    .split(/\r?\n/)
+    .map((l) => l.trimEnd())
+    .filter((l) => l.trim());
+  const shown = lines.length > STALLED_REASON_LINES ? ["…", ...lines.slice(-STALLED_REASON_LINES)] : lines;
+  return shown.join("\n");
 }
 
 /**
