@@ -2,7 +2,7 @@
 id: BUG-62
 type: bug
 title: Merge button can stay on Merging after the merge on Windows
-status: Acceptance
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-14T23:28:03Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-14T23:28:03Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -39,11 +49,10 @@ and the row shows Merged.
 
 ## Acceptance criteria
 
-- [x] The likely contributor is removed (the tests' stand-in for GitHub no longer makes a push wait on its
-      housekeeping), and each step of a merge's settle logs when it is slow, so a repeat names the step. (Reworded by
-      the user's decision; the open cause moved to BUG-70.)
-- [x] A regression test reproduces the slow step and fails before the fix. (For the likely contributor, the push's
-      housekeeping, and for the new timing lines; not for the lane wait or the scan, which nothing has shown slow.)
+- [x] The likely contributor is removed (the tests' stand-in for GitHub no longer makes a push wait on its housekeeping), and each step of a merge's settle logs when it is slow, so a repeat names the step. (Reworded by the user's decision; the open cause moved to BUG-70.)
+- [x] A regression test reproduces the slow step and fails before the fix. (For the likely contributor, the push's housekeeping, and for the new timing lines; not for the lane wait or the scan, which nothing has shown slow.)
+
+## Tasks
 
 ## Notes
 
