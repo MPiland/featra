@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
@@ -15,6 +15,7 @@ import { expect } from "./fixtures.ts";
 import { tempDir } from "./agent.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
  * The UAT journeys' steps (STORY-95, STORY-96): FEAT-2, "Ship", at UAT on its branch, its run opened from the UAT view.
@@ -67,9 +68,7 @@ const scenario = (title: string) => ({
 export async function featureAtUat(titles: string[], config = "version: 1\nuat: true\nchecksWhere: ci\n") {
   const repo = await project(config);
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
   const active = setStatus(
     newCard({ id: "FEAT-2", type: "feature", title: "Ship", status: "approved" }, "user", AT),

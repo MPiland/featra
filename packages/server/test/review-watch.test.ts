@@ -34,6 +34,7 @@ import { card, cardRepo, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh } from "./fake-gh.ts";
 import { manualClock } from "./manual-clock.ts";
 import { until } from "./until.ts";
+import { bareRemote } from "./bare-remote.ts";
 
 const FEATURE = "feature/1-review";
 const DONE = "featra/story-1-done";
@@ -117,9 +118,7 @@ beforeEach(async () => {
     newCard({ id: "BUG-1", type: "bug", title: "Run link", status: "New", parent: "FEAT-1" }, "user", AT),
   );
   repo.commit(repo.main, "plan");
-  const remote = join(repo.root, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  repo.git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(repo.root, "github.com", "acme", "app.git"));
   repo.git(repo.main, "remote", "add", "origin", remote);
   repo.git(repo.main, "branch", FEATURE);
   await repo.commitOn(FEATURE, async () => {}, "start");
