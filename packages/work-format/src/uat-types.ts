@@ -175,6 +175,10 @@ export const UAT_COPY = {
   from: (story: string) => `From ${story}`,
   count: (n: number) => `${n} ${n === 1 ? "scenario" : "scenarios"}`,
   inboxReady: (id: string) => `${id} is ready to test`,
+  /** A Tester whose start git refused to record (BUG-66), and starting it again. */
+  inboxStalled: (id: string) => `The Tester couldn't start on ${id}`,
+  tryAgain: "Try again",
+  tryAgainLabel: (id: string) => `Try again to start the Tester on ${id}`,
   setting: "User acceptance testing",
   settingHint: "A finished feature waits for you to test it before it merges.",
   // The run (STORY-94).

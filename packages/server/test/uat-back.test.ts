@@ -94,6 +94,22 @@ async function fixedInCheckout(): Promise<string> {
   await w.settle();
   return side;
 }
+/** The fix committed in a checkout that refuses the commit recording the Tester's start, as one being removed would. */
+async function refusedInCheckout(): Promise<string> {
+  await failOne();
+  await route("Sign in", "STORY-1");
+  await w.settle();
+  const hooks = join(w.repo.root, "hooks");
+  await mkdir(hooks);
+  await writeFile(join(hooks, "commit-msg"), '#!/bin/sh\ngrep -q "being written" "$1" && exit 1\nexit 0\n', {
+    mode: 0o755,
+  });
+  w.repo.git(dir(), "config", "core.hooksPath", hooks);
+  const side = await fixedInCheckout();
+  expect(w.started).toHaveLength(1);
+  expect(uatStatusOf(w.onBranch())).toBe("sent");
+  return side;
+}
 
 describe("AC1: a failed scenario keeps its note", () => {
   it("saves the note with the Fail on the feature's branch", async () => {
@@ -239,20 +255,17 @@ describe("BUG-66: a fix committed from a checkout of the feature's branch that g
     expect(answer.message).toBe(UAT_BACK_MESSAGES.followUp("FEAT-1", 2));
   });
 
-  it("starts the Tester once that checkout is gone, when its start couldn't be committed there", async () => {
-    await failOne();
-    await route("Sign in", "STORY-1");
+  it("starts the Tester once that checkout leaves the branch, when its start couldn't be committed there", async () => {
+    const side = await refusedInCheckout();
+    w.repo.git(side, "switch", "-q", "--detach");
     await w.settle();
-    // The checkout refuses the commit that records the Tester's start, as one being removed under it would.
-    const hooks = join(w.repo.root, "hooks");
-    await mkdir(hooks);
-    await writeFile(join(hooks, "commit-msg"), '#!/bin/sh\ngrep -q "being written" "$1" && exit 1\nexit 0\n', {
-      mode: 0o755,
-    });
-    w.repo.git(dir(), "config", "core.hooksPath", hooks);
-    const side = await fixedInCheckout();
-    expect(w.started).toHaveLength(1);
-    expect(uatStatusOf(w.onBranch())).toBe("sent");
+    expect(w.started).toHaveLength(2);
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
+    expect(w.uat.watchStalled(() => {}).stalled).toEqual([]);
+  });
+
+  it("starts the Tester once that checkout is gone, when its start couldn't be committed there", async () => {
+    const side = await refusedInCheckout();
     w.repo.git(dir(), "worktree", "remove", "--force", side);
     await w.settle();
     expect(w.started).toHaveLength(2);

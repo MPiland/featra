@@ -30,6 +30,19 @@ export interface ReadyItem {
 }
 
 /**
+ * A feature at UAT whose Tester couldn't start because git refused the commit that records it (BUG-66): its start, or
+ * a start that failed, so the branch would say a Tester is on it while none is. `why` is the refusal, with git's reason;
+ * `since` is when. The user's Try again starts the Tester.
+ */
+export interface StalledItem {
+  project: string;
+  feature: string;
+  title: string;
+  why: string;
+  since: string;
+}
+
+/**
  * A merged story's knowledge changes waiting for the user's review (STORY-99): its card, on the branch it merged into
  * (a bug's arrive with STORY-100), and the changes as the Accept view lists them. `since` is the card's last change.
  */
@@ -43,11 +56,13 @@ export interface KnowledgeItem {
 
 /**
  * What `inbox.watch` answers and pushes: the requests past the wait, oldest first, the features ready to test, when
- * any is (STORY-93), and the knowledge waiting for review, when any does (STORY-99).
+ * any is (STORY-93), the features whose Tester couldn't start (BUG-66), and the knowledge waiting for review, when any
+ * does (STORY-99).
  */
 export interface Inbox {
   items: InboxItem[];
   ready?: ReadyItem[];
+  stalled?: StalledItem[];
   knowledge?: KnowledgeItem[];
 }
 
@@ -142,6 +157,15 @@ export function normalizeReadyItem(raw: unknown): ReadyItem | null {
     : null;
 }
 
+/** A stalled Tester's item read from the socket, or null when it isn't one. */
+export function normalizeStalledItem(raw: unknown): StalledItem | null {
+  if (!isRecord(raw)) return null;
+  const { project, feature, title, why, since } = raw;
+  return filled(project) && filled(feature) && typeof title === "string" && filled(why) && filled(since)
+    ? { project, feature, title, why, since }
+    : null;
+}
+
 /** A knowledge item read from the socket, or null when it isn't one or lists no change. */
 export function normalizeKnowledgeItem(raw: unknown): KnowledgeItem | null {
   if (!isRecord(raw)) return null;
@@ -158,10 +182,12 @@ const listOf = <T>(raw: unknown, key: string, read: (item: unknown) => T | null)
 /** An inbox read from the socket; anything malformed in it is dropped. */
 export function normalizeInbox(raw: unknown): Inbox {
   const ready = listOf(raw, "ready", normalizeReadyItem);
+  const stalled = listOf(raw, "stalled", normalizeStalledItem);
   const knowledge = listOf(raw, "knowledge", normalizeKnowledgeItem);
   return {
     items: listOf(raw, "items", normalizeInboxItem),
     ...(ready.length ? { ready } : {}),
+    ...(stalled.length ? { stalled } : {}),
     ...(knowledge.length ? { knowledge } : {}),
   };
 }

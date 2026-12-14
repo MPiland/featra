@@ -4,7 +4,7 @@
  * switch. The real App over a fake host: the card server builds the Work list and card views with work-format's rules,
  * and the cards change as the server's UAT service changes them (its own tests prove that side).
  */
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { withScenarios, withUatStarted, withUatStatus, type Card, type Scenario } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
@@ -219,5 +219,52 @@ describe("AC4: the Inbox says when a feature is ready to test", () => {
     expect(inbox.querySelector(".page-description")!.textContent).toBe(INBOX_COPY.count(1));
     await app.user.click(within(li).getByRole("button", { name: UAT_COPY.openRun }));
     expect(runOf()).toBe("FEAT-2");
+  });
+});
+
+describe("BUG-66: the Inbox says when a Tester couldn't start", () => {
+  const WHY = "Couldn't commit FEAT-2's card, so nothing was saved. Not now";
+  const STALLED = {
+    project: PROJECT.dir,
+    feature: "FEAT-2",
+    title: "Sign-in",
+    why: WHY,
+    since: "2026-12-01T10:05:00Z",
+  };
+  const kind = UAT_COPY.inboxStalled("FEAT-2");
+
+  /** The server tells the Inbox FEAT-2's Tester couldn't start; the Inbox, opened, and the item. */
+  async function stalledItem(app: App) {
+    app.chats.inbox.stalled([STALLED]);
+    await app.user.click(within(sidebar()).getByRole("button", { name: /^Inbox/ }));
+    const inbox = screen.getByRole("region", { name: INBOX_COPY.title });
+    const li = (await within(inbox).findByText(kind)).closest<HTMLElement>("li.inbox-item")!;
+    return { inbox, li };
+  }
+
+  it("lists it with git's reason, counts it, and Try again starts the Tester", async () => {
+    const app = renderApp({ cards: cards(writing), uat: true });
+    const { inbox, li } = await stalledItem(app);
+    expect(li.dataset.stalled).toBe("FEAT-2");
+    expect(within(li).getByText("Sign-in")).toBeTruthy();
+    expect(within(li).getByText(WHY)).toBeTruthy();
+    expect(inbox.querySelector(".page-description")!.textContent).toBe(INBOX_COPY.count(1));
+    await app.user.click(within(li).getByRole("button", { name: UAT_COPY.tryAgainLabel("FEAT-2") }));
+    expect(app.calls).toContain(`writeScenarios:${PROJECT.dir}:FEAT-2`);
+    app.chats.inbox.stalled([]);
+    await waitFor(() => expect(within(inbox).queryByText(kind)).toBeNull());
+  });
+
+  it("says why when Try again is refused, and keeps the item", async () => {
+    const why = "Couldn't commit FEAT-2's card, so nothing was saved. Still not now";
+    const app = renderApp({
+      cards: cards(writing),
+      uat: true,
+      review: { writeScenarios: async () => ({ ok: false, error: why }) },
+    });
+    const { li } = await stalledItem(app);
+    await app.user.click(within(li).getByRole("button", { name: UAT_COPY.tryAgainLabel("FEAT-2") }));
+    expect((await within(li).findByRole("alert")).textContent).toBe(why);
+    expect(within(li).getByText(WHY)).toBeTruthy();
   });
 });

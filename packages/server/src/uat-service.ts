@@ -7,7 +7,7 @@
  * in the card lane. Every UAT write here is a commit on the feature's branch, also where the branch is checked out
  * (feature-look's `commitFeature`): an edit left in a checkout, such as a developer's worktree removed right after its
  * own commit, would be lost with it, and the Tester's start with it (BUG-66). Features ready to test are told to the
- * Inbox.
+ * Inbox, and so are those whose start git refused to record (uat-stalled.ts), for the user to try again.
  *
  * A Tester that can't save, because the project's agents get no Featra tools, isn't started: the card says `no-tools`.
  * One whose start fails leaves the card `failed`, not `writing`. Either way the user's "Write scenarios again" (`retry`)
@@ -16,6 +16,7 @@
 import {
   atUat,
   canRetryTester,
+  type Card,
   draftAuthor,
   errorMessage,
   itemsOf,
@@ -40,13 +41,14 @@ import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { commitFeature, lookAt } from "./feature-look.ts";
+import { commitFeature, lookAt, type FeatureLook } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
 import { createUatAnnotations, type UatAnnotations } from "./uat-annotations.ts";
 import { createUatBack, type UatBackDeps } from "./uat-back.ts";
 import { createUatResult } from "./uat-result.ts";
+import { createUatStalled } from "./uat-stalled.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -76,22 +78,22 @@ const NO_TOOLS = "UAT scenarios can't be written: no Featra tools";
 const FAILED = "UAT Tester didn't start";
 
 /**
- * What one scan says of a project's UAT: the features a Tester should start on, each with the checkout of its branch
- * (null when none has it), and those ready to test. A start that couldn't be committed in a checkout is tried again
- * once the branch's checkout changes, as when a developer's worktree is removed (BUG-66): a scan that says nothing new
- * isn't heard.
+ * One scan's UAT in a project: the features a Tester should start on, each with its branch's checkout (null for none),
+ * as a start refused in a checkout is tried again once that changes (BUG-66); those ready to test; those at UAT.
  */
 interface UatSeen {
   start: { id: string; at: string | null }[];
   ready: ReadyItem[];
+  atUat: string[];
 }
 
 function seenOf(dir: string, scan: Scan | null): UatSeen {
-  if (!scan) return { start: [], ready: [] };
+  if (!scan) return { start: [], ready: [], atUat: [] };
   const config = scan.collected.config;
   const cards = scan.resolution.cards.map((c) => c.card);
   const features = cards.filter((c) => c.type === "feature");
   return {
+    atUat: features.filter((f) => atUat(f, cards, config)).map((f) => f.id),
     start: features
       .filter((f) => needsTester(f, cards, config))
       .map((f) => ({ id: f.id, at: ownedIn(scan, f.id)?.root ?? null })),
@@ -114,6 +116,7 @@ export function createUat(deps: UatDeps) {
   const listeners = new Set<(items: ReadyItem[]) => void>();
   const starting = new Set<string>();
   const running = new Set<Promise<void>>();
+  const stalled = createUatStalled(now);
 
   const all = (): ReadyItem[] =>
     [...ready.values()].flat().toSorted((a, b) => a.since.localeCompare(b.since) || a.feature.localeCompare(b.feature));
@@ -121,6 +124,17 @@ export function createUat(deps: UatDeps) {
     const items = all();
     for (const listener of listeners) listener(items);
   };
+
+  /** Commits `next` as a Tester's start on the feature `look` read, or a failed one; a refusal goes to the Inbox. */
+  async function commitStart(dir: string, look: FeatureLook, next: Card, message: string): Promise<void> {
+    try {
+      await commitFeature(git, look, serializeCard(next), message);
+    } catch (err) {
+      stalled.set(dir, look.card.id, look.card.title, errorMessage(err), look.root);
+      throw err;
+    }
+    stalled.clear(dir, look.card.id);
+  }
 
   /**
    * Records on feature `id`, read fresh, where `may` says it should get a Tester, what happens: `no-tools` when the
@@ -134,7 +148,7 @@ export function createUat(deps: UatDeps) {
       const on = await tools(dir);
       if (!on && uatStatusOf(look.card) === "no-tools") return null;
       const next = withUatStatus(look.card, on ? "writing" : "no-tools", toIso(now()));
-      await commitFeature(git, look, serializeCard(next), `${id}: ${on ? STARTED : NO_TOOLS}`);
+      await commitStart(dir, look, next, `${id}: ${on ? STARTED : NO_TOOLS}`);
       return on ? testerBrief(look.card, cards) : null;
     });
   }
@@ -144,8 +158,7 @@ export function createUat(deps: UatDeps) {
     await lane.exclusive(async () => {
       const look = await lookAt(git, await scanDir(dir), id);
       if (!look || uatStatusOf(look.card) !== "writing") return;
-      const next = withUatStatus(look.card, "failed", toIso(now()));
-      await commitFeature(git, look, serializeCard(next), `${id}: ${FAILED}`);
+      await commitStart(dir, look, withUatStatus(look.card, "failed", toIso(now())), `${id}: ${FAILED}`);
     });
   }
 
@@ -178,15 +191,17 @@ export function createUat(deps: UatDeps) {
   }
 
   function begin(dir: string, start: UatSeen["start"]) {
-    for (const { id } of start)
-      void once(dir, id, () =>
-        startTester(dir, id, needsTester).catch((err: unknown) =>
-          log(`UAT can't start the Tester on ${id}: ${errorMessage(err)}`),
-        ),
-      );
+    for (const { id, at } of start)
+      if (!stalled.refusedAt(dir, id, at))
+        void once(dir, id, () =>
+          startTester(dir, id, needsTester).catch((err: unknown) =>
+            log(`UAT can't start the Tester on ${id}: ${errorMessage(err)}`),
+          ),
+        );
   }
 
   function seen(dir: string, value: UatSeen) {
+    stalled.keep(dir, value.atUat);
     begin(dir, value.start);
     const before = JSON.stringify(ready.get(dir) ?? []);
     if (value.ready.length) ready.set(dir, value.ready);
@@ -203,6 +218,7 @@ export function createUat(deps: UatDeps) {
     seen(dir, value);
     return () => {
       stop();
+      stalled.close(dir);
       if (ready.delete(dir)) tell();
     };
   }
@@ -238,12 +254,14 @@ export function createUat(deps: UatDeps) {
     /**
      * The user's "Write scenarios again" on feature `id`, where no Tester could start: it starts one now, or records
      * that the project's agents still get no Featra tools. Refused while a Tester is on it or it isn't waiting at UAT.
+     * The Inbox's Try again too, on a feature whose start git refused to record (BUG-66): its card may say `writing`.
      */
     async retry(dir: string, id: string): Promise<null> {
       const look = await lookAt(git, await scanDir(dir), id);
       const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
-      if (!look || !canRetryTester(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notStuck(id));
-      const job = once(dir, id, () => startTester(dir, id, canRetryTester));
+      const may = stalled.has(dir, id) ? atUat : canRetryTester;
+      if (!look || !may(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notStuck(id));
+      const job = once(dir, id, () => startTester(dir, id, may));
       if (!job) throw new ApiError(UAT_MESSAGES.notStuck(id));
       await job;
       return null;
@@ -262,6 +280,9 @@ export function createUat(deps: UatDeps) {
       return { ready: all(), stop: () => listeners.delete(listener) };
     },
 
+    /** The features whose Tester's start git refused to record, and each change to `listener` until `stop` (BUG-66). */
+    watchStalled: stalled.watch,
+
     /** Waits for the watches still starting and the Testers being started. */
     async idle() {
       await projects.ready();
@@ -271,6 +292,7 @@ export function createUat(deps: UatDeps) {
     close() {
       projects.close();
       listeners.clear();
+      stalled.clearListeners();
     },
   };
 }

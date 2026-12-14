@@ -238,6 +238,13 @@ describe("the Inbox says when a feature is ready to test (AC4)", () => {
     expect(normalizeInbox({ items: [] })).toEqual({ items: [] });
   });
 
+  it("carries features whose Tester couldn't start, with git's reason, dropping what has none (BUG-66)", () => {
+    const item = { project: "/p", feature: ID, title: "Ship it", why: "Not now", since: at(6) };
+    const bare = { ...item, why: "" };
+    expect(normalizeInbox({ items: [], stalled: [item, bare] })).toEqual({ items: [], stalled: [item] });
+    expect(normalizeInbox({ items: [], stalled: [bare] })).toEqual({ items: [] });
+  });
+
   it("labels the Tester's save for the transcript", () => {
     expect(toolLabel(SAVE_SCENARIOS_TOOL, { feature: ID }).done).toContain("Saved the scenarios for");
   });

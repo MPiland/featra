@@ -1,9 +1,9 @@
 /**
- * The Inbox's watch (STORY-7), with what it tells beside the chats' requests: the features ready to test (STORY-93)
- * and the finished work's knowledge to review (STORY-99), for one project or every open one. And the knowledge
+ * The Inbox's watch (STORY-7), with what it tells beside the chats' requests: the features ready to test (STORY-93),
+ * those whose Tester couldn't start (BUG-66) and the finished work's knowledge to review (STORY-99), for one project or every open one. And the knowledge
  * items' Approve and Dismiss, the user's clicks; without the knowledge inbox both are refused.
  */
-import { inboxParams, type Inbox, type KnowledgeItem, type ReadyItem } from "@featra/work-format";
+import { inboxParams, type Inbox, type KnowledgeItem, type ReadyItem, type StalledItem } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import type { Connection } from "./api-types.ts";
@@ -15,7 +15,7 @@ export interface InboxWatchDeps {
   chats: Pick<ChatManager, "ready" | "watchInbox">;
   allowed: Pick<AllowedProjects, "has">;
   allow: (dir: string) => string;
-  uat?: Pick<UatService, "watch">;
+  uat?: Pick<UatService, "watch" | "watchStalled">;
   knowledge?: Pick<KnowledgeInbox, "watch">;
 }
 
@@ -54,8 +54,14 @@ export async function watchInbox(
     items.filter((i) => (dir === null ? allowed.has(i.project) : i.project === dir));
   const now = (): Inbox => {
     const r = ready.kept();
+    const s = stalled.kept();
     const k = known.kept();
-    return { ...open(held), ...(r.length ? { ready: r } : {}), ...(k.length ? { knowledge: k } : {}) };
+    return {
+      ...open(held),
+      ...(r.length ? { ready: r } : {}),
+      ...(s.length ? { stalled: s } : {}),
+      ...(k.length ? { knowledge: k } : {}),
+    };
   };
   const push = () => {
     if (dir === null || allowed.has(dir)) connection.push("inbox.list", id, now());
@@ -66,6 +72,15 @@ export async function watchInbox(
       ((listener) => {
         const w = uat.watch(listener);
         return { now: w.ready, stop: w.stop };
+      }),
+    mine,
+    push,
+  );
+  const stalled = follow<StalledItem>(
+    uat &&
+      ((listener) => {
+        const w = uat.watchStalled(listener);
+        return { now: w.stalled, stop: w.stop };
       }),
     mine,
     push,
@@ -87,6 +102,7 @@ export async function watchInbox(
   connection.keep(id, () => {
     chatWatch.stop();
     ready.stop();
+    stalled.stop();
     known.stop();
   });
   return now();
