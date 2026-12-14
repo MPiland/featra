@@ -2,7 +2,7 @@
 id: BUG-62
 type: bug
 title: Merge button can stay on Merging after the merge on Windows
-status: New
+status: In Progress
 parent: null
 order: 0
 origin: bug
@@ -11,12 +11,18 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/bug-62-merge-stays-merging
 created: 2026-12-12T12:00:00Z
 history:
   - at: 2026-12-12T12:00:00Z
     field: status
     from: null
     to: New
+    by: dev-lead
+  - at: 2026-12-14T15:28:17Z
+    field: status
+    from: New
+    to: In Progress
     by: dev-lead
 ---
 
@@ -39,3 +45,7 @@ and the row shows Merged.
   in merge-settle.ts, so a stall in the per-project scan queue on Windows is suspected.
 - The STORY-100 review confirmed that its diff doesn't touch this path.
 - Until this is fixed, treat this failure as a known flake: one rerun only.
+- Cause: not the final scan (100 to 495 ms locally) but the push that deletes the remote branch. Git's receive-pack
+  runs its housekeeping after every push, and on Windows the push waits for it: the branch was gone in 174 ms and the
+  push ended at 9.5 s. GitHub never does this; the tests' stand-in for GitHub, a bare repository on disk, did. The
+  stand-in now leaves its housekeeping out of pushes, as GitHub does. The product is unchanged.
