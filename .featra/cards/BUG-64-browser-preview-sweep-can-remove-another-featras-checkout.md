@@ -2,7 +2,7 @@
 id: BUG-64
 type: bug
 title: Browser preview cleanup can remove another Featra's checkout
-status: Acceptance
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-14T22:03:26Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-14T22:03:26Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -39,9 +49,10 @@ preview cleanup can remove the feature preview checkout the other copy is still 
 
 ## Acceptance criteria
 
-- [x] The browser preview cleanup removes only checkouts that are clearly abandoned: their owner process has ended, or
-      they are older than any preview could run.
+- [x] The browser preview cleanup removes only checkouts that are clearly abandoned: their owner process has ended, or they are older than any preview could run.
 - [x] A regression test with a real second process fails before the fix.
+
+## Tasks
 
 ## Notes
 
