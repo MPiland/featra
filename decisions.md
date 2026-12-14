@@ -4333,6 +4333,49 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **The bug-done Dismiss flake was a vanished temporary checkout** (`bug-done.test.ts` "has its knowledge dropped by Dismiss in the Inbox", failing under parallel load). Captured in a later run, Dismiss answered `ok: false` with "Git isn't installed or isn't on the PATH" at line 111. It wasn't busy, moved, or a stale list. `checkoutOf` (server `git-checkout.ts`, STORY-97) runs `git rev-parse` inside each detached worktree that `git worktree list` gives, to see if it is rebasing the branch. The bug checks' and feature checks' temporary checkouts are detached, and they are removed as their checks end. When one was removed between the list and the `rev-parse`, git couldn't start in the missing folder: spawn ENOENT, which `runGit` reports as Git missing. So Dismiss, Approve or any card commit could fail while a check ended. A folder git can't start in now counts as not rebasing. Regression test, failing on the old code with that exact error: server `merge-git-checkout.test.ts`, a detached worktree deleted from the disk but still listed. This is a product bug outside STORY-100's own code; it is fixed here because the story's tests hit it, and filing its card is left to the lead.
 - **The fake `gh`'s state is saved with the fake's own patience** (local regression run, `fake-gh-state.test.ts`: EPERM on the rename). The test side saved through the product's `writeAtomic`, which gives up after 5 tries (about 250 ms). The fake's own writer in `fake-gh.cjs` tries 200 times, 10 ms apart, and calls read the state all the time. `fake-gh.ts` now renames with that same budget (`renameWhileRead`). It is a test-harness fix, and the product's budget is unchanged. It failed once under parallel load and can't be made to fail on demand, so the test that caught it is its regression test.
 
+## 2026-12-14 — BUG-63: Approve while a feature's checks run again (developer)
+
+- **Root cause**: Run checks on a feature answered before its run marked itself running (the run's first await came
+  first), and the merge facts read before it still said the checks passed. The review screen kept offering Approve
+  on the last result until the next read; a click then recorded the Accept and the merge failed with "Checks are
+  running."
+- **A run is running from the request on**, before anything is awaited, so nothing reads the last result as this
+  one's. While any run of the feature is under way here, its merge state says the checks are running, whatever the
+  facts read before it said. A run that ends drops the facts read before it, so the screen waits ("Checking…") until
+  they are read again. Run checks answers once the watchers have heard. Rejected: answering when the run ends (a long
+  run would hold the click), and a generation count on every facts read (more code for the same window).
+- **A merge refused only because the checks still run records nothing** (the user's call, option B): no Accept on the
+  branch and no kept approval, so Approve stays the step and is offered again once they pass. Every other refusal
+  still records the Accept, as STORY-70 decided. Running checks are a wait, not a verdict. ADR 0037's Approve
+  amendment names the exception.
+- **A local run under way turns Approve off in CI mode too.** Run checks only shows for a feature whose checks ran
+  here, so this needs a project that switched to CI after a local run; Approve then waits for that run to end.
+
+### Also fixed here: a Run checks behind a run in flight lost its refusal
+
+- **The race**: in `check-requests.ts`, a request for a card's checks that arrived while a run of that card was in
+  flight waited behind it and then always answered null, as if its own run ran. Run checks on a Done bug, arriving
+  while the read that its evidence commit had started was still going, answered OK instead of "That bug is done…".
+  An asked run followed by one nobody asked for lost its refusal the same way, because the later run's answer
+  replaced it.
+- **Already on main**: `bug-checks-done-later.test.ts:93` failed on main's own CI at 842de4c6 (run 49305034670) and
+  on PRs #143, #144 and #145. It passed only by chance, depending on whether the evidence commit's read was still
+  running when Run checks came.
+- **Fix**: each request hears the run made for it, which is the first to start after it, by its place among the
+  card's runs. Regression test: server `check-requests.test.ts`, whose two tests failed on the old code.
+
+### Review fixes (PR #145)
+
+- **A run started by the merge's own read counts as running.** `checksAt` read the verdict before it requested the
+  run, so the read that started one said "pending". An Approve right after the tip moved (no "behind") then failed
+  with "Checks haven't passed…", which wasn't taken as still checking, and the Accept was recorded. It now reads the
+  verdict again after the request.
+- **Only the Approve this click kept is dropped.** An earlier Approve, kept because its Accept couldn't be recorded,
+  stays when a later one is refused while the checks run: `approving` says whether it added the Approve.
+- **Decision B goes by the refusal's kind, not its words.** The merge throws `ChecksStillRunning` when the checks are
+  running and, with them passed, nothing else would stop it. So a refusal where something else also stops the merge
+  (conflicts, behind) still records the Accept, as every other refusal does.
+
 ### BUG-67: Start makes the feature's branch without waiting on its temporary index (2026-12-14)
 
 - **Cause, from the evidence.** Run 49068928689 (E2E Windows, attempt 1), `design-review.spec.ts:61`. The app's websocket frames show `feature.start` sent at 3.09 s and `draft.approve` answered at 3.48 s. That Start got the card lane then is inferred, not observed. No answer to `feature.start` ever came: not by the branch poll's failure at about 7.2 s, and not by the log copy about 9 s after the click. The log has no stall line (500 ms or more blocked), no slow scan and no slow answer. The failure screenshot shows the Start button still busy and no error. So Start was waiting asynchronously for more than 5 s, without blocking, before its branch existed. That makes it a product delay, not a test that looked too early: the spec polls the branch from the click, and a normal Start takes well under that.

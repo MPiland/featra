@@ -76,7 +76,11 @@ on while the feature waits, and only an agent working on the feature branch shou
   stops the merge; its reason is the unfinished stories first, then the merge's reasons in the order above.
 - **When the merge fails after Approve, the Accept stands:** it is recorded on the feature branch as Accept was, the
   screen says why, and Merge to main is the retry. The feature's card pane no longer has Accept or Merge to main; it
-  links to the review screen.
+  links to the review screen. One exception (amended 2026-12-14, BUG-63): a merge refused only because the feature's
+  checks still run records nothing, neither the Accept nor the kept approval. Running checks are a wait, not a
+  verdict, so Approve stays the step and is offered again once they pass. While a run here is under way, the merge's
+  facts say the checks are running, whatever was read before it started; Run checks answers once the screen has heard
+  so.
 - **The feature's PR opens once the feature is finished**, not on Accept, so its CI runs before Approve; Create PR and
   Re-run are offered for a finished feature. The facts above are read for every finished feature, accepted or not.
 - **A PR merged on GitHub outside Featra settles only once the user accepted or approved it.** One merged at the
