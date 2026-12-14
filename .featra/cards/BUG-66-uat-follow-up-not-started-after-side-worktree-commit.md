@@ -23,6 +23,11 @@ history:
     from: New
     to: In Progress
     by: dev-lead
+  - at: 2026-12-14T17:30:00Z
+    field: status
+    from: In Progress
+    to: Acceptance
+    by: dev-lead
 ---
 
 ## Description
@@ -32,9 +37,16 @@ notice the change. No updated work list arrives and the Tester's follow-up run n
 
 ## Acceptance criteria
 
-- [ ] A commit to the feature branch made from another worktree updates the work list and starts the follow-up run
-      every time.
-- [ ] A regression test that reproduces the missed change fails before the fix.
+- [x] A commit to the feature branch made from another worktree updates the work list and starts the follow-up run
+      every time. (test: packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the
+      feature's branch that goes right after > keeps the follow-up's Tester on the branch once that checkout is
+      removed, and the Tester picks the run; packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a
+      checkout of the feature's branch that goes right after > starts the Tester once that checkout is gone, when its
+      start couldn't be committed there)
+- [x] A regression test that reproduces the missed change fails before the fix. (test:
+      packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the feature's branch that goes
+      right after > keeps the follow-up's Tester on the branch once that checkout is removed, and the Tester picks the
+      run)
 
 ## Notes
 
@@ -43,3 +55,11 @@ notice the change. No updated work list arrives and the Tester's follow-up run n
   main.log has no errors. It had passed in the 39 earlier Windows runs checked.
 - Suspects: the work watcher missing a ref change made from a side worktree (work-watch-targets.ts), or a stalled
   scan (uat-service.ts observe → needsTester).
+- Cause: neither suspect. The trace shows a work list at 10.22 s, with the fix's Done, while the test's side worktree
+  still existed, so the watch heard the commit. The Tester's start (`record`) wrote "writing" with `writeFeature`, which
+  leaves an uncommitted edit wherever the branch is checked out: here, the side worktree. The test's
+  `worktree remove --force` threw it away, the Tester's mark_affected was refused because the branch still said "sent",
+  and later scans said nothing new, so no start was tried again.
+- Fix: every UAT write is now committed with `commitFeature`. A start that couldn't be committed in a checkout is tried
+  again once the branch's checkout changes (the checkout is part of what the UAT service watches). Watch design is
+  unchanged, so no ADR.
