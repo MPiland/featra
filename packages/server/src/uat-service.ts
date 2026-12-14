@@ -3,8 +3,11 @@
  * every open project and, for each such feature no Tester has started on, records `writing` on its card and starts a
  * Tester chat on it with the feature's and stories' descriptions and criteria. It is state-based, so a restart or a
  * missed change picks it up at the next scan, and the card's `writing` keeps a second Tester from starting. The Tester
- * saves its scenarios through the Featra MCP's `save_scenarios`, written into the feature's card where its branch has it
- * (feature-look's `writeFeature`), in the card lane. Features ready to test are told to the Inbox.
+ * saves its scenarios through the Featra MCP's `save_scenarios`, written into the feature's card where its branch has it,
+ * in the card lane. Every UAT write here is a commit on the feature's branch, also where the branch is checked out
+ * (feature-look's `commitFeature`): an edit left in a checkout, such as a developer's worktree removed right after its
+ * own commit, would be lost with it, and the Tester's start with it (BUG-66). Features ready to test are told to the
+ * Inbox.
  *
  * A Tester that can't save, because the project's agents get no Featra tools, isn't started: the card says `no-tools`.
  * One whose start fails leaves the card `failed`, not `writing`. Either way the user's "Write scenarios again" (`retry`)
@@ -34,9 +37,10 @@ import {
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
+import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { lookAt, writeFeature } from "./feature-look.ts";
+import { commitFeature, lookAt } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
@@ -71,9 +75,14 @@ const STARTED = "UAT scenarios being written";
 const NO_TOOLS = "UAT scenarios can't be written: no Featra tools";
 const FAILED = "UAT Tester didn't start";
 
-/** What one scan says of a project's UAT: the features a Tester should start on, and those ready to test. */
+/**
+ * What one scan says of a project's UAT: the features a Tester should start on, each with the checkout of its branch
+ * (null when none has it), and those ready to test. A start that couldn't be committed in a checkout is tried again
+ * once the branch's checkout changes, as when a developer's worktree is removed (BUG-66): a scan that says nothing new
+ * isn't heard.
+ */
 interface UatSeen {
-  start: string[];
+  start: { id: string; at: string | null }[];
   ready: ReadyItem[];
 }
 
@@ -83,7 +92,9 @@ function seenOf(dir: string, scan: Scan | null): UatSeen {
   const cards = scan.resolution.cards.map((c) => c.card);
   const features = cards.filter((c) => c.type === "feature");
   return {
-    start: features.filter((f) => needsTester(f, cards, config)).map((f) => f.id),
+    start: features
+      .filter((f) => needsTester(f, cards, config))
+      .map((f) => ({ id: f.id, at: ownedIn(scan, f.id)?.root ?? null })),
     ready: features.flatMap((f) => {
       const uat = uatOf(f, cards, config);
       if (uat?.status !== "ready" || uat.merge) return [];
@@ -123,7 +134,7 @@ export function createUat(deps: UatDeps) {
       const on = await tools(dir);
       if (!on && uatStatusOf(look.card) === "no-tools") return null;
       const next = withUatStatus(look.card, on ? "writing" : "no-tools", toIso(now()));
-      await writeFeature(git, look, serializeCard(next), `${id}: ${on ? STARTED : NO_TOOLS}`);
+      await commitFeature(git, look, serializeCard(next), `${id}: ${on ? STARTED : NO_TOOLS}`);
       return on ? testerBrief(look.card, cards) : null;
     });
   }
@@ -134,7 +145,7 @@ export function createUat(deps: UatDeps) {
       const look = await lookAt(git, await scanDir(dir), id);
       if (!look || uatStatusOf(look.card) !== "writing") return;
       const next = withUatStatus(look.card, "failed", toIso(now()));
-      await writeFeature(git, look, serializeCard(next), `${id}: ${FAILED}`);
+      await commitFeature(git, look, serializeCard(next), `${id}: ${FAILED}`);
     });
   }
 
@@ -166,8 +177,8 @@ export function createUat(deps: UatDeps) {
     return run;
   }
 
-  function begin(dir: string, ids: readonly string[]) {
-    for (const id of ids)
+  function begin(dir: string, start: UatSeen["start"]) {
+    for (const { id } of start)
       void once(dir, id, () =>
         startTester(dir, id, needsTester).catch((err: unknown) =>
           log(`UAT can't start the Tester on ${id}: ${errorMessage(err)}`),
@@ -215,7 +226,7 @@ export function createUat(deps: UatDeps) {
         const stray = input.scenarios.find((s) => !stories.has(s.story));
         if (stray) throw new ApiError(UAT_MESSAGES.notStory(stray.story, id));
         const next = withScenarios(look.card, input.scenarios, draftAuthor(chat), toIso(now()));
-        await writeFeature(git, look, serializeCard(next), `${id}: UAT scenarios by the Tester`);
+        await commitFeature(git, look, serializeCard(next), `${id}: UAT scenarios by the Tester`);
       });
       await scanDir(dir).catch(() => null);
       return { feature: id, message: UAT_MESSAGES.saved(id, input.scenarios.length) };

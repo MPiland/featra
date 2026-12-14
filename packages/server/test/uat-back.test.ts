@@ -4,7 +4,7 @@
  * faked: it records what each chat is sent, and lists the Testers started and the feature's Dev Lead, as the real one
  * does. The Dev Lead's and the Tester's tool calls are made as the agent bridge makes them.
  */
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -24,6 +24,7 @@ import {
   type Scenario,
 } from "@featra/work-format";
 import { cardPath } from "./card-repo.ts";
+import { withoutInheritedGitConfig } from "./git-config-env.ts";
 import { BRANCH, LEAD, LEAD_CHATS, uatWorld, type UatWorld } from "./uat-world.ts";
 
 const ONE: Scenario = {
@@ -76,11 +77,22 @@ async function failOne() {
   await result(2, "passed");
   await w.settle();
 }
-/** STORY-1 done again on the feature's branch, as its fix being accepted leaves it. */
+/** STORY-1 done again, as its fix being accepted leaves it. */
+const doneAgain = () => serializeCard(setStatus(story1(), "Done", "developer", "2026-12-01T11:00:00Z"));
+/** STORY-1 done again on the feature's branch. */
 async function fixed() {
-  const done = setStatus(story1(), "Done", "developer", "2026-12-01T11:00:00Z");
-  await w.repo.commitOn(BRANCH, (tree) => writeFile(join(tree, cardPath("STORY-1")), serializeCard(done)), "fixed");
+  const done = doneAgain();
+  await w.repo.commitOn(BRANCH, (tree) => writeFile(join(tree, cardPath("STORY-1")), done), "fixed");
   await w.settle();
+}
+/** STORY-1 done again by a commit in a new checkout of the feature's branch, as a developer's session makes one. */
+async function fixedInCheckout(): Promise<string> {
+  const side = join(w.repo.root, "side");
+  w.repo.git(dir(), "worktree", "add", "-q", side, BRANCH);
+  await writeFile(join(side, cardPath("STORY-1")), doneAgain());
+  w.repo.git(side, "commit", "-q", "-am", "fixed");
+  await w.settle();
+  return side;
 }
 
 describe("AC1: a failed scenario keeps its note", () => {
@@ -205,6 +217,46 @@ describe("AC4: the follow-up run", () => {
     await result(0, "passed");
     await result(1, "passed");
     expect(evidenceState(w.onBranch()).accepted).toBe(true);
+  });
+});
+
+describe("BUG-66: a fix committed from a checkout of the feature's branch that goes right after", () => {
+  withoutInheritedGitConfig();
+  it("keeps the follow-up's Tester on the branch once that checkout is removed, and the Tester picks the run", async () => {
+    await failOne();
+    await route("Sign in", "STORY-1");
+    await w.settle();
+    const side = await fixedInCheckout();
+    expect(w.started).toHaveLength(2);
+    // The Tester's start is on the branch, not an edit left in a checkout its owner may remove at once.
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
+    expect(w.repo.git(side, "status", "--porcelain")).toBe("");
+    w.repo.git(dir(), "worktree", "remove", "--force", side);
+    await w.settle();
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
+    expect(w.started).toHaveLength(2);
+    const answer = await w.uat.markAffected(dir(), { feature: "FEAT-1", scenarios: ["Sign out"] }, w.started[1]!.id);
+    expect(answer.message).toBe(UAT_BACK_MESSAGES.followUp("FEAT-1", 2));
+  });
+
+  it("starts the Tester once that checkout is gone, when its start couldn't be committed there", async () => {
+    await failOne();
+    await route("Sign in", "STORY-1");
+    await w.settle();
+    // The checkout refuses the commit that records the Tester's start, as one being removed under it would.
+    const hooks = join(w.repo.root, "hooks");
+    await mkdir(hooks);
+    await writeFile(join(hooks, "commit-msg"), '#!/bin/sh\ngrep -q "being written" "$1" && exit 1\nexit 0\n', {
+      mode: 0o755,
+    });
+    w.repo.git(dir(), "config", "core.hooksPath", hooks);
+    const side = await fixedInCheckout();
+    expect(w.started).toHaveLength(1);
+    expect(uatStatusOf(w.onBranch())).toBe("sent");
+    w.repo.git(dir(), "worktree", "remove", "--force", side);
+    await w.settle();
+    expect(w.started).toHaveLength(2);
+    expect(uatStatusOf(w.onBranch())).toBe("writing");
   });
 });
 

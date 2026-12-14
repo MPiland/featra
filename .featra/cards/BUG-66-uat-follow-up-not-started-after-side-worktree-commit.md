@@ -2,7 +2,7 @@
 id: BUG-66
 type: bug
 title: A UAT follow-up run can fail to start after a commit made from another worktree
-status: New
+status: In Progress
 parent: null
 order: 0
 origin: bug
@@ -17,6 +17,11 @@ history:
     field: status
     from: null
     to: New
+    by: dev-lead
+  - at: 2026-12-14T15:12:30Z
+    field: status
+    from: New
+    to: In Progress
     by: dev-lead
 ---
 
