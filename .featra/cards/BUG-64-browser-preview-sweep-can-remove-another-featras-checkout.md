@@ -2,7 +2,7 @@
 id: BUG-64
 type: bug
 title: Browser preview cleanup can remove another Featra's checkout
-status: New
+status: In Progress
 parent: null
 order: 0
 origin: bug
@@ -11,12 +11,18 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/bug-64-preview-sweep-owner
 created: 2026-12-12T18:00:00Z
 history:
   - at: 2026-12-12T18:00:00Z
     field: status
     from: null
     to: New
+    by: dev-lead
+  - at: 2026-12-14T15:08:49Z
+    field: status
+    from: New
+    to: In Progress
     by: dev-lead
 ---
 

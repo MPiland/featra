@@ -1,6 +1,8 @@
 /**
- * STORY-74: the feature preview checkouts a quit left behind are removed when their project opens, and nothing else
- * is. The real Browser pane services (browser-preview.ts), real git and a real repository; nothing runs a dev server.
+ * STORY-74, BUG-64: the feature preview checkouts a quit left behind are removed when their project opens, and nothing
+ * else is: only ones clearly left behind go, made by a process that has ended or older than any preview runs, so
+ * another running Featra's and this one's stay. The real Browser pane services (browser-preview.ts), real git and a
+ * real repository; the other processes are real ones, and nothing runs a dev server.
  */
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,38 +12,69 @@ import { createMergeGit } from "../src/merge-git.ts";
 import { createProofSettings } from "../src/proof-settings.ts";
 import { checkoutAt, removeCheckout } from "../src/temp-checkout.ts";
 import { cardRepo, type CardRepo } from "./card-repo.ts";
+import { endOtherProcesses, leftoverCheckout, otherProcess } from "./leftover-checkout.ts";
 
 /** No project reads as a work folder: nothing here starts a dev server. */
 const scan = async () => null;
 let repo: CardRepo | null = null;
 afterEach(async () => {
+  endOtherProcesses();
   await repo?.dispose();
   repo = null;
 });
 
+async function sweptRepo() {
+  repo = await cardRepo();
+  repo.commit(repo.main, "first");
+  const git = createMergeGit();
+  const tip = repo.git(repo.main, "rev-parse", "HEAD").trim();
+  const browser = createBrowserPreview({
+    scan,
+    git,
+    servers: createDevServers(),
+    settings: createProofSettings({ scan }),
+  });
+  return { r: repo, git, tip, browser };
+}
+
+const nameOf = (folder: string) => folder.split(/[\\/]/).at(-1)!;
+
 describe("Preview checkouts a quit left behind", () => {
   it("are removed when their project opens, and other temporary checkouts are kept", async () => {
-    repo = await cardRepo();
-    repo.commit(repo.main, "first");
-    const git = createMergeGit();
-    const tip = repo.git(repo.main, "rev-parse", "HEAD").trim();
-    const left = await checkoutAt(git, repo.main, tip, PREVIEW_PREFIX);
-    const other = await checkoutAt(git, repo.main, tip, "featra-feature-checks-");
-    if (!left.ok || !other.ok) throw new Error("The checkouts weren't made.");
-    const browser = createBrowserPreview({
-      scan,
-      git,
-      servers: createDevServers(),
-      settings: createProofSettings({ scan }),
-    });
+    const { r, git, tip, browser } = await sweptRepo();
+    // Left by a Featra that quit.
+    const left = await leftoverCheckout(r, tip, PREVIEW_PREFIX, { owner: await otherProcess(true) });
+    const other = await checkoutAt(git, r.main, tip, "featra-feature-checks-");
+    if (!other.ok) throw new Error("The checkout wasn't made.");
 
-    browser.sweep([repo.main]);
+    browser.sweep([r.main]);
     await browser.close();
 
-    expect(existsSync(left.checkout.folder)).toBe(false);
-    const listed = repo.git(repo.main, "worktree", "list");
-    expect(listed).not.toContain(left.checkout.folder.split(/[\\/]/).at(-1));
+    expect(existsSync(left)).toBe(false);
+    const listed = r.git(r.main, "worktree", "list");
+    expect(listed).not.toContain(nameOf(left));
     expect(existsSync(other.checkout.folder)).toBe(true);
     await removeCheckout(git, other.checkout);
+  });
+
+  // Regression (BUG-64): the sweep removed every preview checkout, another running Featra's too.
+  it("keep another running Featra's and this one's; ones a day old go", async () => {
+    const { r, git, tip, browser } = await sweptRepo();
+    const another = await leftoverCheckout(r, tip, PREVIEW_PREFIX, { owner: await otherProcess(false) });
+    const old = await leftoverCheckout(r, tip, PREVIEW_PREFIX, { old: true });
+    const mine = await checkoutAt(git, r.main, tip, PREVIEW_PREFIX);
+    if (!mine.ok) throw new Error("The checkout wasn't made.");
+
+    browser.sweep([r.main]);
+    await browser.close();
+
+    expect(existsSync(another)).toBe(true);
+    expect(existsSync(mine.checkout.folder)).toBe(true);
+    expect(existsSync(old)).toBe(false);
+    const listed = r.git(r.main, "worktree", "list");
+    expect(listed).toContain(nameOf(another));
+    expect(listed).not.toContain(nameOf(old));
+    await removeCheckout(git, { top: r.main, folder: another });
+    await removeCheckout(git, mine.checkout);
   });
 });

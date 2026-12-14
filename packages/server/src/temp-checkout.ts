@@ -1,9 +1,9 @@
 /**
  * A temporary detached checkout of a commit, apart from the user's checkouts: where a feature's checks run (ADR 0037)
  * and where a feature nobody has checked out is served in the Browser pane (STORY-74, ADR 0047). Each lives in the
- * OS's temp folder under a prefix of its own, so ones a quit left behind are known by name and removed: a feature's
- * and a bug's checks' ones by one sweep when their project opens (ADR 0068), the preview's by its own. Beside each is
- * a file naming the process that made it, so a sweep in one Featra leaves another's checkouts be.
+ * OS's temp folder under a prefix of its own, so ones a quit left behind are known by name and removed when their
+ * project opens (ADR 0068): the checks' ones by one sweep, the preview's by another of its own. Beside each is a file
+ * naming the process that made it, so a sweep in one Featra leaves another's checkouts be (BUG-64).
  */
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -96,7 +96,7 @@ export async function removeCheckout(git: MergeGit, checkout: TempCheckout | nul
 }
 
 /** The folders of `dir`'s repository's worktrees named `prefix…`, as `git worktree list` gives them. */
-export async function checkoutsNamed(git: MergeGit, dir: string, prefix: string): Promise<string[]> {
+async function checkoutsNamed(git: MergeGit, dir: string, prefix: string): Promise<string[]> {
   const listed = await git.git(dir, ["worktree", "list", "--porcelain"]);
   if (listed.code !== 0) return [];
   return listed.stdout
@@ -108,8 +108,8 @@ export async function checkoutsNamed(git: MergeGit, dir: string, prefix: string)
 
 /**
  * Removes, once per project, the checkouts named after one of `prefixes` that a quit left behind: those this process
- * made are in use, and stay, as do another running Featra's (`abandoned`). `idle` settles once every sweep started
- * has.
+ * made are in use, and stay, as do another running Featra's (`abandoned`). `swept` settles once a project's sweep
+ * has, and `idle` once every sweep started has.
  */
 export function createCheckoutSweep(git: MergeGit, prefixes: readonly string[], log: (line: string) => void) {
   const sweeps = new Map<string, Promise<void>>();
@@ -125,10 +125,11 @@ export function createCheckoutSweep(git: MergeGit, prefixes: readonly string[], 
             }
             await sweepOwnerFiles(prefix);
           }
-        })().catch((err: unknown) => log(`Couldn't sweep check checkouts: ${errorMessage(err)}`));
+        })().catch((err: unknown) => log(`Couldn't sweep temporary checkouts: ${errorMessage(err)}`));
         sweeps.set(dir, swept);
       }
     },
+    swept: (dir: string) => sweeps.get(dir) ?? Promise.resolve(),
     idle: () => Promise.all(sweeps.values()).then(() => {}),
   };
 }
