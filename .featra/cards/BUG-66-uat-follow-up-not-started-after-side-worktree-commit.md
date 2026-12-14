@@ -2,7 +2,7 @@
 id: BUG-66
 type: bug
 title: A UAT follow-up run can fail to start after a commit made from another worktree
-status: Acceptance
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -11,6 +11,8 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: null
+pr: null
 created: 2026-12-13T06:00:00Z
 history:
   - at: 2026-12-13T06:00:00Z
@@ -28,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-14T21:36:41Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-14T21:36:41Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -37,25 +49,11 @@ notice the change. No updated work list arrives and the Tester's follow-up run n
 
 ## Acceptance criteria
 
-- [x] A commit to the feature branch made from another worktree updates the work list and starts the follow-up run
-      every time. (test: packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the
-      feature's branch that goes right after > keeps the follow-up's Tester on the branch once that checkout is
-      removed, and the Tester picks the run; packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a
-      checkout of the feature's branch that goes right after > starts the Tester once that checkout leaves the branch,
-      when its start couldn't be committed there; packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a
-      checkout of the feature's branch that goes right after > starts the Tester once that checkout is gone, when its
-      start couldn't be committed there)
-- [x] A regression test that reproduces the missed change fails before the fix. (test:
-      packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the feature's branch that goes
-      right after > keeps the follow-up's Tester on the branch once that checkout is removed, and the Tester picks the
-      run)
-- [x] A Tester start that git refuses to record shows in the Inbox with git's reason and Try again, which starts the
-      Tester. The item goes once a start or the Tester's scenarios are recorded or the feature leaves UAT. (test:
-      packages/server/test/uat-stalled.test.ts::BUG-66: a Tester's start that git refuses to record shows in the
-      Inbox; packages/server/test/uat-stalled.test.ts::BUG-66: what a refused start leaves stays retryable, and no more
-      (PR #146 review); packages/client/test/components/uat.test.tsx::BUG-66: the Inbox says when a Tester couldn't start;
-      apps/desktop/e2e/uat-start-refused.spec.ts::A Tester's start that git refuses shows in the Inbox, and Try again
-      starts it)
+- [x] A commit to the feature branch made from another worktree updates the work list and starts the follow-up run every time. (test: packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the feature's branch that goes right after > keeps the follow-up's Tester on the branch once that checkout is removed, and the Tester picks the run; packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the feature's branch that goes right after > starts the Tester once that checkout leaves the branch, when its start couldn't be committed there; packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the feature's branch that goes right after > starts the Tester once that checkout is gone, when its start couldn't be committed there)
+- [x] A regression test that reproduces the missed change fails before the fix. (test: packages/server/test/uat-back.test.ts::BUG-66: a fix committed from a checkout of the feature's branch that goes right after > keeps the follow-up's Tester on the branch once that checkout is removed, and the Tester picks the run)
+- [x] A Tester start that git refuses to record shows in the Inbox with git's reason and Try again, which starts the Tester. The item goes once a start or the Tester's scenarios are recorded or the feature leaves UAT. (test: packages/server/test/uat-stalled.test.ts::BUG-66: a Tester's start that git refuses to record shows in the Inbox; packages/server/test/uat-stalled.test.ts::BUG-66: what a refused start leaves stays retryable, and no more (PR #146 review); packages/client/test/components/uat.test.tsx::BUG-66: the Inbox says when a Tester couldn't start; apps/desktop/e2e/uat-start-refused.spec.ts::A Tester's start that git refuses shows in the Inbox, and Try again starts it)
+
+## Tasks
 
 ## Notes
 
