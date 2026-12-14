@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { fakeGh } from "../../../packages/server/test/fake-gh.ts";
@@ -9,6 +9,7 @@ import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { openView } from "./nav.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
  * STORY-58: abandoning a story from its card pane. The real app, its real local server and real git; only the
@@ -21,9 +22,7 @@ test("Abandon a story: it warns, closes the PR, removes its worktree and branche
   const userData = await tempUserData();
   const repo = await project("version: 1\nchecksWhere: ci\n");
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
   const gh = await fakeGh({ remote });
   const bin = await standInClaude();

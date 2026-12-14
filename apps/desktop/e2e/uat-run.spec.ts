@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
 import {
@@ -18,6 +18,7 @@ import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { openView } from "./nav.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 const BRANCH = "feature/2-ship";
 const CARD = ".featra/cards/FEAT-2-ship.md";
@@ -54,9 +55,7 @@ test("Run a feature's UAT: each Pass saved, then accepted, and merged to main on
   const userData = await tempUserData();
   const repo = await project("version: 1\nuat: true\nchecksWhere: ci\n");
   const github = await tempDir("featra-github-");
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
 
   // FEAT-2 in progress with its story Done, at UAT with two scenarios the Tester wrote.

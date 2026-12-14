@@ -3,13 +3,14 @@
  * (`checks.load`, `checks.set`), Create PR (`story.createPr`), the PR on `card.watch` and `work.watch`, and the focus
  * refresh (`prs.refresh`). Real services, git and cards; GitHub, the remote and the clock are faked.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { serializeCard, type CardView, type ChecksView, type WorkList } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import type { Connection } from "../src/api.ts";
 import { createServices } from "../src/services.ts";
+import { bareRemote } from "./bare-remote.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh } from "./fake-gh.ts";
 import { manualClock, MINUTE } from "./manual-clock.ts";
@@ -45,9 +46,7 @@ beforeEach(async () => {
   await repo.write(repo.main, card("FEAT-1", "feature", null, "active"));
   await repo.write(repo.main, storyCard("Ready"));
   repo.commit(repo.main, "plan");
-  const remote = join(repo.root, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  repo.git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(repo.root, "github.com", "acme", "app.git"));
   repo.git(repo.main, "remote", "add", "origin", remote);
   repo.git(repo.main, "branch", FEATURE_BRANCH);
   tree = repo.worktree(STORY_BRANCH, "story-1", FEATURE_BRANCH);

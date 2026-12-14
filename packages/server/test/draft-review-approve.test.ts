@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { LEGACY_BASELINE, parseCard } from "@featra/work-format";
 import { createCardActions } from "../src/card-actions.ts";
 import { gitEnv } from "../src/git-run.ts";
+import { bareRemote } from "./bare-remote.ts";
 import { clock, input, lines, draftFixture } from "./draft-review-fixture.ts";
 
 const f = draftFixture();
@@ -49,8 +50,7 @@ describe("approving a draft", () => {
   });
 
   it("never pushes: a remote hears nothing", async () => {
-    const remote = join(f.repo.root, "remote.git");
-    execFileSync("git", ["init", "-q", "--bare", remote], { env: gitEnv() });
+    const remote = bareRemote(join(f.repo.root, "remote.git"));
     f.repo.git(f.repo.main, "remote", "add", "origin", remote);
     await f.review.approve(f.repo.main, await f.draft());
     expect(execFileSync("git", ["ls-remote", remote], { encoding: "utf8", env: gitEnv() })).toBe("");

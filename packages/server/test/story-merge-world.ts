@@ -2,12 +2,13 @@
  * The world of the merge tests (STORY-12): the story PR world (a real repository with FEAT-1's branch and STORY-1's
  * worktree, the real scanner, watches, card lane, settings and PR poller), with the real merge and `request_merge`
  * modules on it. Only the platform is faked: GitHub (`fake-gh.cjs` and a bare remote), the clock, and the chat
- * manager, which records what the merge asks of it.
+ * manager, which records what the merge asks of it. The platform's timing clock (`performance.now`) stands still
+ * unless a test moves it (`elapse`), so a slow machine never adds a slow-step line to the log (BUG-62).
  */
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach } from "vitest";
+import { afterEach, beforeEach, vi, type MockInstance } from "vitest";
 import { withCheckEvidence, type Notice } from "@featra/work-format";
 import type { AppApproval, ChatManager } from "../src/chat-manager-types.ts";
 import { createCardLane, type CardLane } from "../src/card-lane.ts";
@@ -44,6 +45,8 @@ export interface MergeWorld {
   asked: { chat: string; request: AppApproval }[];
   notices: { chat: string; notice: Notice }[];
   logs: string[];
+  /** Moves the platform's timing clock on by `ms`, as a slow step would. */
+  elapse: (ms: number) => void;
   /** What sending to the session throws, as a chat that is gone would; null to send. */
   refuse: Error | null;
   /** What happens as STORY-1's session is retired, mid-merge (a turn that ran meanwhile); nothing unless a test sets it. */
@@ -84,6 +87,8 @@ export function mergeWorld(): MergeWorld {
   const m = { w } as MergeWorld;
   let answers: ((allow: boolean) => void)[] = [];
   const listeners = new Set<() => void>();
+  let timing = 0;
+  let timingClock: MockInstance<() => number> | undefined;
 
   const chats = {
     storySession: () => SESSION,
@@ -129,9 +134,17 @@ export function mergeWorld(): MergeWorld {
     m.gitRun = undefined;
     m.onRetire = undefined;
     answers = [];
+    timing = 0;
+    timingClock = vi.spyOn(performance, "now").mockImplementation(() => timing);
+  });
+  afterEach(() => {
+    timingClock?.mockRestore();
   });
 
   m.chats = chats;
+  m.elapse = (ms) => {
+    timing += ms;
+  };
   m.chatsChanged = () => {
     for (const told of listeners) told();
   };

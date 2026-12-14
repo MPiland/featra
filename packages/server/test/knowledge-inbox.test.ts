@@ -5,7 +5,7 @@
  * A real git repository with a started feature, the real window and agent sockets, Accept, Merge, card lane,
  * worktrees, work watch and work-format rules; only the Agent SDK, the clock and GitHub (a bare remote) are faked.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,6 +30,7 @@ import {
 import { approvedMessage, dismissedMessage } from "../src/knowledge-inbox.ts";
 import { handInState } from "../src/knowledge-hand-in.ts";
 import { SETTLE_NOTES } from "../src/merge-settle.ts";
+import { bareRemote } from "./bare-remote.ts";
 import { cardPath } from "./card-repo.ts";
 import type { FakeRun } from "./fake-query.ts";
 import { finish } from "./story-lead.ts";
@@ -164,9 +165,7 @@ describe("a merged story's knowledge in the Inbox", () => {
 
   it("writes on Approve each kept change that fits, as reworded, in one commit; one that doesn't waits on, saying so", async () => {
     // The feature's branch is on GitHub too: Approve's commit leaves it one ahead, and says so.
-    const remote = join(w.repo.root, "github.com", "acme", "app.git").replace(/\\/g, "/");
-    await mkdir(remote, { recursive: true });
-    git(remote, "init", "-q", "--bare");
+    const remote = bareRemote(join(w.repo.root, "github.com", "acme", "app.git"));
     git(w.repo.main, "remote", "add", "origin", remote);
     git(w.repo.main, "push", "-q", "origin", feature);
     const tip = git(w.repo.main, "rev-parse", feature);

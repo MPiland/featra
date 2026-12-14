@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, type ElectronApplication, type Page } from "@playwright/test";
 import { parseCard, serializeCard } from "@featra/work-format";
@@ -10,6 +10,7 @@ import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { openView } from "./nav.ts";
+import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
  * The auto-merge journeys' world (STORY-59, STORY-60): the real app, its real local server and real git; only the
@@ -48,9 +49,7 @@ export async function githubApp(
   }
   const github = await tempDir("featra-github-");
   disposers.push(github.dispose);
-  const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
-  await mkdir(remote, { recursive: true });
-  git(remote, "init", "-q", "--bare");
+  const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);
   // GitHub's copy is the bare remote, so a PR's head commit is its branch's tip there, and a merge happens there.
   const gh = await fakeGh({ remote, ...state });
