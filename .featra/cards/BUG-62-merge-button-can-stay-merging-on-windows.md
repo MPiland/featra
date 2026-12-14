@@ -39,8 +39,10 @@ and the row shows Merged.
 
 ## Acceptance criteria
 
-- [x] The Merge button goes away promptly once the merge and its cleanup finish, on every platform.
-- [x] A regression test reproduces the slow step and fails before the fix.
+- [ ] The Merge button goes away promptly once the merge and its cleanup finish, on every platform. (Not proved: the
+      slow step isn't known yet. Each settle step now logs when slow, so a repeat names it.)
+- [x] A regression test reproduces the slow step and fails before the fix. (For the likely contributor, the push's
+      housekeeping, and for the new timing lines; not for the lane wait or the scan, which nothing has shown slow.)
 
 ## Notes
 
@@ -51,7 +53,15 @@ and the row shows Merged.
   in merge-settle.ts, so a stall in the per-project scan queue on Windows is suspected.
 - The STORY-100 review confirmed that its diff doesn't touch this path.
 - Until this is fixed, treat this failure as a known flake: one rerun only.
-- Cause: not the final scan (100 to 495 ms locally) but the push that deletes the remote branch. Git's receive-pack
-  runs its housekeeping after every push, and on Windows the push waits for it: the branch was gone in 174 ms and the
-  push ended at 9.5 s. GitHub never does this; the tests' stand-in for GitHub, a bare repository on disk, did. The
-  stand-in now leaves its housekeeping out of pushes, as GitHub does. The product is unchanged.
+- Likely contributor, not a proven cause: the push that deletes the remote branch. Git's receive-pack runs its
+  housekeeping after every push, and on Windows the push waits for it. With 8000 loose objects in a local remote, the
+  branch was gone in 174 ms and the push ended at 9.5 s. GitHub never does this; the tests' stand-in for GitHub, a bare
+  repository on disk, did. The stand-in now leaves its housekeeping out of pushes, as GitHub does (bare-remote.ts).
+- But merge-story's remote is small (under receive.unpackLimit, far fewer loose objects than gc needs), so neither gc
+  nor a repack is due there; an e2e-sized run took 141 ms with housekeeping and 110 ms without. That doesn't explain
+  5 s. The trace doesn't rule out two other candidates: the wait for the card lane before settling, and the scans
+  (the final scan took 100 to 495 ms locally, with no stall seen).
+- So each settle step now logs to the host log when it takes SLOW_MS or more: ending the session, waiting for the card
+  lane, both scans, the card's commit and write, the worktree's removal and the remote branch's deletion. If this
+  repeats, main.log names the step.
+- The product's behavior is unchanged apart from those log lines.

@@ -2,7 +2,6 @@
  * The GitHub CLI faked for the story PR tests (STORY-11): `fake-gh.cjs` behind a `gh` (or `gh.cmd`) in a temp folder,
  * with its GitHub in a JSON file the test reads and changes. Never the real `gh`, nor its login.
  */
-import { execFileSync } from "node:child_process";
 import { chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
@@ -10,7 +9,7 @@ import { join } from "node:path";
 import type { PathLike } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { writeAtomic } from "../src/atomic-write.ts";
-import { cleanGitEnv } from "./temp-folder.ts";
+import { noHousekeeping } from "./bare-remote.ts";
 
 export const FAKE_GH_SCRIPT = fileURLToPath(new URL("fake-gh.cjs", import.meta.url));
 
@@ -152,11 +151,8 @@ export async function writeGhWrapper(bin: string, script = FAKE_GH_SCRIPT) {
 }
 
 export async function fakeGh(initial: Partial<FakeGhState> = {}) {
-  // GitHub never does its housekeeping in a pusher's time. Git's receive-pack does, after each push, and the push waits
-  // for it where it can't detach, as on Windows: a merge's last push then kept Merge on "Merging" (BUG-62).
-  if (initial.remote) {
-    execFileSync("git", ["--git-dir", initial.remote, "config", "receive.autogc", "false"], { env: cleanGitEnv() });
-  }
+  // The remote stands in for GitHub, so it does no housekeeping in a pusher's time (bare-remote.ts).
+  if (initial.remote) noHousekeeping(initial.remote);
   const bin = await mkdtemp(join(tmpdir(), "featra-gh-"));
   const { command, state } = await writeGhWrapper(bin);
   // Written whole, then renamed into place (BUG-65): a `gh` call reading it sees the old state or the new one.

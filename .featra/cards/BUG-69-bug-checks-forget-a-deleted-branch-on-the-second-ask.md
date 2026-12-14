@@ -1,0 +1,40 @@
+---
+id: BUG-69
+type: bug
+title: Bug checks forget a deleted branch on the second ask
+status: New
+parent: null
+order: 0
+origin: bug
+role: developer
+agent: claude
+model: opus
+reasoning: high
+sessions: []
+created: 2026-12-14T20:00:00Z
+history:
+  - at: 2026-12-14T20:00:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+When a bug's branch is deleted, the first Run checks on that bug says "That bug's branch is gone." Asking again says
+"That bug isn't in review here." instead, which is wrong: the branch is still gone.
+
+## Acceptance criteria
+
+- [ ] Every Run checks on a bug whose branch was deleted says "That bug's branch is gone.", not only the first.
+- [ ] A regression test that deletes the branch and then asks twice fails before the fix.
+
+## Notes
+
+- Found in the review of BUG-62.
+- Cause: in `bug-checks.ts` `missing()` (lines 192-201 on main), `branches.delete(key)` at line 199 forgets where the
+  bug's branch was. The next ask finds no branch seen for it and answers `BUG_NOTES.gone`.
+- Fix: keep a "gone" marker for the key, so later asks still answer `BUG_NOTES.branchGone`, while still dropping the
+  shown checks state (`states`, `rereads`) as now.
+- Test: delete the bug's branch, ask for its checks twice, and expect `BUG_NOTES.branchGone` both times.

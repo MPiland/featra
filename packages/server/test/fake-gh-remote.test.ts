@@ -1,9 +1,9 @@
 /**
  * The fake GitHub's copy, a bare repository on disk (BUG-62). GitHub never does its housekeeping in a pusher's time,
  * but git's receive-pack does: after each push it runs `git maintenance run --auto`, and the push waits for it where
- * the maintenance can't detach, as on Windows. A merge's last push (deleting the story's branch) then kept the Merge
- * button on "Merging" for seconds after the branch was gone. Here the housekeeping is made due and kept in the
- * pusher's time on every platform, as it is on Windows; the fake's copy must not run it.
+ * the maintenance can't detach, as on Windows. That wait is a likely contributor to a merge's last push (deleting the
+ * story's branch) keeping the Merge button on "Merging" after the branch was gone. Here the housekeeping is made due
+ * and kept in the pusher's time on every platform, as it is on Windows; the fake's copy must not run it.
  */
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -35,7 +35,10 @@ it("never makes a push wait on the remote's housekeeping", async () => {
   git(work, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "a");
   git(work, "remote", "add", "origin", remote);
   git(work, "push", "-q", "origin", "HEAD:refs/heads/story");
-  // Housekeeping due (more loose objects than gc.auto allows) and run in the foreground, as on Windows.
+  // Housekeeping due and run in the foreground, as on Windows. Git doesn't count every loose object: it counts those
+  // in objects/17/ and estimates the rest (more than gc.auto / 256 there makes gc due). So these fixed blob contents,
+  // enough of which hash into 17/, are what make gc due and this test fail without the fix; change them and check it
+  // still fails first, or it can pass without testing anything.
   git(remote, "config", "gc.auto", "256");
   git(remote, "config", "maintenance.autoDetach", "false");
   const blobs = join(folder.dir, "blobs");
