@@ -42,8 +42,7 @@ export function createCheckRequests(
   what: string,
 ) {
   const states = new Map<string, CardChecks>();
-  /** Each card's runs under way: `refusal` is why the last one didn't run, the one made for a request that joined. */
-  const slots = new Map<string, { pending: boolean; asked: boolean; settled: Promise<void>; refusal: string | null }>();
+  const slots = new Map<string, { pending: boolean; asked: boolean; settled: Promise<void> }>();
   let closed = false;
   let execute: Execute = NONE;
   const isClosed = () => closed;
@@ -54,10 +53,7 @@ export function createCheckRequests(
     if (!closed) await scan(dir);
   };
 
-  /**
-   * Asks for a run of card `id`; one already running makes this one wait behind it. Resolves once it has settled, with
-   * why the last run didn't run: the one made for this request, so a Run checks that joins one under way hears it.
-   */
+  /** Asks for a run of card `id`; one already running makes this one wait behind it. Resolves once it has settled. */
   function request(dir: string, id: string, asked = false): Promise<string | null> {
     // Once closed nothing new runs: a watch's last scan, or a poller's last read, may still ask.
     if (closed) return Promise.resolve(null);
@@ -66,16 +62,17 @@ export function createCheckRequests(
     if (slot) {
       slot.pending = true;
       slot.asked ||= asked;
-      return slot.settled.then(() => slot.refusal);
+      return slot.settled.then(() => null);
     }
-    const mine = { pending: false, asked, settled: Promise.resolve(), refusal: null as string | null };
+    const mine = { pending: false, asked, settled: Promise.resolve() };
+    let refusal: string | null = null;
     mine.settled = (async () => {
       do {
         const now = mine.asked;
         mine.pending = false;
         mine.asked = false;
         try {
-          mine.refusal = await execute(dir, id, { stale: () => mine.pending, asked: now });
+          refusal = await execute(dir, id, { stale: () => mine.pending, asked: now });
         } catch (err) {
           const why = err instanceof Error ? err.message : String(err);
           log(`${what} for ${id} failed: ${why}`);
@@ -87,13 +84,13 @@ export function createCheckRequests(
             note: `${CHECKS_FAILED}${why}`,
           });
           await scan(dir).catch(() => null);
-          mine.refusal = null;
+          refusal = null;
         }
       } while (mine.pending && !isClosed());
       slots.delete(key);
     })();
     slots.set(key, mine);
-    return mine.settled.then(() => mine.refusal);
+    return mine.settled.then(() => refusal);
   }
 
   // What each project's cards were last seen as, so a stage or commit that changed starts a run and nothing else does.
