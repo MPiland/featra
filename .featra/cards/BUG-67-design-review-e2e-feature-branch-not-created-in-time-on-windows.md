@@ -2,7 +2,7 @@
 id: BUG-67
 type: bug
 title: The design review end-to-end test can miss its feature branch on Windows
-status: New
+status: In Progress
 parent: null
 order: 0
 origin: bug
@@ -17,6 +17,11 @@ history:
     field: status
     from: null
     to: New
+    by: dev-lead
+  - at: 2026-12-14T15:00:00Z
+    field: status
+    from: New
+    to: In Progress
     by: dev-lead
 ---
 
