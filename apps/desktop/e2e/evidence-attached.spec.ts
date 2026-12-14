@@ -7,6 +7,7 @@ import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { storyOf } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-72: evidence an agent attached shows next to its criteria. The real app, its real local server, the real MCP
@@ -34,8 +35,7 @@ test("Evidence by its criteria: a thumbnail opens full size, Escape closes it, a
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    const nav = page.getByRole("navigation", { name: "Featra" });
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

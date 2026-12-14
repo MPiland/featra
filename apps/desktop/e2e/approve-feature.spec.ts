@@ -7,6 +7,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 const FEATURE = "feature/2-ship";
 const PR = "https://github.com/acme/app/pull/1";
@@ -66,7 +67,7 @@ test("Approve a feature on its review screen: off until CI passes, then one clic
     });
     running = app;
     await atReviewSize(app, page);
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const screen = page.getByRole("region", { name: "Review FEAT-2" });
     await expect(screen.getByRole("heading", { name: "FEAT-2 Ship" })).toBeVisible();

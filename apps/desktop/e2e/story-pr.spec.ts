@@ -7,6 +7,7 @@ import { launch, openedExternal, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-11: a story's PR. The real app, its real local server and real git; only the platform, the agent (agent.ts)
@@ -34,10 +35,9 @@ test("A story moving to review opens its PR, the chip shows it, and CI checks ve
       [PATH_KEY]: [gh.bin, bin.path].join(delimiter),
     });
     running = app;
-    const nav = page.getByRole("navigation", { name: "Featra" });
 
     // AC1: GitHub is usable, so Project settings show no local-mode line.
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     await page
       .getByRole("navigation", { name: "Settings pages" })
       .getByRole("list", { name: "Project" })
@@ -56,7 +56,7 @@ test("A story moving to review opens its PR, the chip shows it, and CI checks ve
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

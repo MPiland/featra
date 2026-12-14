@@ -5,6 +5,7 @@ import { launch, tempUserData } from "./app.ts";
 import { composer, draftInNewChat } from "./draft-chat.ts";
 import { cardFile, git, project } from "./draft-project.ts";
 import { choose, dropdown, optionsOf } from "./dropdown.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-13: filing bugs from Work. The real app, its real local server and real git; only the platform and the agent
@@ -32,7 +33,7 @@ test("New bug proposes where it goes, the user confirms, and it is filed there w
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
     const main = git(repo.dir, "rev-parse", "main");
 
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     const work = page.getByRole("region", { name: "Work list" });
     const form = work.getByRole("form", { name: "New bug" });
     const place = () => dropdown(form, "Place it");

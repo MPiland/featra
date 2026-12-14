@@ -9,6 +9,7 @@ import {
   windowVisible,
 } from "./app.ts";
 import { labelOf, pressShortcut } from "./keys.ts";
+import { openView, viewButton } from "./nav.ts";
 
 const zoomFactor = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor());
@@ -46,9 +47,9 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
       await expect(button).toHaveAttribute("data-tip", labelOf(id));
       await expect(button).toHaveAttribute("aria-keyshortcuts", /.+/);
     }
-    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveAttribute("data-tip", labelOf("settings"));
-    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-keyshortcuts", /.+/);
-    await sidebar.getByRole("button", { name: "Inbox" }).click();
+    await expect(viewButton(page, "Settings")).toHaveAttribute("data-tip", labelOf("settings"));
+    await expect(viewButton(page, "Settings")).toHaveAttribute("aria-keyshortcuts", /.+/);
+    await openView(page, "Inbox");
     await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Inbox");
     await bar.getByRole("button", { name: "Back" }).click();
     await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Work");
@@ -85,7 +86,7 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
     await pressShortcut(page, "toggleSidebar");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBe(0);
-    await page.getByRole("button", { name: "Menu" }).focus();
+    await page.getByRole("button", { name: "Menu", exact: true }).focus();
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press("Tab");
       expect(await sidebar.evaluate((nav) => nav.contains(document.activeElement))).toBe(false);

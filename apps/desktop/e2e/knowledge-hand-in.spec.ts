@@ -9,6 +9,7 @@ import { git, project } from "./draft-project.ts";
 import { decisions } from "./knowledge-decisions.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-97: a story's session hands in what it learned and the user sees it in the Accept view. The real app, its real
@@ -41,7 +42,7 @@ test("a story handed in under Edit shows its knowledge changes by file in the Ac
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

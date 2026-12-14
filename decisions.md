@@ -4375,3 +4375,22 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Decision B goes by the refusal's kind, not its words.** The merge throws `ChecksStillRunning` when the checks are
   running and, with them passed, nothing else would stop it. So a refusal where something else also stops the merge
   (conflicts, behind) still records the Accept, as every other refusal does.
+
+## 2026-12-14 — BUG-71: E2E sidebar locators match a project named with their words (developer)
+
+- **Root cause**: a Playwright role or text name given as a string matches any name that contains it, ignoring case.
+  The project switcher sits at the top of the sidebar, named "Switch project: <folder>", and an e2e project folder ends
+  in 6 random letters and digits from `mkdtemp`. In CI run 49399080439 the suffix was "lwoRkQ", so "Work" found the
+  switcher as well as the view. BUG-54 fixed only Stop.
+- **One helper for the sidebar's views** (`apps/desktop/e2e/nav.ts`): `openView(page, "Work")` and
+  `viewButton(page, title)` find the view by an anchored name, its title alone or followed by its count
+  ("Inbox, 2 waiting"). Rejected: `exact: true`, which breaks once Inbox or UAT shows a count.
+- **Page-wide short names are exact**: Menu, Send, Back and Create on the whole page take `exact: true`. Each is a
+  Button whose accessible name is that word, so exact finds the same button. Locators scoped to a dialog, form, log or
+  region can't reach the switcher and stay as they were; a `toHaveCount(0)` with a loose name stays loose, since that
+  is the stricter check.
+- **The scan covers any name** (`tooling/test/e2e-locators.test.ts`): a button or text locator on `page`, the sidebar
+  or a `nav`/`sidebar` variable, with a literal name a switcher could hold, fails unless exact. "Could hold" is
+  worked out from the temp folder prefixes in the e2e files, so it doesn't depend on a lucky name. It failed before
+  the fix with 74 sites.
+- **No CHANGELOG line**: only tests changed; users see nothing different.

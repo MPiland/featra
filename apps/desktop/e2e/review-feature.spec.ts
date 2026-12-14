@@ -17,6 +17,7 @@ import { launch, tempUserData } from "./app.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 const FEATURE = "feature/2-review";
 const DONE_BRANCH = "featra/story-2-summary";
@@ -107,7 +108,7 @@ test("Review a feature: summary, proof and run links, Files changed, then the De
     });
     running = app;
     await atReviewSize(app, page);
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
 
     // AC1: Review on the active feature's row opens its review screen in place of the list.
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
@@ -160,7 +161,7 @@ test("Review a feature: summary, proof and run links, Files changed, then the De
     await composer(page).fill("write_summary");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByRole("log", { name: "Chat" })).toContainText("Tool said: Wrote the summary of FEAT-2.");
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const summary = screen.getByRole("region", { name: "Summary" });
     await expect(summary).toContainText("Both stories are built.", { timeout: 30_000 });

@@ -6,6 +6,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-24: a feature's progress pane, from the Dev Lead chat that drafted it and from its row in Work. The real app,
@@ -73,7 +74,7 @@ test("Feature progress opens beside the chat and in Work, follows the cards live
     await expect(page.getByRole("button", { name: "Feature progress", exact: true })).toBeFocused();
 
     // AC2: the feature's row in Work opens the same pane.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Feature progress of FEAT-2" }).click();
     await expect(progress).toBeVisible();
     await expect(progress).toContainText("0 of 3 stories done");

@@ -23,6 +23,7 @@ import {
 import { busyUserInFront } from "./foreground.ts";
 import { pressShortcut } from "./keys.ts";
 import { mac } from "./mac.ts";
+import { openView } from "./nav.ts";
 
 /**
  * AC6 in the real app. The tray icon is Electron's real Tray; only the OS side of it is driven from the test
@@ -35,7 +36,7 @@ const NO_TRAY_ON_MAC = "macOS keeps a closed app in the Dock, with no tray icon:
 const EXIT = mac ? "Quit Featra" : "Exit";
 
 async function chooseFromMenu(page: Page, ...path: string[]) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   const last = path.pop()!;
   for (const name of path) await page.getByRole("menuitem", { name, exact: true }).hover();
   await page
@@ -85,7 +86,7 @@ test.describe("AC6: close to tray", () => {
     const { app, page } = await launch(profile.dir);
     let busy: { dispose: () => void } | undefined;
     try {
-      await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Inbox" }).click();
+      await openView(page, "Inbox");
       await clickCloseButton(app, page);
       await expect.poll(() => windowVisible(app)).toBe(false);
 
@@ -183,7 +184,7 @@ test.describe("AC6: close to tray", () => {
     try {
       await page.keyboard.press("Control+Q");
       // Give a quit time to happen: the page and the window must still be there afterwards.
-      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       await expect(page.getByRole("menu")).toBeVisible();
       expect(app.process().exitCode).toBeNull();
       expect(await windowVisible(app)).toBe(true);
@@ -235,7 +236,7 @@ test.describe("AC6: close to tray", () => {
     const { app, page } = await launch(profile.dir);
     let busy: { dispose: () => void } | undefined;
     try {
-      await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Inbox" }).click();
+      await openView(page, "Inbox");
       await clickCloseButton(app, page);
       await expect.poll(() => windowVisible(app)).toBe(false);
 

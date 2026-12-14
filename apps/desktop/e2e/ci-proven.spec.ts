@@ -8,6 +8,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-57: criteria proven from the test report CI uploads. The real app, its real local server and real git; only
@@ -49,7 +50,6 @@ test("Name CI's test report, and a story's PR checks finishing prove its criteri
       [PATH_KEY]: [gh.bin, bin.path].join(delimiter),
     });
     running = app;
-    const nav = page.getByRole("navigation", { name: "Featra" });
 
     const draft = await draftInNewChat(page, "FEAT-2");
     await draft.getByRole("button", { name: "Approve", exact: true }).click();
@@ -57,7 +57,7 @@ test("Name CI's test report, and a story's PR checks finishing prove its criteri
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();
@@ -66,7 +66,7 @@ test("Name CI's test report, and a story's PR checks finishing prove its criteri
     await linkTests(file);
 
     // AC1: the user names the artifact CI uploads its JUnit report in.
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     await page
       .getByRole("navigation", { name: "Settings pages" })
       .getByRole("list", { name: "Project" })
@@ -79,7 +79,7 @@ test("Name CI's test report, and a story's PR checks finishing prove its criteri
     await checks.getByRole("textbox", { name: "CI test report" }).press("Enter");
     await expect(checks.getByText("Saved")).toBeVisible();
     await expect.poll(() => readFile(join(repo.dir, ".featra", "config.yaml"), "utf8")).toContain("testReportArtifact");
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
 
     // The story goes to review: its branch is pushed and its PR opened.

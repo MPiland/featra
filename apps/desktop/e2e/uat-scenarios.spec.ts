@@ -15,12 +15,12 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 const BRANCH = "feature/2-ship";
 const CARD = ".featra/cards/FEAT-2-ship.md";
 const AT = "2026-12-01T09:00:00Z";
 
-const nav = (page: Page) => page.getByRole("navigation", { name: "Featra" });
 const uatPage = (page: Page) => page.getByRole("region", { name: UAT_COPY.view });
 /** The feature's card where its branch is checked out: its owner copy, which the user's Accept and the Tester edit. */
 const onBranch = async (side: string) => parseCard(await readFile(join(side, CARD), "utf8"));
@@ -75,7 +75,7 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
     await atReviewSize(first.app, page);
 
     // The user accepts the feature's last story from its Work row.
-    await nav(page).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Ship", exact: true }).click();
     await page
       .getByRole("row", { name: /Ship it/ })
@@ -88,7 +88,7 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
     expect(saved.extraSections.find((s) => s.heading === "Scenarios")?.content).toContain("Story: STORY-2");
 
     // AC3: the UAT view lists the feature, ready to test, and its run lists the scenario with the story it comes from.
-    await nav(page).getByRole("button", { name: UAT_COPY.view }).click();
+    await openView(page, UAT_COPY.view);
     const item = uatPage(page).locator('.uat-item[data-feature="FEAT-2"]');
     await expect(item).toContainText(`${UAT_COPY.status.ready} · ${UAT_COPY.count(1)}`, { timeout: 30_000 });
     await uxShot(page, "feat11-uat-list", item);
@@ -106,7 +106,7 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
     await uxShot(page, "feat11-card-uat", line);
 
     // AC5: the feature waits at UAT instead of going to the merge to main.
-    await nav(page).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     // From the feature's row: the card pane, still open, has its own Review.
     await page.getByRole("table", { name: "No epic" }).getByRole("button", { name: "Review FEAT-2" }).click();
     const review = page.getByRole("region", { name: "Review FEAT-2" });
@@ -116,16 +116,14 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
     await expect(review.getByRole("button", { name: "Approve FEAT-2" })).toBeDisabled();
 
     // AC4: the Inbox says the feature is ready to test, and opens its run.
-    await nav(page)
-      .getByRole("button", { name: /^Inbox/ })
-      .click();
+    await openView(page, "Inbox");
     const ready = page.locator("li.inbox-item[data-ready]");
     await expect(ready).toContainText(UAT_COPY.inboxReady("FEAT-2"), { timeout: 30_000 });
     await ready.getByRole("button", { name: UAT_COPY.openRun }).click();
     await expect(run).toBeVisible();
 
     // AC1: the switch in Project settings is on.
-    await nav(page).getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     const pages = page.getByRole("navigation", { name: "Settings pages" });
     await pages.getByRole("list", { name: "Project" }).getByRole("button", { name: "Workflow" }).click();
     const setting = page.getByRole("region", { name: UAT_COPY.view });
@@ -137,7 +135,7 @@ test("Accept a feature's last story with UAT on: a Tester writes its scenarios, 
     // the scenarios are still being written starts no second Tester is uat-service.test.ts's to prove.
     const second = await launch(userData.dir, env);
     running = second.app;
-    await nav(second.page).getByRole("button", { name: UAT_COPY.view }).click();
+    await openView(second.page, UAT_COPY.view);
     const again = uatPage(second.page).locator('.uat-item[data-feature="FEAT-2"]');
     await expect(again).toContainText(UAT_COPY.count(1), { timeout: 30_000 });
     expect((await onBranch(side)).history.filter((e) => e.field === "uat" && e.to === "writing")).toHaveLength(1);

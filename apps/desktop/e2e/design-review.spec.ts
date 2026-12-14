@@ -8,6 +8,7 @@ import { git, project } from "./draft-project.ts";
 import { freePort, proofSettings, setProof } from "./proof-setup.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-73: before a story with screenshots moves to Acceptance, the Dev Lead that delegated it reviews them. The real
@@ -70,7 +71,7 @@ async function startStory(page: Page, dir: string) {
 }
 
 async function openWork(page: Page) {
-  await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+  await openView(page, "Work");
   // The Work list's feature-group toggle: the Dev Lead's chat is also named "Shaping".
   await page.getByRole("main", { name: "Work" }).getByRole("button", { name: "Shaping", exact: true }).click();
 }

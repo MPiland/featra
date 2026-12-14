@@ -13,6 +13,7 @@ import { git } from "./draft-project.ts";
 import { decisions } from "./knowledge-decisions.ts";
 import { githubApp, provenStory } from "./proven-story.ts";
 import { uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-99: under Read only, a story's handed-in knowledge changes hold nothing back: the story merges into its
@@ -56,10 +57,7 @@ test("a finished story's knowledge waits in the Inbox: unticked dropped, edited 
 
     // Once finished, the changes are one Inbox item, each listed by file, ticked; the story's worktree is gone.
     await expect.poll(() => existsSync(folder), { timeout: 30_000 }).toBe(false);
-    await page
-      .getByRole("navigation", { name: "Featra" })
-      .getByRole("button", { name: /^Inbox/ })
-      .click();
+    await openView(page, "Inbox");
     const item = page.locator(`li[data-knowledge="${id}"]`);
     await expect(item.getByText(KNOWLEDGE_INBOX_COPY.kind)).toBeVisible({ timeout: 30_000 });
     const review = item.getByRole("region", { name: KNOWLEDGE_REVIEW_COPY.heading });

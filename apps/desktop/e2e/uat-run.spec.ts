@@ -17,6 +17,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 const BRANCH = "feature/2-ship";
 const CARD = ".featra/cards/FEAT-2-ship.md";
@@ -30,14 +31,13 @@ const scenario = (title: string) => ({
   story: "STORY-2",
 });
 
-const nav = (page: Page) => page.getByRole("navigation", { name: "Featra" });
 const run = (page: Page) => page.getByRole("region", { name: "FEAT-2: Ship" });
 /** The scenario being run: a region named by its title. */
 const current = (page: Page, title: string) => run(page).getByRole("region", { name: title });
 
 /** Opens FEAT-2's run from the UAT view. */
 async function openRun(page: Page) {
-  await nav(page).getByRole("button", { name: UAT_COPY.view }).click();
+  await openView(page, UAT_COPY.view);
   const item = page.getByRole("region", { name: UAT_COPY.view }).locator('.uat-item[data-feature="FEAT-2"]');
   await item.getByRole("button", { name: UAT_COPY.openRun }).click({ timeout: 30_000 });
   await expect(run(page)).toBeVisible();

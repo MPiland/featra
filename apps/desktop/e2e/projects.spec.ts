@@ -34,7 +34,7 @@ async function fromSwitcher(page: Page, label: string) {
 }
 
 async function fromFileMenu(page: Page, label: string) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).hover();
   await page
     .locator("[role=menuitem]")
@@ -93,7 +93,7 @@ test.describe("STORY-19: switch, create and open projects", () => {
       await expect(titleProject(page)).toHaveText(`· ${firstName}`);
 
       // AC4: the File menu lists the project commands with their shortcuts.
-      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("menuitem", { name: "File", exact: true }).hover();
       const file = page.getByRole("menu").nth(1);
       expect((await menuLabels(file)).slice(1, 5)).toEqual([

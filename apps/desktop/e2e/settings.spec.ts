@@ -37,7 +37,7 @@ async function tabTo(page: Page, target: Locator, max = 40) {
 }
 
 async function chooseFromMenu(page: Page, ...path: string[]) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   const last = path.pop()!;
   for (const name of path) await page.getByRole("menuitem", { name, exact: true }).hover();
   await page

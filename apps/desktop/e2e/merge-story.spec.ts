@@ -8,6 +8,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-12: merging a Verified story into its feature. The real app, its real local server and real git; only the
@@ -36,7 +37,6 @@ test("Merge a Verified story: its PR merges with a merge commit, and its worktre
       [PATH_KEY]: [gh.bin, bin.path].join(delimiter),
     });
     running = app;
-    const nav = page.getByRole("navigation", { name: "Featra" });
 
     const draft = await draftInNewChat(page, "FEAT-2");
     await draft.getByRole("button", { name: "Approve", exact: true }).click();
@@ -44,7 +44,7 @@ test("Merge a Verified story: its PR merges with a merge commit, and its worktre
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

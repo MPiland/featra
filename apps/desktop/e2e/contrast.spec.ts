@@ -3,6 +3,7 @@ import { launch, tempProject, tempUserData } from "./app.ts";
 import { contrast, luminance, parseCssColor, resolve, sampleRenderedText, tokenColours } from "./contrast.ts";
 import { pressShortcut } from "./keys.ts";
 import { mac } from "./mac.ts";
+import { openView } from "./nav.ts";
 
 /**
  * AC4: the window follows the OS theme and meets WCAG AA. The OS theme is faked with prefers-color-scheme
@@ -54,7 +55,7 @@ test.describe("AC4: theme follows the OS and meets WCAG AA", () => {
         // with the sidebar collapsed.
         const problems: string[] = [];
         for (const name of ["Work", "Inbox", "Settings"]) {
-          await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name }).click();
+          await openView(page, name);
           problems.push(...(await failures(page)));
         }
         // Every Settings page (STORY-20), the project page showing an override with its mark and Reset button, and
@@ -84,7 +85,7 @@ test.describe("AC4: theme follows the OS and meets WCAG AA", () => {
         const menuItem = (name: string | RegExp) =>
           page.getByRole("menuitem", { name, exact: typeof name === "string" });
         for (const path of [["File"], ["Edit"], ["View"], ["Go"], ["Help", "Troubleshooting"]]) {
-          await page.getByRole("button", { name: "Menu" }).click();
+          await page.getByRole("button", { name: "Menu", exact: true }).click();
           for (const name of path) await menuItem(name).hover();
           await expect(page.getByRole("menu")).toHaveCount(path.length + 1);
           problems.push(...(await failures(page, { text: 6, icon: ICONS })));
@@ -97,7 +98,7 @@ test.describe("AC4: theme follows the OS and meets WCAG AA", () => {
           ["About Featra", ["Help", "About Featra"]],
           ["Reset App Data?", ["Help", "Troubleshooting", "Reset App Data…"]],
         ] as const) {
-          await page.getByRole("button", { name: "Menu" }).click();
+          await page.getByRole("button", { name: "Menu", exact: true }).click();
           for (const step of path.slice(0, -1)) await menuItem(step).hover();
           await menuItem(path.at(-1)!).click();
           const dialog = page.getByRole("dialog", { name });

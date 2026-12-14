@@ -8,6 +8,7 @@ import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { PLAIN_REPLY, PLAIN_SESSION } from "./fake-agent-plain.mjs";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 const AT = "2026-11-20T09:00:00Z";
 const LONG = "Spawn five agents that each report back in plain words when their story is done";
@@ -91,7 +92,7 @@ test("STORY-81: a chat's tools read in words, machine detail stays behind Detail
     await expect(log(page).locator(".more-details pre")).toHaveText(PLAIN_REPLY);
 
     // AC5: a feature with no stories says so; a long title shows whole on hover.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     const work = page.getByRole("region", { name: "Work list" });
     const empty = work.getByRole("row", { name: /Burn-up/ });
     await expect(empty).toContainText("No stories yet");

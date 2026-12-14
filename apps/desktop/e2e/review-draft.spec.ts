@@ -2,13 +2,14 @@ import { expect, test, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { cardFile as storyFile, project } from "./draft-project.ts";
+import { viewButton } from "./nav.ts";
 
 /**
  * STORY-49: the Dev Lead drafts a feature and the user reviews it in the same chat. The real app, its real local
  * server, the real MCP process and real git; only the platform and the agent are faked (agent.ts), as in draft.spec.ts.
  */
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
-const work = (page: Page) => page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" });
+const work = (page: Page) => viewButton(page, "Work");
 const pane = (page: Page, id: string) => page.getByRole("complementary", { name: `${id} card` });
 
 test("the chat that drafts shows the draft beside it, takes the feature's name, reopens from Work, and an edit saves with history", async () => {

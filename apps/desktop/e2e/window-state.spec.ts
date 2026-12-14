@@ -51,7 +51,7 @@ async function expectSizeButton(page: Page, label: string, icon: "maximize" | "r
 }
 
 async function fullScreenChecked(page: Page) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "View", exact: true }).hover();
   const checked = await page.getByRole("menuitemcheckbox", { name: /^Full Screen/ }).getAttribute("aria-checked");
   await page.keyboard.press("Escape");

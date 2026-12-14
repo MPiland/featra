@@ -5,6 +5,7 @@ import { launch, tempUserData } from "./app.ts";
 import { composer, draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 const FEATURE = "feature/2-shaping";
 const CARD = `${FEATURE}:.featra/cards/FEAT-2-shaping.md`;
@@ -39,7 +40,7 @@ test("Not yet with a reason: Changes asked shows, the Dev Lead marks it handled,
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain(FEATURE);
 
     // AC1: "Not yet" beside Approve takes the reason.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const screen = page.getByRole("region", { name: "Review FEAT-2" });
     const approve = screen.getByRole("button", { name: "Approve FEAT-2" });
@@ -78,7 +79,7 @@ test("Not yet with a reason: Changes asked shows, the Dev Lead marks it handled,
     expect(changesOf(parseCard(git(repo.dir, "show", CARD)))?.reply?.text).toBe(REPLY);
 
     // The review screen shows the reply, and "Changes asked" is gone.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const made = screen.getByRole("region", { name: "Changes made" });
     await expect(made).toContainText(REPLY, { timeout: 30_000 });

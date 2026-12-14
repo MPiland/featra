@@ -4,6 +4,7 @@ import { browserUrl, inBrowserPage } from "./browser-page.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * The FEAT-10 journeys' way in (STORY-74, STORY-75): FEAT-2 drafted, approved and started, its story started, and the
@@ -16,7 +17,7 @@ export async function openStoryBrowser(app: ElectronApplication, page: Page, rep
   await draft.getByRole("button", { name: "Start", exact: true }).click();
   await expect.poll(() => git(repo, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-  await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+  await openView(page, "Work");
   await page.getByRole("button", { name: "Shaping", exact: true }).click();
   const row = page.getByRole("row", { name: /Draft a feature/ });
   await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

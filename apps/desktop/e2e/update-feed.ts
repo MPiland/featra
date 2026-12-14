@@ -53,7 +53,7 @@ export const feedEnv = (repo: string, mode?: "install" | "notify") => ({
 
 /** Help > Check for Updates from the window's menu; its dialog. */
 export async function checkForUpdates(page: Page) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Help", exact: true }).hover();
   await page.getByRole("menuitem", { name: "Check for Updates" }).click();
   return page.getByRole("dialog", { name: "Check for Updates" });

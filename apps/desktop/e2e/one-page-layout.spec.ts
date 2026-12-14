@@ -7,6 +7,7 @@ import { git, project } from "./draft-project.ts";
 import { pressShortcut } from "./keys.ts";
 import { proofSettings } from "./proof-setup.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView, viewButton } from "./nav.ts";
 
 const AT = "2026-11-12T09:00:00Z";
 const SHOTS = "test-results/shots";
@@ -46,9 +47,9 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
     const nav = page.getByRole("navigation", { name: "Featra" });
 
     // AC3: Artifacts and Plugins are not offered, in the sidebar or the Go menu.
-    await expect(nav.getByRole("button", { name: "Work" })).toBeVisible();
+    await expect(viewButton(page, "Work")).toBeVisible();
     for (const name of ["Artifacts", "Plugins"]) await expect(nav.getByRole("button", { name })).toHaveCount(0);
-    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("menuitem", { name: "Go", exact: true }).hover();
     const item = (name: string) => page.locator("[role=menuitem]").filter({ hasText: new RegExp(`^${name}`) });
     await expect(item("Inbox")).toBeVisible();
@@ -58,14 +59,14 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
     await expect(item("Inbox")).toHaveCount(0);
 
     // AC1: Work stays full width; it is no page.
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     const work = page.getByRole("region", { name: "Work list" });
     await expect(work).toBeVisible();
     await expect(page.locator(".page")).toHaveCount(0);
     const workWidth = (await work.boundingBox())!.width;
 
     // AC2: the empty Inbox has its header and says what will show up there.
-    await nav.getByRole("button", { name: "Inbox" }).click();
+    await openView(page, "Inbox");
     const inbox = page.getByRole("region", { name: "Inbox" });
     await expect(inbox.getByRole("heading", { name: "Inbox", level: 2 })).toBeVisible();
     await expect(inbox.getByText("Nothing is waiting for you.")).toBeVisible();
@@ -82,7 +83,7 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
     await expect.poll(() => readFile(join(repo.dir, ".featra", "config.yaml"), "utf8")).toContain(SHOTS);
     expect(await column(page)).toEqual(inboxColumn);
     await pressShortcut(page, "reload");
-    await expect(nav.getByRole("button", { name: "Work" })).toBeVisible();
+    await expect(viewButton(page, "Work")).toBeVisible();
     await expect((await proofSettings(page)).getByRole("textbox", { name: "Test screenshots folder" })).toHaveValue(
       SHOTS,
     );
@@ -98,7 +99,7 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
 
     // AC1: a feature's review, from its row in Work. The setup page is shown in Work (STORY-42): Skip leaves it.
     await setup.getByRole("button", { name: "Skip" }).click();
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const review = page.getByRole("region", { name: "Review FEAT-2" });
     await expect(review.getByRole("heading", { name: "FEAT-2 Review" })).toBeVisible();
