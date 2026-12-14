@@ -77,5 +77,6 @@ person previews is theirs, as Work's layout is (`work-layout.ts`).
 - On quit every dev server is stopped first and at once (host-gone.ts), its process kept until it exits; the panes
   then close, each waiting up to 3 s for its server to end before removing its checkout. A feature preview's
   temporary worktree whose server hadn't ended is removed when its project next opens: the `featra-feature-preview-*`
-  worktrees in `git worktree list` are swept then.
+  worktrees in `git worktree list` are swept then, by the checks' rule (ADR 0068): only those whose owner process has
+  ended, or older than a day, so another running Featra's preview stays (BUG-64).
 - One pane per window: opening it for another card replaces the first, and lets its dev server go.
