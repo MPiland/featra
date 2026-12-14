@@ -21,6 +21,7 @@ describe("the Featra MCP over stdio", () => {
       "start_feature",
       "spawn_session",
       "update_card",
+      "hand_in_knowledge",
       "message_session",
       "propose_check_command",
       "request_merge",

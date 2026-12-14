@@ -125,7 +125,13 @@ describe("AC5: a story's opening brief is collapsed to its title", () => {
     ...cardOf({ id: "STORY-9", type: "story", status: "In Progress", title: "Say hi" }),
     description: "Do it.",
   };
-  const brief = storyFirstMessage({ card, branch: "featra/story-9", worktree: "/w/STORY-9", brief: "Mind the paths." });
+  const brief = storyFirstMessage({
+    card,
+    branch: "featra/story-9",
+    worktree: "/w/STORY-9",
+    brief: "Mind the paths.",
+    knowledge: "propose",
+  });
 
   it("shows the story's id and title, and the full brief one click away", async () => {
     const app = await replied("ok");

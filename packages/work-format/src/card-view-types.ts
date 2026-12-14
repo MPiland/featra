@@ -3,8 +3,9 @@
  * the checks for data that crosses the socket only, so the client can import it without the card parser.
  */
 import { normalizeCardChecks, type CardChecks } from "./checks-types.ts";
-import { isCiRunOf, normalizeCardPr, type CardPr } from "./prs-types.ts";
+import { isCiRunOf, isCommitChecksOf, normalizeCardPr, type CardPr } from "./prs-types.ts";
 import { normalizeDesignReview, type DesignReviewView } from "./design-review-types.ts";
+import { normalizeReviewItems, type KnowledgeReviewItem } from "./knowledge-review-types.ts";
 import { normalizeProofNote, type ProofNote } from "./proof-types.ts";
 import {
   AC_PROOFS,
@@ -25,10 +26,12 @@ export type { AcProof } from "./evidence-ladder.ts";
 export const LOCAL_RUN = "local";
 
 /**
- * A proving run Featra keeps and shows for a card whose PR is at `pr`: `local`, or a GitHub Actions run in that PR's
- * repository. Any other link, as an edited card might hold, is refused, so the card never offers it to open.
+ * A proving run Featra keeps and shows for a card whose PR is at `pr`: `local`, a GitHub Actions run in that PR's
+ * repository, or a commit's checks page on GitHub (in that repository too, when there is a PR), which a bug's proof
+ * from CI links to (STORY-100). Any other link, as an edited card might hold, is refused, so the card never offers it.
  */
-export const isRun = (run: unknown, pr: string | null): run is string => run === LOCAL_RUN || isCiRunOf(pr, run);
+export const isRun = (run: unknown, pr: string | null): run is string =>
+  run === LOCAL_RUN || isCiRunOf(pr, run) || isCommitChecksOf(pr, run);
 
 export interface CardViewAc {
   text: string;
@@ -62,6 +65,13 @@ export interface CardEvidence {
   verified: boolean;
   proven: boolean;
   accepted: boolean;
+}
+
+/** One knowledge file a handed-in story changes (STORY-97), and each change as the Accept view lists it. */
+export interface KnowledgeGroup {
+  /** The file, as the project names it ("NOTES.md"), or "docs/adr/" for new ADRs. */
+  file: string;
+  changes: { label: string; text: string }[];
 }
 
 /** A story under a feature: what the pane lists so each can be opened. */
@@ -105,6 +115,16 @@ export interface CardView {
   prState?: CardPr;
   /** True on a story waiting in Acceptance, which Accept and Send back apply to (STORY-23); absent otherwise. */
   awaiting?: true;
+  /** True on an accepted story still in Acceptance that isn't Verified, which Send back clears (STORY-98). */
+  sendBack?: true;
+  /** True on a bug waiting while its feature's branch has no checkout (STORY-98): Accept commits onto that branch. */
+  acceptOnBranch?: true;
+  /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
+  knowledge?: KnowledgeGroup[];
+  /** On a story or bug waiting in Acceptance, its hand-in's changes waiting for review (STORY-98); absent when none. */
+  review?: KnowledgeReviewItem[];
+  /** On a bug, how many of its hand-in's changes wait for the Inbox, which they reach with STORY-100; absent when none. */
+  inboxWaits?: number;
   /** True on an approved feature, which Start can give its branch (STORY-52); absent otherwise. */
   startable?: true;
   /** True on a Verified story in its own worktree, which Merge can merge into its feature (STORY-12); absent otherwise. */
@@ -140,78 +160,16 @@ export const CONTAINER_STATUS_LABELS: Readonly<Record<string, string>> = {
   cancelled: "Cancelled",
 };
 
-/** Fields edited as text: the whole field, or one AC or task by its index. */
-export type CardTextField = "title" | "description" | "notes";
-export type CardItemField = "ac" | "task";
-
-/**
- * One change from the pane. `from` is the value the pane showed: when the owner's copy has another value now, the
- * edit is refused rather than written over it.
- */
-export type CardEdit =
-  | { field: CardTextField; from: string; to: string }
-  | { field: CardItemField; index: number; from: string; to: string }
-  | { field: "status"; from: string; to: string }
-  | { field: "parent"; from: string | null; to: string | null };
+export * from "./card-params.ts";
 
 export type CardUpdateResult = { ok: true; view: CardView } | { ok: false; error: string; view: CardView | null };
 
-const TEXT_FIELDS: readonly CardTextField[] = ["title", "description", "notes"];
-const ITEM_FIELDS: readonly CardItemField[] = ["ac", "task"];
 const TYPES: readonly CardView["type"][] = ["epic", "feature", "story", "bug"];
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const textOrNull = (v: unknown) => (typeof v === "string" ? v : null);
-const isText = (v: unknown): v is string => typeof v === "string";
-const isTextOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
-const isIndex = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const list = <T>(raw: unknown, item: (r: Record<string, unknown>) => T): T[] =>
   Array.isArray(raw) ? raw.filter(isRecord).map(item) : [];
-
-/** A `CardEdit` read from the socket, or null when it isn't one. */
-export function parseCardEdit(raw: unknown): CardEdit | null {
-  if (!isRecord(raw)) return null;
-  const { field, from, to } = raw;
-  if (isOneOf(TEXT_FIELDS, field) && isText(from) && isText(to)) return { field, from, to };
-  if (isOneOf(ITEM_FIELDS, field) && isIndex(raw.index) && isText(from) && isText(to))
-    return { field, index: raw.index, from, to };
-  if (field === "status" && isText(from) && isText(to)) return { field, from, to };
-  if (field === "parent" && isTextOrNull(from) && isTextOrNull(to)) return { field, from, to };
-  return null;
-}
-
-/** The `{ dir, id }` params of `card.watch`, or null. */
-export function cardParams(params: unknown): { dir: string; id: string } | null {
-  if (!isRecord(params) || typeof params.dir !== "string" || !params.dir) return null;
-  return typeof params.id === "string" && params.id ? { dir: params.dir, id: params.id } : null;
-}
-
-/** The `{ dir, id, held }` params of `story.hold`, or null. */
-export function holdParams(params: unknown): { dir: string; id: string; held: boolean } | null {
-  const p = cardParams(params);
-  return p && isRecord(params) && typeof params.held === "boolean" ? { ...p, held: params.held } : null;
-}
-
-/** The `{ dir, id, edit }` params of `card.update`, or null. */
-export function cardUpdateParams(params: unknown): { dir: string; id: string; edit: CardEdit } | null {
-  const p = cardParams(params);
-  const edit = isRecord(params) ? parseCardEdit(params.edit) : null;
-  return p && edit ? { ...p, edit } : null;
-}
-
-/** The `{ dir, id, reason }` params of `draft.sendBack`, or null. An empty reason is the method's to refuse. */
-export function sendBackParams(params: unknown): { dir: string; id: string; reason: string } | null {
-  const p = cardParams(params);
-  return p && isRecord(params) && typeof params.reason === "string" ? { ...p, reason: params.reason } : null;
-}
-
-/** The `{ dir, id, reason, addCriterion }` params of `story.sendBack`, or null. An empty reason is the method's to refuse. */
-export function storySendBackParams(
-  params: unknown,
-): { dir: string; id: string; reason: string; addCriterion: boolean } | null {
-  const p = sendBackParams(params);
-  return p && isRecord(params) ? { ...p, addCriterion: params.addCriterion === true } : null;
-}
 
 const option = (r: Record<string, unknown>): CardOption => ({ value: textOrNull(r.value), label: text(r.label) });
 
@@ -224,6 +182,21 @@ const prOf = (raw: unknown): { prState?: CardPr } => {
   const prState = normalizeCardPr(raw);
   return prState ? { prState } : {};
 };
+
+/** The Accept view's knowledge changes (STORY-97), when there are any. */
+function knowledgeOf(raw: unknown): { knowledge?: KnowledgeGroup[] } {
+  const groups = list(raw, (g) => ({
+    file: text(g.file),
+    changes: list(g.changes, (c) => ({ label: text(c.label), text: text(c.text) })),
+  }));
+  return groups.length > 0 ? { knowledge: groups } : {};
+}
+
+/** The Accept view's changes waiting for review (STORY-98), when there are any. */
+function reviewOf(raw: unknown): { review?: KnowledgeReviewItem[] } {
+  const items = normalizeReviewItems(raw);
+  return items.length > 0 ? { review: items } : {};
+}
 
 /** A view's design review as a spread: empty when it has none or it is malformed. */
 function designReviewOf(raw: unknown): { designReview?: DesignReviewView } {
@@ -278,6 +251,8 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...checksOf(raw.checks),
     ...prOf(raw.prState),
     ...(raw.awaiting === true ? { awaiting: true as const } : {}),
+    ...(raw.sendBack === true ? { sendBack: true as const } : {}),
+    ...(raw.acceptOnBranch === true ? { acceptOnBranch: true as const } : {}),
     ...(raw.startable === true ? { startable: true as const } : {}),
     ...(raw.mergeable === true ? { mergeable: true as const } : {}),
     ...(raw.abandonable === true ? { abandonable: true as const } : {}),
@@ -285,6 +260,9 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...(raw.preview === true ? { preview: true as const } : {}),
     ...(raw.browser === true ? { browser: true as const } : {}),
     ...designReviewOf(raw.designReview),
+    ...knowledgeOf(raw.knowledge),
+    ...reviewOf(raw.review),
+    ...(typeof raw.inboxWaits === "number" && raw.inboxWaits > 0 ? { inboxWaits: raw.inboxWaits } : {}),
     ...uatViewOf(raw.uat),
     ...(typeof raw.mergedInto === "string" && raw.mergedInto ? { mergedInto: raw.mergedInto } : {}),
     ...(typeof raw.held === "boolean" ? { held: raw.held } : {}),

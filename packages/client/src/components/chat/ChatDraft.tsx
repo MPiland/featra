@@ -65,6 +65,7 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
     to?.focus();
   });
 
+  const openCard = (id: string | undefined) => id && setShown({ kind: "card", id, focus: true });
   const close = () => {
     const fromProgress = shown?.kind === "progress" || (shown?.kind === "card" && shown.progress !== undefined);
     refocus.current = fromProgress ? "progress" : "review";
@@ -105,6 +106,7 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
           story={
             storyTurn && {
               ...storyTurn,
+              review: storyTurn.reviewFirst ? () => openCard(view.chat.story) : undefined,
               actions: {
                 stop: (id) => work.stopStory(view.dir, id),
                 resume: (id) => work.resumeStory(view.dir, id),

@@ -57,7 +57,7 @@ export interface UatDeps {
   bugs?: UatBackDeps["bugs"];
   /**
    * Whether project `dir`'s agents get the Featra tools a Tester saves with: the MCP is on and its knowledge isn't
-   * read-only, which withholds the whole MCP (agent-bridge's `attach`).
+   * read-only, under which the MCP lists only the hand-in (STORY-99).
    */
   tools: (dir: string) => Promise<boolean>;
   log: (message: string) => void;

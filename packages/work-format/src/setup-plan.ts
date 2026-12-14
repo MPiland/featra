@@ -11,6 +11,7 @@ export const SETUP_ITEM_IDS = [
   "context",
   "decisions",
   "openQuestions",
+  "notes",
   "adr",
   "changelog",
   "gitignore",

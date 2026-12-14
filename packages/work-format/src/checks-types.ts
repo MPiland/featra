@@ -92,6 +92,8 @@ export interface CardChecks {
   failedAcs: number[];
   /** The last run's own words about linked tests that couldn't run (no command set, file missing), else null. */
   note: string | null;
+  /** Where a bug's checks run, when that depends on whether a PR includes its commit (STORY-100). */
+  where?: string;
 }
 
 /** The longest wait between PR reads a project can set, in minutes. */
@@ -135,12 +137,14 @@ export function normalizeCardChecks(raw: unknown): CardChecks | undefined {
         output: text(raw.last.output),
       }
     : null;
+  const where = textOrNull(raw.where);
   return {
     running: raw.running === true,
     idle: textOrNull(raw.idle),
     last,
     failedAcs: Array.isArray(raw.failedAcs) ? raw.failedAcs.filter((n): n is number => typeof n === "number") : [],
     note: textOrNull(raw.note),
+    ...(where ? { where } : {}),
   };
 }
 

@@ -15,13 +15,14 @@ import type { CopyActions } from "./copy-actions.ts";
 import type { DraftActions } from "./draft-actions.ts";
 import type { DraftReview } from "./draft-review.ts";
 import type { FeatureStart } from "./feature-start.ts";
+import type { KnowledgeInbox } from "./knowledge-inbox.ts";
 import type { StorySpawn } from "./story-spawn.ts";
 import type { StoryAcceptance } from "./story-acceptance.ts";
 import type { StoryMerge } from "./story-merge.ts";
 import type { StoryAbandon } from "./story-abandon.ts";
 import type { StoryHold } from "./story-hold.ts";
 import type { CheckSettings } from "./check-settings.ts";
-import type { StoryChecks } from "./story-checks.ts";
+import type { WorkChecks } from "./work-checks.ts";
 import type { StoryPrs } from "./story-prs.ts";
 import type { StoryStop } from "./story-stop.ts";
 import type { Git } from "./git.ts";
@@ -54,7 +55,7 @@ export interface ApiDeps {
   bugs?: Pick<BugFiling, "propose" | "file">;
   /** Why a story's session takes no message from the user now: it is merging or being abandoned. */
   busy?: (dir: string, id: string) => string | null;
-  checks: StoryChecks;
+  checks: Pick<WorkChecks, "checksFor" | "rerun" | "focus">;
   checkSettings: CheckSettings;
   prs: Pick<StoryPrs, "prState" | "decorate" | "createPr" | "focus">;
   chats: ChatManager;
@@ -65,6 +66,8 @@ export interface ApiDeps {
   needs?: ChatApiDeps["needs"];
   /** The features ready to test, for the Inbox; New chat's roles; and "Write scenarios again" (STORY-93). */
   uat?: ChatApiDeps["uat"] & FeatureApiDeps["uat"];
+  /** The finished work's knowledge to review in the Inbox, and its Approve and Dismiss (STORY-99). */
+  knowledge?: ChatApiDeps["knowledge"] & Pick<KnowledgeInbox, "approve" | "dismiss">;
   /** Reads the images a message is sent with (STORY-76). */
   images?: ChatApiDeps["images"];
   /** Reads a sent screenshot for the thread (STORY-76). */

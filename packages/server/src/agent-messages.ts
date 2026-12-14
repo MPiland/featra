@@ -10,6 +10,8 @@ export const AGENT_MESSAGES = {
   noSpawn: "Starting a story isn't available.",
   updateReadOnly: "Updating cards is off: this project's knowledge setting is read-only.",
   noUpdate: "Updating cards isn't available.",
+  /** Under Read only an agent may only hand in, for the Inbox (STORY-99). */
+  noHandIn: "Handing in knowledge isn't available.",
   noMessage: "Messaging a story isn't available.",
   noPropose: "Proposing a check command isn't available.",
   noMerge: "Asking to merge a story isn't available.",

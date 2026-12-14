@@ -2,7 +2,7 @@
  * A card as the card pane shows it (ADR 0017): its text, evidence marks, each AC's proof, and the status and parent
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
-import { awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
+import { acceptedUnverified, acceptsOnBranch, awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
@@ -23,6 +23,9 @@ import type { OwnedCard } from "./owner-copies.ts";
 import { holdOf } from "./story-hold.ts";
 import { CANCELLED, type Card } from "./types.ts";
 import { uatOf } from "./uat.ts";
+import { acceptKnowledge, handInOf } from "./knowledge-card.ts";
+import { waitsForInbox } from "./knowledge-inbox.ts";
+import { acceptReview } from "./knowledge-review.ts";
 
 /**
  * Why the card can't be edited, or null when it can. Edits go to the owner's copy only (ADR 0002), on disk, so the
@@ -89,6 +92,7 @@ export function buildCardView(
   const draftChat = card.type === "feature" && needsReview(card) ? draftedBy(card) : null;
   const readOnly = readOnlyReason(owned, checkedOut, ctx.config.baseBranch);
   const canSendBack = readOnly === null && sendBackRefusal(card, card.id, ctx.config) === null;
+  const onBranch = awaiting && readOnly !== null && acceptsOnBranch(owned);
   const gaps = evidenceGaps({
     type: card.type,
     inReview,
@@ -99,11 +103,17 @@ export function buildCardView(
     awaiting,
     canSendBack,
     readOnly: readOnly !== null,
+    // A bug's checks run, and its Accept is made, on its branch wherever it is (STORY-98, STORY-100).
+    ...(card.type === "bug"
+      ? { still: onBranch ? (["run-checks", "accept"] as const) : (["run-checks"] as const) }
+      : {}),
   });
   const held = holdOf(owned, ctx.config, readOnly === null);
   const notMerged = card.type === "story" ? notMergedOf(card) : null;
   const mergedInto = card.history.findLast((e) => e.field === "merged")?.to ?? null;
   const uat = uatOf(card, ctx.cards, ctx.config);
+  const knowledge = awaiting ? acceptKnowledge(card) : null;
+  const review = awaiting ? acceptReview(card) : null;
   return {
     id: card.id,
     type: card.type,
@@ -132,6 +142,11 @@ export function buildCardView(
     ...(checks ? { checks } : {}),
     ...(prState ? { prState } : {}),
     ...(awaiting ? { awaiting: true as const } : {}),
+    ...(onBranch ? { acceptOnBranch: true as const } : {}),
+    ...(canSendBack && acceptedUnverified(card, ctx.config) ? { sendBack: true as const } : {}),
+    ...(knowledge ? { knowledge } : {}),
+    ...(review ? { review } : {}),
+    ...(waitsForInbox(card, ctx.config) ? { inboxWaits: handInOf(card)?.pending.length ?? 0 } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),
     ...(mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { mergeable: true as const } : {}),
     ...(abandonRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { abandonable: true as const } : {}),

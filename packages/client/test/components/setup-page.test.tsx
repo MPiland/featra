@@ -65,7 +65,7 @@ describe("AC3: one Set up does it all through the server", () => {
     await user.click(box("open-questions.md"));
     await user.click(await button("Set up"));
     await result();
-    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,adr,changelog,gitignore`]);
+    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,notes,adr,changelog,gitignore`]);
   });
 
   it("asks for kept files too, so the result can list them as kept", async () => {
@@ -75,7 +75,7 @@ describe("AC3: one Set up does it all through the server", () => {
     });
     await user.click(await button("Set up"));
     await result();
-    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,openQuestions,adr,changelog`]);
+    expect(actions()).toEqual([`setup:${PROJECT.dir}:context,decisions,openQuestions,notes,adr,changelog`]);
   });
 
   it("writes the workflow settings changed on the page to the project, after setup", async () => {

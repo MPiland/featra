@@ -20,6 +20,7 @@ import {
   reasonAsCriterion,
   recordEvidence,
   sendBackMessage,
+  sendBackRefusal,
   sentBackStory,
   serializeCard,
   settleDone,
@@ -45,9 +46,17 @@ describe("awaiting acceptance (AC1)", () => {
     expect(awaitingAcceptance(moves(story("STORY-1", "FEAT-1"), [1, stage]), config)).toBe(false);
   });
 
-  it("is not a bug, or a story in a project with no Acceptance stage", () => {
+  // STORY-98 widened Accept to bugs ("Bugs work the same"): STORY-23's "is not a bug" is that story's rule reversed.
+  it("is a bug in Acceptance too, which takes Accept but not Send back (STORY-98)", () => {
     const bug = moves(story("BUG-1", "FEAT-1", { type: "bug" }), [1, "Acceptance"]);
-    expect(awaitingAcceptance(bug, config)).toBe(false);
+    expect(awaitingAcceptance(bug, config)).toBe(true);
+    expect(acceptanceRefusal(bug, "BUG-1", config)).toBeNull();
+    expect(sendBackRefusal(bug, "BUG-1", config)).toBe(ACCEPT_MESSAGES.notStory("BUG-1"));
+    expect(evidenceState(acceptedStory(bug, config, "user", at(5))).accepted).toBe(true);
+    expect(awaitingAcceptance(acceptedStory(bug, config, "user", at(5)), config)).toBe(false);
+  });
+
+  it("is not a story in a project with no Acceptance stage", () => {
     const stages = config.stages.filter((s) => s.name !== "Acceptance");
     expect(awaitingAcceptance(waiting(), { ...config, stages })).toBe(false);
   });
@@ -131,6 +140,16 @@ describe("settling to Done once Verified arrives (AC2, the rule STORY-11 and STO
   it.each(["In Progress", "In Review"])("only moves a story that waits in Acceptance, not one in %s", (stage) => {
     const card = verified(acceptedStory(moves(story("STORY-1", "FEAT-1"), [1, stage]), config, "user", at(5)));
     expect(settleDone(card, config, "system", at(6))).toBe(card);
+  });
+
+  it("moves a Verified bug on its own with acceptance off, and waits for Accept with it on (STORY-100)", () => {
+    const bug = verified(moves(story("BUG-1", "FEAT-1", { type: "bug" }), [1, "Acceptance"]));
+    const next = settleDone(bug, lenient, "system", at(6));
+    expect(next.status).toBe("Done");
+    expect(next.history.at(-1)).toMatchObject({ field: "status", to: "Done", by: "system" });
+    expect(settleDone(bug, config, "system", at(6))).toBe(bug);
+    const unverified = moves(story("BUG-2", "FEAT-1", { type: "bug" }), [1, "Acceptance"]);
+    expect(settleDone(unverified, lenient, "system", at(6))).toBe(unverified);
   });
 
   it("does nothing for a feature or when the project has no done stage", () => {

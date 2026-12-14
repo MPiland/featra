@@ -25,6 +25,7 @@ import { REPORT_BUG } from "./report-bug.ts";
 import { REQUEST_ACTION } from "./request-action.ts";
 import { PROPOSE_CHECK_COMMAND } from "./propose-check-command.ts";
 import { UPDATE_CARD } from "./update-card.ts";
+import { HAND_IN_KNOWLEDGE } from "./hand-in-knowledge.ts";
 import { WRITE_SUMMARY } from "./write-summary.ts";
 import { MARK_CHANGES_HANDLED } from "./mark-changes-handled.ts";
 import { SAVE_SCENARIOS } from "./save-scenarios.ts";
@@ -234,6 +235,7 @@ export const TOOLS: readonly Tool[] = [
   START_FEATURE,
   SPAWN_SESSION,
   UPDATE_CARD,
+  HAND_IN_KNOWLEDGE,
   MESSAGE_SESSION,
   PROPOSE_CHECK_COMMAND,
   REQUEST_MERGE,

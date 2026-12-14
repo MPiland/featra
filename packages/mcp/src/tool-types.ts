@@ -7,6 +7,8 @@ import type {
   BugReport,
   DraftInput,
   DraftResult,
+  HandInInput,
+  HandInResult,
   LoggedEntry,
   LogInput,
   MessageInput,
@@ -34,6 +36,8 @@ export interface FeatraHost {
   spawn: (input: SpawnInput) => Promise<{ chat: string; queued: boolean }>;
   /** Reports progress on a card: the stage, ticks, tasks, a note and evidence links, all Reported (STORY-10). */
   update: (input: ReportInput) => Promise<{ card: string; changes: string[] }>;
+  /** Hands in a story's or bug's knowledge changes: written onto its branch, or kept for review (STORY-97). */
+  handIn: (input: HandInInput) => Promise<HandInResult>;
   /** The Dev Lead tells a story's session something, as its next turn (STORY-54). */
   message: (input: MessageInput) => Promise<{ story: string }>;
   /** The Dev Lead proposes the check command and linked-test command; the user confirms them in settings (STORY-56). */
@@ -61,6 +65,8 @@ export interface FeatraHost {
   requestAction: (input: ActionRequest, signal?: AbortSignal) => Promise<ActionOutcome>;
   /** Whether this chat's project has UAT on (STORY-93); off, `save_scenarios` isn't listed. */
   uatTools: () => Promise<boolean>;
+  /** Whether this chat's project's knowledge is read-only (STORY-99); then only `hand_in_knowledge` is listed. */
+  readOnly: () => Promise<boolean>;
   /** Whether this chat's agent has the browser tools (STORY-40); off, none of them is listed. */
   browserTools: () => Promise<boolean>;
   /** One call on the Browser pane (STORY-40); `signal` is the call's, so a host question it waits on ends with it. */
@@ -83,6 +89,8 @@ export interface Tool {
   browser?: true;
   /** A UAT tool (STORY-93): listed, and run, only while the chat's project has UAT on. */
   uat?: true;
+  /** Listed, and run, under Read only too (STORY-99): the hand-in, whose changes wait for the Inbox. */
+  readOnly?: true;
   /** What a failure that isn't a refusal (the server said no, or is gone) starts with. Default: "Not logged." */
   failed?: string;
 }

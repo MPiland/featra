@@ -53,6 +53,8 @@ export const SERVER_METHODS: readonly ServerMethod[] = [
   "story.stop",
   "story.resume",
   "story.accept",
+  "knowledge.approve",
+  "knowledge.dismiss",
   "story.merge",
   "story.hold",
   "story.abandonCheck",

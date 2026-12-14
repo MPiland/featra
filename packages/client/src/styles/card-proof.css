@@ -79,3 +79,108 @@
 .design-review-note {
   color: var(--tone);
 }
+
+/* The knowledge changes a story's hand-in wrote (STORY-97), in the Accept view: a heading, then each file and its
+   changes. */
+.knowledge-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.knowledge-changes-heading,
+.knowledge-file-name {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.knowledge-file-name {
+  color: var(--tx2);
+  font-family: var(--font-mono);
+}
+
+.knowledge-file ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
+.knowledge-file li {
+  word-break: break-word;
+}
+
+.knowledge-change-label {
+  color: var(--tx3);
+}
+
+/* The knowledge changes waiting for review (STORY-98), in the Accept view: listed as the written ones are, each with
+   a tick to keep it and Edit to reword it in place. An unticked change reads as dropped. */
+.knowledge-review-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.knowledge-review-count {
+  color: var(--tx3);
+}
+
+.knowledge-file .knowledge-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: 0;
+  list-style: none;
+}
+
+.knowledge-review-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.knowledge-review-row .checkbox {
+  flex: none;
+  margin-top: var(--space-0-5);
+}
+
+.knowledge-review-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.knowledge-review-item[data-kept="false"] .knowledge-review-text {
+  color: var(--tx3);
+  text-decoration: line-through;
+}
+
+/* Why the Inbox's Approve couldn't write a change (STORY-99): under it, as a note. */
+.knowledge-review-problem {
+  margin: var(--space-0-5) 0 0 var(--space-6);
+  color: var(--tone);
+}
+
+.knowledge-review-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2) var(--space-6);
+}
+
+.knowledge-review-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.knowledge-review-field-label {
+  color: var(--tx2);
+}
+
+.knowledge-review-edit-actions {
+  display: flex;
+  gap: var(--space-2);
+}

@@ -24,7 +24,7 @@ const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
 const upper = (v: unknown) => (typeof v === "string" ? v.toUpperCase() : "");
 
 /** One entry of `statusCheckRollup`: a check run (status, conclusion) or a commit status (state, and no conclusion). */
-function entryVerdict(entry: unknown): "passed" | "failed" | "pending" {
+export function entryVerdict(entry: unknown): "passed" | "failed" | "pending" {
   if (!isRecord(entry)) return "pending";
   if ("state" in entry && !("conclusion" in entry)) {
     const state = upper(entry.state);

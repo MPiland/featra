@@ -7,16 +7,21 @@ import {
   acceptedStory,
   appendHistory,
   autoMergeOn,
+  changeId,
   DEFAULT_CONFIG,
   evidenceState,
   mergedStory,
   mergeRefusal,
   mergesOnItsOwn,
+  nextHandIn,
   provenEvent,
+  recordAcceptance,
   recordEvidence,
   VERIFIED,
   withCheckEvidence,
+  withHandIn,
   type Card,
+  type KnowledgeChange,
   type OwnedCard,
   type OwnerLocation,
 } from "../src/index.ts";
@@ -58,6 +63,15 @@ describe("STORY-59 AC1: a Verified and Proven story merges on its own", () => {
     const done = acceptedStory(waiting, config, "user", at(5));
     expect(done.status).toBe("Done");
     for (const card of [waiting, done]) expect(mergesOnItsOwn(owned(card), config, true, true, AT)).toBe(true);
+  });
+
+  it("waits for Accept while knowledge changes wait for review, then merges (STORY-98)", () => {
+    const change: KnowledgeChange = { kind: "note", topic: "Unit suites", note: "Run them one at a time." };
+    const handIn = nextHandIn(null, "pending", [{ id: changeId(change), change, markers: [], removed: [] }]);
+    const waiting = withHandIn(checked(inReview("Acceptance"), true, [1, 2]), handIn);
+    expect(mergesOnItsOwn(owned(waiting), config, true, true, AT)).toBe(false);
+    const accepted = recordAcceptance(waiting, true, "user", at(5));
+    expect(mergesOnItsOwn(owned(accepted), config, true, true, AT)).toBe(true);
   });
 });
 

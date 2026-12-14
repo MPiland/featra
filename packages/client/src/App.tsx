@@ -226,7 +226,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                   answering={{ questions, answer: bridge.chats.answer }}
                 />
               }
-              counts={{ inbox: inbox.items.length + inbox.ready.length }}
+              counts={{ inbox: inbox.count }}
               uat={uat.on}
               switcher={
                 <ProjectSwitcher
@@ -279,11 +279,10 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                 />
               ) : view.id === "inbox" ? (
                 <InboxView
-                  items={inbox.items}
+                  {...inbox.view}
                   projects={projects.projects}
                   chats={bridge.chats}
                   onOpenChat={inbox.openChatIn}
-                  ready={inbox.ready}
                   onOpenRun={uat.openRunIn}
                 />
               ) : view.id === "uat" ? (

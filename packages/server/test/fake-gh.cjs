@@ -9,7 +9,20 @@ const { execFileSync } = require("node:child_process");
 
 const statePath = process.env.FAKE_GH_STATE;
 const read = () => JSON.parse(fs.readFileSync(statePath, "utf8"));
-const write = (state) => fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
+// Written whole, then renamed into place (BUG-65): a call or test reading it sees the old state or the new one.
+const write = (state) => {
+  const next = `${statePath}.${process.pid}.tmp`;
+  fs.writeFileSync(next, JSON.stringify(state, null, 2));
+  // On Windows the rename is refused while a reader has the file open: it is tried again shortly.
+  for (let tries = 0; ; tries++) {
+    try {
+      return fs.renameSync(next, statePath);
+    } catch (err) {
+      if (tries >= 200 || !["EPERM", "EACCES", "EBUSY"].includes(err.code)) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  }
+};
 const args = process.argv.slice(2);
 const input = args.includes("--input") ? fs.readFileSync(0, "utf8") : "";
 // A slow start (BUG-21): `gh pr view` is late to begin, as a process spawned under load is.
@@ -17,6 +30,9 @@ const slowStart = JSON.parse(fs.readFileSync(statePath, "utf8")).viewStartDelayM
 if (slowStart && args[0] === "pr" && args[1] === "view") {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, slowStart);
 }
+// A slow GitHub (PR #140): each `gh api` call answers late, as on a loaded CI runner.
+const apiDelay = JSON.parse(fs.readFileSync(statePath, "utf8")).apiDelayMs;
+if (apiDelay && args[0] === "api") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, apiDelay);
 fs.appendFileSync(`${statePath}.calls`, `${JSON.stringify({ args, input })}\n`);
 
 const out = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -209,6 +225,42 @@ if (first === "--version") {
       fs.writeFileSync(to, text);
     }
   }
+} else if (
+  first === "api" &&
+  /^repos\/[^/]+\/[^/]+\/commits\/[0-9a-f]+\/(check-runs|status|pulls)(\?|$)/.test(second)
+) {
+  // A commit's check runs, statuses and PRs (STORY-100); signed out, gh reads nothing.
+  if (!state.signedIn) fail("You are not logged into any GitHub hosts. To log in, run: gh auth login");
+  const [route, query = ""] = second.split("?");
+  const [, , , , sha, what] = route.split("/");
+  // GitHub has a commit once it is pushed: one `commitPulls` or `commitChecks` names. Of any other, as of one not
+  // pushed yet, it says it has none (HTTP 422), and its combined status is an empty pending one.
+  const known = sha in (state.commitPulls ?? {}) || sha in (state.commitChecks ?? {});
+  if (!known && what !== "status") {
+    const message = `No commit found for SHA: ${sha}`;
+    process.stdout.write(JSON.stringify({ message, documentation_url: "https://docs.github.com/rest", status: "422" }));
+    fail(`gh: ${message} (HTTP 422)`);
+  }
+  if (what === "pulls") {
+    const numbers = (state.commitPulls ?? {})[sha] ?? [];
+    // As the REST API lists a PR: its head branch and commit, its state, and when it merged.
+    const listed = (p) => ({
+      number: p.number,
+      html_url: p.url,
+      state: p.state === "OPEN" ? "open" : "closed",
+      merged_at: p.state === "MERGED" ? "2026-11-10T12:00:00Z" : null,
+      head: { ref: p.head, sha: p.headSha ?? tipOf(p.head) },
+    });
+    out(state.prs.filter((p) => numbers.includes(p.number)).map(listed));
+    process.exit(0);
+  }
+  // One page at a time, `per_page` (30 by default, at most 100) from `page` (1 by default), as GitHub pages them.
+  const params = new URLSearchParams(query);
+  const size = Math.min(Number(params.get("per_page") ?? 30), 100);
+  const page = (list) => list.slice((Number(params.get("page") ?? 1) - 1) * size).slice(0, size);
+  const at = (state.commitChecks ?? {})[sha] ?? { runs: [], statuses: [] };
+  if (what === "check-runs") out({ total_count: at.runs.length, check_runs: page(at.runs) });
+  else out({ state: "pending", total_count: at.statuses.length, statuses: page(at.statuses) });
 } else {
   fail(`unknown command: ${args.join(" ")}`);
 }

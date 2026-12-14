@@ -1,10 +1,12 @@
 import { createApi } from "./api.ts";
 import { createCardActions } from "./card-actions.ts";
 import { createCardReport } from "./card-report.ts";
+import { createKnowledgeHandIn } from "./knowledge-hand-in.ts";
+import { createKnowledgeInbox } from "./knowledge-inbox.ts";
 import { createDesignReviews } from "./design-reviews.ts";
 import { createCardLane } from "./card-lane.ts";
 import { createCheckSettings } from "./check-settings.ts";
-import { createStoryChecks } from "./story-checks.ts";
+import { createWorkChecks } from "./work-checks.ts";
 import { createFeatureEnd } from "./feature-end.ts";
 import { createUatAnnotations } from "./uat-annotations.ts";
 import { createUat } from "./uat-service.ts";
@@ -36,11 +38,8 @@ import { createStoryHold } from "./story-hold.ts";
 import { readAgentTools, readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
 import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
-import { createClaudeReader } from "./claude-reader.ts";
-import { createCodexReader } from "./codex-reader.ts";
-import { createRoleRegistry } from "./role-registry.ts";
 import { nodeRoleFs } from "./role-fs.ts";
-import { createRoleWatches } from "./role-watch.ts";
+import { createServiceRoles } from "./services-roles.ts";
 import { createWorkWatches } from "./work-watch.ts";
 import { createScanner } from "./work-scan.ts";
 import type { ServiceOptions, Services } from "./services-options.ts";
@@ -63,6 +62,7 @@ export function createServices({
   mcpEntry,
   mcpExecPath,
   logs,
+  handIns: handInDisk,
   interruptMs,
   ghCommand,
   ghTimeoutMs,
@@ -83,6 +83,8 @@ export function createServices({
   const lane = createCardLane();
   // How the services that reach GitHub run git and `gh`.
   const gh = { gitCommand, ghCommand, ghTimeoutMs };
+  // What most card services take: the project's scan, the clock and the card lane.
+  const at = { scan: watches.scan, now, lane };
   const copies = createCopyActions({ git: repoGit, scan: watches.scan, now, lane });
   const cards = createCardActions({
     scan: watches.scan,
@@ -93,22 +95,26 @@ export function createServices({
   });
   const checkSettings = createCheckSettings({ scan: watches.scan, now, dataDir, gitCommand, ghCommand, ghTimeoutMs });
   // What the services that watch open projects' stories and features share.
-  const watched = { scan: watches.scan, observe: watches.observe, allowed, settings: checkSettings, now, lane, log };
-  const checks = createStoryChecks({ ...watched, timeoutMs: checkTimeoutMs });
-  const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
-  const roles = createRoleRegistry({
-    fs: roleFs,
-    readers: [createClaudeReader(roleFs), createCodexReader(roleFs)],
+  const watched = {
+    scan: watches.scan,
+    observe: watches.observe,
+    allowed,
+    settings: checkSettings,
+    now,
+    lane,
     log,
-  });
-  const roleWatches = createRoleWatches(roles, log, roleWatchFolder);
+    gitCommand,
+  };
+  const checks = createWorkChecks({ ...watched, ...gh, timers: prTimers, timeoutMs: checkTimeoutMs });
+  const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
+  const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());
   // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
   const attachments = readableAttachments(dataDir, log);
   // The bridge needs the chats and the chats need the bridge to give each agent the MCP, so the manager reaches it late.
   const chats = createChatManager({
     providers: [createClaudeProvider(claude)],
-    roles,
+    roles: chatRoles,
     log,
     store,
     storyLimit: readMaxStoryAgents(dataDir),
@@ -127,7 +133,7 @@ export function createServices({
     gitCommand,
   });
   const starts = createFeatureStart({ scan: watches.scan, now, lane, gitCommand });
-  const spawns = createStorySpawn({ scan: watches.scan, now, lane, chats, gitCommand });
+  const spawns = createStorySpawn({ scan: watches.scan, now, lane, chats, gitCommand, knowledge });
   const ends = createStoryEndServices({
     scan: watches.scan,
     observe: watches.observe,
@@ -144,16 +150,11 @@ export function createServices({
     stopDevServer: (dir, id) => proof.servers.stop(dir, id),
   });
   const { busy, merges, autoMerges, abandons } = ends;
-  const stops = createStoryStop({
-    scan: watches.scan,
-    now,
-    lane,
-    chats,
-    busy,
-    ...(interruptMs ? { interruptMs } : {}),
-  });
-  const holds = createStoryHold({ scan: watches.scan, now, lane });
-  const acceptance = createStoryAcceptance({ scan: watches.scan, now, lane, chats, busy });
+  const stops = createStoryStop({ ...at, chats, busy, ...(interruptMs ? { interruptMs } : {}) });
+  const holds = createStoryHold(at);
+  // Accept writes the knowledge changes kept, on the story's branch, and pushes it to its PR (STORY-98).
+  const { pushAgain, headOf: prHead } = prs;
+  const acceptance = createStoryAcceptance({ ...at, chats, busy, gitCommand, pushAgain, prHead });
   const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
   const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
@@ -161,20 +162,17 @@ export function createServices({
   // What the user annotates in a run's preview goes with them, with the screenshots the Dev Lead takes (STORY-96).
   const shots = createUatAnnotations({ dataDir, takes: (chat) => chats.imageLimits(chat) });
   const uat = createUat({ ...watched, chats, bugs, tools: readAgentTools(dataDir), gitCommand, shots });
+  const knowledgeInbox = createKnowledgeInbox(watched);
   const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
   // The Dev Lead's design review of a story's screenshots (STORY-73).
   const design = createDesignReviews({ scan: watches.scan, now, lane, chats, busy });
-  const reports = createCardReport({
-    scan: watches.scan,
-    now,
-    lane,
-    leads: (dir, story) =>
-      chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : [])),
-    proof: proof.capture,
-    review: design,
-  });
+  const leads = (dir: string, story: string) =>
+    chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : []));
+  const reports = createCardReport({ scan: watches.scan, now, lane, leads, proof: proof.capture, review: design });
+  // What a story's session learned, handed in when it finishes (STORY-97).
+  const handIns = createKnowledgeHandIn({ ...handInDisk, ...at, leads, knowledge, gitCommand });
   const agents = createServiceAgents({
     scan: watches.scan,
     lane,
@@ -194,6 +192,7 @@ export function createServices({
     starts,
     spawns,
     reports,
+    handIns,
     checkSettings,
     changes,
     busy,
@@ -243,6 +242,7 @@ export function createServices({
     agents,
     needs: async (listener) => needs.watch(listener),
     uat,
+    knowledge: knowledgeInbox,
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
     image: (path) => readImage(dataDir, path),
     files: (paths, rules, takes) => readFiles(dataDir, paths, rules, takes),
@@ -277,6 +277,7 @@ export function createServices({
       prs.close();
       features.close();
       uat.close();
+      knowledgeInbox.close();
       autoMerges.close();
       needs.close();
       diffs.close();
@@ -284,6 +285,7 @@ export function createServices({
       await prs.idle();
       await features.idle();
       await uat.idle();
+      await knowledgeInbox.idle();
       await autoMerges.idle();
       await needs.ready();
       await diffs.idle();

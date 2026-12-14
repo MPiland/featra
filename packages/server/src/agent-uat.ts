@@ -3,7 +3,8 @@
  * with `mark_affected`; the Dev Lead puts a failure somewhere with `route_failure`, and says where feedback went with
  * `route_feedback`. And whether a chat's MCP lists these tools at all, which it does only while the project has UAT on.
  * Each writes the feature's card, so only the MCP's off switch applies, as for the Dev Lead's summary (agent-lead.ts):
- * the read-only knowledge setting withholds the whole MCP at `attach` anyway, and a call that still comes is answered.
+ * under the read-only knowledge setting the MCP lists only the hand-in (STORY-99), and a call that still comes is
+ * answered.
  * Who may make each call (the feature's Tester, or its Dev Lead) is checked where it is written (uat-service.ts).
  */
 import {

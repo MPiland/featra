@@ -5,6 +5,7 @@ import {
   parseAgentPush,
   parseBrowserReply,
   parseDraftResult,
+  parseHandInResult,
   parseResponse,
   type AgentMethod,
   type AgentMethods,
@@ -137,6 +138,11 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
       }
       return { card: result.card, changes: changes.map(String) };
     },
+    async handIn(input) {
+      const result = parseHandInResult(await call("knowledge.handIn", input));
+      if (!result) throw new Error("Featra gave an unexpected answer.");
+      return result;
+    },
     async message(input) {
       const result = await call("session.message", input);
       if (!isRecord(result) || typeof result.story !== "string") throw new Error("Featra gave an unexpected answer.");
@@ -166,6 +172,10 @@ export async function connectAgent(url: string, token: string, open = defaultSoc
       }),
     async uatTools() {
       const result = await call("uat.tools", null);
+      return isRecord(result) && result.on === true;
+    },
+    async readOnly() {
+      const result = await call("knowledge.readOnly", null);
       return isRecord(result) && result.on === true;
     },
     async browserTools() {

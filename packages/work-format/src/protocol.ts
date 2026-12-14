@@ -9,6 +9,7 @@ import type { ApprovalChoice } from "./approvals.ts";
 import type { BugPlacements } from "./bug-copy.ts";
 import type { Answers } from "./questions.ts";
 import type { SettingsMethods } from "./protocol-settings.ts";
+import type { KnowledgeInboxMethods, ReviewedChange } from "./protocol-knowledge.ts";
 import type { EvidenceFile } from "./evidence-link.ts";
 import type { ChatControlState, SettingsChange } from "./chat-controls.ts";
 import type { ChatSnapshot } from "./chat-events.ts";
@@ -34,7 +35,7 @@ export const SERVER_PATH = "/v1";
 export type CopyActionResult = { ok: true } | { ok: false; error: string };
 
 /** Every method, its params and its result (settings ones in protocol-settings.ts). A new method is added here first. */
-export interface ServerMethods extends SettingsMethods {
+export interface ServerMethods extends SettingsMethods, KnowledgeInboxMethods {
   /** Whether the project folder is a git repository and holds `.featra/`. */
   "project.setupStatus": { params: { dir: string }; result: ProjectSetup };
   /** Runs `git init` in a folder that is not yet in a repository; answers with the new status. */
@@ -102,9 +103,10 @@ export interface ServerMethods extends SettingsMethods {
   "story.resume": { params: { dir: string; id: string }; result: null };
   /**
    * Accepts a story waiting in Acceptance (STORY-23): records Accepted in its history, by the user, and moves it to Done
-   * when its evidence allows. Refused when the story isn't waiting in Acceptance or is already accepted.
+   * when its evidence allows. Refused when the story isn't waiting in Acceptance or is already accepted. A bug too, and
+   * `review` says which waiting knowledge changes to write, as reworded, on its branch first (STORY-98).
    */
-  "story.accept": { params: { dir: string; id: string }; result: null };
+  "story.accept": { params: { dir: string; id: string; review?: ReviewedChange[] }; result: null };
   /**
    * Merges a Verified story into its feature branch with a merge commit (STORY-12): through its PR when the project uses
    * GitHub, else in git. Afterwards its session stops, and its worktree and branches go. Refused with why when it can't

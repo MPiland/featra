@@ -21,6 +21,7 @@ import {
   storyFolderName,
   toIso,
   type Card,
+  type KnowledgePermission,
   type SpawnInput,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
@@ -52,6 +53,8 @@ export interface StorySpawnDeps {
   chats: Pick<ChatManager, "startStory" | "queuedStory">;
   /** The git command (default `git`). */
   gitCommand?: string;
+  /** The project's knowledge setting, which says what the first message tells the story about its hand-in. */
+  knowledge?: (dir: string) => Promise<KnowledgePermission>;
 }
 
 export interface SpawnResult {
@@ -85,6 +88,7 @@ export function createStorySpawn({
   lane = createCardLane(),
   chats,
   gitCommand = "git",
+  knowledge = async () => "propose",
 }: StorySpawnDeps) {
   const git = (root: string, args: string[], options?: GitOptions) => runGit(gitCommand, root, args, options);
   const must = async (root: string, args: string[], options?: GitOptions): Promise<Run> => {
@@ -193,7 +197,13 @@ export function createStorySpawn({
       const file = fileIn(folder, owned.path);
       await mkdir(dirname(file), { recursive: true });
       await writeAtomic(file, serializeCard(started));
-      const first = storyFirstMessage({ card: started, branch, worktree: folder, brief: input.brief ?? null });
+      const first = storyFirstMessage({
+        card: started,
+        branch,
+        worktree: folder,
+        brief: input.brief ?? null,
+        knowledge: await knowledge(dir),
+      });
       return { cwd: folder, first, undo: () => lane.exclusive(rollback) };
     } catch (err) {
       await rollback();

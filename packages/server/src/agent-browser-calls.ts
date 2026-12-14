@@ -46,6 +46,13 @@ export function createBrowserCalls(
       if (!browser) return { on: false };
       return { on: on === undefined ? await browser.toolsOn(chat) : await browser.setChat(chat, on) };
     },
-    settingsSaved: async () => browser?.settingsSaved(),
+    /**
+     * The app's or a project's settings were saved: every chat's MCP lists its tools again, as the knowledge setting
+     * decides what it lists (STORY-99), and the browser tools follow theirs (which tells every chat itself).
+     */
+    async settingsSaved(): Promise<void> {
+      if (browser) return browser.settingsSaved();
+      for (const socket of sockets.values()) socket.push({ event: "tools" });
+    },
   };
 }

@@ -18,6 +18,7 @@ describe("AC2: the items the setup page offers", () => {
       { id: "context", path: "CONTEXT.md", req: false, missing: false },
       { id: "decisions", path: "decisions.md", req: false, missing: false },
       { id: "openQuestions", path: "open-questions.md", req: false, missing: false },
+      { id: "notes", path: "NOTES.md", req: false, missing: false },
       { id: "adr", path: "docs/adr/", req: false, missing: false },
       { id: "changelog", path: "CHANGELOG.md", req: false, missing: false },
       { id: "gitignore", path: ".gitignore", req: false, missing: true },

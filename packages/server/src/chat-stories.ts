@@ -215,7 +215,7 @@ export function createStoryRunner(host: StoryHost): StoryRunner {
 
   return {
     async start(opts) {
-      const role = await host.roles.get(opts.dir, opts.roleId);
+      const role = await host.roles.get(opts.dir, opts.roleId, true);
       if (!role) throw new ChatError(CHAT_MESSAGES.unknownRole);
       const adapter = host.provider(role.provider);
       if (!adapter) throw new ChatError(CHAT_MESSAGES.noProvider);

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-request";
-import type { InboxItem, ReadyItem } from "@featra/work-format/inbox";
+import type { InboxItem, KnowledgeItem, ReadyItem } from "@featra/work-format/inbox";
 import { toolLabel } from "@featra/work-format/tool-label";
 import { UAT_COPY } from "@featra/work-format/uat";
 import type { ChatBridge } from "../../chats.ts";
@@ -11,6 +12,7 @@ import { QuestionForm } from "../chat/QuestionCard.tsx";
 import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
 import { Page, PageEmpty, PageHeader } from "../Page.tsx";
+import { KnowledgeInboxItem, type KnowledgeActions } from "./KnowledgeInboxItem.tsx";
 
 type Answering = Pick<ChatBridge, "approve" | "answer">;
 
@@ -24,9 +26,13 @@ interface InboxViewProps {
   /** Features ready to test (STORY-93), and opening one's run in its project. */
   ready?: readonly ReadyItem[];
   onOpenRun?: (feature: string, project: string) => void;
+  /** Finished work's knowledge to review (STORY-99), and its Approve and Dismiss. */
+  knowledge?: readonly KnowledgeItem[];
+  knowledgeActions?: KnowledgeActions;
 }
 
 const NONE_READY: readonly ReadyItem[] = [];
+const NO_KNOWLEDGE: readonly KnowledgeItem[] = [];
 
 /** A project's name: the list's, else the last part of its folder. */
 const projectName = (projects: readonly ProjectRef[], dir: string) =>
@@ -69,8 +75,30 @@ function Request({ item, chats }: { item: InboxItem; chats: Answering }) {
  * The Inbox (STORY-7): each approval or question that has waited past the Inbox wait, with its chat and card. A page
  * (STORY-80): its header, then the list, or a short line on what will come here.
  */
-export function InboxView({ items, projects, chats, onOpenChat, ready = NONE_READY, onOpenRun }: InboxViewProps) {
-  const total = items.length + ready.length;
+export function InboxView({
+  items,
+  projects,
+  chats,
+  onOpenChat,
+  ready = NONE_READY,
+  onOpenRun,
+  knowledge = NO_KNOWLEDGE,
+  knowledgeActions,
+}: InboxViewProps) {
+  const shownKnowledge = knowledgeActions ? knowledge : NO_KNOWLEDGE;
+  const total = items.length + ready.length + shownKnowledge.length;
+  // What the last Approve did stays said, as its item goes once all its changes are written, till the next Inbox action.
+  const [approved, setApproved] = useState<string | null>(null);
+  const answering: Answering = {
+    approve: (...args) => {
+      setApproved(null);
+      return chats.approve(...args);
+    },
+    answer: (...args) => {
+      setApproved(null);
+      return chats.answer(...args);
+    },
+  };
   return (
     <Page className="inbox" labelledBy="inbox-title">
       <PageHeader
@@ -78,6 +106,9 @@ export function InboxView({ items, projects, chats, onOpenChat, ready = NONE_REA
         title={INBOX_COPY.title}
         description={total > 0 ? INBOX_COPY.count(total) : undefined}
       />
+      <p className="inbox-approved" role="status">
+        {approved}
+      </p>
       {total === 0 ? (
         <PageEmpty icon={<ViewIcon view="inbox" size={24} />} title={INBOX_COPY.empty} help={INBOX_COPY.emptyHelp} />
       ) : (
@@ -97,6 +128,16 @@ export function InboxView({ items, projects, chats, onOpenChat, ready = NONE_REA
                 </div>
               </li>
             ))}
+            {knowledgeActions &&
+              shownKnowledge.map((k) => (
+                <KnowledgeInboxItem
+                  key={`knowledge:${k.project}:${k.card}`}
+                  item={k}
+                  project={projectName(projects, k.project)}
+                  actions={knowledgeActions}
+                  onApproved={setApproved}
+                />
+              ))}
             {items.map((item) => (
               <li key={`${item.chat}:${item.request.id}`} className="inbox-item" data-chat={item.chat}>
                 <div className="inbox-head">
@@ -110,7 +151,7 @@ export function InboxView({ items, projects, chats, onOpenChat, ready = NONE_REA
                   {item.project && <span className="inbox-project">{projectName(projects, item.project)}</span>}
                   {item.card && <span className="inbox-card">{item.card}</span>}
                 </div>
-                <Request item={item} chats={chats} />
+                <Request item={item} chats={answering} />
               </li>
             ))}
           </ul>

@@ -1,16 +1,36 @@
 /**
  * Featra's card-only bookkeeping commit (STORY-52, ADR 0024), shared by starting a feature and by a story added to a
  * started feature (STORY-9), and the merge commit that brings a story into its feature (STORY-12, ADR 0034): built
- * with git plumbing so no checkout, index, hook or file of the user's is touched. The card becomes a blob, a temporary
- * index seeded from a tree takes that one path, `write-tree` and `commit-tree` make the commit, and the caller
+ * with git plumbing so no checkout, index, hook or file of the user's is touched. The card becomes a blob (with, for a hand-in, the knowledge files it
+ * lists: STORY-97), a temporary index seeded from a tree takes those paths, `write-tree` and `commit-tree` make the commit, and the caller
  * publishes it with `update-ref` (or a fast-forward of the checkout that has the branch).
  */
 import { rm } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import { join } from "node:path";
 import type { GitOptions, Run } from "./git-run.ts";
 
 /** How long a file Windows still holds is retried before giving up: briefly, as `rm` does here. */
 export const BUSY_RETRY = { maxRetries: 20, retryDelay: 100 } as const;
+
+/** What git says when another git holds a lock it needs, or Windows a file it renames a lock over. */
+const LOCKED = /\.lock'?: File exists|unable to create .*\.lock|unable to (?:rename|write|append)|permission denied/i;
+/** What git says when a ref isn't at the commit it was to move from. */
+const MOVED = /but expected|reference already exists/i;
+
+/**
+ * A git that writes a ref or the index, tried again briefly while another git holds a lock it needs (PR #140
+ * re-review): the ref's or index's lock, or on Windows the ref file a reader still has open as git renames its lock
+ * over it. Run once, then retried up to `BUSY_RETRY.maxRetries` times (so 21 runs at most), as `rm` counts its
+ * retries. A refusal for any other reason, the ref having moved among them, is final.
+ */
+export async function whileLocked(run: () => Promise<Run>): Promise<Run> {
+  for (let retries = 0; ; retries++) {
+    const r = await run();
+    if (r.code === 0 || retries >= BUSY_RETRY.maxRetries || !LOCKED.test(r.stderr) || MOVED.test(r.stderr)) return r;
+    await sleep(BUSY_RETRY.retryDelay);
+  }
+}
 
 /** Runs git in `root` and throws when it fails. */
 export type Must = (root: string, args: string[], options?: GitOptions) => Promise<Run>;
@@ -47,13 +67,24 @@ export interface CardTree {
   message: string;
   /** Other files of the card to delete: its old names, when it was renamed. */
   drop?: readonly string[];
+  /** Other files written in the same commit, so they land with the card or not at all (STORY-97's hand-in). */
+  files?: readonly CommitFile[];
 }
 
-/** A commit of `tree` with the one card `path` replaced by `text` (or deleted), on `parents`. Not on any branch. */
+/** A file a card commit writes besides the card. */
+export interface CommitFile {
+  path: string;
+  text: string;
+}
+
+/**
+ * A commit of `tree` with the card `path` replaced by `text` (or deleted), and any other `files` written, on
+ * `parents`. Not on any branch.
+ */
 export async function commitWithCard(
   must: Must,
   top: string,
-  { tree, parents, path, text, message, drop = [] }: CardTree,
+  { tree, parents, path, text, message, drop = [], files = [] }: CardTree,
 ) {
   const gitDir = (await must(top, ["rev-parse", "--absolute-git-dir"])).stdout.trim();
   const index = join(gitDir, `featra-card-${process.pid}-${Date.now()}.index`);
@@ -62,9 +93,9 @@ export async function commitWithCard(
     await must(top, ["read-tree", tree], { env });
     const gone = [...drop, ...(text === null ? [path] : [])].filter((p, i, all) => all.indexOf(p) === i);
     if (gone.length > 0) await must(top, ["update-index", "--force-remove", "--", ...gone], { env });
-    if (text !== null) {
-      const blob = (await must(top, ["hash-object", "-w", "--no-filters", "--stdin"], { input: text })).stdout.trim();
-      await must(top, ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`], { env });
+    for (const file of [...files, ...(text === null ? [] : [{ path, text }])]) {
+      const blob = (await must(top, ["hash-object", "-w", "--no-filters", "--stdin"], { input: file.text })).stdout;
+      await must(top, ["update-index", "--add", "--cacheinfo", `100644,${blob.trim()},${file.path}`], { env });
     }
     const written = (await must(top, ["write-tree"], { env })).stdout.trim();
     const args = ["commit-tree", written, ...parents.flatMap((p) => ["-p", p]), "-m", message];
@@ -72,4 +103,14 @@ export async function commitWithCard(
   } finally {
     await rm(index, { force: true, ...BUSY_RETRY });
   }
+}
+
+/** What a card write by plumbing expects of its branch (STORY-13 review). */
+export interface CardWriteGuard {
+  /** The commit the caller's scan read the branch at; the write is "busy" when the branch is anywhere else. */
+  parent: string | null;
+  /** A new card's ID: the write is "taken" when the branch already has a card file with that ID. */
+  create?: string;
+  /** Only where no checkout has the branch, so no working copy's files change: "checkedOut" otherwise (STORY-97). */
+  bare?: boolean;
 }

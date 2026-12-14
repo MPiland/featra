@@ -44,6 +44,8 @@ export interface ChatViewProps {
     /** The story waits in Acceptance: Accept and Send back are offered at the end of the chat (STORY-23). */
     awaiting: boolean;
     acceptance: AcceptActions;
+    /** Knowledge changes wait for review (STORY-98): Accept opens the story's card, where they are reviewed. */
+    review?: (() => void) | undefined;
     /** The story is Verified and can merge: Merge is offered beside Accept (STORY-12). */
     mergeable: boolean;
     merge: MergeAction;
@@ -136,7 +138,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
       />
       {chat.story && story && (
         <div className="chat-accept" data-actions="story">
-          {story.awaiting && <AcceptStory id={chat.story} actions={story.acceptance} />}
+          {story.awaiting && <AcceptStory id={chat.story} actions={story.acceptance} review={story.review} />}
           {story.notMerged && <NotMerged reason={story.notMerged} />}
           <MergeStory id={chat.story} mergeable={story.mergeable} merge={story.merge} besideAccept={story.awaiting} />
         </div>

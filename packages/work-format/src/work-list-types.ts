@@ -56,6 +56,8 @@ export interface StoryRow {
   stopped: boolean;
   /** Waiting in Acceptance for the user (STORY-23): the row, the card and the session offer Accept and Send back. */
   awaiting: boolean;
+  /** Knowledge changes wait for the user's review (STORY-98): its Accept opens its card, where they are reviewed. */
+  review?: true;
   /** Verified and still in its own worktree (STORY-12): the row, the card and the session offer Merge. */
   mergeable: boolean;
   /** Merged into its feature (STORY-12): its session is history, with no Stop or Resume. */
@@ -183,6 +185,7 @@ const story = (r: Record<string, unknown>): StoryRow => ({
   ladder: normalizeLadder(r.ladder),
   stopped: r.stopped === true,
   awaiting: r.awaiting === true,
+  ...(r.review === true && r.awaiting === true ? { review: true as const } : {}),
   mergeable: r.mergeable === true,
   merged: r.merged === true,
   ...(typeof r.held === "boolean" ? { held: r.held } : {}),

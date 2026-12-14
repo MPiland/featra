@@ -3,6 +3,7 @@
  * starter `.gitignore`. Shared by the server, which writes them, and the client, which lists them.
  */
 import { CHANGELOG_FILE } from "./changelog.ts";
+import { NOTES_FILE } from "./knowledge-files.ts";
 import { FEATRA_SCAFFOLD, type ScaffoldEntry } from "./scaffold.ts";
 import type { SetupItemId } from "./setup-plan.ts";
 
@@ -50,6 +51,7 @@ export const SETUP_ITEMS: readonly SetupItem[] = [
   { id: "context", entry: scaffold("CONTEXT.md"), required: false, onlyWhenMissing: false },
   { id: "decisions", entry: scaffold("decisions.md"), required: false, onlyWhenMissing: false },
   { id: "openQuestions", entry: scaffold("open-questions.md"), required: false, onlyWhenMissing: false },
+  { id: "notes", entry: scaffold(NOTES_FILE), required: false, onlyWhenMissing: false },
   { id: "adr", entry: scaffold("docs/adr"), required: false, onlyWhenMissing: false },
   { id: "changelog", entry: scaffold(CHANGELOG_FILE), required: false, onlyWhenMissing: false },
   {

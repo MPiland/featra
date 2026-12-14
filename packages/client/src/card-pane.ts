@@ -12,10 +12,11 @@ import {
 } from "@featra/work-format/card-view";
 import { normalizeAbandonWarning, type AbandonWarning } from "@featra/work-format/abandon-copy";
 import { errorMessage, isRecord } from "@featra/work-format/guards";
-import type { PrChecks, PrState } from "@featra/work-format/prs";
+import type { ReviewedChange } from "@featra/work-format";
 import type { ServerClient } from "./server-client.ts";
 
 export type { CardEdit, CardUpdateResult, CardView };
+export { PR_COPY } from "./pr-copy.ts";
 
 /** What a card watch hears: the card now (null when it's gone or not yet read), and why it's out of date. */
 export interface CardUpdate {
@@ -39,8 +40,11 @@ export interface CardBridge {
   start: (dir: string, id: string) => Promise<ReviewResult>;
   /** Starts a story's agent in its own worktree; it is queued when the project is at its limit of story agents (STORY-9). */
   startStory: (dir: string, id: string) => Promise<StartStoryResult>;
-  /** Accepts a story waiting in Acceptance: Accepted in its history, and Done when its evidence allows (STORY-23). */
-  acceptStory: (dir: string, id: string) => Promise<ReviewResult>;
+  /**
+   * Accepts a story or bug waiting in Acceptance: Accepted in its history, and Done when its evidence allows (STORY-23).
+   * `review` says which waiting knowledge changes to write, as reworded (STORY-98); without it, all of them.
+   */
+  acceptStory: (dir: string, id: string, review?: ReviewedChange[]) => Promise<ReviewResult>;
   /** Sends a story in Acceptance back to its session with the reason, optionally as a new criterion (STORY-23). */
   sendBackStory: (dir: string, id: string, reason: string, addCriterion: boolean) => Promise<SendBackResult>;
   /** Clears a story's design review when its Dev Lead chat is gone: it moves on to Acceptance (STORY-73). */
@@ -173,20 +177,6 @@ export const CARD_COPY = {
   count: (done: number, total: number, what: string) => `${done} of ${total} ${what}`,
 } as const;
 
-/** A story's PR on its card and its Work row (STORY-11). */
-export const PR_COPY = {
-  create: "Create PR",
-  opening: "Opening PR…",
-  state: { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" } satisfies Record<PrState, string>,
-  checks: {
-    passing: "Checks passing",
-    failing: "Checks failing",
-    pending: "Checks running",
-  } satisfies Record<Exclude<PrChecks, "none">, string>,
-  mark: { passing: "✓", failing: "✗", pending: "…" } satisfies Record<Exclude<PrChecks, "none">, string>,
-  report: "Test report",
-} as const;
-
 const review = (call: Promise<unknown>): Promise<ReviewResult> =>
   call.then(
     (): ReviewResult => ({ ok: true }),
@@ -217,7 +207,8 @@ export function serverCards(server: ServerClient): CardBridge {
         view: null,
       })),
     sendBack: (dir, id, reason) => server.call("draft.sendBack", { dir, id, reason }).then(sent, refused),
-    acceptStory: (dir, id) => review(server.call("story.accept", { dir, id })),
+    acceptStory: (dir, id, kept) =>
+      review(server.call("story.accept", { dir, id, ...(kept === undefined ? {} : { review: kept }) })),
     sendBackStory: (dir, id, reason, addCriterion) =>
       server.call("story.sendBack", { dir, id, reason, addCriterion }).then(sent, refused),
     approve: (dir, id) => review(server.call("draft.approve", { dir, id })),

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../src/App.tsx";
 import { act } from "react";
@@ -41,6 +41,7 @@ export const LOCATION = "/home/me";
 export type { HostOptions } from "./harness-options.ts";
 
 export { EDIT_AT } from "./card-server.ts";
+export * from "./harness-queries.ts";
 
 const noop = () => {};
 /** The accessible name of the focused element, as a host call that acts on it records it. */
@@ -101,6 +102,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     (_dir, id) => host.cardProof?.[id],
     configOf,
     { readOf: (_dir, id) => host.uatReads?.[id], answer: host.uatResult, lead: () => host.uatLead },
+    (_dir, id) => host.away?.includes(id) === true,
   );
   const chats: ReturnType<typeof fakeChatServer> = fakeChatServer(calls, host);
   const roles = fakeRolesServer(calls, host);
@@ -291,13 +293,3 @@ export function renderApp(
   const appSaved = () => fake.appSaves.slice(startupSaves);
   return { ...fake, user, actions, appSaved };
 }
-
-export const titleBar = () => screen.getByRole("banner");
-export const viewTitle = () => screen.getByRole("heading", { level: 1 });
-export const sidebar = () => document.getElementById("sidebar") as HTMLElement;
-/** jsdom has no `inert` property; Chromium's behaviour is proved in e2e. */
-export const isCollapsed = () => sidebar().hasAttribute("inert");
-export const toggle = () => within(titleBar()).getByRole("button", { name: "Toggle sidebar" });
-export const collapsedState = (sidebarCollapsed: boolean): UiState => ({ ...DEFAULT_UI_STATE, sidebarCollapsed });
-/** The sidebar's views. Artifacts and Plugins are hidden until they're built (STORY-80). */
-export const ENTRIES = ["Work", "Inbox", "Settings"];

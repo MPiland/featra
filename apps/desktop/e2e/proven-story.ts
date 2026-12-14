@@ -27,13 +27,24 @@ async function linkTests(file: string) {
   await writeFile(file, serializeCard({ ...card, acs: ACS }), "utf8");
 }
 
-/** The app open on a project whose remote is GitHub's stand-in, with `gh` answering from `state`. */
-export async function githubApp(state: Partial<FakeGhState> = {}) {
+/**
+ * The app open on a project whose remote is GitHub's stand-in, with `gh` answering from `state`; `env` is more of the
+ * app's environment (the fake agent's turn, FEATRA_E2E_REPORT), and `files` more of the project, committed.
+ */
+export async function githubApp(
+  state: Partial<FakeGhState> = {},
+  { env = {}, files = {} }: { env?: Record<string, string>; files?: Record<string, string> } = {},
+) {
   const disposers: (() => Promise<unknown>)[] = [];
   const userData = await tempUserData();
   disposers.push(userData.dispose);
   const repo = await project("version: 1\nchecksWhere: ci\ntestReportArtifact: test-report-*\n");
   disposers.push(repo.dispose);
+  if (Object.keys(files).length) {
+    for (const [path, text] of Object.entries(files)) await writeFile(join(repo.dir, path), text);
+    git(repo.dir, "add", "-A");
+    git(repo.dir, "commit", "-q", "-m", "files");
+  }
   const github = await tempDir("featra-github-");
   disposers.push(github.dispose);
   const remote = join(github.dir, "github.com", "acme", "app.git").replace(/\\/g, "/");
@@ -56,6 +67,7 @@ export async function githubApp(state: Partial<FakeGhState> = {}) {
       FEATRA_E2E_AGENT_SDK: FAKE_SDK,
       // The stand-in gh comes first, so the real one and its login are never used.
       [PATH_KEY]: [gh.bin, bin.path].join(delimiter),
+      ...env,
     });
     app = launched.app;
     // Its journeys take screens for design review, at the size they are reviewed at.
@@ -67,23 +79,35 @@ export async function githubApp(state: Partial<FakeGhState> = {}) {
   }
 }
 
+/** What a journey does at two points of `provenStory`: once its feature is started, and once its story's worktree is. */
+export interface ProvenHooks {
+  featureStarted?: () => Promise<void>;
+  storyStarted?: (story: { id: string; folder: string; file: string }) => Promise<void>;
+}
+
 /**
  * A story of a started feature, with its work and linked tests committed in its worktree, moved to review (its PR
  * opens), whose CI checks then pass for the PR's head with a report that proves every criterion.
  */
-export async function provenStory({ page, repo, remote, gh }: Awaited<ReturnType<typeof githubApp>>, at: Page = page) {
+export async function provenStory(
+  { page, repo, remote, gh }: Awaited<ReturnType<typeof githubApp>>,
+  at: Page = page,
+  hooks: ProvenHooks = {},
+) {
   const nav = at.getByRole("navigation", { name: "Featra" });
   const draft = await draftInNewChat(at, "FEAT-2");
   await draft.getByRole("button", { name: "Approve", exact: true }).click();
   await expect.poll(() => git(repo.dir, "status", "--porcelain"), { timeout: 30_000 }).toBe("");
   await draft.getByRole("button", { name: "Start", exact: true }).click();
   await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
+  await hooks.featureStarted?.();
 
   await nav.getByRole("button", { name: "Work" }).click();
   await at.getByRole("button", { name: "Shaping", exact: true }).click();
   const row = at.getByRole("row", { name: /Draft a feature/ });
   await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();
   const { branch, id, folder, file } = await awaitStoryWorktree(repo.dir, "draft-a-feature");
+  await hooks.storyStarted?.({ id, folder, file });
 
   // The story's work and its linked tests, committed in its worktree as its session would.
   await linkTests(file);

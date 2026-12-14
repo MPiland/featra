@@ -12,13 +12,14 @@ import {
 } from "../src/index.ts";
 
 describe("STORY-2 AC2: what Featra init scaffolds", () => {
-  it("is the config, CONTEXT.md, docs/adr/, decisions.md, open-questions.md and CHANGELOG.md (STORY-88)", () => {
+  it("is the config, CONTEXT.md, docs/adr/, decisions.md, open-questions.md, NOTES.md and CHANGELOG.md (STORY-88, STORY-97)", () => {
     expect(FEATRA_SCAFFOLD.map((e) => `${e.path}${e.kind === "folder" ? "/" : ""}`)).toEqual([
       ".featra/config.yaml",
       "CONTEXT.md",
       "docs/adr/",
       "decisions.md",
       "open-questions.md",
+      "NOTES.md",
       "CHANGELOG.md",
     ]);
   });
