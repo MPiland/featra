@@ -101,8 +101,29 @@ export async function commitWithCard(
     const args = ["commit-tree", written, ...parents.flatMap((p) => ["-p", p]), "-m", message];
     return (await must(top, args)).stdout.trim();
   } finally {
-    await rm(index, { force: true, ...BUSY_RETRY });
+    removeLater(index);
   }
+}
+
+/** The temporary indexes being removed now. */
+const removals = new Set<Promise<void>>();
+
+/**
+ * Removes a temporary index without making the commit wait for it (BUG-67). Windows can hold a file git has just written
+ * (an antivirus scan, say), and `rm` then retries for up to about 21 s: the commit is made by then, and its caller
+ * (Start's branch, a story's card) is what the user waits for. An index Windows never lets go is left in the git folder,
+ * where git ignores it; that never fails the commit.
+ */
+function removeLater(index: string): void {
+  const removal: Promise<void> = rm(index, { force: true, ...BUSY_RETRY })
+    .catch(() => undefined)
+    .finally(() => removals.delete(removal));
+  removals.add(removal);
+}
+
+/** Settles once every temporary index being removed now is gone, or given up on. */
+export async function cardIndexesRemoved(): Promise<void> {
+  await Promise.all(removals);
 }
 
 /** What a card write by plumbing expects of its branch (STORY-13 review). */
