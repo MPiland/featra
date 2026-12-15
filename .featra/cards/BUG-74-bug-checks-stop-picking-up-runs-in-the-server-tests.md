@@ -2,7 +2,7 @@
 id: BUG-74
 type: bug
 title: Bug checks stop picking up runs in the server tests
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-69-74-bug-checks
+pr: null
 created: 2026-12-15T03:00:00Z
 history:
   - at: 2026-12-15T03:00:00Z
@@ -29,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-69-74
+  - at: 2026-12-15T20:22:55Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-15T20:22:55Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -39,10 +50,11 @@ run didn't start, and why later runs didn't either, is not known.
 
 ## Acceptance criteria
 
-- [x] The cause is found: why a bug's own commit to Acceptance didn't start its check run, and why runs for later bugs
-      in the same world never finished.
+- [x] The cause is found: why a bug's own commit to Acceptance didn't start its check run, and why runs for later bugs in the same world never finished.
 - [x] A regression test that reproduces it, without depending on timing luck, fails before the fix.
 - [x] After the fix, a run that doesn't start or finish can't hold up the checks of other bugs, and no wait is raised.
+
+## Tasks
 
 ## Notes
 

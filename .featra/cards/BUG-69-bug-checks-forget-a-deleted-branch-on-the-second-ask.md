@@ -2,7 +2,7 @@
 id: BUG-69
 type: bug
 title: Bug checks forget a deleted branch on the second ask
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-69-74-bug-checks
+pr: null
 created: 2026-12-14T20:00:00Z
 history:
   - at: 2026-12-14T20:00:00Z
@@ -29,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-69-74
+  - at: 2026-12-15T20:22:55Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-15T20:22:55Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -40,6 +51,8 @@ When a bug's branch is deleted, the first Run checks on that bug says "That bug'
 
 - [x] Every Run checks on a bug whose branch was deleted says "That bug's branch is gone.", not only the first.
 - [x] A regression test that deletes the branch and then asks twice fails before the fix.
+
+## Tasks
 
 ## Notes
 
