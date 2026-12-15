@@ -43,9 +43,12 @@ afterEach(async () => {
   await folder.dispose();
 });
 
+/** What GIT_TRACE wrote, or "" when the traced git wrote nothing. */
+const traced = () => readFile(trace, "utf8").catch(() => "");
+
 /** The commands the traced git started for itself, as GIT_TRACE lists them. */
 const started = async () =>
-  (await readFile(trace, "utf8").catch(() => ""))
+  (await traced())
     .split(/\r?\n/)
     .filter((line) => line.includes("trace: run_command:"))
     .map((line) => line.slice(line.indexOf("run_command:") + "run_command:".length).trim());
@@ -71,6 +74,10 @@ describe("git's housekeeping, kept out of the user's wait (BUG-75)", () => {
     const forwarded = await moveRefs(run, repo, ["merge", "--ff-only", "--no-stat", "--quiet", "main"]);
     expect(forwarded.code).toBe(0);
     expect(git(repo, "rev-parse", "ahead")).toBe(git(repo, "rev-parse", "main"));
+    // The trace holds both commands, so no housekeeping below means none was started, not that nothing was traced.
+    const lines = await traced();
+    expect(lines).toContain("built-in: git commit");
+    expect(lines).toContain("built-in: git merge");
     expect(housekeeping(await started())).toEqual([]);
   });
 

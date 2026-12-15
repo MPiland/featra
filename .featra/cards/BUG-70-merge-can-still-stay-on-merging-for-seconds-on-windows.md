@@ -50,3 +50,7 @@ shows Merged. BUG-62 removed a likely contributor from the tests, but the slow s
   housekeeping, which Windows runs in the foreground, so a merge in a repository with gc due waited for a gc. It runs
   before the card is written, while BUG-62's trace stalled after the branches were gone, so it doesn't explain that
   run.
+- Another possible contributor, in e2e and test fixtures only: a push to a local bare remote runs the remote's
+  receive-pack `gc --auto` (`receive.autogc`), which a `-c` on the push can't turn off. Merge pushes at merge-git.ts:247,
+  github-prs.ts:62 and 65 and feature-facts.ts:135, so a Windows e2e merge can wait for the fixture remote's gc. A real
+  remote such as GitHub runs its own.

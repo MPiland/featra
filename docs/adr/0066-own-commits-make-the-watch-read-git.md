@@ -45,6 +45,11 @@ server's sources, every folder, with TypeScript and fails on a move written as a
 given to a call, directly, through a `?:` or by a `const`, other than `moveRefs`, `mustMove` or a `move` made on it.
 Argument lists built another way are left to review.
 
+Amended (BUG-75): `moveRefs` also turns off the housekeeping git starts after a fetch, pull, commit, merge,
+rebase, cherry-pick or am (`git maintenance run --auto`, or `git gc --auto` before git 2.29), which Windows runs in
+the foreground: it passes `-c maintenance.auto=false -c gc.auto=0` to those commands (`git-housekeeping.ts`). The
+user's own git still runs it.
+
 Pushes don't go through it: they move another repository's refs and Featra's remote-tracking refs, and a scan reads
 neither (it reads local branches, worktrees and `origin/HEAD`). A push to `.`, this repository, would be a move.
 
