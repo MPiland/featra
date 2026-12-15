@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { INBOX_COPY, NEEDS_COPY, PROJECT_LABELS } from "@featra/client/bridge";
+import { buttonTip } from "@featra/client/controls";
+import { shortcutOf } from "@featra/client/shortcuts";
+import { UAT_COPY } from "@featra/work-format/uat";
 import { switcherName, viewName } from "../e2e/nav.ts";
 
 /**
@@ -22,9 +25,20 @@ describe("the e2e sidebar view names (BUG-71)", () => {
     expect(viewName("Work").test("Work")).toBe(true);
     expect(viewName("Inbox").test("Inbox")).toBe(true);
     expect(viewName("Inbox").test("Inbox, 2 waiting")).toBe(true);
-    expect(viewName("UAT").test("UAT, 1 waiting")).toBe(true);
+    expect(viewName(UAT_COPY.view).test(`${UAT_COPY.view}, 1 waiting`)).toBe(true);
     // As Chromium names it in CI run 49417031032: the count's screen-reader text is a block, so a space comes first.
     expect(viewName("Inbox").test("Inbox , 1 waiting")).toBe(true);
+    expect(viewName(UAT_COPY.view).test(`${UAT_COPY.view} , 1 waiting`)).toBe(true);
+  });
+
+  it("matches a view while hovered or focused, when its tooltip is part of the name", () => {
+    // tooltip.css shows `data-tip` as ::after content on :hover and :focus-visible; Playwright reads it into the name.
+    for (const platform of ["win32", "linux", "darwin"]) {
+      const tip = buttonTip({ shortcut: shortcutOf("settings", platform) });
+      expect(viewName("Settings").test(`Settings ${tip}`)).toBe(true);
+      expect(viewName("Inbox").test(`Inbox , 1 waiting ${tip}`)).toBe(true);
+    }
+    expect(viewName("Settings").test("Settings for the login")).toBe(false);
   });
 
   it("doesn't match the switcher, a chat or another view that holds the title", () => {

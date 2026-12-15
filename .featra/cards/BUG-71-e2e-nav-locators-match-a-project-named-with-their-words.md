@@ -64,11 +64,17 @@ million, per locator.
   `tempFolder(prefix)`; the switcher's words come from the client's own copy. Before the fix it failed and listed all 74
   sites.
 - `apps/desktop/test/e2e-nav.test.ts` proves the helper's names against the client's copy: a view matches by its title
-  alone or with its count, and the switcher, with or without what other projects need, matches only the switcher's
-  name. Chats named "Work on the login" or "Inbox triage" don't match a view; the first pattern did, and that test
-  failed before the name was pinned whole.
-- With a count, Chromium names a view "Inbox , 1 waiting": the count's screen-reader text is a block of its own, so a
-  space comes before the comma. CI run 49417031032 timed out on the first pattern, which wanted "Inbox, ". The helper
-  allows the space; the test has that name as a case.
+  alone, with its count, or with its tooltip, and the switcher, with or without what other projects need, matches only
+  the switcher's name.
+- The helper's pattern took four tries:
+  - The first wanted "Inbox, " before a count. With a count, Chromium names a view "Inbox , 1 waiting": the count's
+    screen-reader text is a block of its own, so a space comes before the comma. CI run 49417031032 timed out on it.
+  - The second (4d525658) wanted the title at the start as a whole word. It still matched chats named "Work on the
+    login" or "Inbox triage"; the test has both as cases, and they failed on it.
+  - The third (84a80e6a) pinned the whole name: the title, then the count if any.
+  - The fourth also allows the view's tooltip after it. tooltip.css shows `data-tip` as ::after content on hover and
+    keyboard focus, and that is part of the name, so a hovered Settings is "Settings Ctrl+,". The tooltips come from
+    the app's own shortcuts and `buttonTip`, which moved to `controls.ts` so the e2e helper can use it. The test has
+    that name as a case, and it failed on the third pattern.
 - The page-wide `/^Inbox/` locators and the three local `switcher` helpers now use `e2e/nav.ts` too.
 - Merging main brought in BUG-66's `uat-start-refused.spec.ts`, whose Work and Inbox locators now use the helper.

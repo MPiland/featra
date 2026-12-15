@@ -1,8 +1,8 @@
 import { createContext, use, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
-import type { ButtonSize, ButtonVariant } from "../../controls.ts";
+import { buttonTip, type ButtonSize, type ButtonVariant } from "../../controls.ts";
 import type { Shortcut } from "../../shortcuts.ts";
 
-export { BUTTON_SIZES, BUTTON_VARIANTS, type ButtonSize, type ButtonVariant } from "../../controls.ts";
+export { BUTTON_SIZES, BUTTON_VARIANTS, buttonTip, type ButtonSize, type ButtonVariant } from "../../controls.ts";
 
 /** The size a button takes when it doesn't say: md, and sm inside a docked pane (the card, progress and browser panes). */
 export const ButtonSizeContext = createContext<ButtonSize>("md");
@@ -40,14 +40,6 @@ export interface IconButtonProps extends Common {
 }
 
 export type ButtonProps = TextButtonProps | IconButtonProps;
-
-/** The tooltip a button shows: its tip (an icon button's label by default), then its shortcut, two spaces apart. */
-export function buttonTip(props: Pick<ButtonProps, "icon" | "label" | "tip" | "shortcut">): string | undefined {
-  const tip = props.tip ?? (props.icon === undefined ? undefined : props.label);
-  const keys = props.shortcut?.label;
-  if (tip && keys) return `${tip}  ${keys}`;
-  return tip ?? keys;
-}
 
 /** Every button in the app (STORY-78): one look per variant and size, the shared tooltip and the one focus ring. */
 export function Button(props: ButtonProps) {

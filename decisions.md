@@ -4451,3 +4451,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Whole name (review)**: the fix for that, the title as a whole word at the start, still matched a chat named "Work
   on the login". The name is now pinned whole: `^Title(?: ?, N waiting)?$`. The test has such chats as cases; they
   failed on the whole-word pattern.
+- **Tooltip in the name (re-review)**: tooltip.css shows a control's `data-tip` as ::after content on hover and
+  keyboard focus, and Playwright counts that content in the name, so a hovered Settings is "Settings Ctrl+,". The
+  pattern allows any shortcut tooltip after the title and count, built from the app's shortcut table and `buttonTip`.
+  `buttonTip` moved from `Button.tsx` to `controls.ts`, which has no React, so the e2e helper can import it; Button
+  re-exports it. Rejected: leaving hovered views unmatched, which would fail a locator used right after a hover.

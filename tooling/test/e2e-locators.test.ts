@@ -89,6 +89,7 @@ function switcherCouldHold(name: string, stems: readonly string[]): boolean {
     }),
   );
 }
+
 /** A scope that holds the switcher: the page, or the sidebar (`nav`, `sidebar`, `nav(page)` or the Featra nav). */
 const WIDE = String.raw`(?:\bpage|\bnav|\bsidebar\d*|\b(?:nav|sidebar)\([^()]*\)|\{\s*name:\s*"Featra"[^}]*\}\))\s*`;
 const BUTTON = new RegExp(String.raw`${WIDE}\.getByRole\(\s*"button",\s*\{([^}]*)\}`, "g");
