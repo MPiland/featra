@@ -25,6 +25,7 @@ import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
 import { mustMove } from "./own-commits.ts";
+import { SLOW_MS, timed } from "./slow-log.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const START_MESSAGES = {
@@ -46,6 +47,8 @@ export interface FeatureStartDeps {
   gitCommand?: string;
   /** A seam for tests: runs just before the branch is created, when everything else is ready. */
   beforeBranch?: () => Promise<void>;
+  /** The host's log: each step of a Start that took `SLOW_MS` or more is written there (BUG-67). */
+  log?: (message: string) => void;
 }
 
 export interface StartResult {
@@ -67,6 +70,7 @@ export function createFeatureStart({
   lane = createCardLane(),
   gitCommand = "git",
   beforeBranch,
+  log = () => {},
 }: FeatureStartDeps) {
   const git = (root: string, args: string[], options?: GitOptions) => runGit(gitCommand, root, args, options);
   const must = async (root: string, args: string[], options?: GitOptions): Promise<Run> => {
@@ -77,24 +81,16 @@ export function createFeatureStart({
   const refs = async (top: string, prefix: string, format: string) =>
     (await must(top, ["for-each-ref", `--format=${format}`, prefix])).stdout.split(/\r?\n/).filter(Boolean);
 
-  async function start(dir: string, id: string, by: string): Promise<StartResult> {
-    const scan = await scanDir(dir);
-    const top = scan?.collected.paths.top;
-    if (!scan || !top) throw new ApiError(START_MESSAGES.notProject);
-    const owned = scan.resolution.cards.find((c) => c.card.id === id);
-    // A stale copy shown while the owner's can't be read never makes the feature look startable (BUG-24).
-    const refusal = owned?.ownerUnread ? ownerUnreadReason(id) : notStartableReason(owned?.card, id);
-    if (refusal !== null || !owned) throw new ApiError(refusal ?? "That card is gone.");
-
+  /** What git says of feature `id`, owned at `path`: the base branch, the feature as it has it, and its new branch. */
+  async function readGit(top: string, base: string, id: string, path: string) {
     // Git answers here, not the scan, which may be reusing what git said earlier.
-    const base = scan.collected.config.baseBranch;
     const found = await git(top, ["rev-parse", "--verify", "-q", `refs/heads/${base}^{commit}`]);
     if (found.code !== 0) throw new ApiError(START_MESSAGES.noBranch(base));
 
     // The feature as the base branch has it (what Approve committed), not whatever main's working tree holds now:
     // the branch is named from it, and it is what the new commit changes.
-    const committed = await git(top, ["show", `refs/heads/${base}:${owned.path}`]);
-    const onBase = committed.code === 0 ? parseCard(committed.stdout, owned.path) : undefined;
+    const committed = await git(top, ["show", `refs/heads/${base}:${path}`]);
+    const onBase = committed.code === 0 ? parseCard(committed.stdout, path) : undefined;
     if (notStartableReason(onBase, id) !== null || !onBase)
       throw new ApiError(START_MESSAGES.notApprovedOnBase(id, base));
     const branch = featureBranchName(onBase);
@@ -105,32 +101,49 @@ export function createFeatureStart({
     const remote = remoteBranches(await refs(top, "refs/remotes", "%(refname)"));
     const onRemote = remote.find((r) => r.branch === branch || existingBranchOf(id, [r.branch]) !== null);
     if (onRemote) throw new ApiError(START_MESSAGES.remoteExists(id, onRemote.ref));
+    return { onBase, branch };
+  }
+
+  async function start(dir: string, id: string, by: string): Promise<StartResult> {
+    const step = <T>(what: string, work: () => Promise<T>) => timed(log, `Start ${id}: ${what}`, work);
+    const scan = await step("reading the cards", () => scanDir(dir));
+    const top = scan?.collected.paths.top;
+    if (!scan || !top) throw new ApiError(START_MESSAGES.notProject);
+    const owned = scan.resolution.cards.find((c) => c.card.id === id);
+    // A stale copy shown while the owner's can't be read never makes the feature look startable (BUG-24).
+    const refusal = owned?.ownerUnread ? ownerUnreadReason(id) : notStartableReason(owned?.card, id);
+    if (refusal !== null || !owned) throw new ApiError(refusal ?? "That card is gone.");
+
+    const base = scan.collected.config.baseBranch;
+    const { onBase, branch } = await step("reading git", () => readGit(top, base, id, owned.path));
 
     const started = startedFeature(onBase, by, toIso(now()));
     try {
-      const { commit } = await commitCard(
-        must,
-        top,
-        `refs/heads/${base}`,
-        owned.path,
-        serializeCard(started),
-        startMessage(started),
+      const { commit } = await step("making its commit", () =>
+        commitCard(must, top, `refs/heads/${base}`, owned.path, serializeCard(started), startMessage(started)),
       );
       await beforeBranch?.();
       // The empty old value makes this create-only: it fails if the branch exists by now, and then it isn't ours to touch.
-      await mustMove(git, top, ["update-ref", `refs/heads/${branch}`, commit, ""]);
+      await step("creating its branch", () => mustMove(git, top, ["update-ref", `refs/heads/${branch}`, commit, ""]));
     } catch (err) {
       const raced = await git(top, ["rev-parse", "--verify", "-q", `refs/heads/${branch}`]).catch(() => null);
       if (raced?.code === 0) throw new ApiError(START_MESSAGES.exists(id, branch));
       throw new ApiError(START_MESSAGES.failed(id, err instanceof Error ? err.message : errorMessage(err)));
     }
-    await scanDir(dir);
+    await step("reading the cards again", () => scanDir(dir));
     return { branch };
   }
 
   return {
     /** Starts approved feature `id` as `by` (`user`, or `session:<chat>`): its branch, active, unpushed. */
-    start: (dir: string, id: string, by: string): Promise<StartResult> => lane.exclusive(() => start(dir, id, by)),
+    start: (dir: string, id: string, by: string): Promise<StartResult> => {
+      const asked = performance.now();
+      return lane.exclusive(() => {
+        const waited = Math.round(performance.now() - asked);
+        if (waited >= SLOW_MS) log(`Start ${id}: waited ${waited} ms for other card writes`);
+        return start(dir, id, by);
+      });
+    },
   };
 }
 
