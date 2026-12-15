@@ -2,7 +2,7 @@
 id: BUG-75
 type: bug
 title: Merge waits for git's housekeeping on Windows
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-75-fetch-maintenance
+pr: null
 created: 2026-12-15T10:00:00Z
 history:
   - at: 2026-12-15T10:00:00Z
@@ -29,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: dev-lead
+  - at: 2026-12-15T19:41:34Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-15T19:41:34Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -39,9 +50,10 @@ repository whose gc is due, Merge (and other actions that commit) waits for a wh
 
 ## Acceptance criteria
 
-- [x] The git Featra runs where the user waits (a merge's fetches, its fast-forward, and Featra's commits) starts none
-      of git's housekeeping, on any git version.
+- [x] The git Featra runs where the user waits (a merge's fetches, its fast-forward, and Featra's commits) starts none of git's housekeeping, on any git version.
 - [x] A regression test proves it from git's own trace, without depending on timing, and fails before the fix.
+
+## Tasks
 
 ## Notes
 
