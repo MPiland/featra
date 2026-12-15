@@ -47,3 +47,4 @@ the evidence are now timed in the log, and this card waits for a slow Start to s
   `Start <id>: <step> took N ms` for "reading the cards", "reading git", "making its commit", "creating its branch"
   and "reading the cards again". Queued scans show up in the two card-reading steps.
 - A 165-test Windows soak (runs 49328348218 and 49340175294) didn't reproduce a slow Start.
+- 2026-12-15 (session bug-72-73): still no slow Start with the step timings. Every Windows E2E run since BUG-67 merged passed, and the app logs are uploaded only when a job fails. The one slow Start in a saved log (1,315 ms, run 49417031032) ran code from before the timings. A code read found no untimed wait before the branch (decisions.md).

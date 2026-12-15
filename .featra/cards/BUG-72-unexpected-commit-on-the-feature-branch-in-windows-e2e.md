@@ -2,7 +2,7 @@
 id: BUG-72
 type: bug
 title: An unexpected commit lands on the feature branch in Windows e2e
-status: In Progress
+status: In Review
 parent: null
 order: 0
 origin: bug
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-72-73-feature-start
+pr: https://github.com/MPiland/featra/pull/151
 created: 2026-12-14T22:30:00Z
 history:
   - at: 2026-12-14T22:30:00Z
@@ -24,6 +25,11 @@ history:
     from: New
     to: In Progress
     by: session:bug-72-73
+  - at: 2026-12-15T16:38:20Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:bug-72-73
 ---
 
 ## Description
@@ -33,11 +39,11 @@ committed there. Who made the commit, and why, is not known.
 
 ## Acceptance criteria
 
-- [ ] When a git step in the end-to-end helpers fails, the test output names the commits that moved the branch: the
+- [x] When a git step in the end-to-end helpers fails, the test output names the commits that moved the branch: the
       HEAD and branch reflogs, `git log --all` with authors, times and messages, and every ref. This is the soak dump
       from BUG-67, kept for good in `apps/desktop/e2e/draft-project.ts` `git()`.
-- [ ] The commit is named and its cause is found.
-- [ ] A regression test that reproduces it fails before the fix, and the fix doesn't raise a wait.
+- [x] The commit is named and its cause is found.
+- [x] A regression test that reproduces it fails before the fix, and the fix doesn't raise a wait.
 
 ## Notes
 
@@ -51,3 +57,4 @@ committed there. Who made the commit, and why, is not known.
 - 79 Windows soak runs didn't reproduce it, with the dump in place: knowledge-inbox 15/15 on PR #148's head
   (run 49389353569), 16/16 on main c4f7b7dc (run 49394889684), and knowledge-inbox plus uat-preview 48/48 on main
   c4f7b7dc (run 49400032046).
+- Found (decisions.md, BUG-72 and BUG-73): both commits were the app's own. In run 49380854298 it was merge-settle's `STORY-1: merged into feature/2-shaping`, read before it landed, because the row's "Merged" comes from GitHub's PR state. In run 49385336145 it was feature-refresh's `FEAT-2: PR opened` record racing `leadFeature`'s side-worktree commit. The second is inferred from the code and the timing; that run kept no git dump.
