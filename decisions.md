@@ -4414,18 +4414,23 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   in 6 random letters and digits from `mkdtemp`. In CI run 49399080439 the suffix was "lwoRkQ", so "Work" found the
   switcher as well as the view. BUG-54 fixed only Stop.
 - **One helper for the sidebar's views** (`apps/desktop/e2e/nav.ts`): `openView(page, "Work")` and
-  `viewButton(page, title)` find the view by an anchored name, its title alone or followed by its count
-  ("Inbox, 2 waiting"). Rejected: `exact: true`, which breaks once Inbox or UAT shows a count.
+  `viewButton(page, title)` find the view by its whole name: its title alone or followed by its count ("Inbox , 2
+  waiting"), with the count's word from the client's copy. `switcher(page)` finds the project switcher. Rejected:
+  `exact: true`, which breaks once Inbox or UAT shows a count.
 - **Page-wide short names are exact**: Menu, Send, Back and Create on the whole page take `exact: true`. Each is a
   Button whose accessible name is that word, so exact finds the same button. Locators scoped to a dialog, form, log or
   region can't reach the switcher and stay as they were; a `toHaveCount(0)` with a loose name stays loose, since that
   is the stricter check.
 - **The scan covers any name** (`tooling/test/e2e-locators.test.ts`): a button or text locator on `page`, the sidebar
-  or a `nav`/`sidebar` variable, with a literal name a switcher could hold, fails unless exact. "Could hold" is
-  worked out from the temp folder prefixes in the e2e files, so it doesn't depend on a lucky name. It failed before
-  the fix with 74 sites.
+  or a `nav`/`sidebar` variable, with a literal name a switcher could hold, fails unless exact. "Could hold" means
+  part of a label the switcher can show for an e2e temp folder, ignoring case: "Switch project: ", a prefix the e2e
+  files give `tmpdir()` directly or through a helper such as `tempFolder(prefix)`, up to 6 random letters and digits,
+  then nothing or what other projects need. The switcher's words come from the client's copy, so it doesn't depend on
+  a lucky name or drift from the product. It failed before the fix with 74 sites.
 - **No CHANGELOG line**: only tests changed; users see nothing different.
 - **CI fix (run 49417031032)**: with a count, Chromium names the Inbox "Inbox , 1 waiting": the count's screen-reader
   text is a block of its own, so a space comes before the comma. The helper's first pattern wanted "Inbox, " and timed
-  out in `knowledge-inbox` and `uat-scenarios`. It now wants the title at the start as a whole word, followed by
-  anything but a letter or digit. `e2e-nav.test.ts` has that name as a case; the old pattern fails it.
+  out in `knowledge-inbox` and `uat-scenarios`. `e2e-nav.test.ts` has that name as a case; the old pattern fails it.
+- **Whole name (review)**: the fix for that, the title as a whole word at the start, still matched a chat named "Work
+  on the login". The name is now pinned whole: `^Title(?: ?, N waiting)?$`. The test has such chats as cases; they
+  failed on the whole-word pattern.

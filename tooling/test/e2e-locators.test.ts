@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { NEEDS_COPY } from "../../packages/client/src/needs.ts";
+import { PROJECT_LABELS } from "../../packages/client/src/projects.ts";
 import { REPO } from "./run.ts";
 
 /**
@@ -46,28 +48,47 @@ describe("the e2e Stop locators (BUG-54)", () => {
 /**
  * BUG-71: the same, for any name. "Work" found the project switcher, "Switch project: featra-draft-e2e-lwoRkQ". The
  * switcher is a button at the top of the sidebar, so a button or text locator on the whole page or the sidebar can find
- * it whenever its name could be part of the switcher's: a piece of "Switch project: " and a temp folder prefix, or up to
- * the 6 random letters and digits `mkdtemp` adds. Those locators name it exactly, or with an anchored pattern (the
- * sidebar's views go through `e2e/nav.ts`).
+ * it whenever its name, ignoring case, is part of a label the switcher can show for an e2e temp folder: "Switch project:
+ * ", the folder's prefix, the 6 random letters and digits `mkdtemp` adds, then what other projects need, if any.
+ * Those locators name it exactly, or with an anchored pattern (the sidebar's views go through `e2e/nav.ts`).
  */
-/** The switcher's name before the random suffix, for each temp folder prefix the e2e files make, in lower case. */
-function switcherStems(texts: readonly string[]): string[] {
-  const prefixes = texts.flatMap((t) => [...t.matchAll(/tmpdir\(\),\s*"([^"]+)"/g)].map((m) => m[1] ?? ""));
-  return [...new Set(prefixes)].map((p) => `switch project: ${p}`.toLowerCase());
+/** The temp folder prefixes the e2e files make: given to `tmpdir()` directly, or through a helper that takes one. */
+function tempPrefixes(texts: readonly string[]): string[] {
+  const all = texts.join("\n");
+  const direct = [...all.matchAll(/tmpdir\(\),\s*"([^"]+)"/g)].map((m) => m[1] ?? "");
+  const helpers = [...all.matchAll(/function\s+(\w+)\(\s*(\w+)[^)]*\)[^{]*\{[^}]*?tmpdir\(\),\s*\2\b/g)].map(
+    (m) => m[1],
+  );
+  const passed = helpers.flatMap((h) =>
+    [...all.matchAll(new RegExp(String.raw`\b${h}\(\s*"([^"]+)"`, "g"))].map((m) => m[1] ?? ""),
+  );
+  return [...new Set([...direct, ...passed])].toSorted();
 }
+
+/** The switcher's label up to the random suffix, for each prefix, in lower case. */
+const switcherStems = (prefixes: readonly string[]) =>
+  prefixes.map((p) => `${PROJECT_LABELS.switcher}: ${p}`.toLowerCase());
+
+/** What the label can end with after the random suffix: nothing, or what other projects need (ProjectSwitcher). */
+const SWITCHER_TAILS = ["", ...Array.from({ length: 9 }, (_, i) => `, ${NEEDS_COPY.others(i + 1)}`.toLowerCase())];
 
 /** Whether a switcher for a temp folder could contain `name`, ignoring case, as Playwright's loose match does. */
 function switcherCouldHold(name: string, stems: readonly string[]): boolean {
   const n = name.toLowerCase();
-  return stems.some((stem) => {
-    if (stem.includes(n)) return true;
-    for (let i = 0; i <= n.length; i++) {
-      if (stem.endsWith(n.slice(0, i)) && /^[a-z0-9]{0,6}$/.test(n.slice(i))) return true;
-    }
-    return false;
-  });
+  return stems.some((stem) =>
+    SWITCHER_TAILS.some((tail) => {
+      if (stem.includes(n) || tail.includes(n)) return true;
+      // Across the random suffix: the end of the stem, up to 6 random letters and digits, the start of the tail.
+      for (let i = 0; i <= n.length; i++) {
+        if (!stem.endsWith(n.slice(0, i))) continue;
+        for (let j = i; j <= n.length; j++) {
+          if (/^[a-z0-9]{0,6}$/.test(n.slice(i, j)) && tail.startsWith(n.slice(j))) return true;
+        }
+      }
+      return false;
+    }),
+  );
 }
-
 /** A scope that holds the switcher: the page, or the sidebar (`nav`, `sidebar`, `nav(page)` or the Featra nav). */
 const WIDE = String.raw`(?:\bpage|\bnav|\bsidebar\d*|\b(?:nav|sidebar)\([^()]*\)|\{\s*name:\s*"Featra"[^}]*\}\))\s*`;
 const BUTTON = new RegExp(String.raw`${WIDE}\.getByRole\(\s*"button",\s*\{([^}]*)\}`, "g");
@@ -91,16 +112,27 @@ function looseOnSwitcher(file: string, text: string, stems: readonly string[]): 
 }
 
 describe("e2e locators the project switcher could satisfy (BUG-71)", () => {
-  const stems = switcherStems(sources().map(read));
+  const prefixes = tempPrefixes(sources().map(read));
+  const stems = switcherStems(prefixes);
 
   it("knows the temp folder prefixes, and what a switcher for one could hold", () => {
     expect(stems).toContain("switch project: featra-draft-e2e-");
+    // Through a helper that takes the prefix: tempFolder in projects.spec.ts and setup.spec.ts, tempDir in agent.ts.
+    expect(prefixes).toEqual(
+      expect.arrayContaining(["featra-other-", "featra-home-", "featra-plain-", "featra-repo-"]),
+    );
+    expect(prefixes).toContain("featra-claude-");
     // CI run 49399080439: the suffix "lwoRkQ" holds "woRk".
     expect(switcherCouldHold("Work", stems)).toBe(true);
     expect(switcherCouldHold("Send", stems)).toBe(true);
     expect(switcherCouldHold("e2e-wo", stems)).toBe(true);
     expect(switcherCouldHold("Settings", stems)).toBe(false);
     expect(switcherCouldHold("New chat", stems)).toBe(false);
+    // What other projects need, after the suffix: "Switch project: featra-draft-e2e-lwoRkQ, another project needs you".
+    expect(switcherCouldHold("Needs you", stems)).toBe(true);
+    expect(switcherCouldHold("lwoRkQ, another", stems)).toBe(true);
+    expect(switcherCouldHold("3 other projects", stems)).toBe(true);
+    expect(switcherCouldHold("Projects need you now", stems)).toBe(false);
   });
 
   it("finds a loose name on the page or the sidebar, and passes an exact one or a narrower scope", () => {

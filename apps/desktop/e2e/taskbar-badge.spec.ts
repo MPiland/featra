@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { NEEDS_COPY } from "@featra/client/bridge";
 import { newCard, serializeCard } from "@featra/work-format";
 import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
+import { openView, switcher } from "./nav.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import {
   clickDock,
@@ -121,10 +122,8 @@ test("the badge counts the agents waiting across projects, leaves reviews out, a
     // AC1, AC4: one agent waits in a project that also has a draft to review: the badge says 1, not 2.
     await agentAsks(page);
     await expect.poll(() => badge(app)).toEqual(showing(1));
-    const switcher = page
-      .getByRole("navigation", { name: "Featra" })
-      .getByRole("button", { name: /^Switch project: / });
-    await switcher.click();
+    const projects = switcher(page);
+    await projects.click();
     await expect(
       page
         .getByRole("menu", { name: "Projects" })
@@ -136,7 +135,7 @@ test("the badge counts the agents waiting across projects, leaves reviews out, a
     // AC1, AC3: an agent in another project asks too: the badge counts both, live.
     await queueFolderPicks(app, other.dir);
     await pressShortcut(page, "openFolder");
-    await expect(switcher).toHaveAccessibleName(new RegExp(`^Switch project: ${basename(other.dir)}`));
+    await expect(projects).toHaveAccessibleName(new RegExp(`^Switch project: ${basename(other.dir)}`));
     await agentAsks(page);
     await expect.poll(() => badge(app)).toEqual(showing(2));
     // AC5: the tray icon has the dot, and its tooltip says how many.
@@ -161,7 +160,7 @@ test("the badge counts the agents waiting across projects, leaves reviews out, a
     await expect.poll(() => badge(app)).toEqual(showing(1));
 
     // AC3: answering the other project's agent from the Inbox clears the badge.
-    await page.getByRole("button", { name: /^Inbox/ }).click();
+    await openView(page, "Inbox");
     const item = page.getByRole("region", { name: "Waiting for you" }).getByRole("listitem");
     await expect(item).toHaveCount(1, { timeout: 15_000 });
     if (hasTray) expect((await trayCalls(app)).at(-1)).toMatchObject(trayShowing(1));

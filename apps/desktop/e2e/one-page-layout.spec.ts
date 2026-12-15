@@ -7,7 +7,7 @@ import { git, project } from "./draft-project.ts";
 import { pressShortcut } from "./keys.ts";
 import { proofSettings } from "./proof-setup.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
-import { openView, viewButton } from "./nav.ts";
+import { openView, sidebar, viewButton } from "./nav.ts";
 
 const AT = "2026-11-12T09:00:00Z";
 const SHOTS = "test-results/shots";
@@ -44,7 +44,7 @@ test("STORY-80: Inbox, Settings, Setup and Review share one page, Work is full w
     const { app, page } = await launch(userData.dir, { FEATRA_PROJECT_DIR: repo.dir });
     running = app;
     await atReviewSize(app, page);
-    const nav = page.getByRole("navigation", { name: "Featra" });
+    const nav = sidebar(page);
 
     // AC3: Artifacts and Plugins are not offered, in the sidebar or the Go menu.
     await expect(viewButton(page, "Work")).toBeVisible();

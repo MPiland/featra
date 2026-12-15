@@ -2,6 +2,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, test, type Page } from "./fixtures.ts";
+import { switcher } from "./nav.ts";
 import { folderDialogs, launch, queueFolderPicks, tempProject, tempUserData } from "./app.ts";
 import { labelOf, pressShortcut } from "./keys.ts";
 
@@ -9,8 +10,6 @@ import { labelOf, pressShortcut } from "./keys.ts";
  * STORY-19: switch, create and open projects, in the real app. Only the platform is faked: the userData and project
  * folders are temporary, and the OS folder dialog answers with folders the test queued.
  */
-const switcher = (page: Page) =>
-  page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: /^Switch project: / });
 const projectMenu = (page: Page) => page.getByRole("menu", { name: "Projects" });
 const titleProject = (page: Page) => page.getByRole("banner").locator(".ttl-proj");
 const workProject = (page: Page) => page.locator("main [data-view=work]");

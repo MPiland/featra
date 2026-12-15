@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { newCard, serializeCard } from "@featra/work-format";
 import { expect, test, type Page } from "./fixtures.ts";
+import { switcher, viewButton } from "./nav.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, queueFolderPicks, tempProject, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
@@ -13,12 +14,10 @@ import { atReviewSize, uxShot } from "./ux-shot.ts";
  * local server, scanner and git. Only the platform and the agent are faked (agent.ts); the Inbox wait is 3 seconds
  * (settings.json), so the real server clock passes it.
  */
-const switcher = (page: Page) =>
-  page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: /^Switch project: / });
 const dot = (page: Page) => switcher(page).locator(".proj-dot");
 const projectMenu = (page: Page) => page.getByRole("menu", { name: "Projects" });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
-const inboxEntry = (page: Page) => page.getByRole("button", { name: /^Inbox/ });
+const inboxEntry = (page: Page) => viewButton(page, "Inbox");
 
 /** A feature the Dev Lead drafted, for the user to review, with `status`. */
 const draftFeature = (status: "draft" | "approved") =>

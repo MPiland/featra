@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { viewName } from "../e2e/nav.ts";
+import { INBOX_COPY, NEEDS_COPY, PROJECT_LABELS } from "@featra/client/bridge";
+import { switcherName, viewName } from "../e2e/nav.ts";
 
 /**
  * BUG-71: the e2e sidebar helper names a view so the project switcher can't satisfy it. CI run 49399080439 found two
  * buttons for "Work": the switcher, whose temp folder suffix "lwoRkQ" holds "woRk", and the view.
  */
-const SWITCHER = "Switch project: featra-draft-e2e-lwoRkQ";
+const SWITCHER = `${PROJECT_LABELS.switcher}: featra-draft-e2e-lwoRkQ`;
 
 describe("the e2e sidebar view names (BUG-71)", () => {
-  it("a plain string name would have found the switcher, which holds 'work' ignoring case", () => {
-    // Playwright's string name: a case-insensitive substring.
-    expect(SWITCHER.toLowerCase().includes("Work".toLowerCase())).toBe(true);
+  it("tells the switcher from the views, whatever it says other projects need", () => {
+    for (const label of [SWITCHER, `${SWITCHER}, ${NEEDS_COPY.others(1)}`, `${SWITCHER}, ${NEEDS_COPY.others(3)}`]) {
+      expect(switcherName.test(label)).toBe(true);
+      expect(viewName("Work").test(label)).toBe(false);
+    }
+    expect(switcherName.test("Work")).toBe(false);
+    expect(switcherName.test(`${INBOX_COPY.title} , 1 ${INBOX_COPY.waiting}`)).toBe(false);
   });
 
   it("matches the view by its title alone, or with its count", () => {
@@ -28,6 +33,9 @@ describe("the e2e sidebar view names (BUG-71)", () => {
     expect(viewName("Work").test("Workshop notes")).toBe(false);
     expect(viewName("Work").test("Rework the login")).toBe(false);
     expect(viewName("Inbox").test("inbox")).toBe(false);
+    // A chat named with the view's title as its first word.
+    expect(viewName("Work").test("Work on the login")).toBe(false);
+    expect(viewName("Inbox").test("Inbox triage")).toBe(false);
   });
 
   it("matches a title with pattern characters as itself", () => {

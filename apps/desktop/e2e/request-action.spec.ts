@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { expect, test, type Page } from "./fixtures.ts";
+import { switcher, viewButton } from "./nav.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import {
   clickLastNotification,
@@ -26,9 +27,7 @@ const TITLE = "Sign in to the CLI";
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
 const card = (page: Page) => log(page).getByRole("group", { name: TITLE });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
-const inboxEntry = (page: Page) => page.getByRole("button", { name: /^Inbox/ });
-const switcher = (page: Page) =>
-  page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: /^Switch project: / });
+const inboxEntry = (page: Page) => viewButton(page, "Inbox");
 const projectMenu = (page: Page) => page.getByRole("menu", { name: "Projects" });
 
 test("an agent's request is a card the user copies from and answers, in the chat or the Inbox, and the agent gets the answer", async () => {

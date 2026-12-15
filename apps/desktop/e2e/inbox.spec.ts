@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixtures.ts";
+import { viewButton } from "./nav.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { clickLastNotification, launch, notificationsShown, setFocused, tempProject, tempUserData } from "./app.ts";
 
@@ -13,7 +14,7 @@ import { clickLastNotification, launch, notificationsShown, setFocused, tempProj
 const SOON = 5000;
 const log = (page: Page) => page.getByRole("log", { name: "Chat" });
 const composer = (page: Page) => page.getByRole("textbox", { name: "Message" });
-const inboxEntry = (page: Page) => page.getByRole("button", { name: /^Inbox/ });
+const inboxEntry = (page: Page) => viewButton(page, "Inbox");
 const waiting = (page: Page) => page.getByRole("region", { name: "Waiting for you" });
 
 test("an approval left unanswered reaches the Inbox with a count and a notification, is answered there once, and the notification opens its chat", async () => {
