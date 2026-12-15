@@ -2,7 +2,7 @@
 id: BUG-72
 type: bug
 title: An unexpected commit lands on the feature branch in Windows e2e
-status: New
+status: In Progress
 parent: null
 order: 0
 origin: bug
@@ -11,6 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/bug-72-73-feature-start
 created: 2026-12-14T22:30:00Z
 history:
   - at: 2026-12-14T22:30:00Z
@@ -18,6 +19,11 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-15T16:07:02Z
+    field: status
+    from: New
+    to: In Progress
+    by: session:bug-72-73
 ---
 
 ## Description

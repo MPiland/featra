@@ -14,6 +14,7 @@ import {
 import { UAT_COPY } from "@featra/work-format/uat";
 import { expect } from "./fixtures.ts";
 import { tempDir } from "./agent.ts";
+import { leadCard } from "./branch-cards.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { openView } from "./nav.ts";
@@ -154,7 +155,9 @@ export async function leadFeature(page: Page, dir: string, feature: Card): Promi
   await expect(composer(page)).toBeEditable();
   const lead = await page.locator("section.chat[data-chat]").getAttribute("data-chat");
   expect(lead).toBeTruthy();
-  const led = { ...feature, extra: { ...feature.extra, "drafted-by": String(lead) } };
+  // The app opens the finished feature's PR and records it on the branch; this commit waits for that one (BUG-72).
+  await expect.poll(() => leadCard(dir, BRANCH, feature, String(lead)), { timeout: 30_000 }).not.toBeNull();
+  const led = leadCard(dir, BRANCH, feature, String(lead)) as Card;
   await commitOnBranch(dir, FEATURE_CARD, led, "FEAT-2: led by the Dev Lead's chat");
   return String(lead);
 }

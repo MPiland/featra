@@ -16,8 +16,40 @@ const env = (() => {
     GIT_COMMITTER_EMAIL: "test@example.invalid",
   };
 })();
-export const git = (cwd: string, ...args: string[]) =>
+const run = (cwd: string, args: string[]) =>
   execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const tryRun = (cwd: string, args: string[]) => {
+  try {
+    return run(cwd, args);
+  } catch (err) {
+    return String(err);
+  }
+};
+const LOG = "--format=%h %gd %gs | %an %ad %s";
+
+/**
+ * What moved `cwd`'s branches, for a git step that failed (BUG-72): the reflogs of HEAD and of its branch, the latest
+ * commits on every ref with their authors, times and messages, and every ref. The app commits on its own too.
+ */
+export function whatMoved(cwd: string): string {
+  const branch = tryRun(cwd, ["symbolic-ref", "-q", "HEAD"]);
+  return [
+    tryRun(cwd, ["reflog", "--date=iso-strict", LOG, "-12", "HEAD"]),
+    tryRun(cwd, ["reflog", "show", "--date=iso-strict", LOG, "-12", branch]),
+    tryRun(cwd, ["log", "--all", "--date=iso-strict", "--format=%h %an %ad %s", "-12"]),
+    tryRun(cwd, ["for-each-ref", "--format=%(refname) %(objectname:short) %(subject)"]),
+  ].join("\n\n");
+}
+
+/** Runs git in `cwd`; when it fails, its error also says what moved the branches. */
+export const git = (cwd: string, ...args: string[]) => {
+  try {
+    return run(cwd, args);
+  } catch (err) {
+    if (err instanceof Error) err.message += `\n\nWhat moved the branches:\n${whatMoved(cwd)}`;
+    throw err;
+  }
+};
 
 /**
  * A project in git with one finished feature, so the draft's IDs are the next ones; with `firstFeature` false, a project

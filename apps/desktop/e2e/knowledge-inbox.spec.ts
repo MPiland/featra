@@ -9,6 +9,7 @@ import {
   type StoredHandIn,
 } from "@featra/work-format";
 import { expect, test } from "./fixtures.ts";
+import { settledTip } from "./branch-cards.ts";
 import { git } from "./draft-project.ts";
 import { decisions } from "./knowledge-decisions.ts";
 import { githubApp, provenStory } from "./proven-story.ts";
@@ -53,7 +54,9 @@ test("a finished story's knowledge waits in the Inbox: unticked dropped, edited 
     // The work isn't held back: it merges on its own, no Accept, with its changes still waiting.
     await expect(row).toContainText("Merged", { timeout: 30_000 });
     expect(git(repo.dir, "ls-tree", "--name-only", "feature/2-shaping", "NOTES.md").trim()).toBe("");
-    const tip = git(repo.dir, "rev-parse", "feature/2-shaping").trim();
+    // The row says Merged from GitHub's PR; the app's commit of the merged card lands on the branch after it (BUG-72).
+    await expect.poll(() => settledTip(repo.dir, "feature/2-shaping", id), { timeout: 30_000 }).not.toBeNull();
+    const tip = String(settledTip(repo.dir, "feature/2-shaping", id));
 
     // Once finished, the changes are one Inbox item, each listed by file, ticked; the story's worktree is gone.
     await expect.poll(() => existsSync(folder), { timeout: 30_000 }).toBe(false);
