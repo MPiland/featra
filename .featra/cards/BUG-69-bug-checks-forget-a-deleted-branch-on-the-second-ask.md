@@ -2,7 +2,7 @@
 id: BUG-69
 type: bug
 title: Bug checks forget a deleted branch on the second ask
-status: New
+status: In Progress
 parent: null
 order: 0
 origin: bug
@@ -11,6 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/bug-69-74-bug-checks
 created: 2026-12-14T20:00:00Z
 history:
   - at: 2026-12-14T20:00:00Z
@@ -18,6 +19,11 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-15T16:06:41Z
+    field: status
+    from: New
+    to: In Progress
+    by: session:bug-69-74
 ---
 
 ## Description
