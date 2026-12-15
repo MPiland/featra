@@ -21,7 +21,7 @@ describe("AC4: Start is refused with a clear message", () => {
     await expect(s.starts.start(f.repo.main, feature, "user")).rejects.toThrow(
       `${feature} isn't approved yet. Approve it first.`,
     );
-    nothingChanged(before);
+    await nothingChanged(before);
   });
 
   it("refuses a feature that is already started: a second start, even at the same moment, makes one branch", async () => {
@@ -54,7 +54,7 @@ describe("AC4: Start is refused with a clear message", () => {
       `${feature} already has a branch, ${BRANCH}.`,
     );
     expect(git("rev-parse", BRANCH)).toBe(tip);
-    nothingChanged(before);
+    await nothingChanged(before);
   });
 
   it("refuses when the feature already has a branch under another name", async () => {
@@ -73,7 +73,7 @@ describe("AC4: Start is refused with a clear message", () => {
     await expect(s.starts.start(f.repo.main, feature, "user")).rejects.toThrow(
       "There's no trunk branch. Create it, or set baseBranch in .featra/config.yaml.",
     );
-    nothingChanged(before);
+    await nothingChanged(before);
   });
 
   it("refuses when the base branch doesn't have the feature approved: the file is not committed there", async () => {
@@ -85,7 +85,7 @@ describe("AC4: Start is refused with a clear message", () => {
     await expect(s.starts.start(f.repo.main, "FEAT-7", "user")).rejects.toThrow(
       "FEAT-7 isn't approved on main yet. Commit it there first.",
     );
-    nothingChanged(before);
+    await nothingChanged(before);
   });
 
   it("refuses while the started feature's own copy can't be read, though another copy says approved (BUG-24 review)", async () => {
@@ -121,7 +121,7 @@ describe("a remote branch counts too", () => {
     await expect(s.starts.start(f.repo.main, feature, "user")).rejects.toThrow(
       `${feature} already has a remote branch, origin/${BRANCH}. Switch the project to it instead.`,
     );
-    nothingChanged(before);
+    await nothingChanged(before);
   });
 
   it("refuses when the feature has a remote-tracking branch under another name", async () => {
@@ -131,7 +131,7 @@ describe("a remote branch counts too", () => {
     await expect(s.starts.start(f.repo.main, feature, "user")).rejects.toThrow(
       `${feature} already has a remote branch, upstream/feature/2-older-name. Switch the project to it instead.`,
     );
-    nothingChanged(before);
+    await nothingChanged(before);
   });
 
   it("is not stopped by a remote branch of another feature", async () => {
@@ -168,7 +168,7 @@ describe("all or nothing", () => {
     await expect(s.starts.start(f.repo.main, feature, "user")).rejects.toThrow(
       `Couldn't start ${feature}; nothing was changed. disk full`,
     );
-    nothingChanged(before);
+    await nothingChanged(before);
     // Nothing is stuck: without the failure, Start works.
     s.before = null;
     await expect(s.starts.start(f.repo.main, feature, "user")).resolves.toEqual({ branch: BRANCH });
@@ -187,7 +187,7 @@ describe("all or nothing", () => {
     expect(git("rev-parse", BRANCH)).toBe(theirs);
     expect(branches()).toEqual([BRANCH, "main"]);
     expect(worktrees()).toHaveLength(1);
-    expect(indexesLeft()).toEqual([]);
+    expect(await indexesLeft()).toEqual([]);
   });
 });
 

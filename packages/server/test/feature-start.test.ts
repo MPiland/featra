@@ -90,7 +90,7 @@ describe("AC1: Start creates the feature's branch and the feature is active on i
     expect(existsSync(marker)).toBe(false);
     expect(git("show", "-s", "--format=%s", BRANCH)).toBe(`${feature}: started Shaping`);
     expect(worktrees()).toHaveLength(1);
-    expect(indexesLeft()).toEqual([]);
+    expect(await indexesLeft()).toEqual([]);
     expect(f.head()).toBe(before.head);
     expect(f.status()).toEqual(before.status);
     expect(git("ls-files", "-s")).toBe(before.index);
