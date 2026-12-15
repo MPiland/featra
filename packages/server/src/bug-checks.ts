@@ -98,7 +98,10 @@ export function createBugChecks(deps: BugChecksDeps) {
   /** The bugs read from CI since Featra started: a restart reads CI once more for a pass whose report may be unread. */
   const checkedOnce = new Set<string>();
   const { inCi, knownInCi, learn, forget } = checksPlaces(settings);
-  /** The branch each bug was last seen on, to tell a deleted branch from a card that left review. */
+  /**
+   * The branch each bug was last seen on, to tell a deleted branch from a card that left review. Kept once the branch
+   * is gone, so each later ask looks at git again (BUG-69).
+   */
   const branches = new Map<string, { top: string; ref: string }>();
 
   /**
@@ -196,7 +199,6 @@ export function createBugChecks(deps: BugChecksDeps) {
     // Its branch deleted takes its card with it: what was shown of its checks goes too.
     states.delete(key);
     rereads.delete(key);
-    branches.delete(key);
     return BUG_NOTES.branchGone;
   }
 

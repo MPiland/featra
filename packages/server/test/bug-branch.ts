@@ -3,22 +3,27 @@
  * nobody has it checked out, a bug filed through the window socket, and a card pane's watch. Shared by the bug
  * checks tests so each reads the branch the same way.
  */
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseCard, serializeCard, setStatus, type Card, type CardView } from "@featra/work-format";
+import {
+  bugChecksApply,
+  parseCard,
+  parseConfig,
+  serializeCard,
+  setStatus,
+  type Card,
+  type CardView,
+} from "@featra/work-format";
 import type { StoryWorld } from "./story-fixture.ts";
 
 export function bugBranch(w: StoryWorld) {
   const git = (...args: string[]) => w.repo.git(w.repo.main, ...args).trim();
   const feature = git("for-each-ref", "--format=%(refname:short)", "refs/heads/feature/").split("\n")[0]!;
 
+  /** The names of the card files on the feature's branch. */
+  const cardNames = () => git("ls-tree", "--name-only", `${feature}:.featra/cards`).split("\n");
   /** The card file of card `id` on the feature's branch. */
-  const fileOf = (id: string) =>
-    `.featra/cards/${
-      git("ls-tree", "--name-only", `${feature}:.featra/cards`)
-        .split("\n")
-        .find((n) => n.startsWith(`${id}-`)) ?? ""
-    }`;
+  const fileOf = (id: string) => `.featra/cards/${cardNames().find((n) => n.startsWith(`${id}-`)) ?? ""}`;
   const onBranch = (id: string) => parseCard(git("show", `${feature}:${fileOf(id)}`));
 
   /**
@@ -70,7 +75,16 @@ export function bugBranch(w: StoryWorld) {
   /** Featra reads the project again, as a file watcher would make it on a new commit. */
   const read = () => w.window.ask("checks.load", { dir: w.dir });
 
-  return { git, feature, fileOf, onBranch, commit, fileBug, paneOf, read };
+  /** The bugs on the feature's branch whose checks run, as the project's config says. */
+  async function inReview() {
+    const config = parseConfig(await readFile(join(w.dir, ".featra", "config.yaml"), "utf8"));
+    return cardNames()
+      .map((name) => parseCard(git("show", `${feature}:.featra/cards/${name}`)))
+      .filter((card) => bugChecksApply(card, config))
+      .map((card) => card.id);
+  }
+
+  return { git, feature, fileOf, onBranch, commit, fileBug, paneOf, read, inReview };
 }
 
 export type BugBranch = ReturnType<typeof bugBranch>;
