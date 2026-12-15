@@ -49,5 +49,8 @@ When a bug's branch is deleted, the first Run checks on that bug says "That bug'
 - Fix: keep a "gone" marker for the key, so later asks still answer `BUG_NOTES.branchGone`, while still dropping the
   shown checks state (`states`, `rereads`) as now.
 - Test: delete the bug's branch, ask for its checks twice, and expect `BUG_NOTES.branchGone` both times.
-- Fixed as above: `missing()` keeps a `GONE` marker for the key. Before the fix the second ask in the test got
-  "That bug isn't in review here.".
+- Fixed more simply than the note above: `missing()` no longer deletes the bug's branch entry, so each ask looks at git
+  again. A deleted branch says `BUG_NOTES.branchGone` every time; a branch made again without the card says
+  `BUG_NOTES.gone`. A "gone" marker would go stale there, so the test checks that case too.
+- Fail-first, in `bug-checks-runs.test.ts`: before the fix the second ask (now line 145) got "That bug isn't in review
+  here.". With a "gone" marker, the ask after the branch is made again (line 149) got "That bug's branch is gone.".

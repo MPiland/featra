@@ -74,9 +74,6 @@ export const BUG_CHECKS_READS = "Bug checks";
 /** What a bug's card shows, with where its checks run when that is said. */
 type Placed = (checks: CardChecks) => CardChecks;
 
-/** A bug's branch, found deleted. */
-const GONE = "gone";
-
 /** A Verified withdrawn: its commit is no longer the bug's own. */
 const WITHDRAW: CheckOutcome = { passed: false, acs: [] };
 
@@ -102,10 +99,10 @@ export function createBugChecks(deps: BugChecksDeps) {
   const checkedOnce = new Set<string>();
   const { inCi, knownInCi, learn, forget } = checksPlaces(settings);
   /**
-   * The branch each bug was last seen on, to tell a deleted branch from a card that left review; `GONE` once that
-   * branch was found deleted, so every later ask still says so (BUG-69).
+   * The branch each bug was last seen on, to tell a deleted branch from a card that left review. Kept once the branch
+   * is gone, so each later ask looks at git again (BUG-69).
    */
-  const branches = new Map<string, { top: string; ref: string } | typeof GONE>();
+  const branches = new Map<string, { top: string; ref: string }>();
 
   /**
    * Runs the check command at `own` in a temporary checkout. A request that came in meanwhile doesn't make the run
@@ -198,12 +195,10 @@ export function createBugChecks(deps: BugChecksDeps) {
   async function missing(dir: string, id: string): Promise<string> {
     const key = keyOf(dir, id);
     const seenOn = branches.get(key);
-    if (seenOn === GONE) return BUG_NOTES.branchGone;
     if (!seenOn || (await git.commitOf(seenOn.top, seenOn.ref))) return BUG_NOTES.gone;
     // Its branch deleted takes its card with it: what was shown of its checks goes too.
     states.delete(key);
     rereads.delete(key);
-    branches.set(key, GONE);
     return BUG_NOTES.branchGone;
   }
 

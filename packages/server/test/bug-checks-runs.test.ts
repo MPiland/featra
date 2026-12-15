@@ -131,6 +131,7 @@ describe("a bug's checks", () => {
   });
 
   it("say on Run checks that a bug's branch is gone, once it is deleted", async () => {
+    const without = b.git("rev-parse", b.feature);
     const bug = await b.fileBug("Lost tab");
     const own = await b.commit(`${bug}: Acceptance`, { "tab.txt": "1\n" }, [{ id: bug, status: "Acceptance" }]);
     await b.read();
@@ -142,5 +143,9 @@ describe("a bug's checks", () => {
     expect(await rerun(bug)).toMatchObject({ ok: false, error: BUG_NOTES.branchGone });
     // Asked again, the branch is still gone (BUG-69).
     expect(await rerun(bug)).toMatchObject({ ok: false, error: BUG_NOTES.branchGone });
+
+    // The branch made again, from before the bug was filed: the bug isn't in review there.
+    b.git("update-ref", `refs/heads/${b.feature}`, without);
+    expect(await rerun(bug)).toMatchObject({ ok: false, error: BUG_NOTES.gone });
   });
 });

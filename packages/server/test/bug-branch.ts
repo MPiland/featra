@@ -20,13 +20,10 @@ export function bugBranch(w: StoryWorld) {
   const git = (...args: string[]) => w.repo.git(w.repo.main, ...args).trim();
   const feature = git("for-each-ref", "--format=%(refname:short)", "refs/heads/feature/").split("\n")[0]!;
 
+  /** The names of the card files on the feature's branch. */
+  const cardNames = () => git("ls-tree", "--name-only", `${feature}:.featra/cards`).split("\n");
   /** The card file of card `id` on the feature's branch. */
-  const fileOf = (id: string) =>
-    `.featra/cards/${
-      git("ls-tree", "--name-only", `${feature}:.featra/cards`)
-        .split("\n")
-        .find((n) => n.startsWith(`${id}-`)) ?? ""
-    }`;
+  const fileOf = (id: string) => `.featra/cards/${cardNames().find((n) => n.startsWith(`${id}-`)) ?? ""}`;
   const onBranch = (id: string) => parseCard(git("show", `${feature}:${fileOf(id)}`));
 
   /**
@@ -81,8 +78,7 @@ export function bugBranch(w: StoryWorld) {
   /** The bugs on the feature's branch whose checks run, as the project's config says. */
   async function inReview() {
     const config = parseConfig(await readFile(join(w.dir, ".featra", "config.yaml"), "utf8"));
-    return git("ls-tree", "--name-only", `${feature}:.featra/cards`)
-      .split("\n")
+    return cardNames()
       .map((name) => parseCard(git("show", `${feature}:.featra/cards/${name}`)))
       .filter((card) => bugChecksApply(card, config))
       .map((card) => card.id);
