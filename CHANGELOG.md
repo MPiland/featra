@@ -24,6 +24,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - After a fix for a failed test scenario was committed from another worktree that was then removed, the follow-up test run could fail to start. Featra now commits what it records about a feature's testing to the feature's branch, instead of leaving it as an uncommitted change in a worktree that might be removed. If git won't take that commit, for example because a commit hook refuses it, the Inbox says the agent couldn't start and why, and you can try again.
 - After you ran a feature's checks again, Approve could look ready while they were still running. Clicking it then recorded your Accept, and the merge failed. Approve now stays off until the checks finish, and an Approve refused because they're still running no longer records your Accept.
 - Run checks could look like it worked when it was refused, if it came while another check of the same card was still running. It now says why it was refused.
+- Run checks on a bug whose branch was deleted said the branch was gone only the first time. Asked again, it said the bug wasn't in review. It now says the branch is gone each time.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

@@ -2,7 +2,7 @@
 id: BUG-69
 type: bug
 title: Bug checks forget a deleted branch on the second ask
-status: In Progress
+status: In Review
 parent: null
 order: 0
 origin: bug
@@ -24,6 +24,11 @@ history:
     from: New
     to: In Progress
     by: session:bug-69-74
+  - at: 2026-12-15T16:31:18Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:bug-69-74
 ---
 
 ## Description
@@ -33,8 +38,8 @@ When a bug's branch is deleted, the first Run checks on that bug says "That bug'
 
 ## Acceptance criteria
 
-- [ ] Every Run checks on a bug whose branch was deleted says "That bug's branch is gone.", not only the first.
-- [ ] A regression test that deletes the branch and then asks twice fails before the fix.
+- [x] Every Run checks on a bug whose branch was deleted says "That bug's branch is gone.", not only the first.
+- [x] A regression test that deletes the branch and then asks twice fails before the fix.
 
 ## Notes
 
@@ -44,3 +49,5 @@ When a bug's branch is deleted, the first Run checks on that bug says "That bug'
 - Fix: keep a "gone" marker for the key, so later asks still answer `BUG_NOTES.branchGone`, while still dropping the
   shown checks state (`states`, `rereads`) as now.
 - Test: delete the bug's branch, ask for its checks twice, and expect `BUG_NOTES.branchGone` both times.
+- Fixed as above: `missing()` keeps a `GONE` marker for the key. Before the fix the second ask in the test got
+  "That bug isn't in review here.".

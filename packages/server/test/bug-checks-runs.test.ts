@@ -9,7 +9,7 @@
  */
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { checkedEvent, evidenceState } from "@featra/work-format";
 import { BUG_NOTES } from "../src/bug-checks.ts";
 import { bugBranch, type BugBranch } from "./bug-branch.ts";
@@ -93,10 +93,15 @@ describe("a bug's checks", () => {
     await b.read();
     await w.until(() => verifiedAt(bug, merge));
     expect(evidenceState(b.onBranch(bug)).checkedHead).toBe(merge);
+    await park(bug);
   });
 
   it("record nothing for a run whose own commit moved while it ran, and check the new one", async () => {
     const bug = await b.fileBug("Lost caret");
+    // Only this bug's checks run, held: another bug left in review would run held too, and the two would fill every
+    // check slot (BUG-74). However the test ends, the held runs end with it.
+    expect(await b.inReview()).toEqual([]);
+    onTestFinished(() => counter.release());
     const before = await runs();
     const own = await b.commit(`${bug}: Acceptance`, { "check.cjs": counter.check(true), "caret.txt": "1\n" }, [
       { id: bug, status: "Acceptance" },
@@ -134,6 +139,8 @@ describe("a bug's checks", () => {
     expect(await rerun(bug)).toMatchObject({ ok: true });
 
     b.git("update-ref", "-d", `refs/heads/${b.feature}`);
+    expect(await rerun(bug)).toMatchObject({ ok: false, error: BUG_NOTES.branchGone });
+    // Asked again, the branch is still gone (BUG-69).
     expect(await rerun(bug)).toMatchObject({ ok: false, error: BUG_NOTES.branchGone });
   });
 });
