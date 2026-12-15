@@ -2,7 +2,7 @@
 id: BUG-72
 type: bug
 title: An unexpected commit lands on the feature branch in Windows e2e
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-72-73
+  - at: 2026-12-15T19:10:49Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-15T19:10:49Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -39,13 +49,11 @@ committed there. Who made the commit, and why, is not known.
 
 ## Acceptance criteria
 
-- [x] When a git step in the end-to-end helpers fails, the test output names the commits that moved the branch: the
-      HEAD and branch reflogs, `git log --all` with authors, times and messages, and every ref. This is the soak dump
-      from BUG-67, kept for good in `apps/desktop/e2e/draft-project.ts` `git()`.
-- [x] The commit is named and its cause is found. In run 49380854298 (knowledge-inbox) this is shown from the run's
-      own trace and frames. In run 49385336145 (uat-preview) it is inferred from the code and the timing, because
-      that run kept no git dump. The dump above now names it if it happens again.
+- [x] When a git step in the end-to-end helpers fails, the test output names the commits that moved the branch: the HEAD and branch reflogs, `git log --all` with authors, times and messages, and every ref. This is the soak dump from BUG-67, kept for good in `apps/desktop/e2e/draft-project.ts` `git()`.
+- [x] The commit is named and its cause is found. In run 49380854298 (knowledge-inbox) this is shown from the run's own trace and frames. In run 49385336145 (uat-preview) it is inferred from the code and the timing, because that run kept no git dump. The dump above now names it if it happens again.
 - [x] A regression test that reproduces it fails before the fix, and the fix doesn't raise a wait.
+
+## Tasks
 
 ## Notes
 
