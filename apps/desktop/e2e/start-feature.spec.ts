@@ -4,6 +4,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-52: the user starts an approved feature. The real app, its real local server, the real MCP process and real
@@ -48,7 +49,7 @@ test("Start makes feature/N-slug from main without touching main's checkout, and
     expect(git(repo.dir, "show", "main:.featra/cards/FEAT-2-shaping.md")).toContain("status: approved");
 
     // AC3: Work shows the feature as active, read from its branch; there is no way to start it twice.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await expect(page.getByRole("button", { name: "Open FEAT-2" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Work list" })).toContainText("Shaping");
     await app.close();

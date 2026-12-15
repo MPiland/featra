@@ -46,7 +46,7 @@ test("New Chat from the keyboard and the File menu, the list grouped by provider
     await expect(row(page, "hello").locator(".chat-dot")).toHaveAttribute("data-waiting", "reply");
 
     // AC4: File > New Chat, the menu's first item.
-    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("menuitem", { name: "File", exact: true }).hover();
     await page.getByRole("menuitem", { name: /^New Chat/ }).click();
     await pick(page, "QA");

@@ -5,6 +5,7 @@ import { parseCard } from "@featra/work-format";
 import { git } from "./draft-project.ts";
 import { githubApp, provenStory } from "./proven-story.ts";
 import { uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-59: a Verified and Proven story merges into its feature on its own, in the world of proven-story.ts.
@@ -15,10 +16,9 @@ test("A Verified and Proven story merges into its feature on its own", async () 
   const world = await githubApp();
   try {
     const { page, repo, remote, gh } = world;
-    const nav = page.getByRole("navigation", { name: "Featra" });
 
     // AC4: Auto-merge is on by default, under the project's Workflow settings.
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     await page
       .getByRole("navigation", { name: "Settings pages" })
       .getByRole("list", { name: "Project" })

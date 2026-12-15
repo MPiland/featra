@@ -1,6 +1,7 @@
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
+import { openView } from "./nav.ts";
 
 /**
  * Shared by the proof journeys (STORY-25): the project's dev server is fixture-dev-server.mjs, a static page, and the
@@ -26,7 +27,7 @@ export function freePort(): Promise<number> {
 
 /** Opens Settings > Project > Workflow, where the Proof section is, and resolves with that section. */
 export async function proofSettings(page: Page) {
-  await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Settings" }).click();
+  await openView(page, "Settings");
   await page
     .getByRole("navigation", { name: "Settings pages" })
     .getByRole("list", { name: "Project" })

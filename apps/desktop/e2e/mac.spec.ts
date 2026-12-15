@@ -14,6 +14,7 @@ import {
 import { pressShortcut } from "./keys.ts";
 import { busyUserInFront } from "./foreground.ts";
 import { mac } from "./mac.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-63: macOS's own behaviour in the real app. Playwright can't click the menu bar or the Dock, so the native app
@@ -72,7 +73,7 @@ test.describe("macOS: the app menu, the menu bar and the Dock (STORY-63)", () =>
     const profile = await tempUserData();
     const { app, page } = await launch(profile.dir);
     try {
-      await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Inbox" }).click();
+      await openView(page, "Inbox");
 
       // ⌘W, as the File menu shows it.
       await pressShortcut(page, "closeWindow");

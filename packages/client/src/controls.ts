@@ -3,6 +3,8 @@
  * are raw buttons with a look of their own. Every raw <button> outside Button names its kind in `data-control`.
  */
 
+import type { Shortcut } from "./shortcuts.ts";
+
 /**
  * How much a button asks for attention. Primary is the one main action of its group; secondary is any other action;
  * ghost is a quiet tool (the title bar, a row's icon); danger is a risky one (Abandon, Delete, Discard).
@@ -31,3 +33,22 @@ export const CONTROL_KINDS = [
   "dropdown", // Dropdown's button
 ] as const;
 export type ControlKind = (typeof CONTROL_KINDS)[number];
+
+/** What a button's tooltip is made of: its tip, its icon (an icon button's label is its tip) and its shortcut. */
+export interface TipParts {
+  icon?: unknown;
+  label?: string;
+  tip?: string;
+  shortcut?: Shortcut;
+}
+
+/**
+ * The tooltip a button shows (`data-tip`): its tip (an icon button's label by default), then its shortcut, two spaces
+ * apart. Here rather than with Button, so the e2e tests can read a tooltip as the app writes it.
+ */
+export function buttonTip(props: TipParts): string | undefined {
+  const tip = props.tip ?? (props.icon === undefined ? undefined : props.label);
+  const keys = props.shortcut?.label;
+  if (tip && keys) return `${tip}  ${keys}`;
+  return tip ?? keys;
+}

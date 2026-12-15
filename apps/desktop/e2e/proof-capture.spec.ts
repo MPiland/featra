@@ -8,6 +8,7 @@ import { git, project } from "./draft-project.ts";
 import { freePort, setProof } from "./proof-setup.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-25: Featra captures the page a criterion lists when its story moves to review. The real app, its real local
@@ -46,8 +47,7 @@ test("Screenshots: a story moved to review gets its page captured from the dev s
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    const nav = page.getByRole("navigation", { name: "Featra" });
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

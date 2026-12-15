@@ -29,7 +29,7 @@ async function turn(page: Page, text: string) {
   await composer(page).fill(text);
   await composer(page).press("Enter");
   await expect(log(page)).toContainText(`You said: ${text}`);
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
 }
 
 test("a chat's role, model, effort and mode change from the composer for the next turn, and the meter follows each turn", async () => {

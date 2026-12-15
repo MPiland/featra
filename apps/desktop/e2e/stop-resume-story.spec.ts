@@ -6,6 +6,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-53: the user watches a story's agent, stops it and resumes it. The real app, its real local server, the real MCP
@@ -32,7 +33,7 @@ test("Watch a story session, Stop it and Resume it: read-only, Stopped with the 
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();
@@ -62,7 +63,7 @@ test("Watch a story session, Stop it and Resume it: read-only, Stopped with the 
     expect(card()).toMatch(/status: In Progress/);
 
     // The Work row shows the mark too, with the stage kept.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     // The list shows its features collapsed when it comes back.
     await expect(row).toHaveCount(0);
     await page.getByRole("button", { name: "Shaping", exact: true }).click();

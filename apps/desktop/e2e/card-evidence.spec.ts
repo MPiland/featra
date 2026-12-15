@@ -11,6 +11,7 @@ import { git, project } from "./draft-project.ts";
 import { githubApp, provenStory } from "./proven-story.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-79: evidence first on the card. The real app, its real local server, real git and a real check command; only
@@ -48,15 +49,14 @@ test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    const nav = page.getByRole("navigation", { name: "Featra" });
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();
     const { id, folder, file } = await awaitStoryWorktree(repo.dir, "draft-a-feature");
 
     // The check command, confirmed in Project settings; it fails until ok.txt is in the worktree.
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     await page
       .getByRole("navigation", { name: "Settings pages" })
       .getByRole("list", { name: "Project" })
@@ -73,7 +73,7 @@ test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap
     await writeFile(file, serializeCard({ ...card0, acs: ACS }), "utf8");
 
     // AC1: the ladder leads the story's Work row, and the card's header right under its title.
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const pips = row.locator(".pn-title > .ladder-pips");
     await expect(pips).toBeVisible();

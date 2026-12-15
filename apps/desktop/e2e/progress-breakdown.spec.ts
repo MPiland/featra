@@ -7,6 +7,7 @@ import { launch, tempUserData } from "./app.ts";
 import { atReviewSize } from "./ux-shot.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-15: a started feature's bar says what it stands for, and a story added after Start shows as added scope. The
@@ -34,7 +35,7 @@ test("A started feature's bar shows its breakdown on focus, and a story added af
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     const work = page.getByRole("region", { name: "Work list" });
     const row = work.getByRole("row", { name: /Shaping/ }).first();
     // AC2: the stories drafted before Start are planned scope.

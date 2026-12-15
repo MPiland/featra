@@ -9,6 +9,7 @@ import { atReviewSize } from "./ux-shot.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
@@ -93,7 +94,6 @@ export async function provenStory(
   at: Page = page,
   hooks: ProvenHooks = {},
 ) {
-  const nav = at.getByRole("navigation", { name: "Featra" });
   const draft = await draftInNewChat(at, "FEAT-2");
   await draft.getByRole("button", { name: "Approve", exact: true }).click();
   await expect.poll(() => git(repo.dir, "status", "--porcelain"), { timeout: 30_000 }).toBe("");
@@ -101,7 +101,7 @@ export async function provenStory(
   await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
   await hooks.featureStarted?.();
 
-  await nav.getByRole("button", { name: "Work" }).click();
+  await openView(at, "Work");
   await at.getByRole("button", { name: "Shaping", exact: true }).click();
   const row = at.getByRole("row", { name: /Draft a feature/ });
   await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

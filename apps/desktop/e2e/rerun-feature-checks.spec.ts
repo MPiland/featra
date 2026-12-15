@@ -7,6 +7,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 const FEATURE = "feature/2-ship";
 const AT = "2026-11-12T09:00:00Z";
@@ -62,8 +63,7 @@ while (fs.existsSync(${JSON.stringify(hold)})) Atomics.wait(new Int32Array(new S
     await atReviewSize(app, page);
 
     // The user confirms the project's check command.
-    const nav = page.getByRole("navigation", { name: "Featra" });
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     await page
       .getByRole("navigation", { name: "Settings pages" })
       .getByRole("list", { name: "Project" })
@@ -75,7 +75,7 @@ while (fs.existsSync(${JSON.stringify(hold)})) Atomics.wait(new Int32Array(new S
     await expect(settings.getByText("Saved")).toBeVisible();
 
     // The window regaining focus reads the feature again: its checks run at its branch's commit and pass.
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Review FEAT-2" }).click();
     const screen = page.getByRole("region", { name: "Review FEAT-2" });
     await expect(screen.getByRole("heading", { name: "FEAT-2 Ship" })).toBeVisible();

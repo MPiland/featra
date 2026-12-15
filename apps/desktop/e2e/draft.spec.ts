@@ -4,6 +4,7 @@ import { expect, test, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-8: the Dev Lead drafts a feature through the Featra MCP, in the real app with its real local server, the real
@@ -54,7 +55,7 @@ test("the Dev Lead drafts a feature: it shows in Work with a Review badge, is no
     expect(git(repo.dir, "status", "--porcelain", "--untracked-files=all").split("\n")).toHaveLength(3);
 
     // AC2: the draft is in Work with a Review badge.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     const row = list(page).locator("[data-card=FEAT-2]");
     await expect(row).toContainText("Shaping");
     await expect(row).toContainText("Draft");

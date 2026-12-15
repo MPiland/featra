@@ -6,6 +6,7 @@ import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-9: the user starts a story of a started feature from its row in Work. The real app, its real local server, the
@@ -32,7 +33,7 @@ test("Start on a story row makes its worktree, nests the session in the sidebar,
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
     // The story's row offers Start, with no confirmation.
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     const start = row.getByRole("button", { name: /^Start STORY-\d+$/ });

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { viewButton } from "./nav.ts";
 
 /**
  * STORY-86: answering an agent's question from the chat list, in the real app with its real local server. Only the
@@ -15,7 +16,7 @@ const chats = (page: Page) => page.getByRole("region", { name: "Chats" });
 const row = (page: Page, name: string) => chats(page).getByRole("button", { name: new RegExp(`^${name}`) });
 const dot = (page: Page, name: string) => row(page, name).locator(".chat-dot");
 const card = (page: Page, name: string) => page.getByRole("dialog", { name: `Question from ${name}` });
-const work = (page: Page) => page.locator("#sidebar").getByRole("button", { name: "Work", exact: true });
+const work = (page: Page) => viewButton(page, "Work");
 
 async function send(page: Page, text: string) {
   await composer(page).fill(text);

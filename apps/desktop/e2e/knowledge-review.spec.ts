@@ -9,6 +9,7 @@ import { git, project } from "./draft-project.ts";
 import { decisions } from "./knowledge-decisions.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-98: under Propose edits, a story's handed-in knowledge changes wait in the Accept view, each ticked; the user
@@ -40,7 +41,7 @@ test("a story's waiting knowledge changes are reviewed at Accept: unticked dropp
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();

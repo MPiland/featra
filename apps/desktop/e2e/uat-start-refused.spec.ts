@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
+import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { uatStatusOf } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
 import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
@@ -8,8 +8,7 @@ import { launch, tempUserData } from "./app.ts";
 import { git } from "./draft-project.ts";
 import { lastStoryAtAcceptance } from "./uat-journey.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
-
-const nav = (page: Page) => page.getByRole("navigation", { name: "Featra" });
+import { openView } from "./nav.ts";
 
 /**
  * BUG-66: with UAT on, a Tester's start that git refuses to record, here by the checkout's commit hook, shows in the
@@ -34,7 +33,7 @@ test("A Tester's start that git refuses shows in the Inbox, and Try again starts
     await atReviewSize(app, page);
 
     // The user accepts the feature's last story; the Tester's start can't be committed.
-    await nav(page).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Ship", exact: true }).click();
     await page
       .getByRole("row", { name: /Ship it/ })
@@ -42,9 +41,7 @@ test("A Tester's start that git refuses shows in the Inbox, and Try again starts
       .click();
 
     // The Inbox says so, with git's reason.
-    await nav(page)
-      .getByRole("button", { name: /^Inbox/ })
-      .click();
+    await openView(page, "Inbox");
     const item = page.locator('li.inbox-item[data-stalled="FEAT-2"]');
     await expect(item).toContainText(UAT_COPY.inboxStalled("FEAT-2"), { timeout: 30_000 });
     await expect(item).toContainText("Not now");

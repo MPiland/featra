@@ -9,6 +9,7 @@ import {
   windowVisible,
 } from "./app.ts";
 import { labelOf, pressShortcut } from "./keys.ts";
+import { openView, sidebar, viewButton } from "./nav.ts";
 
 const zoomFactor = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor());
@@ -24,7 +25,7 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
   try {
     let { app, page } = await launch(profile.dir);
     const bar = page.getByRole("banner");
-    const sidebar = page.getByRole("navigation", { name: "Featra" });
+    const nav = sidebar(page);
     const toggle = bar.getByRole("button", { name: "Toggle sidebar" });
 
     // Title bar: menu, toggle, back, forward and the current view's title.
@@ -35,8 +36,8 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
     await expect(page).toHaveTitle("Featra · Work");
 
     // Sidebar: the project switcher (STORY-19), New chat (STORY-5), then every entry, which opens its view.
-    await expect(sidebar.getByRole("button")).toHaveText([/No project$/, "New chat", ...ENTRIES]);
-    await expect(sidebar.getByRole("button").first()).toHaveAccessibleName("Switch project: No project");
+    await expect(nav.getByRole("button")).toHaveText([/No project$/, "New chat", ...ENTRIES]);
+    await expect(nav.getByRole("button").first()).toHaveAccessibleName("Switch project: No project");
     // STORY-78 AC5: a button with a shortcut shows it in its tooltip and names it for assistive tech.
     for (const [name, id] of [
       ["New Project…", "newProject"],
@@ -46,9 +47,9 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
       await expect(button).toHaveAttribute("data-tip", labelOf(id));
       await expect(button).toHaveAttribute("aria-keyshortcuts", /.+/);
     }
-    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveAttribute("data-tip", labelOf("settings"));
-    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-keyshortcuts", /.+/);
-    await sidebar.getByRole("button", { name: "Inbox" }).click();
+    await expect(viewButton(page, "Settings")).toHaveAttribute("data-tip", labelOf("settings"));
+    await expect(viewButton(page, "Settings")).toHaveAttribute("aria-keyshortcuts", /.+/);
+    await openView(page, "Inbox");
     await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Inbox");
     await bar.getByRole("button", { name: "Back" }).click();
     await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Work");
@@ -84,11 +85,11 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
     // Ctrl+B collapses it: zero width and out of the tab order.
     await pressShortcut(page, "toggleSidebar");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBe(0);
-    await page.getByRole("button", { name: "Menu" }).focus();
+    await expect.poll(async () => (await nav.boundingBox())?.width ?? 0).toBe(0);
+    await page.getByRole("button", { name: "Menu", exact: true }).focus();
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press("Tab");
-      expect(await sidebar.evaluate((nav) => nav.contains(document.activeElement))).toBe(false);
+      expect(await nav.evaluate((el) => el.contains(document.activeElement))).toBe(false);
     }
 
     // Restart: still collapsed.
@@ -102,11 +103,7 @@ test("app window: title bar, menu, sidebar; close to tray and reopen; Ctrl+B col
 
     // The toggle brings it back.
     await toggle2.click();
-    await expect(page.getByRole("navigation", { name: "Featra" }).getByRole("button")).toHaveText([
-      /No project$/,
-      "New chat",
-      ...ENTRIES,
-    ]);
+    await expect(sidebar(page).getByRole("button")).toHaveText([/No project$/, "New chat", ...ENTRIES]);
     await app.close();
   } finally {
     await profile.dispose();

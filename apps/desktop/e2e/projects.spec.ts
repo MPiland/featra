@@ -2,6 +2,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, test, type Page } from "./fixtures.ts";
+import { switcher } from "./nav.ts";
 import { folderDialogs, launch, queueFolderPicks, tempProject, tempUserData } from "./app.ts";
 import { labelOf, pressShortcut } from "./keys.ts";
 
@@ -9,8 +10,6 @@ import { labelOf, pressShortcut } from "./keys.ts";
  * STORY-19: switch, create and open projects, in the real app. Only the platform is faked: the userData and project
  * folders are temporary, and the OS folder dialog answers with folders the test queued.
  */
-const switcher = (page: Page) =>
-  page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: /^Switch project: / });
 const projectMenu = (page: Page) => page.getByRole("menu", { name: "Projects" });
 const titleProject = (page: Page) => page.getByRole("banner").locator(".ttl-proj");
 const workProject = (page: Page) => page.locator("main [data-view=work]");
@@ -34,7 +33,7 @@ async function fromSwitcher(page: Page, label: string) {
 }
 
 async function fromFileMenu(page: Page, label: string) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).hover();
   await page
     .locator("[role=menuitem]")
@@ -93,7 +92,7 @@ test.describe("STORY-19: switch, create and open projects", () => {
       await expect(titleProject(page)).toHaveText(`· ${firstName}`);
 
       // AC4: the File menu lists the project commands with their shortcuts.
-      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("menuitem", { name: "File", exact: true }).hover();
       const file = page.getByRole("menu").nth(1);
       expect((await menuLabels(file)).slice(1, 5)).toEqual([

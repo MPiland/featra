@@ -4423,3 +4423,36 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 ### Review fixes (PR #143)
 
 - **A checkout is made by its real path.** Git lists a worktree by its real path, and the sweep knows this process's own checkouts by the path `checkoutAt` made them at. Where the temp folder is reached through a link, as macOS's `/var/folders` is through `/private/var`, the two differed, and the sweep took this process's own in-use checkout for one left behind by it (`abandoned`: its owner is this process) and removed it. `checkoutAt` now takes the folder's `realpath` right after `mkdtemp`, so the folder, its owner file and git's listing name it the same way. Checked first: git lists a worktree added through a Windows junction by the junction's target. Regression test, failing on the old code (`existsSync(mine.checkout.folder)` false): the third test in `browser-sweep.test.ts`, with the temp folder reached through a junction (a symlink off Windows), so it doesn't need macOS.
+
+## 2026-12-14 — BUG-71: E2E sidebar locators match a project named with their words (developer)
+
+- **Root cause**: a Playwright role or text name given as a string matches any name that contains it, ignoring case.
+  The project switcher sits at the top of the sidebar, named "Switch project: <folder>", and an e2e project folder ends
+  in 6 random letters and digits from `mkdtemp`. In CI run 49399080439 the suffix was "lwoRkQ", so "Work" found the
+  switcher as well as the view. BUG-54 fixed only Stop.
+- **One helper for the sidebar's views** (`apps/desktop/e2e/nav.ts`): `openView(page, "Work")` and
+  `viewButton(page, title)` find the view by its whole name: its title alone or followed by its count ("Inbox , 2
+  waiting"), with the count's word from the client's copy. `switcher(page)` finds the project switcher. Rejected:
+  `exact: true`, which breaks once Inbox or UAT shows a count.
+- **Page-wide short names are exact**: Menu, Send, Back and Create on the whole page take `exact: true`. Each is a
+  Button whose accessible name is that word, so exact finds the same button. Locators scoped to a dialog, form, log or
+  region can't reach the switcher and stay as they were; a `toHaveCount(0)` with a loose name stays loose, since that
+  is the stricter check.
+- **The scan covers any name** (`tooling/test/e2e-locators.test.ts`): a button or text locator on `page`, the sidebar
+  or a `nav`/`sidebar` variable, with a literal name a switcher could hold, fails unless exact. "Could hold" means
+  part of a label the switcher can show for an e2e temp folder, ignoring case: "Switch project: ", a prefix the e2e
+  files give `tmpdir()` directly or through a helper such as `tempFolder(prefix)`, up to 6 random letters and digits,
+  then nothing or what other projects need. The switcher's words come from the client's copy, so it doesn't depend on
+  a lucky name or drift from the product. It failed before the fix with 74 sites.
+- **No CHANGELOG line**: only tests changed; users see nothing different.
+- **CI fix (run 49417031032)**: with a count, Chromium names the Inbox "Inbox , 1 waiting": the count's screen-reader
+  text is a block of its own, so a space comes before the comma. The helper's first pattern wanted "Inbox, " and timed
+  out in `knowledge-inbox` and `uat-scenarios`. `e2e-nav.test.ts` has that name as a case; the old pattern fails it.
+- **Whole name (review)**: the fix for that, the title as a whole word at the start, still matched a chat named "Work
+  on the login". The name is now pinned whole: `^Title(?: ?, N waiting)?$`. The test has such chats as cases; they
+  failed on the whole-word pattern.
+- **Tooltip in the name (re-review)**: tooltip.css shows a control's `data-tip` as ::after content on hover and
+  keyboard focus, and Playwright counts that content in the name, so a hovered Settings is "Settings Ctrl+,". The
+  pattern allows any shortcut tooltip after the title and count, built from the app's shortcut table and `buttonTip`.
+  `buttonTip` moved from `Button.tsx` to `controls.ts`, which has no React, so the e2e helper can import it; Button
+  re-exports it. Rejected: leaving hovered views unmatched, which would fail a locator used right after a hover.

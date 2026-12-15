@@ -6,6 +6,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-56: checks run on this computer. The real app, its real local server, real git and a real child process; only
@@ -34,15 +35,14 @@ test("Confirm a check command, move a story to review: it fails with its output,
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    const nav = page.getByRole("navigation", { name: "Featra" });
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await row.getByRole("button", { name: /^Start STORY-\d+$/ }).click();
     const { id, folder } = await awaitStoryWorktree(repo.dir, "draft-a-feature");
 
     // AC2: the user confirms the check command in Project settings.
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     await page
       .getByRole("navigation", { name: "Settings pages" })
       .getByRole("list", { name: "Project" })
@@ -56,7 +56,7 @@ test("Confirm a check command, move a story to review: it fails with its output,
     await expect(checks.getByText("Saved")).toBeVisible();
 
     // AC3, AC4: moving the story to In Review runs the check in its worktree; it fails and the card shows why.
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     await row.getByRole("button", { name: "Draft a feature" }).click();
     const card = pane(page, id);

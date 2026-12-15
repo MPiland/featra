@@ -16,6 +16,7 @@ import { expect } from "./fixtures.ts";
 import { tempDir } from "./agent.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { openView } from "./nav.ts";
 import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
@@ -24,14 +25,13 @@ import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 export const BRANCH = "feature/2-ship";
 export const FEATURE_CARD = ".featra/cards/FEAT-2-ship.md";
 
-const nav = (page: Page) => page.getByRole("navigation", { name: "Featra" });
 export const run = (page: Page) => page.getByRole("region", { name: "FEAT-2: Ship" });
 /** The scenario being run: a region named by its title. */
 export const current = (page: Page, title: string) => run(page).getByRole("region", { name: title });
 
 /** Opens FEAT-2's run from the UAT view. */
 export async function openRun(page: Page) {
-  await nav(page).getByRole("button", { name: UAT_COPY.view, exact: true }).click();
+  await openView(page, UAT_COPY.view);
   const item = page
     .getByRole("region", { name: UAT_COPY.view, exact: true })
     .locator('.uat-item[data-feature="FEAT-2"]');

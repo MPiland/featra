@@ -9,6 +9,7 @@ import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { choose, dropdown } from "./dropdown.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-100: a bug earns its evidence like a story and reaches Done on its own. The real app, its real local server,
@@ -58,8 +59,7 @@ test("A bug's fix is checked on its branch: it fails, then passes once fixed, an
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain(BRANCH);
 
     // The user confirms the project's check command.
-    const nav = page.getByRole("navigation", { name: "Featra" });
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     await page
       .getByRole("navigation", { name: "Settings pages" })
       .getByRole("list", { name: "Project" })
@@ -71,7 +71,7 @@ test("A bug's fix is checked on its branch: it fails, then passes once fixed, an
     await expect(checks.getByText("Saved")).toBeVisible();
 
     // A bug filed under the feature is committed on its branch.
-    await nav.getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     const work = page.getByRole("region", { name: "Work list" });
     const form = work.getByRole("form", { name: "New bug" });
     await work.getByRole("button", { name: "New bug" }).click();

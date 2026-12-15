@@ -7,6 +7,7 @@ import { atReviewSize } from "./ux-shot.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { storyOf } from "./story-worktree.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-10: a story's agent updates its own card and the user sees it on the Work list, marked Reported. The real app,
@@ -34,7 +35,7 @@ test("a story session's update_card shows on its Work row at once, marked Report
     await draft.getByRole("button", { name: "Start", exact: true }).click();
     await expect.poll(() => git(repo.dir, "branch", "--format=%(refname:short)")).toContain("feature/2-shaping");
 
-    await page.getByRole("navigation", { name: "Featra" }).getByRole("button", { name: "Work" }).click();
+    await openView(page, "Work");
     await page.getByRole("button", { name: "Shaping", exact: true }).click();
     const row = page.getByRole("row", { name: /Draft a feature/ });
     await expect(row).not.toContainText("Reported");

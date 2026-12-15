@@ -19,7 +19,7 @@ const rows = (page: Page, group: string) => page.getByRole("list", { name: group
 const editor = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
 async function chooseFromMenu(page: Page, ...path: string[]) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   const last = path.pop()!;
   for (const name of path) await page.getByRole("menuitem", { name, exact: true }).hover();
   await page
@@ -86,7 +86,7 @@ test("Roles lists built-in, custom and provider roles, edits them as project fil
     // AC3: a custom role is created as a file, and deleted after a confirmation.
     await page.getByRole("button", { name: "New role" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill("Scout");
-    await page.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect.poll(() => existsSync(roleFile("scout"))).toBe(true);
     await expect(rows(page, "Custom")).toHaveText([/ScoutCustom/]);
 

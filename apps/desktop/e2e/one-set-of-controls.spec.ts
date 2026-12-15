@@ -3,6 +3,7 @@ import { oneSet } from "./controls.ts";
 import { dropdown, listOf } from "./dropdown.ts";
 import { githubApp, provenStory } from "./proven-story.ts";
 import { uxShot } from "./ux-shot.ts";
+import { openView } from "./nav.ts";
 
 /**
  * STORY-78: one set of buttons, fields and menus, as the user meets them across Work, a story's card, its chat,
@@ -23,7 +24,6 @@ test("STORY-78: Work, the card, chat, Settings and Inbox use one set of buttons,
   const world = await githubApp({ mergeFails: REFUSED });
   try {
     const { page } = world;
-    const nav = page.getByRole("navigation", { name: "Featra" });
     const { row, card, id } = await provenStory(world);
     await expect(card.getByRole("status").filter({ hasText: /Didn't merge on its own/ })).toBeVisible({
       timeout: 30_000,
@@ -61,7 +61,7 @@ test("STORY-78: Work, the card, chat, Settings and Inbox use one set of buttons,
     await shots(page, "chat");
 
     // Every Settings page.
-    await nav.getByRole("button", { name: "Settings" }).click();
+    await openView(page, "Settings");
     const pages = page.getByRole("navigation", { name: "Settings pages" }).locator('button[data-control="nav"]');
     await expect(pages.first()).toBeVisible();
     for (let i = 0; i < (await pages.count()); i++) {
@@ -73,7 +73,7 @@ test("STORY-78: Work, the card, chat, Settings and Inbox use one set of buttons,
     await shots(page, "settings");
 
     // Inbox.
-    await nav.getByRole("button", { name: "Inbox" }).click();
+    await openView(page, "Inbox");
     await expect(page.locator(".inbox")).toBeVisible();
     await oneSet(page);
     await shots(page, "inbox");

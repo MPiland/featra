@@ -13,6 +13,7 @@ import {
   windowVisible,
 } from "./app.ts";
 import { LINE_END, pressShortcut, SELECT_TO_LINE_START } from "./keys.ts";
+import { openView } from "./nav.ts";
 
 /**
  * AC5 in the real app: what each menu item and its shortcut do to the window. Only the OS is faked (the storage
@@ -31,7 +32,7 @@ const lastClick = (e: Error) => {
 };
 
 async function choose(page: Page, ...path: string[]) {
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   const last = path.pop()!;
   for (const name of path) await page.getByRole("menuitem", { name, exact: true }).hover();
   await page
@@ -132,16 +133,15 @@ test.describe("AC5: app menu", () => {
       await about.getByRole("button", { name: "Close" }).click();
 
       // Reload: state that lives only in the page (the Back history) is gone afterwards.
-      const sidebar = page.getByRole("navigation", { name: "Featra" });
-      await sidebar.getByRole("button", { name: "Inbox" }).click();
-      await expect(page.getByRole("button", { name: "Back" })).toBeEnabled();
+      await openView(page, "Inbox");
+      await expect(page.getByRole("button", { name: "Back", exact: true })).toBeEnabled();
       await choose(page, "View", "Reload");
       await expect(heading(page)).toHaveText("Work");
-      await expect(page.getByRole("button", { name: "Back" })).toBeDisabled();
-      await sidebar.getByRole("button", { name: "Inbox" }).click();
+      await expect(page.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
+      await openView(page, "Inbox");
       await pressShortcut(page, "reload");
       await expect(heading(page)).toHaveText("Work");
-      await expect(page.getByRole("button", { name: "Back" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
 
       await choose(page, "Help", "Troubleshooting", "Toggle Developer Tools");
       await expect
@@ -178,7 +178,7 @@ test.describe("AC5: app menu", () => {
     const profile = await tempUserData();
     const { app, page } = await launch(profile.dir);
     try {
-      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("menuitem", { name: "Go", exact: true }).hover();
       await expect(page.getByRole("menuitem", { name: /^Back/ })).toHaveAttribute("aria-disabled", "true");
       await page.keyboard.press("Escape");
