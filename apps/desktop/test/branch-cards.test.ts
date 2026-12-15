@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mergedStory, newCard, serializeCard, setPr, type Card } from "@featra/work-format";
 import { leadCard, settledTip } from "../e2e/branch-cards.ts";
-import { git, project } from "../e2e/draft-project.ts";
+import { git, project, tryGit } from "../e2e/draft-project.ts";
 
 // BUG-72: the e2e journeys read or commit on a feature branch only once the app's own commit there has landed.
 
@@ -37,6 +37,12 @@ describe("the tip a journey keeps once a story merged on GitHub (BUG-72)", () =>
     await commit(STORY_FILE, mergedStory(story, BRANCH, "system", AT), `STORY-2: merged into ${BRANCH}`);
     expect(settledTip(repo.dir, BRANCH, "STORY-2")).toBe(git(repo.dir, "rev-parse", BRANCH));
   });
+
+  it("finds a card whose file name has no slug", async () => {
+    const bare = { ...story, id: "STORY-3" };
+    await commit(".featra/cards/STORY-3.md", mergedStory(bare, BRANCH, "system", AT), `STORY-3: merged into ${BRANCH}`);
+    expect(settledTip(repo.dir, BRANCH, "STORY-3")).toBe(git(repo.dir, "rev-parse", BRANCH));
+  });
 });
 
 describe("a journey's git step that fails (BUG-72)", () => {
@@ -52,6 +58,23 @@ describe("a journey's git step that fails (BUG-72)", () => {
     expect(message).toMatch(/commit: STORY-2: merged into feature\/2-ship/);
     expect(message).toMatch(/Test \d{4}-\d\d-\d\dT[\d:]+[-+Z][\d:]* STORY-2: merged into feature\/2-ship/);
     expect(message).toContain(`refs/heads/${BRANCH} `);
+  });
+
+  it("that may fail, as a poll's read, is null instead", () => {
+    expect(tryGit(repo.dir, "rev-parse", "--verify", "-q", "no-such-branch")).toBeNull();
+    expect(tryGit(repo.dir, "rev-parse", BRANCH)).toBe(git(repo.dir, "rev-parse", BRANCH));
+  });
+
+  it("on a detached HEAD, says so instead of a branch's reflog", () => {
+    git(repo.dir, "checkout", "-q", "--detach");
+    let message = "";
+    try {
+      git(repo.dir, "rev-parse", "--verify", "-q", "no-such-branch");
+    } catch (err) {
+      message = String(err);
+    }
+    expect(message).toContain("HEAD is detached");
+    expect(message).not.toContain("symbolic-ref");
   });
 });
 

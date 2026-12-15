@@ -1,5 +1,5 @@
-import { isMerged, parseCard, type Card } from "@featra/work-format";
-import { git } from "./draft-project.ts";
+import { CARDS_DIR, idFromFileName, isMerged, parseCard, type Card } from "@featra/work-format";
+import { tryGit } from "./draft-project.ts";
 
 /**
  * A feature branch's cards as the app's own commits leave them (BUG-72). The app commits on a feature branch by itself:
@@ -8,11 +8,15 @@ import { git } from "./draft-project.ts";
  * beside it, waits for that commit first. Kept apart from Playwright so a unit test can run it.
  */
 
-/** Card `id`'s file on commit `rev` in `dir`'s repository, parsed; null when it has none. */
+/**
+ * Card `id`'s file on commit `rev` in `dir`'s repository, parsed; null when it has none, or git can't read it yet. Polled,
+ * so a read that fails is tried again rather than reported (`tryGit`).
+ */
 function cardAt(dir: string, rev: string, id: string): Card | null {
-  const files = git(dir, "ls-tree", "--name-only", rev, ".featra/cards/").split("\n");
-  const file = files.find((f) => f.slice(f.lastIndexOf("/") + 1).startsWith(`${id}-`));
-  return file ? parseCard(git(dir, "show", `${rev}:${file}`)) : null;
+  const files = tryGit(dir, "ls-tree", "--name-only", rev, `${CARDS_DIR}/`)?.split("\n") ?? [];
+  const file = files.find((f) => idFromFileName(f.slice(CARDS_DIR.length + 1)) === id);
+  const text = file ? tryGit(dir, "show", `${rev}:${file}`) : null;
+  return text ? parseCard(text) : null;
 }
 
 /**
@@ -20,9 +24,9 @@ function cardAt(dir: string, rev: string, id: string): Card | null {
  * says Merged from GitHub's PR as soon as GitHub merged it, before the app's commit of the merged card lands.
  */
 export function settledTip(dir: string, branch: string, id: string): string | null {
-  const tip = git(dir, "rev-parse", branch);
-  const card = cardAt(dir, tip, id);
-  return card && isMerged(card) ? tip : null;
+  const tip = tryGit(dir, "rev-parse", "--verify", "-q", branch);
+  const card = tip ? cardAt(dir, tip, id) : null;
+  return tip && card && isMerged(card) ? tip : null;
 }
 
 /**

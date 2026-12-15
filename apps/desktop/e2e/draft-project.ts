@@ -18,30 +18,36 @@ const env = (() => {
 })();
 const run = (cwd: string, args: string[]) =>
   execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-const tryRun = (cwd: string, args: string[]) => {
+/**
+ * Runs git in `cwd` for a step that may fail, as a poll's read before the app has written: null when it fails, with
+ * nothing more run. A step that shouldn't fail uses `git`.
+ */
+export const tryGit = (cwd: string, ...args: string[]): string | null => {
   try {
     return run(cwd, args);
-  } catch (err) {
-    return String(err);
+  } catch {
+    return null;
   }
 };
+const said = (cwd: string, args: string[]) => tryGit(cwd, ...args) ?? `git ${args[0]} failed`;
 const LOG = "--format=%h %gd %gs | %an %ad %s";
 
 /**
- * What moved `cwd`'s branches, for a git step that failed (BUG-72): the reflogs of HEAD and of its branch, the latest
- * commits on every ref with their authors, times and messages, and every ref. The app commits on its own too.
+ * What moved `cwd`'s branches, for a git step that failed (BUG-72): the reflogs of HEAD and of its branch (none on a
+ * detached HEAD), the latest commits on every ref with their authors, times and messages, and every ref. The app
+ * commits on its own too.
  */
 export function whatMoved(cwd: string): string {
-  const branch = tryRun(cwd, ["symbolic-ref", "-q", "HEAD"]);
+  const branch = tryGit(cwd, "symbolic-ref", "-q", "HEAD");
   return [
-    tryRun(cwd, ["reflog", "--date=iso-strict", LOG, "-12", "HEAD"]),
-    tryRun(cwd, ["reflog", "show", "--date=iso-strict", LOG, "-12", branch]),
-    tryRun(cwd, ["log", "--all", "--date=iso-strict", "--format=%h %an %ad %s", "-12"]),
-    tryRun(cwd, ["for-each-ref", "--format=%(refname) %(objectname:short) %(subject)"]),
+    said(cwd, ["reflog", "--date=iso-strict", LOG, "-12", "HEAD"]),
+    branch ? said(cwd, ["reflog", "show", "--date=iso-strict", LOG, "-12", branch]) : "HEAD is detached",
+    said(cwd, ["log", "--all", "--date=iso-strict", "--format=%h %an %ad %s", "-12"]),
+    said(cwd, ["for-each-ref", "--format=%(refname) %(objectname:short) %(subject)"]),
   ].join("\n\n");
 }
 
-/** Runs git in `cwd`; when it fails, its error also says what moved the branches. */
+/** Runs git in `cwd`; when it fails, its error also says what moved the branches (`tryGit` for a step that may fail). */
 export const git = (cwd: string, ...args: string[]) => {
   try {
     return run(cwd, args);

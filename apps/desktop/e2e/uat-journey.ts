@@ -156,8 +156,9 @@ export async function leadFeature(page: Page, dir: string, feature: Card): Promi
   const lead = await page.locator("section.chat[data-chat]").getAttribute("data-chat");
   expect(lead).toBeTruthy();
   // The app opens the finished feature's PR and records it on the branch; this commit waits for that one (BUG-72).
-  await expect.poll(() => leadCard(dir, BRANCH, feature, String(lead)), { timeout: 30_000 }).not.toBeNull();
-  const led = leadCard(dir, BRANCH, feature, String(lead)) as Card;
+  let led: Card | null = null;
+  await expect.poll(() => (led = leadCard(dir, BRANCH, feature, String(lead))), { timeout: 30_000 }).not.toBeNull();
+  if (!led) throw new Error("FEAT-2's card had no PR recorded");
   await commitOnBranch(dir, FEATURE_CARD, led, "FEAT-2: led by the Dev Lead's chat");
   return String(lead);
 }

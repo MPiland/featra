@@ -55,8 +55,8 @@ test("a finished story's knowledge waits in the Inbox: unticked dropped, edited 
     await expect(row).toContainText("Merged", { timeout: 30_000 });
     expect(git(repo.dir, "ls-tree", "--name-only", "feature/2-shaping", "NOTES.md").trim()).toBe("");
     // The row says Merged from GitHub's PR; the app's commit of the merged card lands on the branch after it (BUG-72).
-    await expect.poll(() => settledTip(repo.dir, "feature/2-shaping", id), { timeout: 30_000 }).not.toBeNull();
-    const tip = String(settledTip(repo.dir, "feature/2-shaping", id));
+    let tip: string | null = null;
+    await expect.poll(() => (tip = settledTip(repo.dir, "feature/2-shaping", id)), { timeout: 30_000 }).not.toBeNull();
 
     // Once finished, the changes are one Inbox item, each listed by file, ticked; the story's worktree is gone.
     await expect.poll(() => existsSync(folder), { timeout: 30_000 }).toBe(false);
