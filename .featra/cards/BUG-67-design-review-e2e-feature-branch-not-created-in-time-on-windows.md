@@ -2,7 +2,7 @@
 id: BUG-67
 type: bug
 title: The design review end-to-end test can miss its feature branch on Windows
-status: Acceptance
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -11,6 +11,8 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: null
+pr: null
 created: 2026-12-13T05:20:00Z
 history:
   - at: 2026-12-13T05:20:00Z
@@ -28,6 +30,16 @@ history:
     from: In Progress
     to: Acceptance
     by: dev-lead
+  - at: 2026-12-15T00:28:21Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-15T00:28:21Z
+    field: status
+    from: Acceptance
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -37,10 +49,10 @@ first looks for it.
 
 ## Acceptance criteria
 
-- [x] Removing the temporary index no longer holds up Start, and the other waits before the branch (the wait behind
-      other card writes, and each step, queued scans included) are timed in the log when slow. Which wait made the
-      failing run slow moved to BUG-73.
+- [x] Removing the temporary index no longer holds up Start, and the other waits before the branch (the wait behind other card writes, and each step, queued scans included) are timed in the log when slow. Which wait made the failing run slow moved to BUG-73.
 - [x] A regression test that reproduces it fails before the fix, and the fix doesn't raise a wait.
+
+## Tasks
 
 ## Notes
 
