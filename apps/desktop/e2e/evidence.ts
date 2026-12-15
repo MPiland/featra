@@ -2,6 +2,7 @@ import { type ChildProcess, execFileSync } from "node:child_process";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type ElectronApplication, type TestInfo } from "@playwright/test";
+import { logFolders } from "./kept-logs.ts";
 
 /**
  * What a failed e2e test keeps of each app it launched (BUG-30): a screenshot of each window and the app's own trace,
@@ -55,19 +56,22 @@ function name(info: TestInfo, path: string): void {
 
 /**
  * Copies the app's log folder (`<userData>/logs`, BUG-31) into the test's output as `electron-<n>-logs/`: the main
- * process's and the server's lines, such as a git command that failed. Nothing is kept when there is no log yet.
+ * process's and the server's lines, such as a git command that failed. Nothing is kept when there is no log yet. With
+ * FEATRA_E2E_LOG_DIR set, a copy is kept there too, for passing tests as well (`kept-logs.ts`).
  */
 async function keepLogs(info: TestInfo, userData: string, n: number): Promise<void> {
   const from = join(userData, "logs");
   const names = await readdir(from).catch(() => [] as string[]);
+  const [output, ...kept] = logFolders(info.outputDir, n);
   for (const file of names) {
     // Read first, so a log that can't be read leaves no empty folder behind.
     const bytes = await readFile(join(from, file)).catch(() => null);
     if (!bytes) continue;
-    const to = info.outputPath(`electron-${n}-logs`, file);
-    await mkdir(dirname(to), { recursive: true });
-    await writeFile(to, bytes);
-    name(info, to);
+    for (const folder of [output, ...kept]) {
+      await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, file), bytes);
+    }
+    name(info, join(output, file));
   }
 }
 

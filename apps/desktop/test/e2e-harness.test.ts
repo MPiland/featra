@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO, workflowJob } from "../../../tooling/test/run.ts";
 import { describeDesktop, desktopBlocker, parseDesktopState } from "../e2e/foreground.ts";
+import { LOG_DIR_ENV, logFolders } from "../e2e/kept-logs.ts";
 import { isHarnessProcess } from "../e2e/leftovers.ts";
 
 // BUG-4: the e2e harness names what keeps its faked input from counting, and finds the processes it left running.
@@ -100,6 +101,32 @@ describe("e2e harness: what a failed test leaves behind (BUG-30)", () => {
     for (const job of ["e2e-windows", "e2e-ubuntu", "e2e-macos"]) {
       expect(workflowJob("ci.yml", job), job).toMatch(
         /- name: Upload screenshots and traces of failed tests\n\s+if: failure\(\) \|\| cancelled\(\)\n\s+uses: actions\/upload-artifact@v4\n\s+with:\n\s+name: e2e-\w+-traces\n\s+path: apps\/desktop\/test-results\n/,
+      );
+    }
+  });
+
+  it("keeps each launch's log in a folder of its test under FEATRA_E2E_LOG_DIR, and only in the output without it", () => {
+    const out = join("results", "work-list-opens-it");
+    expect(logFolders(out, 2, join("kept", "logs"))).toEqual([
+      join(out, "electron-2-logs"),
+      join("kept", "logs", "work-list-opens-it", "electron-2-logs"),
+    ]);
+    expect(logFolders(out, 2, "")).toEqual([join(out, "electron-2-logs")]);
+  });
+
+  it("keeps every launch's log from every e2e job in CI, passing or not, for 3 days", () => {
+    for (const [job, os] of [
+      ["e2e-windows", "windows"],
+      ["e2e-ubuntu", "ubuntu"],
+      ["e2e-macos", "macos"],
+    ] as const) {
+      const steps = workflowJob("ci.yml", job);
+      expect(steps, job).toContain(`${LOG_DIR_ENV}: \${{ runner.temp }}/e2e-logs`);
+      expect(steps, job).toMatch(
+        new RegExp(
+          `- name: Upload every launch's log\\n\\s+if: always\\(\\)\\n\\s+uses: actions/upload-artifact@v4\\n\\s+with:\\n` +
+            `\\s+name: e2e-${os}-logs\\n\\s+path: \\$\\{\\{ runner\\.temp \\}\\}/e2e-logs\\n\\s+retention-days: 3\\n`,
+        ),
       );
     }
   });

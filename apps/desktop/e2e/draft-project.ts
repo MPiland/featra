@@ -16,8 +16,46 @@ const env = (() => {
     GIT_COMMITTER_EMAIL: "test@example.invalid",
   };
 })();
-export const git = (cwd: string, ...args: string[]) =>
+const run = (cwd: string, args: string[]) =>
   execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+/**
+ * Runs git in `cwd` for a step that may fail, as a poll's read before the app has written: null when it fails, with
+ * nothing more run. A step that shouldn't fail uses `git`.
+ */
+export const tryGit = (cwd: string, ...args: string[]): string | null => {
+  try {
+    return run(cwd, args);
+  } catch {
+    return null;
+  }
+};
+const said = (cwd: string, args: string[]) => tryGit(cwd, ...args) ?? `git ${args[0]} failed`;
+const LOG = "--format=%h %gd %gs | %an %ad %s";
+
+/**
+ * What moved `cwd`'s branches, for a git step that failed (BUG-72): the reflogs of HEAD and of its branch (none on a
+ * detached HEAD), the latest commits on every ref with their authors, times and messages, and every ref. The app
+ * commits on its own too.
+ */
+export function whatMoved(cwd: string): string {
+  const branch = tryGit(cwd, "symbolic-ref", "-q", "HEAD");
+  return [
+    said(cwd, ["reflog", "--date=iso-strict", LOG, "-12", "HEAD"]),
+    branch ? said(cwd, ["reflog", "show", "--date=iso-strict", LOG, "-12", branch]) : "HEAD is detached",
+    said(cwd, ["log", "--all", "--date=iso-strict", "--format=%h %an %ad %s", "-12"]),
+    said(cwd, ["for-each-ref", "--format=%(refname) %(objectname:short) %(subject)"]),
+  ].join("\n\n");
+}
+
+/** Runs git in `cwd`; when it fails, its error also says what moved the branches (`tryGit` for a step that may fail). */
+export const git = (cwd: string, ...args: string[]) => {
+  try {
+    return run(cwd, args);
+  } catch (err) {
+    if (err instanceof Error) err.message += `\n\nWhat moved the branches:\n${whatMoved(cwd)}`;
+    throw err;
+  }
+};
 
 /**
  * A project in git with one finished feature, so the draft's IDs are the next ones; with `firstFeature` false, a project
