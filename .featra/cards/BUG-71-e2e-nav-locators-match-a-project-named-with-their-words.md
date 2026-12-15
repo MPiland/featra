@@ -2,7 +2,7 @@
 id: BUG-71
 type: bug
 title: E2E sidebar locators match a project whose name holds their words
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-71
+  - at: 2026-12-15T02:50:57Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-15T02:50:57Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -41,10 +51,8 @@ million, per locator.
 
 ## Acceptance criteria
 
-- [x] Every e2e locator for a sidebar view finds it by its own name, alone or with its count, through one shared
-      helper. The project switcher and a chat whose name holds the view's title don't match it.
-- [x] Every button or text locator on the whole page or the sidebar whose name the switcher could hold names it
-      exactly. No assertion is weakened, removed or reordered, and no wait is raised.
+- [x] Every e2e locator for a sidebar view finds it by its own name, alone or with its count, through one shared helper. The project switcher and a chat whose name holds the view's title don't match it.
+- [x] Every button or text locator on the whole page or the sidebar whose name the switcher could hold names it exactly. No assertion is weakened, removed or reordered, and no wait is raised.
 - [x] A test that doesn't depend on a random name proves both: it fails on the loose locators before the fix.
 
 ## Tasks
