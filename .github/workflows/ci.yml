@@ -57,6 +57,8 @@ jobs:
         run: pnpm test:e2e
         env:
           FEATRA_JUNIT: test-report/e2e-windows.xml
+          # Each launch's log, kept for passing tests too: slow-step lines such as a merge's settle (BUG-70, BUG-73).
+          FEATRA_E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
       # A JUnit report of the e2e tests, read with the other platforms' reports to prove criteria (STORY-63).
       - name: Upload the e2e test report
         if: success() || failure()
@@ -74,6 +76,14 @@ jobs:
           name: e2e-windows-traces
           path: apps/desktop/test-results
           retention-days: 14
+          if-no-files-found: ignore
+      - name: Upload every launch's log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-windows-logs
+          path: ${{ runner.temp }}/e2e-logs
+          retention-days: 3
           if-no-files-found: ignore
       - name: Upload screens for design review
         if: always()
@@ -97,6 +107,8 @@ jobs:
         run: tooling/e2e/xvfb.sh pnpm test:e2e
         env:
           FEATRA_JUNIT: test-report/e2e-ubuntu.xml
+          # Each launch's log, kept for passing tests too: slow-step lines such as a merge's settle (BUG-70, BUG-73).
+          FEATRA_E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
       # A JUnit report of the e2e tests, read with the other platforms' reports to prove criteria (STORY-63).
       - name: Upload the e2e test report
         if: success() || failure()
@@ -114,6 +126,14 @@ jobs:
           name: e2e-ubuntu-traces
           path: apps/desktop/test-results
           retention-days: 14
+          if-no-files-found: ignore
+      - name: Upload every launch's log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-ubuntu-logs
+          path: ${{ runner.temp }}/e2e-logs
+          retention-days: 3
           if-no-files-found: ignore
       - name: Upload screens for design review
         if: always()
@@ -138,6 +158,8 @@ jobs:
         run: pnpm test:e2e
         env:
           FEATRA_JUNIT: test-report/e2e-macos.xml
+          # Each launch's log, kept for passing tests too: slow-step lines such as a merge's settle (BUG-70, BUG-73).
+          FEATRA_E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
       # A JUnit report of the e2e tests, read with the other platforms' reports to prove criteria (STORY-63).
       - name: Upload the e2e test report
         if: success() || failure()
@@ -155,6 +177,14 @@ jobs:
           name: e2e-macos-traces
           path: apps/desktop/test-results
           retention-days: 14
+          if-no-files-found: ignore
+      - name: Upload every launch's log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-macos-logs
+          path: ${{ runner.temp }}/e2e-logs
+          retention-days: 3
           if-no-files-found: ignore
       - name: Upload screens for design review
         if: always()

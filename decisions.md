@@ -4457,6 +4457,42 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `buttonTip` moved from `Button.tsx` to `controls.ts`, which has no React, so the e2e helper can import it; Button
   re-exports it. Rejected: leaving hovered views unmatched, which would fail a locator used right after a hover.
 
+## 2026-12-15 — BUG-75: Merge waits for git's housekeeping on Windows (developer)
+
+- **Cause: the git the user waits on started git's housekeeping, which Windows runs in the foreground.** GIT_TRACE
+  (git 2.55) shows `git fetch`, `git commit` and `git merge --ff-only` each starting `git maintenance run --auto
+  --quiet --detach` once they end; a push doesn't, on the pushing side. Windows can't detach it, so the command waits:
+  with gc due, a merge's `fetchTip` took 843 ms against about 170 ms, and the repository's loose objects were gone when
+  it returned. In a real repository a gc can take far longer. Found while looking into BUG-70; it runs before the
+  card is written, so it doesn't explain BUG-62's trace, which stalled after the branches were gone.
+- **Featra turns it off for its own runs of those commands, in `moveRefs`.** Every git the server runs that moves a
+  branch, a worktree or a fetched ref goes through `moveRefs` (ADR 0066), and `own-commits-sites.test.ts` fails a new
+  site that doesn't, so that is the one place: `git-housekeeping.ts` puts `-c maintenance.auto=false -c gc.auto=0`
+  before fetch, pull, commit, merge, rebase, cherry-pick and am (after any `-C <dir>`). Other git is left as it is.
+  `maintenance.auto` is git 2.29 and later; older git ran `git gc --auto` itself, which `gc.auto=0` turns off; a git
+  that doesn't know a key ignores it, so this is safe on every version (merging needs 2.38, ADR 0034, but commits and
+  feature start don't). `-c` reaches the command's hooks too, so a hook's own git skips the housekeeping as well.
+- **The user's own git still does the housekeeping.** Featra never changes the repository's config. Rejected: setting
+  `maintenance.auto` or `gc.autoDetach` in the user's repository, which would change their own git, and turning off
+  every move's housekeeping by adding the flags to every git, which changes argv for commands that never start it.
+- **Regression test:** server `git-housekeeping.test.ts`, real git with git's own trace (GIT_TRACE to a file), so it
+  doesn't depend on gc being due or on time. Before the fix it failed with `git maintenance run --auto --quiet
+  --detach` started by `fetchTip`, by a commit and by a fast-forward through `moveRefs`, and with the flags missing
+  from the argv.
+- **CHANGELOG:** Fixed, on Windows a merge or another action that commits could wait for git's own clean-up.
+- **CI keeps every e2e launch's log, passing tests' too (BUG-70, BUG-73).** A slow step's `took N ms` line was only
+  seen when a test failed: a launch's profile is deleted when its test ends, and Playwright's
+  `preserveOutput: "failures-only"` drops the copy evidence.ts makes. When `FEATRA_E2E_LOG_DIR` names a folder,
+  evidence.ts now copies each launch's `logs/` to `<folder>/<test's output folder name>/electron-<n>-logs/` as well
+  (`kept-logs.ts`; the output folder's name is unique per test and retry). Each CI e2e job sets it to
+  `${{ runner.temp }}/e2e-logs` and uploads that as `e2e-<os>-logs`, `if: always()`, for 3 days. Rejected: keeping
+  passing tests' whole output (`preserveOutput: "always"`), which would also keep every trace and screenshot, and a
+  ci.yml-only copy of the temp profiles while tests run, which races their deletion. `e2e-harness.test.ts` checks the
+  folders and each job's step; the job check failed before the ci.yml change.
+- **BUG-76 filed:** run 49591548528 of this PR failed `card-evidence.spec.ts:172` on Windows with Work showing "Set up
+  project" for a set-up project. It's outside this change (the setup status runs no git that moves refs) and is not
+  fixed here.
+
 ## 2026-12-15 — BUG-72 and BUG-73: the stray commit in Windows e2e, and slow Start (developer)
 
 - **BUG-72 cause: the commits were the app's own, made where the journeys didn't wait for them.** There were two, one per failing spec.

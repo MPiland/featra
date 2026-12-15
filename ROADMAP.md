@@ -34,6 +34,11 @@ epics in `.featra/cards/`.
   for users without Tailscale. Featra never exposes a public port, and it keeps nothing hosted. It does not rely on
   vendors' own remote-control features: imported sessions are resumed in place, so they carry over to the vendor's CLI the
   way they do natively.
+- **Run git's housekeeping after a merge, without waiting on it.** BUG-75 turned it off for Featra's own fetches,
+  commits and merges, so a repository only Featra writes to is never gc'd. Once a merge has answered, start
+  `git maintenance run --auto` in the background and never wait for it. Caveat: a gc packs refs and holds
+  `packed-refs.lock`, so a ref update Featra makes while it runs (another merge, a card commit) can fail; such runs need
+  to retry, or the housekeeping must wait until no Featra git is running in that repository.
 - **Keep queued story sessions across a restart** (FEAT-5 keeps the queue in memory), or tell the Dev Lead the
   queue was cleared.
   The same goes for story notices held for a busy Dev Lead: they live in memory and are lost across a restart (accepted

@@ -84,6 +84,11 @@ Open a trace with `pnpm --filter @featra/desktop exec playwright show-trace <fil
 <https://trace.playwright.dev>. Pick an action to see the DOM snapshot before and after it. Open a `.png` in any image
 viewer. Passing tests keep no output.
 
+Each launch's log is also kept for passing tests, when `FEATRA_E2E_LOG_DIR` names a folder: evidence.ts copies it to
+`<folder>/<test's output folder name>/electron-<n>-logs/` (`apps/desktop/e2e/kept-logs.ts`). Each CI e2e job sets it
+and uploads the folder as `e2e-windows-logs`, `e2e-ubuntu-logs` or `e2e-macos-logs`, kept for 3 days, whatever the
+result. Look there for a slow step's `took N ms` line in a run that passed.
+
 Every spec imports `test` and `expect` from `apps/desktop/e2e/fixtures.ts`, not `@playwright/test`. Its evidence
 fixture closes the apps a test left running, so a test that times out still keeps the screenshots, the trace and the
 log (`apps/desktop/e2e/evidence.ts`).

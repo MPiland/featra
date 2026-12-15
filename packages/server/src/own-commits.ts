@@ -9,6 +9,7 @@
  */
 import { resolve } from "node:path";
 import { errorMessage } from "@featra/work-format";
+import { withoutHousekeeping } from "./git-housekeeping.ts";
 import { failed, type Run } from "./git-run.ts";
 
 /**
@@ -51,9 +52,11 @@ export function ownCommit(common: string | null, why?: string): void {
  * an `update-ref`, a fast-forward, a branch or worktree made or removed, a `worktree prune`) or what the scan reads of
  * the remote (a fetch). Once it succeeds, every watch of the repository hears it before this returns; when git can't
  * say which repository that is, every watch does. What it returns is git's own result, whatever the telling did.
+ * It also turns off the housekeeping git starts after a fetch, commit or merge, so nobody waits for a gc (BUG-75).
  */
 export async function moveRefs(run: RunGit, dir: string, args: string[]): Promise<Run> {
-  const moved = await run(dir, args);
+  // Git's housekeeping after a fetch, commit or merge isn't waited for (BUG-75).
+  const moved = await run(dir, withoutHousekeeping(args));
   if (moved.code !== 0) return moved;
   try {
     const common = await run(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
