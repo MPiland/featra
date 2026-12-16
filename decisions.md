@@ -4513,6 +4513,52 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Filed, not fixed: BUG-77.** `place` in `merge-git.ts` checks for a checkout and then moves the branch with `update-ref`. A checkout made between the two gets the branch moved under it.
 - **BUG-73's evidence.** PR #150 uploads the e2e logs on every run. Once it merges, a slow Start in a passing Windows run will be kept.
 
+## 2026-12-16 — BUG-77: a card write can move a branch under a checkout made at that moment (developer)
+
+- **Fix: look again after the move, and move back (ADR 0069).** `place` moved out of `merge-git.ts` into
+  `branch-place.ts` (merge-git was over 300 lines). Where it found no checkout and moved the branch with
+  `update-ref <new> <old>`, it now lists the checkouts again. A checkout of the branch found then whose index doesn't
+  already have the new commit's files (`diff-index --cached --quiet <new>`) gets the branch moved back with
+  `update-ref <old> <new>`, through `moveRefs`, and the write answers "checkedOut" when bare, else "busy", with nothing
+  changed, as a checkout found first would. A checkout that read the branch after the move has the new files, and the
+  write stands. No lock, no wait, no sleep.
+- **Rejected:** a worktree-aware git (`branch -f`, `fetch .`), which looks and writes the same two steps inside git and
+  takes no `<old>` guard; and a lock Featra's own checkouts take, which the user's and the agents' git never take.
+- **What remains:** a `git checkout`/`git switch` of the branch in an existing worktree that reads the branch before
+  the move and writes its HEAD after the second look (git writes HEAD last and holds no lock on the branch). Git offers
+  no way to exclude it. `git worktree add` writes HEAD before its files, so it is found. If the move back is refused,
+  the branch is read again: moved on from the new commit with it still in its history (the new checkout committed on
+  top), the move stands ("made") and that commit is the user's; back at the old commit, the write is refused; anything
+  else, the branch still at the new commit included, throws rather than answer "made" (see the review fixes below).
+- **Regression test:** server `merge-git-late-checkout.test.ts`, real git, with the git run standing in for the user:
+  it runs `git worktree add` of the branch just before Featra's `update-ref` (no timing, no sleeps). Before the fix
+  both refusal tests failed with `expected 'made' to be 'busy'` and `expected 'made' to be 'checkedOut'`: the branch
+  moved under the new checkout. The "moved back refused" test also failed (no move back was made); the "checkout just
+  after the move" test passed before and after, and keeps the move back from undoing a checkout that has the new files.
+- **CHANGELOG:** Fixed, checking a feature's branch out as Featra saved a card on it could undo the save.
+
+### Review fixes (PR #153)
+
+- **A refused move back is never "made" by default.** `whileLocked` also returns a failure after its retries while the
+  ref stays locked, and at once for any refusal that is neither a lock nor a moved ref; the branch is then still at the
+  new commit under the late checkout. `place` now reads the branch again: "made" only when it has moved on from the new
+  commit and still has it in its history, refused when it is back at the old commit, else it throws. Test: the git run
+  refuses the second `update-ref`; before the fix it failed with `promise resolved "'made'" instead of rejecting`.
+- **Only the paths Featra's commit changed decide whether a checkout moved with it.** A `git switch` carries the
+  user's staged files, so comparing the whole index moved the branch back under a checkout that already had the new
+  files, leaving the card staged as a change. `place` now compares `diff-index --cached --name-only <new>` in the
+  checkout with `diff-tree --name-only <old> <new>` (two lists, not a pathspec, so a merge's many paths never reach
+  the command line). Test: a switch of the main checkout, with another staged file, just after the move; before the
+  fix it failed with `expected 'busy' to be 'made'`.
+- **A checkout git can't run in counts as not moved.** A folder removed since `worktree list` made git fail to start
+  ("Git isn't installed or isn't on the PATH"), which rejected the write after the branch had moved. It is caught, as
+  `git-checkout.ts`'s `rebasing` does, and the branch is moved back. Test: the late checkout's folder is removed before
+  the second look; before the fix it failed with that error.
+- **Not done: fast-forwarding the late checkout after the move back** (optional in review). The card's criterion asks
+  for "busy" or "checkedOut" with nothing changed, the existing tests assert that, and trying the write again takes the
+  found-checkout path, which fast-forwards.
+- `place`'s JSDoc names the late-checkout refusal and the throw.
+
 ## 2026-12-16 — BUG-78: a hung check holds a shared runner slot (developer)
 
 - **Dev Lead's choice: all three remedies** (ADR 0070). A replaced run stops at once; one slot per card and cards take

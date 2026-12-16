@@ -8,14 +8,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import {
-  BUSY_RETRY,
-  commitWithCard,
-  whileLocked,
-  type CardWriteGuard,
-  type CommitFile,
-  type Must,
-} from "./card-commit.ts";
+import { place as placeBranch } from "./branch-place.ts";
+import { BUSY_RETRY, commitWithCard, type CardWriteGuard, type CommitFile, type Must } from "./card-commit.ts";
 import { checkoutOf as checkoutIn } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
@@ -126,26 +120,18 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return { commit: await commitWithCard(must, top, { ...input, tree: merged.tree }) };
   }
 
+  /** `place`, with the git it runs (BUG-77): when `bare`, a checkout that has the branch is "checkedOut". */
+  const place = (top: string, branch: string, commit: string, old: string, bare: boolean) =>
+    placeBranch({ git, move, commitOf, checkoutOf }, top, branch, commit, old, bare);
+
   /**
    * Moves `branch` from `old` to `commit`, which has `old` in its history. Where a checkout has the branch it fast-
-   * forwards there, so its files follow; false, with nothing changed, when git refuses (local changes in the way) or
-   * the branch moved meanwhile. Once moved, the Work list's watches are told before it returns (BUG-61, ADR 0066).
+   * forwards there, so its files follow; false, with nothing changed, when git refuses (local changes in the way), the
+   * branch moved meanwhile, or a checkout of it appeared as it moved. Once moved, the Work list's watches are told
+   * before it returns (BUG-61, ADR 0066).
    */
   const publish = async (top: string, branch: string, commit: string, old: string): Promise<boolean> =>
     (await place(top, branch, commit, old, false)) === "made";
-
-  /** `publish`, but when `bare` a checkout that has the branch (by now) is "checkedOut" and left alone. */
-  async function place(top: string, branch: string, commit: string, old: string, bare: boolean) {
-    const checkout = await checkoutOf(top, branch);
-    if (checkout === null) {
-      const moved = await whileLocked(() => move(top, ["update-ref", `refs/heads/${branch}`, commit, old]));
-      return moved.code === 0 ? "made" : "busy";
-    }
-    if (bare) return "checkedOut";
-    if ((await commitOf(checkout, "HEAD")) !== old) return "busy";
-    const ff = ["merge", "--ff-only", "--no-stat", "--quiet", commit];
-    return (await whileLocked(() => move(checkout, ff))).code === 0 ? "made" : "busy";
-  }
 
   /**
    * Writes the card at `input.path` (its text, or null to delete it) on `branch` with a commit made by plumbing, so no
