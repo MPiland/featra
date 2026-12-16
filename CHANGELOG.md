@@ -29,6 +29,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - If Featra briefly couldn't reach its local server as it opened, Work could offer to set up a project that was already set up. Featra now asks again once the server can be reached.
 - While Featra can't reach its local server, Work shows only that error, not "No cards yet." as if the project were empty.
 - Switching projects from UAT no longer moves you to Work while Featra can't reach its local server.
+- If you checked out a feature's branch at the very moment Featra saved a card on it, your next commit there could undo Featra's change. Featra now leaves the branch as you checked it out, and the save is refused instead.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
