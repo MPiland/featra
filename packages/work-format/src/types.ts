@@ -139,6 +139,8 @@ export interface ProjectConfig {
   checkCommand: string | null;
   /** The template that runs one linked test, with `{file}`, `{name}` and `{namePattern}`; null until confirmed. */
   linkedTestCommand: string | null;
+  /** How long one check command may run before it is stopped, in minutes (BUG-78); null for 10 minutes. */
+  checkTimeoutMinutes: number | null;
   /** Whether a story's PR is opened when it moves to review (STORY-11); off, the card offers Create PR. */
   openStoryPrs: boolean;
   /** Whether a feature's PR to main opens once it is finished (STORY-14, STORY-70); off, it offers Create PR. */

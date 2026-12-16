@@ -96,11 +96,20 @@ export interface CardChecks {
   where?: string;
 }
 
+/** Whether `v` is whole minutes from 1 to `max`. */
+export const isWholeMinutes = (v: unknown, max: number): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= max;
 /** The longest wait between PR reads a project can set, in minutes. */
 export const PR_REFRESH_MAX = 60;
 /** A PR refresh interval: whole minutes from 1 to `PR_REFRESH_MAX`. */
-export const isRefreshMinutes = (v: unknown): v is number =>
-  typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= PR_REFRESH_MAX;
+export const isRefreshMinutes = (v: unknown): v is number => isWholeMinutes(v, PR_REFRESH_MAX);
+/**
+ * The longest a project can let one check command run, in minutes (BUG-78). Capped, not confirmed: the config is
+ * committed, so a clone or an agent can set it, and an hour bounds what that can hold a runner slot for.
+ */
+export const CHECK_MINUTES_MAX = 60;
+/** A check run limit: whole minutes from 1 to `CHECK_MINUTES_MAX`. */
+export const isCheckMinutes = (v: unknown): v is number => isWholeMinutes(v, CHECK_MINUTES_MAX);
 /** What a test report setting may hold, said after its key. */
 export const REPORT_RULES = {
   artifact:

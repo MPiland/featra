@@ -14,6 +14,8 @@ import { SETTLE_NOTES } from "../src/merge-settle.ts";
 import { card, cardPath } from "./card-repo.ts";
 import { checkRun } from "./fake-gh.ts";
 import { FEATURE_BRANCH, featureWorld, LEAD, PR } from "./feature-end-world.ts";
+import { manualClock, MINUTE } from "./manual-clock.ts";
+import { until } from "./until.ts";
 
 const w = featureWorld();
 const ID = "FEAT-1";
@@ -193,6 +195,25 @@ describe("what a failure leaves (review Should-fix 5)", () => {
     await w.settle();
     expect(w.features.checksFor(dir(), ID)?.last?.passed).toBe(false);
     expect(state()).toEqual({ mergeable: false, blocked: m.failed });
+    expect(w.repo.git(dir(), "worktree", "list").trim().split("\n")).toHaveLength(1);
+  });
+
+  it("stops a hung run at the limit the project sets, on the check run limit's clock (BUG-78)", async () => {
+    const limit = manualClock();
+    await w.start({ remote: false, yaml: "checkTimeoutMinutes: 1\n", checkTimers: limit.timers });
+    await w.commitOn(FEATURE_BRANCH, "verdict.txt", "hang\n");
+    await w.acceptOnBranch();
+    await w.watches.scan(dir());
+    // The run waits on the project's limit, one minute: a moment before it, it still runs.
+    await until(() => limit.timersSet() === 1);
+    limit.advance(MINUTE - 1);
+    expect(limit.timersSet()).toBe(1);
+    limit.advance(1);
+    await w.settle();
+    expect(w.features.checksFor(dir(), ID)?.last).toMatchObject({
+      passed: false,
+      output: expect.stringMatching(/^Timed out\./),
+    });
     expect(w.repo.git(dir(), "worktree", "list").trim().split("\n")).toHaveLength(1);
   });
 

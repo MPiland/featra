@@ -1,9 +1,10 @@
 /**
  * The world of the local-checks tests (STORY-56): a real repository with a story's worktree, the real scanner, watches,
  * card lane, settings and work-format rules. Only the platform is a stand-in: the check command and the linked-test
- * command are small Node scripts of the project. `check.cjs` reads its verdict from a file in the worktree;
- * `run-test.cjs` is a test runner that reads `pass|fail|skip <name>` lines from a test file and writes a JUnit report
- * the way vitest does, for the tests whose names match the pattern it is given (as `-t` does, unanchored).
+ * command are small Node scripts of the project. `check.cjs` reads its verdict from a file in the worktree, and a run
+ * that starts while `hold.txt` is there waits until `release.txt` is (BUG-78); `run-test.cjs` is a test runner that
+ * reads `pass|fail|skip <name>` lines from a test file and writes a JUnit report the way vitest does, for the tests
+ * whose names match the pattern it is given (as `-t` does, unanchored).
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -23,6 +24,7 @@ const CHECK = `const fs = require("fs");
 fs.appendFileSync("runs.log", "x\\n");
 const wait = fs.existsSync("delay.txt") ? Number(fs.readFileSync("delay.txt", "utf8")) : 0;
 if (wait) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
+if (fs.existsSync("hold.txt")) while (!fs.existsSync("release.txt")) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
 if (fs.existsSync("flood.txt")) process.stdout.write("z".repeat(100000));
 const verdict = fs.readFileSync("verdict.txt", "utf8").trim();
 if (verdict !== "pass") { console.log("boom: " + verdict); process.exit(1); }
@@ -130,7 +132,10 @@ export function checksWorld(): World {
       "pass group works\npass group works fast\npass one\npass three\npass works\nskip later\n",
     );
     await writeFile(join(repo.main, "test", "b.test.ts"), "fail breaks\npass two\n");
-    await writeFile(join(repo.main, ".gitignore"), "runs.log\nargs.log\ndelay.txt\nflood.txt\npwned.txt\n");
+    await writeFile(
+      join(repo.main, ".gitignore"),
+      "runs.log\nargs.log\ndelay.txt\nhold.txt\nrelease.txt\nflood.txt\npwned.txt\n",
+    );
     repo.commit(repo.main, "project");
     repo.git(repo.main, "branch", "feature/1");
     w.tree = repo.worktree("story-1", "story-1", "feature/1");

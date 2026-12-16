@@ -5,7 +5,7 @@
  */
 import { ID_PREFIX, parseId, type CardChecks } from "@featra/work-format";
 import { BUG_CHECKS_PREFIX, createBugChecks, type BugChecksDeps } from "./bug-checks.ts";
-import { createCommandRunner } from "./check-requests.ts";
+import { createCommandRunner } from "./check-runner.ts";
 import { ownedIn } from "./card-actions.ts";
 import { FEATURE_CHECKS_PREFIX } from "./feature-checks.ts";
 import { createMergeGit } from "./merge-git.ts";
@@ -15,7 +15,7 @@ import { createCheckoutSweep } from "./temp-checkout.ts";
 export type WorkChecksDeps = Omit<StoryChecksDeps, "runner"> & Omit<BugChecksDeps, "runner">;
 
 export function createWorkChecks(deps: WorkChecksDeps) {
-  const runner = createCommandRunner(deps.limit, deps.timeoutMs);
+  const runner = createCommandRunner(deps.limit, deps.timeoutMs, deps.checkTimers);
   const stories = createStoryChecks({ ...deps, runner });
   const bugs = createBugChecks({ ...deps, runner });
   const prefixes = [BUG_CHECKS_PREFIX, FEATURE_CHECKS_PREFIX];

@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { createCheckRequests } from "../src/check-requests.ts";
+import { gate } from "./gate.ts";
 
 const DIR = "project";
 const ID = "BUG-1";
@@ -55,5 +56,32 @@ describe("a Run checks that arrives while a run of the card is in flight", () =>
     expect(await asked).toBe(DONE);
     expect(await background).toBeNull();
     expect(runs).toEqual([true, false]);
+  });
+});
+
+describe("a burst of requests while a run of the card is in flight (BUG-78 review)", () => {
+  it("runs the card's checks once more between them, not once each", async () => {
+    const requests = createCheckRequests(
+      async () => null,
+      () => {},
+      "Checks",
+    );
+    const started = gate();
+    const hold = gate();
+    let calls = 0;
+    requests.runs(async () => {
+      calls += 1;
+      if (calls === 1) {
+        started.open();
+        await hold.passed;
+      }
+      return null;
+    });
+    const first = requests.request(DIR, ID);
+    await started.passed;
+    const burst = [requests.request(DIR, ID), requests.request(DIR, ID), requests.request(DIR, ID)];
+    hold.open();
+    await Promise.all([first, ...burst]);
+    expect(calls).toBe(2);
   });
 });

@@ -27,16 +27,10 @@ import { planFor, reviewedBugs, waitsOnCi, type Plan } from "./bug-plan.ts";
 import { createBugPolling } from "./bug-polling.ts";
 import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { ownCommitOf, recordBugEvidence } from "./check-evidence.ts";
+import { ownCommitOf, ownMovedWhen, recordBugEvidence } from "./check-evidence.ts";
 import { branchOf } from "./knowledge-branch.ts";
-import {
-  blankChecks,
-  CHECKS_FAILED,
-  createCheckRequests,
-  keyOf,
-  type CommandRunner,
-  type Execute,
-} from "./check-requests.ts";
+import { blankChecks, CHECKS_FAILED, createCheckRequests, keyOf, type Execute } from "./check-requests.ts";
+import { cardRuns, type CommandRunner } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
@@ -73,6 +67,7 @@ export const BUG_CHECKS_READS = "Bug checks";
 
 /** What a bug's card shows, with where its checks run when that is said. */
 type Placed = (checks: CardChecks) => CardChecks;
+type Run = Parameters<Execute>[2];
 
 /** A Verified withdrawn: its commit is no longer the bug's own. */
 const WITHDRAW: CheckOutcome = { passed: false, acs: [] };
@@ -106,30 +101,28 @@ export function createBugChecks(deps: BugChecksDeps) {
 
   /**
    * Runs the check command at `own` in a temporary checkout. A request that came in meanwhile doesn't make the run
-   * stale: the branch moving under it does, and recording refuses a run for a commit that is no longer the bug's own.
+   * stale: the branch moving under it does. A newer run asked for once `own` is no longer the bug's own stops this one
+   * at once (BUG-78), and recording refuses a run for a commit that is no longer the bug's own.
    */
-  async function runLocal(dir: string, scan: Scan, card: Card, own: string, placed: Placed) {
+  async function runLocal(dir: string, scan: Scan, card: Card, own: string, placed: Placed, run: Run) {
     const { config } = scan.collected;
     const id = card.id;
+    const key = keyOf(dir, id);
+    run.supersededWhen(ownMovedWhen(scanDir, git, dir, id, own));
     const trusted = await trustedChecks(settings, dir, config);
     if (trusted.command === null) return show(dir, id, placed({ ...blankChecks(), idle: trusted.idle }));
-    await show(dir, id, placed({ ...(states.get(keyOf(dir, id)) ?? blankChecks()), running: true, idle: null }));
+    await show(dir, id, placed({ ...(states.get(key) ?? blankChecks()), running: true, idle: null }));
     const made = await checkoutAt(git, scan.collected.paths.top, own, BUG_CHECKS_PREFIX);
     if (!made.ok) return show(dir, id, placed({ ...blankChecks(), note: `${CHECKS_FAILED}${made.error}` }));
     const command = { command: trusted.command, testCommand: trusted.testCommand };
     try {
-      const closed = () => requests.isClosed();
-      const ran = await runChecksIn(
-        (c, cwd) => runner.run(c, cwd),
-        made.checkout.folder,
-        card,
-        config,
-        command,
-        closed,
-      );
-      if (closed()) return;
+      const stopped = () => requests.isClosed() || run.signal.aborted;
+      const runs = cardRuns(runner, key, config, run.signal);
+      const ran = await runChecksIn(runs, made.checkout.folder, card, config, command, stopped);
+      if (requests.isClosed()) return;
       const outcome: CheckOutcome = { passed: ran.passed, acs: ran.acs, head: own, source: "local" };
-      if (!(await record(dir, id, outcome))) states.delete(keyOf(dir, id));
+      // A stopped run records nothing, as a run for a commit no longer the bug's own would be refused.
+      if (run.signal.aborted || !(await record(dir, id, outcome))) states.delete(key);
       else await show(dir, id, placed(ran.shown(toIso(now()))));
     } finally {
       await removeCheckout(git, made.checkout);
@@ -210,7 +203,8 @@ export function createBugChecks(deps: BugChecksDeps) {
   }
 
   /** One check of bug `id`: null when it ran or needn't, else why not. */
-  const execute: Execute = async (dir, id, { asked }) => {
+  const execute: Execute = async (dir, id, run) => {
+    const { asked } = run;
     if (requests.isClosed()) return null;
     const key = keyOf(dir, id);
     const scan = await scanDir(dir);
@@ -242,7 +236,7 @@ export function createBugChecks(deps: BugChecksDeps) {
     else {
       rereads.delete(key);
       const placed: Placed = (checks) => (planned.where ? { ...checks, where: planned.where } : checks);
-      await runLocal(dir, fresh, card, own, placed);
+      await runLocal(dir, fresh, card, own, placed, run);
     }
     return null;
   };

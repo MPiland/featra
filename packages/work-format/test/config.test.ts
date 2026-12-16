@@ -120,3 +120,21 @@ describe("the limit of story agents at once (STORY-9 AC5)", () => {
     }
   });
 });
+
+describe("how long a check command may run (BUG-78 AC3)", () => {
+  it("is unset by default, so the ten minutes apply, and a project sets its own in whole minutes", () => {
+    expect(DEFAULT_CONFIG.checkTimeoutMinutes).toBeNull();
+    expect(parseConfig("checkTimeoutMinutes: 25\n").checkTimeoutMinutes).toBe(25);
+    expect(configOverrides("checkTimeoutMinutes: 1\n")).toEqual({ checkTimeoutMinutes: 1 });
+  });
+
+  it("is a whole number from 1 to 60, capped because the committed config can set it; anything else is refused", () => {
+    expect(parseConfig("checkTimeoutMinutes: 60\n").checkTimeoutMinutes).toBe(60);
+    for (const bad of ["0", "61", "240", "1.5", "ten", "null"]) {
+      expect(() => parseConfig(`checkTimeoutMinutes: ${bad}\n`)).toThrow(ConfigError);
+    }
+    expect(() => parseConfig("checkTimeoutMinutes: 61\n")).toThrow(
+      "checkTimeoutMinutes must be a whole number from 1 to 60, got 61",
+    );
+  });
+});

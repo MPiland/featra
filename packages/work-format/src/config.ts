@@ -8,14 +8,21 @@ import {
   type StageCategory,
 } from "./types.ts";
 import {
+  CHECK_MINUTES_MAX,
   CHECKS_WHERE,
-  isRefreshMinutes,
   isReportArtifact,
   isReportFiles,
+  isWholeMinutes,
   PR_REFRESH_MAX,
   REPORT_RULES,
 } from "./checks-types.ts";
 import { isDevServerUrl, isProofMode, isScreenshotFolder, PROOF_RULES } from "./proof-types.ts";
+
+/** The settings in whole minutes, from 1 to each one's most (the PR interval; a check command's run limit, BUG-78). */
+const MINUTE_KEYS = [
+  ["prRefreshMinutes", PR_REFRESH_MAX],
+  ["checkTimeoutMinutes", CHECK_MINUTES_MAX],
+] as const;
 
 /** The proof settings (STORY-25): each key, what it may hold, and the rule said when it doesn't. */
 const PROOF_KEYS = [
@@ -49,6 +56,7 @@ export const DEFAULT_CONFIG: ProjectConfig = {
   checksWhere: null,
   checkCommand: null,
   linkedTestCommand: null,
+  checkTimeoutMinutes: null,
   openStoryPrs: true,
   openFeaturePrs: true,
   prRefreshMinutes: 2,
@@ -146,14 +154,13 @@ export function configOverrides(text: string): Partial<ProjectConfig> {
     }
     out.maxStoryAgents = value;
   }
-  if ("prRefreshMinutes" in raw) {
-    const value = raw.prRefreshMinutes;
-    if (!isRefreshMinutes(value)) {
-      throw new ConfigError(
-        `prRefreshMinutes must be a whole number from 1 to ${PR_REFRESH_MAX}, got ${toText(value)}`,
-      );
+  for (const [key, max] of MINUTE_KEYS) {
+    if (!(key in raw)) continue;
+    const value = raw[key];
+    if (!isWholeMinutes(value, max)) {
+      throw new ConfigError(`${key} must be a whole number from 1 to ${max}, got ${toText(value)}`);
     }
-    out.prRefreshMinutes = value;
+    out[key] = value;
   }
   if ("checksWhere" in raw) {
     if (!isOneOf(CHECKS_WHERE, raw.checksWhere)) {

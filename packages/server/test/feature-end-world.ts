@@ -15,6 +15,7 @@ import { createCardLane } from "../src/card-lane.ts";
 import type { ChatManager } from "../src/chat-manager-types.ts";
 import { createCheckSettings, type CheckSettings } from "../src/check-settings.ts";
 import { createFeatureEnd, type FeatureEnd } from "../src/feature-end.ts";
+import type { Timers } from "../src/inbox.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/work-watch.ts";
@@ -49,6 +50,8 @@ export interface FeatureStartOptions {
   story2?: string;
   /** How long a check run may take; `TEST_PROCESS_LIMIT_MS` by default. */
   checkTimeoutMs?: number;
+  /** The clock of the check run limit; the system's by default. */
+  checkTimers?: Timers;
   /** Whether a story session under FEAT-1 names its Dev Lead; true by default. */
   lead?: boolean;
 }
@@ -128,6 +131,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
   };
 
   let checkTimeoutMs = TEST_PROCESS_LIMIT_MS;
+  let checkTimers: Timers | undefined;
   const build = () =>
     createFeatureEnd({
       scan: w.watches.scan,
@@ -142,6 +146,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
       ghCommand: w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
       checkTimeoutMs,
+      ...(checkTimers ? { checkTimers } : {}),
     });
 
   w.settle = async () => {
@@ -209,6 +214,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     await w.settings.set(repo.main, { confirm: ["command"] });
     w.allowed.set([repo.main]);
     checkTimeoutMs = options.checkTimeoutMs ?? TEST_PROCESS_LIMIT_MS;
+    checkTimers = options.checkTimers;
     w.features = build();
     await w.watches.watch(repo.main, () => {});
     await w.settle();

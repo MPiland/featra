@@ -2,8 +2,8 @@
  * STORY-56 AC3 and AC4: when the check command runs, what it writes to the card, and when nothing runs (including a
  * command that the project's config changed and the user has not confirmed). See story-checks-world.ts.
  */
-import { readFile, writeFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { CHECKS_COPY, evidenceState, recordAcceptance, type CardChecks } from "@featra/work-format";
 import { ApiError } from "../src/api-error.ts";
 import { cardViewIn } from "../src/card-actions.ts";
@@ -95,15 +95,58 @@ describe("a story reaching review (AC3, AC4)", () => {
 });
 
 describe("one run per worktree at a time", () => {
-  it("runs a burst of requests twice: the one running, then one more", async () => {
+  it("runs a burst of requests once: the one in flight is stopped before its command starts, then one more", async () => {
     await w.start();
     await w.toReview();
     await writeFile(w.inTree("delay.txt"), "300");
     const before = (await w.lines("runs.log")).length;
     await Promise.all([1, 2, 3, 4].map(() => w.checks.rerun(w.repo.main, "STORY-1")));
+    // A newer request replaces the run in flight (BUG-78, ADR 0070): only the one more runs its command.
+    expect((await w.lines("runs.log")).length - before).toBe(1);
+  });
+
+  it("stops a hung run at once when a newer one is asked for, and records only the newer (BUG-78)", async () => {
+    await w.start();
+    await w.toReview();
+    const before = (await w.lines("runs.log")).length;
+    // The first run is held, failing; however the test ends, the held run ends with it (BUG-74).
+    const { hung } = await holdNextRun();
+    await writeFile(w.inTree("verdict.txt"), "pass\n");
+    await w.checks.rerun(w.repo.main, "STORY-1");
+    await hung;
+    expect((await w.lines("runs.log")).length - before).toBe(2);
+    expect(w.state()?.last).toMatchObject({ passed: true });
+    expect(evidenceState(await w.read()).verified).toBe(true);
+  });
+
+  it("runs a burst of newer requests once more, after the hung run they stop (BUG-78 review)", async () => {
+    await w.start();
+    await w.toReview();
+    const before = (await w.lines("runs.log")).length;
+    const { hung } = await holdNextRun();
+    await writeFile(w.inTree("verdict.txt"), "pass\n");
+    // Three requests while the hung run's command runs: it is stopped, and they run once between them.
+    await Promise.all([1, 2, 3].map(() => w.checks.rerun(w.repo.main, "STORY-1")));
+    await hung;
     expect((await w.lines("runs.log")).length - before).toBe(2);
   });
 });
+
+/**
+ * Starts a re-run of STORY-1 whose command is held, failing, and waits for it to start; the runs after it aren't held.
+ * However the test ends, the held run is let go with it (BUG-74); the worktree may be gone by then. The re-run, still
+ * in flight, in an object so that awaiting this doesn't wait for it.
+ */
+async function holdNextRun() {
+  const before = (await w.lines("runs.log")).length;
+  await writeFile(w.inTree("verdict.txt"), "hung\n");
+  await writeFile(w.inTree("hold.txt"), "");
+  onTestFinished(() => writeFile(w.inTree("release.txt"), "").catch(() => {}));
+  const hung = w.checks.rerun(w.repo.main, "STORY-1");
+  await until(async () => (await w.lines("runs.log")).length === before + 1);
+  await rm(w.inTree("hold.txt"));
+  return { hung };
+}
 
 describe("what is shown when nothing runs (AC1, AC3)", () => {
   it("says so when there is no check command", async () => {

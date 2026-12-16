@@ -4589,3 +4589,55 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   for "busy" or "checkedOut" with nothing changed, the existing tests assert that, and trying the write again takes the
   found-checkout path, which fast-forwards.
 - `place`'s JSDoc names the late-checkout refusal and the throw.
+
+## 2026-12-16 — BUG-78: a hung check holds a shared runner slot (developer)
+
+- **Dev Lead's choice: all three remedies** (ADR 0070). A replaced run stops at once; one slot per card and cards take
+  turns, with no slot kept apart for long runs; a project sets its own run limit.
+- **A replaced run is stopped through an `AbortSignal`** that `check-requests.ts` gives each run. The run says what
+  replaces it (`supersededWhen`): any newer request for a story (its run is stale then); for a bug, a newer request
+  only once its own commit moved, since most of a bug's requests are card commits that leave its own commit alone.
+  Its commands are killed with `runCommand`'s existing kill (process tree); a run still waiting leaves the line
+  unstarted. It records nothing.
+- **The runner moved to `check-runner.ts`** and owns the run limit's timer, through injectable timers (`checkTimers`),
+  so tests move a manual clock instead of waiting ten minutes.
+- **Per-project limit: `checkTimeoutMinutes` in `.featra/config.yaml`**, a whole number from 1 to 60; unset means ten
+  minutes. No UI. It applies to feature checks too, which run the same kind of command. (First 240; the review capped
+  it at 60, below.)
+- **A story's burst of requests now runs its command once.** `story-checks-run.test.ts`'s burst test expected two runs
+  (the stale one ran out, then one more); with decision 1 the run in flight is stopped before its command starts, so
+  it now expects one. This is the spec changing with the Dev Lead's decision, not an assertion weakened.
+- **Fail-first:** with the old runner and source, the new tests failed: card two's run never started while card one
+  held a slot ("expected +0 to be 1"), no limit timer was set, the project's limit was never armed, a stopped run and a
+  bug's or story's replaced run were never stopped (test timeouts), and `checkTimeoutMinutes` was unknown ("expected
+  undefined to be null").
+- **CHANGELOG:** Fixed, a hung check no longer holds up other cards' checks.
+- **Review of PR #155** (Dev Lead's findings, one commit with the ADR's renumbering to 0070):
+  - The per-card rule changes nothing in production today: `check-requests.ts` already keeps a card to one run, so one
+    hung card held one slot before this PR too. Kept as a runner-level guarantee for future callers; ADR 0070, the card
+    and the runner's tests now say so, and the CHANGELOG line no longer claims cards take turns. The gain is stopping
+    replaced runs and the per-project limit.
+  - The burst test stays at one run. A new story test guards coalescing: once a hung run has started, a burst of three
+    newer requests stops it and runs once more (before + 2).
+  - Feature checks use the shared `limitedRun` on the injectable timers (`checkTimers` through `createFeatureEnd`).
+  - `checkTimeoutMinutes` is capped at 60, not confirmed: the committed config can be changed by a clone or an agent,
+    skipping `checkCommand`'s trust step, and only lets a confirmed command run longer. One `isWholeMinutes` helper
+    serves it and `prRefreshMinutes`.
+  - A bug's run stops only when its own commit is another commit or its card is gone (`ownMovedFrom`), never on a
+    failed project read or an unreadable commit.
+  - `close()` aborts every run in flight, so a run waiting for a runner slot never starts after it.
+  - Filed BUG-80: a process that escapes the killed tree keeps the output pipes open and the slot held (pre-existing).
+  - Fail-first, against the first-round source: close with a run waiting and the feature's limit timed out in 60000
+    ms; the 60 cap "expected function to throw an error, but it didn't". The failed-read tests ran against a copy of
+    the old predicate (a failed read counted as moved): "expected true to be false".
+- **Re-review of PR #155:**
+  - The story test of a burst after a started run counts commands, so it can't catch coalescing lost the likely way
+    (pending kept as a counter: each queued request gets a pass, but `supersededWhen` stops runs 2 and 3 before their
+    command). Kept as it is; a check-requests unit test now counts how often the checks execute: one held run, three
+    requests while it is held, exactly two executions. Against the counter copy: "expected 4 to be 2" (the story test
+    passed against that copy).
+  - `ownNow` became `ownMovedWhen` in check-evidence.ts (bug-checks.ts is at its size limit), so its wiring is tested:
+    a newer request while the project can't be read reads once, answers not replaced, and the run isn't stopped.
+    Against a copy of the old predicate: "expected true to be false". The real services have no seam for a failing
+    scan (a watched project's failed scan reuses its last one), so the test drives the real read and requests directly.
+  - The BUG-79 card was renumbered BUG-80: #154 filed a BUG-79 first.

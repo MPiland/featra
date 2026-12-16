@@ -21,17 +21,8 @@ let b: BugBranch;
 let runs: () => Promise<number>;
 let counter: ReturnType<typeof checkCounter>;
 const rerun = (id: string) => w.window.ask("story.rerunChecks", { dir: w.dir, id });
-/** Takes bugs out of review, by a commit of their cards alone, so later tests run only their own. */
-const park = (...ids: string[]) =>
-  b.commit(
-    "Park",
-    {},
-    ids.map((id) => ({ id, status: "In Progress" })),
-  );
-const verifiedAt = (id: string, commit: string) => {
-  const ev = evidenceState(b.onBranch(id));
-  return ev.verified && ev.checkedHead === commit;
-};
+const park = (...ids: string[]) => b.park(...ids);
+const verifiedAt = (id: string, commit: string) => b.verifiedAt(id, commit);
 
 beforeAll(async () => {
   w = await storyWorld({ drafted: true, config: "checksWhere: local\ncheckCommand: node check.cjs\n" });
