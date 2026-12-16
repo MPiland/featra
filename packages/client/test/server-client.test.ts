@@ -121,6 +121,20 @@ describe("every way a call fails to reach the server says so (BUG-76)", () => {
     await expect(call(client)).rejects.toThrow(SERVER_UNAVAILABLE);
   });
 
+  it("keeps the failure underneath as the cause, for the logs", async () => {
+    const why = new SyntaxError("The URL is invalid.");
+    const client = clientWith(
+      async () => ENDPOINT,
+      () => {
+        throw why;
+      },
+    );
+    const err: unknown = await call(client).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe(SERVER_UNAVAILABLE);
+    expect((err as Error).cause).toBe(why);
+  });
+
   it("a socket that refuses the frame is the connection lost, and the call isn't left waiting", async () => {
     const { client, socket } = setup();
     const first = call(client);

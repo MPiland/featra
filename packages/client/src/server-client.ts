@@ -135,9 +135,9 @@ export function createServerClient(
    * socket's open) or SERVER_LOST (the socket closing or refusing the frame), so callers can tell it from an answer.
    */
   const send = async (method: ServerMethod, params: unknown, started?: (id: number) => void): Promise<unknown> => {
-    socket ??= connect().catch(() => {
+    socket ??= connect().catch((err: unknown) => {
       socket = null;
-      throw new Error(SERVER_UNAVAILABLE);
+      throw new Error(SERVER_UNAVAILABLE, { cause: err });
     });
     const ws = await socket;
     const id = nextId++;
@@ -150,9 +150,9 @@ export function createServerClient(
       pending.set(id, { resolve, reject });
       try {
         ws.send(JSON.stringify({ id, method, params }));
-      } catch {
+      } catch (err) {
         pending.delete(id);
-        reject(new Error(SERVER_LOST));
+        reject(new Error(SERVER_LOST, { cause: err }));
       }
     });
   };

@@ -4540,3 +4540,6 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   Work shows the error alert alone, not "No cards yet." beneath it. `useWorkList` tracks whether the watch has ever
   sent a list; the `WorkUpdate` the bridge sends is unchanged.
 - **BUG-79 filed, not fixed:** a late close from an old socket clears the client's current socket.
+- **After re-review: only a list the server sent says UAT is off.** `useUatApp` moved the UAT view back to Work on the
+  empty list that comes with an error-first update, the same flaw as the setup check. It now waits for `listed`. The
+  transport errors keep the original failure as `cause`, with the same message, so logs still show what went wrong.

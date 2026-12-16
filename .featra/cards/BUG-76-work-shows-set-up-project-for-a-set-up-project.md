@@ -89,3 +89,10 @@ not-ready for a set-up project.
     alert shows alone until a list arrives. `packages/client/test/components/work-list-unreachable.test.tsx` failed
     first with "expected <p class="meta"></p> to be null".
   - Filed BUG-79: a late close from an old socket can drop a new connection.
+- 2026-12-16 (session:bug-76), after re-review:
+  - The UAT view had the same flaw, from before this fix: `useUatApp` (`uat-nav.tsx`) read the empty list beside an
+    error-first update as "UAT is off" and moved the UAT view back to Work. It now waits for a list the server sent
+    (`listed`). Test in `packages/client/test/components/uat.test.tsx` (switching from UAT to a project the server can't
+    reach yet stays on UAT) failed first with `Unable to find an accessible element with the role "region" and name
+    "UAT"`: Work, with its error, had replaced it.
+  - The client's two transport errors keep the failure underneath as their `cause`; the messages are unchanged.
