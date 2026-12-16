@@ -2,7 +2,7 @@
 id: BUG-78
 type: bug
 title: A hung check holds a shared runner slot for ten minutes
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: dev-lead
+  - at: 2026-12-16T21:57:10Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-16T21:57:10Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -41,12 +51,12 @@ though its result will be thrown away.
 
 ## Acceptance criteria
 
-- [x] A run for a bug's commit that is no longer its own is stopped once a newer run of that bug is asked for, and
-      frees its slot.
-- [x] One card's hung check can't stop the checks of other cards from starting, for example by giving each card a
-      fair turn, or by keeping a slot free of runs that have gone on too long.
+- [x] A run for a bug's commit that is no longer its own is stopped once a newer run of that bug is asked for, and frees its slot.
+- [x] One card's hung check can't stop the checks of other cards from starting, for example by giving each card a fair turn, or by keeping a slot free of runs that have gone on too long.
 - [x] How long a check may run before it is stopped can be set per project; 10 minutes stays the default.
 - [x] Tests that hold a check command prove each of the above against real code, with no wait raised.
+
+## Tasks
 
 ## Notes
 
