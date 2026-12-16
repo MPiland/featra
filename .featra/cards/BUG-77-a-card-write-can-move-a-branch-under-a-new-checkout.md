@@ -2,7 +2,7 @@
 id: BUG-77
 type: bug
 title: A card write can move a branch under a checkout made at that moment
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -11,6 +11,8 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: null
+pr: null
 created: 2026-12-15T17:30:00Z
 history:
   - at: 2026-12-15T17:30:00Z
@@ -28,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-77
+  - at: 2026-12-16T17:09:13Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-16T17:09:13Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -38,12 +50,11 @@ checkout. Its files stay as they were, so the next `commit -a` there puts the ol
 
 ## Acceptance criteria
 
-- [x] A regression test reproduces it: a checkout of the branch is made after `place` has found none and before its
-      `update-ref`. The test fails before the fix, because the branch moves under that checkout.
-- [x] Featra never moves a branch that a checkout has, unless that checkout's files move with it. If a checkout appears
-      in that window, the card write is "busy" or "checkedOut", with nothing changed, as a checkout found earlier would
-      make it.
+- [x] A regression test reproduces it: a checkout of the branch is made after `place` has found none and before its `update-ref`. The test fails before the fix, because the branch moves under that checkout.
+- [x] Featra never moves a branch that a checkout has, unless that checkout's files move with it. If a checkout appears in that window, the card write is "busy" or "checkedOut", with nothing changed, as a checkout found earlier would make it.
 - [x] The fix doesn't raise a wait or add a sleep.
+
+## Tasks
 
 ## Notes
 
