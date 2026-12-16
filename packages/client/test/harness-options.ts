@@ -73,6 +73,8 @@ export interface HostOptions extends ChatHost, RolesHost {
   initResults?: Record<string, { created: string[]; kept: string[] }>;
   /** Each folder's Work list as the server would send it. Default: empty. */
   work?: Record<string, WorkList>;
+  /** Folders whose watch can't reach the server: the error it reports first, with no list. `pushWork` sends one later. */
+  workUnreachable?: Record<string, string>;
   /** What apply and discard answer. Default: ok. */
   copyResult?: CopyActionResult;
   /**

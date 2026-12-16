@@ -27,6 +27,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Run checks on a bug whose branch was deleted said the branch was gone only the first time. Asked again, it said the bug wasn't in review. It now says the branch is gone each time.
 - On Windows, merging a story or saving a change Featra commits could wait while git cleaned up the repository. Featra no longer waits for git's clean-up; your own git still does it.
 - If Featra briefly couldn't reach its local server as it opened, Work could offer to set up a project that was already set up. Featra now asks again once the server can be reached.
+- While Featra can't reach its local server, Work shows only that error, not "No cards yet." as if the project were empty.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

@@ -67,10 +67,25 @@ not-ready for a set-up project.
   opens. `serverSetup.status` turns a transport failure into `{ state: "error" }`, and any answer but "ready" shows the
   page. Watches try again after `REWATCH_MS`, so the chat, list and card all came back; the status was never asked
   again, so Work kept the page. The page's own plan, read later on the healthy connection, found git and `.featra/`
-  (hence "Kept"). Proven from the trace and the code; git and the `.featra/` stat were never involved.
+  (hence "Kept"). The trace proves the page's first connect failed; the code shows the path from that failure to the
+  page. The status answer itself isn't in the trace, so that it was this error and not `no-featra` is read from the
+  code, not seen.
 - Fix: a status check that never reached the server (`unreachable`: the server unavailable or the connection lost) is
   no answer about the project. `useProjectSetup` shows no page for it and asks again after `REWATCH_MS`, as a dropped
   watch does, until the server answers; an error the server answers (a missing folder, a git failure) still shows the
   page with Try again. Regression test `packages/client/test/components/setup-status-retry.test.tsx` (real hook,
   bridge and client; only the socket and clock faked) failed on the old code with "expected { …(10) } to be null"
   and passes now.
+- 2026-12-16 (session:bug-76), after review:
+  - The server client now rejects every way a call fails to reach the server with one of the two messages: the host
+    failing to hand out the endpoint or the socket failing to open is "the server unavailable"; a socket that is closing
+    or refuses the frame is "the connection lost". Before, those reached the hook as other text, so they still showed
+    the page and were never asked again. Tests in `packages/client/test/server-client.test.ts` failed first: the endpoint
+    and socket-creation cases received the raw error text, the refused frame received "Failed to execute 'send'…", and
+    the closing-socket call never settled (timed out).
+  - `setup-status-retry.test.tsx` adds a project switched to while a check waits to try again (only the new project is
+    asked) and a re-check after Done that can't reach the server (the page stays away).
+  - Work no longer shows "No cards yet." under the error while the server can't be reached and no list has come; the
+    alert shows alone until a list arrives. `packages/client/test/components/work-list-unreachable.test.tsx` failed
+    first with "expected <p class="meta"></p> to be null".
+  - Filed BUG-79: a late close from an old socket can drop a new connection.

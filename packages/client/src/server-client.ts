@@ -60,6 +60,8 @@ export const unreachable = (error: string) => error === SERVER_UNAVAILABLE || er
 
 /** The parts of the browser's WebSocket the client uses, so tests can hand in Node's. */
 type SocketLike = Pick<WebSocket, "send" | "close" | "addEventListener" | "readyState">;
+/** `WebSocket.OPEN`, which Node's tests may not define. */
+const OPEN = 1;
 export type SocketFactory = (url: string) => SocketLike;
 
 interface Pending {
@@ -127,18 +129,31 @@ export function createServerClient(
     });
   };
 
-  /** Sends a request; `started` hears its id before the frame goes, so a push that beats the answer is routed. */
+  /**
+   * Sends a request; `started` hears its id before the frame goes, so a push that beats the answer is routed. Every way
+   * the request can fail to reach the server rejects with SERVER_UNAVAILABLE (no connection: the host's endpoint, the
+   * socket's open) or SERVER_LOST (the socket closing or refusing the frame), so callers can tell it from an answer.
+   */
   const send = async (method: ServerMethod, params: unknown, started?: (id: number) => void): Promise<unknown> => {
-    socket ??= connect().catch((err: unknown) => {
+    socket ??= connect().catch(() => {
       socket = null;
-      throw err;
+      throw new Error(SERVER_UNAVAILABLE);
     });
     const ws = await socket;
     const id = nextId++;
     started?.(id);
     return new Promise((resolve, reject) => {
+      if (ws.readyState !== OPEN) {
+        reject(new Error(SERVER_LOST));
+        return;
+      }
       pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
+      try {
+        ws.send(JSON.stringify({ id, method, params }));
+      } catch {
+        pending.delete(id);
+        reject(new Error(SERVER_LOST));
+      }
     });
   };
 

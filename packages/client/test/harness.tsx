@@ -172,7 +172,14 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
       watch: (dir, listener) => {
         const set = watchers.get(dir) ?? new Set();
         watchers.set(dir, set.add(listener));
-        queueMicrotask(() => listener({ list: listOf(dir), error: null }));
+        const unreachable = host.workUnreachable?.[dir];
+        queueMicrotask(() =>
+          listener(
+            unreachable === undefined
+              ? { list: listOf(dir), error: null }
+              : { list: EMPTY_WORK_LIST, error: unreachable },
+          ),
+        );
         return () => {
           set.delete(listener);
         };
