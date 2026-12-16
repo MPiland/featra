@@ -4512,3 +4512,25 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **A detached HEAD is said as such.** `whatMoved` passed symbolic-ref's error text to `reflog show`. It now says "HEAD is detached". A regression test failed on the old dump.
 - **Filed, not fixed: BUG-77.** `place` in `merge-git.ts` checks for a checkout and then moves the branch with `update-ref`. A checkout made between the two gets the branch moved under it.
 - **BUG-73's evidence.** PR #150 uploads the e2e logs on every run. Once it merges, a slow Start in a passing Windows run will be kept.
+
+## 2026-12-16 — BUG-77: a card write can move a branch under a checkout made at that moment (developer)
+
+- **Fix: look again after the move, and move back (ADR 0069).** `place` moved out of `merge-git.ts` into
+  `branch-place.ts` (merge-git was over 300 lines). Where it found no checkout and moved the branch with
+  `update-ref <new> <old>`, it now lists the checkouts again. A checkout of the branch found then whose index doesn't
+  already have the new commit's files (`diff-index --cached --quiet <new>`) gets the branch moved back with
+  `update-ref <old> <new>`, through `moveRefs`, and the write answers "checkedOut" when bare, else "busy", with nothing
+  changed, as a checkout found first would. A checkout that read the branch after the move has the new files, and the
+  write stands. No lock, no wait, no sleep.
+- **Rejected:** a worktree-aware git (`branch -f`, `fetch .`), which looks and writes the same two steps inside git and
+  takes no `<old>` guard; and a lock Featra's own checkouts take, which the user's and the agents' git never take.
+- **What remains:** a `git checkout`/`git switch` of the branch in an existing worktree that reads the branch before
+  the move and writes its HEAD after the second look (git writes HEAD last and holds no lock on the branch). Git offers
+  no way to exclude it. `git worktree add` writes HEAD before its files, so it is found. If the move back is refused
+  because the new checkout committed on top in between, the move stands ("made") and that commit is the user's.
+- **Regression test:** server `merge-git-late-checkout.test.ts`, real git, with the git run standing in for the user:
+  it runs `git worktree add` of the branch just before Featra's `update-ref` (no timing, no sleeps). Before the fix
+  both refusal tests failed with `expected 'made' to be 'busy'` and `expected 'made' to be 'checkedOut'`: the branch
+  moved under the new checkout. The "moved back refused" test also failed (no move back was made); the "checkout just
+  after the move" test passed before and after, and keeps the move back from undoing a checkout that has the new files.
+- **CHANGELOG:** Fixed, checking a feature's branch out as Featra saved a card on it could undo the save.
