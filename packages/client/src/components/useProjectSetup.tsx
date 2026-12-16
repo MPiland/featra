@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { FeatraBridge } from "../bridge.ts";
 import type { ProjectSetup } from "../project-setup.ts";
+import { REWATCH_MS, unreachable } from "../server-client.ts";
 import type { WorkSettings } from "../settings.ts";
 import { ProjectSetupPage } from "./ProjectSetupPage.tsx";
 
@@ -18,6 +19,26 @@ export interface ProjectSetupControl {
 }
 
 /**
+ * Asks the server for the project's setup status and hands on its answer; returns the stop. A check that never reached
+ * the server is no answer about the project, so it shows no page and asks again, as a dropped watch does (BUG-76).
+ */
+function askStatus(bridge: FeatraBridge, dir: string, answered: (value: ProjectSetup) => void): () => void {
+  let live = true;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const ask = () =>
+    void bridge.setup.status(dir).then((value) => {
+      if (!live) return;
+      if (value.state === "error" && unreachable(value.error)) retry = setTimeout(ask, REWATCH_MS);
+      else answered(value);
+    });
+  ask();
+  return () => {
+    live = false;
+    clearTimeout(retry);
+  };
+}
+
+/**
  * When the current project gets the setup page (STORY-42). The server's status is checked whenever the project
  * changes; a project that isn't set up shows the page until it is skipped or set up. Skip lasts until Featra
  * restarts. Done closes the page; it comes back only when reopened from Project settings.
@@ -28,19 +49,20 @@ export function useProjectSetup(bridge: FeatraBridge, dir: string | null, defaul
   // The project whose page was reopened from settings, and how often, so each reopen starts afresh.
   const [reopened, setReopened] = useState<ForDir<number> | null>(null);
   const folders = bridge.platform !== "web";
+  // Stops the check in flight: a newer one replaces it, and none goes on once the project is closed.
+  const stopChecking = useRef(() => {});
 
   const check = useCallback(
-    (project: string, isLive: () => boolean = () => true) =>
-      void bridge.setup.status(project).then((value) => isLive() && setChecked({ dir: project, value })),
+    (project: string) => {
+      stopChecking.current();
+      stopChecking.current = askStatus(bridge, project, (value) => setChecked({ dir: project, value }));
+    },
     [bridge],
   );
   useEffect(() => {
     if (!dir || !folders) return undefined;
-    let live = true;
-    check(dir, () => live);
-    return () => {
-      live = false;
-    };
+    check(dir);
+    return () => stopChecking.current();
   }, [check, dir, folders]);
 
   const close = useCallback((project: string) => {

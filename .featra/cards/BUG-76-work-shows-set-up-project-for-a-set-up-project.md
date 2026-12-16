@@ -2,7 +2,7 @@
 id: BUG-76
 type: bug
 title: Work shows Set up project for a project that is set up
-status: New
+status: In Review
 parent: null
 order: 0
 origin: bug
@@ -11,6 +11,7 @@ agent: claude
 model: opus
 reasoning: high
 sessions: []
+branch: claude/bug-76-setup-status
 created: 2026-12-15T17:30:00Z
 history:
   - at: 2026-12-15T17:30:00Z
@@ -18,6 +19,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-16T09:00:00Z
+    field: status
+    from: New
+    to: In Progress
+    by: session:bug-76
+  - at: 2026-12-16T09:40:00Z
+    field: status
+    from: In Progress
+    to: In Review
+    by: session:bug-76
 ---
 
 ## Description
@@ -29,9 +40,9 @@ not-ready for a set-up project.
 
 ## Acceptance criteria
 
-- [ ] The cause is found: why `setup.status` answered not-ready, or why the page showed, for a project with `.featra/`
+- [x] The cause is found: why `setup.status` answered not-ready, or why the page showed, for a project with `.featra/`
       in a git repository.
-- [ ] A regression test that reproduces it, without depending on timing luck, fails before the fix.
+- [x] A regression test that reproduces it, without depending on timing luck, fails before the fix.
 
 ## Notes
 
@@ -49,3 +60,17 @@ not-ready for a set-up project.
   An error answer or a `no-featra` answer would both show the page. The trace doesn't hold the websocket frames, so
   which one came back isn't known.
 - The same flow (`provenStory`) passed in the other Windows specs of that run, and the test passed on Ubuntu and macOS.
+- 2026-12-16 (session:bug-76), found: the window's trace (`electron-16.zip`, `trace.trace`) holds one console error,
+  at launch, before the test did anything: the page's WebSocket to the server failed with
+  `net::ERR_NO_BUFFER_SPACE` (Windows' WSAENOBUFS, a transient socket error). Every call waiting on that connect
+  rejected with "Featra's local server isn't running", including the setup status the page asks once, when the project
+  opens. `serverSetup.status` turns a transport failure into `{ state: "error" }`, and any answer but "ready" shows the
+  page. Watches try again after `REWATCH_MS`, so the chat, list and card all came back; the status was never asked
+  again, so Work kept the page. The page's own plan, read later on the healthy connection, found git and `.featra/`
+  (hence "Kept"). Proven from the trace and the code; git and the `.featra/` stat were never involved.
+- Fix: a status check that never reached the server (`unreachable`: the server unavailable or the connection lost) is
+  no answer about the project. `useProjectSetup` shows no page for it and asks again after `REWATCH_MS`, as a dropped
+  watch does, until the server answers; an error the server answers (a missing folder, a git failure) still shows the
+  page with Try again. Regression test `packages/client/test/components/setup-status-retry.test.tsx` (real hook,
+  bridge and client; only the socket and clock faked) failed on the old code with "expected { …(10) } to be null"
+  and passes now.

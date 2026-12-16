@@ -4512,3 +4512,22 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **A detached HEAD is said as such.** `whatMoved` passed symbolic-ref's error text to `reflog show`. It now says "HEAD is detached". A regression test failed on the old dump.
 - **Filed, not fixed: BUG-77.** `place` in `merge-git.ts` checks for a checkout and then moves the branch with `update-ref`. A checkout made between the two gets the branch moved under it.
 - **BUG-73's evidence.** PR #150 uploads the e2e logs on every run. Once it merges, a slow Start in a passing Windows run will be kept.
+
+## 2026-12-16 — BUG-76: a setup check that never reached the server is asked again (developer)
+
+- **Cause, from the trace: the page's first connection to the server failed.** Run 49591548528's window trace holds
+  one console error at launch: the WebSocket failed with `net::ERR_NO_BUFFER_SPACE` (Windows' WSAENOBUFS). Every call
+  waiting on that connect rejected. Watches try again after `REWATCH_MS`, so the app came back, but the setup status
+  is asked once per project, and `serverSetup.status` turns a transport failure into `{ state: "error" }`, which shows
+  the page. git and the `.featra/` stat were never asked.
+- **A transport failure is no answer about the project.** `unreachable(error)` (server-client.ts) is true for the
+  client's own two transport messages, the server unavailable and the connection lost. For those, `useProjectSetup`
+  shows no page and asks again after `REWATCH_MS`, as a dropped watch does, until the server answers. An error the
+  server answers (a missing folder, git refusing the folder, not an open project) still shows the page with its reason
+  and Try again, as STORY-42 has it. Work's list already says when the server can't be reached, so no setup page is
+  needed for that.
+- **Rejected: retrying a failed connect inside the server client for every call.** It would cover every one-shot call,
+  but it changes how each caller fails when the server is really gone, and the setup status was the one call whose
+  failure was kept on screen. No other one-shot call is known to keep a failed connect.
+- **Regression test:** client `setup-status-retry.test.tsx`, the real hook, bridge and client; only the socket and the
+  clock are faked. On the old code the page showed after the failed connect ("expected { …(10) } to be null").

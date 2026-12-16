@@ -55,6 +55,9 @@ export const REWATCH_MS = 1000;
 export const SERVER_UNAVAILABLE = "Featra's local server isn't running. Restart Featra, then try again.";
 export const SERVER_LOST = "Lost the connection to Featra's local server. Try again.";
 
+/** Whether a call failed on the way to the server, not by its answer: it says nothing about what was asked (BUG-76). */
+export const unreachable = (error: string) => error === SERVER_UNAVAILABLE || error === SERVER_LOST;
+
 /** The parts of the browser's WebSocket the client uses, so tests can hand in Node's. */
 type SocketLike = Pick<WebSocket, "send" | "close" | "addEventListener" | "readyState">;
 export type SocketFactory = (url: string) => SocketLike;
