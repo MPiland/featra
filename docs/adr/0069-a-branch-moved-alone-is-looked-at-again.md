@@ -52,6 +52,7 @@ the branch couldn't be moved back. A checkout found before the move is handled a
   only a checkout that spans both the move and the second look.
 - A commit made in the new checkout between the move and the move back keeps both: the move back is refused, and the
   commit is the user's. A move back git refuses with the branch still at the new commit leaves that checkout's files
-  behind its branch, as before this fix, but the write fails with an error instead of answering "made". A checkout that reads the branch between the move and the move back has the new files on the
-  old commit: the card shows as a change not committed there, and nothing is lost.
+  behind its branch, as before this fix, but the write fails with an error instead of answering "made". A checkout
+  that reads the branch between the move and the move back has the new files on the old commit: the card shows as a
+  change not committed there, and nothing is lost.
 - Each move of a branch nobody has checked out costs one more `git worktree list`.

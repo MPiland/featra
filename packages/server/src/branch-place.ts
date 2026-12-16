@@ -17,7 +17,10 @@ export interface PlaceGit {
   checkoutOf: (top: string, branch: string) => Promise<string | null>;
 }
 
-/** "made" once the branch is at `commit`; "busy" or "checkedOut", with nothing changed, when it can't be. */
+/**
+ * "made" once the branch is at `commit`, or has moved past it and still has it in its history; "busy" or "checkedOut",
+ * with nothing changed, when it can't be. When the branch can't be put back as it was, `place` throws instead.
+ */
 export type Placed = "made" | "busy" | "checkedOut";
 
 /** The paths a git `-z` name list holds. */
