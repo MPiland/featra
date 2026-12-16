@@ -67,6 +67,7 @@ export function createServices({
   ghCommand,
   ghTimeoutMs,
   checkTimeoutMs,
+  checkTimers,
   prTimers = systemTimers(),
   capturePage,
   driveBrowser,
@@ -105,7 +106,7 @@ export function createServices({
     log,
     gitCommand,
   };
-  const checks = createWorkChecks({ ...watched, ...gh, timers: prTimers, timeoutMs: checkTimeoutMs });
+  const checks = createWorkChecks({ ...watched, ...gh, timers: prTimers, timeoutMs: checkTimeoutMs, checkTimers });
   const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
   const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());

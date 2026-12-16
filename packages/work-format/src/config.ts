@@ -8,7 +8,9 @@ import {
   type StageCategory,
 } from "./types.ts";
 import {
+  CHECK_MINUTES_MAX,
   CHECKS_WHERE,
+  isCheckMinutes,
   isRefreshMinutes,
   isReportArtifact,
   isReportFiles,
@@ -49,6 +51,7 @@ export const DEFAULT_CONFIG: ProjectConfig = {
   checksWhere: null,
   checkCommand: null,
   linkedTestCommand: null,
+  checkTimeoutMinutes: null,
   openStoryPrs: true,
   openFeaturePrs: true,
   prRefreshMinutes: 2,
@@ -162,6 +165,15 @@ export function configOverrides(text: string): Partial<ProjectConfig> {
     out.checksWhere = raw.checksWhere;
   }
   for (const key of COMMAND_KEYS) if (key in raw) out[key] = commandText(key, raw[key]);
+  if ("checkTimeoutMinutes" in raw) {
+    const value = raw.checkTimeoutMinutes;
+    if (!isCheckMinutes(value)) {
+      throw new ConfigError(
+        `checkTimeoutMinutes must be a whole number from 1 to ${CHECK_MINUTES_MAX}, got ${toText(value)}`,
+      );
+    }
+    out.checkTimeoutMinutes = value;
+  }
   if ("testReportArtifact" in raw) {
     if (!isReportArtifact(raw.testReportArtifact)) {
       throw new ConfigError(`testReportArtifact ${REPORT_RULES.artifact}, got ${toText(raw.testReportArtifact)}`);

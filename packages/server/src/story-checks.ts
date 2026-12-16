@@ -4,7 +4,7 @@
  * criteria. The evidence goes to the card's owner copy, by `system` (ADR 0004).
  *
  * One run per worktree at a time: a request that arrives while one runs queues behind it (at most one, so a burst of
- * commits runs once more), and the run it makes stale is thrown away. Runs cost no tokens and never block the server.
+ * commits runs once more), and the run it makes stale is stopped and thrown away (BUG-78). Runs cost no tokens and never block the server.
  */
 import {
   CHECKS_COPY,
@@ -24,16 +24,11 @@ import { ownedIn } from "./card-actions.ts";
 import { recordEvidence } from "./check-evidence.ts";
 import { locationKey } from "./collect.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import {
-  blankChecks as blank,
-  createCheckRequests,
-  createCommandRunner,
-  keyOf,
-  type CommandRunner,
-  type Execute,
-  type Reviewed,
-} from "./check-requests.ts";
+import { blankChecks as blank, createCheckRequests, keyOf, type Execute, type Reviewed } from "./check-requests.ts";
+import type { RunResult } from "./check-run.ts";
+import { cardRuns, createCommandRunner, type CommandRunner } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
+import type { Timers } from "./inbox.ts";
 import { LINKED_NOTES, runLinkedTests } from "./linked-tests.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { Scan } from "./work-scan.ts";
@@ -49,8 +44,10 @@ export interface StoryChecksDeps {
   log: (message: string) => void;
   /** How many commands run at once, across all stories and projects; two by default. */
   limit?: number;
-  /** How long one command may run before it is killed. */
+  /** How long one command may run before it is killed, where the project doesn't say (ten minutes by default). */
   timeoutMs?: number;
+  /** The timers a command's run limit waits on; the real ones by default. */
+  checkTimers?: Timers;
   gitCommand?: string;
   /** The commands' runner, shared with a bug's checks so `limit` holds across both; one of its own by default. */
   runner?: CommandRunner;
@@ -85,7 +82,7 @@ export async function trustedChecks(settings: StoryChecksDeps["settings"], dir: 
  * its pane then shows.
  */
 export async function runChecksIn(
-  run: CommandRunner["run"],
+  run: (command: string, cwd: string) => Promise<RunResult>,
   root: string,
   card: Card,
   config: ProjectConfig,
@@ -135,8 +132,9 @@ export function createStoryChecks({
   log,
   limit = 2,
   timeoutMs,
+  checkTimers,
   gitCommand,
-  runner = createCommandRunner(limit, timeoutMs),
+  runner = createCommandRunner(limit, timeoutMs, checkTimers),
 }: StoryChecksDeps) {
   const requests = createCheckRequests(scanDir, log, "Checks");
   const { states, slots, show, request } = requests;
@@ -148,7 +146,9 @@ export function createStoryChecks({
     recordEvidence({ scan: scanDir, lane, now, gitCommand }, dir, id, outcome);
 
   /** One run: null when it ran, else why not. The result is written only if nothing newer was asked for meanwhile. */
-  const execute: Execute = async (dir, id, { stale }) => {
+  const execute: Execute = async (dir, id, { stale, signal, supersededWhen }) => {
+    // A newer run of the story makes this one's result worthless: its commands stop at once (BUG-78).
+    supersededWhen(() => true);
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
@@ -163,7 +163,8 @@ export function createStoryChecks({
     const head = headIn(scan, found.owned.owner);
     const before = states.get(keyOf(dir, id)) ?? blank();
     await show(dir, id, { ...before, running: true, idle: null });
-    const ran = await runChecksIn((c, cwd) => runner.run(c, cwd), found.root, found.owned.card, config, trusted, stale);
+    const run = cardRuns(runner, keyOf(dir, id), config, signal);
+    const ran = await runChecksIn(run, found.root, found.owned.card, config, trusted, stale);
     if (stale() || requests.isClosed()) return null;
     if (!(await record(dir, id, { passed: ran.passed, acs: ran.acs, head: head || undefined }))) {
       // The story left review while this ran: there is nothing to show for it.

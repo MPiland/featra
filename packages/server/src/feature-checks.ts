@@ -9,6 +9,7 @@
 import { CHECKS_COPY, toIso, type CardChecks, type FeatureChecks, type ProjectConfig } from "@featra/work-format";
 import { CHECKS_FAILED } from "./check-requests.ts";
 import { runCommand, type RunControl } from "./check-run.ts";
+import { runLimitMs } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { checkoutAt, removeCheckout } from "./temp-checkout.ts";
@@ -44,11 +45,12 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
   let closed = false;
 
   /** Runs `command` at `tip` in a temporary detached worktree; its exit and output. */
-  async function runAt(top: string, tip: string, command: string) {
+  async function runAt(top: string, tip: string, command: string, config: ProjectConfig) {
     const made = await checkoutAt(git, top, tip, FEATURE_CHECKS_PREFIX);
     if (!made.ok) return { code: null, output: made.error, timedOut: false };
     try {
-      const control = runCommand(command, made.checkout.folder, timeoutMs);
+      // The project's own run limit, when it sets one (BUG-78).
+      const control = runCommand(command, made.checkout.folder, runLimitMs(config) ?? timeoutMs);
       active.add(control);
       try {
         return await control.done;
@@ -77,7 +79,7 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
       kept.set(key, { tip, command: ran, checks: idle(CHECKS_COPY.noCommand), noCommand: true });
       return changed(dir, id);
     }
-    const result = await runAt(top, tip, command);
+    const result = await runAt(top, tip, command, config);
     if (closed) return;
     const passed = result.code === 0;
     const output = passed ? "" : `${result.timedOut ? "Timed out.\n" : ""}${result.output}`;

@@ -95,13 +95,32 @@ describe("a story reaching review (AC3, AC4)", () => {
 });
 
 describe("one run per worktree at a time", () => {
-  it("runs a burst of requests twice: the one running, then one more", async () => {
+  it("runs a burst of requests once: the one in flight is stopped before its command starts, then one more", async () => {
     await w.start();
     await w.toReview();
     await writeFile(w.inTree("delay.txt"), "300");
     const before = (await w.lines("runs.log")).length;
     await Promise.all([1, 2, 3, 4].map(() => w.checks.rerun(w.repo.main, "STORY-1")));
+    // A newer request replaces the run in flight (BUG-78, ADR 0069): only the one more runs its command.
+    expect((await w.lines("runs.log")).length - before).toBe(1);
+  });
+
+  it("stops a hung run at once when a newer one is asked for, and records only the newer (BUG-78)", async () => {
+    await w.start();
+    await w.toReview();
+    const before = (await w.lines("runs.log")).length;
+    // The first run hangs, failing, far past the test's time; whatever happens, closing the checks ends it.
+    await writeFile(w.inTree("delay.txt"), "86400000");
+    await writeFile(w.inTree("verdict.txt"), "hung\n");
+    const hung = w.checks.rerun(w.repo.main, "STORY-1");
+    await until(async () => (await w.lines("runs.log")).length === before + 1);
+    await writeFile(w.inTree("delay.txt"), "0");
+    await writeFile(w.inTree("verdict.txt"), "pass\n");
+    await w.checks.rerun(w.repo.main, "STORY-1");
+    await hung;
     expect((await w.lines("runs.log")).length - before).toBe(2);
+    expect(w.state()?.last).toMatchObject({ passed: true });
+    expect(evidenceState(await w.read()).verified).toBe(true);
   });
 });
 

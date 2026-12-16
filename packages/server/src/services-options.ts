@@ -48,6 +48,8 @@ export interface ServiceOptions {
   ghTimeoutMs?: number;
   /** How long a check command may run before it is killed (STORY-56). */
   checkTimeoutMs?: number;
+  /** The timers a card check command's run limit waits on (BUG-78); the real ones by default. */
+  checkTimers?: Timers;
   /** The timers PR reads wait on (STORY-11); the real ones by default. */
   prTimers?: Timers;
   /** Captures a page of a story's dev server: the desktop host's in the app (STORY-25); without it none is captured. */

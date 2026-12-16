@@ -74,6 +74,8 @@ export interface WorldOptions {
   handIns?: ServiceOptions["handIns"];
   /** The `gh` the services run and the timers their PR reads wait on (STORY-100). */
   github?: Pick<ServiceOptions, "ghCommand" | "ghTimeoutMs" | "prTimers">;
+  /** The timers a check command's run limit waits on (BUG-78). */
+  checkTimers?: ServiceOptions["checkTimers"];
 }
 
 export async function storyWorld({
@@ -86,6 +88,7 @@ export async function storyWorld({
   proof = {},
   handIns,
   github = {},
+  checkTimers,
 }: WorldOptions = {}) {
   const allowed = createAllowedProjects();
   const services = createServices({
@@ -98,6 +101,7 @@ export async function storyWorld({
     ...proof,
     ...(handIns ? { handIns } : {}),
     ...github,
+    ...(checkTimers ? { checkTimers } : {}),
   });
   const repo: CardRepo = await cardRepo();
   repo.git(repo.main, "config", "user.name", "Test");

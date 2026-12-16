@@ -101,6 +101,11 @@ export const PR_REFRESH_MAX = 60;
 /** A PR refresh interval: whole minutes from 1 to `PR_REFRESH_MAX`. */
 export const isRefreshMinutes = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= PR_REFRESH_MAX;
+/** The longest a project can let one check command run, in minutes (BUG-78). */
+export const CHECK_MINUTES_MAX = 240;
+/** A check run limit: whole minutes from 1 to `CHECK_MINUTES_MAX`. */
+export const isCheckMinutes = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= CHECK_MINUTES_MAX;
 /** What a test report setting may hold, said after its key. */
 export const REPORT_RULES = {
   artifact:

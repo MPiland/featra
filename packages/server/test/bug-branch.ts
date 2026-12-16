@@ -7,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   bugChecksApply,
+  evidenceState,
   parseCard,
   parseConfig,
   serializeCard,
@@ -84,7 +85,21 @@ export function bugBranch(w: StoryWorld) {
       .map((card) => card.id);
   }
 
-  return { git, feature, fileOf, onBranch, commit, fileBug, paneOf, read, inReview };
+  /** Takes bugs out of review, by a commit of their cards alone, so later tests run only their own. */
+  const park = (...ids: string[]) =>
+    commit(
+      "Park",
+      {},
+      ids.map((id) => ({ id, status: "In Progress" })),
+    );
+
+  /** Whether bug `id` is Verified for `head`. */
+  const verifiedAt = (id: string, head: string) => {
+    const ev = evidenceState(onBranch(id));
+    return ev.verified && ev.checkedHead === head;
+  };
+
+  return { git, feature, fileOf, onBranch, commit, fileBug, paneOf, read, inReview, park, verifiedAt };
 }
 
 export type BugBranch = ReturnType<typeof bugBranch>;

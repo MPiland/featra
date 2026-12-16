@@ -4512,3 +4512,26 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **A detached HEAD is said as such.** `whatMoved` passed symbolic-ref's error text to `reflog show`. It now says "HEAD is detached". A regression test failed on the old dump.
 - **Filed, not fixed: BUG-77.** `place` in `merge-git.ts` checks for a checkout and then moves the branch with `update-ref`. A checkout made between the two gets the branch moved under it.
 - **BUG-73's evidence.** PR #150 uploads the e2e logs on every run. Once it merges, a slow Start in a passing Windows run will be kept.
+
+## 2026-12-16 — BUG-78: a hung check holds a shared runner slot (developer)
+
+- **Dev Lead's choice: all three remedies** (ADR 0069). A replaced run stops at once; one slot per card and cards take
+  turns, with no slot kept apart for long runs; a project sets its own run limit.
+- **A replaced run is stopped through an `AbortSignal`** that `check-requests.ts` gives each run. The run says what
+  replaces it (`supersededWhen`): any newer request for a story (its run is stale then); for a bug, a newer request
+  only once its own commit moved, since most of a bug's requests are card commits that leave its own commit alone.
+  Its commands are killed with `runCommand`'s existing kill (process tree); a run still waiting leaves the line
+  unstarted. It records nothing.
+- **The runner moved to `check-runner.ts`** and owns the run limit's timer, through injectable timers (`checkTimers`),
+  so tests move a manual clock instead of waiting ten minutes.
+- **Per-project limit: `checkTimeoutMinutes` in `.featra/config.yaml`**, a whole number from 1 to 240; unset means ten
+  minutes. No UI. It applies to feature checks too, which run the same kind of command. The 240-minute cap keeps a typo
+  from turning the limit off in practice.
+- **A story's burst of requests now runs its command once.** `story-checks-run.test.ts`'s burst test expected two runs
+  (the stale one ran out, then one more); with decision 1 the run in flight is stopped before its command starts, so
+  it now expects one. This is the spec changing with the Dev Lead's decision, not an assertion weakened.
+- **Fail-first:** with the old runner and source, the new tests failed: card two's run never started while card one
+  held a slot ("expected +0 to be 1"), no limit timer was set, the project's limit was never armed, a stopped run and a
+  bug's or story's replaced run were never stopped (test timeouts), and `checkTimeoutMinutes` was unknown ("expected
+  undefined to be null").
+- **CHANGELOG:** Fixed, a hung check no longer holds up other cards' checks.

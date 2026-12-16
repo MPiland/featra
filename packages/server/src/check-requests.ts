@@ -1,11 +1,11 @@
 /**
  * The runs of a card's checks, asked for and shown (STORY-56), shared by a story's checks and a bug's (STORY-100): one
  * at a time per card, a request that arrives while one runs queues behind it (at most one, so a burst of commits runs
- * once more), and what each card's pane shows. A project's cards in review are watched, and one whose trigger (its
- * stage and commit) changed is asked for; those already in review when Featra starts are left as they are.
+ * once more) and stops the one running when it replaces it (BUG-78), and what each card's pane shows. A project's
+ * cards in review are watched, and one whose trigger (its stage and commit) changed is asked for; those already in
+ * review when Featra starts are left as they are.
  */
 import type { CardChecks } from "@featra/work-format";
-import { runCommand, type RunControl, type RunResult } from "./check-run.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -21,12 +21,18 @@ export interface Reviewed {
 
 /**
  * One run of card `id`: null when it ran (or settled), else why not. `stale` once a newer run was asked for; `asked`
- * when someone asked (Run checks).
+ * when someone asked (Run checks). `signal` stops its commands; it is fired when a newer run is asked for and
+ * `supersededWhen`'s test, which the run sets, says the newer one replaces it (BUG-78).
  */
 export type Execute = (
   dir: string,
   id: string,
-  run: { stale: () => boolean; asked: boolean },
+  run: {
+    stale: () => boolean;
+    asked: boolean;
+    signal: AbortSignal;
+    supersededWhen: (test: () => boolean | Promise<boolean>) => void;
+  },
 ) => Promise<string | null>;
 
 export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
@@ -43,6 +49,8 @@ interface Slot {
   asked: boolean;
   settled: Promise<void>;
   refused: Refusal[];
+  /** A newer run was asked for: the run in flight is stopped if its test says the newer one replaces it. */
+  newer: () => void;
 }
 
 export function createCheckRequests(
@@ -77,17 +85,40 @@ export function createCheckRequests(
     if (slot) {
       slot.pending = true;
       slot.asked ||= asked;
+      slot.newer();
       return answer(slot, slot.refused.length + 1);
     }
-    const mine: Slot = { pending: false, asked, settled: Promise.resolve(), refused: [] };
+    const mine: Slot = { pending: false, asked, settled: Promise.resolve(), refused: [], newer: () => {} };
     mine.settled = (async () => {
       do {
         const now = mine.asked;
         mine.pending = false;
         mine.asked = false;
+        const stop = new AbortController();
+        let superseded: (() => boolean | Promise<boolean>) | null = null;
+        mine.newer = () => {
+          const test = superseded;
+          if (!test) return;
+          void Promise.resolve()
+            .then(test)
+            .then(
+              (replaced) => replaced && stop.abort(),
+              (err: unknown) => log(`${what} for ${id} couldn't tell whether a newer run replaces it: ${String(err)}`),
+            );
+        };
+        const supersededWhen = (test: () => boolean | Promise<boolean>) => {
+          superseded = test;
+          // A newer run asked for before the test was set is weighed now.
+          if (mine.pending) mine.newer();
+        };
         let refusal: Refusal;
         try {
-          refusal = await execute(dir, id, { stale: () => mine.pending, asked: now });
+          refusal = await execute(dir, id, {
+            stale: () => mine.pending,
+            asked: now,
+            signal: stop.signal,
+            supersededWhen,
+          });
         } catch (err) {
           const why = err instanceof Error ? err.message : String(err);
           log(`${what} for ${id} failed: ${why}`);
@@ -101,6 +132,7 @@ export function createCheckRequests(
           await scan(dir).catch(() => null);
           refusal = null;
         }
+        mine.newer = () => {};
         mine.refused.push(refusal);
       } while (mine.pending && !isClosed());
       slots.delete(key);
@@ -159,42 +191,3 @@ export function createCheckRequests(
 }
 
 export type CheckRequests = ReturnType<typeof createCheckRequests>;
-
-/**
- * Runs commands at most `limit` at once, across every card and project (two by default); each is killed after
- * `timeoutMs`. Runs cost no tokens and never block the server.
- */
-export function createCommandRunner(limit = 2, timeoutMs?: number) {
-  const active = new Set<RunControl>();
-  let free = limit;
-  const waiting: (() => void)[] = [];
-  const turn = async () => {
-    if (free > 0) free--;
-    else await new Promise<void>((go) => waiting.push(go));
-  };
-  const release = () => {
-    const next = waiting.shift();
-    if (next) next();
-    else free++;
-  };
-  return {
-    async run(command: string, cwd: string): Promise<RunResult> {
-      await turn();
-      try {
-        const control = runCommand(command, cwd, timeoutMs);
-        active.add(control);
-        const result = await control.done;
-        active.delete(control);
-        return result;
-      } finally {
-        release();
-      }
-    },
-    /** Stops every command running. */
-    cancel() {
-      for (const control of active) control.cancel();
-    },
-  };
-}
-
-export type CommandRunner = ReturnType<typeof createCommandRunner>;
