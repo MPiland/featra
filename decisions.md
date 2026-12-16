@@ -4515,7 +4515,7 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 
 ## 2026-12-16 — BUG-78: a hung check holds a shared runner slot (developer)
 
-- **Dev Lead's choice: all three remedies** (ADR 0069). A replaced run stops at once; one slot per card and cards take
+- **Dev Lead's choice: all three remedies** (ADR 0070). A replaced run stops at once; one slot per card and cards take
   turns, with no slot kept apart for long runs; a project sets its own run limit.
 - **A replaced run is stopped through an `AbortSignal`** that `check-requests.ts` gives each run. The run says what
   replaces it (`supersededWhen`): any newer request for a story (its run is stale then); for a bug, a newer request
@@ -4524,9 +4524,9 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   unstarted. It records nothing.
 - **The runner moved to `check-runner.ts`** and owns the run limit's timer, through injectable timers (`checkTimers`),
   so tests move a manual clock instead of waiting ten minutes.
-- **Per-project limit: `checkTimeoutMinutes` in `.featra/config.yaml`**, a whole number from 1 to 240; unset means ten
-  minutes. No UI. It applies to feature checks too, which run the same kind of command. The 240-minute cap keeps a typo
-  from turning the limit off in practice.
+- **Per-project limit: `checkTimeoutMinutes` in `.featra/config.yaml`**, a whole number from 1 to 60; unset means ten
+  minutes. No UI. It applies to feature checks too, which run the same kind of command. (First 240; the review capped
+  it at 60, below.)
 - **A story's burst of requests now runs its command once.** `story-checks-run.test.ts`'s burst test expected two runs
   (the stale one ran out, then one more); with decision 1 the run in flight is stopped before its command starts, so
   it now expects one. This is the spec changing with the Dev Lead's decision, not an assertion weakened.
@@ -4535,3 +4535,22 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   bug's or story's replaced run were never stopped (test timeouts), and `checkTimeoutMinutes` was unknown ("expected
   undefined to be null").
 - **CHANGELOG:** Fixed, a hung check no longer holds up other cards' checks.
+- **Review of PR #155** (Dev Lead's findings, one commit with the ADR's renumbering to 0070):
+  - The per-card rule changes nothing in production today: `check-requests.ts` already keeps a card to one run, so one
+    hung card held one slot before this PR too. Kept as a runner-level guarantee for future callers; ADR 0070, the card
+    and the runner's tests now say so, and the CHANGELOG line no longer claims cards take turns. The gain is stopping
+    replaced runs and the per-project limit.
+  - The burst test stays at one run. A new story test guards coalescing: once a hung run has started, a burst of three
+    newer requests stops it and runs once more (before + 2).
+  - Feature checks use the shared `limitedRun` on the injectable timers (`checkTimers` through `createFeatureEnd`).
+  - `checkTimeoutMinutes` is capped at 60, not confirmed: the committed config can be changed by a clone or an agent,
+    skipping `checkCommand`'s trust step, and only lets a confirmed command run longer. One `isWholeMinutes` helper
+    serves it and `prRefreshMinutes`.
+  - A bug's run stops only when its own commit is another commit or its card is gone (`ownMovedFrom`), never on a
+    failed project read or an unreadable commit.
+  - `close()` aborts every run in flight, so a run waiting for a runner slot never starts after it.
+  - Filed BUG-79: a process that escapes the killed tree keeps the output pipes open and the slot held (pre-existing).
+  - Fail-first, against the first-round source: a failed read "expected true to be false"; close with a run waiting and
+    the feature's limit timed out in 60000 ms; the 60 cap "expected function to throw an error, but it didn't". The
+    coalescing test passes against that source (it coalesced already); against a copy that ran every queued request,
+    "expected 4 to be 2".

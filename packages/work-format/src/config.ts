@@ -10,14 +10,19 @@ import {
 import {
   CHECK_MINUTES_MAX,
   CHECKS_WHERE,
-  isCheckMinutes,
-  isRefreshMinutes,
   isReportArtifact,
   isReportFiles,
+  isWholeMinutes,
   PR_REFRESH_MAX,
   REPORT_RULES,
 } from "./checks-types.ts";
 import { isDevServerUrl, isProofMode, isScreenshotFolder, PROOF_RULES } from "./proof-types.ts";
+
+/** The settings in whole minutes, from 1 to each one's most (the PR interval; a check command's run limit, BUG-78). */
+const MINUTE_KEYS = [
+  ["prRefreshMinutes", PR_REFRESH_MAX],
+  ["checkTimeoutMinutes", CHECK_MINUTES_MAX],
+] as const;
 
 /** The proof settings (STORY-25): each key, what it may hold, and the rule said when it doesn't. */
 const PROOF_KEYS = [
@@ -149,14 +154,13 @@ export function configOverrides(text: string): Partial<ProjectConfig> {
     }
     out.maxStoryAgents = value;
   }
-  if ("prRefreshMinutes" in raw) {
-    const value = raw.prRefreshMinutes;
-    if (!isRefreshMinutes(value)) {
-      throw new ConfigError(
-        `prRefreshMinutes must be a whole number from 1 to ${PR_REFRESH_MAX}, got ${toText(value)}`,
-      );
+  for (const [key, max] of MINUTE_KEYS) {
+    if (!(key in raw)) continue;
+    const value = raw[key];
+    if (!isWholeMinutes(value, max)) {
+      throw new ConfigError(`${key} must be a whole number from 1 to ${max}, got ${toText(value)}`);
     }
-    out.prRefreshMinutes = value;
+    out[key] = value;
   }
   if ("checksWhere" in raw) {
     if (!isOneOf(CHECKS_WHERE, raw.checksWhere)) {
@@ -165,15 +169,6 @@ export function configOverrides(text: string): Partial<ProjectConfig> {
     out.checksWhere = raw.checksWhere;
   }
   for (const key of COMMAND_KEYS) if (key in raw) out[key] = commandText(key, raw[key]);
-  if ("checkTimeoutMinutes" in raw) {
-    const value = raw.checkTimeoutMinutes;
-    if (!isCheckMinutes(value)) {
-      throw new ConfigError(
-        `checkTimeoutMinutes must be a whole number from 1 to ${CHECK_MINUTES_MAX}, got ${toText(value)}`,
-      );
-    }
-    out.checkTimeoutMinutes = value;
-  }
   if ("testReportArtifact" in raw) {
     if (!isReportArtifact(raw.testReportArtifact)) {
       throw new ConfigError(`testReportArtifact ${REPORT_RULES.artifact}, got ${toText(raw.testReportArtifact)}`);

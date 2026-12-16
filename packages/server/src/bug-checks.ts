@@ -27,7 +27,7 @@ import { planFor, reviewedBugs, waitsOnCi, type Plan } from "./bug-plan.ts";
 import { createBugPolling } from "./bug-polling.ts";
 import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { ownCommitOf, recordBugEvidence } from "./check-evidence.ts";
+import { ownCommitOf, ownMovedFrom, recordBugEvidence, type OwnNow } from "./check-evidence.ts";
 import { branchOf } from "./knowledge-branch.ts";
 import { blankChecks, CHECKS_FAILED, createCheckRequests, keyOf, type Execute } from "./check-requests.ts";
 import { cardRuns, type CommandRunner } from "./check-runner.ts";
@@ -99,11 +99,12 @@ export function createBugChecks(deps: BugChecksDeps) {
    */
   const branches = new Map<string, { top: string; ref: string }>();
 
-  /** Bug `id`'s own commit as the project reads now; null when its card is gone. */
-  async function ownNow(dir: string, id: string) {
+  /** Bug `id`'s own commit as the project reads now (`OwnNow`). */
+  async function ownNow(dir: string, id: string): Promise<OwnNow> {
     const scan = await scanDir(dir);
+    if (!scan) return "unread";
     const found = ownedIn(scan, id);
-    return scan && found ? ownCommitOf(git, scan, found.owned) : null;
+    return found ? { commit: await ownCommitOf(git, scan, found.owned) } : "gone";
   }
 
   /**
@@ -115,7 +116,7 @@ export function createBugChecks(deps: BugChecksDeps) {
     const { config } = scan.collected;
     const id = card.id;
     const key = keyOf(dir, id);
-    run.supersededWhen(async () => (await ownNow(dir, id)) !== own);
+    run.supersededWhen(async () => ownMovedFrom(own, await ownNow(dir, id)));
     const trusted = await trustedChecks(settings, dir, config);
     if (trusted.command === null) return show(dir, id, placed({ ...blankChecks(), idle: trusted.idle }));
     await show(dir, id, placed({ ...(states.get(key) ?? blankChecks()), running: true, idle: null }));

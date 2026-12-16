@@ -62,6 +62,8 @@ export function createCheckRequests(
   const slots = new Map<string, Slot>();
   let closed = false;
   let execute: Execute = NONE;
+  /** What stops each run in flight: closing stops them all, those still waiting for a runner slot too. */
+  const stops = new Set<AbortController>();
   const isClosed = () => closed;
 
   /** Shows `next` on card `id`'s pane, and tells the project's listeners. */
@@ -95,6 +97,7 @@ export function createCheckRequests(
         mine.pending = false;
         mine.asked = false;
         const stop = new AbortController();
+        stops.add(stop);
         let superseded: (() => boolean | Promise<boolean>) | null = null;
         mine.newer = () => {
           const test = superseded;
@@ -132,6 +135,7 @@ export function createCheckRequests(
           await scan(dir).catch(() => null);
           refusal = null;
         }
+        stops.delete(stop);
         mine.newer = () => {};
         mine.refused.push(refusal);
       } while (mine.pending && !isClosed());
@@ -186,6 +190,7 @@ export function createCheckRequests(
     },
     close: () => {
       closed = true;
+      for (const stop of stops) stop.abort();
     },
   };
 }

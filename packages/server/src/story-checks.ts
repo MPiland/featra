@@ -4,7 +4,8 @@
  * criteria. The evidence goes to the card's owner copy, by `system` (ADR 0004).
  *
  * One run per worktree at a time: a request that arrives while one runs queues behind it (at most one, so a burst of
- * commits runs once more), and the run it makes stale is stopped and thrown away (BUG-78). Runs cost no tokens and never block the server.
+ * commits runs once more), and the run it makes stale is stopped and thrown away (BUG-78). Runs cost no tokens and
+ * never block the server.
  */
 import {
   CHECKS_COPY,

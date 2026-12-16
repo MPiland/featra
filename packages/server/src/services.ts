@@ -156,7 +156,7 @@ export function createServices({
   // Accept writes the knowledge changes kept, on the story's branch, and pushes it to its PR (STORY-98).
   const { pushAgain, headOf: prHead } = prs;
   const acceptance = createStoryAcceptance({ ...at, chats, busy, gitCommand, pushAgain, prHead });
-  const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs });
+  const features = createFeatureEnd({ ...watched, chats, timers: prTimers, ...gh, checkTimeoutMs, checkTimers });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
   const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
   // Its failures go back to the Dev Lead, as reopened stories or bugs under it (STORY-95).

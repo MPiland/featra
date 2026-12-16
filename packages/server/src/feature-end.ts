@@ -52,6 +52,8 @@ export interface FeatureEndDeps extends GithubPrDeps {
   log: (message: string) => void;
   focusMs?: number;
   checkTimeoutMs?: number;
+  /** The clock of the check run limit; the system's by default. */
+  checkTimers?: Timers;
   gitRun?: typeof runGit;
 }
 
@@ -75,6 +77,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     now,
     log,
     timeoutMs: deps.checkTimeoutMs,
+    timers: deps.checkTimers,
     changed: (dir, id) => {
       // A run that ended makes the facts read before it stale (BUG-63): none count until they are read again.
       if (!checks.running(dir, id)) facts.delete(keyOf(dir, id));

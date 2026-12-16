@@ -1,7 +1,8 @@
 /**
  * The runner of card checks' commands (STORY-56), shared by a story's checks and a bug's: at most `limit` commands at
  * once across every card and project (two by default). One card holds at most one slot at a time, and cards waiting
- * take turns, so one card's hung command never holds every slot (BUG-78, ADR 0069). A run is killed with its children
+ * take turns: check-requests already runs a card's checks one at a time, and the runner guarantees it for any caller
+ * (BUG-78, ADR 0070). A run is killed with its children
  * at its limit, the project's own when it sets one, and at once when it is stopped (a newer run of its card replaced
  * it). Runs cost no tokens and never block the server.
  */
@@ -27,6 +28,27 @@ export const RUN_LIMIT_TIMER = "Check run limit";
 /** How long the project lets one check command run, when it sets that (`checkTimeoutMinutes`). */
 export const runLimitMs = (config: ProjectConfig) =>
   config.checkTimeoutMinutes === null ? undefined : config.checkTimeoutMinutes * 60_000;
+
+/**
+ * Runs `command` in `cwd`, killed with its children once `limitMs` has passed on `timers`: the one run limit of every
+ * check's command, a card's and a feature's (BUG-78).
+ */
+export function limitedRun(command: string, cwd: string, limitMs: number, timers: Timers): RunControl {
+  const control = runCommand(command, cwd, null);
+  let timedOut = false;
+  const timer = timers.set(
+    () => {
+      timedOut = true;
+      control.cancel();
+    },
+    limitMs,
+    RUN_LIMIT_TIMER,
+  );
+  const done = control.done
+    .then((result) => ({ ...result, timedOut: result.timedOut || timedOut }))
+    .finally(() => timers.clear(timer));
+  return { ...control, done };
+}
 
 export function createCommandRunner(limit = 2, timeoutMs = RUN_TIMEOUT_MS, timers: Timers = systemTimers()) {
   const active = new Set<RunControl>();
@@ -77,23 +99,12 @@ export function createCommandRunner(limit = 2, timeoutMs = RUN_TIMEOUT_MS, timer
       if (!(await turn(card, signal))) return STOPPED;
       try {
         if (signal?.aborted) return STOPPED;
-        const control = runCommand(command, cwd, null);
-        let timedOut = false;
-        const timer = timers.set(
-          () => {
-            timedOut = true;
-            control.cancel();
-          },
-          limitMs,
-          RUN_LIMIT_TIMER,
-        );
+        const control = limitedRun(command, cwd, limitMs, timers);
         signal?.addEventListener("abort", control.cancel, { once: true });
         active.add(control);
         try {
-          const result = await control.done;
-          return { ...result, timedOut: result.timedOut || timedOut };
+          return await control.done;
         } finally {
-          timers.clear(timer);
           signal?.removeEventListener("abort", control.cancel);
           active.delete(control);
         }

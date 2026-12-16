@@ -1,14 +1,17 @@
 /**
  * BUG-78: the runner card checks share (check-runner.ts). One card holds at most one slot, so its hung command, with
  * another of its runs waiting, can't keep a second card's check from starting; a run nobody limits is stopped after
- * ten minutes; and a run stopped while it waits never starts. The real runner and real processes: each card's check
- * command is the bug tests' held script, in a folder of its own. Only the clock is moved by hand.
+ * ten minutes; and a run stopped while it waits never starts. The one-slot rule is the runner's own guarantee:
+ * check-requests already runs a card's checks one at a time, so today's callers never ask for two at once, and these
+ * tests ask the runner directly. The real runner and real processes: each card's check command is the bug tests' held
+ * script, in a folder of its own. Only the clock is moved by hand.
  */
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { RUN_TIMEOUT_MS } from "../src/check-run.ts";
+import { createCheckRequests } from "../src/check-requests.ts";
 import { createCommandRunner } from "../src/check-runner.ts";
 import { heldCheck } from "./bug-check-command.ts";
 import { manualClock } from "./manual-clock.ts";
@@ -29,13 +32,14 @@ async function cardFolder() {
 }
 
 /** The runner, its clock, and every command it runs stopped when the test ends. */
-function runner() {
+function runner(limit = 2) {
   const clock = manualClock();
-  const made = createCommandRunner(2, undefined, clock.timers);
+  const made = createCommandRunner(limit, undefined, clock.timers);
   onTestFinished(() => made.cancel());
   return { runner: made, clock };
 }
 
+// A guarantee of the runner, for any caller (BUG-78 AC2, review): no caller asks it for two runs of a card today.
 describe("one card's hung check (BUG-78 AC2)", () => {
   it("leaves a slot for another card's check while it holds one and has another run waiting", async () => {
     const { runner: r } = runner();
@@ -110,5 +114,32 @@ describe("a run stopped (BUG-78 AC1)", () => {
     await one.release();
     await holding;
     expect(await one.runs()).toBe(1);
+    // The stopped run left its card's line: the card's next run takes the slot and runs to its end (an exit code).
+    expect((await r.run(COMMAND, one.root, { card: "one" })).code).not.toBeNull();
+    expect(await one.runs()).toBe(2);
+  });
+});
+
+describe("closing the checks (BUG-78 review)", () => {
+  it("lets a run still waiting for a slot go without starting it", async () => {
+    const { runner: r } = runner(1);
+    const folders = { A: await cardFolder(), B: await cardFolder() };
+    const requests = createCheckRequests(
+      async () => null,
+      () => {},
+      "Checks",
+    );
+    requests.runs(async (_dir, id, { signal }) => {
+      await r.run(COMMAND, folders[id as keyof typeof folders].root, { card: id, signal });
+      return null;
+    });
+    const first = requests.request("project", "A");
+    await until(async () => (await folders.A.runs()) === 1);
+    const waiting = requests.request("project", "B");
+    // As the checks close: the requests, then every command running.
+    requests.close();
+    r.cancel();
+    await Promise.all([first, waiting]);
+    expect(await folders.B.runs()).toBe(0);
   });
 });

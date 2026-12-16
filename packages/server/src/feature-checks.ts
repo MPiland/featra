@@ -8,9 +8,10 @@
  */
 import { CHECKS_COPY, toIso, type CardChecks, type FeatureChecks, type ProjectConfig } from "@featra/work-format";
 import { CHECKS_FAILED } from "./check-requests.ts";
-import { runCommand, type RunControl } from "./check-run.ts";
-import { runLimitMs } from "./check-runner.ts";
+import { RUN_TIMEOUT_MS, type RunControl } from "./check-run.ts";
+import { limitedRun, runLimitMs } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
+import { systemTimers, type Timers } from "./inbox.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { checkoutAt, removeCheckout } from "./temp-checkout.ts";
 
@@ -23,6 +24,8 @@ export interface FeatureChecksDeps {
   now: () => Date;
   log: (message: string) => void;
   timeoutMs?: number;
+  /** The run limit's clock; the system's by default. */
+  timers?: Timers | undefined;
   /** Feature `id`'s run started or ended: the card shows it. */
   changed: (dir: string, id: string) => void;
 }
@@ -38,7 +41,8 @@ interface Kept {
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 const idle = (note: string): CardChecks => ({ running: false, idle: note, last: null, failedAcs: [], note: null });
 
-export function createFeatureChecks({ git, settings, now, log, timeoutMs, changed }: FeatureChecksDeps) {
+export function createFeatureChecks(deps: FeatureChecksDeps) {
+  const { git, settings, now, log, timeoutMs = RUN_TIMEOUT_MS, timers = systemTimers(), changed } = deps;
   const kept = new Map<string, Kept>();
   const runs = new Map<string, Promise<void>>();
   const active = new Set<RunControl>();
@@ -50,7 +54,7 @@ export function createFeatureChecks({ git, settings, now, log, timeoutMs, change
     if (!made.ok) return { code: null, output: made.error, timedOut: false };
     try {
       // The project's own run limit, when it sets one (BUG-78).
-      const control = runCommand(command, made.checkout.folder, runLimitMs(config) ?? timeoutMs);
+      const control = limitedRun(command, made.checkout.folder, runLimitMs(config) ?? timeoutMs, timers);
       active.add(control);
       try {
         return await control.done;

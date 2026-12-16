@@ -26,7 +26,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Run checks could look like it worked when it was refused, if it came while another check of the same card was still running. It now says why it was refused.
 - Run checks on a bug whose branch was deleted said the branch was gone only the first time. Asked again, it said the bug wasn't in review. It now says the branch is gone each time.
 - On Windows, merging a story or saving a change Featra commits could wait while git cleaned up the repository. Featra no longer waits for git's clean-up; your own git still does it.
-- A check that hung could hold up every other card's checks for ten minutes. Each card's checks now take turns with other cards' checks, an outdated check stops as soon as a newer one is asked for, and a project can set how long its checks may run in its config file (`checkTimeoutMinutes`).
+- A check that hung could hold up every other card's checks for ten minutes. An outdated check now stops as soon as a newer one is asked for, and a project can set how long its checks may run in its config file (`checkTimeoutMinutes`).
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

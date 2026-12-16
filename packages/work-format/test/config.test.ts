@@ -128,10 +128,13 @@ describe("how long a check command may run (BUG-78 AC3)", () => {
     expect(configOverrides("checkTimeoutMinutes: 1\n")).toEqual({ checkTimeoutMinutes: 1 });
   });
 
-  it("is a whole number from 1 to 240; anything else is refused", () => {
-    expect(parseConfig("checkTimeoutMinutes: 240\n").checkTimeoutMinutes).toBe(240);
-    for (const bad of ["0", "241", "1.5", "ten", "null"]) {
+  it("is a whole number from 1 to 60, capped because the committed config can set it; anything else is refused", () => {
+    expect(parseConfig("checkTimeoutMinutes: 60\n").checkTimeoutMinutes).toBe(60);
+    for (const bad of ["0", "61", "240", "1.5", "ten", "null"]) {
       expect(() => parseConfig(`checkTimeoutMinutes: ${bad}\n`)).toThrow(ConfigError);
     }
+    expect(() => parseConfig("checkTimeoutMinutes: 61\n")).toThrow(
+      "checkTimeoutMinutes must be a whole number from 1 to 60, got 61",
+    );
   });
 });

@@ -68,6 +68,19 @@ export function recordEvidence(
   });
 }
 
+/**
+ * A bug's own commit as its project reads now: `unread` when the project couldn't be read, `gone` when its card isn't
+ * there, else the commit (null when its branch has none, or git couldn't say).
+ */
+export type OwnNow = "unread" | "gone" | { commit: string | null };
+
+/**
+ * Whether a run of a bug's checks at `own` is replaced by its own commit as read `now` (BUG-78): another commit, or the
+ * card gone. A read that failed, or a commit git couldn't give, replaces nothing: the run goes on.
+ */
+export const ownMovedFrom = (own: string, now: OwnNow) =>
+  now === "gone" || (typeof now === "object" && now.commit !== null && now.commit !== own);
+
 /** The own commit of bug `owned` (ADR 0068): the newest on its branch that changes more than cards; null when gone. */
 export async function ownCommitOf(git: MergeGit, scan: Scan, owned: OwnedCard): Promise<string | null> {
   return ownCommitAt(git, scan.collected.paths.top, `refs/heads/${branchOf(scan, owned)}`);

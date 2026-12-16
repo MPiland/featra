@@ -57,16 +57,24 @@ though its result will be thrown away.
   moved finish, and only then refuses to record it (line 132).
 - The criteria above are options to weigh, not all required as written: cancelling superseded runs, per-card fairness
   in the runner, and a configurable timeout. Choose with the Dev Lead and record the choice in an ADR.
-- Found: the runner had one line for every card, first come first served, so nothing kept one card's runs from taking
-  every slot; and a replaced run (a story's stale run, a bug's run whose own commit moved) ran to its end before being
-  thrown away, holding its slot and its card's next run.
-- Fix (Dev Lead's choice: all three; ADR 0069): the runner moved to `check-runner.ts`. A card holds at most one slot,
-  its further runs wait in their own line, and cards take turns. Each run gets an `AbortSignal`: a newer request stops
-  a story's run at once, and a bug's once its own commit moved; its commands are killed with their children and it
-  records nothing. A project sets `checkTimeoutMinutes` (1 to 240) in `.featra/config.yaml`; unset, the limit stays 10
-  minutes. It applies to story, bug and feature checks.
-- Regression tests: server `check-runner.test.ts` and `bug-checks-slots.test.ts`, story `story-checks-run.test.ts`
-  (hung run stopped by a newer one), work-format `config.test.ts`. Each failed before the fix: fairness and round-robin
-  "expected +0 to be 1" (card two never started); the default limit "expected +0 to be 1" (no timer); the project's
-  limit "expected +0 to be 1"; stopped while waiting, the bug's replaced run and the story's hung run timed out (the run
-  was never stopped); the config key "expected undefined to be null".
+- Found: a replaced run (a story's stale run, a bug's run whose own commit moved) ran to its end before being thrown
+  away, holding its slot and its card's next run, and only the app-wide ten minutes stopped a hung one. The runner had
+  one line for every card, first come first served, but `check-requests.ts` already kept a card to one run at a time,
+  so one hung card held only one slot; two hung cards held both.
+- Fix (Dev Lead's choice: all three; ADR 0070): each run gets an `AbortSignal`: a newer request stops a story's run at
+  once, and a bug's once its own commit is another one or its card is gone (a failed read stops nothing); its commands
+  are killed with their children and it records nothing. Closing the checks stops runs still waiting too. A project
+  sets `checkTimeoutMinutes` (1 to 60, capped because the committed config can set it) in `.featra/config.yaml`;
+  unset, the limit stays 10 minutes. It applies to story, bug and feature checks, through one helper on injectable
+  timers. The runner moved to `check-runner.ts` and now guarantees, for any caller, one slot per card, with cards
+  taking turns; no caller needs that today.
+- Regression tests: server `check-runner.test.ts`, `bug-checks-slots.test.ts`, `bug-own-moved.test.ts`,
+  `feature-end-review.test.ts` (the project's limit on a feature's checks), story `story-checks-run.test.ts` (hung run
+  stopped by a newer one; a burst after it has started runs once more), work-format `config.test.ts`. Each failed
+  before the fix: the runner's per-card turns "expected +0 to be 1" (card two never started); the default limit
+  "expected +0 to be 1" (no timer); the project's limit "expected +0 to be 1"; stopped while waiting, the bug's replaced
+  run and the story's hung run timed out (the run was never stopped); the config key "expected undefined to be null".
+  Review round: a failed read "expected true to be false"; closing with a run waiting and the feature's limit timed out
+  in 60000 ms; the cap "expected function to throw an error, but it didn't"; the burst after a started run, against a
+  copy that ran every request queued, "expected 4 to be 2".
+- A process that escapes the killed tree and keeps its output pipes open still holds the slot: BUG-79.
