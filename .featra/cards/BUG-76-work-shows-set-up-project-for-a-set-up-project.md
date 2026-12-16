@@ -2,7 +2,7 @@
 id: BUG-76
 type: bug
 title: Work shows Set up project for a project that is set up
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-76-setup-status
+pr: null
 created: 2026-12-15T17:30:00Z
 history:
   - at: 2026-12-15T17:30:00Z
@@ -29,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: session:bug-76
+  - at: 2026-12-16T18:07:03Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-16T18:07:03Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -40,9 +51,10 @@ not-ready for a set-up project.
 
 ## Acceptance criteria
 
-- [x] The cause is found: why `setup.status` answered not-ready, or why the page showed, for a project with `.featra/`
-      in a git repository.
+- [x] The cause is found: why `setup.status` answered not-ready, or why the page showed, for a project with `.featra/` in a git repository.
 - [x] A regression test that reproduces it, without depending on timing luck, fails before the fix.
+
+## Tasks
 
 ## Notes
 
