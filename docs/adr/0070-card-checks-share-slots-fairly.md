@@ -30,14 +30,15 @@ Dev Lead decisions, BUG-78:
   the run says what "replaced" means for it (`supersededWhen`):
   - A **story's** run is replaced by any newer request: it is stale then (STORY-56), its result worthless.
   - A **bug's** local run is replaced only once its own commit has moved: a newer request reads the bug's own commit
-    again (`ownNow`) and stops the run when it is another commit, or the bug's card is gone (`ownMovedFrom`). A
+    again (`ownMovedWhen`) and stops the run when it is another commit, or the bug's card is gone (`ownMovedFrom`). A
     project that couldn't be read for a moment, or a commit git couldn't give, stops nothing. A bug's requests come
     from every move of its branch, most of them commits of cards that leave its own commit where it was (ADR 0068);
     stopping on each would never let a bug's run finish. A run stopped so records nothing, as recording would refuse
     it anyway.
   - A burst of requests for a story now runs its command once, not twice: the run in flight is stopped, usually before
-    its command starts. (story-checks-run.test.ts's burst test says so now.) Requests that arrive while a run's command
-    runs still coalesce: they stop it and run once more between them.
+    its command starts. (story-checks-run.test.ts's burst test says so now.) Requests that arrive while a run is in
+    flight still coalesce: they stop it and run the card's checks once more between them, not once each
+    (check-requests.test.ts, "runs the card's checks once more between them, not once each").
   - Closing the checks stops every run in flight, those still waiting for a slot too, so none starts after it.
 - **One slot per card, and cards take turns** (`check-runner.ts`), as a guarantee of the runner for any caller. A card
   holds at most one slot at a time; its further runs wait in a line of its own, and the cards waiting are served in
@@ -67,4 +68,4 @@ Dev Lead decisions, BUG-78:
   `checkCommand` does. It can't make Featra run anything new, only let a confirmed command run longer, so a cap is
   enough: at most an hour, which bounds how long a changed config can make one card hold a slot.
 - "Its slot is free at once" waits for the killed command's output pipes to close. A process that escapes the killed
-  tree and keeps them open still holds the slot, past the limit too; this was so before, and is BUG-79.
+  tree and keeps them open still holds the slot, past the limit too; this was so before, and is BUG-80.

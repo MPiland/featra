@@ -1,5 +1,5 @@
 ---
-id: BUG-79
+id: BUG-80
 type: bug
 title: A check's escaped grandchild keeps its runner slot
 status: New

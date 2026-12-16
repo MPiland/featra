@@ -86,6 +86,21 @@ export async function ownCommitOf(git: MergeGit, scan: Scan, owned: OwnedCard): 
   return ownCommitAt(git, scan.collected.paths.top, `refs/heads/${branchOf(scan, owned)}`);
 }
 
+type ScanDir = (dir: string) => Promise<Scan | null>;
+
+/**
+ * What replaces a run of bug `id`'s checks at `own` (BUG-78), for `supersededWhen`: its own commit, read again through
+ * `scanDir` (`OwnNow`), weighed by `ownMovedFrom`.
+ */
+export function ownMovedWhen(scanDir: ScanDir, git: MergeGit, dir: string, id: string, own: string) {
+  return async () => {
+    const scan = await scanDir(dir);
+    const found = scan ? ownedIn(scan, id) : null;
+    const now: OwnNow = !scan ? "unread" : found ? { commit: await ownCommitOf(git, scan, found.owned) } : "gone";
+    return ownMovedFrom(own, now);
+  };
+}
+
 /**
  * The own commit at `ref` (ADR 0068): the newest first-parent commit that changes more than cards, or a merge newer
  * than it. Null when the branch is gone or has commits of cards alone: never a commit of cards.

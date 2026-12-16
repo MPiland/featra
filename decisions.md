@@ -4549,8 +4549,18 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   - A bug's run stops only when its own commit is another commit or its card is gone (`ownMovedFrom`), never on a
     failed project read or an unreadable commit.
   - `close()` aborts every run in flight, so a run waiting for a runner slot never starts after it.
-  - Filed BUG-79: a process that escapes the killed tree keeps the output pipes open and the slot held (pre-existing).
-  - Fail-first, against the first-round source: a failed read "expected true to be false"; close with a run waiting and
-    the feature's limit timed out in 60000 ms; the 60 cap "expected function to throw an error, but it didn't". The
-    coalescing test passes against that source (it coalesced already); against a copy that ran every queued request,
-    "expected 4 to be 2".
+  - Filed BUG-80: a process that escapes the killed tree keeps the output pipes open and the slot held (pre-existing).
+  - Fail-first, against the first-round source: close with a run waiting and the feature's limit timed out in 60000
+    ms; the 60 cap "expected function to throw an error, but it didn't". The failed-read tests ran against a copy of
+    the old predicate (a failed read counted as moved): "expected true to be false".
+- **Re-review of PR #155:**
+  - The story test of a burst after a started run counts commands, so it can't catch coalescing lost the likely way
+    (pending kept as a counter: each queued request gets a pass, but `supersededWhen` stops runs 2 and 3 before their
+    command). Kept as it is; a check-requests unit test now counts how often the checks execute: one held run, three
+    requests while it is held, exactly two executions. Against the counter copy: "expected 4 to be 2" (the story test
+    passed against that copy).
+  - `ownNow` became `ownMovedWhen` in check-evidence.ts (bug-checks.ts is at its size limit), so its wiring is tested:
+    a newer request while the project can't be read reads once, answers not replaced, and the run isn't stopped.
+    Against a copy of the old predicate: "expected true to be false". The real services have no seam for a failing
+    scan (a watched project's failed scan reuses its last one), so the test drives the real read and requests directly.
+  - The BUG-79 card was renumbered BUG-80: #154 filed a BUG-79 first.

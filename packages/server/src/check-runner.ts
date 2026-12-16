@@ -2,9 +2,8 @@
  * The runner of card checks' commands (STORY-56), shared by a story's checks and a bug's: at most `limit` commands at
  * once across every card and project (two by default). One card holds at most one slot at a time, and cards waiting
  * take turns: check-requests already runs a card's checks one at a time, and the runner guarantees it for any caller
- * (BUG-78, ADR 0070). A run is killed with its children
- * at its limit, the project's own when it sets one, and at once when it is stopped (a newer run of its card replaced
- * it). Runs cost no tokens and never block the server.
+ * (BUG-78, ADR 0070). A run is killed with its children at its limit, the project's own when it sets one, and at once
+ * when it is stopped (a newer run of its card replaced it). Runs cost no tokens and never block the server.
  */
 import type { ProjectConfig } from "@featra/work-format";
 import { RUN_TIMEOUT_MS, runCommand, type RunControl, type RunResult } from "./check-run.ts";

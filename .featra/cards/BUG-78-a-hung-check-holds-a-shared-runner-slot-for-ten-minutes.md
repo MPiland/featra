@@ -74,7 +74,9 @@ though its result will be thrown away.
   before the fix: the runner's per-card turns "expected +0 to be 1" (card two never started); the default limit
   "expected +0 to be 1" (no timer); the project's limit "expected +0 to be 1"; stopped while waiting, the bug's replaced
   run and the story's hung run timed out (the run was never stopped); the config key "expected undefined to be null".
-  Review round: a failed read "expected true to be false"; closing with a run waiting and the feature's limit timed out
-  in 60000 ms; the cap "expected function to throw an error, but it didn't"; the burst after a started run, against a
-  copy that ran every request queued, "expected 4 to be 2".
-- A process that escapes the killed tree and keeps its output pipes open still holds the slot: BUG-79.
+  Review rounds: a failed read, the rule and its wiring through `ownMovedWhen` and the requests
+  (`bug-own-moved.test.ts`), against a copy of the old predicate, "expected true to be false"; closing with a run waiting and the feature's limit
+  timed out in 60000 ms; the cap "expected function to throw an error, but it didn't"; a burst while a run is in flight
+  (`check-requests.test.ts`), counting how often the checks execute, against a copy whose pending runs were a counter,
+  "expected 4 to be 2". The story's burst-after-a-started-run test counts commands, which that copy also keeps at two.
+- A process that escapes the killed tree and keeps its output pipes open still holds the slot: BUG-80.
