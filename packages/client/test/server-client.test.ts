@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { SERVER_LOST, SERVER_UNAVAILABLE, normalizeEndpoint, serverSetup } from "../src/bridge.ts";
+import {
+  SERVER_LOST,
+  SERVER_UNAVAILABLE,
+  createServerClient,
+  normalizeEndpoint,
+  serverSetup,
+  unreachable,
+  type ServerClient,
+  type ServerEndpoint,
+  type SocketFactory,
+} from "../src/bridge.ts";
 import { ENDPOINT, setup, type FakeSocket } from "./fake-socket.ts";
 
 describe("the server client", () => {
@@ -80,6 +90,74 @@ describe("the server client", () => {
     client.close();
     await expect(pending).rejects.toThrow(SERVER_LOST);
     await expect.poll(() => ws.closed).toBe(true);
+  });
+});
+
+const call = (client: ServerClient) => client.call("project.setupStatus", { dir: "/p" });
+const clientWith = (endpoint: () => Promise<ServerEndpoint | null>, open: SocketFactory) =>
+  createServerClient(endpoint, open);
+
+describe("every way a call fails to reach the server says so (BUG-76)", () => {
+  it("the host failing to hand out the endpoint is the server unavailable", async () => {
+    const client = clientWith(
+      async () => {
+        throw new Error("Error invoking remote method 'server:endpoint': reply was never sent");
+      },
+      () => {
+        throw new Error("no socket was to be opened");
+      },
+    );
+    await expect(call(client)).rejects.toThrow(SERVER_UNAVAILABLE);
+    expect(unreachable(SERVER_UNAVAILABLE)).toBe(true);
+  });
+
+  it("a socket that can't be made is the server unavailable", async () => {
+    const client = clientWith(
+      async () => ENDPOINT,
+      () => {
+        throw new SyntaxError("The URL is invalid.");
+      },
+    );
+    await expect(call(client)).rejects.toThrow(SERVER_UNAVAILABLE);
+  });
+
+  it("keeps the failure underneath as the cause, for the logs", async () => {
+    const why = new SyntaxError("The URL is invalid.");
+    const client = clientWith(
+      async () => ENDPOINT,
+      () => {
+        throw why;
+      },
+    );
+    const err: unknown = await call(client).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe(SERVER_UNAVAILABLE);
+    expect((err as Error).cause).toBe(why);
+  });
+
+  it("a socket that refuses the frame is the connection lost, and the call isn't left waiting", async () => {
+    const { client, socket } = setup();
+    const first = call(client);
+    const ws = await socket();
+    ws.open();
+    await expect.poll(() => ws.sent.length).toBe(1);
+    ws.send = () => {
+      throw new Error("Failed to execute 'send' on 'WebSocket': Still in CONNECTING state.");
+    };
+    await expect(client.call("project.init", { dir: "/p" })).rejects.toThrow(SERVER_LOST);
+    ws.answer({ id: 1, ok: true, result: { state: "ready" } });
+    expect(await first).toEqual({ state: "ready" });
+  });
+
+  it("a socket already closing is the connection lost, not a frame sent into nothing", async () => {
+    const { client, socket } = setup();
+    void call(client);
+    const ws = await socket();
+    ws.open();
+    await expect.poll(() => ws.sent.length).toBe(1);
+    ws.readyState = 2;
+    await expect(client.call("project.init", { dir: "/p" })).rejects.toThrow(SERVER_LOST);
+    expect(ws.sent).toHaveLength(1);
   });
 });
 

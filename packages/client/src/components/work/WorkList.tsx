@@ -168,6 +168,8 @@ export function WorkList(props: {
   const hasWork = list !== undefined && (list.epics.length > 0 || (list.bugs?.length ?? 0) > 0);
   let body;
   if (!list) body = <p className="meta">{WORK_COPY.loading}</p>;
+  // No list has come yet, only why: the alert says it alone, so the project doesn't read as empty (BUG-76).
+  else if (!update?.listed) body = null;
   else if (!hasWork) body = <p className="meta">{WORK_COPY.empty}</p>;
   else if (layout === "board") body = <StageBoard list={list} chats={chats} />;
   else {

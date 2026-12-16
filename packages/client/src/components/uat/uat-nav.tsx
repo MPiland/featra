@@ -56,7 +56,8 @@ export function useUatApp(
   switchTo: (dir: string) => void,
 ) {
   const update = useWorkList(work, dir);
-  const off = update !== null && update.list.uat !== true;
+  // Only a list the server sent says UAT is off: the empty list beside an error-first update says nothing (BUG-76).
+  const off = update?.listed === true && update.list.uat !== true;
   useEffect(() => {
     if (off && view === "uat") open("work");
   }, [off, view, open]);
