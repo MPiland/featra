@@ -4,7 +4,8 @@
  * switch. The real App over a fake host: the card server builds the Work list and card views with work-format's rules,
  * and the cards change as the server's UAT service changes them (its own tests prove that side).
  */
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { SERVER_UNAVAILABLE } from "../../src/bridge.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { withScenarios, withUatStarted, withUatStatus, type Card, type Scenario } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
@@ -203,6 +204,22 @@ describe("AC3: the UAT view belongs to the projects with UAT on", () => {
     await screen.findByRole("region", { name: "Work list" });
     expect(screen.queryByRole("region", { name: UAT_COPY.view })).toBeNull();
     expect(uatButton()).toBeNull();
+  });
+
+  it("stays on UAT when the project switched to can't be reached yet: no list says UAT is off (BUG-76)", async () => {
+    const app = renderApp({
+      projects: [PROJECT, WEBSITE],
+      cards: { ...cards(writing), [WEBSITE.dir]: [FEATURE, STORY] },
+      uat: [PROJECT.dir, WEBSITE.dir],
+      workUnreachable: { [WEBSITE.dir]: SERVER_UNAVAILABLE },
+    });
+    await app.user.click(await within(sidebar()).findByRole("button", { name: UAT_COPY.view }));
+    await app.user.click(screen.getByRole("button", { name: /^Switch project: / }));
+    await app.user.click(screen.getByRole("menuitemradio", { name: "website" }));
+    await expect.poll(() => app.watching(WEBSITE.dir)).toBeGreaterThan(0);
+    await act(async () => {});
+    expect(screen.getByRole("region", { name: UAT_COPY.view })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Work list" })).toBeNull();
   });
 });
 
