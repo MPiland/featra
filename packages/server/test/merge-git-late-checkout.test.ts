@@ -5,6 +5,7 @@
  * before the move keeps its branch and files, and the write is refused as if that checkout had been there first; one
  * made after it has the new files, and the write stands. Real git in a temporary repository.
  */
+import { rmSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -87,5 +88,48 @@ describe("a card commit on a branch checked out while Featra moves it", () => {
     expect(done).toBe("made");
     expect(git(repo.main, "rev-parse", "topic")).toBe(after);
     expect(git(repo.main, "log", "-1", "--format=%s", "topic~1")).toBe(input.message);
+  });
+
+  it("throws, and doesn't say it was made, when git refuses to move the branch back and it hasn't moved on", async () => {
+    const tip = git(repo.main, "rev-parse", "topic");
+    const late = join(repo.root, "late");
+    let moves = 0;
+    // The checkout comes just before the move; git then refuses the move back, for a reason other than a lock.
+    const run: typeof runGit = async (command, root, args, options) => {
+      if (isMove(args) && ++moves === 1) git(repo.main, "worktree", "add", late, "topic");
+      if (isMove(args) && moves === 2) return { code: 128, stdout: "", stderr: "fatal: refused" };
+      return runGit(command, root, args, options);
+    };
+    const write = createMergeGit("git", run).commitCardOn(repo.main, "topic", input, { parent: tip });
+    await expect(write).rejects.toThrow(/update-ref.*refused/s);
+    expect(moves).toBe(2);
+    expect(git(repo.main, "rev-parse", "topic~1")).toBe(tip);
+  });
+
+  it("is made when a switch to the branch, carrying another staged file, came just after the move", async () => {
+    const tip = git(repo.main, "rev-parse", "topic");
+    await writeFile(join(repo.main, "other.txt"), "mine\n");
+    git(repo.main, "add", "other.txt");
+    // The user switches the main checkout to the branch, with a staged file of their own, as Featra moves it.
+    const run = around("after", (n) => n === 1 && git(repo.main, "switch", "topic"));
+    const done = await createMergeGit("git", run).commitCardOn(repo.main, "topic", input, { parent: tip });
+    expect(done).toBe("made");
+    expect(git(repo.main, "rev-parse", "topic~1")).toBe(tip);
+    expect(git(repo.main, "symbolic-ref", "HEAD")).toBe("refs/heads/topic");
+    expect(git(repo.main, "status", "--porcelain")).toBe("A  other.txt");
+  });
+
+  it("is busy, with the branch moved back, when the checkout's folder is gone before Featra looks in it", async () => {
+    const tip = git(repo.main, "rev-parse", "topic");
+    const late = join(repo.root, "late");
+    // The checkout is made before the move and its folder removed (git still lists it) before Featra looks again.
+    const run = around("before", (n) => {
+      if (n !== 1) return;
+      git(repo.main, "worktree", "add", late, "topic");
+      rmSync(late, { recursive: true, force: true });
+    });
+    const done = await createMergeGit("git", run).commitCardOn(repo.main, "topic", input, { parent: tip });
+    expect(done).toBe("busy");
+    expect(git(repo.main, "rev-parse", "topic")).toBe(tip);
   });
 });

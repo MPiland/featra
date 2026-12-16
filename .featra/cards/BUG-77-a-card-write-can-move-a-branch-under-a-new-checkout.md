@@ -61,9 +61,12 @@ checkout. Its files stay as they were, so the next `commit -a` there puts the ol
   only while no checkout has it": a checkout takes no lock on its branch, and `branch -f` or `fetch .` look and write
   in two steps too.
 - Fix: `place` moved to `packages/server/src/branch-place.ts` (ADR 0069). After the `update-ref`, it lists the checkouts
-  again. A checkout of the branch whose index doesn't have the new commit's files gets the branch moved back
-  (`update-ref <old> <new>`, through `moveRefs`), and the write answers "checkedOut" when bare, else "busy". A checkout
-  that read the branch after the move has the new files, and the write stands. No lock, wait or sleep.
+  again. A checkout of the branch that hasn't staged the paths Featra's commit changed (its other staged files don't
+  count), or that git can't run in, gets the branch moved back (`update-ref <old> <new>`, through `moveRefs`), and the
+  write answers "checkedOut" when bare, else "busy". A checkout that read the branch after the move has the new files,
+  and the write stands. If git refuses the move back, the branch is read again: "made" only once that checkout has
+  committed on top of Featra's commit, refused when it is back at the old commit, otherwise the write throws instead of
+  answering "made". No lock, wait or sleep.
 - What remains: a `git checkout` or `git switch` in an existing worktree that reads the branch before the move and
   writes its HEAD after the second look. Git writes that HEAD last and holds no lock, so nothing git offers can see
   it. `git worktree add` writes its HEAD first, so it is found.

@@ -7,7 +7,7 @@
  * the write is refused as if that checkout had been found first.
  */
 import { whileLocked } from "./card-commit.ts";
-import type { Run } from "./git-run.ts";
+import { failed, type Run } from "./git-run.ts";
 
 /** What `place` runs: the platform's git, a git that moves something (ADR 0066), and the reads it needs. */
 export interface PlaceGit {
@@ -20,15 +20,37 @@ export interface PlaceGit {
 /** "made" once the branch is at `commit`; "busy" or "checkedOut", with nothing changed, when it can't be. */
 export type Placed = "made" | "busy" | "checkedOut";
 
-/** Whether the checkout at `path` has `commit`'s files staged: it moved with the branch. */
-async function stagedAt(g: PlaceGit, path: string, commit: string): Promise<boolean> {
-  return (await g.git(path, ["diff-index", "--cached", "--quiet", commit, "--"])).code === 0;
+/** The paths a git `-z` name list holds. */
+const names = (r: Run) => (r.code === 0 ? r.stdout.split("\0").filter(Boolean) : null);
+
+/**
+ * Whether the checkout at `path` has staged what `commit` changed from `old`, so its files moved with the branch.
+ * Other staged files it carries (a `git switch` keeps them) don't count. A checkout git can't run in, as one removed
+ * since it was listed, hasn't.
+ */
+async function movedWith(g: PlaceGit, top: string, path: string, old: string, commit: string): Promise<boolean> {
+  try {
+    const changed = names(await g.git(top, ["diff-tree", "--name-only", "-r", "-z", old, commit]));
+    const differs = names(await g.git(path, ["diff-index", "--cached", "--name-only", "-z", commit]));
+    if (changed === null || differs === null) return false;
+    const staged = new Set(differs);
+    return changed.every((p) => !staged.has(p));
+  } catch {
+    return false;
+  }
 }
+
+/** Whether `a` is in `b`'s history (or is `b`). */
+const isAncestor = async (g: PlaceGit, top: string, a: string, b: string) =>
+  (await g.git(top, ["merge-base", "--is-ancestor", a, b])).code === 0;
 
 /**
  * Moves `branch` from `old` to `commit`. Where a checkout has the branch it fast-forwards there; "busy", with nothing
  * changed, when git refuses (local changes in the way) or the branch moved meanwhile. When `bare`, a checkout that has
- * the branch is "checkedOut" and left alone. Once moved, the Work list's watches are told before it returns (ADR 0066).
+ * the branch is "checkedOut" and left alone. A checkout of the branch made while it moved, whose files aren't
+ * `commit`'s, has the branch moved back and the write refused the same way (BUG-77); when the branch can't be moved
+ * back, and hasn't moved on from `commit` since, it throws. Once moved, the Work list's watches are told before it
+ * returns (ADR 0066).
  */
 export async function place(
   g: PlaceGit,
@@ -39,17 +61,21 @@ export async function place(
   bare: boolean,
 ): Promise<Placed> {
   const ref = `refs/heads/${branch}`;
+  const refused = bare ? "checkedOut" : "busy";
   const checkout = await g.checkoutOf(top, branch);
   if (checkout === null) {
     const moved = await whileLocked(() => g.move(top, ["update-ref", ref, commit, old]));
     if (moved.code !== 0) return "busy";
     // A checkout made since the first look (BUG-77): one that read the branch after the move has its files already.
     const late = await g.checkoutOf(top, branch);
-    if (late === null || (await stagedAt(g, late, commit))) return "made";
+    if (late === null || (await movedWith(g, top, late, old, commit))) return "made";
     const back = await whileLocked(() => g.move(top, ["update-ref", ref, old, commit]));
-    // Refused only when the branch moved on again, from that checkout: the move stands, and what came after is its own.
-    if (back.code !== 0) return "made";
-    return bare ? "checkedOut" : "busy";
+    if (back.code === 0) return refused;
+    // Not moved back: it stands only once that checkout has moved the branch on from it, keeping it.
+    const now = await g.commitOf(top, ref);
+    if (now === old) return refused;
+    if (now !== null && now !== commit && (await isAncestor(g, top, commit, now))) return "made";
+    throw failed(`git update-ref (moving ${branch} back from under a checkout at ${late})`, back);
   }
   if (bare) return "checkedOut";
   if ((await g.commitOf(checkout, "HEAD")) !== old) return "busy";
