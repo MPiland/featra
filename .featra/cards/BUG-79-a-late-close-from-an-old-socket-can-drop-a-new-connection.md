@@ -2,7 +2,7 @@
 id: BUG-79
 type: bug
 title: A late close from an old socket can drop a new connection
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: dev-lead
+  - at: 2026-12-17T03:52:03Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-17T03:52:03Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -41,12 +51,12 @@ comes after the client has opened a new one, the client forgets the new socket t
 
 ## Acceptance criteria
 
-- [x] A regression test reproduces it with the real client and only the socket faked: a call on a second socket is
-      waiting when the first socket's close arrives. The test fails before the fix, because that call is rejected and
-      the second socket is forgotten.
+- [x] A regression test reproduces it with the real client and only the socket faked: a call on a second socket is waiting when the first socket's close arrives. The test fails before the fix, because that call is rejected and the second socket is forgotten.
 - [x] A close from a socket the client no longer uses changes nothing: calls and watches on the current socket carry on.
 - [x] A close from the current socket still fails its waiting calls and drops its watches, as today.
 - [x] The fix doesn't raise a wait or add a sleep.
+
+## Tasks
 
 ## Notes
 
