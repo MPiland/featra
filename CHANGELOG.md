@@ -33,6 +33,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - If you checked out a feature's branch at the very moment Featra saved a card on it, your next commit there could undo Featra's change. Featra now leaves the branch as you checked it out, and the save is refused instead.
 - A check that hung could hold up every other card's checks for ten minutes. An outdated check now stops as soon as a newer one is asked for, and a project can set how long its checks may run in its config file (`checkTimeoutMinutes`).
 - A check that left a background process running could keep other checks waiting even after it was stopped or ran out of time. A stopped or timed-out check now frees its place at once.
+- On a busy computer, mostly on Windows, starting a feature could take several seconds before its branch was made. Featra now runs the git steps that don't depend on each other at the same time, so Start, and the card changes Featra commits, wait on git less.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

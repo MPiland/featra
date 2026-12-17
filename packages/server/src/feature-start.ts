@@ -78,27 +78,29 @@ export function createFeatureStart({
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r;
   };
-  const refs = async (top: string, prefix: string, format: string) =>
-    (await must(top, ["for-each-ref", `--format=${format}`, prefix])).stdout.split(/\r?\n/).filter(Boolean);
-
   /** What git says of feature `id`, owned at `path`: the base branch, the feature as it has it, and its new branch. */
   async function readGit(top: string, base: string, id: string, path: string) {
-    // Git answers here, not the scan, which may be reusing what git said earlier.
-    const found = await git(top, ["rev-parse", "--verify", "-q", `refs/heads/${base}^{commit}`]);
+    // Git answers here, not the scan, which may be reusing what git said earlier. The three reads go at once: each git
+    // is a new process, which a busy Windows machine can take most of a second to start (BUG-81).
+    const [found, committed, allRefs] = await Promise.all([
+      git(top, ["rev-parse", "--verify", "-q", `refs/heads/${base}^{commit}`]),
+      // The feature as the base branch has it (what Approve committed), not whatever main's working tree holds now:
+      // the branch is named from it, and it is what the new commit changes.
+      git(top, ["show", `refs/heads/${base}:${path}`]),
+      git(top, ["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"]),
+    ]);
     if (found.code !== 0) throw new ApiError(START_MESSAGES.noBranch(base));
-
-    // The feature as the base branch has it (what Approve committed), not whatever main's working tree holds now:
-    // the branch is named from it, and it is what the new commit changes.
-    const committed = await git(top, ["show", `refs/heads/${base}:${path}`]);
     const onBase = committed.code === 0 ? parseCard(committed.stdout, path) : undefined;
     if (notStartableReason(onBase, id) !== null || !onBase)
       throw new ApiError(START_MESSAGES.notApprovedOnBase(id, base));
     const branch = featureBranchName(onBase);
 
-    const local = await refs(top, "refs/heads", "%(refname:short)");
+    if (allRefs.code !== 0) throw failed("git for-each-ref", allRefs);
+    const refs = allRefs.stdout.split(/\r?\n/).filter(Boolean);
+    const local = refs.filter((r) => r.startsWith("refs/heads/")).map((r) => r.slice("refs/heads/".length));
     const existing = local.includes(branch) ? branch : existingBranchOf(id, local);
     if (existing !== null) throw new ApiError(START_MESSAGES.exists(id, existing));
-    const remote = remoteBranches(await refs(top, "refs/remotes", "%(refname)"));
+    const remote = remoteBranches(refs.filter((r) => r.startsWith("refs/remotes/")));
     const onRemote = remote.find((r) => r.branch === branch || existingBranchOf(id, [r.branch]) !== null);
     if (onRemote) throw new ApiError(START_MESSAGES.remoteExists(id, onRemote.ref));
     return { onBase, branch };
