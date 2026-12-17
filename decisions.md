@@ -4738,8 +4738,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   - `feature-start.ts` `readGit`: the base branch, the feature on it and one `for-each-ref` of `refs/heads` and
     `refs/remotes` (was two) start at once. Refusals are checked in the same order as before, with the same messages.
   - `card-commit.ts`: the parent's `rev-parse` (in `commitCard`), the git folder and every file's `hash-object` start
-    at once (eight blobs at a time at most), and the new files go into the index in one `update-index` (was one per file). Every caller of
-    `commitCard` and `commitWithCard` gets it (story spawn, merge, hand-in).
+    at once (eight blobs at a time at most), and the new files go into the index in one `update-index` (was one per
+    file). Every caller of `commitCard` and `commitWithCard` gets it (story spawn, merge, hand-in).
   - Seven waits on git before the branch now. Even so, at that run's pace Start would have taken about 5 s, so a
     runner as starved as that one can still miss the 5 s poll; no wait was raised. That risk is tracked under BUG-73,
     whose card now records this run as the slow Start its first criterion asked for.
@@ -4762,3 +4762,5 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   twice still takes its last entry. `--add` comes before `--index-info`, which adds a new path only with it.
 - **At most eight `hash-object`s at once** (`HASH_AT_ONCE`), in batches. Start writes one blob, so its count stays at
   seven waits; the rounds test still passes.
+- **A test of a commit's many files** (re-review): server `card-commit-files.test.ts` commits a card with eleven
+  files, past `HASH_AT_ONCE`, one at `docs/a b/é.md`, with real git, and reads every path and text back from the tree.

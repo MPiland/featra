@@ -100,8 +100,8 @@ interface Prepared {
 const HASH_AT_ONCE = 8;
 
 /**
- * Reads the git folder and writes each file's blob, all at once: each git is a new process, which a busy Windows
- * machine can take most of a second to start, so independent ones don't wait for each other (BUG-81).
+ * Reads the git folder while writing the files' blobs, `HASH_AT_ONCE` at a time: each git is a new process, which a
+ * busy Windows machine can take most of a second to start, so independent ones don't wait for each other (BUG-81).
  */
 async function prepare(must: Must, top: string, files: readonly CommitFile[]): Promise<Prepared> {
   const hash = async (file: CommitFile) => ({
