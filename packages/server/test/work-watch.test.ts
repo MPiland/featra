@@ -4,6 +4,7 @@ import type { WorkList } from "@featra/work-format";
 import { createWorkWatches } from "../src/work-watch.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { countedGit } from "./counted-git.ts";
 import { until } from "./until.ts";
 
@@ -24,7 +25,7 @@ const scanner = {
   },
 };
 const logged: string[] = [];
-const watches = createWorkWatches(scanner, (m) => logged.push(m));
+const watches = createWorkWatches(scanner, untimedLog(logged));
 let repo: CardRepo;
 
 const features = (list: WorkList) => list.epics.flatMap((e) => e.features.map((f) => f.title));

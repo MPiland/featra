@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ChatSnapshot, RoleEditResult, RoleList } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createServices } from "../src/services.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { startServer, type RunningServer } from "../src/ws-server.ts";
 import { fakeClaude } from "./fake-query.ts";
 import { CODEX_AGENT, roleWorld, settings } from "./role-world.ts";
@@ -23,9 +24,9 @@ const open = () => openFrames<unknown>(`${server.url}?token=${TOKEN}`);
 
 beforeAll(async () => {
   world = await roleWorld();
-  services = createServices({ allowed, log: (m) => logged.push(m), claude: claude.deps, roleFs: world.fs });
+  services = createServices({ allowed, log: untimedLog(logged), claude: claude.deps, roleFs: world.fs });
   allowed.set([world.dir]);
-  server = await startServer({ token: TOKEN, api: services.api, log: (m) => logged.push(m) });
+  server = await startServer({ token: TOKEN, api: services.api, log: untimedLog(logged) });
 });
 
 afterAll(async () => {

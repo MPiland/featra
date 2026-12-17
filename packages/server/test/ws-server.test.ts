@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AGENT_PATH } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createServices } from "../src/services.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { startServer, type RunningServer } from "../src/ws-server.ts";
 import { tempFolder } from "./temp-folder.ts";
 import { connect, request, type Socket } from "./ws-client.ts";
@@ -13,7 +14,7 @@ const TOKEN = "test-token-0123456789";
 const allowed = createAllowedProjects();
 const logged: string[] = [];
 let server: RunningServer;
-const services = createServices({ allowed, log: (m) => logged.push(m) });
+const services = createServices({ allowed, log: untimedLog(logged) });
 let repo: Awaited<ReturnType<typeof tempFolder>>;
 
 beforeAll(async () => {
@@ -22,7 +23,7 @@ beforeAll(async () => {
   server = await startServer({
     token: TOKEN,
     api: services.api,
-    log: (m) => logged.push(m),
+    log: untimedLog(logged),
   });
 });
 afterAll(async () => {
@@ -105,7 +106,7 @@ describe("the WebSocket API", () => {
     const own = await startServer({
       token: TOKEN,
       api: services.api,
-      log: (m) => logged.push(m),
+      log: untimedLog(logged),
       agents: {
         resolve: (t) => (t === agentSecret ? "chat-1" : null),
         call: async () => null,

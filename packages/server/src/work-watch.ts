@@ -40,6 +40,9 @@ export interface WorkWatches {
 /** How long a burst of file events settles before the rescan. */
 export const SETTLE_MS = 50;
 
+/** What a scan is called in the host's log when it is slow: one that reads git, or one that reuses the last. */
+export const scanName = (withGit: boolean) => `Work scan ${withGit ? "with" : "without"} git`;
+
 /** Hears every scan; it decides itself whether anything it cares about changed. */
 type ScanListener = (scan: Scan | null, list: WorkList) => void;
 
@@ -112,7 +115,7 @@ export function createWorkWatches(
     const reuse = e.gitChanged ? undefined : e.last?.collected.git;
     e.gitChanged = false;
     try {
-      const scan = await timed(log, `Work scan ${reuse ? "without" : "with"} git`, () =>
+      const scan = await timed(log, scanName(reuse === undefined), () =>
         scanner.scan(e.dir, reuse, (paths) => {
           e.common = resolve(paths.common);
           if (!e.closed) watchGit(e, paths.common, reuse !== undefined);

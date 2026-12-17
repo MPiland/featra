@@ -9,11 +9,15 @@ import {
   SERVER_PATH,
   type AgentMethod,
   type AgentPush,
+  type ServerMethod,
   type ServerResponse,
 } from "@featra/work-format";
 import { ApiError, type Api, type Connection } from "./api.ts";
 import { sameSecret } from "./secret.ts";
 import { timed } from "./slow-log.ts";
+
+/** What a page request's answer is called in the host's log when it is slow (BUG-46). */
+export const answerName = (method: ServerMethod) => `${method} answer`;
 
 /** The agent socket (ADR 0019): which chat a secret opens, and what a chat's MCP process may ask. */
 export interface AgentSockets {
@@ -176,7 +180,7 @@ export function startServer({
       socket,
       request.id,
       () =>
-        timed(log, `${request.method} answer`, () =>
+        timed(log, answerName(request.method), () =>
           ask(request.id, () => api(request.method, request.params, request.id, connection)),
         ),
       (err) => {

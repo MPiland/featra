@@ -4,6 +4,7 @@ import type { PushEvent, ServerPushes } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import type { Connection } from "../src/api.ts";
 import { createServices } from "../src/services.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { card, cardPath, cardRepo, type CardRepo } from "./card-repo.ts";
 import { countedGit } from "./counted-git.ts";
 import { until } from "./until.ts";
@@ -17,7 +18,7 @@ const allowed = createAllowedProjects();
 const logged: string[] = [];
 const services = createServices({
   allowed,
-  log: (m) => logged.push(m),
+  log: untimedLog(logged),
   now: () => new Date("2026-11-05T12:00:00Z"),
   repoGit: git,
 });

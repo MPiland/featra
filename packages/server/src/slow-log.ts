@@ -28,8 +28,11 @@ export async function timed<T>(
 /** Logs `what` with its time `ms` when that is `SLOW_MS` or more. */
 export function logIfSlow(log: (message: string) => void, what: string, ms: number) {
   const rounded = Math.round(ms);
-  if (rounded >= SLOW_MS) log(`${what} took ${rounded} ms`);
+  if (rounded >= SLOW_MS) log(slowLine(what, rounded));
 }
+
+/** The line `logIfSlow` writes for `what` taking `ms`. */
+export const slowLine = (what: string, ms: number) => `${what} took ${ms} ms`;
 
 /** Logs each time the event loop was blocked `STALL_MS` or more; the timer never keeps the process alive. */
 export function watchStalls(

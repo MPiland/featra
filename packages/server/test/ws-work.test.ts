@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createServices } from "../src/services.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { startServer, type RunningServer } from "../src/ws-server.ts";
 import { card, cardPath, cardRepo, type CardRepo } from "./card-repo.ts";
 import { openFrames, type SocketFrame } from "./ws-frames.ts";
@@ -9,7 +10,7 @@ import { openFrames, type SocketFrame } from "./ws-frames.ts";
 const TOKEN = "test-token-0123456789";
 const allowed = createAllowedProjects();
 const logged: string[] = [];
-const services = createServices({ allowed, log: (m) => logged.push(m), now: () => new Date("2026-11-05T12:00:00Z") });
+const services = createServices({ allowed, log: untimedLog(logged), now: () => new Date("2026-11-05T12:00:00Z") });
 let server: RunningServer;
 let repo: CardRepo;
 
@@ -28,7 +29,7 @@ beforeAll(async () => {
   await repo.write(repo.main, card("STORY-1", "story", "FEAT-1", "Ready"));
   repo.commit(repo.main, "plan");
   allowed.set([repo.main]);
-  server = await startServer({ token: TOKEN, api: services.api, log: (m) => logged.push(m) });
+  server = await startServer({ token: TOKEN, api: services.api, log: untimedLog(logged) });
 });
 
 afterAll(async () => {

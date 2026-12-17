@@ -5,6 +5,7 @@ import { createRepoGit, type RepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches, type ScanPick } from "../src/work-watch.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { stagedScanner } from "./staged-scanner.ts";
 import { until } from "./until.ts";
 import { silentWatch } from "./watch-spy.ts";
@@ -61,7 +62,7 @@ const titles = (list: WorkList) => list.epics.flatMap((e) => e.features.flatMap(
 describe("a card a writer has just emptied (BUG-24 AC2)", () => {
   it("is never published when the write finishes before the rescan", async () => {
     const staged = stagedScanner(real);
-    const watches = createWorkWatches(staged.scanner, (m) => logged.push(m));
+    const watches = createWorkWatches(staged.scanner, untimedLog(logged));
     const heard: WorkList[] = [];
     const { list, stop } = await watches.watch(repo.main, (l) => heard.push(l));
     try {
@@ -81,7 +82,7 @@ describe("a card a writer has just emptied (BUG-24 AC2)", () => {
   it("is published as a problem when it is still unreadable after the rescan, and not looked at twice again", async () => {
     await writeFile(repo.file(repo.main, "STORY-1"), "");
     const counted = stagedScanner(real);
-    const watches = createWorkWatches(counted.scanner, (m) => logged.push(m), silentWatch);
+    const watches = createWorkWatches(counted.scanner, untimedLog(logged), silentWatch);
     const { list, stop } = await watches.watch(repo.main, () => {});
     try {
       expect(counted.calls()).toBe(2);
@@ -111,7 +112,7 @@ const seen: ScanPick<Seen> = (scan, list) => ({
 
 describe("a scan that fails (BUG-25 AC1)", () => {
   it("is tried once more when that settles, and a second try that works is all anyone hears", async () => {
-    const watches = createWorkWatches(flaky, (m) => logged.push(m));
+    const watches = createWorkWatches(flaky, untimedLog(logged));
     const heard: Seen[] = [];
     const { stop } = await watches.observe(repo.main, seen, (v) => heard.push(v));
     try {
@@ -129,7 +130,7 @@ describe("a scan that fails (BUG-25 AC1)", () => {
   });
 
   it("keeps the last good list with the problem when it fails again, and still hears git after", async () => {
-    const watches = createWorkWatches(flaky, (m) => logged.push(m));
+    const watches = createWorkWatches(flaky, untimedLog(logged));
     const heard: Seen[] = [];
     const { stop } = await watches.observe(repo.main, seen, (v) => heard.push(v));
     try {

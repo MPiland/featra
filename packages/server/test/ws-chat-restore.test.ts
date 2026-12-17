@@ -7,6 +7,7 @@ import type { ChatEvent, ChatList } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { fileChatStore } from "../src/chat-store.ts";
 import { createServices } from "../src/services.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { startServer } from "../src/ws-server.ts";
 import { claudeHome, projectFolder, sessionLines } from "./claude-sessions.ts";
 import { fakeClaude, sdk } from "./fake-query.ts";
@@ -48,11 +49,11 @@ async function serve(slowRead = 0) {
   const logged: string[] = [];
   const services = createServices({
     allowed,
-    log: (m) => logged.push(m),
+    log: untimedLog(logged),
     claude: claude.deps,
     chatStore: slowly(slowRead),
   });
-  const server = await startServer({ token: TOKEN, api: services.api, log: (m) => logged.push(m) });
+  const server = await startServer({ token: TOKEN, api: services.api, log: untimedLog(logged) });
   const socket = await openFrames<ChatList | ChatEvent>(`${server.url}?token=${TOKEN}`);
   return {
     claude,
