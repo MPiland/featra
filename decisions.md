@@ -4651,12 +4651,33 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Fix: only the open socket in use drops the connection.** The client keeps `live`, set when a socket opens. A close
   from any other socket returns at once. A socket that closes before it opens also rejects its connect (a no-op after
   "error"), so a close with no "error" first still fails the call and lets the next one connect, as clearing `socket`
-  did before. No wait, no sleep. `close()` is unchanged: its socket is still `live`, so its own close fails calls that
-  were waiting on the connect, as before.
+  did before. No wait, no sleep. `close()` clears `live` too (see the review fixes below).
 - **No ADR:** it keeps ADR 0015's rule (a dropped connection fails pending calls and the next call reconnects) and only
   says which socket counts.
 - **Regression test:** client `server-client-stale-close.test.ts`, the real client with only the socket faked. Before
   the fix: the call on the new socket rejected with "Lost the connection to Featra's local server. Try again.", the
   watch lost its push ("expected [ 'answer' ] to deeply equal [ 'answer', 'push' ]"), and the close-before-open test
   timed out: the old code left that call waiting for good, and the guard alone would have left the next one waiting too.
-- **CHANGELOG:** Fixed, a failed attempt to reach the local server no longer drops the next connection.
+- **CHANGELOG:** Fixed, a failed attempt to reach the local server no longer drops the next connection. Worded "could
+  rarely drop": in Chromium a failed connect's "error" and "close" come back to back, so the window is small.
+
+### Review fixes (PR #156)
+
+- **`close()` left its socket `live`, and any socket's "open" made it `live`.** Latent (no shipping caller uses
+  `close()` today), but the first round turned a failure into a hang: after `close()`, the old socket's close landing
+  before the new one opened cleared `socket`, so a later call opened a third socket and the second one's close was
+  ignored, leaving its calls waiting for good; and an old socket's late "open" took `live` from the new one, so its
+  close failed the new socket's calls.
+- **Fix: a generation per connect.** Each connect takes the next number, and `close()` takes one too. A socket's
+  "open" makes it `live` only while its connect is still the newest; `close()` sets `live` to null. `send` fails a call
+  with the connection lost when the socket it awaited isn't open or isn't `live`, so a call that was waiting on a
+  connect `close()` cut off fails instead of being sent on a socket whose close will be ignored. A connect that fails
+  late clears `socket` only if it is still that connect's attempt, so it can't drop the newer connect's socket.
+- **Tests** (same file): "close() and then a call", with the old socket's close landing before the new socket opens,
+  and after it, with a call waiting on the connect `close()` cut off; a connect `close()` cut off failing late; an old
+  socket's late "open". The close-before-open test moved to its own block; `next()` is now `openSecondSocket()`.
+- **Fail-first,** against 1220be14's `server-client.ts`: all four new tests failed, each stopped
+  by the hang guard. The old close before the new open and the late failed connect: the next call opened a third
+  socket, so `expect.poll(() => ws.sent.length).toBe(2)` never held. The call cut off by `close()` never settled
+  (`expect.poll(cutOff).toBe(SERVER_LOST)`). The late "open": the call on the new socket was failed by the old
+  socket's close, so `expect.poll(waiting).toBe("resolved")` never held.

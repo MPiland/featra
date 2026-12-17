@@ -65,3 +65,9 @@ comes after the client has opened a new one, the client forgets the new socket t
   fix the call on the new socket rejected with "Lost the connection to Featra's local server. Try again.", the watch
   missed its push ("expected [ 'answer' ] to deeply equal [ 'answer', 'push' ]"), and a close before open left the
   call waiting until the test timed out. The current socket's close still fails its call and drops its watch.
+- Review fix: each connect takes a generation number, and `close()` takes one and clears `live`. Only the newest
+  connect's "open" sets `live`; a call whose socket isn't `live` fails with the connection lost; a late connect failure
+  clears only its own attempt. Tests for `close()` then a call, with the old close landing before and after the new
+  socket opens, a late failed connect after `close()`, and an old socket's late "open", all failed on the first round's
+  code: the next call opened a third socket, the call cut off by `close()` never settled, or the old socket's close
+  failed the new socket's call.

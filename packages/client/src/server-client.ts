@@ -88,8 +88,13 @@ export function createServerClient(
   open: SocketFactory = (url) => new WebSocket(url),
 ): ServerClient {
   let socket: Promise<SocketLike> | null = null;
-  /** The open socket in use, if any: only its close drops the connection. */
+  /**
+   * The open socket in use, if any: only its close drops the connection (BUG-79). Set on the current connect's "open";
+   * cleared by that socket's close or by `close()`.
+   */
   let live: SocketLike | null = null;
+  /** Counts connects and `close()`s: a connect whose number has moved on is no longer the current one. */
+  let generation = 0;
   let nextId = 1;
   const pending = new Map<number, Pending>();
   const watches = new Set<Watch>();
@@ -101,6 +106,7 @@ export function createServerClient(
   };
 
   const connect = async (): Promise<SocketLike> => {
+    const mine = ++generation;
     const where = await endpoint();
     if (!where) throw new Error(SERVER_UNAVAILABLE);
     const ws = open(`${where.url}?token=${encodeURIComponent(where.token)}`);
@@ -108,7 +114,7 @@ export function createServerClient(
       ws.addEventListener(
         "open",
         () => {
-          live = ws;
+          if (mine === generation) live = ws;
           resolve(ws);
         },
         { once: true },
@@ -149,15 +155,19 @@ export function createServerClient(
    * socket's open) or SERVER_LOST (the socket closing or refusing the frame), so callers can tell it from an answer.
    */
   const send = async (method: ServerMethod, params: unknown, started?: (id: number) => void): Promise<unknown> => {
-    socket ??= connect().catch((err: unknown) => {
-      socket = null;
-      throw new Error(SERVER_UNAVAILABLE, { cause: err });
-    });
+    if (!socket) {
+      const attempt = connect().catch((err: unknown) => {
+        if (socket === attempt) socket = null;
+        throw new Error(SERVER_UNAVAILABLE, { cause: err });
+      });
+      socket = attempt;
+    }
     const ws = await socket;
     const id = nextId++;
     started?.(id);
     return new Promise((resolve, reject) => {
-      if (ws.readyState !== OPEN) {
+      // A socket that isn't in use any more, after `close()`, would never fail the call when it closes.
+      if (ws.readyState !== OPEN || ws !== live) {
         reject(new Error(SERVER_LOST));
         return;
       }
@@ -223,6 +233,9 @@ export function createServerClient(
       // A connect that failed has already rejected its call; there is nothing left to close.
       void socket?.then((ws) => ws.close()).catch(() => {});
       socket = null;
+      // Everything is failed and dropped here, so the old socket's own close and a late "open" change nothing.
+      live = null;
+      generation++;
       failAll(SERVER_LOST);
     },
   };
