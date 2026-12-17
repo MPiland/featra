@@ -2,7 +2,7 @@
 id: BUG-82
 type: bug
 title: Work watch tests fail when a scan is slow on a busy computer
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Review
     by: developer
+  - at: 2026-12-17T17:14:27Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-17T17:14:27Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -36,8 +46,7 @@ the assertion fails for a reason the test isn't about. The file passed alone, an
 
 ## Acceptance criteria
 
-- [x] The tests check what they are about without depending on how fast the computer is: either the clock is faked, or
-      they ignore the slow-scan log line while still failing on any other log line.
+- [x] The tests check what they are about without depending on how fast the computer is: either the clock is faked, or they ignore the slow-scan log line while still failing on any other log line.
 - [x] No wait or timeout is raised, and no assertion is removed.
 - [x] The tests still fail if the behaviour they guard breaks.
 
