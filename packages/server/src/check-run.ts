@@ -8,6 +8,11 @@ import { gitEnv } from "./git-run.ts";
 
 export const OUTPUT_TAIL = 20_000;
 export const RUN_TIMEOUT_MS = 10 * 60_000;
+/**
+ * How long a killed run waits, once its own process has exited, for its output pipes to close: the last of what it
+ * printed may still be on its way. A process that escaped the kill can hold them for ever (BUG-80).
+ */
+export const CLOSE_GRACE_MS = 300;
 
 export interface RunResult {
   /** The exit code; null when the command was killed or could not start. */
@@ -67,26 +72,59 @@ export function runCommand(
   };
   child.stdout.on("data", take);
   child.stderr.on("data", take);
-  const timer =
-    timeoutMs === null
-      ? undefined
-      : setTimeout(() => {
-          timedOut = true;
-          kill(child.pid);
-        }, timeoutMs);
+  const current = () => tail(output.replace(ANSI, ""));
+  // Set at once: a promise runs its executor as it is made.
+  let settle: ((result: RunResult) => void) | undefined;
   const done = new Promise<RunResult>((resolve) => {
-    let ended = false;
-    const end = (code: number | null) => {
-      if (ended) return;
-      ended = true;
-      clearTimeout(timer);
-      resolve({ code, output: tail(output.replace(ANSI, "")), timedOut });
-    };
-    child.on("error", (err) => {
-      output += `${err.message}\n`;
-      end(null);
-    });
-    child.on("close", (code) => end(code));
+    settle = resolve;
   });
-  return { cancel: () => kill(child.pid), done, output: () => tail(output.replace(ANSI, "")) };
+  let timer: NodeJS.Timeout | undefined;
+  let grace: NodeJS.Timeout | undefined;
+  let ended = false;
+  const end = (code: number | null) => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    clearTimeout(grace);
+    // A process that escaped the kill may still hold the pipes: let go of them (BUG-80).
+    child.stdout.destroy();
+    child.stderr.destroy();
+    settle?.({ code, output: current(), timedOut });
+  };
+  /** The command's own process's exit code once it has exited; undefined while it runs. */
+  let exited: number | null | undefined;
+  let killed = false;
+  /** A killed run whose own process is gone ends when its pipes close, or after a short grace if they never do. */
+  const endSoon = (code: number | null) => {
+    grace ??= setTimeout(() => end(code), CLOSE_GRACE_MS);
+  };
+  /**
+   * Kills the command with its children, and the run ends once the command's own process is gone, at most
+   * `CLOSE_GRACE_MS` later. It doesn't wait for the output pipes to close: a process that escaped the kill (a daemon
+   * that inherited them, out of the tree or the process group) could hold them, and the run, for ever (BUG-80).
+   */
+  const stop = () => {
+    if (ended) return;
+    killed = true;
+    // On Windows an exited process's id may be another's now, and its tree can't be found anyway.
+    if (exited === undefined || process.platform !== "win32") kill(child.pid);
+    if (exited !== undefined) endSoon(exited);
+  };
+  if (timeoutMs !== null) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, timeoutMs);
+  }
+  child.on("error", (err) => {
+    output += `${err.message}\n`;
+    end(null);
+  });
+  child.on("exit", (code) => {
+    exited = code;
+    if (killed) endSoon(code);
+  });
+  // The run ends once all its output is read: when every holder of the pipes has let go.
+  child.on("close", (code) => end(code));
+  return { cancel: stop, done, output: current };
 }
