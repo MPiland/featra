@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SLOW_MS, STALL_EVERY_MS, STALL_MS, timed, watchStalls } from "../src/slow-log.ts";
+import {
+  isSlowLine,
+  logIfSlow,
+  SLOW_MS,
+  slowLine,
+  STALL_EVERY_MS,
+  STALL_MS,
+  timed,
+  watchStalls,
+} from "../src/slow-log.ts";
+import { scanName } from "../src/work-watch.ts";
+import { scanLog } from "./scan-log.ts";
 
 /** BUG-46: the host's log says which answer or scan was slow, and when the server's event loop was blocked. */
 describe("timed", () => {
@@ -29,6 +40,27 @@ describe("timed", () => {
     );
     await expect(failing).rejects.toThrow("no");
     expect(log).toHaveBeenCalledWith("draft.approve answer took 2000 ms");
+  });
+});
+
+describe("isSlowLine", () => {
+  it("knows the line logIfSlow wrote for one name at any slow time, and no other line (BUG-82)", () => {
+    const lines: string[] = [];
+    logIfSlow((m) => lines.push(m), scanName(true), SLOW_MS + 944);
+    expect(lines.map((m) => isSlowLine(m, scanName(true)))).toEqual([true]);
+    expect(isSlowLine(lines[0]!, scanName(false))).toBe(false);
+    expect(isSlowLine(slowLine(scanName(true), SLOW_MS - 1), scanName(true))).toBe(false);
+    expect(isSlowLine("work scan failed: took 1944 ms", scanName(true))).toBe(false);
+  });
+
+  it("lets a watch test's log drop only a slow scan's timing (BUG-82)", () => {
+    const logged: string[] = [];
+    const log = scanLog(logged);
+    logIfSlow(log, scanName(true), SLOW_MS + 944);
+    logIfSlow(log, scanName(false), SLOW_MS);
+    logIfSlow(log, "work.watch answer", SLOW_MS + 1);
+    log("work scan failed: locked");
+    expect(logged).toEqual([slowLine("work.watch answer", SLOW_MS + 1), "work scan failed: locked"]);
   });
 });
 
