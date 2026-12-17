@@ -67,5 +67,13 @@ Dev Lead decisions, BUG-78:
   config, which a cloned repository or a story's agent can change, and it doesn't go through the confirm step
   `checkCommand` does. It can't make Featra run anything new, only let a confirmed command run longer, so a cap is
   enough: at most an hour, which bounds how long a changed config can make one card hold a slot.
-- "Its slot is free at once" waits for the killed command's output pipes to close. A process that escapes the killed
-  tree and keeps them open still holds the slot, past the limit too; this was so before, and is BUG-80.
+- **A killed run ends when its command's own process is gone** (BUG-80). A run's end used to wait for its output pipes
+  to close, so a process that escaped the killed tree and kept them open (a daemon started through a parent that had
+  already exited, out of `taskkill /T`'s reach, or in a session of its own, out of the process group's) held the slot
+  past the limit and past a stop. Now `runCommand`, once it has killed a run (its limit, a stop, the app closing), ends
+  it as soon as the command's own process exits, and lets go of the pipes; output the escaped process writes later is
+  lost. Leftover processes are killed only as far as the platform lets the existing kill reach: the whole tree still
+  found on Windows, the whole process group on POSIX, also when the command's own process has already exited. One that
+  escaped both keeps running until it ends, but no longer holds a slot. A run nobody killed still ends when its pipes
+  close, so a command whose own process exits while a child still writes keeps all its output; if that child never
+  lets go, the limit kills the run and frees the slot.

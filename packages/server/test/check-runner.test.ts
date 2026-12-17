@@ -4,16 +4,17 @@
  * ten minutes; and a run stopped while it waits never starts. The one-slot rule is the runner's own guarantee:
  * check-requests already runs a card's checks one at a time, so today's callers never ask for two at once, and these
  * tests ask the runner directly. The real runner and real processes: each card's check command is the bug tests' held
- * script, in a folder of its own. Only the clock is moved by hand.
+ * script, in a folder of its own. Only the clock is moved by hand. BUG-80: a run killed at its limit or stopped frees
+ * its slot even when a grandchild that escaped the kill still holds its output pipes.
  */
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { RUN_TIMEOUT_MS } from "../src/check-run.ts";
 import { createCheckRequests } from "../src/check-requests.ts";
 import { createCommandRunner } from "../src/check-runner.ts";
-import { heldCheck } from "./bug-check-command.ts";
+import { alive, heldCheck } from "./bug-check-command.ts";
 import { manualClock } from "./manual-clock.ts";
 import { until } from "./until.ts";
 
@@ -117,6 +118,65 @@ describe("a run stopped (BUG-78 AC1)", () => {
     // The stopped run left its card's line: the card's next run takes the slot and runs to its end (an exit code).
     expect((await r.run(COMMAND, one.root, { card: "one" })).code).not.toBeNull();
     expect(await one.runs()).toBe(2);
+  });
+});
+
+/** A line of a script that runs Node script `file` with child_process's `how` and `options`. */
+const runScript = (how: string, file: string, options: string) =>
+  `require("child_process").${how}(process.execPath, ["${file}"], ${options});\n`;
+
+/**
+ * Card one's held check in the runner's only slot, with a grandchild that escapes its process tree as a daemon does:
+ * started through a launcher that has already exited (out of `taskkill /T`'s reach), in a session of its own (out of
+ * the process group's), it keeps the run's output pipes open until the test lets it go. Card two's check, let go,
+ * waits for the slot.
+ */
+async function escapedRun(signal?: AbortSignal) {
+  const { runner: r, clock } = runner(1);
+  const one = await cardFolder();
+  const pidFile = join(one.root, "grandchild.pid");
+  await writeFile(
+    join(one.root, "grandchild.cjs"),
+    `const fs = require("fs");
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+setInterval(() => fs.existsSync(${JSON.stringify(one.gate)}) && process.exit(0), 50);
+`,
+  );
+  // The launcher exits outright: on Windows, an unref'd detached child can still keep it from ending on its own.
+  const launcher = runScript("spawn", "grandchild.cjs", `{ detached: true, stdio: "inherit", windowsHide: true }`);
+  await writeFile(join(one.root, "launcher.cjs"), `${launcher}process.exit(0);\n`);
+  const check = runScript("spawnSync", "launcher.cjs", `{ stdio: "inherit" }`) + one.check(true);
+  await writeFile(join(one.root, "check.cjs"), check);
+  const run = r.run(COMMAND, one.root, { card: "one", signal });
+  const pid = async () => Number(await readFile(pidFile, "utf8").catch(() => "0"));
+  // Counted only once the launcher has exited; the grandchild writes its id as it starts.
+  await until(async () => (await one.runs()) === 1 && (await pid()) > 0);
+  const grandchild = await pid();
+  onTestFinished(() => void (alive(grandchild) && process.kill(grandchild)));
+  const two = await cardFolder();
+  await two.release();
+  const next = r.run(COMMAND, two.root, { card: "two" });
+  return { clock, run, next, grandchild };
+}
+
+describe("a run whose grandchild escaped the kill (BUG-80)", () => {
+  it("frees its slot at its limit, though the grandchild still holds its output pipes", async () => {
+    const { clock, run, next, grandchild } = await escapedRun();
+    clock.advance(RUN_TIMEOUT_MS);
+    expect(await run).toMatchObject({ timedOut: true });
+    // It did escape: the kill couldn't reach it.
+    expect(alive(grandchild)).toBe(true);
+    // Card two's check takes the slot and runs to its end (an exit code).
+    expect((await next).code).not.toBeNull();
+  });
+
+  it("frees its slot at once when it is stopped, though the grandchild still holds its output pipes", async () => {
+    const stop = new AbortController();
+    const { run, next, grandchild } = await escapedRun(stop.signal);
+    stop.abort();
+    expect(await run).toMatchObject({ timedOut: false });
+    expect(alive(grandchild)).toBe(true);
+    expect((await next).code).not.toBeNull();
   });
 });
 

@@ -4641,3 +4641,21 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
     Against a copy of the old predicate: "expected true to be false". The real services have no seam for a failing
     scan (a watched project's failed scan reuses its last one), so the test drives the real read and requests directly.
   - The BUG-79 card was renumbered BUG-80: #154 filed a BUG-79 first.
+
+## 2026-12-17 — BUG-80: a check's escaped grandchild keeps its runner slot (developer)
+
+- **Cause confirmed with real processes.** `runCommand` resolved a run on the child's `close`, which waits for every
+  holder of its stdout and stderr. A grandchild started through a launcher that has already exited (out of
+  `taskkill /T`'s reach) in a session of its own (out of the process group's) keeps them open, so a run killed at its
+  limit or stopped never ended, and `check-runner.ts` never freed its slot.
+- **Fix in `runCommand`, not the runner**, so card, feature and dev-server runs all get it: once a run is killed (its
+  limit, a stop, the app closing) it ends when the command's own process exits (`exit`), or at once if it already had,
+  and destroys its pipe streams. A run nobody killed still ends on `close`, so its output stays whole; one whose pipes
+  never close is ended by its limit. The kill is unchanged (tree on Windows, process group on POSIX): leftovers die as
+  far as the platform reaches; one that escaped both runs on without a slot. No new rule, so ADR 0070's Consequences
+  record it rather than a new ADR.
+- **Test:** `check-runner.test.ts`, at the limit and when stopped, with a real escaping grandchild, asserts the run
+  ends, the grandchild is still alive (the premise), and card two's check gets the only slot. Under vitest on Windows
+  an unref'd detached child kept its launcher from exiting, so the launcher calls `process.exit`.
+- **Fail-first:** both tests timed out at `await run` ("Test timed out in 30000ms", hang guard set to 30 s).
+- **CHANGELOG:** Fixed, a check that left a background process no longer keeps other checks waiting.

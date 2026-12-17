@@ -67,26 +67,50 @@ export function runCommand(
   };
   child.stdout.on("data", take);
   child.stderr.on("data", take);
-  const timer =
-    timeoutMs === null
-      ? undefined
-      : setTimeout(() => {
-          timedOut = true;
-          kill(child.pid);
-        }, timeoutMs);
+  // Set at once: a promise runs its executor as it is made.
+  let settle: ((result: RunResult) => void) | undefined;
   const done = new Promise<RunResult>((resolve) => {
-    let ended = false;
-    const end = (code: number | null) => {
-      if (ended) return;
-      ended = true;
-      clearTimeout(timer);
-      resolve({ code, output: tail(output.replace(ANSI, "")), timedOut });
-    };
-    child.on("error", (err) => {
-      output += `${err.message}\n`;
-      end(null);
-    });
-    child.on("close", (code) => end(code));
+    settle = resolve;
   });
-  return { cancel: () => kill(child.pid), done, output: () => tail(output.replace(ANSI, "")) };
+  let timer: NodeJS.Timeout | undefined;
+  let ended = false;
+  const end = (code: number | null) => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    // A process that escaped the kill may still hold the pipes: let go of them (BUG-80).
+    child.stdout.destroy();
+    child.stderr.destroy();
+    settle?.({ code, output: tail(output.replace(ANSI, "")), timedOut });
+  };
+  /** The command's own process's exit code once it has exited; undefined while it runs. */
+  let exited: number | null | undefined;
+  let killed = false;
+  /**
+   * Kills the command with its children, and the run ends as soon as the command's own process is gone. It doesn't
+   * wait for the output pipes to close: a process that escaped the kill (a daemon that inherited them, out of the tree
+   * or the process group) could hold them, and the run, for ever (BUG-80).
+   */
+  const stop = () => {
+    killed = true;
+    kill(child.pid);
+    if (exited !== undefined) end(exited);
+  };
+  if (timeoutMs !== null) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, timeoutMs);
+  }
+  child.on("error", (err) => {
+    output += `${err.message}\n`;
+    end(null);
+  });
+  child.on("exit", (code) => {
+    exited = code;
+    if (killed) end(code);
+  });
+  // Not killed, the run ends once all its output is read: when every holder of the pipes has let go.
+  child.on("close", (code) => end(code));
+  return { cancel: stop, done, output: () => tail(output.replace(ANSI, "")) };
 }

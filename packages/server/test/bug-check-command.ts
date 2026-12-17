@@ -18,6 +18,8 @@ export function heldCheck(root: string) {
       .filter(Boolean)
       .map((line) => Number(line));
   return {
+    /** The file whose presence lets held runs go. */
+    gate,
     pids,
     /** How many times the check command has run. */
     runs: async () => (await pids()).length,
