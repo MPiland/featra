@@ -28,6 +28,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - On Windows, merging a story or saving a change Featra commits could wait while git cleaned up the repository. Featra no longer waits for git's clean-up; your own git still does it.
 - If Featra briefly couldn't reach its local server as it opened, Work could offer to set up a project that was already set up. Featra now asks again once the server can be reached.
 - While Featra can't reach its local server, Work shows only that error, not "No cards yet." as if the project were empty.
+- After Featra failed to reach its local server once, its next connection could rarely drop at once, so what you'd just asked failed with "Lost the connection" and Work showed that error until it connected again. A failed attempt no longer affects the next one.
 - Switching projects from UAT no longer moves you to Work while Featra can't reach its local server.
 - If you checked out a feature's branch at the very moment Featra saved a card on it, your next commit there could undo Featra's change. Featra now leaves the branch as you checked it out, and the save is refused instead.
 - A check that hung could hold up every other card's checks for ten minutes. An outdated check now stops as soon as a newer one is asked for, and a project can set how long its checks may run in its config file (`checkTimeoutMinutes`).
