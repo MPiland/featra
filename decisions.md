@@ -4719,3 +4719,35 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   socket, so `expect.poll(() => ws.sent.length).toBe(2)` never held. The call cut off by `close()` never settled
   (`expect.poll(cutOff).toBe(SERVER_LOST)`). The late "open": the call on the new socket was failed by the old
   socket's close, so `expect.poll(waiting).toBe("resolved")` never held.
+
+## 2026-12-17 — BUG-81: Start waits on git fewer times (developer)
+
+- **Cause, from run 49971151895's logs: Start was slow, not lost and not failed.** `main.log` of
+  `send-annotations.spec.ts` has `draft.approve answer took 2459 ms` at 03:59:49.787 and
+  `Start FEAT-2: reading git took 2818 ms` at 03:59:52.610, and nothing after. The trace puts the Start click at about
+  49.35 (mapped through Approve's click and its logged answer time), so Start waited about 0.4 s in the card lane
+  behind Approve, read the cards at once, then spent 2.8 s on four small git reads. Its commit step had not finished
+  when the poll gave up at about 53.4 (a step of 1 s or more is logged when it ends). The window screenshot shows Start
+  greyed out, in flight, and no error. The runner was starved at that moment: the same app's server was blocked for
+  630 ms just before, and the next test's for 1,458 ms. None of the run's other 127 app logs has a slow Start.
+- **This is the slow Start BUG-73 waits for.** The step timings name "reading git": a step, not the wait behind other
+  card writes or a queued scan. Nothing in it waits on anything but git, so the time is git processes starting slowly.
+- **Featra's part: twelve git processes, one after another, before the branch.** Reading git ran four, the commit seven
+  (parent, git folder, read-tree, hash-object, update-index, write-tree, commit-tree), and the branch one. At about
+  700 ms a process, that is over 8 s. Git commands that don't need each other's answers now run together:
+  - `feature-start.ts` `readGit`: the base branch, the feature on it and one `for-each-ref` of `refs/heads` and
+    `refs/remotes` (was two) start at once. Refusals are checked in the same order as before, with the same messages.
+  - `card-commit.ts`: the parent's `rev-parse` (in `commitCard`), the git folder and every file's `hash-object` start
+    at once, and the new files go into the index in one `update-index` (was one per file). Every caller of
+    `commitCard` and `commitWithCard` gets it (story spawn, merge, hand-in).
+  - Seven waits on git before the branch now. Even so, at that run's pace Start would have taken about 5 s, so a
+    runner as starved as that one can still miss the 5 s poll; no wait was raised.
+- **Rejected:** a longer poll in the journeys (the card forbids it); `git fast-import` to make the commit and the branch
+  in one process (it would advance a branch somebody else just made rather than refuse it, and changes ADR 0024's
+  plumbing for every card commit); waiting in the journey for the Start button to go away (the same 5 s, the same
+  slow git).
+- **Regression test:** server `feature-start-git-rounds.test.ts`, real git, scanner, review and start; the only fake is a
+  watch on `execFile` that notes whether each git started while another was still running. It counts Start's waits on
+  git from the first read of the base branch to the `update-ref`. Fail-first, against 967c0e41's `feature-start.ts`
+  and `card-commit.ts`: "AssertionError: expected 12 to be less than or equal to 7".
+- **CHANGELOG:** Fixed, starting a feature on a busy computer waits on git less.

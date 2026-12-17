@@ -51,8 +51,12 @@ export async function commitCard(
   text: string,
   message: string,
 ): Promise<CardCommit> {
-  const parent = (await must(top, ["rev-parse", "--verify", `${parentRef}^{commit}`])).stdout.trim();
-  const commit = await commitWithCard(must, top, { tree: parent, parents: [parent], path, text, message });
+  // The parent is read while the commit's other reads and blobs are made, not before them (BUG-81).
+  const [parent, prepared] = await Promise.all([
+    must(top, ["rev-parse", "--verify", `${parentRef}^{commit}`]).then((r) => r.stdout.trim()),
+    prepare(must, top, [{ path, text }]),
+  ]);
+  const commit = await build(must, top, prepared, { tree: parent, parents: [parent], path, text, message });
   return { commit, parent };
 }
 
@@ -81,22 +85,48 @@ export interface CommitFile {
  * A commit of `tree` with the card `path` replaced by `text` (or deleted), and any other `files` written, on
  * `parents`. Not on any branch.
  */
-export async function commitWithCard(
+export async function commitWithCard(must: Must, top: string, card: CardTree) {
+  const written = [...(card.files ?? []), ...(card.text === null ? [] : [{ path: card.path, text: card.text }])];
+  return build(must, top, await prepare(must, top, written), card);
+}
+
+/** What a commit needs before its index: the git folder its temporary index goes in, and each file written as a blob. */
+interface Prepared {
+  gitDir: string;
+  blobs: { path: string; blob: string }[];
+}
+
+/**
+ * Reads the git folder and writes each file's blob, all at once: each git is a new process, which a busy Windows
+ * machine can take most of a second to start, so independent ones don't wait for each other (BUG-81).
+ */
+async function prepare(must: Must, top: string, files: readonly CommitFile[]): Promise<Prepared> {
+  const hash = async (file: CommitFile) => ({
+    path: file.path,
+    blob: (await must(top, ["hash-object", "-w", "--no-filters", "--stdin"], { input: file.text })).stdout.trim(),
+  });
+  const [dir, blobs] = await Promise.all([
+    must(top, ["rev-parse", "--absolute-git-dir"]),
+    Promise.all(files.map(hash)),
+  ]);
+  return { gitDir: dir.stdout.trim(), blobs };
+}
+
+/** The commit from `prepared`: the tree in a temporary index, the card and files put in it, and the commit made. */
+async function build(
   must: Must,
   top: string,
-  { tree, parents, path, text, message, drop = [], files = [] }: CardTree,
+  { gitDir, blobs }: Prepared,
+  { tree, parents, path, text, message, drop = [] }: CardTree,
 ) {
-  const gitDir = (await must(top, ["rev-parse", "--absolute-git-dir"])).stdout.trim();
   const index = join(gitDir, `featra-card-${process.pid}-${Date.now()}.index`);
   const env = { GIT_INDEX_FILE: index };
   try {
     await must(top, ["read-tree", tree], { env });
     const gone = [...drop, ...(text === null ? [path] : [])].filter((p, i, all) => all.indexOf(p) === i);
     if (gone.length > 0) await must(top, ["update-index", "--force-remove", "--", ...gone], { env });
-    for (const file of [...files, ...(text === null ? [] : [{ path, text }])]) {
-      const blob = (await must(top, ["hash-object", "-w", "--no-filters", "--stdin"], { input: file.text })).stdout;
-      await must(top, ["update-index", "--add", "--cacheinfo", `100644,${blob.trim()},${file.path}`], { env });
-    }
+    const added = blobs.flatMap(({ path: file, blob }) => ["--cacheinfo", `100644,${blob},${file}`]);
+    if (added.length > 0) await must(top, ["update-index", "--add", ...added], { env });
     const written = (await must(top, ["write-tree"], { env })).stdout.trim();
     const args = ["commit-tree", written, ...parents.flatMap((p) => ["-p", p]), "-m", message];
     return (await must(top, args)).stdout.trim();
