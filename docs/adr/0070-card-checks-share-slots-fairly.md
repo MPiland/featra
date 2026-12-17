@@ -70,10 +70,20 @@ Dev Lead decisions, BUG-78:
 - **A killed run ends when its command's own process is gone** (BUG-80). A run's end used to wait for its output pipes
   to close, so a process that escaped the killed tree and kept them open (a daemon started through a parent that had
   already exited, out of `taskkill /T`'s reach, or in a session of its own, out of the process group's) held the slot
-  past the limit and past a stop. Now `runCommand`, once it has killed a run (its limit, a stop, the app closing), ends
-  it as soon as the command's own process exits, and lets go of the pipes; output the escaped process writes later is
-  lost. Leftover processes are killed only as far as the platform lets the existing kill reach: the whole tree still
-  found on Windows, the whole process group on POSIX, also when the command's own process has already exited. One that
-  escaped both keeps running until it ends, but no longer holds a slot. A run nobody killed still ends when its pipes
+  past the limit and past a stop. Now `runCommand`, once it has killed a run (its limit, a stop, the app closing) and
+  the command's own process has exited, waits at most `CLOSE_GRACE_MS` (300 ms) for the pipes to close, so the last of
+  what it printed is still read, then ends the run and lets go of the pipes; output an escaped process writes later is
+  lost. Leftover processes are killed only as far as the existing kill reaches. On POSIX the process group is killed,
+  also when the command's own process has already exited, so orphans still in the group die. On Windows `taskkill /T`
+  finds only the tree still hanging from a live process: a process whose parent had already exited survives, and once
+  the command's own process has exited nothing is killed at all, as its id may already be another process's. One that
+  escaped keeps running until it ends, but no longer holds a slot. A run nobody killed still ends when its pipes
   close, so a command whose own process exits while a child still writes keeps all its output; if that child never
   lets go, the limit kills the run and frees the slot.
+- **A killed run's `done` no longer means its whole tree is gone** (BUG-80 review), only the command's own process.
+  What the kill couldn't reach may still be running when `done` resolves, in the run's folder too. That matters to
+  callers that wait on it before touching the folder: a stopped dev server's `gone` (`dev-servers.ts`), and removing
+  the checkout after a browser preview's install or a feature's checks (`browser-preview.ts`, `feature-checks.ts`).
+  Removing a folder a survivor still uses can fail, on Windows above all; such a checkout is left for the sweeps that
+  already remove the ones a quit left behind. Before, such a survivor holding the pipes kept `done` from resolving at
+  all.

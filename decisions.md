@@ -4651,11 +4651,31 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Fix in `runCommand`, not the runner**, so card, feature and dev-server runs all get it: once a run is killed (its
   limit, a stop, the app closing) it ends when the command's own process exits (`exit`), or at once if it already had,
   and destroys its pipe streams. A run nobody killed still ends on `close`, so its output stays whole; one whose pipes
-  never close is ended by its limit. The kill is unchanged (tree on Windows, process group on POSIX): leftovers die as
-  far as the platform reaches; one that escaped both runs on without a slot. No new rule, so ADR 0070's Consequences
-  record it rather than a new ADR.
+  never close is ended by its limit. The kill is unchanged (tree on Windows, process group on POSIX); a survivor runs
+  on without a slot. (Corrected in the review below: on Windows orphans aren't reached at all.) No new rule, so ADR
+  0070's Consequences record it rather than a new ADR.
 - **Test:** `check-runner.test.ts`, at the limit and when stopped, with a real escaping grandchild, asserts the run
   ends, the grandchild is still alive (the premise), and card two's check gets the only slot. Under vitest on Windows
   an unref'd detached child kept its launcher from exiting, so the launcher calls `process.exit`.
 - **Fail-first:** both tests timed out at `await run` ("Test timed out in 30000ms", hang guard set to 30 s).
 - **CHANGELOG:** Fixed, a check that left a background process no longer keeps other checks waiting.
+- **Review of PR #157:**
+  - On Windows the kill doesn't reach orphans: `taskkill /T` finds only the tree hanging from a live process, so a
+    process whose parent had exited survives. Only POSIX's group kill still reaches orphans. ADR 0070, the card and
+    the entry above are corrected.
+  - A killed run waits `CLOSE_GRACE_MS` (300 ms) after its own process's exit for the pipes to close before it ends,
+    so the last of its output isn't dropped. On real timers: `runCommand` has no injectable timers (its own limit uses
+    `setTimeout`), and a grace on the runner's manual clock would leave a killed run waiting for a hand-moved clock.
+    Test: an escaped grandchild prints a last line as soon as the check's process is gone, then lets go of the pipes.
+    Ending on `exit` lost it every time, on Windows and on Linux (WSL): "expected '' to contain 'last words'". A test that killed
+    a check with its last line still unread in the pipe passed either way on Windows and Linux (the data's readiness
+    comes before the exit's), so it wasn't kept.
+  - A killed run's `done` now means only its own process is gone, not its whole tree; ADR 0070's Consequences say what
+    that means for dev servers, preview installs and feature checks that remove their folder after it.
+  - `stop` does nothing once the run has ended, and on Windows doesn't run `taskkill` once the command's own process
+    has exited, as its id may be another process's by then. A `current()` helper builds the output.
+  - `Promise.withResolvers` stays out: the TypeScript target is ES2023, whose lib lacks it.
+  - The test left a `featra-runner-*` folder behind per escaped-grandchild test on Windows: the grandchild's working
+    folder was the card's. It now starts in the temp folder, quits once the card's folder is gone, and its cleanup is
+    armed before the test waits for it. The last-line test also waits for card two's check, whose folder its running
+    check would otherwise hold. Four runs on Windows left the folder count unchanged, as did Linux (WSL).

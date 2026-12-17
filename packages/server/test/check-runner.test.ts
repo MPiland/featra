@@ -123,36 +123,41 @@ describe("a run stopped (BUG-78 AC1)", () => {
 
 /** A line of a script that runs Node script `file` with child_process's `how` and `options`. */
 const runScript = (how: string, file: string, options: string) =>
-  `require("child_process").${how}(process.execPath, ["${file}"], ${options});\n`;
+  `require("child_process").${how}(process.execPath, [${JSON.stringify(file)}], ${options});\n`;
 
 /**
  * Card one's held check in the runner's only slot, with a grandchild that escapes its process tree as a daemon does:
  * started through a launcher that has already exited (out of `taskkill /T`'s reach), in a session of its own (out of
- * the process group's), it keeps the run's output pipes open until the test lets it go. Card two's check, let go,
+ * the process group's), it keeps the run's output pipes open until the test lets it go. With `lastWords`, it instead
+ * prints a last line as soon as the check's own process is gone, and lets go of the pipes. Card two's check, let go,
  * waits for the slot.
  */
-async function escapedRun(signal?: AbortSignal) {
+async function escapedRun(signal?: AbortSignal, lastWords = false) {
   const { runner: r, clock } = runner(1);
   const one = await cardFolder();
+  const script = join(one.root, "grandchild.cjs");
   const pidFile = join(one.root, "grandchild.pid");
+  const gone = `(() => { try { process.kill(Number(process.env.CHECK_PID), 0); return false; } catch { return true; } })()`;
+  // It goes once let go, or once its card's folder is gone, whichever cleanup comes first.
   await writeFile(
-    join(one.root, "grandchild.cjs"),
+    script,
     `const fs = require("fs");
 fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
-setInterval(() => fs.existsSync(${JSON.stringify(one.gate)}) && process.exit(0), 50);
-`,
+setInterval(() => (fs.existsSync(${JSON.stringify(one.gate)}) || !fs.existsSync(${JSON.stringify(one.root)})) && process.exit(0), 50);
+${lastWords ? `setInterval(() => ${gone} && (fs.writeSync(1, "last words\\n"), process.exit(0)), 5);\n` : ""}`,
   );
-  // The launcher exits outright: on Windows, an unref'd detached child can still keep it from ending on its own.
-  const launcher = runScript("spawn", "grandchild.cjs", `{ detached: true, stdio: "inherit", windowsHide: true }`);
-  await writeFile(join(one.root, "launcher.cjs"), `${launcher}process.exit(0);\n`);
-  const check = runScript("spawnSync", "launcher.cjs", `{ stdio: "inherit" }`) + one.check(true);
-  await writeFile(join(one.root, "check.cjs"), check);
+  // Started outside the card's folder, so it never keeps the folder from being removed. The launcher exits outright:
+  // on Windows, an unref'd detached child can still keep it from ending on its own.
+  const options = `{ cwd: require("os").tmpdir(), detached: true, stdio: "inherit", windowsHide: true }`;
+  await writeFile(join(one.root, "launcher.cjs"), `${runScript("spawn", script, options)}process.exit(0);\n`);
+  const env = `{ stdio: "inherit", env: { ...process.env, CHECK_PID: String(process.pid) } }`;
+  await writeFile(join(one.root, "check.cjs"), runScript("spawnSync", "launcher.cjs", env) + one.check(true));
   const run = r.run(COMMAND, one.root, { card: "one", signal });
+  let grandchild = 0;
+  onTestFinished(() => void (grandchild > 0 && alive(grandchild) && process.kill(grandchild)));
   const pid = async () => Number(await readFile(pidFile, "utf8").catch(() => "0"));
   // Counted only once the launcher has exited; the grandchild writes its id as it starts.
-  await until(async () => (await one.runs()) === 1 && (await pid()) > 0);
-  const grandchild = await pid();
-  onTestFinished(() => void (alive(grandchild) && process.kill(grandchild)));
+  await until(async () => (await one.runs()) === 1 && (grandchild = await pid()) > 0);
   const two = await cardFolder();
   await two.release();
   const next = r.run(COMMAND, two.root, { card: "two" });
@@ -176,6 +181,15 @@ describe("a run whose grandchild escaped the kill (BUG-80)", () => {
     stop.abort();
     expect(await run).toMatchObject({ timedOut: false });
     expect(alive(grandchild)).toBe(true);
+    expect((await next).code).not.toBeNull();
+  });
+
+  // Review of PR #157: what reaches the pipes just after the check's own process exits is still read.
+  it("keeps the last line printed after the kill, when the pipes then close", async () => {
+    const stop = new AbortController();
+    const { run, next } = await escapedRun(stop.signal, true);
+    stop.abort();
+    expect((await run).output).toContain("last words");
     expect((await next).code).not.toBeNull();
   });
 });
