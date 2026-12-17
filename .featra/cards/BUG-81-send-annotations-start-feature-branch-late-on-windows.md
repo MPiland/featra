@@ -58,4 +58,7 @@ The end-to-end journey `send-annotations.spec.ts:44` failed once on Windows CI, 
 - Fix and regression test: `feature-start.ts` reads git in one go, and `card-commit.ts` reads the parent and the git
   folder and writes the blobs together. `feature-start-git-rounds.test.ts` counted 12 waits on the old code
   ("expected 12 to be less than or equal to 7").
-- This is the slow Start BUG-73 waits for: the log names "reading git", a step, not the lane or a queued scan.
+- This is the slow Start BUG-73 waits for: the log names "reading git", a step, not the lane or a queued scan. The
+  evidence is recorded on BUG-73 (`.featra/cards/BUG-73-start-on-a-feature-can-still-be-slow-on-windows.md`).
+- Risk left: at that run's pace, seven waits on git is still about 5 s, so a starved Windows runner can still miss the
+  5 s poll in `browser-journey.ts:18`. It is tracked under BUG-73.

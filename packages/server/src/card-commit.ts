@@ -96,6 +96,9 @@ interface Prepared {
   blobs: { path: string; blob: string }[];
 }
 
+/** How many files' blobs are written at once, so a hand-in of many files doesn't start a git for each at the same time. */
+const HASH_AT_ONCE = 8;
+
 /**
  * Reads the git folder and writes each file's blob, all at once: each git is a new process, which a busy Windows
  * machine can take most of a second to start, so independent ones don't wait for each other (BUG-81).
@@ -105,10 +108,13 @@ async function prepare(must: Must, top: string, files: readonly CommitFile[]): P
     path: file.path,
     blob: (await must(top, ["hash-object", "-w", "--no-filters", "--stdin"], { input: file.text })).stdout.trim(),
   });
-  const [dir, blobs] = await Promise.all([
-    must(top, ["rev-parse", "--absolute-git-dir"]),
-    Promise.all(files.map(hash)),
-  ]);
+  const hashAll = async () => {
+    const blobs: Prepared["blobs"] = [];
+    for (let i = 0; i < files.length; i += HASH_AT_ONCE)
+      blobs.push(...(await Promise.all(files.slice(i, i + HASH_AT_ONCE).map(hash))));
+    return blobs;
+  };
+  const [dir, blobs] = await Promise.all([must(top, ["rev-parse", "--absolute-git-dir"]), hashAll()]);
   return { gitDir: dir.stdout.trim(), blobs };
 }
 
@@ -125,8 +131,10 @@ async function build(
     await must(top, ["read-tree", tree], { env });
     const gone = [...drop, ...(text === null ? [path] : [])].filter((p, i, all) => all.indexOf(p) === i);
     if (gone.length > 0) await must(top, ["update-index", "--force-remove", "--", ...gone], { env });
-    const added = blobs.flatMap(({ path: file, blob }) => ["--cacheinfo", `100644,${blob},${file}`]);
-    if (added.length > 0) await must(top, ["update-index", "--add", ...added], { env });
+    // On standard input, one NUL-ended entry per file, so no number of files reaches Windows' command-line limit. A
+    // path given twice takes its last entry.
+    const entries = blobs.map(({ path: file, blob }) => `100644 ${blob}\t${file}\0`).join("");
+    if (entries) await must(top, ["update-index", "--add", "-z", "--index-info"], { env, input: entries });
     const written = (await must(top, ["write-tree"], { env })).stdout.trim();
     const args = ["commit-tree", written, ...parents.flatMap((p) => ["-p", p]), "-m", message];
     return (await must(top, args)).stdout.trim();

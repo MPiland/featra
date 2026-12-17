@@ -4738,10 +4738,11 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   - `feature-start.ts` `readGit`: the base branch, the feature on it and one `for-each-ref` of `refs/heads` and
     `refs/remotes` (was two) start at once. Refusals are checked in the same order as before, with the same messages.
   - `card-commit.ts`: the parent's `rev-parse` (in `commitCard`), the git folder and every file's `hash-object` start
-    at once, and the new files go into the index in one `update-index` (was one per file). Every caller of
+    at once (eight blobs at a time at most), and the new files go into the index in one `update-index` (was one per file). Every caller of
     `commitCard` and `commitWithCard` gets it (story spawn, merge, hand-in).
   - Seven waits on git before the branch now. Even so, at that run's pace Start would have taken about 5 s, so a
-    runner as starved as that one can still miss the 5 s poll; no wait was raised.
+    runner as starved as that one can still miss the 5 s poll; no wait was raised. That risk is tracked under BUG-73,
+    whose card now records this run as the slow Start its first criterion asked for.
 - **Rejected:** a longer poll in the journeys (the card forbids it); `git fast-import` to make the commit and the branch
   in one process (it would advance a branch somebody else just made rather than refuse it, and changes ADR 0024's
   plumbing for every card commit); waiting in the journey for the Start button to go away (the same 5 s, the same
@@ -4751,3 +4752,13 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   git from the first read of the base branch to the `update-ref`. Fail-first, against 967c0e41's `feature-start.ts`
   and `card-commit.ts`: "AssertionError: expected 12 to be less than or equal to 7".
 - **CHANGELOG:** Fixed, starting a feature on a busy computer waits on git less.
+
+### Review fixes (PR #158)
+
+- **The cards say what is left.** BUG-81's Notes name the risk above, and BUG-73's card records run 49971151895 as its
+  slow Start (its first criterion ticked; status and the second criterion unchanged). The two cards name each other.
+- **Index entries go on standard input.** `update-index --add -z --index-info` reads one NUL-ended entry per file, so
+  a hand-in of many files can't reach Windows' command-line limit. `--force-remove` still runs first, and a path given
+  twice still takes its last entry. `--add` comes before `--index-info`, which adds a new path only with it.
+- **At most eight `hash-object`s at once** (`HASH_AT_ONCE`), in batches. Start writes one blob, so its count stays at
+  seven waits; the rounds test still passes.
