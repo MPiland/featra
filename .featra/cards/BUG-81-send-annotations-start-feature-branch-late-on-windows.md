@@ -2,7 +2,7 @@
 id: BUG-81
 type: bug
 title: Send annotations journey misses the started feature branch on Windows
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Review
     by: developer
+  - at: 2026-12-17T15:40:57Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-17T15:40:57Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -36,10 +46,8 @@ The end-to-end journey `send-annotations.spec.ts:44` failed once on Windows CI, 
 
 ## Acceptance criteria
 
-- [x] The kept logs of that run (`e2e-windows-logs`, `electron-78-logs/main.log` and the window screenshot) are read,
-      and the card names the cause: Start was never received, Start was slow, or Start failed.
-- [x] If Featra is at fault, a regression test that fails first proves the fix. If only the test is at fault, it waits
-      on what the user sees, not on a longer timeout.
+- [x] The kept logs of that run (`e2e-windows-logs`, `electron-78-logs/main.log` and the window screenshot) are read, and the card names the cause: Start was never received, Start was slow, or Start failed.
+- [x] If Featra is at fault, a regression test that fails first proves the fix. If only the test is at fault, it waits on what the user sees, not on a longer timeout.
 - [x] No wait is raised.
 
 ## Tasks
