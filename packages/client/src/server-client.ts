@@ -88,6 +88,8 @@ export function createServerClient(
   open: SocketFactory = (url) => new WebSocket(url),
 ): ServerClient {
   let socket: Promise<SocketLike> | null = null;
+  /** The open socket in use, if any: only its close drops the connection. */
+  let live: SocketLike | null = null;
   let nextId = 1;
   const pending = new Map<number, Pending>();
   const watches = new Set<Watch>();
@@ -103,9 +105,21 @@ export function createServerClient(
     if (!where) throw new Error(SERVER_UNAVAILABLE);
     const ws = open(`${where.url}?token=${encodeURIComponent(where.token)}`);
     return new Promise((resolve, reject) => {
-      ws.addEventListener("open", () => resolve(ws), { once: true });
+      ws.addEventListener(
+        "open",
+        () => {
+          live = ws;
+          resolve(ws);
+        },
+        { once: true },
+      );
       ws.addEventListener("error", () => reject(new Error(SERVER_UNAVAILABLE)), { once: true });
       ws.addEventListener("close", () => {
+        // A socket that closes before it opens is a failed connect, whether or not it said "error" first.
+        reject(new Error(SERVER_UNAVAILABLE));
+        // Only the socket in use drops the connection: an old socket's close can come after a new one opened (BUG-79).
+        if (ws !== live) return;
+        live = null;
         socket = null;
         failAll(SERVER_LOST);
         byId.clear();

@@ -4641,3 +4641,22 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
     Against a copy of the old predicate: "expected true to be false". The real services have no seam for a failing
     scan (a watched project's failed scan reuses its last one), so the test drives the real read and requests directly.
   - The BUG-79 card was renumbered BUG-80: #154 filed a BUG-79 first.
+
+## 2026-12-16 — BUG-79: a late close from an old socket drops the new connection (developer)
+
+- **Cause, confirmed in the code.** A failed connect fires "error" and then "close". The "error" rejects the connect,
+  and `send`'s catch clears `socket`, so the next call opens a new socket before the old "close" arrives. The "close"
+  listener cleared `socket`, failed every pending call with the connection lost and dropped every watch, whichever
+  socket closed, so it took down the new connection.
+- **Fix: only the open socket in use drops the connection.** The client keeps `live`, set when a socket opens. A close
+  from any other socket returns at once. A socket that closes before it opens also rejects its connect (a no-op after
+  "error"), so a close with no "error" first still fails the call and lets the next one connect, as clearing `socket`
+  did before. No wait, no sleep. `close()` is unchanged: its socket is still `live`, so its own close fails calls that
+  were waiting on the connect, as before.
+- **No ADR:** it keeps ADR 0015's rule (a dropped connection fails pending calls and the next call reconnects) and only
+  says which socket counts.
+- **Regression test:** client `server-client-stale-close.test.ts`, the real client with only the socket faked. Before
+  the fix: the call on the new socket rejected with "Lost the connection to Featra's local server. Try again.", the
+  watch lost its push ("expected [ 'answer' ] to deeply equal [ 'answer', 'push' ]"), and the close-before-open test
+  timed out: the old code left that call waiting for good, and the guard alone would have left the next one waiting too.
+- **CHANGELOG:** Fixed, a failed attempt to reach the local server no longer drops the next connection.
