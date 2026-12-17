@@ -47,11 +47,14 @@ the assertion fails for a reason the test isn't about. The file passed alone, an
 
 - Seen once, on the BUG-81 branch (commit 496c5795's first hook run). Not on the known-flake list.
 - Lines asserting `logged` is empty: 84, 102, 124 and 145 at the time of filing.
-- Cause: `createWorkWatches` logs each scan through `timed` (BUG-46), which writes `Work scan with git took N ms` for
-  a scan of 1 s or more. The watch tests run real git and assert what was logged, so a busy computer's slow scan failed
-  them. Four files have the pattern: `work-watch.test.ts`, `-handles`, `-late` and `-settle`.
-- Fix: the tests' log drops exactly that line. `slow-log.ts` builds and recognises it (`slowLine`, `isSlowLine`),
-  `work-watch.ts` names its scans (`scanName`), and `test/scan-log.ts` (`scanLog`) is the tests' log.
-  Every other line still reaches the assertions; none was changed.
-- Proof (decisions.md, BUG-82): with `SLOW_MS` at 0, the old tests failed 16 of 23 and the fixed ones passed 18 of 18;
-  with a stray log line added too, the fixed ones failed 16 of 18.
+- Cause: `timed` (BUG-46) logs `<what> took N ms` for a work scan or a page answer of 1 s or more. Tests that run real
+  git or a real server and assert what was logged failed when a busy computer made one slow.
+- Scope, found by running the whole server suite with `SLOW_MS` at 0: twelve files. `work-watch.test.ts`, `-handles`,
+  `-late`, `-settle`, `services-git.test.ts`, `ws-work.test.ts`, `ws-server.test.ts`, `ws-roles.test.ts`,
+  `ws-chat.test.ts`, `ws-chat-list.test.ts`, `ws-chat-restore.test.ts` and `ws-chat-working.test.ts`. Tests that fake
+  the clock already (settle steps at 0 ms) don't depend on speed and are unchanged.
+- Fix: those tests' log is `untimedLog(logged)` (`test/untimed-log.ts`). It drops exactly `slowLine(name, ms)` for a
+  scan name (`scanName`, work-watch.ts) or an answer name (`answerName`, ws-server.ts, over `SERVER_METHODS`) and keeps
+  every other line. No assertion changed.
+- Proof (decisions.md, BUG-82): with `SLOW_MS` at 0, main's twelve files failed 28 tests and the fixed ones passed 51 of
+  51 (with the helper's test); with a stray log line after each scan and answer too, the fixed ones failed the same 28.

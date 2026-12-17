@@ -4765,31 +4765,41 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **A test of a commit's many files** (re-review): server `card-commit-files.test.ts` commits a card with eleven
   files, past `HASH_AT_ONCE`, one at `docs/a b/é.md`, with real git, and reads every path and text back from the tree.
 
-## 2026-12-17 — BUG-82: watch tests ignore a slow scan's timing line (developer)
+## 2026-12-17 — BUG-82: tests on real git or a real server ignore the slow timing lines (developer)
 
-- **Cause: the tests read the log the slow-scan timer writes to.** `createWorkWatches` logs every scan through
-  `timed` (slow-log.ts, BUG-46), which writes `Work scan with git took N ms` for a scan of `SLOW_MS` (1 s) or more. The
-  watch tests run real git and assert the log is empty (or holds exactly one failure line), so a scan slowed by a busy
-  computer failed them for a reason they aren't about. Four files have the pattern: `work-watch.test.ts`,
-  `work-watch-handles.test.ts`, `work-watch-late.test.ts` and `work-watch-settle.test.ts`. `own-commits-watch.test.ts`
-  also collects logs but passed with every scan forced slow, so it is left as it is.
-- **Fix: the tests' log drops exactly the slow scan's timing line.** `slow-log.ts` now builds the line in one place
-  (`slowLine`) and tells it back (`isSlowLine(message, what)`: the line `logIfSlow` writes for that name at any time of
-  `SLOW_MS` or more). `work-watch.ts` names its scans with `scanName(withGit)`. The shared test helper
-  `test/scan-log.ts` (`scanLog(logged)`) is the log the tests hand the watch: it keeps every line but those two names'
-  timings. Every assertion is unchanged; only the log handed to `createWorkWatches` changed.
-- **Rejected:** faking the clock. `timed`'s clock is injectable, but `createWorkWatches` doesn't take one, and stubbing
-  `performance.now` for the whole file would also stop the clock for vitest and the real file watcher. Threading a
-  clock through the watch only for tests was more change than the line it hides.
-- **Fail-first:** with `SLOW_MS` set to 0 for the run (every scan "slow"), the old tests of the four files and
-  `own-commits-watch.test.ts` gave "Test Files 4 failed | 1 passed (5), Tests 16 failed | 7 passed (23)", for example
-  `work-watch.test.ts > asks git again when a branch changes`: "AssertionError: expected [ …(9) ] to deeply equal []",
-  and the BUG-25 settle test: "expected [ …(4) ] to deeply equal [ Array(1) ]". With the fix and `SLOW_MS` still 0,
-  the four files: "Tests 18 passed (18)".
-- **Still guards:** with `SLOW_MS` at 0 and a temporary `log("stray line")` after each scan, the fixed tests failed
-  16 of 18, e.g. "AssertionError: expected [ 'stray line', 'stray line' ] to deeply equal []", and no timing line
-  reached the assertion. Both temporary edits were reverted.
-- **Unit tests:** `slow-log.test.ts` checks `isSlowLine` (the line for one name at a slow time; not another name, a
-  quicker time, or a failure line ending in "took 1944 ms") and that `scanLog` drops both scans' timings
-  but passes another slow line and a failure line.
+- **Cause: the tests read the log the slow timers write to.** `timed` (slow-log.ts, BUG-46) writes `<what> took N ms`
+  for a work scan (`Work scan with git`, `Work scan without git`) or a page request's answer (`work.watch answer`, ...)
+  that took `SLOW_MS` (1 s) or more. Tests that run real git or a real server, and assert what was logged, failed when
+  a busy computer made one slow.
+- **Scope, found by running the whole server suite with `SLOW_MS` at 0** (every timing logged) rather than by reading:
+  twelve files. Scans: `work-watch.test.ts`, `work-watch-handles.test.ts`, `work-watch-late.test.ts`,
+  `work-watch-settle.test.ts`, `services-git.test.ts`. Answers (and scans): `ws-work.test.ts`, `ws-server.test.ts`,
+  `ws-roles.test.ts`, `ws-chat.test.ts`, `ws-chat-list.test.ts`, `ws-chat-restore.test.ts`, `ws-chat-working.test.ts`.
+  The sweep's other failures (`merge-settle-timing`, `auto-merge`, `auto-merge-fails`, `story-merge-github`) were
+  `Settling STORY-1: ... took 0 ms` lines: those tests already fake the clock (an injected clock, or
+  `story-merge-world.ts` stubbing `performance.now`), so their steps take 0 ms and only the forced threshold of 0 logged
+  them. They don't depend on the computer's speed and are unchanged.
+- **Fix: those tests' log drops exactly the scan and answer timing lines.** `slow-log.ts` builds the line in one place
+  (`slowLine`); `work-watch.ts` names its scans (`scanName(withGit)`) and `ws-server.ts` its answers
+  (`answerName(method)`). The test helper `test/untimed-log.ts` builds the set of timed names from those and
+  `SERVER_METHODS`, and `untimedLog(logged)` keeps every line but `slowLine(name, ms)` for one of them at `SLOW_MS` or
+  more. A timing of any other name (a Start or a settle step) and every failure line are kept. Every assertion is
+  unchanged; only the log handed to `createWorkWatches`, `createServices` and `startServer` changed.
+- **Why not fake the clock:** it would work. `story-merge-world.ts` already stubs `performance.now` for its files, and
+  `timed` reads it by default. The filter was kept because these tests stay on the real clock, as the app runs, and one
+  helper covers the twelve files with the same one-line change each. A frozen clock would also hide what the
+  forced-slow proof below shows: that the timing lines are written and dropped, and nothing else is.
+- **Fail-first:** `SLOW_MS` at 0 for the run, the twelve files at main's version: "Test Files 12 failed (12), Tests 28
+  failed | 21 passed (49)", e.g. `work-watch.test.ts > asks git again when a branch changes`: "AssertionError: expected
+  [ …(9) ] to deeply equal []", and the BUG-25 settle test: "expected [ …(4) ] to deeply equal [ Array(1) ]". The
+  fixed twelve, with the helper's own test, `SLOW_MS` still 0: "Test Files 13 passed (13), Tests 51 passed (51)".
+- **Still guards:** `SLOW_MS` at 0 and a temporary `log("stray line")` after each scan and before each answer: the
+  fixed twelve gave "Tests 28 failed | 21 passed (49)", the same 28, e.g. "AssertionError: expected [ 'stray line',
+  'stray line' ] to deeply equal []". All temporary edits were reverted.
+- **Unit test:** `untimed-log.test.ts` checks the helper knows both scans' and an answer's timing at a slow time, and not
+  a quicker time, another name's timing, or a failure line ending like a timing; and that it keeps a settle step's
+  timing and a failure line.
+- **Review (PR #159):** the first version covered only the four work-watch files and kept `isSlowLine` in
+  `slow-log.ts`; it now lives in the test helper, so the product exports only `slowLine`, `scanName` and `answerName`.
+  `scanName(reuse === undefined)` says what the scan does.
 - No CHANGELOG line: tests only.

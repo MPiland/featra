@@ -115,7 +115,7 @@ export function createWorkWatches(
     const reuse = e.gitChanged ? undefined : e.last?.collected.git;
     e.gitChanged = false;
     try {
-      const scan = await timed(log, scanName(!reuse), () =>
+      const scan = await timed(log, scanName(reuse === undefined), () =>
         scanner.scan(e.dir, reuse, (paths) => {
           e.common = resolve(paths.common);
           if (!e.closed) watchGit(e, paths.common, reuse !== undefined);

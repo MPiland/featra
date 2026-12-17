@@ -6,7 +6,7 @@ import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
-import { scanLog } from "./scan-log.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { until } from "./until.ts";
 
 /**
@@ -83,7 +83,7 @@ describe("a watch's first scan", () => {
         return scan;
       },
     };
-    const watches = createWorkWatches(scanner, scanLog(logged));
+    const watches = createWorkWatches(scanner, untimedLog(logged));
     const heard: WorkList[] = [];
     const { list, stop } = await watches.watch(repo.main, (l) => heard.push(l));
     try {
@@ -112,7 +112,7 @@ describe("a watch's first scan", () => {
         return branches;
       },
     });
-    const watches = createWorkWatches(scanner, scanLog(logged));
+    const watches = createWorkWatches(scanner, untimedLog(logged));
     const heard: WorkList[] = [];
     const { list, stop } = await watches.watch(repo.main, (l) => heard.push(l));
     try {
@@ -137,7 +137,7 @@ describe("a watch's first scan", () => {
       made = true;
       branch.make();
     });
-    const watches = createWorkWatches(real, scanLog(logged), watchFolder);
+    const watches = createWorkWatches(real, untimedLog(logged), watchFolder);
     const heard: WorkList[] = [];
     const { list, stop } = await watches.watch(repo.main, (l) => heard.push(l));
     try {
@@ -161,7 +161,7 @@ describe("a watch's first scan", () => {
       made = true;
       branch.make();
     });
-    const watches = createWorkWatches(real, scanLog(logged), watchFolder);
+    const watches = createWorkWatches(real, untimedLog(logged), watchFolder);
     const heard: WorkList[] = [];
     const { list, stop } = await watches.watch(repo.main, (l) => heard.push(l));
     try {

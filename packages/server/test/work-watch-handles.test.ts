@@ -7,7 +7,7 @@ import { createWorkWatches, type WatchFolder } from "../src/work-watch.ts";
 import { createScanner, type Scanner } from "../src/work-scan.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
-import { scanLog } from "./scan-log.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { countedGit } from "./counted-git.ts";
 import { until } from "./until.ts";
 
@@ -52,7 +52,7 @@ afterAll(async () => {
 
 describe("watch handles", () => {
   it("keeps a newer watcher when a closed one sends a late event and error, and closes every watcher at the end", async () => {
-    const watches = createWorkWatches(scanner, scanLog(logged), fakeWatch);
+    const watches = createWorkWatches(scanner, untimedLog(logged), fakeWatch);
     const { stop } = await watches.watch(repo.main, () => {});
     const featra = join(repo.main, ".featra");
     const open = () => made.filter((w) => w.path === featra && w.recursive && !w.closed);
@@ -80,7 +80,7 @@ describe("watch handles", () => {
     await other.write(other.main, card("FEAT-1", "feature", null, "draft"));
     other.commit(other.main, "plan");
     const own = createScanner(createRepoGit());
-    const watches = createWorkWatches(own, scanLog(logged), fakeWatch);
+    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch);
     await watches.watch(other.main, () => {});
     // One scan in flight and one queued behind it when the watch closes.
     const scans = [watches.scan(other.main), watches.scan(other.main)];
@@ -95,7 +95,7 @@ describe("watch handles", () => {
   it("asks git again for an event on a git target that comes without a file name", async () => {
     const { git, calls } = countedGit();
     const own = createScanner(git);
-    const watches = createWorkWatches(own, scanLog(logged), fakeWatch);
+    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch);
     const { stop } = await watches.watch(repo.main, () => {});
     try {
       const common = join(repo.main, ".git");
@@ -116,7 +116,7 @@ describe("watch handles", () => {
     const { git, calls } = countedGit();
     const own = createScanner(git);
     // Where recursive watchers don't share one stream (Windows, Linux).
-    const watches = createWorkWatches(own, scanLog(logged), fakeWatch, false);
+    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch, false);
     const { stop } = await watches.watch(repo.main, () => {});
     try {
       calls.length = 0;
@@ -150,7 +150,7 @@ describe("watch handles", () => {
         return scan;
       },
     };
-    const watches = createWorkWatches(own, scanLog(logged), fakeWatch, true);
+    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch, true);
     const { stop } = await watches.watch(other.main, () => {});
     try {
       const head = other.git(other.main, "rev-parse", "HEAD");
@@ -168,7 +168,7 @@ describe("watch handles", () => {
   it("asks git again when a worktree's folder comes or goes, not when only its times change", async () => {
     const { git, calls } = countedGit();
     const own = createScanner(git);
-    const watches = createWorkWatches(own, scanLog(logged), fakeWatch);
+    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch);
     const { stop } = await watches.watch(repo.main, () => {});
     try {
       const worktrees = made.find((w) => w.path === join(repo.main, ".git", "worktrees") && !w.closed);

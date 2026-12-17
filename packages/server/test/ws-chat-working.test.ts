@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { WorkingAgents } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createServices } from "../src/services.ts";
+import { untimedLog } from "./untimed-log.ts";
 import { startServer, type RunningServer } from "../src/ws-server.ts";
 import { fakeClaude, sdk } from "./fake-query.ts";
 import { tempFolder } from "./temp-folder.ts";
@@ -18,7 +19,7 @@ const logged: string[] = [];
 const claude = fakeClaude();
 const services = createServices({
   allowed,
-  log: (m) => logged.push(m),
+  log: untimedLog(logged),
   claude: { ...claude.deps, locate: async () => "/usr/local/bin/claude" },
 });
 let server: RunningServer;
@@ -27,7 +28,7 @@ let project: { dir: string; dispose: () => Promise<void> };
 beforeAll(async () => {
   project = await tempFolder();
   allowed.set([project.dir]);
-  server = await startServer({ token: TOKEN, api: services.api, log: (m) => logged.push(m) });
+  server = await startServer({ token: TOKEN, api: services.api, log: untimedLog(logged) });
 });
 
 afterAll(async () => {

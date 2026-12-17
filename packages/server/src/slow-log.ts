@@ -34,12 +34,6 @@ export function logIfSlow(log: (message: string) => void, what: string, ms: numb
 /** The line `logIfSlow` writes for `what` taking `ms`. */
 export const slowLine = (what: string, ms: number) => `${what} took ${ms} ms`;
 
-/** Whether `message` is a line `logIfSlow` wrote for `what`, at any time (BUG-82). */
-export function isSlowLine(message: string, what: string): boolean {
-  const ms = Number(/(\d+) ms$/.exec(message)?.[1]);
-  return ms >= SLOW_MS && message === slowLine(what, ms);
-}
-
 /** Logs each time the event loop was blocked `STALL_MS` or more; the timer never keeps the process alive. */
 export function watchStalls(
   log: (message: string) => void,
