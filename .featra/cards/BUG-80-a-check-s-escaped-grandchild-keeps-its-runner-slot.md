@@ -2,7 +2,7 @@
 id: BUG-80
 type: bug
 title: A check's escaped grandchild keeps its runner slot
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -30,6 +30,16 @@ history:
     from: In Progress
     to: In Review
     by: dev-lead
+  - at: 2026-12-17T04:33:20Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-17T04:33:20Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -41,10 +51,10 @@ before BUG-78; BUG-78's "its slot is free at once" depends on it.
 
 ## Acceptance criteria
 
-- [x] A run whose process tree was killed, at its limit or because a newer run replaced it, frees its slot even when a
-      process that escaped the tree still holds its output pipes.
-- [x] A test with a real command whose grandchild escapes the tree and keeps the pipes open proves it, and fails
-      before the fix.
+- [x] A run whose process tree was killed, at its limit or because a newer run replaced it, frees its slot even when a process that escaped the tree still holds its output pipes.
+- [x] A test with a real command whose grandchild escapes the tree and keeps the pipes open proves it, and fails before the fix.
+
+## Tasks
 
 ## Notes
 
