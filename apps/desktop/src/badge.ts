@@ -56,7 +56,7 @@ export function createBadge({ platform, dock, setBadgeCount, setOverlay, log, no
     toldNoCount = true;
     log("This desktop shows no count on the app's icon");
   };
-  // The OS call runs on the main process's one thread, so a slow one holds every window and notification (BUG-83).
+  // The OS call runs on main's one thread, so a slow one holds every window and notification (BUG-83).
   const apply = () => timedSync(log, "Setting the badge", callOs, now);
 
   return {

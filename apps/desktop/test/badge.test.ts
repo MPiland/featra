@@ -99,39 +99,6 @@ describe("AC2: on Linux, desktops that support a count show it", () => {
   });
 });
 
-/** A Windows badge whose overlay call takes `ms` on a fake clock. */
-function slowOverlay(ms: number) {
-  let t = 0;
-  const logs: string[] = [];
-  const badge = createBadge({
-    platform: "win32",
-    setBadgeCount: () => true,
-    setOverlay: () => void (t += ms),
-    log: (m) => logs.push(m),
-    now: () => t,
-  });
-  return { badge, logs };
-}
-
-describe("BUG-83: an OS call that holds the app is logged", () => {
-  it("logs setting the badge when it took SLOW_MS or more, with how long", () => {
-    const { badge, logs } = slowOverlay(SLOW_MS + 3000);
-    badge.show(1);
-    badge.refresh();
-    expect(logs).toEqual([
-      `Setting the badge took ${SLOW_MS + 3000} ms`,
-      `Setting the badge took ${SLOW_MS + 3000} ms`,
-    ]);
-  });
-
-  it("logs nothing when it was quicker", () => {
-    const { badge, logs } = slowOverlay(SLOW_MS - 1);
-    badge.show(1);
-    badge.show(0);
-    expect(logs).toEqual([]);
-  });
-});
-
 describe("AC3: the badge clears when no agent is waiting, and updates live", () => {
   it("clears the Dock badge, the overlay and the launcher count at 0", () => {
     const mac = os("darwin");
@@ -186,5 +153,38 @@ describe("AC3: the badge clears when no agent is waiting, and updates live", () 
       ["dock", "2"],
       ["dock", ""],
     ]);
+  });
+});
+
+/** A Windows badge whose overlay call takes `ms` on a fake clock. */
+function slowOverlay(ms: number) {
+  let t = 0;
+  const logs: string[] = [];
+  const badge = createBadge({
+    platform: "win32",
+    setBadgeCount: () => true,
+    setOverlay: () => void (t += ms),
+    log: (m) => logs.push(m),
+    now: () => t,
+  });
+  return { badge, logs };
+}
+
+describe("BUG-83: an OS call that holds the app is logged", () => {
+  it("logs setting the badge when it took SLOW_MS or more, with how long", () => {
+    const { badge, logs } = slowOverlay(SLOW_MS + 3000);
+    badge.show(1);
+    badge.refresh();
+    expect(logs).toEqual([
+      `Setting the badge took ${SLOW_MS + 3000} ms`,
+      `Setting the badge took ${SLOW_MS + 3000} ms`,
+    ]);
+  });
+
+  it("logs nothing when it was quicker", () => {
+    const { badge, logs } = slowOverlay(SLOW_MS - 1);
+    badge.show(1);
+    badge.show(0);
+    expect(logs).toEqual([]);
   });
 });

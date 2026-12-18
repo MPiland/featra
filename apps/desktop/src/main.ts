@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { IPC } from "@featra/client/bridge";
 import { watchStalls } from "@featra/server/slow-log";
-import { app, BrowserWindow, nativeTheme, Notification, session, type Tray } from "electron";
+import { app, BrowserWindow, nativeTheme, Notification, powerMonitor, session, type Tray } from "electron";
 import { applyDockIcon } from "./app-icon.ts";
 import { APP_ID, nameApp } from "./app-name.ts";
 import { takeInstanceLock } from "./instance-lock.ts";
@@ -75,9 +75,9 @@ if (!takeInstanceLock(app, userDataDir)) {
     fallbackLocation: app.getPath("documents"),
   });
   log.info(`Featra ${app.getVersion()} started (${process.platform})`);
-  // A stall here holds every window, notification and OS call, so it is logged as the server's are (BUG-83). Stopped
-  // as the app quits, so "Quitting" stays the log's last line.
-  const stopWatchingStalls = watchStalls((message) => log.info(message), undefined, "app");
+  // A stall here holds every window, notification and OS call, so it is logged as the server's are (BUG-83).
+  // Stopped before a restart's line and as the app quits, so "Quitting" stays the log's last line.
+  const stalls = watchStalls((message) => log.info(message), { who: "app" });
   let win: BrowserWindow | undefined;
   // An e2e launch opens the window once the test has started tracing the app (BUG-55); held from the start.
   const windowHeld = windowHold(process.env);
@@ -118,6 +118,7 @@ if (!takeInstanceLock(app, userDataDir)) {
   void app.whenReady().then(async () => {
     if (process.platform === "win32") app.setAppUserModelId(APP_ID); // notifications need it on Windows
     applyDockIcon(app.dock, process.platform);
+    powerMonitor.on("resume", stalls.resumed); // the sleep isn't a stall
     setNativeMenu();
     const [remembered, hasTray, stored] = await Promise.all([
       appState.load(),
@@ -216,6 +217,7 @@ if (!takeInstanceLock(app, userDataDir)) {
         session: session.defaultSession,
         stores: [store, appState, settingsStore],
         log,
+        quiet: stalls.stop,
         restart: () => {
           if (!e2e) app.relaunch(); // the test launches the next instance itself, and checks the log for the restart
           lifecycle.quit();
@@ -227,7 +229,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       lifecycle.onBeforeQuit();
       // A server main stops logs nothing, so "Quitting" stays the log's last line.
       serverStopped = server.stop();
-      stopWatchingStalls();
+      stalls.stop();
       if (!loggedQuit) log.info("Quitting");
       loggedQuit = true;
     });
