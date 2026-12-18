@@ -1,4 +1,5 @@
 import { NEEDS_COPY } from "@featra/client/bridge";
+import { SLOW_MS } from "@featra/server/slow-log";
 import { describe, expect, it } from "vitest";
 import { createTrayBadge, TRAY_TOOLTIP, type TrayLook } from "../src/tray-badge.ts";
 
@@ -7,7 +8,7 @@ import { createTrayBadge, TRAY_TOOLTIP, type TrayLook } from "../src/tray-badge.
  * the tray is fake: it records each look it is given.
  */
 function trayWithBadge() {
-  const badge = createTrayBadge();
+  const badge = createTrayBadge({ log: () => {} });
   const looks: TrayLook[] = [];
   badge.attach((look) => looks.push(look));
   return { badge, looks };
@@ -51,7 +52,7 @@ describe("AC5: the tray icon shows when agents are waiting, and its tooltip says
   });
 
   it("gives a tray made later the current count, and a new plain tray nothing", () => {
-    const badge = createTrayBadge();
+    const badge = createTrayBadge({ log: () => {} });
     badge.show(2);
     const later: TrayLook[] = [];
     badge.attach((look) => later.push(look));
@@ -60,6 +61,18 @@ describe("AC5: the tray icon shows when agents are waiting, and its tooltip says
     const plainTray: TrayLook[] = [];
     badge.attach((look) => plainTray.push(look));
     expect(plainTray).toEqual([]);
+  });
+
+  it("logs setting the tray when it took SLOW_MS or more, and nothing when quicker (BUG-83)", () => {
+    let t = 0;
+    const logs: string[] = [];
+    const badge = createTrayBadge({ log: (m) => logs.push(m), now: () => t });
+    let ms = SLOW_MS + 3000;
+    badge.attach(() => void (t += ms));
+    badge.show(1);
+    ms = SLOW_MS - 1;
+    badge.show(0);
+    expect(logs).toEqual([`Setting the tray icon took ${SLOW_MS + 3000} ms`]);
   });
 
   it("leaves a removed tray alone", () => {

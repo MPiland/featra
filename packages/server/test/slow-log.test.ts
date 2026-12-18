@@ -51,6 +51,17 @@ describe("watchStalls", () => {
     stop();
   });
 
+  it("names the process it watches, so the desktop app's own stalls are told apart (BUG-83)", () => {
+    vi.useFakeTimers();
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    const stop = watchStalls(log, () => t, "app");
+    t += STALL_EVERY_MS + 4000;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).toHaveBeenCalledExactlyOnceWith("The app was blocked for 4000 ms");
+    stop();
+  });
+
   it("wakes the server at most four times a second for the whole life of the app", () => {
     vi.useFakeTimers();
     const clock = vi.fn<() => number>(() => 0);

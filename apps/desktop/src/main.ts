@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { IPC } from "@featra/client/bridge";
+import { watchStalls } from "@featra/server/slow-log";
 import { app, BrowserWindow, nativeTheme, Notification, session, type Tray } from "electron";
 import { applyDockIcon } from "./app-icon.ts";
 import { APP_ID, nameApp } from "./app-name.ts";
@@ -74,6 +75,9 @@ if (!takeInstanceLock(app, userDataDir)) {
     fallbackLocation: app.getPath("documents"),
   });
   log.info(`Featra ${app.getVersion()} started (${process.platform})`);
+  // A stall here holds every window, notification and OS call, so it is logged as the server's are (BUG-83). Stopped
+  // as the app quits, so "Quitting" stays the log's last line.
+  const stopWatchingStalls = watchStalls((message) => log.info(message), undefined, "app");
   let win: BrowserWindow | undefined;
   // An e2e launch opens the window once the test has started tracing the app (BUG-55); held from the start.
   const windowHeld = windowHold(process.env);
@@ -82,7 +86,7 @@ if (!takeInstanceLock(app, userDataDir)) {
     () => win,
     (message) => log.info(message),
   );
-  const trayBadge = createTrayBadge();
+  const trayBadge = createTrayBadge({ log: (message) => log.info(message) });
   // The local server makes every project write (ADR 0012, ADR 0015). It runs on Electron's own Node, with the PATH.
   const server = startAfter(
     takeLoginPath(log),
@@ -223,6 +227,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       lifecycle.onBeforeQuit();
       // A server main stops logs nothing, so "Quitting" stays the log's last line.
       serverStopped = server.stop();
+      stopWatchingStalls();
       if (!loggedQuit) log.info("Quitting");
       loggedQuit = true;
     });

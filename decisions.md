@@ -4803,3 +4803,37 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `slow-log.ts`; it now lives in the test helper, so the product exports only `slowLine`, `scanName` and `answerName`.
   `scanName(reuse === undefined)` says what the scan does.
 - No CHANGELOG line: tests only.
+
+## 2026-12-18 — BUG-83: the app's main process logs its stalls and slow badge calls (developer)
+
+- **Cause, from run 50099488883's trace: the notification was late, not the count.** `inbox.spec.ts:48` is before the
+  answer: it checks that the notification came before the 3 s Inbox wait, while the entry still reads "Inbox". Enter
+  sent the message at 16:25:24.755. The next read of the shown notifications, through Electron's main process, started
+  at 24.87, took 3,995 ms and came back empty; the page's screencast has no frame from 24.791 to 28.896. The read at
+  28.92 had the notification, and line 48 then read "Inbox1, 1 waiting": the item had reached the Inbox on time. The
+  server was not held (no "blocked for" line; its stall check would log 500 ms), and `main.log` has nothing after
+  "Server: Page connected". So the answer reaching the server, the server clearing it and the count being sent again
+  are not involved; the main process stopped for about 4 s as the request arrived.
+- **What held main is not in the logs, because main logged no timings.** At that moment main takes the page's request
+  (in an e2e run it only records the notification) and the server's waiting count, which sets the taskbar overlay
+  (`setOverlayIcon`, the run's first) and the tray icon and tooltip. Those are synchronous calls into Windows' shell on
+  main's one thread, and the only calls there that can block: the likely cause, not a proven one. The runner was busy:
+  the test before logged "The server was blocked for 1430 ms", and the one after next 2124 ms.
+- **Change: main logs what holds it, as the server does (BUG-46).** `slow-log.ts` (now exported as
+  `@featra/server/slow-log`) gains `timedSync`, and `watchStalls` names the process (`who`, default "server"). Main
+  runs `watchStalls(..., "app")`, "The app was blocked for N ms", and stops it in `before-quit` before logging
+  "Quitting", so that stays the log's last line (`menu.spec.ts`, `tray.spec.ts`). `createBadge` times its OS call
+  ("Setting the badge took N ms") and `createTrayBadge({ log })` the tray's ("Setting the tray icon took N ms"), at
+  `SLOW_MS` (1 s) or more.
+- **Not changed:** the journey. It checks what the user sees, the notification before the count, and the user would
+  have seen them the other way round. No wait was raised. No product change to the notification or the badge either,
+  since the blocking call isn't proven; the card leaves its second criterion open until a run logs it.
+- **Rejected:** checking line 48 against timestamps instead of the page (the notification really was late, so it fails
+  the same way); a longer Inbox wait in the journey (raises a wait); calling the badge after the notification (the
+  server's count and the page's request reach main by different routes, so no order can be promised).
+- **Fail-first,** against 08fcde76's `slow-log.ts`, `badge.ts` and `tray-badge.ts`: "Tests 3 failed | 22 passed
+  (25)": `slow-log.test.ts > names the process it watches`: "AssertionError: expected "vi.fn()" to be called once with
+  arguments: [ 'The app was blocked for 4000 ms' ]"; `badge.test.ts > logs setting the badge when it took SLOW_MS or
+  more`: "AssertionError: expected [] to deeply equal [ …(2) ]"; `tray-badge.test.ts > logs setting the tray when it
+  took SLOW_MS or more`: "AssertionError: expected [] to deeply equal [ Array(1) ]". After: "Tests 25 passed (25)".
+- No CHANGELOG line: log lines only.
