@@ -39,7 +39,7 @@ describe("watchStalls", () => {
     vi.useFakeTimers();
     const log = vi.fn<(message: string) => void>();
     let t = 0;
-    const stop = watchStalls(log, () => t);
+    const { stop } = watchStalls(log, { now: () => t });
     t += STALL_EVERY_MS;
     vi.advanceTimersByTime(STALL_EVERY_MS);
     t += STALL_EVERY_MS + STALL_MS - 1;
@@ -51,10 +51,36 @@ describe("watchStalls", () => {
     stop();
   });
 
+  it("names the process it watches, so the desktop app's own stalls are told apart (BUG-83)", () => {
+    vi.useFakeTimers();
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    const { stop } = watchStalls(log, { now: () => t, who: "app" });
+    t += STALL_EVERY_MS + 4000;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).toHaveBeenCalledExactlyOnceWith("The app was blocked for 4000 ms");
+    stop();
+  });
+
+  it("skips the one check after the computer wakes from sleep, and logs the next stall (BUG-83)", () => {
+    vi.useFakeTimers();
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    const watch = watchStalls(log, { now: () => t, who: "app" });
+    watch.resumed();
+    t += STALL_EVERY_MS + 60_000;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).not.toHaveBeenCalled();
+    t += STALL_EVERY_MS + 700;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).toHaveBeenCalledExactlyOnceWith("The app was blocked for 700 ms");
+    watch.stop();
+  });
+
   it("wakes the server at most four times a second for the whole life of the app", () => {
     vi.useFakeTimers();
     const clock = vi.fn<() => number>(() => 0);
-    const stop = watchStalls(() => {}, clock);
+    const { stop } = watchStalls(() => {}, { now: clock });
     clock.mockClear();
     vi.advanceTimersByTime(1000);
     expect(clock.mock.calls.length).toBeLessThanOrEqual(4);

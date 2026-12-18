@@ -4,7 +4,7 @@ import { Menu, nativeImage, Tray, type BrowserWindow, type NativeImage } from "e
 import { withDot } from "./badge-image.ts";
 import type { Lifecycle } from "./lifecycle.ts";
 import { e2e, testHooks } from "./test-hooks.ts";
-import { TRAY_TOOLTIP, type TrayBadge, type TrayLook } from "./tray-badge.ts";
+import { TRAY_TOOLTIP, type TrayBadge, type TrayTarget } from "./tray-badge.ts";
 import { hasTrayHost, type RunCommand } from "./tray-support.ts";
 
 const runCommand: RunCommand = (command, args) =>
@@ -36,21 +36,30 @@ function dottedIcon(): NativeImage {
   return dotted;
 }
 
-/** Sets `tray` to `look`: the dotted icon or the plain one, and the tooltip. E2E runs record each call. */
-function setLook(tray: Tray, win: BrowserWindow, look: TrayLook) {
-  tray.setImage(look.dot ? dottedIcon() : TRAY_ICON);
-  tray.setToolTip(look.tooltip);
-  if (e2e) {
-    const visible = !win.isDestroyed() && win.isVisible();
-    testHooks.badge.calls.push({ on: "tray", shows: look.tooltip, dot: look.dot, visible });
-  }
+/** The badge's calls on `tray`: the dotted icon or the plain one, then the tooltip. E2E runs record each look. */
+function trayTarget(tray: Tray, win: BrowserWindow): TrayTarget {
+  let dot = false;
+  return {
+    drawDot: () => void dottedIcon(),
+    setIcon(next) {
+      dot = next;
+      tray.setImage(next ? dottedIcon() : TRAY_ICON);
+    },
+    setToolTip(tooltip) {
+      tray.setToolTip(tooltip);
+      if (e2e) {
+        const visible = !win.isDestroyed() && win.isVisible();
+        testHooks.badge.calls.push({ on: "tray", shows: tooltip, dot, visible });
+      }
+    },
+  };
 }
 
 /** The tray icon, with `badge` showing on it how many agents wait (STORY-67). */
 export function createTray(win: BrowserWindow, lifecycle: Lifecycle, badge: TrayBadge): Tray {
   const tray = new Tray(TRAY_ICON);
   tray.setToolTip(TRAY_TOOLTIP);
-  badge.attach((look) => setLook(tray, win, look));
+  badge.attach(trayTarget(tray, win));
   tray.on("click", () => lifecycle.reveal(win));
   const menu = Menu.buildFromTemplate(lifecycle.trayMenu(win).map(({ label, click }) => ({ label, click })));
   tray.setContextMenu(menu);

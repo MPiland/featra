@@ -1,4 +1,5 @@
 import { NEEDS_COPY } from "@featra/client/bridge";
+import { timedSync } from "@featra/server/slow-log";
 import { overlayBitmap, overlayLabel } from "./badge-image.ts";
 
 /**
@@ -16,6 +17,8 @@ export interface BadgeDeps {
   /** Windows: the overlay on the taskbar button (null clears it) and what a screen reader hears for it. */
   setOverlay: (overlay: Overlay | null, description: string) => void;
   log: (message: string) => void;
+  /** The clock that times the OS call, logged when slow (BUG-83). */
+  now?: () => number;
 }
 
 /** The overlay to draw: its label ("3", "9+") and its pixels (`overlayBitmap`). */
@@ -34,11 +37,11 @@ export interface Badge {
 /** The count a badge shows: a whole number above 0, or 0 for anything else. */
 export const badgeCount = (count: number): number => (Number.isSafeInteger(count) && count > 0 ? count : 0);
 
-export function createBadge({ platform, dock, setBadgeCount, setOverlay, log }: BadgeDeps): Badge {
+export function createBadge({ platform, dock, setBadgeCount, setOverlay, log, now }: BadgeDeps): Badge {
   let count = 0;
   let toldNoCount = false;
 
-  const apply = () => {
+  const callOs = () => {
     if (platform === "darwin") {
       dock?.setBadge(count > 0 ? String(count) : "");
       return;
@@ -53,6 +56,8 @@ export function createBadge({ platform, dock, setBadgeCount, setOverlay, log }: 
     toldNoCount = true;
     log("This desktop shows no count on the app's icon");
   };
+  // The OS call runs on main's one thread, so a slow one holds every window and notification (BUG-83).
+  const apply = () => timedSync(log, "Setting the badge", callOs, now);
 
   return {
     show(next) {
