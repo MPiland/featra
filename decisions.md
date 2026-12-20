@@ -4803,3 +4803,67 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `slow-log.ts`; it now lives in the test helper, so the product exports only `slowLine`, `scanName` and `answerName`.
   `scanName(reuse === undefined)` says what the scan does.
 - No CHANGELOG line: tests only.
+
+## 2026-12-18 — BUG-83: the app's main process logs its stalls and slow badge calls (developer)
+
+- **Cause, from run 50099488883's trace: the notification was late, not the count.** `inbox.spec.ts:48` is before the
+  answer: it checks that the notification came before the 3 s Inbox wait, while the entry still reads "Inbox". Enter
+  sent the message at 16:25:24.755. The next read of the shown notifications, through Electron's main process, started
+  at 24.87, took 3,995 ms and came back empty; the page's screencast has no frame from 24.791 to 28.896. The read at
+  about 29.12–29.13 (24.87 + 3.995 + the poll's ~256 ms gap) had the notification, and line 48 then read "Inbox1, 1
+  waiting": the item had reached the Inbox on time. The server was not held (no "blocked for" line; its stall check
+  would log 500 ms), and `main.log` has nothing after "Server: Page connected". So the answer reaching the server, the
+  server clearing it and the count being sent again are not involved; the main process stopped for about 4 s as the
+  request arrived.
+- **What held main is not in the logs, because main logged no timings.** At that moment main takes the page's request
+  (in an e2e run it only records the notification) and the server's waiting count, which sets the taskbar overlay
+  (`setOverlayIcon`, the run's first) and the tray icon and tooltip. Those are synchronous calls into Windows' shell on
+  main's one thread, and the only Featra calls on main at that moment that go into the Windows shell: the likely cause,
+  not a proven one. The reviewer noted that 3,995 ms is close to a 4 s `SendMessageTimeout`-style shell call
+  (`Shell_NotifyIcon`, the tray). The runner was busy: the test before logged "The server was blocked for 1430 ms", and
+  the one after next 2124 ms.
+- **Change: main logs what holds it, as the server does (BUG-46).** `slow-log.ts` (now exported as
+  `@featra/server/slow-log`) gains `timedSync`, and `watchStalls` names the process (`who`, default "server"). Main
+  runs `watchStalls(log, { who: "app" })`, "The app was blocked for N ms", and stops it in `before-quit` before logging
+  "Quitting", so that stays the log's last line (`menu.spec.ts`, `tray.spec.ts`). `createBadge` times its OS call
+  ("Setting the badge took N ms") and `createTrayBadge({ log })` the tray's ("Setting the tray icon took N ms"), at
+  `SLOW_MS` (1 s) or more.
+- **Not changed:** the journey. It checks what the user sees, the notification before the count, and at the journey's
+  3 s Inbox wait the user would have seen them the other way round (at the default 10 min wait a 4 s stall would not
+  show). No wait was raised. No product change to the notification or the badge either, since the blocking call isn't
+  proven; the card leaves its second criterion open until a run logs it.
+- **Rejected:** checking line 48 against timestamps instead of the page (the notification really was late, so it fails
+  the same way); a longer Inbox wait in the journey (raises a wait); calling the badge after the notification (the
+  server's count and the page's request reach main by different routes, so no order can be promised).
+- **Fail-first,** against 08fcde76's `slow-log.ts`, `badge.ts` and `tray-badge.ts`: "Tests 3 failed | 22 passed
+  (25)": `slow-log.test.ts > names the process it watches`: "AssertionError: expected "vi.fn()" to be called once with
+  arguments: [ 'The app was blocked for 4000 ms' ]"; `badge.test.ts > logs setting the badge when it took SLOW_MS or
+  more`: "AssertionError: expected [] to deeply equal [ …(2) ]"; `tray-badge.test.ts > logs setting the tray when it
+  took SLOW_MS or more`: "AssertionError: expected [] to deeply equal [ Array(1) ]". After: "Tests 25 passed (25)".
+- **Review fixes (PR #160):** the card's title, Description and first criterion now say the notification was late,
+  and the times above are corrected. `watchStalls(log, { now, who })` takes an options object and returns `{ stop,
+  resumed }`; main calls `resumed` on `powerMonitor`'s `resume`, so the one check after sleep isn't logged as a stall.
+  The tray's calls are timed one by one, so the log names the exact one: "Drawing the tray icon's dot", "Setting the
+  tray icon", "Setting the tray tooltip". Help > Troubleshooting's restarts call a new `quiet` step (main's
+  `stalls.stop`) before their log line: they wait on the log's write, and a stall logged then would break
+  `menu.spec.ts:233`'s `/Cache cleared; restarting\n.*Quitting\n$/`, which stays as it is. Fail-first, against these
+  files before the fixes (`troubleshoot.ts` without `quiet()`, `watchStalls` without the skip, the tray timed as one):
+  "Tests 4 failed | 14 passed (18)": `slow-log.test.ts > skips the one check after the computer wakes from sleep`:
+  "AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times";
+  `tray-badge.test.ts > names drawing the dot and setting the tooltip apart`: "AssertionError: expected [ Array(1) ]
+  to deeply equal [ Array(1) ]"; both `troubleshoot.test.ts > … stops the app's stall watcher before its restart
+  line`: "AssertionError: expected '… Cache cleare…' to match /Cache cleared; restarting\n$/" (and the same for "App
+  data reset"). After: "Tests 31 passed (31)".
+- **Repeat run, no repro:** soak run 50358358865 on Windows, `--repeat-each 25` over `inbox`, `knowledge-inbox`
+  (matched by the `inbox.spec.ts` filter), `taskbar-badge` and `tray`, at 21db653c plus one throwaway commit that kept
+  every launch's log (branch `claude/bug-83-repeat`, never a PR, deleted; ci.yml untouched): 300 passed, 0 failed, 175
+  launch logs. None has "The app was blocked for" or a slow "Setting the badge", "Drawing the tray icon's dot", "Setting
+  the tray icon" or "Setting the tray tooltip" line; the only slow lines are the server's (`knowledge.approve` 1.8–2.9
+  s, `draft.approve`, `feature.start`, a card commit). No call is named, so no fix is made: criterion 2 stays open, and
+  the next Windows failure's `main.log` should name it.
+- **Re-review fix:** on waking, the overdue check can run before `resume`, so main also hooks `powerMonitor`'s
+  `suspend` to `stalls.suspended`: no check is logged until `resumed`, which still skips the next one. Fail-first, with
+  `suspended` doing nothing: "Tests 1 failed" (`slow-log.test.ts > skips the overdue check that runs before the wake
+  event`: "AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times"). After: "Tests
+  11 passed (11)" with `troubleshoot.test.ts`.
+- No CHANGELOG line: log lines only.
