@@ -4811,10 +4811,10 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   sent the message at 16:25:24.755. The next read of the shown notifications, through Electron's main process, started
   at 24.87, took 3,995 ms and came back empty; the page's screencast has no frame from 24.791 to 28.896. The read at
   about 29.12–29.13 (24.87 + 3.995 + the poll's ~256 ms gap) had the notification, and line 48 then read "Inbox1, 1
-  waiting": the item had reached the Inbox on time. The
-  server was not held (no "blocked for" line; its stall check would log 500 ms), and `main.log` has nothing after
-  "Server: Page connected". So the answer reaching the server, the server clearing it and the count being sent again
-  are not involved; the main process stopped for about 4 s as the request arrived.
+  waiting": the item had reached the Inbox on time. The server was not held (no "blocked for" line; its stall check
+  would log 500 ms), and `main.log` has nothing after "Server: Page connected". So the answer reaching the server, the
+  server clearing it and the count being sent again are not involved; the main process stopped for about 4 s as the
+  request arrived.
 - **What held main is not in the logs, because main logged no timings.** At that moment main takes the page's request
   (in an e2e run it only records the notification) and the server's waiting count, which sets the taskbar overlay
   (`setOverlayIcon`, the run's first) and the tray icon and tooltip. Those are synchronous calls into Windows' shell on
@@ -4830,8 +4830,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `SLOW_MS` (1 s) or more.
 - **Not changed:** the journey. It checks what the user sees, the notification before the count, and at the journey's
   3 s Inbox wait the user would have seen them the other way round (at the default 10 min wait a 4 s stall would not
-  show). No wait was raised. No product change to the notification or the badge either,
-  since the blocking call isn't proven; the card leaves its second criterion open until a run logs it.
+  show). No wait was raised. No product change to the notification or the badge either, since the blocking call isn't
+  proven; the card leaves its second criterion open until a run logs it.
 - **Rejected:** checking line 48 against timestamps instead of the page (the notification really was late, so it fails
   the same way); a longer Inbox wait in the journey (raises a wait); calling the badge after the notification (the
   server's count and the page's request reach main by different routes, so no order can be promised).
@@ -4861,4 +4861,9 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   the tray icon" or "Setting the tray tooltip" line; the only slow lines are the server's (`knowledge.approve` 1.8–2.9
   s, `draft.approve`, `feature.start`, a card commit). No call is named, so no fix is made: criterion 2 stays open, and
   the next Windows failure's `main.log` should name it.
+- **Re-review fix:** on waking, the overdue check can run before `resume`, so main also hooks `powerMonitor`'s
+  `suspend` to `stalls.suspended`: no check is logged until `resumed`, which still skips the next one. Fail-first, with
+  `suspended` doing nothing: "Tests 1 failed" (`slow-log.test.ts > skips the overdue check that runs before the wake
+  event`: "AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times"). After: "Tests
+  11 passed (11)" with `troubleshoot.test.ts`.
 - No CHANGELOG line: log lines only.

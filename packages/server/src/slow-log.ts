@@ -53,7 +53,9 @@ export function timedSync<T>(
 export interface StallWatch {
   /** Stops the checks; nothing is logged after it. */
   stop: () => void;
-  /** The computer has just woken from sleep: the next check's lateness is the sleep, not a stall, so it is skipped. */
+  /** The computer is going to sleep: no check is logged until it wakes, the overdue one included. */
+  suspended: () => void;
+  /** The computer has just woken: the next check's lateness may be the sleep, not a stall, so it is skipped too. */
   resumed: () => void;
 }
 
@@ -66,17 +68,23 @@ export function watchStalls(
   { now = performance.now.bind(performance), who = "server" }: { now?: () => number; who?: string } = {},
 ): StallWatch {
   let last = now();
+  // On waking, the overdue check and the wake event can come in either order, so both are covered.
+  let asleep = false;
   let skip = false;
   const timer = setInterval(() => {
     const at = now();
     const late = Math.round(at - last - STALL_EVERY_MS);
-    if (late >= STALL_MS && !skip) log(`The ${who} was blocked for ${late} ms`);
+    if (late >= STALL_MS && !asleep && !skip) log(`The ${who} was blocked for ${late} ms`);
     skip = false;
     last = at;
   }, STALL_EVERY_MS);
   timer.unref();
   return {
     stop: () => clearInterval(timer),
-    resumed: () => void (skip = true),
+    suspended: () => void (asleep = true),
+    resumed: () => {
+      asleep = false;
+      skip = true;
+    },
   };
 }

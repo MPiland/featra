@@ -77,6 +77,24 @@ describe("watchStalls", () => {
     watch.stop();
   });
 
+  it("skips the overdue check that runs before the wake event, once told the computer went to sleep (BUG-83)", () => {
+    vi.useFakeTimers();
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    const watch = watchStalls(log, { now: () => t, who: "app" });
+    watch.suspended();
+    t += STALL_EVERY_MS + 60_000;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    watch.resumed();
+    t += STALL_EVERY_MS;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).not.toHaveBeenCalled();
+    t += STALL_EVERY_MS + 700;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).toHaveBeenCalledExactlyOnceWith("The app was blocked for 700 ms");
+    watch.stop();
+  });
+
   it("wakes the server at most four times a second for the whole life of the app", () => {
     vi.useFakeTimers();
     const clock = vi.fn<() => number>(() => 0);

@@ -13,7 +13,7 @@ export interface TroubleshootDeps {
   log: Log;
   /**
    * Stops what logs on its own (the app's stall watcher, BUG-83), so the restart line is followed only by "Quitting",
-   * even while main waits on the log's write.
+   * even while main waits on the log's write. It is final: the watcher stays off for the rest of this run.
    */
   quiet: () => void;
   /** Starts a new instance and quits this one for real. */

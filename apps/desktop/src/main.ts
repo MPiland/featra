@@ -118,7 +118,9 @@ if (!takeInstanceLock(app, userDataDir)) {
   void app.whenReady().then(async () => {
     if (process.platform === "win32") app.setAppUserModelId(APP_ID); // notifications need it on Windows
     applyDockIcon(app.dock, process.platform);
-    powerMonitor.on("resume", stalls.resumed); // the sleep isn't a stall
+    // A sleep isn't a stall.
+    powerMonitor.on("suspend", stalls.suspended);
+    powerMonitor.on("resume", stalls.resumed);
     setNativeMenu();
     const [remembered, hasTray, stored] = await Promise.all([
       appState.load(),

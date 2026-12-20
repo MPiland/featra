@@ -34,6 +34,7 @@ PR at 8591af6e, which changed only server tests). `apps/desktop/e2e/inbox.spec.t
 answered: once the notification has fired, it checks the Inbox entry still reads "Inbox", so the notification came
 before the 3 s Inbox wait. The notification came late, after the wait, and for 5 s the entry read "Inbox1, 1
 waiting". Every other journey passed.
+
 ## Acceptance criteria
 
 - [x] The kept logs of that run (`e2e-windows-logs` and the window screenshot) are read, and the card names the cause:
@@ -59,7 +60,7 @@ waiting". Every other journey passed.
   - The second read, through Electron's main process, started at 16:25:24.87 and took 3,995 ms. It came back empty.
     The page's screencast has no frame from 16:25:24.791 to 16:25:28.896 either. Both go through the main process.
   - The next read, at about 16:25:29.12–29.13 (after the poll's ~256 ms gap), had the notification. So the main
-    process took the page's "a request arrived" message about 4.4 s late, after the 3 s Inbox wait had passed.
+    process took the page's "a request arrived" message about 4.1–4.4 s late, after the 3 s Inbox wait had passed.
   - Line 48 first read the entry about 10 ms later as "Inbox1, 1 waiting", and kept reading that for 5 s.
   - The server was not held: its stall check (every 250 ms, logs at 500 ms late) logged nothing, and the item reached
     the Inbox on time. `main.log` has nothing after "Server: Page connected". The tests run one at a time (`workers:
