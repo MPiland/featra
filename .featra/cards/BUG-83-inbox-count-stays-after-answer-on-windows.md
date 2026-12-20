@@ -2,7 +2,7 @@
 id: BUG-83
 type: bug
 title: On Windows, the notification can come after the Inbox wait
-status: In Review
+status: New
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-83-inbox-count
-pr: 160
+pr: "160"
 created: 2026-12-17T16:40:00Z
 history:
   - at: 2026-12-17T16:40:00Z
@@ -25,6 +25,11 @@ history:
     from: New
     to: In Review
     by: developer
+  - at: 2026-12-20T16:27:23Z
+    field: status
+    from: In Review
+    to: New
+    by: user
 ---
 
 ## Description
@@ -37,11 +42,8 @@ waiting". Every other journey passed.
 
 ## Acceptance criteria
 
-- [x] The kept logs of that run (`e2e-windows-logs` and the window screenshot) are read, and the card names the cause:
-      the answer never reached the server, the server was slow to clear the item, the count was not sent again, or the
-      notification was late (main process stalled).
-- [ ] If Featra is at fault, a regression test that fails first proves the fix. If only the test is at fault, it waits
-      on what the user sees, not on a longer timeout.
+- [x] The kept logs of that run (`e2e-windows-logs` and the window screenshot) are read, and the card names the cause: the answer never reached the server, the server was slow to clear the item, the count was not sent again, or the notification was late (main process stalled).
+- [ ] If Featra is at fault, a regression test that fails first proves the fix. If only the test is at fault, it waits on what the user sees, not on a longer timeout.
 - [x] No wait is raised.
 
 ## Tasks
