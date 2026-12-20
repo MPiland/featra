@@ -82,3 +82,8 @@ waiting". Every other journey passed.
 - **Left open (criterion 2):** no product change was made to the notification or the badge, because the blocking call
   is not proven. If a slow badge or tray call is logged, the fix is to keep those calls from holding the notification.
   The journey's assertion and waits are unchanged.
+- **Repeat run: no repro.** Soak run 50358358865 (Windows, at 21db653c plus a throwaway change that kept every launch's
+  log; never a PR, branch deleted) ran `inbox`, `knowledge-inbox`, `taskbar-badge` and `tray` 25 times each: 300
+  passed, 0 failed, 175 launch logs. None has "The app was blocked for" or a slow badge or tray line. The only slow lines
+  are the server's (`knowledge.approve` 1.8–2.9 s, `draft.approve`, `feature.start`, a card commit), as before. So no
+  call is named and no fix is made; criterion 2 stays open until a run logs one.

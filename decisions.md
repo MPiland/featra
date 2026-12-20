@@ -4854,4 +4854,11 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   to deeply equal [ Array(1) ]"; both `troubleshoot.test.ts > … stops the app's stall watcher before its restart
   line`: "AssertionError: expected '… Cache cleare…' to match /Cache cleared; restarting\n$/" (and the same for "App
   data reset"). After: "Tests 31 passed (31)".
+- **Repeat run, no repro:** soak run 50358358865 on Windows, `--repeat-each 25` over `inbox`, `knowledge-inbox`
+  (matched by the `inbox.spec.ts` filter), `taskbar-badge` and `tray`, at 21db653c plus one throwaway commit that kept
+  every launch's log (branch `claude/bug-83-repeat`, never a PR, deleted; ci.yml untouched): 300 passed, 0 failed, 175
+  launch logs. None has "The app was blocked for" or a slow "Setting the badge", "Drawing the tray icon's dot", "Setting
+  the tray icon" or "Setting the tray tooltip" line; the only slow lines are the server's (`knowledge.approve` 1.8–2.9
+  s, `draft.approve`, `feature.start`, a card commit). No call is named, so no fix is made: criterion 2 stays open, and
+  the next Windows failure's `main.log` should name it.
 - No CHANGELOG line: log lines only.
