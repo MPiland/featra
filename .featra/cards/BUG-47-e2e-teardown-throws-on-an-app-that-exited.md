@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-47-84-e2e-app-close
-pr: null
+pr: 171
 created: 2026-11-28T16:55:00Z
 history:
   - at: 2026-11-28T16:55:00Z
