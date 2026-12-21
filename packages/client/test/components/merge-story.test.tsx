@@ -7,7 +7,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { isMerged, MERGE_COPY, recordEvidence, setStatus, type Card } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
@@ -29,7 +29,7 @@ const merge = (scope: HTMLElement) => within(scope).queryByRole("button", { name
 /** Starts the story from its row, and it reaches `status`, Verified unless asked otherwise. */
 async function reviewed(host: Host = {}, status = "In Review", verified = true) {
   const app = renderApp({ cards: cards(), ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
   await within(rowOf()).findByRole("button", { name: "Open the session of STORY-5" });

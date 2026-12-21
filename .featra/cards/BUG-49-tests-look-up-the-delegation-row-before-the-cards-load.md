@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-49-delegation-row
 pr: null
 created: 2026-11-28T19:02:01Z
 history:
@@ -36,7 +36,7 @@ BUG-8 is the same race in `work-list.test.tsx`. Files that still do it include `
 
 ## Acceptance criteria
 
-- [ ] Every test that looks up a feature's row after the Work list region waits on the row itself, with its assertions
+- [x] Every test that looks up a feature's row after the Work list region waits on the row itself, with its assertions
       unchanged
 
 ## Tasks
@@ -46,3 +46,16 @@ BUG-8 is the same race in `work-list.test.tsx`. Files that still do it include `
 ## Notes
 
 Found by STORY-76's developer; not fixed there.
+
+- **Cause:** a test race, not a product bug. The Work list shows "Loading…" until the server's first list comes, and
+  its rows come with that list in one render. About 50 client test files found the region with `findByRole`, which
+  passes on the loading region, then looked up rows with `getByRole`, which doesn't wait. The fake server answered in a
+  microtask, so the list nearly always came first; the real server answers over a socket, a task later.
+- **Evidence:** CI run 46174728281 (`send-annotations.test.tsx`, "Delegation"); BUG-8 in `work-list.test.tsx`. A scan
+  of the failed CI runs since found no other hit. With the fake answering a task later and the tests unchanged, 244
+  tests in 36 files failed every run, each a lookup of the list's content before it came.
+- **Fix:** the region is `aria-busy` while its cards load. Tests find it with the shared `findWorkList()`, which waits
+  for it not busy, so every row it shows is there; all 50 files use it, assertions unchanged. The fake server answers
+  the first list a task later, so a lookup that doesn't wait fails every run.
+- **Proof:** `work-list-loading.test.tsx` fails both tests without `aria-busy` and passes with it. Every client test
+  passes, three runs in a row, and in the PR's CI gate.

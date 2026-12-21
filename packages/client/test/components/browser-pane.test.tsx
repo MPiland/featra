@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BROWSER_COPY } from "../../src/browser.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import {
   STORY,
   WEBSITE,
@@ -39,7 +39,7 @@ describe("AC1: the Browser pane docks beside the card or chat, and resizes and c
   it("opens from a story's chat", async () => {
     // A story not yet started: Start opens its chat.
     const app = renderApp({ cards: cards("New"), cardProof: { [STORY]: { browser: true } } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(await screen.findByRole("button", { name: `Start ${STORY}` }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: `Open the session of ${STORY}` }));
@@ -53,7 +53,7 @@ describe("AC1: the Browser pane docks beside the card or chat, and resizes and c
 
   it("isn't offered on a card with nothing to serve", async () => {
     const app = renderApp({ cards: cards() });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
     const card = await screen.findByRole("complementary", { name: `${STORY} card` });

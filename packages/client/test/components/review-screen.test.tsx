@@ -15,7 +15,7 @@ import {
   type Card,
   type CardChecks,
 } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -75,7 +75,7 @@ const item = (scope: HTMLElement, id: string) => scope.querySelector(`[data-card
 
 async function toWork(app: ReturnType<typeof renderApp>) {
   await app.user.click(screen.getByRole("button", { name: "Work" }));
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
 }
 
 describe("Review on an active feature (STORY-69 AC1)", () => {
@@ -89,7 +89,7 @@ describe("Review on an active feature (STORY-69 AC1)", () => {
     expect(within(shown).getByRole("heading", { name: "FEAT-2 Delegation" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Work list" })).toBeNull();
     await app.user.click(within(shown).getByRole("button", { name: "Back" }));
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Review FEAT-2" })));
   });
 

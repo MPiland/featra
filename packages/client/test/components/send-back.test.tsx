@@ -5,7 +5,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, SEND_BACK_MAX, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
@@ -33,7 +33,7 @@ type App = ReturnType<typeof renderApp>;
 async function chatWithDraft(host: Parameters<typeof renderApp>[0] = {}) {
   const app = renderApp({ ...host, cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-1")] } });
   await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
   return { app, pane: await screen.findByRole("complementary", { name: `${FEATURE} card` }) };
 }
@@ -179,7 +179,7 @@ describe("where Send back is offered", () => {
   it("is disabled, with a short reason, in Work's card pane when the drafting chat is gone: nothing is recorded", async () => {
     // Review draft with no chat opens the draft feature in Work's own pane.
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-9")] } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
     const pane = await screen.findByRole("complementary", { name: `${FEATURE} card` });
     const button = (await within(pane).findByRole("button", { name: "Send back…" })) as HTMLButtonElement;

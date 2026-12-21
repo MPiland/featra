@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { isHeld, MERGE_COPY, mergedStory, recordEvidence, setStatus, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 
@@ -30,7 +30,7 @@ const pressed = (scope: HTMLElement) => hold(scope)?.getAttribute("aria-pressed"
 /** STORY-5 started from its row, so its card is in its worktree: Hold applies to a started story. */
 async function shown(host: Host = {}) {
   const app = renderApp({ cards: cards("New"), ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   expect(hold(rowOf())).toBeNull();
   await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
@@ -89,7 +89,7 @@ describe("STORY-61 AC1: Hold is a toggle on a story in its Work row and its card
 
   it("isn't offered on a story not started yet, which can't merge", async () => {
     const app = renderApp({ cards: cards() });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     await within(rowOf()).findByText("In Review");
     expect(hold(rowOf())).toBeNull();

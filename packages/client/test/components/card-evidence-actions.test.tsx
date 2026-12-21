@@ -10,7 +10,7 @@ import { GAP_COPY } from "@featra/work-format/evidence-ladder";
 import type { Card, CardChecks, CardPr } from "@featra/work-format";
 import { CARD_COPY, PR_COPY } from "../../src/card-pane.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -32,7 +32,7 @@ const cards = (status: string, change: (c: Card) => Card = (c) => c) => ({
 
 async function openPane(status: string, host: Host = {}, change?: (c: Card) => Card) {
   const app = renderApp({ cards: cards(status, change), ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(screen.getByRole("button", { name: "Spawn five" }));
   const pane = await screen.findByRole("complementary", { name: `${STORY} card` });

@@ -5,7 +5,7 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { newCard, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { PLAN, workList } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -25,7 +25,7 @@ const tip = () => document.querySelector(".pbar-tip");
 describe("AC1: a bar shows its breakdown on hover or focus", () => {
   it("names a feature's bar by its stories' stages and shows it while hovered", async () => {
     const { user } = renderApp({ work: { [PROJECT.dir]: workList(PLAN) } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     const bar = within(rowOf("Cards and the feature list")).getByRole("img", {
       name: "1 in review · 1 in progress",
     });
@@ -38,7 +38,7 @@ describe("AC1: a bar shows its breakdown on hover or focus", () => {
 
   it("is reached with Tab, shows the breakdown on focus, and Escape hides it", async () => {
     const { user } = renderApp({ work: { [PROJECT.dir]: workList(PLAN) } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     const bar = within(rowOf("Provider spike")).getByRole("img", { name: "1 done" });
     expect(bar.tabIndex).toBe(0);
     act(() => bar.focus());
@@ -50,7 +50,7 @@ describe("AC1: a bar shows its breakdown on hover or focus", () => {
 
   it("keeps the tooltip while focused when the mouse leaves, and shows it again on hover after Escape", async () => {
     const { user } = renderApp({ work: { [PROJECT.dir]: workList(PLAN) } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     const bar = within(rowOf("Provider spike")).getByRole("img", { name: "1 done" });
     act(() => bar.focus());
     await user.hover(bar);
@@ -73,7 +73,7 @@ describe("AC1: a bar shows its breakdown on hover or focus", () => {
 
   it("leaves a bar with nothing under it out of the accessibility tree", async () => {
     renderApp({ work: { [PROJECT.dir]: workList([{ id: "FEAT-5", type: "feature", title: "Empty" }]) } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(within(rowOf("Empty")).queryByRole("img")).toBeNull();
   });
 });
@@ -81,7 +81,7 @@ describe("AC1: a bar shows its breakdown on hover or focus", () => {
 describe("AC4: a feature's Scope says where added items came from", () => {
   it("counts added stories and bugs apart", async () => {
     const { user } = renderApp({ work: { [PROJECT.dir]: workList(PLAN, [], [], ADDED) } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     const cells = within(rowOf("Cards and the feature list")).getAllByRole("cell");
     expect(cells.at(-1)?.textContent).toBe("+3 added: 2 stories · 1 bug · 1 open bug");
     await user.click(screen.getByRole("button", { name: "Cards and the feature list" }));

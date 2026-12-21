@@ -5,7 +5,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyReport, DEFAULT_CONFIG } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf, PLAN, workList } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -29,7 +29,7 @@ const listWith = (card: ReturnType<typeof story>) =>
   );
 
 const rowText = async (name: string) => {
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   const feature = screen.getByRole("button", { name: "Cards and the feature list" });
   if (feature.getAttribute("aria-expanded") === "false") feature.click();
   return (await screen.findByText(name)).closest("[role=row]") as HTMLElement;
