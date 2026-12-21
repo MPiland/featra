@@ -4,7 +4,8 @@
  * take the message first, and a busy or gone chat refuses it with nothing recorded). The feature's own Dev Lead marks
  * the changes handled through the Featra MCP's `mark_changes_handled`, and the user can dismiss them; both are recorded
  * only while changes are asked, read from the card fresh in the card lane, so a reply and a dismissal that race leave
- * one of them. Each write goes where the feature's branch has its card (feature-look's `writeFeature`).
+ * one of them. Each write is a commit on the feature's branch, also where it is checked out (feature-look's
+ * `commitFeature`, BUG-68): an edit left in a checkout is lost when that checkout is removed.
  */
 import {
   CHANGES_MESSAGES,
@@ -25,7 +26,7 @@ import { ApiError } from "./api-error.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { leadOf, mustLead } from "./feature-lead.ts";
-import { lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
+import { commitFeature, lookAt, type FeatureLook } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { sendThenRecord, type SendBackResult } from "./send-then-record.ts";
@@ -84,7 +85,7 @@ export function createFeatureChanges({
       const found = await active(dir, id);
       refuse(found);
       const next = change(found.card, toIso(now()));
-      await writeFeature(git, found, serializeCard(next), `${id}: ${commit}`);
+      await commitFeature(git, found, serializeCard(next), `${id}: ${commit}`);
     });
     await scanDir(dir).catch(() => null);
   }
@@ -106,7 +107,7 @@ export function createFeatureChanges({
           const found = await look(dir, id);
           if (!found) return false;
           const next = recordChangesAsked(found.card, reason, "user", toIso(now()));
-          await writeFeature(git, found, serializeCard(next), `${id}: changes asked`);
+          await commitFeature(git, found, serializeCard(next), `${id}: changes asked`);
           return true;
         },
       });
