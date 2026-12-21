@@ -6,7 +6,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { evidenceState, scenariosOf, UAT_MESSAGES, type ReadyItem, type Scenario } from "@featra/work-format";
+import {
+  evidenceState,
+  FEATURE_END_MESSAGES,
+  scenariosOf,
+  UAT_MESSAGES,
+  type ReadyItem,
+  type Scenario,
+} from "@featra/work-format";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
 import { BRANCH, LEAD_CHATS, uatWorld, type UatWorld } from "./uat-world.ts";
 
@@ -83,7 +90,9 @@ describe("STORY-94 review: with the feature's branch checked out, each result is
     await writeFile(join(hooks, "pre-commit"), "#!/bin/sh\necho 'hook says no' >&2\nexit 1\n", { mode: 0o755 });
     w.repo.git(w.repo.main, "config", "core.hooksPath", hooks);
     const before = await w.repo.read(tree, "FEAT-1");
-    await expect(result(0, "Sign in", "passed")).rejects.toThrow(UAT_MESSAGES.notCommitted("FEAT-1", "hook says no"));
+    await expect(result(0, "Sign in", "passed")).rejects.toThrow(
+      FEATURE_END_MESSAGES.notCommitted("FEAT-1", "hook says no"),
+    );
     expect(await w.repo.read(tree, "FEAT-1")).toBe(before);
     expect(w.repo.git(tree, "status", "--porcelain")).toBe("");
   });

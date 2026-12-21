@@ -80,4 +80,6 @@ export const FEATURE_END_MESSAGES = {
   noCommand: "Set a check command in Project settings.",
   baseBusy: (base: string) => `${base} has local changes. Commit or stash them, then merge again.`,
   moved: (branch: string) => `${branch} moved meanwhile. Merge again.`,
+  /** Git refused to commit the feature's card where its branch is checked out; `why` is git's reason. */
+  notCommitted: (id: string, why: string) => `Couldn't commit ${id}'s card, so nothing was saved. ${why}`,
 } as const;
