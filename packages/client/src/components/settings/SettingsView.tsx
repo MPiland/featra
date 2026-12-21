@@ -11,7 +11,7 @@ import { PageHeader, SETTINGS_TITLE_ID } from "./PageHeader.tsx";
 import { RolesPage } from "./RolesPage.tsx";
 import { ProjectPage } from "./ProjectPage.tsx";
 import { ShortcutsPage } from "./ShortcutsPage.tsx";
-import { SaveError, useSaves } from "./use-saves.tsx";
+import { SaveError, useClearOnLeave, type AppSaves } from "./use-saves.tsx";
 import { WorkDefaultsPage } from "./WorkDefaultsPage.tsx";
 
 export interface SettingsViewProps {
@@ -22,8 +22,8 @@ export interface SettingsViewProps {
   projectKey: string;
   page: SettingsPage;
   onPage: (page: SettingsPage) => void;
-  /** Shows app settings: a change at once, then what the host stored (BUG-32). Settings saves them. */
-  onAppChange: (settings: AppSettings) => void;
+  /** Saves app settings, and says why a change wasn't saved (BUG-32). */
+  appSaves: AppSaves;
   shortcuts: readonly ShortcutEntry[];
   /** Reopens a project's setup page (STORY-42). */
   onSetUp?: (dir: string) => void;
@@ -35,7 +35,7 @@ const SCOPES: readonly SettingsScope[] = ["app", "project"];
 
 /** Settings: the page list, by scope, and the chosen page. */
 export function SettingsView(props: SettingsViewProps) {
-  const { bridge, snapshot, projects, projectKey, page, onPage, onAppChange, shortcuts, onSetUp, version } = props;
+  const { bridge, snapshot, projects, projectKey, page, onPage, appSaves, shortcuts, onSetUp, version } = props;
   const pages = settingsPages(snapshot);
   const current = pages.find((p) => p.id === page) ?? pages[0];
   return (
@@ -59,14 +59,7 @@ export function SettingsView(props: SettingsViewProps) {
         current && (
           <>
             <PageHeader title={current.title} />
-            <AppPage
-              key={current.id}
-              id={current.id}
-              bridge={bridge}
-              snapshot={snapshot}
-              onAppChange={onAppChange}
-              shortcuts={shortcuts}
-            />
+            <AppPage key={current.id} id={current.id} snapshot={snapshot} appSaves={appSaves} shortcuts={shortcuts} />
           </>
         )
       )}
@@ -117,20 +110,10 @@ function SettingsNav({
   );
 }
 /** An App page: the user's own settings, and why a change to them wasn't saved. */
-function AppPage(
-  props: Pick<SettingsViewProps, "bridge" | "snapshot" | "onAppChange" | "shortcuts"> & { id: AppPageId },
-) {
-  const { bridge, onAppChange } = props;
-  const { error, save } = useSaves();
-  const setApp = (patch: Partial<AppSettings>) => {
-    const next = { ...props.snapshot.app, ...patch };
-    void save({
-      show: () => onAppChange(next),
-      saving: () => bridge.settings.saveApp(next),
-      stored: (answer) => onAppChange(answer.app),
-      why: (answer) => answer.error,
-    });
-  };
+function AppPage(props: Pick<SettingsViewProps, "snapshot" | "appSaves" | "shortcuts"> & { id: AppPageId }) {
+  const { error, change, clear } = props.appSaves;
+  useClearOnLeave(clear);
+  const setApp = (patch: Partial<AppSettings>) => change({ ...props.snapshot.app, ...patch });
   return (
     <>
       <SaveError error={error} />

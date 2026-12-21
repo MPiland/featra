@@ -17,6 +17,7 @@ import { useInboxApp } from "./components/inbox/useInboxApp.ts";
 import { AppDialogs } from "./components/AppDialogs.tsx";
 import { ProjectSwitcher } from "./components/ProjectSwitcher.tsx";
 import { SettingsView } from "./components/settings/SettingsView.tsx";
+import { useAppSaves } from "./components/settings/use-saves.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { TitleBar } from "./components/TitleBar.tsx";
 import { UatNavContext, useUatApp } from "./components/uat/uat-nav.tsx";
@@ -135,9 +136,10 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
     },
     [projects, projectActions, openSetup, open],
   );
-  // Settings saves app settings and shows here what the host stored (BUG-32); the host applies them at once (the close
+  // A change to app settings shows here at once, then what the host stored (BUG-32); the host applies them (the close
   // button too), the UI applies the theme.
-  const changeAppSettings = useCallback((app: AppSettings) => setSettings((s) => ({ ...s, app })), []);
+  const showAppSettings = useCallback((app: AppSettings) => setSettings((s) => ({ ...s, app })), []);
+  const appSaves = useAppSaves(bridge, showAppSettings);
 
   const actions = useMenuActions(bridge, {
     projectActions,
@@ -252,7 +254,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                   projectKey={`${projects.current?.dir ?? ""}:${projectSettingsOpened}`}
                   page={settingsPage}
                   onPage={setSettingsPage}
-                  onAppChange={changeAppSettings}
+                  appSaves={appSaves}
                   shortcuts={shortcuts}
                   onSetUp={reopenSetup}
                   version={info?.version}

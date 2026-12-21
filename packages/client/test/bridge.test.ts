@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   browserBridge,
   DEFAULT_APP_SETTINGS,
+  SAVE_FAILED_REASONS,
   DEFAULT_UI_STATE,
   normalizeAppSettings,
   normalizeUiState,
@@ -74,6 +75,20 @@ describe("browser bridge", () => {
     const app = { ...DEFAULT_APP_SETTINGS, theme: "dark" } as const;
     await browserBridge(fake).settings.saveApp(app);
     expect((await browserBridge(fake).settings.load()).app).toEqual(app);
+  });
+
+  it("a save the page's storage refuses answers with what is stored and a short reason (BUG-32)", async () => {
+    const stored = { ...DEFAULT_APP_SETTINGS, theme: "light" } as const;
+    const fake = {
+      getItem: () => JSON.stringify(stored),
+      setItem: () => {
+        throw new DOMException("Setting the value of 'featra.settings' exceeded the quota.", "QuotaExceededError");
+      },
+    } as unknown as Storage;
+    expect(await browserBridge(fake).settings.saveApp({ ...stored, theme: "dark" })).toEqual({
+      app: stored,
+      error: SAVE_FAILED_REASONS.browser,
+    });
   });
 
   it("has no project folders: an empty list, and every folder action says so (STORY-19)", async () => {

@@ -13,6 +13,7 @@ import {
 import { configFile, CONFIG_PATH, isMissing, writeConfigValue } from "@featra/server/config-writer";
 import { createJsonStore, type JsonStore, type JsonStoreIo } from "@featra/server/json-store";
 import { createProjectSwitches, isProjectSwitch } from "@featra/server/project-switches";
+import { saveFailedReason } from "./save-failed.ts";
 
 export type SettingsStore = JsonStore<AppSettings>;
 
@@ -47,18 +48,20 @@ export function createSettingsStore(dir: string, io?: JsonStoreIo): SettingsStor
 /**
  * Stores new app settings, then applies them (BUG-32). A save that fails, after the store's retries, applies nothing:
  * the answer has the settings still stored (`current` once the save has failed, so a save queued before it counts) and
- * why, so Settings shows the saved value and says it wasn't saved.
+ * a short reason (save-failed.ts), so Settings shows the saved value and says it wasn't saved; `log` gets the full error.
  */
 export async function saveAppSettings(
   store: SettingsStore,
   current: () => AppSettings,
   next: AppSettings,
   apply: (next: AppSettings) => void,
+  log: (line: string) => void,
 ): Promise<AppSettingsSave> {
   try {
     await store.save(next);
   } catch (err) {
-    return { app: current(), error: message(err) };
+    log(`App settings not saved: ${message(err)}`);
+    return { app: current(), error: saveFailedReason(err) };
   }
   apply(next);
   return { app: next, error: null };
@@ -105,14 +108,15 @@ async function readConfigSettings(projectDir: string): Promise<ProjectSettings> 
  * Overrides one work setting for the project, or removes the override (`null`): in its `.featra/config.yaml`, edited in
  * place by the server's config writer (a file that can't be read is left alone and its error returned), or in `dataDir`
  * for a switch only its user may turn on. A write that fails (BUG-32), after the stores' retries, answers with what the
- * files still hold and why (`saveError`), so Settings shows the saved value and says it wasn't saved.
+ * files still hold and a short reason (`saveError`), so Settings shows the saved value and says it wasn't saved; `log`
+ * gets the full error. `io` fakes the platform's file writes in tests.
  */
 export async function writeProjectValue<K extends WorkSettingKey>(
   projectDir: string,
   key: K,
   value: WorkSettings[K] | null,
   dataDir: string,
-  io?: JsonStoreIo,
+  { io, log = () => {} }: { io?: JsonStoreIo; log?: (line: string) => void } = {},
 ): Promise<ProjectSettings> {
   let error: string | null = null;
   try {
@@ -122,7 +126,8 @@ export async function writeProjectValue<K extends WorkSettingKey>(
       ({ error } = await writeConfigValue(projectDir, key, value, io));
     }
   } catch (err) {
-    return { ...(await readProjectSettings(projectDir, dataDir)), saveError: message(err) };
+    log(`Project setting not saved (${projectDir}): ${message(err)}`);
+    return { ...(await readProjectSettings(projectDir, dataDir)), saveError: saveFailedReason(err) };
   }
   const settings = await readProjectSettings(projectDir, dataDir);
   return error === null ? settings : { ...settings, error };

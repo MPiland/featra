@@ -109,7 +109,8 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
   // The server reads the app defaults from the data folder; it is told they changed (STORY-59: auto-merge turned on).
   // A save that fails applies nothing; the page is answered with what is stored and why (BUG-32).
   ipcMain.handle(IPC.settingsSaveApp, async (_e, next: unknown): Promise<AppSettingsSave> => {
-    const saved = await saveAppSettings(settings.store, settings.current, normalizeAppSettings(next), settings.apply);
+    const { store: stored, current, apply } = settings;
+    const saved = await saveAppSettings(stored, current, normalizeAppSettings(next), apply, (m) => log.info(m));
     if (saved.error === null) server.settingsChanged();
     return saved;
   });
@@ -126,7 +127,7 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
     if (!isOneOf(WORK_SETTING_KEYS, key)) return readProjectSettings(dir, dataDir);
     const valid = value === null ? null : normalizeWorkOverrides({ [key]: value })[key];
     if (valid === undefined) return readProjectSettings(dir, dataDir);
-    const written = await writeProjectValue(dir, key, valid, dataDir);
+    const written = await writeProjectValue(dir, key, valid, dataDir, { log: (m) => log.info(m) });
     if (!written.saveError) server.settingsChanged();
     return written;
   });

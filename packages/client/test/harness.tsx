@@ -77,6 +77,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
   let releaseWrites: () => void = noop;
   let openChat: (chat: string, project?: string) => void = noop;
   const writesReleased = new Promise<void>((r) => (releaseWrites = r));
+  const heldAppSaves: (() => void)[] = [];
 
   // The server's Work list per folder, and who is watching it.
   const workLists = new Map(Object.entries(host.work ?? {}));
@@ -136,6 +137,8 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
         checksForUpdates: host.checksForUpdates ?? true,
       }),
       saveApp: async (s) => {
+        if (host.slowAppSaves) await new Promise<void>((r) => heldAppSaves.push(r));
+        if (host.throwingSaves) throw new Error("Error invoking remote method 'settings:save-app'");
         if (host.failedSaves) return { app: appSaves.at(-1) ?? DEFAULT_APP_SETTINGS, error: host.failedSaves };
         appSaves.push(s);
         return { app: s, error: null };
@@ -143,6 +146,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
       loadProject: async (dir) => projectSettings(dir),
       setProjectValue: async (dir, key, value) => {
         if (host.slowProjectWrites) await writesReleased;
+        if (host.throwingSaves) throw new Error("Error invoking remote method 'settings:set-project-value'");
         if (host.failedSaves) return { ...projectSettings(dir), saveError: host.failedSaves };
         if (host.brokenProjects?.[dir]) return projectSettings(dir);
         const next: Record<string, unknown> = { ...projectFiles.get(dir) };
@@ -260,6 +264,8 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     list,
     setWindowState,
     releaseWrites: () => act(async () => releaseWrites()),
+    /** Lets the `n`th held app-settings save (from 0) answer, as the host is then. */
+    answerAppSave: (n: number) => act(async () => heldAppSaves[n]?.()),
     /** The user clicks a desktop notification: the host tells the page which chat it named. */
     clickNotification: (chat: string, dir?: string) => act(() => openChat(chat, dir)),
     /** Main says where the update stands (STORY-89): downloaded and ready, or none. */

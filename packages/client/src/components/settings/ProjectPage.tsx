@@ -30,7 +30,8 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
   const [loaded, setLoaded] = useState<{ dir: string; settings: ProjectSettings } | null>(null);
   const project = loaded && loaded.dir === dir ? loaded.settings : null;
   const page = useRef<HTMLDivElement>(null);
-  const saves = useSaves();
+  // Each change saves one key, so a failure that answers after a later change still says so.
+  const saves = useSaves({ sticky: true });
 
   useEffect(() => {
     let live = true;
@@ -66,6 +67,7 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
       saving: () => bridge.settings.setProjectValue(dir, key, value),
       stored: (settings) => setLoaded({ dir, settings }),
       why: (settings) => settings.saveError,
+      reload: () => bridge.settings.loadProject(dir),
     });
   const reset = async (key: WorkSettingKey) => {
     await set(key, null);
@@ -86,7 +88,8 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
           value={dir}
           options={projects.projects.map((p) => ({ value: p.dir, label: p.name }))}
           onChange={(next) => {
-            saves.clear();
+            // Saves to the project left behind answer for it, not for this one.
+            saves.restart();
             setDir(next);
           }}
         />

@@ -203,7 +203,25 @@ export interface AppSettingsSave {
 /** Why a change on Settings wasn't saved, over the page (BUG-32). */
 export const saveFailedText = (reason: string) => `Couldn't save: ${reason}`;
 
-/** Reads the host's answer to a save defensively; one with no settings in it keeps `fallback`. */
+/**
+ * The reasons Settings gives for a save that failed (BUG-32): short, and never the system's own error, which names
+ * the user's folders. The host picks one by the error's code and logs the full error.
+ */
+export const SAVE_FAILED_REASONS = {
+  busy: "another program is using the settings file. Try again.",
+  denied: "Featra isn't allowed to write the settings file.",
+  full: "the disk is full.",
+  other: "the settings file couldn't be written.",
+  /** The save itself failed to answer: the host or the page threw. */
+  unknown: "something went wrong. Try again.",
+  browser: "the browser's storage refused it.",
+} as const;
+
+/**
+ * Reads the host's answer to a save defensively. An answer with no settings in it (none at all, from a host that
+ * answered nothing before BUG-32, or a malformed one) is read as stored `fallback`, the settings that were sent, and
+ * an answer with no usable reason as a save that worked.
+ */
 export function normalizeAppSettingsSave(raw: unknown, fallback: AppSettings): AppSettingsSave {
   const r = record(raw);
   return {

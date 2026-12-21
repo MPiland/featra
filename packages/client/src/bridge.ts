@@ -2,13 +2,13 @@
  * The contract between the UI and its host. Electron's preload implements it; a plain browser (Vite dev, later
  * remote control) gets the fallback below. The UI never talks to Electron any other way.
  */
-import { errorMessage } from "@featra/work-format/guards";
 import { httpsLink } from "@featra/work-format/prs";
 import {
   DEFAULT_APP_SETTINGS,
   normalizeAppSettings,
   normalizeProjectSettings,
   normalizeSettingsSnapshot,
+  SAVE_FAILED_REASONS,
   type AppSettings,
   type AppSettingsSave,
   type ProjectSettings,
@@ -256,8 +256,9 @@ export function browserBridge(storage: Storage = window.localStorage): FeatraBri
         try {
           storage.setItem(SETTINGS_KEY, JSON.stringify(app));
           return { app, error: null };
-        } catch (err) {
-          return { app: readSettings(), error: errorMessage(err) };
+        } catch {
+          // Full, or turned off: the page keeps what is stored and says so (BUG-32).
+          return { app: readSettings(), error: SAVE_FAILED_REASONS.browser };
         }
       },
       loadProject: async (dir) => noProject(dir),

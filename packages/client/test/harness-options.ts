@@ -64,6 +64,10 @@ export interface HostOptions extends ChatHost, RolesHost {
    * (BUG-32): the host answers with what is stored and why. Mutable: a test deletes it to let writes through.
    */
   failedSaves?: string;
+  /** Every settings write throws instead of answering: the IPC call, or the host applying it, failed (BUG-32). */
+  throwingSaves?: boolean;
+  /** App-settings saves wait until `answerAppSave(n)`, each on its own, and only then pass or fail (BUG-32). */
+  slowAppSaves?: boolean;
   /** Config-file writes wait until `releaseWrites()`: a slow disk or IPC round trip. */
   slowProjectWrites?: boolean;
   /** Each folder's setup as the server would find it on disk. Default: set up ("ready"). */

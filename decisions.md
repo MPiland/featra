@@ -4885,10 +4885,30 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Fix, page side, one hook:** `useSaves` (components/settings/use-saves.tsx) runs every App page change and every
   Project Workflow change: show it, save, show what the host stored, and "Couldn't save: <reason>" over the page until
   the next change. An answer that lands after a later change started doesn't put its value back over that change. The
-  App page's error belongs to that page (keyed by page) and Project's is cleared on a project switch. The setup page's
-  workflow save reports `saveError` too.
+  setup page's workflow save reports `saveError` too.
 - **Fail-first:** `save-failed.test.tsx` before the page fix: "Tests 6 failed (6)", each at its
-  `findByRole("alert")` (no alert). `settings-save-failed.test.ts` before the host fix: "Tests 3 failed (3)"
-  (`saveAppSettings` didn't exist; `writeProjectValue` rejected with EPERM). After: "Tests 9 passed (9)".
+  `findByRole("alert")` (no alert). `settings-save-failed.test.ts` before the host fix: "Tests 3 failed (3)", but
+  only the project-override case failed on behaviour (`writeProjectValue` rejected with EPERM); the two app-settings
+  cases failed on the import, as `saveAppSettings` didn't exist yet. After: "Tests 9 passed (9)".
+- **Review (PR #163), choices:**
+  - _Errors: latest answer for app settings, sticky for project keys._ Each app-settings save sends every setting,
+    so it holds every change before it: the latest change's answer alone says whether they are saved, and sets or
+    clears the error. An earlier failure answering after a later save stored is stale, so it says nothing. A
+    project's overrides save one key at a time, so `useSaves({ sticky: true })` still shows a failure that answers
+    late: that key wasn't saved whatever came after.
+  - _One count of changes for all App pages._ The count lived in each App page, so a General save answering after a
+    change on Appearance put the old theme back. `useAppSaves` keeps it in the App, across pages and across leaving
+    Settings; a page's error is forgotten when the page goes. A Project switch calls `restart()`: saves started for
+    the old project are ignored when they answer, error and stored value alike.
+  - _A save that throws_ (the IPC call, main applying the settings, or reading the project back) says "Couldn't save:
+    something went wrong. Try again." and reloads what is stored.
+  - _No system errors on the page._ The host maps the error's code to a short reason (save-failed.ts, `isBusy` from
+    busy-retry.ts for EPERM/EBUSY: "another program is using the settings file. Try again."; EACCES/EROFS; ENOSPC;
+    anything else), since Node's messages name the user's folders. The full error goes to main.log. The copy lives
+    in the client (`SAVE_FAILED_REASONS`); the browser bridge says the browser's storage refused it. The UAT section
+    puts "Couldn't save:" before a refused save too.
+  - _Fail-first:_ `save-races.test.tsx` "5 failed (5)" (an alert from a stale save; the theme back to System; the page
+    left busy with the old project's answer; two throws with no alert), the host's reason tests "9 failed" (the raw
+    message, and nothing logged), the browser bridge's raw error and the UAT section's missing prefix. After: all pass.
 - **E2E:** `settings.spec.ts` makes `settings.json` a folder, so the rename that saves it fails on every platform
   (EISDIR, or EPERM after the retries on Windows), and checks Notifications goes back on with "Couldn't save:" shown.

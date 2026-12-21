@@ -59,3 +59,10 @@ Tests: `packages/client/test/components/settings/save-failed.test.tsx` (General,
 UAT; failed before the fix, 6 of 6), `apps/desktop/test/settings-save-failed.test.ts` (real stores, a rename that
 refuses with EPERM; failed before the fix, 3 of 3), and the e2e `settings.spec.ts` "BUG-32" test (CI). See
 decisions.md, 2026-12-21.
+
+Review (PR #163): app settings keep one count of changes in the App (`useAppSaves`), so a save answering after a change
+on another page doesn't put its value back, and only the latest answer sets or clears the error; project overrides keep
+a late failure (`sticky`), and a project switch ignores saves still running for the old one. A save that throws says so
+and reloads what is stored. The page shows a short reason, never the system's message (save-failed.ts); main.log keeps
+the full error. Tests: `save-races.test.tsx` (failed before, 5 of 5), the host's reason tests and the browser bridge's
+refused save.
