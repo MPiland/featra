@@ -2,7 +2,7 @@
 id: BUG-52
 type: bug
 title: Evidence-files scan-count test fails under a loaded gate
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-52-evidence-scan-count
-pr: 168
+pr: "168"
 created: 2026-12-02T23:00:00Z
 history:
   - at: 2026-12-02T23:00:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-21T17:55:50Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T17:55:50Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -34,8 +44,7 @@ second scan, but this is not confirmed. STORY-84 found it and does not touch the
 ## Acceptance criteria
 
 - [x] The cause is found and recorded in Notes. A regression test fails before the fix.
-- [ ] The test passes 20 full gate runs in a row, with its assertions and waits unchanged.
-  - Run instead: 20 loaded runs of the file alongside a 3-worker server suite, plus one full gate pass.
+- [ ] The test passes 20 full gate runs in a row, with its assertions and waits unchanged. - Run instead: 20 loaded runs of the file alongside a 3-worker server suite, plus one full gate pass.
 
 ## Tasks
 
@@ -57,3 +66,4 @@ second scan, but this is not confirmed. STORY-84 found it and does not touch the
   run. Instead the file ran 20 times in a row, each while the full server suite ran alongside with the gate's 3 workers
   (and another session's tests on the same PC): 20 of 20 passed, both tests every time. One full server-suite run with
   3 workers also passed (1774 tests), and so did one full pre-commit gate.
+- 2026-12-21: the user accepted the loaded-run proof in place of 20 full gate runs.
