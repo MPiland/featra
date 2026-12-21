@@ -12,7 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-34-git-lock-wait
-pr: null
+pr: "162"
 created: 2026-11-18T22:30:00Z
 history:
   - at: 2026-11-18T22:30:00Z
