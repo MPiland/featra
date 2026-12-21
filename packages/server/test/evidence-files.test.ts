@@ -199,6 +199,7 @@ async function countedWatch(slow = false) {
   const { stop } = await watches.watch(repo.main, () => {});
   // A new watch looks once more a settle time after its first scan starts its watchers (BUG-12). A read that outlasts
   // that time would count that look, so counting starts once it has run.
+  // This wait depends on that rescan in work-watch.ts (the BUG-12 rewatch): a hang here means that rescan changed.
   await lookedAgain;
   await watches.shown(repo.main);
   const shown: typeof watches.shown = async (dir) => {

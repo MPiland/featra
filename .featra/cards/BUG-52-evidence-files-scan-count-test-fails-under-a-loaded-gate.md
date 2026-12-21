@@ -34,7 +34,8 @@ second scan, but this is not confirmed. STORY-84 found it and does not touch the
 ## Acceptance criteria
 
 - [x] The cause is found and recorded in Notes. A regression test fails before the fix.
-- [x] The test passes 20 full gate runs in a row, with its assertions and waits unchanged.
+- [ ] The test passes 20 full gate runs in a row, with its assertions and waits unchanged.
+  - Run instead: 20 loaded runs of the file alongside a 3-worker server suite, plus one full gate pass.
 
 ## Tasks
 
@@ -49,10 +50,10 @@ second scan, but this is not confirmed. STORY-84 found it and does not touch the
   The test counted scans from the moment the watch answered. When its reads and open took longer than 50 ms, as on a
   loaded machine, that look landed inside the count: "expected 2 to be 1". A probe that dropped every file event
   before the watch heard it still saw the second scan exactly 50 ms after the answer, so no file event starts it.
-- Fix: the test waits for that look before it counts (countedWatch in vidence-files.test.ts). Its assertions and
+- Fix: the test waits for that look before it counts (`countedWatch` in `evidence-files.test.ts`). Its assertions and
   waits are unchanged. Regression: "scans nothing for a read however long it takes, on a busy machine too (BUG-52)",
   which holds the read back three settle times; before the fix it failed with "expected 2 to be 1".
 - Proof (BUG-52 developer): a full gate takes about 28 minutes for the server suite alone on this PC, so 20 were not
   run. Instead the file ran 20 times in a row, each while the full server suite ran alongside with the gate's 3 workers
   (and another session's tests on the same PC): 20 of 20 passed, both tests every time. One full server-suite run with
-  3 workers also passed (1774 tests).
+  3 workers also passed (1774 tests), and so did one full pre-commit gate.
