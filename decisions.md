@@ -5101,3 +5101,5 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   app's own `createSettingsStore` makes a fresh profile's first save. Only the timing is arranged: the save starts
   after the poll's first read. With the old read (`JSON.parse(await readFile(...))`), both tests failed with
   "Error: ENOENT: no such file or directory, open '…\settings.json'", as on CI. With the fix, both pass.
+- **Proof:** soak of `settings.spec.ts` at 83dda7c6, no retries: Ubuntu run 50863500528, 30 runs, 180 of 180 passed;
+  Windows run 50863506282, 20 runs, 120 of 120 passed.

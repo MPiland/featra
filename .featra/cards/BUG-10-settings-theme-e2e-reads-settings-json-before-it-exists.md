@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-10-theme-settings-file
-pr: null
+pr: 169
 created: 2026-11-09T14:10:00Z
 history:
   - at: 2026-11-09T14:10:00Z
@@ -42,7 +42,7 @@ and the Gate passed in the same run. STORY-21 doesn't change this test or the se
 
 - [x] The cause is found and recorded in Notes: whether `expect.poll` stops on a thrown error, or the app writes the
   file late. If the product is wrong, a regression test fails before the fix.
-- [ ] The test passes 20 runs in a row on E2E (Ubuntu), with its assertions unchanged.
+- [x] The test passes 20 runs in a row on E2E (Ubuntu), with its assertions unchanged.
 
 ## Tasks
 
@@ -71,3 +71,5 @@ and the Gate passed in the same run. STORY-21 doesn't change this test or the se
 - Fail-first: `apps/desktop/test/e2e-settings-file.test.ts` polls with Playwright's own `expect.poll` while the app's
   `createSettingsStore` makes the first save. With the old read both tests failed with "Error: ENOENT: no such file
   or directory"; with the fix both pass.
+- Proof: soak of `settings.spec.ts` at 83dda7c6, no retries. Ubuntu (ubuntu-24.04), run 50863500528, 30 runs: 180 of
+  180 passed. Windows (windows-2025), run 50863506282, 20 runs: 120 of 120 passed. PR #169.
