@@ -4,25 +4,14 @@ import { expect, test, type Locator, type Page } from "./fixtures.ts";
 import { closeFromOs, exited, launch, tempProject, tempUserData, trayExists, windowVisible } from "./app.ts";
 import { labelOf, pressShortcut } from "./keys.ts";
 import { mac } from "./mac.ts";
+import { readSettings, settingsFile } from "./settings-file.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 
 /**
  * STORY-20: Settings, in the real app. Only the platform is faked: the userData and project folders are temporary,
- * and FEATRA_E2E_TRAY says whether the desktop has a tray.
+ * and FEATRA_E2E_TRAY says whether the desktop has a tray. Settings shows a change at once and saves it after
+ * (use-saves.tsx), so the files are read with `expect.poll` until the save lands (BUG-10).
  */
-const settingsFile = (dir: string) => join(dir, "settings.json");
-/**
- * The stored settings, or none while a fresh profile has no file yet: the first save lands a moment after the click,
- * and a poll whose read throws fails at once instead of trying again.
- */
-const readSettings = async (dir: string): Promise<Record<string, unknown>> => {
-  try {
-    return JSON.parse(await readFile(settingsFile(dir), "utf8"));
-  } catch (err) {
-    if (err instanceof Error && "code" in err && err.code === "ENOENT") return {};
-    throw err;
-  }
-};
 const dataTheme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? "system");
 const pages = (page: Page) => page.getByRole("navigation", { name: "Settings pages" });
 /** macOS keeps a closed app in the Dock and shows no tray icon; the others keep it in the tray. */
@@ -157,7 +146,7 @@ test.describe("STORY-20: Settings", () => {
       await expect(row.getByText(/^Overridden/)).toHaveCount(0);
       await expect(progress.getByRole("radio", { name: "Stories" })).toBeChecked();
       await expect(progress.getByRole("radio", { name: "Stories" })).toBeFocused();
-      expect(await readFile(project.config, "utf8")).toBe(before);
+      await expect.poll(() => readFile(project.config, "utf8")).toBe(before);
       // App settings stayed in the user's config folder; the project's file never held them.
       await expect
         .poll(() => readFile(settingsFile(profile.dir), "utf8").catch(() => ""))
