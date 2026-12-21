@@ -2,7 +2,7 @@
 id: BUG-68
 type: bug
 title: A feature's records can be lost when its checkout is removed
-status: In Progress
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Progress
     by: session:bug-68
+  - at: 2026-12-21T03:11:03Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T03:11:03Z
+    field: status
+    from: In Progress
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -35,9 +45,10 @@ For example, the Dev Lead marks changes handled, the worktree is removed, and th
 
 ## Acceptance criteria
 
-- [x] An Accept recorded after a failed merge, handled, dismissed or asked changes, and the Dev Lead's summary all land
-      on the feature branch even when it is checked out in another worktree.
+- [x] An Accept recorded after a failed merge, handled, dismissed or asked changes, and the Dev Lead's summary all land on the feature branch even when it is checked out in another worktree.
 - [x] A regression test that removes that worktree after the write fails before the fix.
+
+## Tasks
 
 ## Notes
 
