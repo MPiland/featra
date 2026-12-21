@@ -5,12 +5,13 @@ import {
   normalizeAppSettings,
   normalizeWorkOverrides,
   type AppSettings,
+  type AppSettingsSave,
   type ProjectSettings,
   type WorkSettingKey,
   type WorkSettings,
 } from "@featra/client/bridge";
 import { configFile, CONFIG_PATH, isMissing, writeConfigValue } from "@featra/server/config-writer";
-import { createJsonStore, type JsonStore } from "@featra/server/json-store";
+import { createJsonStore, type JsonStore, type JsonStoreIo } from "@featra/server/json-store";
 import { createProjectSwitches, isProjectSwitch } from "@featra/server/project-switches";
 
 export type SettingsStore = JsonStore<AppSettings>;
@@ -23,8 +24,8 @@ export type SettingsStore = JsonStore<AppSettings>;
  * The theme used to live in `ui-state.json` (STORY-18). A profile with no settings file yet takes the theme from there,
  * once, so a pinned theme survives the move.
  */
-export function createSettingsStore(dir: string): SettingsStore {
-  const store = createJsonStore(dir, "settings.json", normalizeAppSettings);
+export function createSettingsStore(dir: string, io?: JsonStoreIo): SettingsStore {
+  const store = createJsonStore(dir, "settings.json", normalizeAppSettings, io);
   return {
     ...store,
     file: store.file,
@@ -41,6 +42,26 @@ export function createSettingsStore(dir: string): SettingsStore {
       }
     },
   };
+}
+
+/**
+ * Stores new app settings, then applies them (BUG-32). A save that fails, after the store's retries, applies nothing:
+ * the answer has the settings still stored (`current` once the save has failed, so a save queued before it counts) and
+ * why, so Settings shows the saved value and says it wasn't saved.
+ */
+export async function saveAppSettings(
+  store: SettingsStore,
+  current: () => AppSettings,
+  next: AppSettings,
+  apply: (next: AppSettings) => void,
+): Promise<AppSettingsSave> {
+  try {
+    await store.save(next);
+  } catch (err) {
+    return { app: current(), error: message(err) };
+  }
+  apply(next);
+  return { app: next, error: null };
 }
 
 const exists = (file: string) =>
@@ -83,19 +104,26 @@ async function readConfigSettings(projectDir: string): Promise<ProjectSettings> 
 /**
  * Overrides one work setting for the project, or removes the override (`null`): in its `.featra/config.yaml`, edited in
  * place by the server's config writer (a file that can't be read is left alone and its error returned), or in `dataDir`
- * for a switch only its user may turn on.
+ * for a switch only its user may turn on. A write that fails (BUG-32), after the stores' retries, answers with what the
+ * files still hold and why (`saveError`), so Settings shows the saved value and says it wasn't saved.
  */
 export async function writeProjectValue<K extends WorkSettingKey>(
   projectDir: string,
   key: K,
   value: WorkSettings[K] | null,
   dataDir: string,
+  io?: JsonStoreIo,
 ): Promise<ProjectSettings> {
-  if (isProjectSwitch(key)) {
-    await createProjectSwitches(dataDir).write(projectDir, key, typeof value === "boolean" ? value : null);
-    return readProjectSettings(projectDir, dataDir);
+  let error: string | null = null;
+  try {
+    if (isProjectSwitch(key)) {
+      await createProjectSwitches(dataDir).write(projectDir, key, typeof value === "boolean" ? value : null);
+    } else {
+      ({ error } = await writeConfigValue(projectDir, key, value, io));
+    }
+  } catch (err) {
+    return { ...(await readProjectSettings(projectDir, dataDir)), saveError: message(err) };
   }
-  const { error } = await writeConfigValue(projectDir, key, value);
   const settings = await readProjectSettings(projectDir, dataDir);
   return error === null ? settings : { ...settings, error };
 }

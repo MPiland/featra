@@ -135,14 +135,9 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
     },
     [projects, projectActions, openSetup, open],
   );
-  // The host stores app settings and applies them at once (the close button too); the UI applies the theme.
-  const changeAppSettings = useCallback(
-    (app: AppSettings) => {
-      setSettings((s) => ({ ...s, app }));
-      void bridge.settings.saveApp(app);
-    },
-    [bridge],
-  );
+  // Settings saves app settings and shows here what the host stored (BUG-32); the host applies them at once (the close
+  // button too), the UI applies the theme.
+  const changeAppSettings = useCallback((app: AppSettings) => setSettings((s) => ({ ...s, app })), []);
 
   const actions = useMenuActions(bridge, {
     projectActions,

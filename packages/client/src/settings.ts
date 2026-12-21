@@ -190,6 +190,26 @@ export interface ProjectSettings {
   overrides: WorkOverrides;
   /** Set when `.featra/config.yaml` can't be read; Settings shows it and changes nothing. */
   error: string | null;
+  /** Set when the change just made couldn't be saved (BUG-32): the overrides are what the files still hold. */
+  saveError?: string;
+}
+
+/** What the host answers to a save of app settings: what is stored, and why the save failed, or null (BUG-32). */
+export interface AppSettingsSave {
+  app: AppSettings;
+  error: string | null;
+}
+
+/** Why a change on Settings wasn't saved, over the page (BUG-32). */
+export const saveFailedText = (reason: string) => `Couldn't save: ${reason}`;
+
+/** Reads the host's answer to a save defensively; one with no settings in it keeps `fallback`. */
+export function normalizeAppSettingsSave(raw: unknown, fallback: AppSettings): AppSettingsSave {
+  const r = record(raw);
+  return {
+    app: isRecord(r.app) ? normalizeAppSettings(r.app) : fallback,
+    error: typeof r.error === "string" && r.error ? r.error : null,
+  };
 }
 
 /**
@@ -232,5 +252,6 @@ export function normalizeProjectSettings(raw: unknown, dir: string): ProjectSett
     dir,
     overrides: normalizeWorkOverrides(r.overrides),
     error: typeof r.error === "string" && r.error ? r.error : null,
+    ...(typeof r.saveError === "string" && r.saveError ? { saveError: r.saveError } : {}),
   };
 }

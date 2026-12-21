@@ -7,6 +7,7 @@ import {
   IPC,
   normalizeEndpoint,
   normalizeAppSettings,
+  normalizeAppSettingsSave,
   createAnnotationsReader,
   normalizeAgentState,
   normalizeBrowserState,
@@ -73,7 +74,8 @@ const bridge: FeatraBridge = {
   settings: {
     load: async () => normalizeSettingsSnapshot(await ipcRenderer.invoke(IPC.settingsLoad)),
     saveApp: async (settings) => {
-      await ipcRenderer.invoke(IPC.settingsSaveApp, normalizeAppSettings(settings));
+      const app = normalizeAppSettings(settings);
+      return normalizeAppSettingsSave(await ipcRenderer.invoke(IPC.settingsSaveApp, app), app);
     },
     loadProject: async (dir) => normalizeProjectSettings(await ipcRenderer.invoke(IPC.settingsLoadProject, dir), dir),
     setProjectValue: async (dir, key, value) =>

@@ -4867,3 +4867,28 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   event`: "AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times"). After: "Tests
   11 passed (11)" with `troubleshoot.test.ts`.
 - No CHANGELOG line: log lines only.
+
+## 2026-12-21 — BUG-32: a setting that wasn't saved goes back, and Settings says why (developer)
+
+- **Cause:** Settings showed each change at once and never read the save's answer. App settings: `App.tsx` sent
+  `saveApp` without waiting, and main's `apply` set its in-memory settings (the close button among them) before
+  `settingsStore.save`; a save that failed after JsonStore's retries rejected the IPC call, and nothing caught it.
+  Project settings: a failed config or project-switches write rejected `setProjectValue`, and `ProjectPage` kept
+  the value it had shown. The UAT section (`useSection.change`) put the saved value back on a refusal but never
+  rendered the error. Checks, Proof, Pull requests and Roles already showed theirs.
+- **Fix, host side:** `saveAppSettings` (settings-store.ts) stores first and applies only what was stored; a failed
+  save applies nothing and answers `{ app, error }` with the settings still stored, read when the save failed so a save
+  queued before it counts. `saveApp` now answers that
+  `AppSettingsSave` instead of `void`; main tells the server only after a save that worked. `writeProjectValue`
+  catches a failed write and answers what the files still hold with `saveError`. `saveError` is kept apart from
+  `error` (a config file that can't be read), which disables the page: a failed save is not a broken file.
+- **Fix, page side, one hook:** `useSaves` (components/settings/use-saves.tsx) runs every App page change and every
+  Project Workflow change: show it, save, show what the host stored, and "Couldn't save: <reason>" over the page until
+  the next change. An answer that lands after a later change started doesn't put its value back over that change. The
+  App page's error belongs to that page (keyed by page) and Project's is cleared on a project switch. The setup page's
+  workflow save reports `saveError` too.
+- **Fail-first:** `save-failed.test.tsx` before the page fix: "Tests 6 failed (6)", each at its
+  `findByRole("alert")` (no alert). `settings-save-failed.test.ts` before the host fix: "Tests 3 failed (3)"
+  (`saveAppSettings` didn't exist; `writeProjectValue` rejected with EPERM). After: "Tests 9 passed (9)".
+- **E2E:** `settings.spec.ts` makes `settings.json` a folder, so the rename that saves it fails on every platform
+  (EISDIR, or EPERM after the retries on Windows), and checks Notifications goes back on with "Couldn't save:" shown.

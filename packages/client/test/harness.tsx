@@ -135,10 +135,15 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
         closeToTray: host.closeToTray === undefined ? { available: true, place: "tray" } : host.closeToTray,
         checksForUpdates: host.checksForUpdates ?? true,
       }),
-      saveApp: async (s) => void appSaves.push(s),
+      saveApp: async (s) => {
+        if (host.failedSaves) return { app: appSaves.at(-1) ?? DEFAULT_APP_SETTINGS, error: host.failedSaves };
+        appSaves.push(s);
+        return { app: s, error: null };
+      },
       loadProject: async (dir) => projectSettings(dir),
       setProjectValue: async (dir, key, value) => {
         if (host.slowProjectWrites) await writesReleased;
+        if (host.failedSaves) return { ...projectSettings(dir), saveError: host.failedSaves };
         if (host.brokenProjects?.[dir]) return projectSettings(dir);
         const next: Record<string, unknown> = { ...projectFiles.get(dir) };
         if (value === null) delete next[key];

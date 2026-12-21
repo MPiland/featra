@@ -19,6 +19,11 @@ export function ProjectUat({ checks, dir }: { checks: ChecksBridge; dir: string 
   return (
     <section className="settings-group" aria-label={UAT_COPY.view}>
       <h3>{UAT_COPY.view}</h3>
+      {view.error && (
+        <p role="alert" className="setting-error">
+          {view.error}
+        </p>
+      )}
       <SettingsGroup>
         <SettingRow id="uat-on" label={UAT_COPY.setting} help={UAT_COPY.settingHint}>
           {(aria) => (

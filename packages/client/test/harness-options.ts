@@ -59,6 +59,11 @@ export interface HostOptions extends ChatHost, RolesHost {
   projectFiles?: Record<string, WorkOverrides>;
   /** A project whose config file can't be read: its error. */
   brokenProjects?: Record<string, string>;
+  /**
+   * Every settings write fails with this reason, as a disk that still refuses the save after the store's retries does
+   * (BUG-32): the host answers with what is stored and why. Mutable: a test deletes it to let writes through.
+   */
+  failedSaves?: string;
   /** Config-file writes wait until `releaseWrites()`: a slow disk or IPC round trip. */
   slowProjectWrites?: boolean;
   /** Each folder's setup as the server would find it on disk. Default: set up ("ready"). */

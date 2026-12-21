@@ -2,6 +2,7 @@
  * The contract between the UI and its host. Electron's preload implements it; a plain browser (Vite dev, later
  * remote control) gets the fallback below. The UI never talks to Electron any other way.
  */
+import { errorMessage } from "@featra/work-format/guards";
 import { httpsLink } from "@featra/work-format/prs";
 import {
   DEFAULT_APP_SETTINGS,
@@ -9,6 +10,7 @@ import {
   normalizeProjectSettings,
   normalizeSettingsSnapshot,
   type AppSettings,
+  type AppSettingsSave,
   type ProjectSettings,
   type SettingsSnapshot,
   type WorkSettingKey,
@@ -83,8 +85,11 @@ export interface FeatraBridge {
   readonly settings: {
     /** App settings, what the close button can do here, and the projects the Project scope can pick from. */
     load: () => Promise<SettingsSnapshot>;
-    /** Stores app settings; the host applies them at once (the close button among them, without a restart). */
-    saveApp: (settings: AppSettings) => Promise<void>;
+    /**
+     * Stores app settings; the host applies them at once (the close button among them, without a restart). Answers
+     * with what is stored: on a failed save (BUG-32), the settings as they were and why.
+     */
+    saveApp: (settings: AppSettings) => Promise<AppSettingsSave>;
     /** A project's overrides, read from its `.featra/config.yaml`. */
     loadProject: (dir: string) => Promise<ProjectSettings>;
     /** Overrides one work setting in the project's config file, or removes the override (`null`). */
@@ -247,7 +252,13 @@ export function browserBridge(storage: Storage = window.localStorage): FeatraBri
     settings: {
       load: async () => normalizeSettingsSnapshot({ app: readSettings(), closeToTray: null, checksForUpdates: false }),
       async saveApp(settings) {
-        storage.setItem(SETTINGS_KEY, JSON.stringify(normalizeAppSettings(settings)));
+        const app = normalizeAppSettings(settings);
+        try {
+          storage.setItem(SETTINGS_KEY, JSON.stringify(app));
+          return { app, error: null };
+        } catch (err) {
+          return { app: readSettings(), error: errorMessage(err) };
+        }
       },
       loadProject: async (dir) => noProject(dir),
       setProjectValue: async (dir) => noProject(dir),
