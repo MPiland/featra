@@ -12,7 +12,7 @@ model: opus
 reasoning: null
 sessions: []
 branch: claude/bug-32-settings-failed-save
-pr: null
+pr: https://github.com/MPiland/featra/pull/163
 created: 2026-11-18T20:39:26Z
 history:
   - at: 2026-11-18T20:39:26Z
