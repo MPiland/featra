@@ -2,7 +2,7 @@
 id: BUG-10
 type: bug
 title: Settings theme e2e reads settings.json before it exists
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-10-theme-settings-file
-pr: 169
+pr: "169"
 created: 2026-11-09T14:10:00Z
 history:
   - at: 2026-11-09T14:10:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:dev-lead
+  - at: 2026-12-21T18:40:43Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T18:40:43Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -40,8 +50,7 @@ and the Gate passed in the same run. STORY-21 doesn't change this test or the se
 
 ## Acceptance criteria
 
-- [x] The cause is found and recorded in Notes: whether `expect.poll` stops on a thrown error, or the app writes the
-  file late. If the product is wrong, a regression test fails before the fix.
+- [x] The cause is found and recorded in Notes: whether `expect.poll` stops on a thrown error, or the app writes the file late. If the product is wrong, a regression test fails before the fix.
 - [x] The test passes 20 runs in a row on E2E (Ubuntu), with its assertions unchanged.
 
 ## Tasks
