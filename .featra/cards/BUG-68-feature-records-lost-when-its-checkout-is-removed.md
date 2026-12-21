@@ -51,3 +51,5 @@ For example, the Dev Lead marks changes handled, the worktree is removed, and th
   tests failed with the card left modified in the worktree.
 - The feature PR's record (`feature-pr.ts`) still uses `writeFeature` outside UAT, as ADR 0063 chose; a lost PR record
   is found again by Create PR. See decisions.md.
+- Review fixes (PR #161): the same test file now covers a commit git refuses. Nothing is recorded, the checkout's card
+  is put back, and the caller hears why. A mutation check shows these tests fail without the restore or the throw.

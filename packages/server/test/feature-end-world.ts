@@ -66,6 +66,8 @@ export interface FeatureWorld {
   allowed: AllowedProjects;
   features: FeatureEnd;
   notices: { chat: string; notice: Notice }[];
+  /** What the feature end logged. */
+  logs: string[];
   /** How many of the next notices fail to post. */
   notifyFails: number;
   /** Runs once, as the next job enters the card lane. */
@@ -142,7 +144,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
       now: w.clock.now,
       timers: w.clock.timers,
       lane,
-      log: () => {},
+      log: (message) => w.logs.push(message),
       ghCommand: w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
       checkTimeoutMs,
@@ -228,6 +230,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
 
   beforeEach(async () => {
     w.notices = [];
+    w.logs = [];
     w.notifyFails = 0;
     w.beforeLane = null;
     w.repo = await cardRepo();

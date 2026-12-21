@@ -4891,3 +4891,19 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   After: "Tests 56 passed (56)" with `feature-changes`, `own-commits`, `own-commits-accept`, `feature-approve`,
   `review-watch` and `review-changes`.
 - **CHANGELOG:** Fixed, records kept when the worktree with the feature's branch is removed.
+
+### Review fixes (PR #161)
+
+- **The refused-commit paths are tested.** `feature-records-checkout.test.ts` adds a pre-commit hook that refuses,
+  with the branch checked out in a worktree. The Accept after a failed merge is logged as not recorded, the merge's
+  error is still the answer, and the branch has no Accept (feature-end-world now keeps the feature end's log lines). A
+  changes ask answers `{ recorded: false }` after its retry. Handled, Dismiss and the summary reject with the
+  not-committed message. In each case the checkout's card is as it was and nothing is uncommitted. These behaviours are
+  new, so there is no fail-first. Mutation check instead: without `commitFeature`'s restore, "Tests 5 failed | 5
+  passed (10)", each "expected '---\nid: FEAT-1…' to be '---\nid: FEAT-1…'". Without its throw, the same 5 failed:
+  "expected [] to deep equally contain StringContaining{…}", "expected { recorded: true } to deeply equal { recorded:
+  false }", and "promise resolved … instead of rejecting" for handled, Dismiss and the summary. With both: "Tests 10
+  passed (10)".
+- **The not-committed message moved** from `UAT_MESSAGES` to `FEATURE_END_MESSAGES`, text unchanged, since it is no
+  longer UAT's alone. `commitFeature`'s comment states the rule rather than listing callers.
+- **CHANGELOG:** the line also says that if git won't take the commit, nothing is saved and Featra says why.

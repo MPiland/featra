@@ -5,7 +5,7 @@
  * commit the scan read (merge-git's `commitCardOn`), so no checkout is touched and nothing committed meanwhile is lost.
  */
 import { readFile } from "node:fs/promises";
-import { FEATURE_END_MESSAGES, UAT_MESSAGES, type Card, type ProjectConfig } from "@featra/work-format";
+import { FEATURE_END_MESSAGES, type Card, type ProjectConfig } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { locationKey } from "./collect.ts";
@@ -80,11 +80,9 @@ export async function lookAtLanded(git: MergeGit, scan: Scan | null, id: string)
 
 /**
  * Writes `text` as the feature's card and commits it, with only that file in the commit, where its branch is checked
- * out too (STORY-94, ADR 0063): the UAT run's results, the Accept and the PR of a feature merging after UAT are on the
- * branch, so its checks run on them, its merge has them, and the checkout is left with nothing in the way of switching
- * to the base afterwards. The Accept after a failed merge, the changes asked, handled or dismissed and the Dev Lead's
- * summary are committed so too (BUG-68): an edit left in a checkout is lost when that checkout is removed. Throws, with
- * the card put back, when git refuses.
+ * out too (ADR 0063). A record that must be on the feature's branch goes this way: its checks run on it, its merge has
+ * it, the checkout has nothing in the way of switching to the base, and removing the checkout loses nothing. Throws,
+ * with the card put back, when git refuses.
  */
 export async function commitFeature(git: MergeGit, look: FeatureLook, text: string, message: string): Promise<void> {
   if (!look.root) return writeFeature(git, look, text, message);
@@ -101,7 +99,7 @@ export async function commitFeature(git: MergeGit, look: FeatureLook, text: stri
 export class CommitRefused extends ApiError {
   readonly said: string;
   constructor(id: string, said: string) {
-    super(UAT_MESSAGES.notCommitted(id, said));
+    super(FEATURE_END_MESSAGES.notCommitted(id, said));
     this.said = said;
   }
 }
