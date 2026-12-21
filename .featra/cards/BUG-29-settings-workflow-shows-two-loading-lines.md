@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-29-settings-one-loading
-pr: null
+pr: 164
 created: 2026-11-17T13:08:40Z
 history:
   - at: 2026-11-17T13:08:40Z
