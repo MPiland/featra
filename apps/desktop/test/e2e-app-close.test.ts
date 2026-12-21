@@ -1,0 +1,218 @@
+import { EventEmitter } from "node:events";
+import { mkdir, mkdtemp, readFile, rm, writeFile, appendFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as KeptLogs from "../e2e/kept-logs.ts";
+
+/**
+ * The e2e harness's close of an app (BUG-84, BUG-47). Playwright is faked (the platform): its ElectronApplication,
+ * whose close asks the app to quit and then waits for its process to close, without a time limit. The harness's real
+ * `traceUntilClosed`, its `close` and `closeLeftRunning` run against it, on a real profile folder and output folder.
+ */
+const info = { status: "passed", expectedStatus: "passed", annotations: [] as { type: string }[], outputDir: "" };
+vi.mock("@playwright/test", () => ({
+  test: { info: () => ({ ...info, outputPath: (p: string) => join(info.outputDir, p) }) },
+}));
+vi.mock("../e2e/kept-logs.ts", async (real) => ({
+  ...(await real<typeof KeptLogs>()),
+  logFolders: (outputDir: string, n: number) => [join(outputDir, `electron-${n}-logs`)],
+}));
+
+const { closeLeftRunning, keptFiles, traceUntilClosed } = await import("../e2e/evidence.ts");
+const { closeWithin, hungMessage } = await import("../e2e/app-close.ts");
+type App = Parameters<typeof traceUntilClosed>[0];
+
+let profile = "";
+let output = "";
+const mainLog = () => join(profile, "logs", "main.log");
+
+beforeEach(async () => {
+  profile = await mkdtemp(join(tmpdir(), "featra-close-profile-"));
+  output = await mkdtemp(join(tmpdir(), "featra-close-output-"));
+  info.outputDir = output;
+  info.annotations = [];
+  await mkdir(join(profile, "logs"));
+  await writeFile(mainLog(), "2026-12-21T16:39:51.443Z Server: Page connected\n");
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await rm(profile, { recursive: true, force: true });
+  await rm(output, { recursive: true, force: true });
+});
+
+type Quit = "exits" | "hangs" | "exits-unreported";
+
+/**
+ * Playwright's app. `quit` is what its close meets: an app that exits, one whose quit never ends (the process stays),
+ * or one that exits while Playwright's close never returns (something still holds its output). Its close writes "Quitting" to the log as the app's quit
+ * does. Its `process()` throws once the process has exited, as Playwright's does (BUG-55).
+ */
+function fakeApp(quit: Quit) {
+  const proc = Object.assign(new EventEmitter(), {
+    pid: undefined,
+    exitCode: null as number | null,
+    signalCode: null as string | null,
+    kill: vi.fn<(signal: string) => void>((signal) => {
+      proc.signalCode = signal;
+      proc.emit("exit", null, signal);
+    }),
+  });
+  const client = new EventEmitter();
+  const traced = vi.fn<(o: { path: string }) => Promise<void>>(async () => {});
+  let asked!: () => void;
+  const closeAsked = new Promise<void>((resolve) => {
+    asked = resolve;
+  });
+  const exit = () => {
+    proc.exitCode = 0;
+    proc.emit("exit", 0, null);
+    setImmediate(() => client.emit("close"));
+  };
+  const close = vi.fn<() => Promise<void>>(async () => {
+    await appendFile(mainLog(), "2026-12-21T16:39:56.000Z Quitting\n");
+    asked();
+    if (quit === "exits") return exit();
+    if (quit === "exits-unreported") {
+      exit();
+      await new Promise<never>(() => {});
+    }
+    // The quit never ends: Playwright's close returns once the process is ended.
+    await new Promise((resolve) => proc.once("exit", resolve));
+  });
+  const app = Object.assign(client, {
+    context: () => ({ tracing: { start: async () => {}, stop: traced } }),
+    windows: () => [],
+    evaluate: async () => "",
+    close,
+    process: () => {
+      if (proc.exitCode !== null) throw new TypeError("Cannot read properties of undefined (reading '_object')");
+      return proc;
+    },
+  });
+  return { app: app as unknown as App, proc, close, closeAsked, traced, exit };
+}
+
+/** Starts the harness's close of `app` (`close`), lets 15 s and then 5 s pass once the quit was asked, and settles it. */
+async function afterTimeouts(closing: Promise<void>, closeAsked: Promise<void>) {
+  const settled = closing.then(
+    () => ({ ok: true as const }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  await closeAsked;
+  await vi.advanceTimersByTimeAsync(15_000);
+  await vi.advanceTimersByTimeAsync(5_000);
+  return settled;
+}
+
+describe("a spec's close of its app (BUG-84)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  it("fails, and ends the app, when the app doesn't exit within 15 s, saying where its quit stuck", async () => {
+    const { app, proc, closeAsked } = fakeApp("hangs");
+    await traceUntilClosed(app, profile);
+
+    const result = await afterTimeouts(app.close(), closeAsked);
+
+    expect(result.ok).toBe(false);
+    expect(String(result.ok ? "" : result.error)).toBe(
+      'Error: The app didn\'t close within 15 s, so it was ended: its process was still running; its log ends with "2026-12-21T16:39:56.000Z Quitting".',
+    );
+    expect(proc.kill).toHaveBeenCalledExactlyOnceWith("SIGKILL");
+  });
+
+  it("keeps the app's log as it was after the close, so it shows how far the quit got", async () => {
+    const { app, closeAsked } = fakeApp("hangs");
+    await traceUntilClosed(app, profile);
+
+    await afterTimeouts(app.close(), closeAsked);
+
+    const kept = keptFiles(info.annotations).filter((f) => f.endsWith("main.log"));
+    expect(kept).toHaveLength(1);
+    expect(await readFile(kept[0] ?? "", "utf8")).toMatch(/Server: Page connected\n.*Quitting\n$/);
+  });
+
+  it("says it was Playwright's side when the app exited but Playwright's close never returned", async () => {
+    const { app, proc, closeAsked } = fakeApp("exits-unreported");
+    await traceUntilClosed(app, profile);
+
+    const result = await afterTimeouts(app.close(), closeAsked);
+
+    expect(String(result.ok ? "" : result.error)).toContain(
+      "its process had exited, but Playwright's close was still waiting for its output to close",
+    );
+    expect(proc.kill).not.toHaveBeenCalled();
+  });
+
+  it("names what is still in the app's process group, and ends it, when the app exited but its close never came", async () => {
+    vi.useRealTimers();
+    const { proc } = fakeApp("exits");
+    proc.exitCode = 0;
+    const held = ["4243 Electron Helper (GPU) --type=gpu-process"];
+    let release!: () => void;
+    const close = () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    const os = {
+      group: vi.fn<(pid: number) => string[]>(() => held),
+      end: vi.fn<(p: unknown) => void>(() => release()),
+    };
+
+    const outcome = await closeWithin(close, Object.assign(proc, { pid: 4242 }) as never, { ms: 10, os });
+
+    expect(outcome).toEqual({ kind: "hung", exited: true, held });
+    expect(os.group).toHaveBeenCalledExactlyOnceWith(4242);
+    expect(os.end).toHaveBeenCalledOnce();
+    expect(hungMessage(outcome as never, "2026-12-21T18:01:40.000Z Quitting", 15_000)).toBe(
+      "The app didn't close within 15 s, so it was ended: its process had exited, but Playwright's close was still waiting for its output to close; its log ends with \"2026-12-21T18:01:40.000Z Quitting\". Still in its process group: 4243 Electron Helper (GPU) --type=gpu-process.",
+    );
+  });
+
+  it("closes an app that exits, without ending it", async () => {
+    const { app, proc, closeAsked } = fakeApp("exits");
+    await traceUntilClosed(app, profile);
+
+    expect(await afterTimeouts(app.close(), closeAsked)).toEqual({ ok: true });
+    expect(proc.kill).not.toHaveBeenCalled();
+  });
+});
+
+describe("closing what a test left running", () => {
+  it("fails teardown, and ends the app, when an app left running doesn't close (BUG-84)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { app, proc, closeAsked } = fakeApp("hangs");
+    await traceUntilClosed(app, profile);
+
+    const result = await afterTimeouts(closeLeftRunning(), closeAsked);
+
+    expect(String(result.ok ? "" : result.error)).toMatch(
+      /^Error: The app didn't close within 15 s, so it was ended: its process was still running/,
+    );
+    expect(proc.kill).toHaveBeenCalledExactlyOnceWith("SIGKILL");
+  });
+
+  it("skips an app that exited on its own, and still saves the evidence of one left running (BUG-47)", async () => {
+    const gone = fakeApp("exits");
+    const left = fakeApp("exits");
+    await traceUntilClosed(gone.app, profile);
+    await traceUntilClosed(left.app, profile);
+    gone.exit(); // File > Exit: the app ends itself, and Playwright drops it before it reports it closed
+
+    await expect(closeLeftRunning()).resolves.toBeUndefined();
+
+    expect(gone.close).not.toHaveBeenCalled();
+    expect(gone.traced).not.toHaveBeenCalled();
+    expect(left.close).toHaveBeenCalledOnce();
+    const [trace = "", log = ""] = keptFiles(info.annotations);
+    expect(left.traced).toHaveBeenCalledExactlyOnceWith({ path: trace });
+    expect([trace, log]).toEqual([
+      expect.stringMatching(/electron-(\d+)\.zip$/),
+      expect.stringMatching(/electron-\d+-logs[\\/]main\.log$/),
+    ]);
+    expect(await readFile(log, "utf8")).toContain("Quitting");
+  });
+});
