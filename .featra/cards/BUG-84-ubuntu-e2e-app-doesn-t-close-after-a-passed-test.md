@@ -49,7 +49,8 @@ quit. The cause is not known: something keeps the app from exiting, or the close
 - Second occurrence: CI run 50863425835 (PR #168), E2E (macOS), `mac.spec.ts:46`, test 50 of its worker: "Close
   context" open from 0.5 s until the 60 s timeout, then "Worker teardown timeout". `main.log` again ends at "Server:
   Page connected". So it is not Ubuntu-only nor one spec.
-- **What the harness did (fixed; the app-side cause is not found).** Playwright's `ElectronApplication.close()` asks the app to quit and then waits,
+- **What the harness did (fixed; the app-side cause is not found).** Playwright's `ElectronApplication.close()`
+  asks the app to quit and then waits,
   with no time limit, for its process to close (exit, and every holder of its stdout and stderr let go). The harness's
   close wrapper (`e2e/evidence.ts`) copied `main.log` before the close, so "records no quit" could not show the quit,
   and it dropped the app from `openApps` before the close, so nothing ever ended a hung app: the test held to its
@@ -59,7 +60,8 @@ quit. The cause is not known: something keeps the app from exiting, or the close
   stuck. The log is copied after the close. A hang still fails, in 15 s instead of 60, and the next tests still run.
   This cuts off and diagnoses a hang; it doesn't stop one, so it isn't the fix the first criterion asks for. An app
   that has exited is never ended by its old pid: on Windows nothing is, and elsewhere its group only while `ps` still
-  shows processes in it. An app stays in `openApps` until it has closed, so teardown joins a spec's hung close.
+  shows processes in it. An app stays in `openApps` until it has closed, so teardown joins a spec's hung close, even
+  one whose app has exited.
 - **App side: not found yet.** The first soak with the timed close caught one on macOS (soak 50870471645, full suite,
   `chat-log.spec.ts:44`, test 151): "its process was still running; its log ends with "…Server: Page connected"",
   with the Electron main and its helpers still in the group. So the app's `before-quit` never logged "Quitting": either

@@ -35,9 +35,12 @@ let launches = 0;
 /**
  * Each launched app not yet closed, with its process and what closes it keeping its evidence. The process is taken at
  * launch: Playwright drops the app as soon as its process exits, and reports it closed only on a later turn of the
- * event loop, so `app.process()` throws in between (BUG-55, BUG-47).
+ * event loop, so `app.process()` throws in between (BUG-55, BUG-47). `closing`: whether its close is under way.
  */
-const openApps = new Map<ElectronApplication, { proc: ChildProcess; shut: () => Promise<CloseOutcome> }>();
+const openApps = new Map<
+  ElectronApplication,
+  { proc: ChildProcess; closing: () => boolean; shut: () => Promise<CloseOutcome> }
+>();
 
 /**
  * Screenshots taken while the test was still passing, when a spec closed its app: written only if the test then fails.
@@ -103,16 +106,25 @@ export function traceUntilClosed(app: ElectronApplication, userData: string): Pr
   const close = app.close.bind(app);
   const proc = app.process();
   let closing: Promise<CloseOutcome> | undefined;
-  const shut = (afterTest: boolean) =>
-    (closing ??= closeKeeping(
-      app,
-      close,
-      proc,
-      started.then(() => context),
-      afterTest,
-      userData,
-    ));
-  openApps.set(app, { proc, shut: () => shut(true) });
+  let closed = false;
+  const shut = (afterTest: boolean) => {
+    if (!closing) {
+      closing = closeKeeping(
+        app,
+        close,
+        proc,
+        started.then(() => context),
+        afterTest,
+        userData,
+      );
+      const over = () => {
+        closed = true;
+      };
+      closing.then(over, over);
+    }
+    return closing;
+  };
+  openApps.set(app, { proc, closing: () => closing !== undefined && !closed, shut: () => shut(true) });
   // Kept until it has closed: a test that times out while its spec's close hangs leaves teardown that close to join.
   app.once("close", () => openApps.delete(app));
   app.close = async () => {
@@ -183,9 +195,11 @@ async function closeKeeping(
  */
 export async function closeLeftRunning(): Promise<void> {
   const hung: unknown[] = [];
-  for (const [app, { proc, shut }] of openApps) {
+  for (const [app, { proc, closing, shut }] of openApps) {
     openApps.delete(app);
-    if (proc.exitCode !== null || proc.signalCode !== null) continue;
+    // A close under way is joined even once the app has exited: Playwright's close can still be waiting on its
+    // output (BUG-84). Otherwise an exited app is skipped (BUG-47).
+    if (!closing() && (proc.exitCode !== null || proc.signalCode !== null)) continue;
     await shut().catch((err: unknown) => hung.push(err));
   }
   const held = unsaved;
