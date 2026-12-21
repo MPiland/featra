@@ -4867,3 +4867,27 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   event`: "AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times"). After: "Tests
   11 passed (11)" with `troubleshoot.test.ts`.
 - No CHANGELOG line: log lines only.
+
+## 2026-12-20 — BUG-68: a feature's records lost when its checkout is removed (developer)
+
+- **Cause, confirmed by the regression test.** `writeFeature` writes the feature's card to the file where its branch
+  is checked out and commits nothing there (ADR 0002's card edit). Four records went that way: the Accept recorded
+  after a failed merge (`feature-accept.ts`), the changes asked, handled and dismissed (`feature-changes.ts`), and the
+  Dev Lead's summary (`feature-summary.ts`). With the branch checked out in another worktree, each was only an
+  uncommitted edit there, gone once that worktree was removed.
+- **Fix: they commit with `commitFeature`, as UAT's writes do (ADR 0063, BUG-66).** Where the branch is checked out,
+  the card is committed there, path-limited to the card; where it isn't, `commitFeature` falls back to `writeFeature`'s
+  plumbing commit, so nothing changes there. A commit git refuses puts the card back and throws, as for UAT: the Accept
+  after a failed merge is logged as not recorded, a changes ask answers not recorded, and a handled, dismissed or
+  summary call fails with git's reason. No new helper: the callers reuse the one function.
+- **No ADR:** it applies ADR 0063's rule (a record Featra makes on a feature's branch is a commit there, also where the
+  branch is checked out) to four more writers; no new choice.
+- **Left as it is:** the feature PR's record (`feature-pr.ts`) still uses `writeFeature` unless UAT merges the feature,
+  as ADR 0063 chose. It isn't in this bug's criteria, and a lost PR record is found again: Create PR adopts the open PR.
+- **Regression test:** server `feature-records-checkout.test.ts`, real repository, scanner, watches, card lane and
+  services (feature-end-world and uat-world; only chats, clock and check command faked). Each test checks the branch
+  out in a worktree, makes the record, expects that worktree clean, removes it, and reads the record from the branch.
+  Before the fix: "Tests 5 failed (5)", each "AssertionError: expected 'M .featra/cards/FEAT-1-card.md' to be ''".
+  After: "Tests 56 passed (56)" with `feature-changes`, `own-commits`, `own-commits-accept`, `feature-approve`,
+  `review-watch` and `review-changes`.
+- **CHANGELOG:** Fixed, records kept when the worktree with the feature's branch is removed.

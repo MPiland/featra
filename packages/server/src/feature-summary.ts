@@ -1,8 +1,9 @@
 /**
  * The Dev Lead's summary of a feature (STORY-69): written through the Featra MCP's `write_summary` into the feature's
- * card, where its branch has it (feature-look's `writeFeature`), in the card lane like every card write, and only by the
- * feature's own Dev Lead (feature-lead's `mustLead`), since it reads as written by them. The review screen shows it
- * under its own heading; the watch that pushes the screen sees the card change.
+ * card as a commit on its branch, also where it is checked out (feature-look's `commitFeature`, BUG-68), in the card
+ * lane like every card write, and only by the feature's own Dev Lead (feature-lead's `mustLead`), since it reads as
+ * written by them. The review screen shows it under its own heading; the watch that pushes the screen sees the card
+ * change.
  */
 import {
   draftAuthor,
@@ -16,7 +17,7 @@ import { ApiError } from "./api-error.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { mustLead } from "./feature-lead.ts";
-import { lookAt, writeFeature } from "./feature-look.ts";
+import { commitFeature, lookAt } from "./feature-look.ts";
 import { createMergeGit } from "./merge-git.ts";
 import type { runGit } from "./git-run.ts";
 import type { Scan } from "./work-scan.ts";
@@ -50,7 +51,7 @@ export function createFeatureSummary({
         if (!look) throw new ApiError(SUMMARY_MESSAGES.notActive(id));
         mustLead(chats, dir, look, lead);
         const next = withSummary(look.card, input.summary, draftAuthor(lead), toIso(now()));
-        await writeFeature(git, look, serializeCard(next), `${id}: summary by the Dev Lead`);
+        await commitFeature(git, look, serializeCard(next), `${id}: summary by the Dev Lead`);
       });
       await scanDir(dir).catch(() => null);
       return { feature: id, message: SUMMARY_MESSAGES.written(id) };

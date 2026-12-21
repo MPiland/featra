@@ -82,7 +82,9 @@ export async function lookAtLanded(git: MergeGit, scan: Scan | null, id: string)
  * Writes `text` as the feature's card and commits it, with only that file in the commit, where its branch is checked
  * out too (STORY-94, ADR 0063): the UAT run's results, the Accept and the PR of a feature merging after UAT are on the
  * branch, so its checks run on them, its merge has them, and the checkout is left with nothing in the way of switching
- * to the base afterwards. Throws, with the card put back, when git refuses.
+ * to the base afterwards. The Accept after a failed merge, the changes asked, handled or dismissed and the Dev Lead's
+ * summary are committed so too (BUG-68): an edit left in a checkout is lost when that checkout is removed. Throws, with
+ * the card put back, when git refuses.
  */
 export async function commitFeature(git: MergeGit, look: FeatureLook, text: string, message: string): Promise<void> {
   if (!look.root) return writeFeature(git, look, text, message);
