@@ -83,6 +83,16 @@ async function keepLogs(info: TestInfo, userData: string, n: number): Promise<st
 }
 
 /**
+ * Run in the app's main process: what its event loop is waiting on, by kind, e.g. "FSReqCallback ×2, Timeout ×1"
+ * (`process.getActiveResourcesInfo`). A quit whose log line or store writes never land shows file requests here.
+ */
+export function waitingOn(): string {
+  const counts = new Map<string, number>();
+  for (const r of process.getActiveResourcesInfo()) counts.set(r, (counts.get(r) ?? 0) + 1);
+  return [...counts].map(([r, c]) => `${r} ×${c}`).join(", ") || "nothing";
+}
+
+/**
  * Starts tracing a launched app on the profile in `userData`; its `close` saves the evidence first, and fails if the
  * app doesn't close (BUG-84). Settles once tracing has started, or failed to: only a window opened after that gets DOM
  * snapshots (BUG-55).
@@ -153,9 +163,15 @@ async function closeKeeping(
     );
   // An app launched without a profile folder of its own (userData "") keeps its log where Electron put it.
   const logsIn = userData || (await app.evaluate(({ app: a }) => a.getPath("userData")).catch(() => ""));
-  const outcome = await closeWithin(close, proc);
+  const outcome = await closeWithin(close, proc, {
+    probe: () => app.evaluate(waitingOn),
+    stacksPath: info.outputPath(`electron-${n}-stacks.txt`),
+  });
   const last = logsIn ? await keepLogs(info, logsIn, n) : undefined;
-  if (outcome.kind === "hung") throw new Error(hungMessage(outcome, last));
+  if (outcome.kind === "hung") {
+    if (outcome.stacks) name(info, outcome.stacks);
+    throw new Error(hungMessage(outcome, last));
+  }
   return outcome;
 }
 

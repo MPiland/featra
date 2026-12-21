@@ -19,8 +19,8 @@ vi.mock("../e2e/kept-logs.ts", async (real) => ({
   logFolders: (outputDir: string, n: number) => [join(outputDir, `electron-${n}-logs`)],
 }));
 
-const { closeLeftRunning, keptFiles, traceUntilClosed } = await import("../e2e/evidence.ts");
-const { closeWithin, hungMessage } = await import("../e2e/app-close.ts");
+const { closeLeftRunning, keptFiles, traceUntilClosed, waitingOn } = await import("../e2e/evidence.ts");
+const { closeWithin, hungMessage, shortProcess } = await import("../e2e/app-close.ts");
 type App = Parameters<typeof traceUntilClosed>[0];
 
 let profile = "";
@@ -84,7 +84,8 @@ function fakeApp(quit: Quit) {
   const app = Object.assign(client, {
     context: () => ({ tracing: { start: async () => {}, stop: traced } }),
     windows: () => [],
-    evaluate: async () => "",
+    // What the main process answers when asked what it waits on (`waitingOn`): a file request that never ends.
+    evaluate: async () => "FSReqCallback ×1",
     close,
     process: () => {
       if (proc.exitCode !== null) throw new TypeError("Cannot read properties of undefined (reading '_object')");
@@ -93,6 +94,9 @@ function fakeApp(quit: Quit) {
   });
   return { app: app as unknown as App, proc, close, closeAsked, traced, exit };
 }
+
+/** A main process that never answers. */
+const unanswered = () => new Promise<string>(() => {});
 
 /** Starts the harness's close of `app` (`close`), lets 15 s and then 5 s pass once the quit was asked, and settles it. */
 async function afterTimeouts(closing: Promise<void>, closeAsked: Promise<void>) {
@@ -119,7 +123,7 @@ describe("a spec's close of its app (BUG-84)", () => {
 
     expect(result.ok).toBe(false);
     expect(String(result.ok ? "" : result.error)).toBe(
-      'Error: The app didn\'t close within 15 s, so it was ended: its process was still running; its log ends with "2026-12-21T16:39:56.000Z Quitting".',
+      'Error: The app didn\'t close within 15 s, so it was ended: its process was still running; its log ends with "2026-12-21T16:39:56.000Z Quitting"; its main process answered, waiting on: FSReqCallback ×1.',
     );
     expect(proc.kill).toHaveBeenCalledExactlyOnceWith("SIGKILL");
   });
@@ -159,6 +163,7 @@ describe("a spec's close of its app (BUG-84)", () => {
       });
     const os = {
       group: vi.fn<(pid: number) => string[]>(() => held),
+      stacks: vi.fn<(pid: number, path: string) => boolean>(() => true),
       end: vi.fn<(p: unknown) => void>(() => release()),
     };
 
@@ -166,10 +171,58 @@ describe("a spec's close of its app (BUG-84)", () => {
 
     expect(outcome).toEqual({ kind: "hung", exited: true, held });
     expect(os.group).toHaveBeenCalledExactlyOnceWith(4242);
+    expect(os.stacks).not.toHaveBeenCalled(); // nothing is left of the app's own process to read
     expect(os.end).toHaveBeenCalledOnce();
     expect(hungMessage(outcome as never, "2026-12-21T18:01:40.000Z Quitting", 15_000)).toBe(
       "The app didn't close within 15 s, so it was ended: its process had exited, but Playwright's close was still waiting for its output to close; its log ends with \"2026-12-21T18:01:40.000Z Quitting\". Still in its process group: 4243 Electron Helper (GPU) --type=gpu-process.",
     );
+  });
+
+  it("asks a still-running app's main process what it waits on, keeps its threads' stacks, then ends it", async () => {
+    const { proc } = fakeApp("hangs");
+    Object.assign(proc, { pid: 4242 });
+    const close = () =>
+      new Promise<void>((resolve) => {
+        proc.once("exit", () => resolve());
+      });
+    const os = {
+      group: () => [],
+      stacks: vi.fn<(pid: number, path: string) => boolean>(() => true),
+      end: vi.fn<(p: unknown) => void>(() => proc.kill("SIGKILL")),
+    };
+    const stacksPath = join(output, "electron-1-stacks.txt");
+
+    const closing = closeWithin(close, proc as never, { os, probe: unanswered, stacksPath });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(3_000);
+    const outcome = await closing;
+
+    expect(outcome).toEqual({ kind: "hung", exited: false, held: [], main: undefined, stacks: stacksPath });
+    expect(os.stacks).toHaveBeenCalledExactlyOnceWith(4242, stacksPath);
+    expect(os.end).toHaveBeenCalledOnce();
+    expect(hungMessage(outcome as never, "2026-12-21T18:45:10.449Z Server: Page connected")).toBe(
+      "The app didn't close within 15 s, so it was ended: its process was still running; its log ends with \"2026-12-21T18:45:10.449Z Server: Page connected\"; its main process didn't answer within 3 s.",
+    );
+    const failedAsk = { exited: false, held: [], main: { error: "Error: Target closed" } };
+    expect(hungMessage(failedAsk, undefined)).toBe(
+      "The app didn't close within 15 s, so it was ended: its process was still running; it kept no log; asking its main process failed: Error: Target closed.",
+    );
+  });
+
+  it("names an Electron process by its program and helper type", () => {
+    const args =
+      "/Users/runner/work/featra/featra/node_modules/.pnpm/electron@45.2.2/node_modules/electron/dist/Electron.app/Contents/Frameworks/Electron Helper (GPU).app/Contents/MacOS/Electron Helper (GPU) --type=gpu-process --user-data-dir=/var/folders/x";
+    expect(shortProcess("61717", args)).toBe("61717 Electron Helper (GPU) --type=gpu-process");
+    expect(shortProcess("61723", "<defunct>")).toBe("61723 <defunct>");
+  });
+
+  it("tells what a process's event loop is waiting on, by kind", () => {
+    const timer = setTimeout(() => {}, 60_000);
+    try {
+      expect(waitingOn()).toMatch(/(^|, )Timeout ×\d+(, |$)/);
+    } finally {
+      clearTimeout(timer);
+    }
   });
 
   it("closes an app that exits, without ending it", async () => {
