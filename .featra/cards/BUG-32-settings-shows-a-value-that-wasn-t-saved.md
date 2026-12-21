@@ -2,7 +2,7 @@
 id: BUG-32
 type: bug
 title: Settings shows a value that wasn't saved
-status: In Progress
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Progress
     by: session:bug-32
+  - at: 2026-12-21T05:17:37Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T05:17:37Z
+    field: status
+    from: In Progress
+    to: Done
+    by: user
 ---
 
 ## Description
