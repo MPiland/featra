@@ -2,7 +2,7 @@
 id: BUG-48
 type: bug
 title: macOS startup fetches the proxy script now and then
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-48-macos-proxy-fetch
-pr: 165
+pr: "165"
 created: 2026-11-28T17:20:00Z
 history:
   - at: 2026-11-28T17:20:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:story-76
+  - at: 2026-12-21T17:32:55Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T17:32:55Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
