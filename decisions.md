@@ -5125,3 +5125,48 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   that cause; the next hang names it.
 - **BUG-47** was fixed by BUG-55 (e1a70326); its regression test is added here and fails on the code before it.
 - **No CHANGELOG line, no ADR:** test harness only; users see no change.
+
+## 2026-12-21 — BUG-10: settings.spec waits for each settings file to be saved (developer)
+
+- **Cause: the test, not the app.** Playwright's `expect.poll` stops at the first error its callback throws; it only
+  tries again on a value that doesn't match. Checked against the installed Playwright 1.64.1: a callback that throws
+  twice, then answers, failed after 1 call in 8 ms. The CI failures match: run 42628722166 gave up 765 ms into the
+  test on ENOENT, and run 44843791866 gave up 7 ms into the poll. On a fresh profile `settings.json` doesn't exist
+  until the first save. Settings shows a change at once and saves it after (`useSaves`, BUG-32), so the page showed
+  Dark before the file existed, and the throwing read ended the poll. The 60 s timeout on Windows (run 42630439092)
+  was the same failure: the `finally` then deleted the profile while the app still ran (9873594d).
+- **The app saves promptly and confirms it.** `saveApp` writes at once (JsonStore: serialised, temp file and rename,
+  no debounce) and the page shows what the save answered, reverting a failed one (BUG-32). Nothing in the product is
+  late, so there is no product change and no CHANGELOG line.
+- **Fix:** `readSettings` moves to `e2e/settings-file.ts`, where a unit test can reach it. It reads a missing file as
+  no settings (since 9873594d, untested until now), so the poll keeps waiting for the save, and any other error still
+  throws. The project-override test's
+  read after Reset (`settings.spec.ts`) was a plain `expect` on `config.yaml` right after the page showed Stories, the
+  same race as its first read (run 42653229072, fixed in 987c941e). It now polls the file for the same text. Every
+  assertion is unchanged.
+- **Fail-first:** `apps/desktop/test/e2e-settings-file.test.ts` polls with Playwright's own `expect.poll` while the
+  app's own `createSettingsStore` makes a fresh profile's first save. Only the timing is arranged: the save starts
+  after the poll's first read. With the old read (`JSON.parse(await readFile(...))`), both tests failed with
+  "Error: ENOENT: no such file or directory, open '…\settings.json'", as on CI. With the fix, both pass.
+- **Proof:** soak of `settings.spec.ts` at 83dda7c6, no retries: Ubuntu run 50863500528, 30 runs, 180 of 180 passed;
+  Windows run 50863506282, 20 runs, 120 of 120 passed.
+
+## 2026-12-21 — BUG-52: the evidence scan-count test counts from a settled watch (developer)
+
+- **Cause:** a test setup race, not a product bug. A new Work watch looks once more, a settle time (50 ms) after its
+  first scan starts its watchers, so an edit made before they started isn't missed (BUG-12). The test took its count
+  as the watch answered, then read four files and opened one. When those took longer than 50 ms, as under a loaded
+  gate, that look landed inside the count: "expected 2 to be 1". A probe with every file event dropped before the
+  watch heard it still ran the second scan exactly 50 ms after the answer, so no file event starts it. The only events
+  the watchers saw were for `.git/featra`, which no target counts.
+- **Fix:** the test's setup waits for that look to run before it counts: the counted scanner notes the watch's second
+  scan, and `watches.shown` waits for it to finish. The product is unchanged: the look is needed, and dropping it would
+  reopen BUG-12. The test's assertions and waits are unchanged; its setup moved into `countedWatch`, shared with the
+  regression test.
+- **Fail-first:** `evidence-files.test.ts` "scans nothing for a read however long it takes, on a busy machine too
+  (BUG-52)" holds the read back three settle times, as a loaded machine does. Before the fix, "expected 2 to be 1",
+  every run. After: it passes.
+- No ADR and no CHANGELOG line: nothing a user sees changed.
+- **Proof:** 20 full gates would take about 10 hours here (the server suite alone took 28 minutes), so the file ran 20
+  times in a row while the full server suite ran alongside with the gate's 3 workers: 20 of 20 passed, both tests each
+  time. One full server-suite run with 3 workers also passed.
