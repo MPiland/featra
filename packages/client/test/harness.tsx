@@ -26,6 +26,7 @@ import { EDIT_AT, fakeCardServer } from "./card-server.ts";
 import { fakeChatServer, uatIn } from "./chat-server.ts";
 import type { HostOptions } from "./harness-options.ts";
 import { fakeChecksServer } from "./checks-server.ts";
+import { serverChecks } from "../src/checks-bridge.ts";
 import { fakeNeedsServer } from "./needs-server.ts";
 import { fakeRolesServer } from "./roles-server.ts";
 import { fakeReviewServer } from "./review-server.ts";
@@ -177,7 +178,9 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     // Records which element had focus when the command reached the host: that is the field it acts on.
     chats: chats.bridge,
     roles: roles.bridge,
-    checks: fakeChecksServer(host.checks ?? {}, calls, host.proofs),
+    checks: host.checksServer
+      ? serverChecks(host.checksServer)
+      : fakeChecksServer(host.checks ?? {}, calls, host.proofs),
     inbox: chats.inbox.bridge,
     needs: needs.bridge,
     notifications: {
