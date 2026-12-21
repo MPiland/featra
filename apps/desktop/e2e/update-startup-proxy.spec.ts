@@ -33,9 +33,10 @@ test("The first answers come from the local server while the startup update chec
   try {
     // The provider group is the server's answer to the chat list, as in startup-proxy.spec.ts.
     await expect(page.getByRole("region", { name: "Chats" }).getByRole("group", { name: "Claude Code" })).toBeVisible();
-    // The startup check is what asks for the script, which never answers: its session keeps the system's settings, and
-    // the window, which answered above, stays direct.
-    await expect.poll(() => proxy.asked).toContain("/proxy.pac");
+    // The startup check waits on the script, which never answers: its session keeps the system's settings. A session that
+    // went direct may also have asked as Chromium made it, but dropped that ask at once (ADR 0073), so only an ask still
+    // open is the check's.
+    await expect.poll(() => proxy.waiting()).toContain("/proxy.pac");
   } finally {
     await app.close();
     await proxy.dispose();

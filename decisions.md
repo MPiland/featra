@@ -5038,6 +5038,37 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   longer UAT's alone. `commitFeature`'s comment states the rule rather than listing callers.
 - **CHANGELOG:** the line also says that if git won't take the commit, nothing is saved and Featra says why.
 
+## 2026-12-21 — BUG-48: a session may start fetching the proxy script as it is made (developer)
+
+- **Cause, from a net log of a failing launch (soak run 50817934766, the 14th of 27 on E2E (macOS)):** not Chromium's
+  system network context, as the card guessed; it got no proxy setting and asked for nothing. The window's session
+  (`featra`, made in memory at 38 ms) got the platform's PAC URL as Chromium made it, and its proxy service began
+  fetching the script at once, with no request behind it. The GET reached the script's server at 41 ms, and main's
+  `setProxy({ mode: "direct" })` cancelled it at 43 ms. The default session (persistent, 58 ms) did the same and was
+  cancelled before it connected. The page's socket (688 ms) resolved `DIRECT`. Whether the server sees an ask is a race
+  of a few milliseconds.
+- **Not a product change (ADR 0073).** Electron makes a session's network context with the platform's setting and has
+  no way to set its proxy first. `app.setProxy` reaches only the system's context. `--no-proxy-server` would make the
+  sessions that must keep the system's setting (update check, captures, Browser pane) race the other way, and would stop
+  the e2e runs from faking the platform's proxy.
+- **The test checks what BUG-40 is about:** at the chat list no ask for the script is still open, and in the second
+  after nothing new asks and nothing is waiting. `stalledProxyScript()` gains `waiting()`, the asks whose connection is
+  still open. The spec keeps Chromium's net log (`--log-net-log`) with a failed test's output, about 90 KB.
+- **No CHANGELOG line:** users see no change.
+- **Proof:** the old check failed in soak run 50817934766. The narrowed one passed 60 launches of each proxy spec on
+  macOS in soak runs 50823492810 and 50828220323, and E2E (macOS) in CI run 50828169315. It still catches BUG-40: a
+  throwaway spec that put the window's session on the stalled script failed it (run 50832622689, never merged).
+
+### Review fixes (PR #165)
+
+- `update-startup-proxy.spec.ts` polled `proxy.asked` for the script. A session that went direct may put it there as it
+  is made, so an update check that stopped keeping the system's settings (BUG-58) could still pass. It now polls
+  `proxy.waiting()`: only the update check's ask stays open.
+- `startup-proxy.spec.ts` caps the startup asks at what the net log shows: at most two (the window's session and the
+  default one), all for the script.
+- The sensitivity run (50832622689) proved the check after startup only. A window session that waits on the script at
+  startup is caught by the chat list not showing in time. ADR 0073 says so, and ADR 0046 points to it.
+
 ## 2026-12-20 — BUG-29: the Workflow page's checks load once, and wait for GitHub only so long (developer)
 
 - **Cause:** the Checks, Pull requests and UAT sections each called `checks.load` on their own (three calls for one
