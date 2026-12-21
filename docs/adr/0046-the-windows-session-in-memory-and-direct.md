@@ -40,7 +40,7 @@ runners. Other sessions, such as the dev-server captures, keep the system's sett
 
 - The page's first answers wait on neither the system's proxy settings nor the disk. `startup-proxy.spec.ts` proves the
   first against a proxy script that never answers. `startup-session.spec.ts` proves the window's session keeps nothing
-  on disk.
+  on disk. See ADR 0073: a session may still start fetching the script as it is made, and drops it once direct.
 - Anything the page might keep in web storage (localStorage, IndexedDB, cookies) would be gone at the next launch. The
   page must keep its state through the main process, as it does.
 - Anything added later that loads from the internet in the window (it should not: the window shows only the bundled

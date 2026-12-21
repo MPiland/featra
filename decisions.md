@@ -5059,6 +5059,16 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   macOS in soak runs 50823492810 and 50828220323, and E2E (macOS) in CI run 50828169315. It still catches BUG-40: a
   throwaway spec that put the window's session on the stalled script failed it (run 50832622689, never merged).
 
+### Review fixes (PR #165)
+
+- `update-startup-proxy.spec.ts` polled `proxy.asked` for the script. A session that went direct may put it there as it
+  is made, so an update check that stopped keeping the system's settings (BUG-58) could still pass. It now polls
+  `proxy.waiting()`: only the update check's ask stays open.
+- `startup-proxy.spec.ts` caps the startup asks at what the net log shows: at most two (the window's session and the
+  default one), all for the script.
+- The sensitivity run (50832622689) proved the check after startup only. A window session that waits on the script at
+  startup is caught by the chat list not showing in time. ADR 0073 says so, and ADR 0046 points to it.
+
 ## 2026-12-20 — BUG-29: the Workflow page's checks load once, and wait for GitHub only so long (developer)
 
 - **Cause:** the Checks, Pull requests and UAT sections each called `checks.load` on their own (three calls for one

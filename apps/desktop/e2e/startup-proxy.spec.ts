@@ -30,7 +30,10 @@ test("The first answers come from the local server without waiting on the system
     await expect(page.getByRole("region", { name: "Chats" }).getByRole("group", { name: "Claude Code" })).toBeVisible();
     // Nothing waits on the script: any startup ask was dropped as its session went direct.
     expect(proxy.waiting()).toEqual([]);
+    // At most one ask each from the window's session and the default one, as each was made (BUG-48's net log).
     const atStartup = [...proxy.asked];
+    expect(atStartup.length).toBeLessThanOrEqual(2);
+    expect(atStartup).toEqual(atStartup.map(() => "/proxy.pac"));
     // Nor in the second after: nothing in the app fetches the proxy script in the background.
     await page.waitForTimeout(1000);
     expect(proxy.asked).toEqual(atStartup);

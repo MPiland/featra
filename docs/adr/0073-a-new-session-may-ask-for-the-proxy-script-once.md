@@ -42,8 +42,15 @@ failed test's output, so a failure shows which context asked.
 
 ## Consequences
 
-- A window whose session waits on the proxy script still fails the test: its ask stays open, since the script never
-  answers.
+- A window whose session waits on the proxy script still fails the test. At startup, the page's first answers would
+  wait on the script, so the chat list would not show in time. After startup, the ask would stay open, since the script
+  never answers: a throwaway spec that put the window's session on the script then failed the check with
+  `["/proxy.pac"]` waiting (soak run 50832622689). That run proved the check after startup only.
+- The startup asks are capped at what the net log shows: at most two, one each from the window's and the default
+  session, all for the script.
+- `update-startup-proxy.spec.ts` waits for an ask that stays open, not just any ask, since a session that went direct
+  may have asked too. Only the update check's ask stays open, so a check that stopped keeping the system's settings
+  (BUG-58) fails it.
 - With a proxy script set on the computer, each launch may start one fetch of it per session it makes, and drops each
   within milliseconds. Nothing waits on them.
 - If a later Electron lets a session be made with its proxy setting, the spec can again ask for no fetch at all.

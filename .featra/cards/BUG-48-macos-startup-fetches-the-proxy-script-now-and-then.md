@@ -65,4 +65,9 @@ so the spec now checks that nothing waits on the script (ADR 0073).
 Proof: soak runs 50823492810 and 50828220323 each passed `startup-proxy.spec.ts` 60 times on macOS (with
 `update-startup-proxy.spec.ts`, 120 passed each), and PR #165's CI run 50828169315 passed E2E (macOS). A throwaway
 spec that set the window's session back to the stalled script (run 50832622689, branch since deleted) failed the narrowed
-check with `["/proxy.pac"]` still waiting.
+check with `["/proxy.pac"]` still waiting. That run covered the check after startup only: a window session that waits on the
+script at startup is caught by the chat list not showing in time, since the page's first answers would wait too.
+
+Review fixes (PR #165): `update-startup-proxy.spec.ts` now waits for an ask that stays open (`proxy.waiting()`), not any
+ask, since a session that went direct may have asked as it was made; only the update check's ask stays open, so a BUG-58
+regression fails it. `startup-proxy.spec.ts` caps the startup asks at two, all for the script. ADR 0046 points to ADR 0073.
