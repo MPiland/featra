@@ -5109,3 +5109,23 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   ...) } to match object { where: null, … }"; client "expected [ false, true ] to deeply equal [ false, false ]". A
   saved `ci` or `local` is kept on timeout (the `local` case timed out before the fix, waiting the limit again).
 - `bounded` is exported and tested: a failing detection answers null at once and leaves no timer.
+
+## 2026-12-21 — BUG-52: the evidence scan-count test counts from a settled watch (developer)
+
+- **Cause:** a test setup race, not a product bug. A new Work watch looks once more, a settle time (50 ms) after its
+  first scan starts its watchers, so an edit made before they started isn't missed (BUG-12). The test took its count
+  as the watch answered, then read four files and opened one. When those took longer than 50 ms, as under a loaded
+  gate, that look landed inside the count: "expected 2 to be 1". A probe with every file event dropped before the
+  watch heard it still ran the second scan exactly 50 ms after the answer, so no file event starts it. The only events
+  the watchers saw were for `.git/featra`, which no target counts.
+- **Fix:** the test's setup waits for that look to run before it counts: the counted scanner notes the watch's second
+  scan, and `watches.shown` waits for it to finish. The product is unchanged: the look is needed, and dropping it would
+  reopen BUG-12. The test's assertions and waits are unchanged; its setup moved into `countedWatch`, shared with the
+  regression test.
+- **Fail-first:** `evidence-files.test.ts` "scans nothing for a read however long it takes, on a busy machine too
+  (BUG-52)" holds the read back three settle times, as a loaded machine does. Before the fix, "expected 2 to be 1",
+  every run. After: it passes.
+- No ADR and no CHANGELOG line: nothing a user sees changed.
+- **Proof:** 20 full gates would take about 10 hours here (the server suite alone took 28 minutes), so the file ran 20
+  times in a row while the full server suite ran alongside with the gate's 3 workers: 20 of 20 passed, both tests each
+  time. One full server-suite run with 3 workers also passed.
