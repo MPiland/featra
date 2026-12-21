@@ -2,7 +2,7 @@
 id: BUG-34
 type: bug
 title: Other git writes fail when git is busy
-status: In Progress
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Progress
     by: developer
+  - at: 2026-12-21T13:39:19Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T13:39:19Z
+    field: status
+    from: In Progress
+    to: Done
+    by: user
 ---
 
 ## Description
