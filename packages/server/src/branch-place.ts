@@ -7,7 +7,7 @@
  * the write is refused as if that checkout had been found first.
  */
 import { ApiError } from "./api-error.ts";
-import { failed, GIT_BUSY, saysBusy, type Run } from "./git-run.ts";
+import { failed, failedRun, GIT_BUSY, lockHeld, saysBusy, type Run } from "./git-run.ts";
 
 /** What `place` runs: the platform's git, a git that moves something (ADR 0066), and the reads it needs. */
 export interface PlaceGit {
@@ -99,10 +99,11 @@ export class BranchBusy extends ApiError {
 /**
  * Why `git <args>` didn't move the branch: "busy" (local changes in the way, or the branch moved meanwhile), or, when
  * another git kept a lock it needs for as long as `move` waited, `BranchBusy`, thrown, so nobody is told to commit or
- * stash what isn't there (BUG-34).
+ * stash what isn't there (BUG-34). A lock git may not create ("Permission denied") is thrown in git's own words.
  */
 function notMoved(args: string[], r: Run): "busy" {
   if (saysBusy(args, r)) throw new BranchBusy(r);
+  if (lockHeld(args, r)) throw failedRun(args, r, false);
   return "busy";
 }
 

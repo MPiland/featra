@@ -17,19 +17,23 @@ Developer decisions, BUG-34, and its review:
   `LOCK_WAITS`, 20 waits of 100 ms (about 2 s), while `lockHeld` says another process holds what it needs. `moveRefs`
   (ADR 0066), which every ref or worktree write goes through, runs it, and so do the index writes of discarding a copy.
   The first run is as before, so a free git is no slower.
-- **What counts is git's own words.** A held lock is "Unable to create '<path>.lock': <reason>", the quote and colon
-  matched so the reason may be in any language. A file Windows still holds is the system's reason ending git's line
-  ("Device or resource busy", "Directory not empty", "Invalid argument", "Permission denied", "… being used by another
-  process"). A word in a path, a file list or a hook's output doesn't count; a ref that moved ("but expected",
-  "reference already exists") never does. A command that reaches a remote doesn't count "Permission denied".
-- **No second run of a hook.** A command that runs a hook before it writes (`commit`, `am`, `rebase`, `cherry-pick`,
-  `revert`, a merge that isn't `--ff-only`) keeps BUG-31's `lockedOut`: exit 128 with the lock on the first line. A
-  `worktree add` isn't run again once its worktree is there (its `.git` written), since its post-checkout hook has run;
-  a story's start takes back a worktree git made before its hook failed.
+- **What counts is git's own words.** A held lock is a lock file quoted by its full path, as git names it in every
+  language ("Unable to create '/repo/.git/index.lock': File exists"); a file a merge lists is relative, so it doesn't
+  count. A file Windows still holds is the system's reason ending git's line ("Device or resource busy", "Directory not
+  empty", "Permission denied", "… being used by another process"). "Invalid argument" isn't one: on Windows it is also
+  a bad file name, which no wait mends. A word in a path or a file list doesn't count; a ref that moved ("but
+  expected", "reference already exists") never does. A command that reaches a remote doesn't count "Permission
+  denied".
+- **No second run of a hook that ran before the write.** A command that runs a hook before it writes (`commit`, `am`,
+  `rebase`, `cherry-pick`, `revert`, a merge that isn't `--ff-only`) keeps BUG-31's `lockedOut`: exit 128 with the lock
+  on the first line. A `worktree add` isn't run again once its worktree is there (its `.git` written), since its
+  post-checkout hook has run; a story's start takes back a worktree git made before its hook failed. Other writes
+  (`update-ref`, `branch -D`) have their stderr read whole, a reference-transaction hook's output included: such a hook
+  that prints a held lock in git's form is run again with the write, as git itself would be.
 - **The message.** A lock still held after the waits is said as `GIT_BUSY`, "Git is busy. Try again in a moment.":
   `mustMove` throws `GitBusy`, and `place` throws `BranchBusy`, an `ApiError` (so an auto-merge tries again later).
   Git's own words go to the log (`ApiError.detail`). A lock git may not create ("Permission denied") is waited for but
-  said in git's words, since it may be no one's to write.
+  said in git's words, since it may be no one's to write; `place` throws it too, never "local changes in the way".
 - **Soft paths stay soft.** Where a branch that can't take a write already had a later try, a lock that outlasts the
   wait is one more such moment (`busyAs`): the Done card after a PR merged on GitHub (story or feature) is settled later,
   and a bug's checks record is tried again, then answers false.

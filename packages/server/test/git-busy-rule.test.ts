@@ -9,6 +9,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { failedRun, GIT_BUSY, lockHeld, runGit, saysBusy } from "../src/git-run.ts";
+import { place, type PlaceGit } from "../src/branch-place.ts";
 import { createMergeGit } from "../src/merge-git.ts";
 import { mustMove } from "../src/own-commits.ts";
 import { cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
@@ -39,6 +40,19 @@ describe("a lock git may not create", () => {
     expect(lockHeld(args, denied)).toBe(true);
     expect(saysBusy(args, denied)).toBe(false);
     expect(failedRun(args, denied).message).toBe(
+      "git update-ref failed: fatal: Unable to create '/repo/.git/refs/heads/topic.lock': Permission denied",
+    );
+  });
+
+  it("isn't told as local changes to commit or stash when a branch is placed: git's words are", async () => {
+    // Git is the platform here: a ref write whose lock git may not create, however long it waits.
+    const g: PlaceGit = {
+      git: async () => ({ code: 0, stdout: "", stderr: "" }),
+      move: async () => denied,
+      commitOf: async () => "def",
+      checkoutOf: async () => null,
+    };
+    await expect(place(g, "/repo", "topic", "abc", "def", false)).rejects.toThrow(
       "git update-ref failed: fatal: Unable to create '/repo/.git/refs/heads/topic.lock': Permission denied",
     );
   });
@@ -79,7 +93,9 @@ describe("a post-checkout hook that fails, naming a lock", () => {
     const count = join(repo.root, "hook-runs.txt").replace(/\\/g, "/");
     await mkdir(hooks, { recursive: true });
     const say = "fatal: Unable to create '$PWD/yarn.lock': File exists.";
-    await writeFile(join(hooks, "post-checkout"), `#!/bin/sh\necho ran >> "${count}"\necho "${say}" >&2\nexit 1\n`);
+    await writeFile(join(hooks, "post-checkout"), `#!/bin/sh\necho ran >> "${count}"\necho "${say}" >&2\nexit 1\n`, {
+      mode: 0o755,
+    });
     git(repo.main, "config", "core.hooksPath", hooks.replace(/\\/g, "/"));
     const folder = join(repo.root, "worktrees", "hooked");
 

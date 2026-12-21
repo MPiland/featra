@@ -64,7 +64,9 @@ describe("a post-checkout hook that fails, naming a lock (BUG-34 review)", () =>
     mkdirSync(hooks, { recursive: true });
     // The project's hook fails, printing a lock as git would: its output isn't git's, so nothing runs it again.
     const say = "fatal: Unable to create '$PWD/yarn.lock': File exists.";
-    writeFileSync(join(hooks, "post-checkout"), `#!/bin/sh\necho ran >> "${count}"\necho "${say}" >&2\nexit 1\n`);
+    writeFileSync(join(hooks, "post-checkout"), `#!/bin/sh\necho ran >> "${count}"\necho "${say}" >&2\nexit 1\n`, {
+      mode: 0o755,
+    });
     w.repo.git(w.repo.main, "config", "core.hooksPath", hooks.replace(/\\/g, "/"));
     try {
       const reply = await start("STORY-11");

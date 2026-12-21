@@ -83,7 +83,9 @@ const REMOTE = new Set(["fetch", "pull", "push"]);
 /**
  * A lock file git couldn't create, as git names it in every language: quoted, by its full path ("Unable to create
  * '/repo/.git/index.lock': File exists"). A file a merge lists, or a pathspec, is relative (`yarn.lock`), so it doesn't
- * count. A hook may print anything: no hook's output is read here (`HOOKED`, `mayRunAgain`).
+ * count. A command that runs a hook before it writes counts only `lockedOut` (`HOOKED`), and a `worktree add` isn't
+ * run again once its post-checkout hook has run (`mayRunAgain`); other writes' stderr is read whole, a
+ * reference-transaction hook's output included.
  */
 const LOCK_TAKEN = /['‘"“«]\s?(?:[A-Za-z]:)?[/\\][^'’"”»\n]*\.lock\s?['’"”»]/;
 /**
@@ -91,7 +93,7 @@ const LOCK_TAKEN = /['‘"“«]\s?(?:[A-Za-z]:)?[/\\][^'’"”»\n]*\.lock\s?[
  * that ends git's own line, never a word inside a path or a file list.
  */
 const FILE_HELD =
-  /: (?:Permission denied|Device or resource busy|Directory not empty|Invalid argument|[^\n]*being used by another process\.?)[ \t\r]*$/m;
+  /: (?:Permission denied|Device or resource busy|Directory not empty|[^\n]*being used by another process\.?)[ \t\r]*$/m;
 /** A file git may not write: held for a moment on Windows, or not the user's to write. Waited for, not said as busy. */
 const DENIED = /: Permission denied[ \t\r]*$/m;
 /** What git says when a ref isn't at the commit it was to move from: that is final. */

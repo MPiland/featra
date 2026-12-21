@@ -4939,6 +4939,15 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   worktree … a branch named … already exists" in place of the hook's error. The `…-busy` folder test, once it used an
   existing branch (with `-b` the retry failed on the new branch instead): "expected 'Git is busy. Try again in a
   moment.' to match /^git worktree failed: [\s\S]*already exists/".
+- **CI and re-review (PR #162).** The two hook tests passed on Windows but not on Linux CI: they wrote the hook
+  without the executable bit, which Windows ignores and git on Linux skips ("hook was ignored because it's not set as
+  executable"), so `worktree add` succeeded. Shown in WSL Ubuntu (git 2.53): written as the tests did, exit 0 and no
+  run; with `mode: 0o755`, exit 1 and one run. The tests now write it 0o755, as the repository's other hook tests do,
+  and drop the inherited `-c core.hooksPath` (`withoutInheritedGitConfig`). The re-review: `place` said a lock git
+  may not create as "busy" (local changes to commit or stash); it now throws git's words. Fail-first: "AssertionError:
+  promise resolved "'busy'" instead of rejecting". "Invalid argument" left the held-file reasons (on Windows also a bad
+  file name). ADR 0071 and `git-run.ts` now say that writes other than those that run a hook first read a
+  reference-transaction hook's output with git's.
 
 ## 2026-12-20 — BUG-68: a feature's records lost when its checkout is removed (developer)
 
