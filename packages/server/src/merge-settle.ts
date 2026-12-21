@@ -10,6 +10,7 @@
  * settles it later.
  */
 import { mergedStory, serializeCard, toIso, type Card } from "@featra/work-format";
+import { busyAs } from "./branch-place.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
@@ -90,7 +91,8 @@ export async function cardOnBranch(
       : [local, remoteTip];
   const message = cardMessage(card.id, into);
   const made = await git.mergeCommit(top, { parents, path: card.path, text: card.text, message });
-  if ("conflicts" in made || !(await git.publish(top, into, made.commit, local))) {
+  // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34).
+  if ("conflicts" in made || !(await busyAs(git.publish(top, into, made.commit, local), false))) {
     return SETTLE_NOTES.feature(into);
   }
   const ahead = await git.git(top, ["rev-list", "--count", `${remoteTip}..${made.commit}`]);

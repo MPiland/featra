@@ -179,9 +179,10 @@ restart the branch is unknown (the card that named it is gone with it), so Run c
 isn't in review.
 
 **A busy ref.** Writing a branch where no checkout has it (`update-ref <new> <old>`, or the fast-forward where one
-does) is run once and retried up to 20 times, 100 ms apart (`whileLocked`, `BUSY_RETRY`, server `card-commit.ts`),
-when git couldn't take the ref's lock, as when another git process holds it for a moment on Windows. A branch that
-moved meanwhile isn't retried: that answer stands (busy), and the lane's caller reads the branch again.
+does) is run once and retried up to 20 times, 100 ms apart (`runPatiently` and `LOCK_WAITS` in server `git-run.ts`,
+which every git that moves a ref goes through since BUG-34), when git couldn't take the ref's lock, as when another git
+process holds it for a moment on Windows. A lock still held after that is said as "Git is busy" (BUG-34), not as busy.
+A branch that moved meanwhile isn't retried: that answer stands (busy), and the lane's caller reads the branch again.
 
 ## Consequences
 

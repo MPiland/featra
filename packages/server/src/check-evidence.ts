@@ -27,6 +27,7 @@ import {
   type OwnedCard,
   type ProjectConfig,
 } from "@featra/work-format";
+import { busyAs } from "./branch-place.ts";
 import { doneReadFromCi } from "./bug-open.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
@@ -184,7 +185,8 @@ export function recordBugEvidence(
       const next = change(card, config);
       if (next === card) return true;
       const input = { path: found.owned.path, text: serializeCard(next), message: checksRecordedMessage(id) };
-      const made = await git.commitCardOn(top, branch, input, { parent: tip, bare: true });
+      // A held lock that outlasted the wait is tried again here, as a branch that moved is (BUG-34).
+      const made = await busyAs(git.commitCardOn(top, branch, input, { parent: tip, bare: true }), "busy");
       if (made === "made" || made === "same") return true;
       if (made === "missing") return false;
     }

@@ -23,7 +23,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { busyDetail, failed, runGit, type GitOptions, type Run } from "./git-run.ts";
 import { mustMove } from "./own-commits.ts";
 import { SLOW_MS, timed } from "./slow-log.ts";
 import type { Scan } from "./work-scan.ts";
@@ -45,6 +45,8 @@ export interface FeatureStartDeps {
   lane?: CardLane;
   /** The git command (default `git`). */
   gitCommand?: string;
+  /** How git is run: runGit, unless a test stands in for another git letting go of a lock. */
+  run?: typeof runGit;
   /** A seam for tests: runs just before the branch is created, when everything else is ready. */
   beforeBranch?: () => Promise<void>;
   /** The host's log: each step of a Start that took `SLOW_MS` or more is written there (BUG-67). */
@@ -69,10 +71,11 @@ export function createFeatureStart({
   now,
   lane = createCardLane(),
   gitCommand = "git",
+  run = runGit,
   beforeBranch,
   log = () => {},
 }: FeatureStartDeps) {
-  const git = (root: string, args: string[], options?: GitOptions) => runGit(gitCommand, root, args, options);
+  const git = (root: string, args: string[], options?: GitOptions) => run(gitCommand, root, args, options);
   const must = async (root: string, args: string[], options?: GitOptions): Promise<Run> => {
     const r = await git(root, args, options);
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
@@ -130,7 +133,10 @@ export function createFeatureStart({
     } catch (err) {
       const raced = await git(top, ["rev-parse", "--verify", "-q", `refs/heads/${branch}`]).catch(() => null);
       if (raced?.code === 0) throw new ApiError(START_MESSAGES.exists(id, branch));
-      throw new ApiError(START_MESSAGES.failed(id, err instanceof Error ? err.message : errorMessage(err)));
+      throw new ApiError(
+        START_MESSAGES.failed(id, err instanceof Error ? err.message : errorMessage(err)),
+        busyDetail(err),
+      );
     }
     await step("reading the cards again", () => scanDir(dir));
     return { branch };

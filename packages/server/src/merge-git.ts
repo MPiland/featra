@@ -5,11 +5,10 @@
  * value. A conflict, a dirty target or a branch that moved meanwhile leaves every branch and file as it was. Nothing
  * here forces, rebases or runs `git commit`.
  */
-import { setTimeout as sleep } from "node:timers/promises";
 import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { place as placeBranch } from "./branch-place.ts";
-import { BUSY_RETRY, commitWithCard, type CardWriteGuard, type CommitFile, type Must } from "./card-commit.ts";
+import { commitWithCard, type CardWriteGuard, type CommitFile, type Must } from "./card-commit.ts";
 import { checkoutOf as checkoutIn } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
@@ -45,9 +44,6 @@ export const REMOVE_NOTES = {
   unmerged: (branch: string) => `The remote branch ${branch} has commits that aren't merged, so it's still there.`,
   kept: (path: string) => `The story's folder ${path} has changes not committed yet, so it's still there.`,
 } as const;
-
-/** What git says when Windows still holds a file in a folder it removes. */
-const BUSY = /busy|being used by another process|permission denied|directory not empty/i;
 
 /** What a git before 2.38, whose `merge-tree` has no `--write-tree`, says to it. */
 const OLD_MERGE_TREE = /usage: git merge-tree/i;
@@ -166,14 +162,9 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return place(top, branch, made.commit, old, guard.bare === true);
   }
 
-  /** `git worktree remove --force`, tried again briefly while Windows still holds a file in it; true once gone. */
+  /** `git worktree remove --force`, tried again (`move`) while Windows still holds a file in it; true once gone. */
   async function removeFolder(top: string, folder: string): Promise<boolean> {
-    for (let tries = 0; ; tries++) {
-      const r = await move(top, ["worktree", "remove", "--force", folder]);
-      if (r.code === 0) return true;
-      if (tries >= BUSY_RETRY.maxRetries || !BUSY.test(r.stderr)) return false;
-      await sleep(BUSY_RETRY.retryDelay);
-    }
+    return (await move(top, ["worktree", "remove", "--force", folder])).code === 0;
   }
 
   /**
