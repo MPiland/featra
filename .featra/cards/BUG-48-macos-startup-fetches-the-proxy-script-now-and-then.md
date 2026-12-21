@@ -43,14 +43,14 @@ or narrow the test to the window's own requests, with the reason recorded.
 
 ## Acceptance criteria
 
-- [ ] The source of the macOS fetch is found and recorded, and `startup-proxy.spec.ts` passes on macOS run after run
+- [x] The source of the macOS fetch is found and recorded, and `startup-proxy.spec.ts` passes on macOS run after run
 
 ## Tasks
 
 - [x] Net log of a failing macOS launch: which context asks
 - [x] Narrow `startup-proxy.spec.ts` to what BUG-40 is about, with ADR 0073
-- [ ] Prove it still fails when the window's session waits on the script
-- [ ] Prove it passes on E2E (macOS) run after run
+- [x] Prove it still fails when the window's session waits on the script
+- [x] Prove it passes on E2E (macOS) run after run
 
 ## Notes
 
@@ -61,3 +61,8 @@ got no proxy setting. As Chromium made the window's session (`featra`) it gave i
 script at once; the GET reached the server at 41 ms and main's `setProxy` direct cancelled it at 43 ms. The default
 session did the same at 58 ms, cancelled before it connected. Electron can't make a session with its proxy set first,
 so the spec now checks that nothing waits on the script (ADR 0073).
+
+Proof: soak runs 50823492810 and 50828220323 each passed `startup-proxy.spec.ts` 60 times on macOS (with
+`update-startup-proxy.spec.ts`, 120 passed each), and PR #165's CI run 50828169315 passed E2E (macOS). A throwaway
+spec that set the window's session back to the stalled script (run 50832622689, branch since deleted) failed the narrowed
+check with `["/proxy.pac"]` still waiting.

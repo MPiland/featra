@@ -5055,3 +5055,6 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   after nothing new asks and nothing is waiting. `stalledProxyScript()` gains `waiting()`, the asks whose connection is
   still open. The spec keeps Chromium's net log (`--log-net-log`) with a failed test's output, about 90 KB.
 - **No CHANGELOG line:** users see no change.
+- **Proof:** the old check failed in soak run 50817934766. The narrowed one passed 60 launches of each proxy spec on
+  macOS in soak runs 50823492810 and 50828220323, and E2E (macOS) in CI run 50828169315. It still catches BUG-40: a
+  throwaway spec that put the window's session on the stalled script failed it (run 50832622689, never merged).
