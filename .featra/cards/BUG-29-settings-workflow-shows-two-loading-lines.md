@@ -2,7 +2,7 @@
 id: BUG-29
 type: bug
 title: Settings Workflow shows two Loading… lines
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-21T15:12:24Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T15:12:24Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
