@@ -103,4 +103,5 @@ What becomes easier or harder, and what we must now do.
 | [0069](0069-a-branch-moved-alone-is-looked-at-again.md)            | A branch Featra moves alone is looked at again after the move, and moved back under a new checkout       | proposed |
 | [0070](0070-card-checks-share-slots-fairly.md)                     | Card checks share the runner's slots fairly, a replaced run stops at once, and a project sets its limit  | proposed |
 | [0071](0071-git-writes-wait-for-a-held-lock.md)                    | Every git write waits briefly for a held lock, and says "Git is busy" if it stays                        | proposed |
+| [0072](0072-workflow-settings-wait-for-github-only-so-long.md)     | Workflow settings wait for GitHub only as long as one gh call, and load once                             | proposed |
 | [0073](0073-a-new-session-may-ask-for-the-proxy-script-once.md)    | A session may start fetching the proxy script as it is made; nothing waits on it                         | proposed |

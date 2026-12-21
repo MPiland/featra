@@ -57,6 +57,8 @@ export const GITHUB_COPY = {
   noRemote: "Local mode: no GitHub remote, so Featra opens no PRs.",
   noGh: "Local mode: the GitHub CLI (gh) isn't installed, so Featra opens no PRs.",
   signedOut: "Local mode: gh isn't signed in to GitHub, so Featra opens no PRs. Run gh auth login.",
+  /** GitHub detection didn't answer within gh's time limit, or failed (BUG-29). */
+  unchecked: "Couldn't check GitHub. Open this page again to retry.",
 } as const;
 
 /** A link Featra may hand to the OS browser: an https URL with no spaces or quotes, else null. */

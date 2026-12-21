@@ -4,7 +4,8 @@
  * so the app's data folder also keeps the commands the user last confirmed: a different one in the file shows as
  * changed and does not run until the user confirms it. Proposals are kept there too and never apply by themselves.
  * The section also says whether GitHub is usable and holds the story PR settings (STORY-11) and the test report CI
- * uploads (STORY-57).
+ * uploads (STORY-57). GitHub detection starts with the load and has as long as one `gh` call to answer; past that the
+ * section says GitHub couldn't be checked and shows the rest (BUG-29, ADR 0072).
  */
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import {
   CHECKS_COPY,
   DEFAULT_CONFIG,
   defaultChecksWhere,
+  GITHUB_COPY,
   proposeCommands,
   type CheckField,
   type CheckProposal,
@@ -22,7 +24,9 @@ import {
   type ProjectConfig,
 } from "@featra/work-format";
 import { writeConfigValue } from "./config-writer.ts";
+import { GH_TIMEOUT_MS } from "./gh-run.ts";
 import { detectGithub, detectGithubUse, type GithubDeps } from "./github-detect.ts";
+import { systemTimers, type Timers } from "./inbox.ts";
 import { commandStore } from "./command-store.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -31,6 +35,13 @@ export interface CheckSettingsDeps extends GithubDeps {
   now: () => Date;
   /** The app's data folder, where the Dev Lead's proposals are kept; without it they last until exit. */
   dataDir?: string;
+  /** The timer that ends the wait for GitHub detection; tests give a clock they move by hand. */
+  timers?: Timers;
+  /**
+   * How long a load waits for GitHub detection: `ghTimeoutMs`, else `gh`'s own limit. 0, as tests give `gh` (BUG-28),
+   * waits as long as detection takes.
+   */
+  detectTimeoutMs?: number;
 }
 
 const FILES_FOR_PROPOSALS = ["pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", "package-lock.json"];
@@ -43,8 +54,34 @@ async function fromFiles(dir: string): Promise<CheckProposal[]> {
   return proposeCommands({ packageJson, lockfiles: FILES_FOR_PROPOSALS.filter((f) => names.includes(f)) });
 }
 
+/** What GitHub detection found for the section; null when it didn't answer in time or failed. */
+type Detected = { found: GithubDetection; use: GithubUse } | null;
+
+/**
+ * `work`'s answer, or null once `ms` pass (then `late` runs) or when it fails; 0 waits as long as it takes (ADR 0072).
+ */
+export function bounded<T>(work: Promise<T>, ms: number, timers: Timers, late = () => {}): Promise<T | null> {
+  const settled = work.catch(() => null);
+  if (ms <= 0) return settled;
+  return new Promise((resolve) => {
+    const timer = timers.set(
+      () => {
+        late();
+        resolve(null);
+      },
+      ms,
+      "github-detect",
+    );
+    void settled.then((value) => {
+      timers.clear(timer);
+      resolve(value);
+    });
+  });
+}
+
 export function createCheckSettings(deps: CheckSettingsDeps) {
-  const { scan, now, dataDir } = deps;
+  const { scan, now, dataDir, timers = systemTimers() } = deps;
+  const limit = deps.detectTimeoutMs ?? deps.ghTimeoutMs ?? GH_TIMEOUT_MS;
   const proposed = commandStore(dataDir, "check-proposals.json");
   const confirmed = commandStore(dataDir, "check-confirmed.json");
   const confirm = (dir: string, field: CheckField, value: string | null) => confirmed.set(dir, field, value);
@@ -63,6 +100,27 @@ export function createCheckSettings(deps: CheckSettingsDeps) {
   const github = cached<GithubDetection>((dir) => detectGithub(dir, deps));
   /** Whether GitHub is usable in `dir` for story PRs (STORY-11), and what is missing when it is not. */
   const githubUse = cached<GithubUse>((dir) => detectGithubUse(dir, deps));
+  /** Both detections for the section, cached as they are; null when either fails. */
+  const both = cached<Detected>((dir) =>
+    Promise.all([github(dir), githubUse(dir)]).then(
+      ([found, use]) => ({ found, use }),
+      () => null,
+    ),
+  );
+  /** Detections that passed the limit and haven't answered yet: no load or save waits on them again. */
+  const late = new WeakSet<Promise<Detected>>();
+  /**
+   * Both detections, within `limit`. A late one goes on and is cached; until it answers, the section says GitHub
+   * couldn't be checked at once, so a save after a hung detection doesn't wait the limit again.
+   */
+  const detect = (dir: string): Promise<Detected> => {
+    const work = both(dir);
+    if (late.has(work)) return Promise.resolve(null);
+    return bounded(work, limit, timers, () => {
+      late.add(work);
+      void work.then(() => late.delete(work));
+    });
+  };
 
   /** The commands of the config that the user has confirmed (the only ones that run), and which are not confirmed. */
   async function changed(dir: string, config: ProjectConfig) {
@@ -77,9 +135,15 @@ export function createCheckSettings(deps: CheckSettingsDeps) {
     };
   }
 
-  async function view(dir: string, config: ProjectConfig, error: string | null): Promise<ChecksView> {
-    const [found, use] = await Promise.all([github(dir), githubUse(dir)]);
-    const fallback = defaultChecksWhere(found);
+  async function view(
+    dir: string,
+    config: ProjectConfig,
+    error: string | null,
+    detected: Detected,
+  ): Promise<ChecksView> {
+    // Unchecked, no default is shown: the checks themselves still wait on detection, which may yet say CI.
+    const fallback = detected ? defaultChecksWhere(detected.found) : { where: null, reason: GITHUB_COPY.unchecked };
+    const use = detected?.use ?? { usable: false, missing: GITHUB_COPY.unchecked };
     const theirs = await proposed.get(dir);
     const dev = (["command", "testCommand"] as const).flatMap((field): CheckProposal[] =>
       theirs[field] ? [{ field, value: theirs[field], source: "dev-lead" }] : [],
@@ -106,9 +170,13 @@ export function createCheckSettings(deps: CheckSettingsDeps) {
   }
 
   const load = async (dir: string, error: string | null = null): Promise<ChecksView> => {
+    // Detection, and its time limit, start with the scan rather than after it.
+    const detecting = detect(dir);
     const config = (await scan(dir).catch(() => null))?.collected.config;
-    if (!config) return { ...(await view(dir, DEFAULT_CONFIG, null)), error: error ?? CHECKS_COPY.notFeatra };
-    return view(dir, config, error);
+    if (!config) {
+      return { ...(await view(dir, DEFAULT_CONFIG, null, await detecting)), error: error ?? CHECKS_COPY.notFeatra };
+    }
+    return view(dir, config, error, await detecting);
   };
 
   return {

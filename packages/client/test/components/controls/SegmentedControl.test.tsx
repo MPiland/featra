@@ -13,8 +13,16 @@ const OPTIONS = [
 ] as const;
 type Size = (typeof OPTIONS)[number]["value"];
 
-function Sizes({ disabled = false, changes }: { disabled?: boolean; changes?: Size[] }) {
-  const [size, setSize] = useState<Size>("m");
+function Sizes({
+  disabled = false,
+  changes,
+  initial = "m",
+}: {
+  disabled?: boolean;
+  changes?: Size[];
+  initial?: Size | null;
+}) {
+  const [size, setSize] = useState<Size | null>(initial);
   return (
     <>
       <span id="l">Size</span>
@@ -84,6 +92,25 @@ describe("SegmentedControl", () => {
     expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Medium" }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "after" }));
+  });
+
+  it("with no value, none is checked; Tab reaches the group and an arrow key checks one", async () => {
+    const user = userEvent.setup();
+    const changes: Size[] = [];
+    render(
+      <>
+        <button type="button">before</button>
+        <Sizes initial={null} changes={changes} />
+      </>,
+    );
+    expect(checked()).toBeUndefined();
+    screen.getByRole("button", { name: "before" }).focus();
+    await user.tab();
+    expect(screen.getByRole("radiogroup", { name: "Size" }).contains(document.activeElement)).toBe(true);
+    expect(checked()).toBeUndefined();
+    await user.keyboard("{ArrowRight}");
+    expect(changes).toHaveLength(1);
+    expect(checked()).toBe(OPTIONS.find((o) => o.value === changes[0])!.label);
   });
 
   it("disabled: every option is disabled, the group says so, and nothing changes", async () => {

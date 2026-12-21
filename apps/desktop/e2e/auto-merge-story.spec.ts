@@ -28,6 +28,12 @@ test("A Verified and Proven story merges into its feature on its own", async () 
     await expect(review.getByRole("switch", { name: "Auto-merge stories" })).toHaveAttribute("aria-checked", "true");
     await uxShot(page, "feat-8-settings-auto-merge-on", review);
 
+    // BUG-29: the sections under it load too, and no Loading… line stays on the page.
+    const prs = page.getByRole("main").getByRole("region", { name: "Pull requests" });
+    await expect(prs.getByRole("switch", { name: "Open story PRs automatically" })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Loading…")).toHaveCount(0);
+    await uxShot(page, "bug-29-settings-workflow-loaded", prs);
+
     // AC1, AC3: the story goes to review, and CI's checks pass with a report that proves every criterion.
     const { row, id, folder, file, story, base } = await provenStory(world);
 

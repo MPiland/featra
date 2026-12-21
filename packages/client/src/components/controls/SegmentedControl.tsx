@@ -3,7 +3,8 @@ import type { ChoiceDef } from "../../settings.ts";
 export interface SegmentedControlProps<V extends string> {
   /** Names the radio group; each option's input id is `${name}-${value}`. */
   name: string;
-  value: V;
+  /** The chosen option; null when none is, so any can be picked. */
+  value: V | null;
   options: readonly ChoiceDef<V>[];
   onChange: (value: V) => void;
   /** Names the group when no visible label does. */

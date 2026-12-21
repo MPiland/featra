@@ -5058,3 +5058,44 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Proof:** the old check failed in soak run 50817934766. The narrowed one passed 60 launches of each proxy spec on
   macOS in soak runs 50823492810 and 50828220323, and E2E (macOS) in CI run 50828169315. It still catches BUG-40: a
   throwaway spec that put the window's session on the stalled script failed it (run 50832622689, never merged).
+
+## 2026-12-20 — BUG-29: the Workflow page's checks load once, and wait for GitHub only so long (developer)
+
+- **Cause:** the Checks, Pull requests and UAT sections each called `checks.load` on their own (three calls for one
+  answer), and the server's answer waited on GitHub detection (`git remote -v`, then `gh repo view`, `gh --version`
+  and `gh auth status`) with no limit on the whole. Each `gh` call has 15 s, two in a row up to 30 s, and on Windows
+  `cmd.exe` can be ended while `gh` holds its output open. A `gh` stuck on sign-in or the network left every section on
+  "Loading…" with nothing said.
+- **Fix, server:** `check-settings.ts` starts GitHub detection with the load, alongside the scan, and waits for it
+  only as long as one `gh` call may take (`GH_TIMEOUT_MS`, one constant in `gh-run.ts` now, used by `runGh` and
+  `repoIsPublic` too). Past that, or when detection fails, where checks run falls back to this computer and both its
+  reason and the Pull requests line say "Couldn't check GitHub. Open this page again to retry."
+  (`GITHUB_COPY.unchecked`); the rest of the view loads as usual. Detection goes on and stays cached for its minute, so
+  the next visit shows its answer. The limit follows `ghTimeoutMs`, so tests that give a fake `gh` no limit (BUG-28)
+  keep waiting as long as it takes; the timer is the server's `Timers`.
+- **Fix, client:** the checks bridge shares one `checks.load` per folder while it runs (`sharedLoad`), so the page's
+  sections wait on one answer.
+- **No split answer:** a fast config part before GitHub would need a second call or a streamed answer, for a wait
+  that is now bounded and runs alongside the scan. ADR 0072 (0071 is taken by an open branch).
+- **Fail-first:** server `check-settings-bound.test.ts` (real repository, scanner and settings; a `gh` that never
+  answers until the test lets it go; the clock moved by hand): before, "Error: Test timed out in 20000ms" (the load
+  never answered). Client `workflow-loading.test.tsx` (real App, page, sections and `serverChecks`; only the socket
+  faked): before, "expected [ { dir: '/home/me/manager' }, …(2) ] to deeply equal [ { dir: '/home/me/manager' } ]"
+  (three loads). Its failed-load test passed before too: a load that fails already showed its error in each section.
+  After: all pass.
+- **E2E:** `auto-merge-story.spec.ts` checks the Pull requests section has loaded and no "Loading…" is left on the
+  Workflow page, and takes `bug-29-settings-workflow-loaded`.
+- **CHANGELOG:** Fixed, the Workflow page no longer stays on Loading.
+
+### Review of PR #164 (developer)
+
+- A save after a hung detection waited the 15 s limit again: `set` ends with a load, and the cached detection was
+  still unsettled. A detection that passed the limit is now marked late; until it answers, loads and saves answer at
+  once as unchecked. Regression: `check-settings-bound.test.ts` "a save, and the loads after it, answer at once";
+  before the fix, "Error: Test timed out in 20000ms."
+- With nothing chosen and GitHub unchecked, the page showed "On this computer" as chosen, while the checks still waited
+  on detection and could run on CI, and the chosen segment couldn't be clicked to pin it. `ChecksView.where` is now
+  null then: no segment is chosen and either can be picked. Before the fix: server "expected { Object (where, chosen,
+  ...) } to match object { where: null, … }"; client "expected [ false, true ] to deeply equal [ false, false ]". A
+  saved `ci` or `local` is kept on timeout (the `local` case timed out before the fix, waiting the limit again).
+- `bounded` is exported and tested: a failing detection answers null at once and leaves no timer.

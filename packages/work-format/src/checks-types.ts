@@ -29,8 +29,11 @@ export interface CheckProposal {
 
 /** Project settings' Checks section. */
 export interface ChecksView {
-  /** Where checks run now: the user's choice, else the default. */
-  where: ChecksWhere;
+  /**
+   * Where checks run now: the user's choice, else the default. Null when the user hasn't chosen and GitHub couldn't be
+   * checked (BUG-29): the default isn't known, so none is shown.
+   */
+  where: ChecksWhere | null;
   /** Whether the user chose it; false when it is the default, which `reason` explains. */
   chosen: boolean;
   /** Why the default is what it is. */
@@ -160,7 +163,7 @@ export function normalizeCardChecks(raw: unknown): CardChecks | undefined {
 export function normalizeChecksView(raw: unknown): ChecksView {
   const r = isRecord(raw) ? raw : {};
   return {
-    where: isOneOf(CHECKS_WHERE, r.where) ? r.where : "local",
+    where: isOneOf(CHECKS_WHERE, r.where) ? r.where : r.where === null ? null : "local",
     chosen: r.chosen === true,
     reason: text(r.reason),
     command: textOrNull(r.command),
