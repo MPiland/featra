@@ -4902,14 +4902,18 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
     the old project are ignored when they answer, error and stored value alike.
   - _A save that throws_ (the IPC call, main applying the settings, or reading the project back) says "Couldn't save:
     something went wrong. Try again." and reloads what is stored.
-  - _No system errors on the page._ The host maps the error's code to a short reason (save-failed.ts, `isBusy` from
-    busy-retry.ts for EPERM/EBUSY: "another program is using the settings file. Try again."; EACCES/EROFS; ENOSPC;
-    anything else), since Node's messages name the user's folders. The full error goes to main.log. The copy lives
+  - _No system errors on the page._ The host maps the error's code to a short reason (save-failed.ts: EBUSY, and
+    EPERM on Windows only, as busy-retry.ts reads it: "another program is using the settings file. Try again.";
+    EPERM elsewhere, EACCES and EROFS: not allowed; ENOSPC; anything else), since Node's messages name the user's folders. The full error goes to main.log. The copy lives
     in the client (`SAVE_FAILED_REASONS`); the browser bridge says the browser's storage refused it. The UAT section
     puts "Couldn't save:" before a refused save too.
   - _Fail-first:_ `save-races.test.tsx` "5 failed (5)" (an alert from a stale save; the theme back to System; the page
     left busy with the old project's answer; two throws with no alert), the host's reason tests "9 failed" (the raw
     message, and nothing logged), the browser bridge's raw error and the UAT section's missing prefix. After: all pass.
+  - _Re-review:_ the sticky project error has its own test (key A's save fails after key B's stored: the alert stays,
+    A shows the stored value), with per-write holds in the harness (`answerProjectWrite`; the settings fake moved to
+    `test/settings-host.ts`). Mutation: with the sticky branch removed (`if (last()) setError(failed)`), that test
+    fails, "expected [] to deeply equal [ Array(1) ]", 1 failed | 5 passed.
 - **E2E:** `settings.spec.ts` makes `settings.json` a folder, so the rename that saves it fails on every platform
   (EISDIR, or EPERM after the retries on Windows), and checks Notifications goes back on with "Couldn't save:" shown.
 

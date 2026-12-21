@@ -1,6 +1,6 @@
 /**
  * BUG-32: a settings write that fails. Real stores against temporary folders; only the platform's rename is faked, and
- * it refuses every try with EPERM, as Windows does while another program holds the file past the store's retries.
+ * it refuses every try as busy, as Windows does while another program holds the file past the store's retries.
  * The host answers with what is stored and why, applies nothing, and leaves the file as it was.
  */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -23,10 +23,10 @@ afterEach(async () => {
   await rm(project, { recursive: true, force: true });
 });
 
-/** A rename Windows refuses every time; no pause between the store's tries. */
+/** A rename refused every time as the file is held (EBUSY: busy on every platform); no pause between tries. */
 const refused = {
   rename: async () => {
-    throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+    throw Object.assign(new Error("EBUSY: resource busy or locked, rename"), { code: "EBUSY" });
   },
   pause: async () => {},
 };
@@ -48,7 +48,7 @@ describe("BUG-32: a failed save answers with what is stored and why", () => {
     expect(answer).toEqual({ app: saved, error: SAVE_FAILED_REASONS.busy });
     expect(applied).toEqual([]);
     // The page gets a short reason; the log keeps the full error, for Help > Troubleshooting.
-    expect(logged).toEqual(["App settings not saved: EPERM: operation not permitted, rename"]);
+    expect(logged).toEqual(["App settings not saved: EBUSY: resource busy or locked, rename"]);
     expect(await createSettingsStore(userData).load()).toEqual(saved);
   });
 
@@ -81,7 +81,7 @@ describe("BUG-32: a failed save answers with what is stored and why", () => {
       error: null,
       saveError: SAVE_FAILED_REASONS.busy,
     });
-    expect(logged).toEqual([`Project setting not saved (${project}): EPERM: operation not permitted, rename`]);
+    expect(logged).toEqual([`Project setting not saved (${project}): EBUSY: resource busy or locked, rename`]);
     expect(await readFile(join(project, ".featra", "config.yaml"), "utf8")).toBe(before);
   });
 });
@@ -92,14 +92,16 @@ const err = (code: string) =>
 
 describe("BUG-32: why a save failed, in words the page can show", () => {
   it.each([
-    ["EPERM", SAVE_FAILED_REASONS.busy],
-    ["EBUSY", SAVE_FAILED_REASONS.busy],
-    ["EACCES", SAVE_FAILED_REASONS.denied],
-    ["EROFS", SAVE_FAILED_REASONS.denied],
-    ["ENOSPC", SAVE_FAILED_REASONS.full],
-    ["EISDIR", SAVE_FAILED_REASONS.other],
-  ])("%s: a short reason with no path in it", (code, reason) => {
-    expect(saveFailedReason(err(code))).toBe(reason);
+    ["EPERM", "win32", SAVE_FAILED_REASONS.busy],
+    ["EPERM", "linux", SAVE_FAILED_REASONS.denied],
+    ["EPERM", "darwin", SAVE_FAILED_REASONS.denied],
+    ["EBUSY", "linux", SAVE_FAILED_REASONS.busy],
+    ["EACCES", "win32", SAVE_FAILED_REASONS.denied],
+    ["EROFS", "linux", SAVE_FAILED_REASONS.denied],
+    ["ENOSPC", "win32", SAVE_FAILED_REASONS.full],
+    ["EISDIR", "linux", SAVE_FAILED_REASONS.other],
+  ] as const)("%s on %s: a short reason with no path in it", (code, platform, reason) => {
+    expect(saveFailedReason(err(code), platform)).toBe(reason);
   });
 
   it("an error with no code, or not an error at all, is still a short reason", () => {

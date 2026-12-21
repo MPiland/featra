@@ -68,6 +68,21 @@ describe("BUG-32: saves that answer late or throw", () => {
     expect([...projectFiles.values()]).toEqual([]);
   });
 
+  it("Project: a key whose save fails after another key's save stored still says so (each saves one key)", async () => {
+    const host: HostOptions = { slowProjectWrites: true };
+    const { user, answerProjectWrite, projectFiles } = renderApp(host);
+    await openSettings(user, WORK);
+    await user.click(screen.getByRole("radio", { name: "Tasks" }));
+    await user.click(switchFor("Require acceptance before Done"));
+    await answerProjectWrite(1);
+    expect(projectFiles.get(PROJECT.dir)).toEqual({ requireAccept: false });
+    host.failedSaves = BUSY;
+    await answerProjectWrite(0);
+    expect(alerts()).toEqual([`Couldn't save: ${BUSY}`]);
+    expect(checked("Feature progress")).toBe("Stories");
+    expect(isOn(switchFor("Require acceptance before Done"))).toBe(false);
+  });
+
   it("App settings: a save that throws says so, and the control goes back to the stored value", async () => {
     const { user } = renderApp({ throwingSaves: true });
     await openSettings(user, "General");

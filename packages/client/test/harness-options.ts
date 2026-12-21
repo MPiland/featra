@@ -68,7 +68,7 @@ export interface HostOptions extends ChatHost, RolesHost {
   throwingSaves?: boolean;
   /** App-settings saves wait until `answerAppSave(n)`, each on its own, and only then pass or fail (BUG-32). */
   slowAppSaves?: boolean;
-  /** Config-file writes wait until `releaseWrites()`: a slow disk or IPC round trip. */
+  /** Config-file writes wait until `releaseWrites()` (or each its `answerProjectWrite(n)`): a slow disk or IPC round trip. */
   slowProjectWrites?: boolean;
   /** Each folder's setup as the server would find it on disk. Default: set up ("ready"). */
   setup?: Record<string, ProjectSetup>;
