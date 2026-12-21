@@ -8,9 +8,8 @@
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BUSY_RETRY, whileLocked } from "../src/card-commit.ts";
 import { createMergeGit } from "../src/merge-git.ts";
-import { runGit } from "../src/git-run.ts";
+import { BUSY_RETRY, runGit, runPatiently } from "../src/git-run.ts";
 import { cardRepo, type CardRepo } from "./card-repo.ts";
 
 let repo: CardRepo;
@@ -80,7 +79,7 @@ describe("a git write held by a lock that is never let go", () => {
     let runs = 0;
     const held = { code: 128, stdout: "", stderr: "fatal: Unable to create 'x/refs/heads/topic.lock': File exists." };
     const started = Date.now();
-    expect(await whileLocked(async () => (runs++, held))).toBe(held);
+    expect(await runPatiently(async () => (runs++, held), "x", ["update-ref"])).toBe(held);
     expect(runs).toBe(21);
     expect(Date.now() - started).toBeGreaterThanOrEqual(20 * 100 - 50);
   });

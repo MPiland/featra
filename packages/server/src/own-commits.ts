@@ -10,7 +10,7 @@
 import { resolve } from "node:path";
 import { errorMessage } from "@featra/work-format";
 import { withoutHousekeeping } from "./git-housekeeping.ts";
-import { failed, type Run } from "./git-run.ts";
+import { failed, failedRun, LOCK_WAITS, runPatiently, type Run } from "./git-run.ts";
 
 /**
  * Hears the shared git folder (`common`) of a repository Featra just moved something in; `null` when Featra couldn't
@@ -52,11 +52,17 @@ export function ownCommit(common: string | null, why?: string): void {
  * an `update-ref`, a fast-forward, a branch or worktree made or removed, a `worktree prune`) or what the scan reads of
  * the remote (a fetch). Once it succeeds, every watch of the repository hears it before this returns; when git can't
  * say which repository that is, every watch does. What it returns is git's own result, whatever the telling did.
- * It also turns off the housekeeping git starts after a fetch, commit or merge, so nobody waits for a gc (BUG-75).
+ * It also turns off the housekeeping git starts after a fetch, commit or merge, so nobody waits for a gc (BUG-75), and
+ * waits, after each of `waits`, while another git holds a lock it needs (BUG-34). `run` must not wait itself.
  */
-export async function moveRefs(run: RunGit, dir: string, args: string[]): Promise<Run> {
+export async function moveRefs(
+  run: RunGit,
+  dir: string,
+  args: string[],
+  waits: readonly number[] = LOCK_WAITS,
+): Promise<Run> {
   // Git's housekeeping after a fetch, commit or merge isn't waited for (BUG-75).
-  const moved = await run(dir, withoutHousekeeping(args));
+  const moved = await runPatiently(run, dir, withoutHousekeeping(args), waits);
   if (moved.code !== 0) return moved;
   try {
     const common = await run(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
@@ -68,9 +74,9 @@ export async function moveRefs(run: RunGit, dir: string, args: string[]): Promis
   return moved;
 }
 
-/** Like `moveRefs`, and throws when git fails, saying which git command it was. */
-export async function mustMove(run: RunGit, dir: string, args: string[]): Promise<Run> {
-  const r = await moveRefs(run, dir, args);
-  if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
+/** Like `moveRefs`, and throws when git fails, saying which git command it was, or that git is busy (BUG-34). */
+export async function mustMove(run: RunGit, dir: string, args: string[], waits?: readonly number[]): Promise<Run> {
+  const r = await moveRefs(run, dir, args, waits);
+  if (r.code !== 0) throw failedRun(args, r);
   return r;
 }
