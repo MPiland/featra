@@ -18,7 +18,8 @@ test("The first answers come from the local server without waiting on the system
   const { app, page } = await launch(
     userData.dir,
     { FEATRA_PROJECT_DIR: project.dir, FEATRA_E2E_AGENT_SDK: FAKE_SDK, [PATH_KEY]: bin.path },
-    [`--proxy-pac-url=${proxy.url}`],
+    // TEMPORARY (BUG-48 diagnosis): a net log of every network context, kept with a failed test's output.
+    [`--proxy-pac-url=${proxy.url}`, `--log-net-log=${test.info().outputPath("net-log.json")}`],
   );
   try {
     // The provider group is the server's answer to the chat list, as in chat-list.spec.ts.
