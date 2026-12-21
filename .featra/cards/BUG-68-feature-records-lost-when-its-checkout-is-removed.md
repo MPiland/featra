@@ -12,6 +12,7 @@ model: opus
 reasoning: high
 sessions: []
 branch: claude/bug-68-feature-records
+pr: "161"
 created: 2026-12-14T12:00:00Z
 history:
   - at: 2026-12-14T12:00:00Z
