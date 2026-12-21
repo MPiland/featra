@@ -4868,6 +4868,87 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   11 passed (11)" with `troubleshoot.test.ts`.
 - No CHANGELOG line: log lines only.
 
+## 2026-12-20 — BUG-34: every git write waits for a held lock (developer)
+
+- **Cause.** BUG-31 made Approve wait for a held lock and PR #140 made `place`'s publish wait, each with its own loop
+  and rule; every other git that writes the index or a ref ran once. Git refuses at once when another process holds
+  the lock: `index.lock` for `restore` and `rm --cached`, the ref's lock for `update-ref` (create, move, `-d`),
+  `branch -D` and `worktree add` (a new branch's, or the checked-out branch's for HEAD). A held lock also fails with
+  exit 1 (`update-ref -d`, `branch -D`, `worktree add` of a branch) or 255 (`worktree add -b`), and `worktree add`
+  prints "Preparing worktree" first, so BUG-31's rule (exit 128, a lock named on the first line) misses them; checked
+  with git 2.55 on Windows. `worktree remove --force` takes no lock. A merge that stayed locked was then said as
+  "has local changes in the way. Commit or stash them".
+- **Fix: one patient run, one rule, one schedule** (server `git-run.ts`). `runPatiently(run, dir, args, waits)` runs
+  git once, then again after each of `LOCK_WAITS` (20 × 100 ms, PR #140's `BUSY_RETRY`) while `lockHeld(args, r)`:
+  a quoted lock file anywhere on stderr, or a file Windows holds ("unable to rename/write", "permission denied",
+  "busy", "not empty"), never a ref that moved ("but expected", "reference already exists"). A command that runs a hook
+  before it writes (`commit`, `am`, `rebase`, `cherry-pick`, `revert`, a merge that isn't `--ff-only`) keeps BUG-31's
+  `lockedOut`, so its hooks never run twice; a command that reaches a remote doesn't count "Permission denied".
+  `moveRefs`, which every ref or worktree write already goes through (ADR 0066), runs it, so `place`, abandon's
+  delete, Start's branch, a story's branch, worktree and late card, `branch -D`, a preview's checkout and
+  `worktree remove` all wait. `repo-git.ts`'s `restore` and `rm --cached` run it too. `whileLocked` and merge-git's
+  `removeFolder` loop are gone (their cases are in `lockHeld`); `runGitPatiently` is `runPatiently` with a command.
+  Draft review hands `mustMove` its plain git and its `lockWaits`, so the commit isn't waited for twice.
+- **A lock that never clears.** `mustMove` throws `GitBusy` (a `GitFailure` whose message is `GIT_BUSY`, "Git is busy.
+  Try again in a moment."), so Start says "Couldn't start FEAT-2; nothing was changed. Git is busy. Try again in a
+  moment." and a story's start "Couldn't start STORY-10. Git is busy. …". `place` throws `ApiError(GIT_BUSY)` instead
+  of answering "busy", so merge, abandon, filing a bug, a feature's card and the Inbox say it rather than "commit or
+  stash"; as an `ApiError` an auto-merge tries again later. Discarding a copy says "Can't discard the copy: Git is
+  busy. …". Approve's message now builds on `GIT_BUSY`, same words.
+- **Not slower when git is free:** the first run is as before; the waits start only after a held-lock failure.
+- **Rejected:** a lock-aware wrapper per call site (the list drifts, as it had since the card was filed); keeping two
+  schedules (BUG-31's 50 ms–1.6 s backoff, ~3 s, and PR #140's 2 s); throwing `GitBusy` from `place` (an Error, not an
+  `ApiError`, so auto-merge would stop trying); at first no ADR, since ADR 0066 already routes every ref write
+  through `moveRefs` (review asked for one: ADR 0071, below) (ADR 0068's pointer to `whileLocked` now names `runPatiently`).
+- **Regression tests** (server; real git, real lock files): `git-locks.test.ts` (publish by fast-forward and by
+  `update-ref`, a lock that never clears, a merged story's `branch -D`, abandon's `update-ref -d`, `restore`, `rm
+  --cached`, `worktree add -b` through `moveRefs`), `feature-start-locked.test.ts` (Start waits; a lock that stays)
+  and `story-spawn-locked.test.ts` (a story's new branch and a late story's feature branch stay locked). The git run
+  lets the lock go once Featra's first try has failed (no timing); `createRepoGit` and `createFeatureStart` take the
+  platform's git as `createMergeGit` does. `merge-git-lock.test.ts`'s never-let-go test now calls `runPatiently`, its
+  assertions as they were.
+- **Fail-first,** against origin/main (01010442): "Tests 9 failed | 3 passed (12)". `feature-start-locked > waits for
+  the lock`: "Error: Couldn't start FEAT-2; nothing was changed. git update-ref failed: fatal: update_ref failed for
+  ref 'refs/heads/feature/2-shaping': cannot lock ref …"; `> a lock that stays`: the same text, expected "… Git is
+  busy. Try again in a moment."; `git-locks > branch -D`: "expected { …(2) } to deeply equal { remains: [], removed:
+  true }"; `> update-ref -d`: "expected 'The branch topic is still there.' to be null"; `> restore`: "Error: git
+  restore failed: fatal: Unable to create '…/index.lock': File exists."; `> rm --cached`: "Error: git rm failed: …";
+  `> worktree add -b`: "expected 255 to be +0"; both `story-spawn-locked` tests: "Couldn't start STORY-10. git
+  worktree failed: Preparing worktree (new branch …) fatal: cannot lock ref …" and "Couldn't start STORY-40. git
+  update-ref failed: …". The publish tests that wait passed before (PR #140); the one whose lock never clears failed
+  once it checked for a failure: "AssertionError: expected null to be an instance of Error". After: "Tests 29 passed
+  (29)" with `merge-git-lock`, `git-run-patient`, `draft-review-locked`, `own-commits-sites` and `git-housekeeping`.
+- **CHANGELOG:** Fixed, git work failing at once (or asking to commit or stash) while another program used git.
+- **Review fixes (PR #162).** (1) The rule read words anywhere in git's output: a merge refused by local changes to
+  `src/BusySpinner.tsx`, a worktree folder named `…-busy` and an ACL's "Permission denied" on a lock were all "Git is
+  busy". A held lock is now a quoted lock file by its full path (git's `absolute_path`, in every language; a file a
+  merge lists is relative), and a file held is the system's reason ending git's line. `saysBusy` leaves out
+  "Permission denied", which is still waited for (Windows refuses a file so for a moment) but said in git's words.
+  `GitBusy` and `ApiError` keep git's words as `detail`, which the server logs beside the refusal.
+  (2) A `worktree add` whose post-checkout hook failed, printing a lock, was run again, running the hook twice, and
+  "already exists" hid the hook's error. `runPatiently` no longer runs a `worktree add` again once its `.git` is there,
+  `mustMove` says git's words then, and a story's start takes back a worktree git made before the hook failed.
+  (3) `place` throwing broke paths that had a later try: the Done card after a PR merged on GitHub (story and
+  feature) and a bug's checks record. They catch `BranchBusy` (`busyAs`) and settle later or try again as before.
+  ADR 0071 records the policy. `merge-git-lock.test.ts`'s fake lock line now has git's full path ('/x/…'), its
+  assertions as they were. Tests: `git-busy-rule.test.ts`, `merge-settle-locked.test.ts`,
+  `feature-approve-locked.test.ts`, `bug-evidence-locked.test.ts`, and a hook test in `story-spawn-locked.test.ts`.
+  Fail-first, against 94998ebf's source: "Tests 7 failed | 3 passed (10)": the three soft paths and the
+  `BusySpinner.tsx` merge: "AssertionError: promise rejected "Error: Git is busy. Try again in a moment." instead of
+  resolving"; the ACL lock: "TypeError: saysBusy is not a function"; both hook tests: "git worktree failed: Preparing
+  worktree … a branch named … already exists" in place of the hook's error. The `…-busy` folder test, once it used an
+  existing branch (with `-b` the retry failed on the new branch instead): "expected 'Git is busy. Try again in a
+  moment.' to match /^git worktree failed: [\s\S]*already exists/".
+- **CI and re-review (PR #162).** The two hook tests passed on Windows but not on Linux CI: they wrote the hook
+  without the executable bit, which Windows ignores and git on Linux skips ("hook was ignored because it's not set as
+  executable"), so `worktree add` succeeded. Shown in WSL Ubuntu (git 2.53): written as the tests did, exit 0 and no
+  run; with `mode: 0o755`, exit 1 and one run. The tests now write it 0o755, as the repository's other hook tests do,
+  and drop the inherited `-c core.hooksPath` (`withoutInheritedGitConfig`). The re-review: `place` said a lock git
+  may not create as "busy" (local changes to commit or stash); it now throws git's words. Fail-first: "AssertionError:
+  promise resolved "'busy'" instead of rejecting". "Invalid argument" left the held-file reasons (on Windows also a bad
+  file name). ADR 0071 and `git-run.ts` now say that writes other than those that run a hook first read a
+  reference-transaction hook's output with git's.
+
 ## 2026-12-21 — BUG-32: a setting that wasn't saved goes back, and Settings says why (developer)
 
 - **Cause:** Settings showed each change at once and never read the save's answer. App settings: `App.tsx` sent

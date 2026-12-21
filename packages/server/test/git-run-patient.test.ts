@@ -1,6 +1,7 @@
 /**
  * BUG-31: `runGitPatiently` tries a git command again only while another git holds a lock it needs. Git itself is the
- * fake here (it answers what each test sets, in order); the rule and the loop are the product's.
+ * fake here (it answers what each test sets, in order); the rule and the loop are the product's. Since BUG-34 the
+ * product's schedule is `LOCK_WAITS` (20 waits of 100 ms, about 2 s, ADR 0071); these tests pass their own short waits.
  */
 import { describe, expect, it } from "vitest";
 import { lockedOut, runGitPatiently, type Run } from "../src/git-run.ts";

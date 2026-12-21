@@ -6,12 +6,13 @@
  * checkout found then whose files are still the old commit's has the branch moved back (`update-ref <old> <new>`), and
  * the write is refused as if that checkout had been found first.
  */
-import { whileLocked } from "./card-commit.ts";
-import { failed, type Run } from "./git-run.ts";
+import { ApiError } from "./api-error.ts";
+import { failed, failedRun, GIT_BUSY, lockHeld, saysBusy, type Run } from "./git-run.ts";
 
 /** What `place` runs: the platform's git, a git that moves something (ADR 0066), and the reads it needs. */
 export interface PlaceGit {
   git: (root: string, args: string[]) => Promise<Run>;
+  /** Waits while another git holds a lock it needs (BUG-34). */
   move: (root: string, args: string[]) => Promise<Run>;
   commitOf: (top: string, ref: string) => Promise<string | null>;
   checkoutOf: (top: string, branch: string) => Promise<string | null>;
@@ -67,12 +68,13 @@ export async function place(
   const refused = bare ? "checkedOut" : "busy";
   const checkout = await g.checkoutOf(top, branch);
   if (checkout === null) {
-    const moved = await whileLocked(() => g.move(top, ["update-ref", ref, commit, old]));
-    if (moved.code !== 0) return "busy";
+    const moving = ["update-ref", ref, commit, old];
+    const moved = await g.move(top, moving);
+    if (moved.code !== 0) return notMoved(moving, moved);
     // A checkout made since the first look (BUG-77): one that read the branch after the move has its files already.
     const late = await g.checkoutOf(top, branch);
     if (late === null || (await movedWith(g, top, late, old, commit))) return "made";
-    const back = await whileLocked(() => g.move(top, ["update-ref", ref, old, commit]));
+    const back = await g.move(top, ["update-ref", ref, old, commit]);
     if (back.code === 0) return refused;
     // Not moved back: it stands only once that checkout has moved the branch on from it, keeping it.
     const now = await g.commitOf(top, ref);
@@ -83,5 +85,38 @@ export async function place(
   if (bare) return "checkedOut";
   if ((await g.commitOf(checkout, "HEAD")) !== old) return "busy";
   const ff = ["merge", "--ff-only", "--no-stat", "--quiet", commit];
-  return (await whileLocked(() => g.move(checkout, ff))).code === 0 ? "made" : "busy";
+  const forwarded = await g.move(checkout, ff);
+  return forwarded.code === 0 ? "made" : notMoved(ff, forwarded);
+}
+
+/** `place`'s refusal when another git kept a lock it needs for as long as `move` waited: `GIT_BUSY` (BUG-34). */
+export class BranchBusy extends ApiError {
+  constructor(r: Run) {
+    super(GIT_BUSY, r.stderr.trim());
+  }
+}
+
+/**
+ * Why `git <args>` didn't move the branch: "busy" (local changes in the way, or the branch moved meanwhile), or, when
+ * another git kept a lock it needs for as long as `move` waited, `BranchBusy`, thrown, so nobody is told to commit or
+ * stash what isn't there (BUG-34). A lock git may not create ("Permission denied") is thrown in git's own words.
+ */
+function notMoved(args: string[], r: Run): "busy" {
+  if (saysBusy(args, r)) throw new BranchBusy(r);
+  if (lockHeld(args, r)) throw failedRun(args, r, false);
+  return "busy";
+}
+
+/**
+ * `work`, a write through `place`, with a `BranchBusy` answered as `soft`: for the callers that already had a later
+ * try for a branch that couldn't take a write (a card settled on a later read, checks recorded on the next), where a
+ * held lock is one more such moment, not a failure (BUG-34).
+ */
+export async function busyAs<T>(work: Promise<T>, soft: T): Promise<T> {
+  try {
+    return await work;
+  } catch (err) {
+    if (err instanceof BranchBusy) return soft;
+    throw err;
+  }
 }

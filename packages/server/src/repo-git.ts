@@ -6,7 +6,7 @@ import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { CARDS_DIR } from "@featra/work-format";
 import { openBatch, treeEntries } from "./git-batch.ts";
-import { failed, runGit } from "./git-run.ts";
+import { failed, failedRun, runGit, runPatiently } from "./git-run.ts";
 
 export interface RepoPaths {
   /** The working tree the opened folder is in. */
@@ -86,12 +86,18 @@ function parseWorktrees(text: string): WorktreeInfo[] {
   return out;
 }
 
-export function createRepoGit(command = "git"): RepoGit {
-  const run = (dir: string, args: string[]) => runGit(command, dir, args);
+/** `platform` is how git is run: runGit, unless a test stands in for another git letting go of a lock. */
+export function createRepoGit(command = "git", platform = runGit): RepoGit {
+  const run = (dir: string, args: string[]) => platform(command, dir, args);
   const ok = async (dir: string, args: string[]) => {
     const r = await run(dir, args);
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r.stdout;
+  };
+  /** A git that writes the index: it waits while another git holds the index's lock (BUG-34). */
+  const write = async (dir: string, args: string[]) => {
+    const r = await runPatiently(run, dir, args);
+    if (r.code !== 0) throw failedRun(args, r);
   };
 
   return {
@@ -170,10 +176,10 @@ export function createRepoGit(command = "git"): RepoGit {
     },
     async restore(root, path, inHead) {
       if (inHead) {
-        await ok(root, ["restore", "--source=HEAD", "--staged", "--worktree", "--", path]);
+        await write(root, ["restore", "--source=HEAD", "--staged", "--worktree", "--", path]);
         return;
       }
-      await ok(root, ["rm", "--cached", "--force", "--ignore-unmatch", "--quiet", "--", path]);
+      await write(root, ["rm", "--cached", "--force", "--ignore-unmatch", "--quiet", "--", path]);
       await rm(join(root, ...path.split("/")), { force: true });
     },
   };
