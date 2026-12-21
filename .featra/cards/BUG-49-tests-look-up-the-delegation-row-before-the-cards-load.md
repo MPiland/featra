@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-49-delegation-row
-pr: null
+pr: 170
 created: 2026-11-28T19:02:01Z
 history:
   - at: 2026-11-28T19:02:01Z
