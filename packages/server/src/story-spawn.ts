@@ -6,8 +6,8 @@
  * A story added to a started feature after it started is first committed onto the feature branch with the card-only
  * plumbing commit (ADR 0024), so the worktree can be cut from a branch that has it.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import {
   draftedBy,
   notSpawnableReason,
@@ -30,7 +30,7 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { fileIn, writeAtomic } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { StoryPrep } from "./chat-stories.ts";
-import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { busyDetail, failed, runGit, type GitOptions, type Run } from "./git-run.ts";
 import { moveRefs, mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -174,11 +174,21 @@ export function createStorySpawn({
       const left = (await git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).code === 0;
       if (left && (await checkedOut(top)).has(branch)) throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));
       created = !left;
+      // A worktree git made before it failed (its post-checkout hook refused) is this start's to take back.
+      const worktreeMade = () =>
+        stat(join(folder, ".git")).then(
+          () => true,
+          () => false,
+        );
+      const there = await worktreeMade();
       await mustMove(
         git,
         top,
         left ? ["worktree", "add", folder, branch] : ["worktree", "add", "-b", branch, folder, featureBranch],
-      );
+      ).catch(async (err: unknown) => {
+        made = !there && (await worktreeMade());
+        throw err;
+      });
       made = true;
       // The card as the scan has it (the owner's copy, with any edits not yet committed), made In Progress.
       const started = startedStory(
@@ -208,7 +218,8 @@ export function createStorySpawn({
     } catch (err) {
       await rollback();
       if (err instanceof ApiError) throw err;
-      throw new ApiError(SPAWN_MESSAGES.failed(input.story, err instanceof Error ? err.message : String(err), remains));
+      const why = err instanceof Error ? err.message : String(err);
+      throw new ApiError(SPAWN_MESSAGES.failed(input.story, why, remains), busyDetail(err));
     }
   }
 

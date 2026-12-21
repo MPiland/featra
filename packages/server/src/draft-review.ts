@@ -29,7 +29,7 @@ import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
-import { GitFailure, LOCK_WAITS, lockedOut, runGitPatiently, type Run } from "./git-run.ts";
+import { GIT_BUSY, GitFailure, LOCK_WAITS, lockedOut, runGit, runPatiently, type Run } from "./git-run.ts";
 import { mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -47,7 +47,7 @@ export const REVIEW_MESSAGES = {
     `${id} can't be deleted: git tracks ${paths.join(", ")}. Remove them with git instead.`,
   changed: (id: string) => `${id} changed while it was being approved. Try again.`,
   commit: (id: string, why: string) => `Couldn't approve ${id}; nothing was changed. ${why}`,
-  busy: (id: string) => `Couldn't approve ${id}; nothing was changed. Git is busy. Try again in a moment.`,
+  busy: (id: string) => `Couldn't approve ${id}; nothing was changed. ${GIT_BUSY}`,
   commitAndRestore: (id: string, why: string, restore: string) =>
     `Couldn't approve ${id}, and putting things back failed too, so check git status. ${why} ${restore}`,
 } as const;
@@ -110,7 +110,8 @@ export function createDraftReview({
   log = () => {},
   lockWaits = LOCK_WAITS,
 }: DraftReviewDeps) {
-  const git = (root: string, args: string[]) => runGitPatiently(gitCommand, root, args, lockWaits);
+  const platform = (root: string, args: string[]) => runGit(gitCommand, root, args);
+  const git = (root: string, args: string[]) => runPatiently(platform, root, args, lockWaits);
   const must = async (root: string, args: string[]): Promise<Run> => {
     const r = await git(root, args);
     if (r.code !== 0) throw new GitFailure(`git ${args[0] ?? ""}`, r);
@@ -251,7 +252,7 @@ export function createDraftReview({
       staged = !lockedOut(added);
       if (added.code !== 0) throw new GitFailure("git add", added);
       // The commit moves the base branch: the Work list's watches hear it (BUG-61, ADR 0066).
-      await mustMove(git, root, ["commit", "-m", approvalMessage(plan.feature), "--", ...commit]);
+      await mustMove(platform, root, ["commit", "-m", approvalMessage(plan.feature), "--", ...commit], lockWaits);
     } catch (err) {
       const why = err instanceof Error ? err.message : errorMessage(err);
       let message: string = REVIEW_MESSAGES.commit(id, why);
