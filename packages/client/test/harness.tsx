@@ -7,7 +7,6 @@ import {
   DEFAULT_UI_STATE,
   DEFAULT_WINDOW_STATE,
   dictationBridge,
-  normalizeWorkOverrides,
   type AppSettings,
   type FeatraBridge,
   type ProjectRef,
@@ -33,6 +32,7 @@ import { fakeReviewServer } from "./review-server.ts";
 import { fakeEvidenceServer } from "./evidence-server.ts";
 import { fakeAppHost, fakeSetupServer, fakeUpdatesHost } from "./host-fakes.ts";
 import { fakeBrowserHost } from "./browser-fake.ts";
+import { fakeSettingsHost } from "./settings-host.ts";
 
 export const PROJECT: ProjectRef = { dir: "/home/me/manager", name: "manager" };
 /** Where New Project… suggests a folder by default. */
@@ -51,14 +51,9 @@ const ref = (dir: string): ProjectRef => ({ dir, name: dir.split("/").at(-1) ?? 
 /** Fakes only the host platform: in-memory stores (userData, the projects' config files) and recorded window calls. */
 export function fakeBridge(platform = "win32", host: HostOptions = {}) {
   const saves: UiState[] = [];
-  const appSaves: AppSettings[] = [];
-  const projectFiles = new Map(Object.entries(host.projectFiles ?? {}));
+  const settingsHost = fakeSettingsHost(host);
+  const { appSaves, projectFiles, releaseWrites, answerAppSave, answerProjectWrite } = settingsHost;
   const project = host.project === undefined ? PROJECT : host.project;
-  const projectSettings = (dir: string) => ({
-    dir,
-    overrides: { ...projectFiles.get(dir) },
-    error: host.brokenProjects?.[dir] ?? null,
-  });
   const calls: string[] = [];
   const known: ProjectRef[] = [...(host.projects ?? (project ? [project] : []))];
   let current = project;
@@ -74,9 +69,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
   };
   let windowState: WindowState = { ...DEFAULT_WINDOW_STATE };
   const listeners = new Set<(s: WindowState) => void>();
-  let releaseWrites: () => void = noop;
   let openChat: (chat: string, project?: string) => void = noop;
-  const writesReleased = new Promise<void>((r) => (releaseWrites = r));
 
   // The server's Work list per folder, and who is watching it.
   const workLists = new Map(Object.entries(host.work ?? {}));
@@ -129,24 +122,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
       setZoomFactor: (f) => void calls.push(`zoom:${f}`),
       setTheme: (t) => void calls.push(`theme:${t}`),
     },
-    settings: {
-      load: async (): Promise<SettingsSnapshot> => ({
-        app: appSaves.at(-1) ?? DEFAULT_APP_SETTINGS,
-        closeToTray: host.closeToTray === undefined ? { available: true, place: "tray" } : host.closeToTray,
-        checksForUpdates: host.checksForUpdates ?? true,
-      }),
-      saveApp: async (s) => void appSaves.push(s),
-      loadProject: async (dir) => projectSettings(dir),
-      setProjectValue: async (dir, key, value) => {
-        if (host.slowProjectWrites) await writesReleased;
-        if (host.brokenProjects?.[dir]) return projectSettings(dir);
-        const next: Record<string, unknown> = { ...projectFiles.get(dir) };
-        if (value === null) delete next[key];
-        else next[key] = value;
-        projectFiles.set(dir, normalizeWorkOverrides(next));
-        return projectSettings(dir);
-      },
-    },
+    settings: settingsHost.settings,
     projects: {
       list: async () => list(),
       switchTo: async (dir) => {
@@ -254,7 +230,9 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     calls,
     list,
     setWindowState,
-    releaseWrites: () => act(async () => releaseWrites()),
+    releaseWrites,
+    answerAppSave,
+    answerProjectWrite,
     /** The user clicks a desktop notification: the host tells the page which chat it named. */
     clickNotification: (chat: string, dir?: string) => act(() => openChat(chat, dir)),
     /** Main says where the update stands (STORY-89): downloaded and ready, or none. */

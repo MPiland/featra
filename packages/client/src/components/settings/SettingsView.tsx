@@ -11,6 +11,7 @@ import { PageHeader, SETTINGS_TITLE_ID } from "./PageHeader.tsx";
 import { RolesPage } from "./RolesPage.tsx";
 import { ProjectPage } from "./ProjectPage.tsx";
 import { ShortcutsPage } from "./ShortcutsPage.tsx";
+import { SaveError, useClearOnLeave, type AppSaves } from "./use-saves.tsx";
 import { WorkDefaultsPage } from "./WorkDefaultsPage.tsx";
 
 export interface SettingsViewProps {
@@ -21,7 +22,8 @@ export interface SettingsViewProps {
   projectKey: string;
   page: SettingsPage;
   onPage: (page: SettingsPage) => void;
-  onAppChange: (settings: AppSettings) => void;
+  /** Saves app settings, and says why a change wasn't saved (BUG-32). */
+  appSaves: AppSaves;
   shortcuts: readonly ShortcutEntry[];
   /** Reopens a project's setup page (STORY-42). */
   onSetUp?: (dir: string) => void;
@@ -33,7 +35,7 @@ const SCOPES: readonly SettingsScope[] = ["app", "project"];
 
 /** Settings: the page list, by scope, and the chosen page. */
 export function SettingsView(props: SettingsViewProps) {
-  const { bridge, snapshot, projects, projectKey, page, onPage, onAppChange, shortcuts, onSetUp, version } = props;
+  const { bridge, snapshot, projects, projectKey, page, onPage, appSaves, shortcuts, onSetUp, version } = props;
   const pages = settingsPages(snapshot);
   const current = pages.find((p) => p.id === page) ?? pages[0];
   return (
@@ -57,7 +59,7 @@ export function SettingsView(props: SettingsViewProps) {
         current && (
           <>
             <PageHeader title={current.title} />
-            <AppPage id={current.id} snapshot={snapshot} onAppChange={onAppChange} shortcuts={shortcuts} />
+            <AppPage key={current.id} id={current.id} snapshot={snapshot} appSaves={appSaves} shortcuts={shortcuts} />
           </>
         )
       )}
@@ -107,17 +109,31 @@ function SettingsNav({
     </nav>
   );
 }
-/** An App page: the user's own settings. */
-function AppPage({
+/** An App page: the user's own settings, and why a change to them wasn't saved. */
+function AppPage(props: Pick<SettingsViewProps, "snapshot" | "appSaves" | "shortcuts"> & { id: AppPageId }) {
+  const { error, change, clear } = props.appSaves;
+  useClearOnLeave(clear);
+  const setApp = (patch: Partial<AppSettings>) => change({ ...props.snapshot.app, ...patch });
+  return (
+    <>
+      <SaveError error={error} />
+      <AppPageBody {...props} setApp={setApp} />
+    </>
+  );
+}
+
+type AppPageId = Exclude<SettingsPage, "project" | "roles">;
+
+function AppPageBody({
   id,
   snapshot,
-  onAppChange,
   shortcuts,
-}: Pick<SettingsViewProps, "snapshot" | "onAppChange" | "shortcuts"> & {
-  id: Exclude<SettingsPage, "project" | "roles">;
+  setApp,
+}: Pick<SettingsViewProps, "snapshot" | "shortcuts"> & {
+  id: AppPageId;
+  setApp: (patch: Partial<AppSettings>) => void;
 }) {
   const app = snapshot.app;
-  const setApp = (patch: Partial<AppSettings>) => onAppChange({ ...app, ...patch });
   switch (id) {
     case "general":
       return (

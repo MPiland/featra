@@ -190,6 +190,44 @@ export interface ProjectSettings {
   overrides: WorkOverrides;
   /** Set when `.featra/config.yaml` can't be read; Settings shows it and changes nothing. */
   error: string | null;
+  /** Set when the change just made couldn't be saved (BUG-32): the overrides are what the files still hold. */
+  saveError?: string;
+}
+
+/** What the host answers to a save of app settings: what is stored, and why the save failed, or null (BUG-32). */
+export interface AppSettingsSave {
+  app: AppSettings;
+  error: string | null;
+}
+
+/** Why a change on Settings wasn't saved, over the page (BUG-32). */
+export const saveFailedText = (reason: string) => `Couldn't save: ${reason}`;
+
+/**
+ * The reasons Settings gives for a save that failed (BUG-32): short, and never the system's own error, which names
+ * the user's folders. The host picks one by the error's code and logs the full error.
+ */
+export const SAVE_FAILED_REASONS = {
+  busy: "another program is using the settings file. Try again.",
+  denied: "Featra isn't allowed to write the settings file.",
+  full: "the disk is full.",
+  other: "the settings file couldn't be written.",
+  /** The save itself failed to answer: the host or the page threw. */
+  unknown: "something went wrong. Try again.",
+  browser: "the browser's storage refused it.",
+} as const;
+
+/**
+ * Reads the host's answer to a save defensively. An answer with no settings in it (none at all, from a host that
+ * answered nothing before BUG-32, or a malformed one) is read as stored `fallback`, the settings that were sent, and
+ * an answer with no usable reason as a save that worked.
+ */
+export function normalizeAppSettingsSave(raw: unknown, fallback: AppSettings): AppSettingsSave {
+  const r = record(raw);
+  return {
+    app: isRecord(r.app) ? normalizeAppSettings(r.app) : fallback,
+    error: typeof r.error === "string" && r.error ? r.error : null,
+  };
 }
 
 /**
@@ -232,5 +270,6 @@ export function normalizeProjectSettings(raw: unknown, dir: string): ProjectSett
     dir,
     overrides: normalizeWorkOverrides(r.overrides),
     error: typeof r.error === "string" && r.error ? r.error : null,
+    ...(typeof r.saveError === "string" && r.saveError ? { saveError: r.saveError } : {}),
   };
 }

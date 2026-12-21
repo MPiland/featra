@@ -22,7 +22,8 @@ async function saveWorkflow(bridge: FeatraBridge, dir: string, from: WorkOverrid
   for (const key of WORK_SETTING_KEYS) {
     if (from[key] === to[key]) continue;
     const saved = await bridge.settings.setProjectValue(dir, key, to[key] ?? null);
-    if (saved.error) return saved.error;
+    const error = saved.saveError ?? saved.error;
+    if (error) return error;
   }
   return null;
 }

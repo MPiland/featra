@@ -9,6 +9,7 @@ import {
   THEME_CHOICES,
   WORK_SETTING_KEYS,
   type AppSettings,
+  type AppSettingsSave,
   type ProjectSettings,
   type ProjectsResult,
   type ProjectsSnapshot,
@@ -30,7 +31,7 @@ import type { Log } from "./log.ts";
 import type { Notifier } from "./notifier.ts";
 import type { ProjectRegistry } from "./project-registry.ts";
 import type { ServerProcess } from "./server-process.ts";
-import { readProjectSettings, writeProjectValue, type SettingsStore } from "./settings-store.ts";
+import { readProjectSettings, saveAppSettings, writeProjectValue, type SettingsStore } from "./settings-store.ts";
 import { e2e, testHooks } from "./test-hooks.ts";
 import { clearCacheAndRestart, resetAppData, type TroubleshootDeps } from "./troubleshoot.ts";
 import type { UiStateStore } from "./ui-state-store.ts";
@@ -55,8 +56,8 @@ export interface MainDeps {
     current: () => AppSettings;
     /** Whether this Featra checks for updates (update-host.ts), for Settings > General > Check for updates automatically. */
     checksForUpdates: boolean;
-    /** Stores new app settings and applies them: the close button at once (the page applies the theme). */
-    apply: (next: AppSettings) => Promise<void>;
+    /** Applies stored app settings: the close button at once (the page applies the theme). */
+    apply: (next: AppSettings) => void;
   };
 }
 
@@ -106,9 +107,12 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
     checksForUpdates: settings.checksForUpdates,
   }));
   // The server reads the app defaults from the data folder; it is told they changed (STORY-59: auto-merge turned on).
-  ipcMain.handle(IPC.settingsSaveApp, async (_e, next: unknown) => {
-    await settings.apply(normalizeAppSettings(next));
-    server.settingsChanged();
+  // A save that fails applies nothing; the page is answered with what is stored and why (BUG-32).
+  ipcMain.handle(IPC.settingsSaveApp, async (_e, next: unknown): Promise<AppSettingsSave> => {
+    const { store: stored, current, apply } = settings;
+    const saved = await saveAppSettings(stored, current, normalizeAppSettings(next), apply, (m) => log.info(m));
+    if (saved.error === null) server.settingsChanged();
+    return saved;
   });
   // The page may only reach projects on the list: the folders the user opened or created.
   const knownProject = projects.has;
@@ -123,8 +127,8 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
     if (!isOneOf(WORK_SETTING_KEYS, key)) return readProjectSettings(dir, dataDir);
     const valid = value === null ? null : normalizeWorkOverrides({ [key]: value })[key];
     if (valid === undefined) return readProjectSettings(dir, dataDir);
-    const written = await writeProjectValue(dir, key, valid, dataDir);
-    server.settingsChanged();
+    const written = await writeProjectValue(dir, key, valid, dataDir, { log: (m) => log.info(m) });
+    if (!written.saveError) server.settingsChanged();
     return written;
   });
   ipcMain.handle(IPC.projectsList, () => projects.snapshot());
