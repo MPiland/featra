@@ -46,7 +46,6 @@ export const UAT_MESSAGES = {
   notTester: "Only the feature's Tester saves its scenarios.",
   noSave: "Saving scenarios isn't available here.",
   noResult: "Saving UAT results isn't available here.",
-  notCommitted: (id: string, why: string) => `Couldn't commit ${id}'s card, so nothing was saved. ${why}`,
   notStuck: (id: string) => `${id} has a Tester on it, or isn't waiting at UAT.`,
   changed: "The scenarios changed. Open the run again.",
   /** A Fail's annotations are numbered for the run's one failures message, so no two failures share a number. */

@@ -3,7 +3,8 @@
  * every story and bug under it is Done or Cancelled. It merges the feature with the Accept carried in the Done card, so
  * nothing is committed to the branch between judging the merge and making it; the Approve is kept (feature-approvals)
  * until the merge settles. When the merge doesn't happen, the Accept is recorded on the branch all the same: the user
- * approved, and Merge to main is then the retry. The one exception is a merge refused because the checks still run
+ * approved, and Merge to main is then the retry. It is a commit there also where the branch is checked out (BUG-68), so
+ * removing that checkout doesn't lose it. The one exception is a merge refused because the checks still run
  * (BUG-63): nothing is recorded, and Approve is offered again once they pass.
  */
 import {
@@ -16,7 +17,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
-import { lookAt, writeFeature } from "./feature-look.ts";
+import { commitFeature, lookAt } from "./feature-look.ts";
 import { ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
@@ -51,7 +52,7 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
       const why = acceptRefusal(fresh?.scan ?? null, id);
       if (why !== null || !fresh) throw new ApiError(why ?? FEATURE_END_MESSAGES.noBranch(id));
       const accepted = withFeatureAccepted(fresh.card, "user", toIso(now()));
-      await writeFeature(git, fresh, serializeCard(accepted), `${id}: accepted`);
+      await commitFeature(git, fresh, serializeCard(accepted), `${id}: accepted`);
     });
 
   return {
