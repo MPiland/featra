@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-52-evidence-scan-count
-pr: null
+pr: 168
 created: 2026-12-02T23:00:00Z
 history:
   - at: 2026-12-02T23:00:00Z
