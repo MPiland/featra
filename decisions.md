@@ -4956,3 +4956,21 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **The not-committed message moved** from `UAT_MESSAGES` to `FEATURE_END_MESSAGES`, text unchanged, since it is no
   longer UAT's alone. `commitFeature`'s comment states the rule rather than listing callers.
 - **CHANGELOG:** the line also says that if git won't take the commit, nothing is saved and Featra says why.
+
+## 2026-12-21 — BUG-48: a session may start fetching the proxy script as it is made (developer)
+
+- **Cause, from a net log of a failing launch (soak run 50817934766, the 14th of 27 on E2E (macOS)):** not Chromium's
+  system network context, as the card guessed; it got no proxy setting and asked for nothing. The window's session
+  (`featra`, made in memory at 38 ms) got the platform's PAC URL as Chromium made it, and its proxy service began
+  fetching the script at once, with no request behind it. The GET reached the script's server at 41 ms, and main's
+  `setProxy({ mode: "direct" })` cancelled it at 43 ms. The default session (persistent, 58 ms) did the same and was
+  cancelled before it connected. The page's socket (688 ms) resolved `DIRECT`. Whether the server sees an ask is a race
+  of a few milliseconds.
+- **Not a product change (ADR 0073).** Electron makes a session's network context with the platform's setting and has
+  no way to set its proxy first. `app.setProxy` reaches only the system's context. `--no-proxy-server` would make the
+  sessions that must keep the system's setting (update check, captures, Browser pane) race the other way, and would stop
+  the e2e runs from faking the platform's proxy.
+- **The test checks what BUG-40 is about:** at the chat list no ask for the script is still open, and in the second
+  after nothing new asks and nothing is waiting. `stalledProxyScript()` gains `waiting()`, the asks whose connection is
+  still open. The spec keeps Chromium's net log (`--log-net-log`) with a failed test's output, about 90 KB.
+- **No CHANGELOG line:** users see no change.

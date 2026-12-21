@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-48-macos-proxy-fetch
+pr: 165
 created: 2026-11-28T17:20:00Z
 history:
   - at: 2026-11-28T17:20:00Z
@@ -47,8 +47,17 @@ or narrow the test to the window's own requests, with the reason recorded.
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [x] Net log of a failing macOS launch: which context asks
+- [x] Narrow `startup-proxy.spec.ts` to what BUG-40 is about, with ADR 0073
+- [ ] Prove it still fails when the window's session waits on the script
+- [ ] Prove it passes on E2E (macOS) run after run
 
 ## Notes
 
 Found by STORY-76's developer; not caused by STORY-76 (no startup code changed) and not fixed there.
+
+Cause (BUG-48 developer, net log from soak run 50817934766, launch 14 of 27): not the system network context, which
+got no proxy setting. As Chromium made the window's session (`featra`) it gave it the PAC URL and began fetching the
+script at once; the GET reached the server at 41 ms and main's `setProxy` direct cancelled it at 43 ms. The default
+session did the same at 58 ms, cancelled before it connected. Electron can't make a session with its proxy set first,
+so the spec now checks that nothing waits on the script (ADR 0073).
