@@ -6,6 +6,7 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EVIDENCE_BYTES, EVIDENCE_OPEN_DIR, type Card } from "@featra/work-format";
 import { createEvidenceApi } from "../src/api-evidence.ts";
@@ -13,7 +14,7 @@ import { cardViewIn } from "../src/card-actions.ts";
 import { createEvidenceFiles } from "../src/evidence-files.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
-import { createWorkWatches } from "../src/work-watch.ts";
+import { createWorkWatches, SETTLE_MS } from "../src/work-watch.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
 
 const ONE = ".featra/evidence/FEAT-1/STORY-1/";
@@ -179,26 +180,67 @@ describe("AC4: evidence that can't be shown says why, and nothing else is read",
   });
 });
 
+/**
+ * A real Work watch on the repository whose scans are counted, once it has settled. `slow` holds each read of the
+ * shown scan back past the watch's settle time, as a loaded machine does (BUG-52).
+ */
+async function countedWatch(slow = false) {
+  let scans = 0;
+  let looked: (() => void) | undefined;
+  const lookedAgain = new Promise<void>((done) => (looked = done));
+  const counted = {
+    ...scanner,
+    scan: (...args: Parameters<typeof scanner.scan>) => {
+      if (++scans === 2) looked?.();
+      return scanner.scan(...args);
+    },
+  };
+  const watches = createWorkWatches(counted, () => {});
+  const { stop } = await watches.watch(repo.main, () => {});
+  // A new watch looks once more a settle time after its first scan starts its watchers (BUG-12). A read that outlasts
+  // that time would count that look, so counting starts once it has run.
+  // This wait depends on that rescan in work-watch.ts (the BUG-12 rewatch): a hang here means that rescan changed.
+  await lookedAgain;
+  await watches.shown(repo.main);
+  const shown: typeof watches.shown = async (dir) => {
+    if (slow) await pause(3 * SETTLE_MS);
+    return watches.shown(dir);
+  };
+  return {
+    scans: () => scans,
+    shown,
+    stop: () => {
+      stop();
+      watches.close();
+    },
+  };
+}
+
 describe("reading evidence while the card is shown", () => {
   it("reads from the watch's last scan, so a screen of screenshots doesn't rescan every card", async () => {
-    let scans = 0;
-    const counted = {
-      ...scanner,
-      scan: (...args: Parameters<typeof scanner.scan>) => (scans++, scanner.scan(...args)),
-    };
-    const watches = createWorkWatches(counted, () => {});
-    const { stop } = await watches.watch(repo.main, () => {});
+    const { scans, shown: last, stop } = await countedWatch();
     try {
-      const shown = createEvidenceFiles({ scan: watches.shown, dataDir: data, log: () => {} });
-      const before = scans;
+      const shown = createEvidenceFiles({ scan: last, dataDir: data, log: () => {} });
+      const before = scans();
       for (const path of [`${ONE}shot.png`, `${ONE}notes.txt`, `${ONE}gone.png`])
         await shown.read(repo.main, "STORY-1", path);
       expect(await shown.read(repo.main, "STORY-1", `${ONE}shot.png`)).toMatchObject({ ok: true, kind: "image" });
       await shown.open(repo.main, "STORY-1", `${ONE}notes.txt`);
-      expect(scans).toBe(before);
+      expect(scans()).toBe(before);
     } finally {
       stop();
-      watches.close();
+    }
+  });
+
+  it("scans nothing for a read however long it takes, on a busy machine too (BUG-52)", async () => {
+    const { scans, shown: last, stop } = await countedWatch(true);
+    try {
+      const shown = createEvidenceFiles({ scan: last, dataDir: data, log: () => {} });
+      const before = scans();
+      expect(await shown.read(repo.main, "STORY-1", `${ONE}shot.png`)).toMatchObject({ ok: true, kind: "image" });
+      expect(scans()).toBe(before);
+    } finally {
+      stop();
     }
   });
 });

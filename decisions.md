@@ -5038,6 +5038,37 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   longer UAT's alone. `commitFeature`'s comment states the rule rather than listing callers.
 - **CHANGELOG:** the line also says that if git won't take the commit, nothing is saved and Featra says why.
 
+## 2026-12-21 — BUG-48: a session may start fetching the proxy script as it is made (developer)
+
+- **Cause, from a net log of a failing launch (soak run 50817934766, the 14th of 27 on E2E (macOS)):** not Chromium's
+  system network context, as the card guessed; it got no proxy setting and asked for nothing. The window's session
+  (`featra`, made in memory at 38 ms) got the platform's PAC URL as Chromium made it, and its proxy service began
+  fetching the script at once, with no request behind it. The GET reached the script's server at 41 ms, and main's
+  `setProxy({ mode: "direct" })` cancelled it at 43 ms. The default session (persistent, 58 ms) did the same and was
+  cancelled before it connected. The page's socket (688 ms) resolved `DIRECT`. Whether the server sees an ask is a race
+  of a few milliseconds.
+- **Not a product change (ADR 0073).** Electron makes a session's network context with the platform's setting and has
+  no way to set its proxy first. `app.setProxy` reaches only the system's context. `--no-proxy-server` would make the
+  sessions that must keep the system's setting (update check, captures, Browser pane) race the other way, and would stop
+  the e2e runs from faking the platform's proxy.
+- **The test checks what BUG-40 is about:** at the chat list no ask for the script is still open, and in the second
+  after nothing new asks and nothing is waiting. `stalledProxyScript()` gains `waiting()`, the asks whose connection is
+  still open. The spec keeps Chromium's net log (`--log-net-log`) with a failed test's output, about 90 KB.
+- **No CHANGELOG line:** users see no change.
+- **Proof:** the old check failed in soak run 50817934766. The narrowed one passed 60 launches of each proxy spec on
+  macOS in soak runs 50823492810 and 50828220323, and E2E (macOS) in CI run 50828169315. It still catches BUG-40: a
+  throwaway spec that put the window's session on the stalled script failed it (run 50832622689, never merged).
+
+### Review fixes (PR #165)
+
+- `update-startup-proxy.spec.ts` polled `proxy.asked` for the script. A session that went direct may put it there as it
+  is made, so an update check that stopped keeping the system's settings (BUG-58) could still pass. It now polls
+  `proxy.waiting()`: only the update check's ask stays open.
+- `startup-proxy.spec.ts` caps the startup asks at what the net log shows: at most two (the window's session and the
+  default one), all for the script.
+- The sensitivity run (50832622689) proved the check after startup only. A window session that waits on the script at
+  startup is caught by the chat list not showing in time. ADR 0073 says so, and ADR 0046 points to it.
+
 ## 2026-12-20 — BUG-29: the Workflow page's checks load once, and wait for GitHub only so long (developer)
 
 - **Cause:** the Checks, Pull requests and UAT sections each called `checks.load` on their own (three calls for one
@@ -5103,3 +5134,23 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   "Error: ENOENT: no such file or directory, open '…\settings.json'", as on CI. With the fix, both pass.
 - **Proof:** soak of `settings.spec.ts` at 83dda7c6, no retries: Ubuntu run 50863500528, 30 runs, 180 of 180 passed;
   Windows run 50863506282, 20 runs, 120 of 120 passed.
+
+## 2026-12-21 — BUG-52: the evidence scan-count test counts from a settled watch (developer)
+
+- **Cause:** a test setup race, not a product bug. A new Work watch looks once more, a settle time (50 ms) after its
+  first scan starts its watchers, so an edit made before they started isn't missed (BUG-12). The test took its count
+  as the watch answered, then read four files and opened one. When those took longer than 50 ms, as under a loaded
+  gate, that look landed inside the count: "expected 2 to be 1". A probe with every file event dropped before the
+  watch heard it still ran the second scan exactly 50 ms after the answer, so no file event starts it. The only events
+  the watchers saw were for `.git/featra`, which no target counts.
+- **Fix:** the test's setup waits for that look to run before it counts: the counted scanner notes the watch's second
+  scan, and `watches.shown` waits for it to finish. The product is unchanged: the look is needed, and dropping it would
+  reopen BUG-12. The test's assertions and waits are unchanged; its setup moved into `countedWatch`, shared with the
+  regression test.
+- **Fail-first:** `evidence-files.test.ts` "scans nothing for a read however long it takes, on a busy machine too
+  (BUG-52)" holds the read back three settle times, as a loaded machine does. Before the fix, "expected 2 to be 1",
+  every run. After: it passes.
+- No ADR and no CHANGELOG line: nothing a user sees changed.
+- **Proof:** 20 full gates would take about 10 hours here (the server suite alone took 28 minutes), so the file ran 20
+  times in a row while the full server suite ran alongside with the gate's 3 workers: 20 of 20 passed, both tests each
+  time. One full server-suite run with 3 workers also passed.

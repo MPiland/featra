@@ -14,7 +14,7 @@ async function listen(server: ReturnType<typeof createServer>): Promise<string> 
 
 /**
  * A proxy script whose URL never answers, which Chromium waits about 30 s on before it connects directly (BUG-40).
- * The paths asked of it are kept.
+ * The paths asked of it are kept, and which asks are still waiting: those whose asker has not dropped the connection.
  */
 export async function stalledProxyScript() {
   const asked: string[] = [];
@@ -27,6 +27,7 @@ export async function stalledProxyScript() {
   return {
     url: `http://${address}/proxy.pac`,
     asked,
+    waiting: () => held.filter((req) => !req.socket.destroyed).map((req) => req.url ?? ""),
     dispose: () =>
       new Promise<void>((resolve) => {
         for (const req of held) req.socket.destroy();
