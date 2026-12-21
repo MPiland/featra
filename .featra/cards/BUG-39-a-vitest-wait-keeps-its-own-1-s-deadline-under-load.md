@@ -2,7 +2,7 @@
 id: BUG-39
 type: bug
 title: A vitest wait keeps its own 1 s deadline under load
-status: In Review
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -25,6 +25,16 @@ history:
     from: New
     to: In Review
     by: session:story-69
+  - at: 2026-12-21T15:37:41Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-21T15:37:41Z
+    field: status
+    from: In Review
+    to: Done
+    by: user
 ---
 
 ## Description
