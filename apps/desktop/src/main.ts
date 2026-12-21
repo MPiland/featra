@@ -204,7 +204,7 @@ if (!takeInstanceLock(app, userDataDir)) {
         store: settingsStore,
         current: () => appSettings,
         checksForUpdates: updates.checksForUpdates,
-        async apply(next) {
+        apply(next) {
           const closeChanged = next.closeButton !== appSettings.closeButton;
           appSettings = next;
           if (closeChanged) {
@@ -212,7 +212,6 @@ if (!takeInstanceLock(app, userDataDir)) {
             log.info(`Close button: ${next.closeButton === "tray" ? "keep running" : "quit"}`);
             if (win && !win.isDestroyed()) syncTray(win);
           }
-          await settingsStore.save(next);
         },
       },
       troubleshoot: {

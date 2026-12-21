@@ -10,6 +10,7 @@ import { ProjectPrs } from "./ProjectPrs.tsx";
 import { ProjectProof } from "./ProjectProof.tsx";
 import { ProjectUat } from "./ProjectUat.tsx";
 import { ProjectWorkGroups } from "./ProjectWorkGroups.tsx";
+import { SaveError, useSaves } from "./use-saves.tsx";
 import { Button } from "../controls/Button.tsx";
 
 export interface ProjectPageProps {
@@ -29,6 +30,8 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
   const [loaded, setLoaded] = useState<{ dir: string; settings: ProjectSettings } | null>(null);
   const project = loaded && loaded.dir === dir ? loaded.settings : null;
   const page = useRef<HTMLDivElement>(null);
+  // Each change saves one key, so a failure that answers after a later change still says so.
+  const saves = useSaves({ sticky: true });
 
   useEffect(() => {
     let live = true;
@@ -52,16 +55,20 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
   }
   const defaults = snapshot.app.work;
   const overrides = project?.overrides ?? {};
-  const set = async (key: WorkSettingKey, value: WorkSettings[WorkSettingKey] | null) => {
-    // Show the change at once; what the file then holds replaces it.
-    setLoaded((l) => {
-      if (l?.dir !== dir) return l;
-      const { [key]: _old, ...rest } = l.settings.overrides;
-      return { dir, settings: { ...l.settings, overrides: value === null ? rest : { ...rest, [key]: value } } };
+  // Show the change at once; what the file then holds replaces it, and a save that failed says why (BUG-32).
+  const set = (key: WorkSettingKey, value: WorkSettings[WorkSettingKey] | null) =>
+    saves.save({
+      show: () =>
+        setLoaded((l) => {
+          if (l?.dir !== dir) return l;
+          const { [key]: _old, ...rest } = l.settings.overrides;
+          return { dir, settings: { ...l.settings, overrides: value === null ? rest : { ...rest, [key]: value } } };
+        }),
+      saving: () => bridge.settings.setProjectValue(dir, key, value),
+      stored: (settings) => setLoaded({ dir, settings }),
+      why: (settings) => settings.saveError,
+      reload: () => bridge.settings.loadProject(dir),
     });
-    const settings = await bridge.settings.setProjectValue(dir, key, value);
-    setLoaded({ dir, settings });
-  };
   const reset = async (key: WorkSettingKey) => {
     await set(key, null);
     // The Reset button goes away with the override: keep keyboard focus on the setting instead of losing it.
@@ -80,7 +87,11 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
           name="Project"
           value={dir}
           options={projects.projects.map((p) => ({ value: p.dir, label: p.name }))}
-          onChange={setDir}
+          onChange={(next) => {
+            // Saves to the project left behind answer for it, not for this one.
+            saves.restart();
+            setDir(next);
+          }}
         />
         {onSetUp && <Button onClick={() => onSetUp(dir)}>{SETUP_PAGE_COPY.reopen}</Button>}
       </PageHeader>
@@ -89,6 +100,7 @@ export function ProjectPage({ bridge, snapshot, projects, title, onSetUp }: Proj
           Can't read project settings: {project.error}
         </p>
       )}
+      <SaveError error={saves.error} />
       <ProjectWorkGroups
         defaults={defaults}
         overrides={overrides}

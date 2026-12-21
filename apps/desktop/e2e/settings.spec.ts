@@ -1,9 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixtures.ts";
 import { closeFromOs, exited, launch, tempProject, tempUserData, trayExists, windowVisible } from "./app.ts";
 import { labelOf, pressShortcut } from "./keys.ts";
 import { mac } from "./mac.ts";
+import { atReviewSize, uxShot } from "./ux-shot.ts";
 
 /**
  * STORY-20: Settings, in the real app. Only the platform is faked: the userData and project folders are temporary,
@@ -165,6 +166,27 @@ test.describe("STORY-20: Settings", () => {
     } finally {
       await profile.dispose();
       await project.dispose();
+    }
+  });
+
+  test("BUG-32: a setting that can't be saved goes back to the saved value, and Settings says why", async () => {
+    const profile = await tempUserData();
+    try {
+      // A folder where the settings file goes: the rename that saves it fails on every platform, as Windows' EPERM
+      // does after the store's retries. Reading it fails too, so the app starts on the defaults.
+      await mkdir(join(settingsFile(profile.dir), "held"), { recursive: true });
+      const { app, page } = await launch(profile.dir);
+      await atReviewSize(app, page);
+      await pressShortcut(page, "settings");
+      const notifications = page.getByRole("switch", { name: "Notifications" });
+      await expect(notifications).toHaveAttribute("aria-checked", "true");
+      await notifications.click();
+      await expect(page.getByRole("main").getByRole("alert")).toHaveText(/^Couldn't save: /);
+      await expect(notifications).toHaveAttribute("aria-checked", "true");
+      await uxShot(page, "bug-32-settings-save-failed");
+      await app.close();
+    } finally {
+      await profile.dispose();
     }
   });
 
