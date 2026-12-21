@@ -23,7 +23,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { busyDetail, failed, runGit, type GitOptions, type Run } from "./git-run.ts";
 import { mustMove } from "./own-commits.ts";
 import { SLOW_MS, timed } from "./slow-log.ts";
 import type { Scan } from "./work-scan.ts";
@@ -133,7 +133,10 @@ export function createFeatureStart({
     } catch (err) {
       const raced = await git(top, ["rev-parse", "--verify", "-q", `refs/heads/${branch}`]).catch(() => null);
       if (raced?.code === 0) throw new ApiError(START_MESSAGES.exists(id, branch));
-      throw new ApiError(START_MESSAGES.failed(id, err instanceof Error ? err.message : errorMessage(err)));
+      throw new ApiError(
+        START_MESSAGES.failed(id, err instanceof Error ? err.message : errorMessage(err)),
+        busyDetail(err),
+      );
     }
     await step("reading the cards again", () => scanDir(dir));
     return { branch };

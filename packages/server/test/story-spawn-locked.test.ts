@@ -4,13 +4,14 @@
  * The start waits for it as every git write does (git-locks.test.ts), then says so in one line and leaves nothing
  * behind. Real services, sockets, git and lock files; only the Agent SDK and the clock are faked.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { storyBranchName } from "@featra/work-format";
 import { GIT_BUSY } from "../src/git-run.ts";
 import { SPAWN_MESSAGES } from "../src/story-spawn.ts";
 import { story, storyWorld, type StoryWorld } from "./story-fixture.ts";
+import { withoutInheritedGitConfig } from "./git-config-env.ts";
 
 let w: StoryWorld;
 beforeAll(async () => {
@@ -52,5 +53,27 @@ describe("starting a story while another git keeps a branch's lock (BUG-34)", ()
     expect(reply).toMatchObject({ ok: false, error: SPAWN_MESSAGES.failed("STORY-40", GIT_BUSY) });
     expect(w.repo.git(w.repo.main, "rev-parse", FEATURE)).toBe(tip);
     expect(branches()).not.toContain(storyBranchName({ id: "STORY-40", title: "Came late" }));
+  });
+});
+
+describe("a post-checkout hook that fails, naming a lock (BUG-34 review)", () => {
+  withoutInheritedGitConfig();
+  it("runs once, its own error is said, and the worktree it was run in is taken back", async () => {
+    const hooks = join(w.repo.root, "hooks");
+    const count = join(w.repo.root, "hook-runs.txt").replace(/\\/g, "/");
+    mkdirSync(hooks, { recursive: true });
+    // The project's hook fails, printing a lock as git would: its output isn't git's, so nothing runs it again.
+    const say = "fatal: Unable to create '$PWD/yarn.lock': File exists.";
+    writeFileSync(join(hooks, "post-checkout"), `#!/bin/sh\necho ran >> "${count}"\necho "${say}" >&2\nexit 1\n`);
+    w.repo.git(w.repo.main, "config", "core.hooksPath", hooks.replace(/\\/g, "/"));
+    try {
+      const reply = await start("STORY-11");
+      expect(reply).toMatchObject({ ok: false, error: expect.stringContaining("yarn.lock': File exists.") });
+      expect(readFileSync(count, "utf8").trim().split("\n")).toEqual(["ran"]);
+      expect(existsSync(join(w.repo.main, ".claude", "worktrees", "STORY-11-spawn-11"))).toBe(false);
+      expect(branches()).not.toContain(storyBranchName({ id: "STORY-11", title: "Spawn 11" }));
+    } finally {
+      w.repo.git(w.repo.main, "config", "--unset", "core.hooksPath");
+    }
   });
 });

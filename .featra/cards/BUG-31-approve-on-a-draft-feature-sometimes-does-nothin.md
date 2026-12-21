@@ -76,3 +76,5 @@ result. Underneath, the approve itself is stuck or failed without a word (the ca
 Filed by the dev lead from CI evidence on PR #70 and PR #72; the user asked for it to be fixed now.
 
 Cause and fix: decisions.md, "2026-11-18 — BUG-31 fix".
+
+Since BUG-34 the wait is every git write's (ADR 0071): one run, then 20 more 100 ms apart, about 2 s, in place of the six tries 50 ms to 1.6 s apart. A commit still counts only git's own lock failure on the first line, so its hooks never run twice.

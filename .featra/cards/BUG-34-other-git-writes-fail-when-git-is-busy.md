@@ -60,3 +60,5 @@ a copy), not as local changes to commit or stash. The list above was checked aga
 takes no lock, but now waits through the same path for a file Windows holds; a temporary checkout's `worktree add`
 and `worktree prune`, and a merged story's `branch -D`, wait too. Tests: `git-locks.test.ts`,
 `feature-start-locked.test.ts`, `story-spawn-locked.test.ts` (server), each with a real lock file.
+
+Review (PR #162): only git's own words count (a quoted lock by its full path, or the system's reason ending git's line), so a file or folder named "busy" no longer reads as git being busy; "Permission denied" is said in git's words. A `worktree add` whose post-checkout hook ran isn't run again. Settling a card after a GitHub merge and recording a bug's checks still settle later when the lock stays. Policy: ADR 0071. Tests: `git-busy-rule.test.ts`, `merge-settle-locked.test.ts`, `feature-approve-locked.test.ts`, `bug-evidence-locked.test.ts`.

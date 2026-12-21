@@ -4898,8 +4898,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Not slower when git is free:** the first run is as before; the waits start only after a held-lock failure.
 - **Rejected:** a lock-aware wrapper per call site (the list drifts, as it had since the card was filed); keeping two
   schedules (BUG-31's 50 ms–1.6 s backoff, ~3 s, and PR #140's 2 s); throwing `GitBusy` from `place` (an Error, not an
-  `ApiError`, so auto-merge would stop trying); no ADR, since ADR 0066 already routes every ref write through
-  `moveRefs` and this only makes it patient (ADR 0068's pointer to `whileLocked` now names `runPatiently`).
+  `ApiError`, so auto-merge would stop trying); at first no ADR, since ADR 0066 already routes every ref write
+  through `moveRefs` (review asked for one: ADR 0071, below) (ADR 0068's pointer to `whileLocked` now names `runPatiently`).
 - **Regression tests** (server; real git, real lock files): `git-locks.test.ts` (publish by fast-forward and by
   `update-ref`, a lock that never clears, a merged story's `branch -D`, abandon's `update-ref -d`, `restore`, `rm
   --cached`, `worktree add -b` through `moveRefs`), `feature-start-locked.test.ts` (Start waits; a lock that stays)
@@ -4919,3 +4919,23 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   once it checked for a failure: "AssertionError: expected null to be an instance of Error". After: "Tests 29 passed
   (29)" with `merge-git-lock`, `git-run-patient`, `draft-review-locked`, `own-commits-sites` and `git-housekeeping`.
 - **CHANGELOG:** Fixed, git work failing at once (or asking to commit or stash) while another program used git.
+- **Review fixes (PR #162).** (1) The rule read words anywhere in git's output: a merge refused by local changes to
+  `src/BusySpinner.tsx`, a worktree folder named `…-busy` and an ACL's "Permission denied" on a lock were all "Git is
+  busy". A held lock is now a quoted lock file by its full path (git's `absolute_path`, in every language; a file a
+  merge lists is relative), and a file held is the system's reason ending git's line. `saysBusy` leaves out
+  "Permission denied", which is still waited for (Windows refuses a file so for a moment) but said in git's words.
+  `GitBusy` and `ApiError` keep git's words as `detail`, which the server logs beside the refusal.
+  (2) A `worktree add` whose post-checkout hook failed, printing a lock, was run again, running the hook twice, and
+  "already exists" hid the hook's error. `runPatiently` no longer runs a `worktree add` again once its `.git` is there,
+  `mustMove` says git's words then, and a story's start takes back a worktree git made before the hook failed.
+  (3) `place` throwing broke paths that had a later try: the Done card after a PR merged on GitHub (story and
+  feature) and a bug's checks record. They catch `BranchBusy` (`busyAs`) and settle later or try again as before.
+  ADR 0071 records the policy. `merge-git-lock.test.ts`'s fake lock line now has git's full path ('/x/…'), its
+  assertions as they were. Tests: `git-busy-rule.test.ts`, `merge-settle-locked.test.ts`,
+  `feature-approve-locked.test.ts`, `bug-evidence-locked.test.ts`, and a hook test in `story-spawn-locked.test.ts`.
+  Fail-first, against 94998ebf's source: "Tests 7 failed | 3 passed (10)": the three soft paths and the
+  `BusySpinner.tsx` merge: "AssertionError: promise rejected "Error: Git is busy. Try again in a moment." instead of
+  resolving"; the ACL lock: "TypeError: saysBusy is not a function"; both hook tests: "git worktree failed: Preparing
+  worktree … a branch named … already exists" in place of the hook's error. The `…-busy` folder test, once it used an
+  existing branch (with `-b` the retry failed on the new branch instead): "expected 'Git is busy. Try again in a
+  moment.' to match /^git worktree failed: [\s\S]*already exists/".

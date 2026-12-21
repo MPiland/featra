@@ -77,7 +77,8 @@ describe("a git write held by a lock that is never let go", () => {
   it("is run once and retried 20 times, 100 ms apart, as the docs say, then given up", async () => {
     expect(BUSY_RETRY).toEqual({ maxRetries: 20, retryDelay: 100 });
     let runs = 0;
-    const held = { code: 128, stdout: "", stderr: "fatal: Unable to create 'x/refs/heads/topic.lock': File exists." };
+    // Git names a lock by its full path (lockfile.c's `absolute_path`).
+    const held = { code: 128, stdout: "", stderr: "fatal: Unable to create '/x/refs/heads/topic.lock': File exists." };
     const started = Date.now();
     expect(await runPatiently(async () => (runs++, held), "x", ["update-ref"])).toBe(held);
     expect(runs).toBe(21);

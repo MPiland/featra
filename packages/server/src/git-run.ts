@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { stat } from "node:fs/promises";
+import { join, resolve as resolvePath } from "node:path";
 import { isRecord } from "@featra/work-format";
 
 /** What one git command printed and how it ended. */
@@ -78,29 +80,83 @@ export const GIT_BUSY = "Git is busy. Try again in a moment.";
 const HOOKED = new Set(["commit", "am", "rebase", "cherry-pick", "revert"]);
 /** Commands that reach a remote, whose "Permission denied" is the server's refusal, not a file held here. */
 const REMOTE = new Set(["fetch", "pull", "push"]);
-/** What git says when Windows (or another process) still holds a file it renames, writes or removes (PR #140). */
-const FILE_HELD = /unable to (?:rename|write|append)|permission denied|busy|being used by another process|not empty/i;
+/**
+ * A lock file git couldn't create, as git names it in every language: quoted, by its full path ("Unable to create
+ * '/repo/.git/index.lock': File exists"). A file a merge lists, or a pathspec, is relative (`yarn.lock`), so it doesn't
+ * count. A hook may print anything: no hook's output is read here (`HOOKED`, `mayRunAgain`).
+ */
+const LOCK_TAKEN = /['‘"“«]\s?(?:[A-Za-z]:)?[/\\][^'’"”»\n]*\.lock\s?['’"”»]/;
+/**
+ * A file Windows (or another process) still holds as git renames, writes or removes it (PR #140): the system's reason
+ * that ends git's own line, never a word inside a path or a file list.
+ */
+const FILE_HELD =
+  /: (?:Permission denied|Device or resource busy|Directory not empty|Invalid argument|[^\n]*being used by another process\.?)[ \t\r]*$/m;
+/** A file git may not write: held for a moment on Windows, or not the user's to write. Waited for, not said as busy. */
+const DENIED = /: Permission denied[ \t\r]*$/m;
 /** What git says when a ref isn't at the commit it was to move from: that is final. */
 const MOVED = /but expected|reference already exists/i;
 
-/** The git command in `args`, after any `-c <key=value>` and `-C <dir>`. */
-function commandOf(args: readonly string[]): string {
+/** Where the git command in `args` is, after any `-c <key=value>` and `-C <dir>`. */
+function commandAt(args: readonly string[]): number {
   let at = 0;
   while (args[at] === "-c" || args[at] === "-C") at += 2;
-  return args[at] ?? "";
+  return at;
 }
+
+/** The git command in `args`. */
+const commandOf = (args: readonly string[]): string => args[commandAt(args)] ?? "";
 
 /**
  * Whether `git <args>` failed only because another process holds something it needs, so it changed nothing and can
- * run again (BUG-34): a lock file named anywhere in what it printed (a ref's delete exits 1, and `worktree add` says what
+ * run again (BUG-34): a held lock in git's own words on any line (a ref's delete exits 1, and `worktree add` says what
  * it prepares first), or a file Windows still holds. A command that runs a hook first counts only git's own fatal lock
- * failure (`lockedOut`), so its hooks never run twice; a ref that moved never counts.
+ * failure (`lockedOut`), so its hooks never run twice; a ref that moved never counts. (`runPatiently` also never runs a
+ * `worktree add` again once it made the worktree, whose post-checkout hook has then run.)
  */
 export function lockHeld(args: readonly string[], r: Run): boolean {
   if (r.code === 0 || MOVED.test(r.stderr)) return false;
   const command = commandOf(args);
   if (HOOKED.has(command) || (command === "merge" && !args.includes("--ff-only"))) return lockedOut(r);
-  return LOCK_NAMED.test(r.stderr) || (!REMOTE.has(command) && FILE_HELD.test(r.stderr));
+  return LOCK_TAKEN.test(r.stderr) || (!REMOTE.has(command) && FILE_HELD.test(r.stderr));
+}
+
+/**
+ * Whether `git <args>`, failed as `r` after Featra waited, is said as `GIT_BUSY`: another process held what it needed
+ * (`lockHeld`), and git wasn't refused a file, which may be no one's to write (an ACL), so git's own words say that.
+ */
+export const saysBusy = (args: readonly string[], r: Run): boolean => lockHeld(args, r) && !DENIED.test(r.stderr);
+
+/** `saysBusy`, for a `git <args>` run in `dir`: not for a `worktree add` whose worktree is there (`mayRunAgain`). */
+export const saysBusyIn = async (dir: string, args: readonly string[], r: Run): Promise<boolean> =>
+  saysBusy(args, r) && (await mayRunAgain(dir, args, r));
+
+/** The folder `git worktree add [<options>] <path> …` makes, from `dir`; null for any other command. */
+function worktreeAdded(dir: string, args: readonly string[]): string | null {
+  let at = commandAt(args);
+  if (args[at] !== "worktree" || args[at + 1] !== "add") return null;
+  for (at += 2; at < args.length; at++) {
+    const arg = args[at] ?? "";
+    if (arg === "-b" || arg === "-B" || arg === "--reason") at++;
+    else if (!arg.startsWith("-")) return resolvePath(dir, arg);
+  }
+  return null;
+}
+
+/**
+ * Whether `git <args>` may run again after failing as a held lock: not a `worktree add` whose worktree is there (its
+ * `.git` written), since its post-checkout hook has run and a lock in the hook's output isn't git's.
+ */
+export async function mayRunAgain(dir: string, args: readonly string[], r: Run): Promise<boolean> {
+  if (!lockHeld(args, r)) return false;
+  const folder = worktreeAdded(dir, args);
+  return (
+    folder === null ||
+    !(await stat(join(folder, ".git")).then(
+      () => true,
+      () => false,
+    ))
+  );
 }
 
 /**
@@ -117,7 +173,7 @@ export async function runPatiently(
 ): Promise<Run> {
   let r = await run(dir, args);
   for (const ms of waits) {
-    if (!lockHeld(args, r)) return r;
+    if (!(await mayRunAgain(dir, args, r))) return r;
     await new Promise((resolve) => setTimeout(resolve, ms));
     r = await run(dir, args);
   }
@@ -135,17 +191,28 @@ export function runGitPatiently(
   return runPatiently((d, a) => run(command, d, a), dir, args, waits);
 }
 
-/** A git write another process kept a lock from for as long as Featra waited: said as `GIT_BUSY` (BUG-34). */
+/**
+ * A git write another process kept a lock from for as long as Featra waited: said as `GIT_BUSY` (BUG-34), with git's
+ * own words kept as `detail` for the log.
+ */
 export class GitBusy extends GitFailure {
+  readonly detail: string;
   constructor(what: string, run: Run) {
     super(what, run);
+    this.detail = this.message;
     this.message = GIT_BUSY;
   }
 }
 
-/** The failure of `git <args>`, which ended as `r`: `GitBusy` when another process held what it needed. */
-export const failedRun = (args: readonly string[], r: Run): GitFailure =>
-  lockHeld(args, r) ? new GitBusy(`git ${commandOf(args)}`, r) : failed(`git ${commandOf(args)}`, r);
+/** What the log is told behind a `GitBusy` (git's own words); undefined for any other error. */
+export const busyDetail = (err: unknown): string | undefined => (err instanceof GitBusy ? err.detail : undefined);
+
+/**
+ * The failure of `git <args>`, which ended as `r`: `GitBusy` when another process held what it needed (`busy`, as
+ * `saysBusy` says unless the caller looked further, as `mustMove` does at a worktree it may have made).
+ */
+export const failedRun = (args: readonly string[], r: Run, busy = saysBusy(args, r)): GitFailure =>
+  busy ? new GitBusy(`git ${commandOf(args)}`, r) : failed(`git ${commandOf(args)}`, r);
 
 /** Runs `git <args>` in `dir`. A non-zero exit resolves (callers decide); a git that can't start rejects. */
 export function runGit(command: string, dir: string, args: string[], options: GitOptions = {}): Promise<Run> {

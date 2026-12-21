@@ -7,7 +7,7 @@
  * the write is refused as if that checkout had been found first.
  */
 import { ApiError } from "./api-error.ts";
-import { failed, GIT_BUSY, lockHeld, type Run } from "./git-run.ts";
+import { failed, GIT_BUSY, saysBusy, type Run } from "./git-run.ts";
 
 /** What `place` runs: the platform's git, a git that moves something (ADR 0066), and the reads it needs. */
 export interface PlaceGit {
@@ -89,12 +89,33 @@ export async function place(
   return forwarded.code === 0 ? "made" : notMoved(ff, forwarded);
 }
 
+/** `place`'s refusal when another git kept a lock it needs for as long as `move` waited: `GIT_BUSY` (BUG-34). */
+export class BranchBusy extends ApiError {
+  constructor(r: Run) {
+    super(GIT_BUSY, r.stderr.trim());
+  }
+}
+
 /**
  * Why `git <args>` didn't move the branch: "busy" (local changes in the way, or the branch moved meanwhile), or, when
- * another git kept a lock it needs for as long as `move` waited, `GIT_BUSY`, thrown, so nobody is told to commit or
+ * another git kept a lock it needs for as long as `move` waited, `BranchBusy`, thrown, so nobody is told to commit or
  * stash what isn't there (BUG-34).
  */
 function notMoved(args: string[], r: Run): "busy" {
-  if (lockHeld(args, r)) throw new ApiError(GIT_BUSY);
+  if (saysBusy(args, r)) throw new BranchBusy(r);
   return "busy";
+}
+
+/**
+ * `work`, a write through `place`, with a `BranchBusy` answered as `soft`: for the callers that already had a later
+ * try for a branch that couldn't take a write (a card settled on a later read, checks recorded on the next), where a
+ * held lock is one more such moment, not a failure (BUG-34).
+ */
+export async function busyAs<T>(work: Promise<T>, soft: T): Promise<T> {
+  try {
+    return await work;
+  } catch (err) {
+    if (err instanceof BranchBusy) return soft;
+    throw err;
+  }
 }

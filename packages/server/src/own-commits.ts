@@ -10,7 +10,7 @@
 import { resolve } from "node:path";
 import { errorMessage } from "@featra/work-format";
 import { withoutHousekeeping } from "./git-housekeeping.ts";
-import { failed, failedRun, LOCK_WAITS, runPatiently, type Run } from "./git-run.ts";
+import { failed, failedRun, LOCK_WAITS, runPatiently, saysBusyIn, type Run } from "./git-run.ts";
 
 /**
  * Hears the shared git folder (`common`) of a repository Featra just moved something in; `null` when Featra couldn't
@@ -77,6 +77,6 @@ export async function moveRefs(
 /** Like `moveRefs`, and throws when git fails, saying which git command it was, or that git is busy (BUG-34). */
 export async function mustMove(run: RunGit, dir: string, args: string[], waits?: readonly number[]): Promise<Run> {
   const r = await moveRefs(run, dir, args, waits);
-  if (r.code !== 0) throw failedRun(args, r);
+  if (r.code !== 0) throw failedRun(args, r, await saysBusyIn(dir, args, r));
   return r;
 }
