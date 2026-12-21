@@ -5078,3 +5078,26 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   ...) } to match object { where: null, … }"; client "expected [ false, true ] to deeply equal [ false, false ]". A
   saved `ci` or `local` is kept on timeout (the `local` case timed out before the fix, waiting the limit again).
 - `bounded` is exported and tested: a failing detection answers null at once and leaves no timer.
+
+## 2026-12-21 — BUG-10: settings.spec waits for each settings file to be saved (developer)
+
+- **Cause: the test, not the app.** Playwright's `expect.poll` stops at the first error its callback throws; it only
+  tries again on a value that doesn't match. Checked against the installed Playwright 1.64.1: a callback that throws
+  twice, then answers, failed after 1 call in 8 ms. The CI failures match: run 42628722166 gave up 765 ms into the
+  test on ENOENT, and run 44843791866 gave up 7 ms into the poll. On a fresh profile `settings.json` doesn't exist
+  until the first save. Settings shows a change at once and saves it after (`useSaves`, BUG-32), so the page showed
+  Dark before the file existed, and the throwing read ended the poll. The 60 s timeout on Windows (run 42630439092)
+  was the same failure: the `finally` then deleted the profile while the app still ran (9873594d).
+- **The app saves promptly and confirms it.** `saveApp` writes at once (JsonStore: serialised, temp file and rename,
+  no debounce) and the page shows what the save answered, reverting a failed one (BUG-32). Nothing in the product is
+  late, so there is no product change and no CHANGELOG line.
+- **Fix:** `readSettings` moves to `e2e/settings-file.ts`, where a unit test can reach it. It reads a missing file as
+  no settings (since 9873594d, untested until now), so the poll keeps waiting for the save, and any other error still
+  throws. The project-override test's
+  read after Reset (`settings.spec.ts`) was a plain `expect` on `config.yaml` right after the page showed Stories, the
+  same race as its first read (run 42653229072, fixed in 987c941e). It now polls the file for the same text. Every
+  assertion is unchanged.
+- **Fail-first:** `apps/desktop/test/e2e-settings-file.test.ts` polls with Playwright's own `expect.poll` while the
+  app's own `createSettingsStore` makes a fresh profile's first save. Only the timing is arranged: the save starts
+  after the poll's first read. With the old read (`JSON.parse(await readFile(...))`), both tests failed with
+  "Error: ENOENT: no such file or directory, open '…\settings.json'", as on CI. With the fix, both pass.
