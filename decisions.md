@@ -5120,6 +5120,11 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   on, keeps its threads' stacks, lists its process group, ends the group (tree on Windows), and fails with that. The
   log is copied after the close. Playwright's own `close({ timeout })` was proposed upstream (microsoft/playwright#40586)
   and closed unbuilt, so the harness does it. 15 s is well over a normal close (under 1 s) and the server's 5 s stop.
+  This cuts a hang off and says where it stuck; it doesn't fix the hang.
+- **A gone app's pid isn't ended.** Once the app's own process has exited, its pid may be another process's: Windows
+  then ends nothing, and macOS and Linux end the process group only while `ps` still lists processes in it (a group id
+  in use isn't reused). The app stays in `openApps` until it has closed, so teardown joins a spec's close still hung
+  when the test timed out, and fails with its message.
 - **App side still open.** One hang caught with the timed close (soak 50870471645, macOS): the app was still running
   and never logged "Quitting". 2,559 macOS and 756 Ubuntu tests since, with the probe, had none. BUG-84 stays open for
   that cause; the next hang names it.

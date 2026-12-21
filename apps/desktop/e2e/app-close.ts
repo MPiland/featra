@@ -22,7 +22,8 @@ export type CloseOutcome =
   /**
    * No answer from Playwright's close in time. `exited`: the app's own process had gone by then; `held`: the processes
    * still in its process group, which Electron started and which hold its output (macOS and Linux); `main`: what its
-   * main process answered (what it waits on), or the error asking it met, if it answered in time; `stacks`: the file its threads' stacks were written to, if they could be.
+   * main process answered (what it waits on), or the error asking it met, if it answered in time; `stacks`: the file
+   * its threads' stacks were written to, if they could be.
    */
   | { kind: "hung"; exited: boolean; held: string[]; main?: Answer; stacks?: string };
 
@@ -35,8 +36,8 @@ export interface AppProcesses {
   group: (pid: number) => string[];
   /** Writes the stacks of `pid`'s threads to `path`; false if they couldn't be read. */
   stacks: (pid: number, path: string) => boolean;
-  /** Ends the app's process and every process it started, at once. */
-  end: (proc: ChildProcess) => void;
+  /** Ends the app's process and every process it started, at once. `held`: what `group` found still in its group. */
+  end: (proc: ChildProcess, held: readonly string[]) => void;
 }
 
 /** What a hung close looks into before it ends the app. */
@@ -64,13 +65,18 @@ function group(pid: number): string[] {
   if (process.platform === "win32") return [];
   try {
     const out = execFileSync("ps", ["-A", "-o", "pid=,pgid=,args="], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-    return out.split("\n").flatMap((line) => {
-      const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
-      return m && Number(m[2]) === pid ? [shortProcess(m[1]!, m[3]!)] : [];
-    });
+    return groupIn(out, pid);
   } catch {
     return [];
   }
+}
+
+/** The processes of process group `pgid` in `ps -A -o pid=,pgid=,args=` output, as `shortProcess` names them. */
+export function groupIn(ps: string, pgid: number): string[] {
+  return ps.split("\n").flatMap((line) => {
+    const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+    return m && Number(m[2]) === pgid ? [shortProcess(m[1]!, m[3]!)] : [];
+  });
 }
 
 /** macOS: `sample`, every thread's native stack. Linux: each thread's name, state and the kernel call it waits in. */
@@ -84,9 +90,14 @@ function stacks(pid: number, path: string): boolean {
     if (process.platform === "linux") {
       const task = `/proc/${pid}/task`;
       const lines = readdirSync(task).map((tid) => {
-        const read = (f: string) => readFileSync(join(task, tid, f), "utf8").trim();
-        const state = /\) (\S)/.exec(read("stat"))?.[1];
-        return `${tid} ${read("comm")} state=${state} wchan=${read("wchan")}`;
+        // A thread can end while it is read: it is named, and the others still are.
+        try {
+          const read = (f: string) => readFileSync(join(task, tid, f), "utf8").trim();
+          const state = /\) (\S)/.exec(read("stat"))?.[1];
+          return `${tid} ${read("comm")} state=${state} wchan=${read("wchan")}`;
+        } catch {
+          return `${tid} gone`;
+        }
       });
       writeFileSync(path, `${lines.join("\n")}\n`);
       return true;
@@ -97,27 +108,50 @@ function stacks(pid: number, path: string): boolean {
   return false;
 }
 
+/** The OS calls that end processes; tests stand in for them. */
+export interface Killer {
+  platform: string;
+  /** `taskkill /pid <pid> /t /f`: the process and its tree. */
+  taskkill: (pid: number) => void;
+  /** SIGKILL to every process in group `pgid`. */
+  killGroup: (pgid: number) => void;
+}
+
+const KILLER: Killer = {
+  platform: process.platform,
+  taskkill: (pid) => void execFileSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" }),
+  killGroup: (pgid) => process.kill(-pgid, "SIGKILL"),
+};
+
 /**
  * Ends the app at once: on Windows its process tree (Electron's GPU, renderer and utility processes); elsewhere its
- * process group, with SIGKILL, since Electron takes SIGTERM as a quit, which is what didn't finish.
+ * process group, with SIGKILL, since Electron takes SIGTERM as a quit, which is what didn't finish. Once the app's own
+ * process has exited its pid may be another process's: Windows then ends nothing (its tree can't be told apart), and
+ * elsewhere the group is ended only while `held` shows processes still in it (a group id in use isn't reused).
  */
-function end(proc: ChildProcess): void {
-  if (proc.pid !== undefined) {
-    try {
-      if (process.platform === "win32") {
-        execFileSync("taskkill", ["/pid", String(proc.pid), "/t", "/f"], { stdio: "ignore" });
-      } else {
-        process.kill(-proc.pid, "SIGKILL");
-      }
-      return;
-    } catch {
-      // Already gone, or refused: fall back to the main process.
+export function endApp(proc: ChildProcess, held: readonly string[], os: Killer = KILLER): void {
+  const exited = gone(proc);
+  const pid = proc.pid;
+  if (pid === undefined) {
+    if (!exited) proc.kill("SIGKILL");
+    return;
+  }
+  try {
+    if (os.platform === "win32") {
+      if (exited) return;
+      os.taskkill(pid);
+    } else {
+      if (exited && held.length === 0) return;
+      os.killGroup(pid);
     }
+    return;
+  } catch {
+    // Already gone, or refused: fall back to the main process.
   }
   if (!gone(proc)) proc.kill("SIGKILL");
 }
 
-const SYSTEM: AppProcesses = { group, stacks, end };
+const SYSTEM: AppProcesses = { group, stacks, end: (proc, held) => endApp(proc, held) };
 
 /** Resolves with `promise`'s value, or `fallback` after `ms`. */
 function within<T>(promise: Promise<T>, ms: number, fallback: () => T): Promise<T> {
@@ -163,7 +197,7 @@ export async function closeWithin(
   const first = await within<CloseOutcome | typeof late>(closed, ms, () => late);
   const outcome = first === late ? await look(proc, os, looks) : first;
   if (outcome.kind === "hung" || (outcome.kind === "failed" && !gone(proc))) {
-    os.end(proc);
+    os.end(proc, outcome.kind === "hung" ? outcome.held : []);
     await within(closed, KILLED_MS, () => outcome);
   }
   return outcome;

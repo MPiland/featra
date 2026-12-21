@@ -113,9 +113,9 @@ export function traceUntilClosed(app: ElectronApplication, userData: string): Pr
       userData,
     ));
   openApps.set(app, { proc, shut: () => shut(true) });
+  // Kept until it has closed: a test that times out while its spec's close hangs leaves teardown that close to join.
   app.once("close", () => openApps.delete(app));
   app.close = async () => {
-    openApps.delete(app);
     const outcome = await shut(false);
     if (outcome.kind === "failed") throw outcome.error;
   };

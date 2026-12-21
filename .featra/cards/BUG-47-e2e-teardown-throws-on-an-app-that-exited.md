@@ -43,7 +43,8 @@ event. A regression test: a unit test of `closeLeftRunning` with an app whose `p
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [x] Find which commit fixed it and check the failed runs predate it
+- [x] Add a regression test that fails on the code before the fix
 
 ## Notes
 
