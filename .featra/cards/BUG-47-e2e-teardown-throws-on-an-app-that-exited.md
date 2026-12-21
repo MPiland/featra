@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-47-84-e2e-app-close
 pr: null
 created: 2026-11-28T16:55:00Z
 history:
@@ -38,7 +38,7 @@ event. A regression test: a unit test of `closeLeftRunning` with an app whose `p
 
 ## Acceptance criteria
 
-- [ ] Teardown skips an app that has already exited, whether or not Playwright has disposed it, and still saves the
+- [x] Teardown skips an app that has already exited, whether or not Playwright has disposed it, and still saves the
       evidence of one left running
 
 ## Tasks
@@ -48,3 +48,13 @@ event. A regression test: a unit test of `closeLeftRunning` with an app whose `p
 ## Notes
 
 Found by STORY-76's developer; not fixed there (outside its scope).
+
+- **Fixed by BUG-55** (commit e1a70326, 2026-12-03): `traceUntilClosed` takes the app's process at launch and
+  `closeLeftRunning` checks its `exitCode`/`signalCode`, never calling `app.process()` late. The same `_object`
+  TypeError shows in CI runs 44336799025, 44338894157 (Nov 18), 44629786624 (Nov 19), 46166189247 (Nov 28, this card)
+  and 47249597926 (Dec 4, BUG-55's branch before the fix); none of those heads contain e1a70326, and no CI log since
+  has it.
+- **Regression test added here:** `test/e2e-app-close.test.ts` "skips an app that exited on its own, and still saves the
+  evidence of one left running (BUG-47)", with Playwright's `process()` throwing once the app exited. Against
+  `evidence.ts` before e1a70326 it fails: "promise rejected "TypeError: Cannot read properties of unde…" instead of
+  resolving", caused by "Cannot read properties of undefined (reading '_object') ❯ closeLeftRunning".

@@ -5109,3 +5109,19 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   ...) } to match object { where: null, … }"; client "expected [ false, true ] to deeply equal [ false, false ]". A
   saved `ci` or `local` is kept on timeout (the `local` case timed out before the fix, waiting the limit again).
 - `bounded` is exported and tested: a failing detection answers null at once and leaves no timer.
+
+## 2026-12-21 — BUG-47, BUG-84: every e2e app close is timed, and a hung one says where it stuck (developer)
+
+- **BUG-84, the harness's part.** Playwright's `ElectronApplication.close()` has no time limit: it asks the app to quit,
+  then waits for its process to close. The harness's close copied `main.log` before the quit and dropped the app from
+  `openApps` before closing it, so a close that never ended held the test to its timeout and the worker's teardown,
+  with a log that couldn't show the quit (Ubuntu run 50848228594, macOS run 50863425835).
+- **Timed, not hidden.** `e2e/app-close.ts`: after 15 s a close asks the app's main process what its event loop waits
+  on, keeps its threads' stacks, lists its process group, ends the group (tree on Windows), and fails with that. The
+  log is copied after the close. Playwright's own `close({ timeout })` was proposed upstream (microsoft/playwright#40586)
+  and closed unbuilt, so the harness does it. 15 s is well over a normal close (under 1 s) and the server's 5 s stop.
+- **App side still open.** One hang caught with the timed close (soak 50870471645, macOS): the app was still running
+  and never logged "Quitting". 2,559 macOS and 756 Ubuntu tests since, with the probe, had none. BUG-84 stays open for
+  that cause; the next hang names it.
+- **BUG-47** was fixed by BUG-55 (e1a70326); its regression test is added here and fails on the code before it.
+- **No CHANGELOG line, no ADR:** test harness only; users see no change.
