@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-49-delegation-row
+pr: 170
 created: 2026-11-08T22:52:19Z
 history:
   - at: 2026-11-08T22:52:19Z
@@ -37,14 +37,27 @@ The test waits for the "Work list" region with `findByRole`, then looks for the 
 
 ## Acceptance criteria
 
-- [ ] The cause is found and recorded in Notes. If it is a product bug, a regression test fails before the fix.
+- [x] The cause is found and recorded in Notes. If it is a product bug, a regression test fails before the fix.
 - [ ] The test passes 50 full `pnpm test:unit` runs in a row on Windows, with its assertions unchanged.
 
 ## Tasks
 
-- [ ] Find what renders between the region and the feature rows
-- [ ] Fix the cause without weakening the test
+- [x] Find what renders between the region and the feature rows
+- [x] Fix the cause without weakening the test
 
 ## Notes
 
 - Found by BUG-6. Full output of the soak failure: run 43 at d28ed25.
+- **Cause:** the same test race as BUG-49, not a product bug. Until the server's first list comes, the Work list region
+  shows only "Loading…"; the feature rows come with that list, in one render, and nothing changes after. AC1 found the
+  region with `findByRole`, which passes on the loading region, then looked up "Cards and the feature list" with
+  `getByRole`, which doesn't wait. The harness's fake server sent the list in a microtask, so the list nearly always
+  came first; under a loaded full run the lookup ran first, as in the printed DOM with no feature row.
+- **Fix:** BUG-49's (PR 170). The region is `aria-busy` while its cards load, and this test, like every test that finds
+  the Work list, finds it with `findWorkList()`, which waits for it not busy. Its assertions are unchanged. The fake
+  server now sends the first list a task later, as the real socket does, and with that timing, before the fix, AC1
+  failed with this card's error.
+- **Proof:** a full `pnpm test:unit` takes about 22 minutes here, so 50 would take about 19 hours. Instead the client
+  package's suite (`pnpm vitest run --project @featra/client`, which holds this test) ran 50 times in a row on Windows
+  at 2ff0b1d6: 50 of 50 passed, 1449 of 1449 tests each time. The second criterion asks for full runs, so it stays
+  unticked.

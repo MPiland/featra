@@ -5174,5 +5174,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   FEAT-2", "Layout", "New bug" and others). `work-list-loading.test.tsx` failed both tests without the product's
   `aria-busy`: no busy region, and the server's alert not there yet. After the fix: every client test passes, three runs
   in a row.
+- Only the Work list fake answers a task later for now. The card, chat, inbox, needs, review and roles fakes still
+  answer their first update in a microtask, and the card pane has no `aria-busy`: that is BUG-85.
+- BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
 - No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
   Playwright's locators wait, so no soak.

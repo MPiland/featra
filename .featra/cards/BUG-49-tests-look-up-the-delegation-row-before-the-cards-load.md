@@ -36,12 +36,14 @@ BUG-8 is the same race in `work-list.test.tsx`. Files that still do it include `
 
 ## Acceptance criteria
 
-- [x] Every test that looks up a feature's row after the Work list region waits on the row itself, with its assertions
+- [ ] Every test that looks up a feature's row after the Work list region waits on the row itself, with its assertions
       unchanged
+
+  Done instead: every such test waits on the list's loaded state, which comes in the same render as the rows.
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [x] Break down when picked up
 
 ## Notes
 
@@ -59,3 +61,5 @@ Found by STORY-76's developer; not fixed there.
   the first list a task later, so a lookup that doesn't wait fails every run.
 - **Proof:** `work-list-loading.test.tsx` fails both tests without `aria-busy` and passes with it. Every client test
   passes, three runs in a row, and in the PR's CI gate.
+- **Left for BUG-85:** the other fakes still answer their first update in a microtask, and the card pane has no
+  `aria-busy`.
