@@ -4956,3 +4956,31 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **The not-committed message moved** from `UAT_MESSAGES` to `FEATURE_END_MESSAGES`, text unchanged, since it is no
   longer UAT's alone. `commitFeature`'s comment states the rule rather than listing callers.
 - **CHANGELOG:** the line also says that if git won't take the commit, nothing is saved and Featra says why.
+
+## 2026-12-20 — BUG-29: the Workflow page's checks load once, and wait for GitHub only so long (developer)
+
+- **Cause:** the Checks, Pull requests and UAT sections each called `checks.load` on their own (three calls for one
+  answer), and the server's answer waited on GitHub detection (`git remote -v`, then `gh repo view`, `gh --version`
+  and `gh auth status`) with no limit on the whole. Each `gh` call has 15 s, two in a row up to 30 s, and on Windows
+  `cmd.exe` can be ended while `gh` holds its output open. A `gh` stuck on sign-in or the network left every section on
+  "Loading…" with nothing said.
+- **Fix, server:** `check-settings.ts` starts GitHub detection with the load, alongside the scan, and waits for it
+  only as long as one `gh` call may take (`GH_TIMEOUT_MS`, one constant in `gh-run.ts` now, used by `runGh` and
+  `repoIsPublic` too). Past that, or when detection fails, where checks run falls back to this computer and both its
+  reason and the Pull requests line say "Couldn't check GitHub. Open this page again to retry."
+  (`GITHUB_COPY.unchecked`); the rest of the view loads as usual. Detection goes on and stays cached for its minute, so
+  the next visit shows its answer. The limit follows `ghTimeoutMs`, so tests that give a fake `gh` no limit (BUG-28)
+  keep waiting as long as it takes; the timer is the server's `Timers`.
+- **Fix, client:** the checks bridge shares one `checks.load` per folder while it runs (`sharedLoad`), so the page's
+  sections wait on one answer.
+- **No split answer:** a fast config part before GitHub would need a second call or a streamed answer, for a wait
+  that is now bounded and runs alongside the scan. ADR 0072 (0071 is taken by an open branch).
+- **Fail-first:** server `check-settings-bound.test.ts` (real repository, scanner and settings; a `gh` that never
+  answers until the test lets it go; the clock moved by hand): before, "Error: Test timed out in 20000ms" (the load
+  never answered). Client `workflow-loading.test.tsx` (real App, page, sections and `serverChecks`; only the socket
+  faked): before, "expected [ { dir: '/home/me/manager' }, …(2) ] to deeply equal [ { dir: '/home/me/manager' } ]"
+  (three loads). Its failed-load test passed before too: a load that fails already showed its error in each section.
+  After: all pass.
+- **E2E:** `auto-merge-story.spec.ts` checks the Pull requests section has loaded and no "Loading…" is left on the
+  Workflow page, and takes `bug-29-settings-workflow-loaded`.
+- **CHANGELOG:** Fixed, the Workflow page no longer stays on Loading.

@@ -21,6 +21,8 @@ const UNSAFE_ON_WINDOWS = /["%^!\r\n]/;
 /** An argument made only of these goes to cmd.exe as it is; any other is quoted. */
 const PLAIN_ON_WINDOWS = /^[\w./:{}@+-]+$/;
 const MAX_OUTPUT = 16 * 1024 * 1024;
+/** How long `gh` has to answer unless told otherwise, as on a hung network. */
+export const GH_TIMEOUT_MS = 15_000;
 
 /**
  * The command line that runs `gh <args>` through cmd.exe, which a `.cmd` shim needs: the program quoted when its path
@@ -34,7 +36,7 @@ export function windowsCommand(gh: string, args: readonly string[]): string | nu
 }
 
 /** Runs `gh <args>` in `dir`. Null when it couldn't run at all (not installed, refused, timed out). */
-export function runGh(dir: string, args: string[], { gh = "gh", timeoutMs = 15_000, input }: GhOptions = {}) {
+export function runGh(dir: string, args: string[], { gh = "gh", timeoutMs = GH_TIMEOUT_MS, input }: GhOptions = {}) {
   return new Promise<Run | null>((resolve) => {
     const options = { cwd: dir, env: gitEnv(), timeout: timeoutMs, windowsHide: true, maxBuffer: MAX_OUTPUT };
     const done = (err: Error | null, stdout: string | Buffer, stderr: string | Buffer) => {

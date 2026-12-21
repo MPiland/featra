@@ -18,6 +18,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ### Fixed
 
+- Project settings' Workflow page could stay on Loading under its Checks and Pull requests sections, for good if GitHub didn't answer. They now load together, and if GitHub can't be checked within 15 seconds, the page says so and shows the rest of its settings.
 - If a setting couldn't be saved, Settings kept showing the new value as if it had been. It now goes back to the saved value and says why it wasn't saved.
 - On Windows, starting a feature or a story could take several seconds, or fail with "nothing was changed", when Windows held a temporary file Featra had just written. Featra no longer waits for that file to be removed.
 - With the same project open in two copies of Featra, opening it in one could remove the feature preview the other was still showing in its Browser pane. Only previews whose Featra has quit, or that are more than a day old, are removed now.

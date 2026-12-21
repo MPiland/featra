@@ -21,11 +21,24 @@ const failed = (error: string): ChecksView => ({ ...normalizeChecksView(null), e
 
 const read = (call: Promise<unknown>) => call.then(normalizeChecksView, (err: unknown) => failed(errorMessage(err)));
 
+/**
+ * One `checks.load` per folder at a time: the Workflow page's sections that show the checks ask together, and share
+ * the server's answer rather than each waiting on its own (BUG-29).
+ */
+function sharedLoad(load: (dir: string) => Promise<ChecksView>) {
+  const running = new Map<string, Promise<ChecksView>>();
+  return (dir: string) => {
+    const now = running.get(dir) ?? load(dir).finally(() => running.delete(dir));
+    running.set(dir, now);
+    return now;
+  };
+}
+
 /** The bridge's checks methods over the server client. */
 export function serverChecks(server: ServerClient): ChecksBridge {
   return {
     ...serverProof(server),
-    load: (dir) => read(server.call("checks.load", { dir })),
+    load: sharedLoad((dir) => read(server.call("checks.load", { dir }))),
     set: (dir, patch) => read(server.call("checks.set", { dir, patch })),
   };
 }

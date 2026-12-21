@@ -7,7 +7,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { githubRepoOf, githubUse, type GithubDetection, type GithubUse } from "@featra/work-format";
 import { isRecord } from "@featra/work-format/guards";
-import { ghJson, runGh } from "./gh-run.ts";
+import { GH_TIMEOUT_MS, ghJson, runGh } from "./gh-run.ts";
 import { runGit } from "./git-run.ts";
 
 export interface GithubDeps {
@@ -55,7 +55,7 @@ const hasWorkflows = async (dir: string) => {
 };
 
 /** Whether `gh` says the repo in `dir` is public; null when it couldn't say. */
-export async function repoIsPublic(dir: string, gh = "gh", timeoutMs = 15_000): Promise<boolean | null> {
+export async function repoIsPublic(dir: string, gh = "gh", timeoutMs = GH_TIMEOUT_MS): Promise<boolean | null> {
   const answer = await ghJson(dir, ["repo", "view", "--json", "visibility"], { gh, timeoutMs });
   const visibility = isRecord(answer) ? answer.visibility : undefined;
   return typeof visibility === "string" ? visibility.toUpperCase() === "PUBLIC" : null;

@@ -22,6 +22,7 @@ import type {
   WorkOverrides,
 } from "../src/bridge.ts";
 import type { CardBridge } from "../src/card-pane.ts";
+import type { ServerClient } from "../src/server-client.ts";
 import type { UatBridge } from "../src/uat.ts";
 import type { UatLead } from "./card-server-uat.ts";
 import type { BrowserBridge } from "../src/browser.ts";
@@ -142,6 +143,8 @@ export interface HostOptions extends ChatHost, RolesHost {
   checks?: Record<string, ChecksView>;
   /** Each folder's Proof section as the server answers it (STORY-25); the user's saves change it. */
   proofs?: Record<string, ProofView>;
+  /** The server's socket under the real checks bridge (serverChecks), in place of the fake sections (BUG-29). */
+  checksServer?: ServerClient;
   /** What each open project needs from the user, as the server first counts it (STORY-66). Default: nothing. */
   needs?: NeedsList;
   /** The update main reports at startup (STORY-89). Default: none; `pushUpdate` changes it. */
