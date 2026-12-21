@@ -15,12 +15,20 @@ afterEach(cleanup);
 const LOADED: ChecksView = { ...NO_CHECKS, command: "pnpm test", github: { usable: true, missing: null } };
 const SECTIONS = ["Checks", "Pull requests", "UAT"];
 
-/** The server's socket: each `checks.load` is noted and answered by `answer`; the Proof section loads at once. */
+/**
+ * The server's socket: each `checks.load` is noted and answered by `answer`; each `checks.set` is noted and answered
+ * with the same view; the Proof section loads at once.
+ */
 function socket(answer: () => Promise<ChecksView>) {
   const loads: unknown[] = [];
+  const saves: unknown[] = [];
   const server = {
     call: async (method: string, params: unknown) => {
       if (method === "proof.load") return NO_PROOF;
+      if (method === "checks.set") {
+        saves.push(params);
+        return answer();
+      }
       if (method !== "checks.load") throw new Error(`Not faked: ${method}`);
       loads.push(params);
       return answer();
@@ -28,14 +36,14 @@ function socket(answer: () => Promise<ChecksView>) {
     watch: () => () => {},
     close: () => {},
   } as unknown as ServerClient;
-  return { server, loads };
+  return { server, loads, saves };
 }
 
 async function openWorkflow(answer: () => Promise<ChecksView>) {
-  const { server, loads } = socket(answer);
+  const { server, loads, saves } = socket(answer);
   const app = renderApp({ checksServer: server });
   await openSettings(app.user, WORK);
-  return { ...app, loads };
+  return { ...app, loads, saves };
 }
 
 const section = (name: string) => within(main()).findByRole("region", { name });
@@ -67,8 +75,20 @@ describe("AC2: a part that fails to load says so", () => {
 
   it("GitHub that couldn't be checked in time says so where it is used; the rest of the section loads", async () => {
     const unchecked = { usable: false, missing: GITHUB_COPY.unchecked };
-    await openWorkflow(async () => ({ ...LOADED, reason: GITHUB_COPY.unchecked, github: unchecked }));
+    // As the server answers when nothing is chosen and GitHub couldn't be checked: no default where.
+    const { user, saves } = await openWorkflow(async () => ({
+      ...LOADED,
+      where: null,
+      chosen: false,
+      reason: GITHUB_COPY.unchecked,
+      github: unchecked,
+    }));
     expect(within(await section("Checks")).getByText(GITHUB_COPY.unchecked)).toBeTruthy();
+    // Neither place is shown as chosen, so either can be picked.
+    const where = within(await section("Checks")).getAllByRole<HTMLInputElement>("radio");
+    expect(where.map((radio) => radio.checked)).toEqual([false, false]);
+    await user.click(where[1]!);
+    expect(saves).toEqual([{ dir: PROJECT.dir, patch: { where: "local" } }]);
     expect(within(await section("Pull requests")).getByText(GITHUB_COPY.unchecked)).toBeTruthy();
     expect(
       within(await section("Pull requests")).getByRole("switch", { name: "Open story PRs automatically" }),

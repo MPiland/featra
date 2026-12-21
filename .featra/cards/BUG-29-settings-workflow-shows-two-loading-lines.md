@@ -57,3 +57,7 @@ Proof: AC1 by `packages/client/test/components/settings/workflow-loading.test.ts
 answers) and the `bug-29-settings-workflow-loaded` shot in `apps/desktop/e2e/auto-merge-story.spec.ts`. AC2 by
 `packages/server/test/check-settings-bound.test.ts` (a hung `gh` ends at the limit, on a clock moved by hand) and the
 failed-load and GitHub-unchecked tests in `workflow-loading.test.tsx`.
+
+Review of PR #164 (developer, 2026-12-21): a save after a hung detection no longer waits the limit again (a late
+detection answers as unchecked until it settles), and with nothing chosen and GitHub unchecked no place is shown as
+chosen, so either can be picked. Proof in the same two test files.

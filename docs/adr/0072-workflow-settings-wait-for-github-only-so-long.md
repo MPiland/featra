@@ -20,17 +20,20 @@ Dev Lead decisions, BUG-29:
   in `gh-run.ts` that `runGh` and `repoIsPublic` use too). Detection and its limit start with the load, alongside the
   project scan, not after it. The limit follows `ghTimeoutMs` when a caller sets one, and 0 (what tests give a fake
   `gh`, BUG-28) waits as long as detection takes. The timer is the server's `Timers`, so a test moves it by hand.
-- **Past the limit, or when detection fails, the section says so and shows the rest.** Where checks run falls back to
-  this computer, and both its reason and the Pull requests line read "Couldn't check GitHub. Open this page again to
+- **Past the limit, or when detection fails, the section says so and shows the rest.** Where checks run keeps the
+  user's choice. With none, no place is shown as chosen, since the checks themselves still wait on detection and may
+  yet run on CI; either can be picked. Its reason and the Pull requests line read "Couldn't check GitHub. Open this page again to
   retry." (`GITHUB_COPY.unchecked`). The commands, proposals, PR and UAT settings load as usual.
 - **Detection is not cancelled.** It goes on and stays cached for its minute (`DETECT_TTL_MS`), so opening the page
-  again shows its answer once it has one. Only the settings view is bounded: story PRs, merges and checks still ask
+  again shows its answer once it has one. Until it answers, later loads and every save don't wait on it again: they
+  answer at once as unchecked. Only the settings view is bounded: story PRs, merges and checks still ask
   `githubUse` and `github` as before, each `gh` call under its own limit.
 - **The page loads once.** The client's checks bridge shares one `checks.load` per folder while it runs, so the
   sections that show the checks wait on one answer.
 - **No split of the answer.** A fast part (the config) before a slow one (GitHub) would need a second call or a
   streamed answer and a section half shown. With detection bounded and running alongside the scan, the page waits at
-  most 15 s once a minute, and not at all while the detection is cached.
+  most 15 s once a minute, and not at all while the detection is cached or still late; saves never wait the limit
+  again.
 
 ## Consequences
 

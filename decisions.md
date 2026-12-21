@@ -4984,3 +4984,16 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **E2E:** `auto-merge-story.spec.ts` checks the Pull requests section has loaded and no "Loading…" is left on the
   Workflow page, and takes `bug-29-settings-workflow-loaded`.
 - **CHANGELOG:** Fixed, the Workflow page no longer stays on Loading.
+
+### Review of PR #164 (developer)
+
+- A save after a hung detection waited the 15 s limit again: `set` ends with a load, and the cached detection was
+  still unsettled. A detection that passed the limit is now marked late; until it answers, loads and saves answer at
+  once as unchecked. Regression: `check-settings-bound.test.ts` "a save, and the loads after it, answer at once";
+  before the fix, "Error: Test timed out in 20000ms."
+- With nothing chosen and GitHub unchecked, the page showed "On this computer" as chosen, while the checks still waited
+  on detection and could run on CI, and the chosen segment couldn't be clicked to pin it. `ChecksView.where` is now
+  null then: no segment is chosen and either can be picked. Before the fix: server "expected { Object (where, chosen,
+  ...) } to match object { where: null, … }"; client "expected [ false, true ] to deeply equal [ false, false ]". A
+  saved `ci` or `local` is kept on timeout (the `local` case timed out before the fix, waiting the limit again).
+- `bounded` is exported and tested: a failing detection answers null at once and leaves no timer.
