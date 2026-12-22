@@ -2,7 +2,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Card } from "@featra/work-format";
-import { EDIT_AT, PROJECT, renderApp } from "../harness.tsx";
+import { EDIT_AT, PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -22,7 +22,7 @@ const cards = (): Card[] => PLAN.map(cardOf).map((c) => (c.id === STORY ? writte
 
 async function openStory() {
   const app = renderApp({ cards: { [PROJECT.dir]: cards() } });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
   const row = screen.getByRole("button", { name: "Open a folder" });
   await app.user.click(row);
@@ -51,7 +51,7 @@ describe("AC1: a story opens in a docked pane beside the list", () => {
 
   it("opens from the keyboard: Enter on the story moves focus into the pane, Escape closes it back to the row", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: cards() } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
     const row = screen.getByRole("button", { name: "Open a folder" });
     row.focus();
@@ -216,7 +216,7 @@ describe("AC5: the pane resizes from its handle", () => {
 
   it("opens at the width stored from an earlier run", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: cards() }, state: { cardPaneWidth: 500 } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
     const pane = await screen.findByRole("complementary", { name: `${STORY} card` });

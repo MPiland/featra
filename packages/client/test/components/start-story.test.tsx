@@ -6,7 +6,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -21,7 +21,7 @@ const cards = (feature = "active", story = "New") => ({
 type Host = Parameters<typeof renderApp>[0];
 async function opened(host: Host = {}) {
   const app = renderApp({ cards: cards(), ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   return app;
 }
@@ -63,7 +63,7 @@ describe("AC4: Start on a story row", () => {
       ["approved", "New"],
     ] as const) {
       renderApp({ cards: cards(feature, story) });
-      await screen.findByRole("region", { name: "Work list" });
+      await findWorkList();
       screen.getByRole("button", { name: "Delegation" }).click();
       await screen.findByRole("button", { name: "Spawn five" });
       expect(screen.queryByRole("button", { name: "Start STORY-5" })).toBeNull();

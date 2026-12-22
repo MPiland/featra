@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mergedStory, type Card } from "@featra/work-format";
 import { EVIDENCE_WORDS, evidenceLadder, evidenceMeaning, LADDER_LABELS } from "@featra/work-format/evidence-ladder";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { LadderStepper } from "../../src/components/work/EvidenceLadder.tsx";
 import { EvidenceWord } from "../../src/components/work/EvidenceWord.tsx";
@@ -58,7 +58,7 @@ describe("AC4: evidence words explain themselves in a tooltip", () => {
         ],
       },
     });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
     await app.user.click(await within(row()).findByRole("button", { name: MERGE_COPY.holdOf("STORY-5") }));

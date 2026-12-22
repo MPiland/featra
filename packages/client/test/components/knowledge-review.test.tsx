@@ -15,7 +15,7 @@ import {
   withHandIn,
   type KnowledgeChange,
 } from "@featra/work-format";
-import { PROJECT, renderApp, type HostOptions } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, type HostOptions } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -40,7 +40,7 @@ async function openCard(id: string, type: "story" | "bug", changes: KnowledgeCha
       [PROJECT.dir]: [cardOf({ id: "FEAT-2", type: "feature", status: "active", title: "Delegation" }), card],
     },
   });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(await screen.findByRole("button", { name: title }));
   const pane = await screen.findByRole("complementary", { name: `${id} card` });

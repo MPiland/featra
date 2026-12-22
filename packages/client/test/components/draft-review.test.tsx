@@ -5,7 +5,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 import { BUILT, button, chatWithDraft, drafted, FEATURE, gone, type Host } from "./draft-fixture.ts";
@@ -15,7 +15,7 @@ afterEach(cleanup);
 /** The draft with no chat: Review draft opens it in Work's own pane. */
 async function workPane(host: Host = {}) {
   const app = renderApp({ ...host, cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-9")] } });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
   return { app, pane: await screen.findByRole("complementary", { name: `${FEATURE} card` }) };
 }
@@ -79,7 +79,7 @@ describe("AC1 and AC3: Approve", () => {
     expect(document.querySelector("[data-chat=chat-1]")?.textContent).toBe("Shaping");
     expect(screen.queryByRole("button", { name: `Review draft ${FEATURE}` })).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Work" }));
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(screen.queryByRole("img", { name: `${FEATURE} draft, needs review` })).toBeNull();
   });
 

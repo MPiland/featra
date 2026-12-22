@@ -7,7 +7,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BUG_COPY, type BugPlacements } from "@featra/work-format/bug-copy";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { choose, dropdownValue, optionsOf } from "./dropdown-steps.ts";
 
@@ -88,7 +88,7 @@ describe("AC1, AC3: the Dev Lead's report_bug card", () => {
 /** Work, with New bug open. */
 async function newBug(host: Parameters<typeof renderApp>[0] = {}) {
   const app = renderApp({ cards: cards(), bugPlacements: { "": PLACEMENTS }, ...host });
-  const region = await screen.findByRole("region", { name: "Work list" });
+  const region = await findWorkList();
   await app.user.click(within(region).getByRole("button", { name: BUG_COPY.newBug }));
   const form = await within(region).findByRole("form", { name: BUG_COPY.newBug });
   return { app, region, form };
@@ -230,7 +230,7 @@ describe("AC4: bug icons and the project bug list", () => {
 
   it("keeps a feature's bug under it, with the bug icon, and no icon on a story", async () => {
     const { user } = renderApp({ cards: cards() });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await user.click(screen.getByRole("button", { name: "Delegation" }));
     const bug = await screen.findByRole("row", { name: /Saves twice/ });
     expect(within(bug).getByRole("img", { name: "Bug" })).toBeTruthy();

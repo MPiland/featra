@@ -18,7 +18,7 @@ import {
   type FeatureMergeState,
   withFeatureAccepted,
 } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -47,7 +47,7 @@ const describedBy = (button: HTMLElement) => {
 async function openReview(cards: Card[] = ready(), host: Host = {}) {
   const app = renderApp({ cards: { [PROJECT.dir]: cards }, ...host });
   await app.user.click(screen.getByRole("button", { name: "Work" }));
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(await screen.findByRole("button", { name: `Review ${ID}` }));
   const shown = await screen.findByRole("region", { name: `Review ${ID}` });
   return { ...app, shown };
@@ -175,7 +175,7 @@ describe("AC4: a merge that fails after the Accept", () => {
 /** The Work list with the feature's cards, and its card opened from its row. */
 async function openCard(cards: Card[] = ready(), host: Host = {}) {
   const app = renderApp({ cards: { [PROJECT.dir]: cards }, ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(await screen.findByRole("button", { name: `Open ${ID}` }));
   const pane = await screen.findByRole("complementary", { name: `${ID} card` });
   return { ...app, pane };
@@ -196,7 +196,7 @@ describe("AC3: the feature's card pane", () => {
   it("can't be opened from the feature's row while a story is unfinished", async () => {
     const cards = [...ready(), cardOf({ id: "STORY-7", type: "story", parent: ID, status: "In Progress" })];
     renderApp({ cards: { [PROJECT.dir]: cards } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(screen.queryByRole("button", { name: `Open ${ID}` })).toBeNull();
   });
 

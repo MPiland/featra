@@ -5176,3 +5176,28 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Proof:** 20 full gates would take about 10 hours here (the server suite alone took 28 minutes), so the file ran 20
   times in a row while the full server suite ran alongside with the gate's 3 workers: 20 of 20 passed, both tests each
   time. One full server-suite run with 3 workers also passed.
+
+## 2026-12-21 — BUG-49: tests find the Work list once its cards are in (developer)
+
+- **Cause:** a test race, not a product bug. The Work list region shows "Loading…" until the server's first list
+  comes, and its rows come with that list in one render; nothing changes after. About 50 client test files found the
+  region with `findByRole`, which passes on the loading region at once, then looked up rows with `getByRole`, which
+  doesn't wait. The harness's fake server answered in a microtask, so the list nearly always won; the real server
+  answers over a socket, a task later. Under a loaded gate the lookup ran first: "Unable to find an accessible element
+  with the role "button" and name "Delegation"" (run 46174728281, `send-annotations.test.tsx`; BUG-8 was the same in
+  `work-list.test.tsx`). A scan of the failed CI runs since then found no other hit.
+- **Fix:** the region is `aria-busy` while its cards load, as `Page` already is while it loads. Tests find it with the
+  shared `findWorkList()` (`harness-queries.ts`), which waits for it not busy, so every row and control the list shows
+  is there. Every `findByRole("region", { name: "Work list" })` in the client tests now uses it; their assertions are
+  unchanged. The fake server answers the first list a task later, as the real one does, so a lookup that doesn't wait
+  fails every run instead of under load.
+- **Fail-first:** with the fake answering a task later and the tests unchanged, 244 tests in 36 files failed, every one
+  a lookup of the list's content before the list came ("Delegation", "Cards and the feature list", "Review draft
+  FEAT-2", "Layout", "New bug" and others). `work-list-loading.test.tsx` failed both tests without the product's
+  `aria-busy`: no busy region, and the server's alert not there yet. After the fix: every client test passes, three runs
+  in a row.
+- Only the Work list fake answers a task later for now. The card, chat, inbox, needs, review and roles fakes still
+  answer their first update in a microtask, and the card pane has no `aria-busy`: that is BUG-85.
+- BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
+- No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
+  Playwright's locators wait, so no soak.

@@ -7,7 +7,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -23,7 +23,7 @@ const cards = () => ({
 
 async function work() {
   const app = renderApp({ cards: cards() });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   return app;
 }
 

@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect } from "vitest";
 import { DRAFTED_BY, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "./harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "./harness.tsx";
 import { cardOf } from "./work-fixtures.ts";
 
 export type Host = Parameters<typeof renderApp>[0];
@@ -41,7 +41,7 @@ export async function startChat(host: Host, role = "Dev Lead") {
 /** Opens Work and the feature's progress from its row. */
 export async function fromWork(app: App, id = "FEAT-2") {
   await app.user.click(screen.getByRole("button", { name: "Work" }));
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(await screen.findByRole("button", { name: `Feature progress of ${id}` }));
   return findPane(id);
 }

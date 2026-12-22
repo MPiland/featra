@@ -15,7 +15,7 @@ import {
   type OwnedCard,
 } from "@featra/work-format";
 import { featureRowOf } from "@featra/work-format/feature-progress";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 import {
   cards,
@@ -54,7 +54,7 @@ describe("AC1: Feature progress is on a chat that coordinates a feature, and ope
     const app = await startChat({ cards: cards(null) });
     expect(progressButton()).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Work" }));
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await startStory(app);
     await app.user.click(screen.getByRole("button", { name: "Back" }));
     await screen.findByRole("region", { name: "Dev Lead" });
@@ -67,7 +67,7 @@ describe("AC1: Feature progress is on a chat that coordinates a feature, and ope
     await screen.findByRole("region", { name: "Developer" });
     expect(progressButton()).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Work" }));
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await startStory(app);
     await app.user.click(screen.getByRole("button", { name: "Open the session of STORY-5" }));
     await screen.findByRole("log", { name: "Chat" });
@@ -220,7 +220,7 @@ describe("AC4: a story opens its chat, or its card, and a story waiting on the u
 
   it("opens the session of a story that has one", async () => {
     const app = renderApp({ cards: cards(null) });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await startStory(app);
     const chat = sessionOf(app);
     await app.user.click(screen.getByRole("button", { name: "Feature progress of FEAT-2" }));
@@ -240,7 +240,7 @@ describe("AC4: a story opens its chat, or its card, and a story waiting on the u
 
   it("marks a story whose session waits on an approval, and a story in Acceptance", async () => {
     const app = renderApp({ cards: cards(null) });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await startStory(app);
     const found = await fromWork(app);
     const line = () => storyLine(found, "STORY-5");
@@ -261,7 +261,7 @@ describe("AC4: a story opens its chat, or its card, and a story waiting on the u
 describe("AC5: the pane updates live from the cards and spends no agent tokens", () => {
   it("follows a card change pushed by the server, with no call and no second watch", async () => {
     const app = renderApp({ cards: cards(null) });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     const watches = app.watching(PROJECT.dir);
     const found = await fromWork(app);
     const before = app.calls.length;

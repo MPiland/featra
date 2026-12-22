@@ -1,12 +1,12 @@
 /** BUG-25 AC2: a feature the user opened stays open, and one they left closed stays closed, through the real App. */
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { PLAN, workList } from "../work-fixtures.ts";
 
 afterEach(cleanup);
 
-const region = () => screen.findByRole("region", { name: "Work list" });
+const region = findWorkList;
 const toggle = (name: string) => screen.getByRole("button", { name });
 const expanded = (name: string) => toggle(name).getAttribute("aria-expanded");
 const work = { [PROJECT.dir]: workList(PLAN) };

@@ -2,7 +2,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { DEFAULT_CONFIG, planDraft } from "@featra/work-format";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf, workList, type CardSpec } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -39,7 +39,7 @@ const row = (id: string) => document.querySelector(`[data-card="${id}"]`) as HTM
 describe("AC2: the Draft feature shows in Work with a Review badge", () => {
   it("marks the drafted feature as Draft with a Review badge, and no other row", async () => {
     renderApp({ work: { [PROJECT.dir]: list } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(within(row(feature)).getByText("Review")).toBeTruthy();
     expect(within(row(feature)).getByText("Draft")).toBeTruthy();
     expect(within(row("FEAT-1")).queryByText("Review")).toBeNull();
@@ -48,14 +48,14 @@ describe("AC2: the Draft feature shows in Work with a Review badge", () => {
 
   it("names the badge for its feature, so a screen reader hears which draft needs review", async () => {
     renderApp({ work: { [PROJECT.dir]: list } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(within(row(feature)).getByLabelText(`${feature} draft, needs review`).textContent).toBe("Review");
     expect(screen.getAllByLabelText(/needs review/)).toHaveLength(1);
   });
 
   it("counts the drafted feature under Needs review", async () => {
     const { user } = renderApp({ work: { [PROJECT.dir]: list } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await user.click(screen.getByRole("button", { name: /Needs review/ }));
     expect(screen.getByRole("button", { name: "Shaping" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Built" })).toBeNull();
