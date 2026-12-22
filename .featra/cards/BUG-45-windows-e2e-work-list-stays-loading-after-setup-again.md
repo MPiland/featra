@@ -76,3 +76,4 @@ repository is the slow part on a Windows runner. The other 23 attempts of the ru
   same windows on almost no CPU: the server "blocked for 1999 ms (CPU 63 ms of it, from 17:57:12.022 UTC)" and the app
   "blocked for 1543 ms (CPU 0 ms of it, from 17:57:12.384 UTC)"; the server 1077 ms (CPU 0 ms) and the app 1020 ms at
   17:52:05. Neither spent most of those windows running.
+- 2026-12-22: the user merged PR #175 with this card kept open until a failure caught with these diagnostics is read with the new stall line.
