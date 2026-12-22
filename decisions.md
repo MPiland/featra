@@ -5169,6 +5169,9 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   exports they test don't exist. The looks test asks a real Node inspector, its own process's. The existing close
   tests pass unchanged.
 - **No CHANGELOG line, no ADR:** e2e diagnostics: the app keeps its quit steps in memory, read only in e2e runs; users see no change.
+- **Soak, no hang:** full e2e suite x3, macOS 50960305086, 50960309065, 50960313766; Ubuntu 50960317408,
+  50960321134; all passed. PR #173 CI 50960507273 green on all three OSes. BUG-84 stays open until a hang is caught
+  with these diagnostics.
 
 ## 2026-12-21 — BUG-10: settings.spec waits for each settings file to be saved (developer)
 
