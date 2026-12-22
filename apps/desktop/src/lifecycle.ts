@@ -3,7 +3,10 @@
  * window, tray and notification, and tests hand in fakes of those OS surfaces.
  */
 
-import { NO_TRAY_REASON, type CloseToTraySupport } from "@featra/client/bridge";
+import { NO_TRAY_REASON, type AppSettings, type CloseToTraySupport } from "@featra/client/bridge";
+
+/** Whether the Close button setting keeps Featra running (in the tray, or the Dock on macOS) instead of quitting. */
+export const closesToTray = (settings: Pick<AppSettings, "closeButton">) => settings.closeButton === "tray";
 
 export const TRAY_NOTICE = "Featra is still running in the system tray";
 
@@ -14,8 +17,10 @@ export interface ManagedWindow {
   show: () => void;
   focus: () => void;
   restore: () => void;
+  close: () => void;
   isMinimized: () => boolean;
   isVisible: () => boolean;
+  isDestroyed: () => boolean;
 }
 
 /**
@@ -77,6 +82,12 @@ export interface Lifecycle {
   quit: () => void;
   /** The Close button setting changed: applies to the next close, no restart needed. */
   setCloseToTray: (on: boolean) => void;
+  /**
+   * App settings are being saved (BUG-86). Any save holds a close, since a Close button change in it applies only once
+   * it is saved: a close before `saved` settles waits for it, then follows the choice the save left, the one just
+   * picked or, on a failed save, the one still stored.
+   */
+  holdCloseUntil: (saved: Promise<unknown>) => void;
   /** Electron's `before-quit`: any quit (Cmd+Q, OS shutdown, `app.quit`) closes windows for real from here on. */
   onBeforeQuit: () => void;
   /**
@@ -92,6 +103,8 @@ export function createLifecycle(o: LifecycleOptions): Lifecycle {
   let quitting = false;
   let noticeShown = o.noticeShown;
   let closeToTray = o.closeToTray;
+  /** Settles once the app settings being saved have been applied, or have failed (see `holdCloseUntil`). */
+  let held: Promise<void> | undefined;
   const mac = o.platform === "darwin";
   const canCloseToTray = mac || o.trayAvailable;
 
@@ -107,8 +120,21 @@ export function createLifecycle(o: LifecycleOptions): Lifecycle {
       return quitting;
     },
     manage(win) {
+      /** A held close is tried again once, however many closes came while it was held. */
+      let retrying = false;
       win.on("close", (e) => {
-        if (quitting || !lifecycle.closeHides) return;
+        if (quitting) return;
+        if (held) {
+          e.preventDefault();
+          if (retrying) return;
+          retrying = true;
+          void held.then(() => {
+            retrying = false;
+            if (!quitting && !win.isDestroyed()) win.close();
+          });
+          return;
+        }
+        if (!lifecycle.closeHides) return;
         e.preventDefault();
         win.hide();
         if (lifecycle.usesTray && !noticeShown) {
@@ -130,6 +156,13 @@ export function createLifecycle(o: LifecycleOptions): Lifecycle {
     },
     setCloseToTray(on) {
       closeToTray = on;
+    },
+    holdCloseUntil(saved) {
+      const release = () => {
+        if (held === hold) held = undefined;
+      };
+      const hold = saved.then(release, release);
+      held = hold;
     },
     onBeforeQuit() {
       quitting = true;

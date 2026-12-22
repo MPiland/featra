@@ -1,53 +1,7 @@
-import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import { NO_TRAY_REASON } from "@featra/client/bridge";
-import {
-  closeToTraySupport,
-  createLifecycle,
-  onWslg,
-  TRAY_NOTICE,
-  type LifecycleOptions,
-  type ManagedWindow,
-} from "../src/lifecycle.ts";
-
-/** Fakes only the OS window: records what the lifecycle asks of it. */
-class FakeWindow extends EventEmitter implements ManagedWindow {
-  visible = true;
-  minimized = false;
-  focused = false;
-  /** The calls the lifecycle made, in order. */
-  calls: string[] = [];
-  hide() {
-    this.calls.push("hide");
-    this.visible = false;
-    this.focused = false;
-  }
-  show() {
-    this.calls.push("show");
-    this.visible = true;
-  }
-  focus() {
-    this.calls.push("focus");
-    this.focused = true;
-  }
-  restore() {
-    this.calls.push("restore");
-    this.minimized = false;
-  }
-  isMinimized() {
-    return this.minimized;
-  }
-  isVisible() {
-    return this.visible;
-  }
-  /** What the OS does on the close button or Alt+F4: emit `close`, then close unless a listener prevented it. */
-  tryClose(): "closed" | "kept" {
-    let prevented = false;
-    this.emit("close", { preventDefault: () => (prevented = true) });
-    if (!prevented) this.visible = false;
-    return prevented ? "kept" : "closed";
-  }
-}
+import { closeToTraySupport, createLifecycle, onWslg, TRAY_NOTICE, type LifecycleOptions } from "../src/lifecycle.ts";
+import { deferred, FakeWindow, settled } from "./fake-window.ts";
 
 function setup(over: Partial<LifecycleOptions> = {}) {
   const log = { notices: [] as string[], remembered: 0, exits: 0 };
@@ -246,5 +200,73 @@ describe("STORY-20 AC6: the Close button setting applies without a restart", () 
     expect(closeToTraySupport(mac, "darwin")).toEqual({ available: true, place: "dock" });
     mac.setCloseToTray(false);
     expect(mac.closeHides).toBe(false);
+  });
+});
+
+describe("BUG-86: a close while app settings are being saved", () => {
+  it("waits for the last of two saves, then follows the choice they left", async () => {
+    const { lc, win } = setup({ platform: "darwin" });
+    const first = deferred();
+    const second = deferred();
+    lc.holdCloseUntil(first.promise);
+    lc.holdCloseUntil(second.promise);
+    expect(win.tryClose()).toBe("kept");
+    first.resolve();
+    await settled();
+    expect(win.calls).toEqual([]);
+    lc.setCloseToTray(false);
+    second.resolve();
+    await settled();
+    expect(win.calls).toEqual(["close"]);
+    expect(win.destroyed).toBe(true);
+  });
+
+  it("a close after the save has settled is not held", async () => {
+    const { lc, win } = setup({ platform: "darwin", closeToTray: false });
+    const save = deferred();
+    lc.holdCloseUntil(save.promise);
+    save.resolve();
+    await settled();
+    expect(win.tryClose()).toBe("closed");
+    expect(win.calls).toEqual([]);
+  });
+
+  it("a window destroyed while its close is held is not closed again", async () => {
+    const { lc, win } = setup({ platform: "darwin", closeToTray: false });
+    const save = deferred();
+    lc.holdCloseUntil(save.promise);
+    expect(win.tryClose()).toBe("kept");
+    win.destroyed = true;
+    save.resolve();
+    await settled();
+    expect(win.calls).toEqual([]);
+  });
+
+  it("two closes during one save are tried again once", async () => {
+    const { lc, win } = setup({ platform: "darwin" });
+    const save = deferred();
+    lc.holdCloseUntil(save.promise);
+    expect(win.tryClose()).toBe("kept");
+    expect(win.tryClose()).toBe("kept");
+    save.resolve();
+    await settled();
+    expect(win.calls).toEqual(["close", "hide"]);
+  });
+
+  it("a close during a later save is held and tried again too", async () => {
+    const { lc, win } = setup({ platform: "darwin" });
+    const first = deferred();
+    lc.holdCloseUntil(first.promise);
+    expect(win.tryClose()).toBe("kept");
+    first.resolve();
+    await settled();
+    expect(win.calls).toEqual(["close", "hide"]);
+    win.show();
+    const second = deferred();
+    lc.holdCloseUntil(second.promise);
+    expect(win.tryClose()).toBe("kept");
+    second.resolve();
+    await settled();
+    expect(win.calls).toEqual(["close", "hide", "show", "close", "hide"]);
   });
 });
