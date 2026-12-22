@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SLOW_MS, STALL_EVERY_MS, STALL_MS, timed, watchStalls } from "../src/slow-log.ts";
+import { processMeasure, SLOW_MS, STALL_EVERY_MS, STALL_MS, timed, watchStalls } from "../src/slow-log.ts";
 
 /** BUG-46: the host's log says which answer or scan was slow, and when the server's event loop was blocked. */
 describe("timed", () => {
@@ -93,6 +93,40 @@ describe("watchStalls", () => {
     vi.advanceTimersByTime(STALL_EVERY_MS);
     expect(log).toHaveBeenCalledExactlyOnceWith("The app was blocked for 700 ms");
     watch.stop();
+  });
+
+  it("says how much CPU the process used over the stall and when it began, in UTC, given a measure (BUG-50)", () => {
+    vi.useFakeTimers();
+    const log = vi.fn<(message: string) => void>();
+    let t = 0;
+    let cpu = 40;
+    const wall = Date.UTC(2026, 11, 22, 10, 0, 0, 0);
+    const { stop } = watchStalls(log, { now: () => t, measure: { cpuMs: () => cpu, wallMs: () => wall + t } });
+    t += STALL_EVERY_MS;
+    cpu += 3;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    t += STALL_EVERY_MS + 1200;
+    cpu += 12.4;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "The server was blocked for 1200 ms (CPU 12 ms of it, from 10:00:00.250 UTC)",
+    );
+    t += STALL_EVERY_MS + 900;
+    cpu += 1140;
+    vi.advanceTimersByTime(STALL_EVERY_MS);
+    expect(log).toHaveBeenLastCalledWith(
+      "The server was blocked for 900 ms (CPU 1140 ms of it, from 10:00:01.700 UTC)",
+    );
+    stop();
+  });
+
+  it("measures the process's own CPU time, which grows as it works, and the wall clock (BUG-50)", () => {
+    const before = processMeasure.cpuMs();
+    const until = performance.now() + 30;
+    while (performance.now() < until);
+    expect(processMeasure.cpuMs()).toBeGreaterThan(before);
+    const wall = processMeasure.wallMs();
+    expect(Math.abs(wall - Date.now())).toBeLessThan(1000);
   });
 
   it("wakes the server at most four times a second for the whole life of the app", () => {

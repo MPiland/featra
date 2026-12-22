@@ -14,14 +14,15 @@ import { hostSender } from "./host-send.ts";
 import { watchWaitingTotal } from "./project-needs.ts";
 import { nodeRoleFs } from "./role-fs.ts";
 import { createServices } from "./services.ts";
-import { watchStalls } from "./slow-log.ts";
+import { processMeasure, watchStalls } from "./slow-log.ts";
 import { startServer, type RunningServer } from "./ws-server.ts";
 
 const send = hostSender(process);
 const log = (message: string) => send({ type: "log", message });
 
-// A blocked event loop holds every answer at once; the host's log says when and for how long (BUG-46).
-watchStalls(log);
+// A blocked event loop holds every answer at once; the host's log says when, for how long and how much of it the
+// server spent working (BUG-46, BUG-50).
+watchStalls(log, { measure: processMeasure });
 
 const allowed = createAllowedProjects();
 // The host's Chromium captures the pages a story moving to review lists (STORY-25, ADR 0044).

@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-50-windows-server-silent
 pr: null
 created: 2026-11-30T13:52:30Z
 history:
@@ -61,7 +61,7 @@ server process looks stalled, or its timers and socket writes don't run.
 
 ## Tasks
 
-- [ ] Log the server's event-loop delay on Windows CI and keep it with the failure evidence
+- [x] Log the server's event-loop delay on Windows CI and keep it with the failure evidence
 - [ ] Find the cause and fix it without weakening the tests
 
 ## Notes
@@ -71,3 +71,13 @@ server process looks stalled, or its timers and socket writes don't run.
 - BUG-46 (2026-12-03): its freeze matches these traces. The server's event loop was blocked about 2 s at a time by
   synchronous writes to the SQLite card index, so every answer waited, and a run of them reads as a silent server. The
   fix is in PR #116. Check this bug again once #116 merges; it stays open until then.
+- **Investigated 2026-12-22 (branch claude/bug-50-windows-server-silent), cause not proved, card stays open.** The
+  failing run's artifacts have expired, so its timings can't be read. Its shape (answers held for over 5 s right after
+  a launch) matches the event-loop blocks BUG-46 and BUG-56 fixed (SQLite journal files a scanner held, about 2 s per
+  write), and no failed Windows job since Dec 6 has this shape. What is left is a pause of the whole machine as the app
+  starts: in 7,465 Windows launches CI kept on Dec 21 to 22, the server logged 46 blocks of 1 to 4.3 s, all within
+  5 s of launch, and 31 of them came within 1 s of a block of Electron's main process in the same launch (server
+  4339 ms, app 4151 ms). Ubuntu and macOS servers logged none in the same runs. Such a pause can still eat a test's
+  first 5 s wait. The stall line now gives the CPU the process used and the stall's start in UTC ("The server was
+  blocked for 1200 ms (CPU 12 ms of it, from 10:00:00.250 UTC)"), and soak runs keep each launch's log, so the next
+  failure says whether the process was working or waiting. See decisions.md, 2026-12-22.

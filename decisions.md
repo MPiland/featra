@@ -5235,3 +5235,34 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
 - No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
   Playwright's locators wait, so no soak.
+
+## 2026-12-22 — BUG-50, BUG-45, BUG-51: the Windows runner pauses the whole app as it starts (developer)
+
+- **Evidence gone, shape matched.** The three failures (runs 46426081400, 45968240720 and 46825915647, Nov 27 to
+  Dec 2) kept no artifacts past their retention. Each is answers held for over 5 s right after a launch, which is what
+  BUG-46 (Dec 3) and BUG-56 (Dec 6) found and fixed: SQLite journal files a scanner held, about 2 s per write, on the
+  server's event loop. Since Dec 6 none of the three shapes has failed: every failed Windows job in CI since then was
+  read, and the failures there are other bugs' shapes.
+- **What is left is the runner, not the server.** The launch logs CI keeps for passing tests too (55 runs, Dec 21 to
+  22, 7,465 Windows launches) have 87 "The server was blocked" lines, 46 of 1 s or more, 12 of 2 s or more (up to
+  4.3 s). All 46 began within 5 s of the launch, 28 before the page connected. In 38 of them Electron's main process,
+  in the same launch, logged "The app was blocked" too; in 31 within 1 s of it, 27 of those within 30% of its length
+  (server 4339 ms and app 4151 ms, 4004 and 4096, 2042 and 1852). One process's own work can't block another's event
+  loop for the same time, so the pause is most likely the machine's (CPU, disk or the scanner at start-up), not work
+  in the server. In 8 of those runs, Ubuntu (1,137 launches) logged no stall at all and macOS (1,089) none in the
+  server; Windows (1,129) logged 17 in the server.
+- **Why it still fails tests now and then:** a 1 to 5 s pause in the first seconds of a launch eats into a test's 5 s
+  wait for the first answers (the Work list, the first chat). It shows as a silent server, but it isn't the server.
+- **Change: the stall line now says whether the process was working.** `watchStalls` takes a `measure`
+  (`processMeasure`: the process's CPU time and the wall clock) and adds them: "The server was blocked for 1200 ms
+  (CPU 12 ms of it, from 10:00:00.250 UTC)". CPU about the stall's length means the process's own work held it; CPU
+  near none means it waited or wasn't scheduled. The start time is in UTC, so the app's and the server's stalls line
+  up although the app stamps the server's lines when they reach it. Both the server and main pass `processMeasure`.
+- **Change: soak runs keep each launch's log** (`FEATRA_E2E_LOG_DIR`, artifact `soak-<platform>-logs`, 30 days), as CI
+  does, so a soak's stall lines can be read without a throwaway change.
+- **Fail-first:** against main's `slow-log.ts`, "Tests 2 failed | 7 passed (9)": `slow-log.test.ts > says how much CPU
+  the process used over the stall and when it began`: "AssertionError: expected "vi.fn()" to be called once with
+  arguments", and `measures the process's own CPU time` (no `processMeasure`). Against main's `soak.yml`,
+  `soak-plan.test.ts > keeps each e2e launch's log` failed: no `FEATRA_E2E_LOG_DIR` in the soak job.
+- **Not fixed:** nothing in Featra causes the pause, and no product change is made, so no CHANGELOG line. The cards
+  stay open until a failure is read with the new line. No ADR: logging only.
