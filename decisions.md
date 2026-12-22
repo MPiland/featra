@@ -5235,3 +5235,29 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
 - No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
   Playwright's locators wait, so no soak.
+
+## 2026-12-22 — BUG-38: a spec's folders wait for its app to close (developer)
+
+- **Cause:** a harness bug, not a product bug. Specs close their app at the end of `try` and remove the profile in
+  `finally`. After a failed step, `finally` ran while the app was still open, before the evidence fixture closes it.
+  On Windows the app holds files in its profile, so `rm`'s retries (`maxRetries: 20`, retried again for each parent
+  folder) waited until the 60 s test timeout. The step's error never left `finally`, so Playwright reported only
+  "Test timeout of 60000ms exceeded". Run 44843791866: `settings.spec.ts:84` failed in 0.0 s on an ENOENT (the
+  stuck-step reporter's line), the test ended at 1.0 m, and it kept `electron-54-window-1.png` and `electron-54.zip`
+  but no `electron-54-logs`: the log had gone with the profile before the fixture copied it. On macOS and Linux the
+  removal succeeds at once, so the log was lost there too.
+- **Fix:** one shared `temp-dirs.ts` makes every temporary folder (`tempUserData`, `tempProject`, `tempDir`). Its
+  `dispose` removes the folder at once when no app the test launched is open; otherwise the folder waits, and the
+  evidence fixture removes it after it has closed the apps and kept their logs, even when a close hung and the app
+  was ended. The four spec-local copies of the `rm` disposer and `draft-project.ts`'s use it too. No spec changed
+  how it closes or disposes.
+- **Fail-first:** `test/e2e-temp-dirs.test.ts` runs the real `temp-dirs.ts`, `evidence.ts` and fixture teardown, with
+  Playwright's app and Windows' file lock faked. With `dispose` removing at once, as before, the failed spec rejected
+  with "EBUSY: resource busy or locked" instead of its ENOENT, and with no lock (macOS, Linux) no
+  `electron-<n>-logs/main.log` was kept. Both pass with the fix. End to end, `evidence-run.spec.ts` runs a stuck test
+  (`stuck-app/failed-step.stuck.ts`) that fails a step and removes its profile in `finally` with the real app open,
+  and checks that the step's error is reported, not a timeout, and the log is kept. It was committed before the fix,
+  to fail on CI first (the soak runs are on the card).
+- `tempDir` keeps no return type: the BUG-71 locator check finds temp folder prefixes through a helper only when its
+  signature has no braces.
+- No ADR: a test-harness detail. No CHANGELOG line: nothing a user sees changed. The e2e change is proved on CI.

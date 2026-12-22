@@ -42,6 +42,9 @@ const openApps = new Map<
   { proc: ChildProcess; closing: () => boolean; shut: () => Promise<CloseOutcome> }
 >();
 
+/** Whether an app the test launched is still open, or still closing (BUG-38: its folders wait for it). */
+export const appsOpen = () => openApps.size > 0;
+
 /**
  * Screenshots taken while the test was still passing, when a spec closed its app: written only if the test then fails.
  * A spec that closes its app in `finally` after a failed step closes it before Playwright marks the test failed.

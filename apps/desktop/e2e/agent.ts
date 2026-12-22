@@ -1,8 +1,8 @@
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, writeFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./temp-dirs.ts";
 
 /**
  * The faked agent for the chat journeys: a stand-in `claude` on the PATH (found, never run) and the Agent SDK's
@@ -21,10 +21,7 @@ export const pathWithoutClaude = () =>
     .filter(Boolean)
     .filter((d) => !hasClaude(d));
 
-export async function tempDir(prefix: string) {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
-  return { dir, dispose: () => rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) };
-}
+export { tempDir };
 
 /** A folder holding a stand-in `claude`, its path as `where` and `which` name it, and the PATH with it first. */
 export async function standInClaude() {

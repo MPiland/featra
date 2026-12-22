@@ -118,7 +118,7 @@ describe("e2e locators the project switcher could satisfy (BUG-71)", () => {
 
   it("knows the temp folder prefixes, and what a switcher for one could hold", () => {
     expect(stems).toContain("switch project: featra-draft-e2e-");
-    // Through a helper that takes the prefix: tempFolder in projects.spec.ts and setup.spec.ts, tempDir in agent.ts.
+    // Through a helper that takes the prefix: tempDir in temp-dirs.ts (BUG-38).
     expect(prefixes).toEqual(
       expect.arrayContaining(["featra-other-", "featra-home-", "featra-plain-", "featra-repo-"]),
     );

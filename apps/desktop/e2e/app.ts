@@ -1,7 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
 import electronPath from "electron";
@@ -13,26 +11,8 @@ import { traceUntilClosed } from "./evidence.ts";
 // No trailing separator: on Windows a trailing backslash escapes the closing quote of the argument.
 const appDir = dirname(fileURLToPath(new URL("../package.json", import.meta.url)));
 
-/** A temporary userData folder: the only storage the app sees. Fakes the platform's storage location. */
-export async function tempUserData(): Promise<{ dir: string; dispose: () => Promise<void> }> {
-  const dir = await mkdtemp(join(tmpdir(), "featra-e2e-"));
-  return { dir, dispose: () => rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) }; // Electron helpers can hold files briefly after exit
-}
-
-/** A temporary project folder holding `.featra/config.yaml` with `config`: the project Featra opens. */
-export async function tempProject(
-  config: string,
-): Promise<{ dir: string; config: string; dispose: () => Promise<void> }> {
-  const dir = await mkdtemp(join(tmpdir(), "featra-project-"));
-  await mkdir(join(dir, ".featra"));
-  const file = join(dir, ".featra", "config.yaml");
-  await writeFile(file, config, "utf8");
-  return {
-    dir,
-    config: file,
-    dispose: () => rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }),
-  };
-}
+/** Profiles and projects are removed once the test's apps have closed (BUG-38). */
+export { tempProject, tempUserData } from "./temp-dirs.ts";
 
 /**
  * Launches the built app (run `pnpm --filter @featra/desktop build` first; `test:e2e` does). `switches` are Chromium's
