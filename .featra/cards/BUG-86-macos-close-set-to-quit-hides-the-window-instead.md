@@ -2,7 +2,7 @@
 id: BUG-86
 type: bug
 title: macOS close set to Quit hides the window instead of quitting
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-86-macos-close-quit
-pr: 172
+pr: "172"
 created: 2026-12-21T22:30:00Z
 history:
   - at: 2026-12-21T22:30:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:bug-47-84
+  - at: 2026-12-22T15:30:07Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-22T15:30:07Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -53,8 +63,7 @@ closed for real, with something else then keeping the app from quitting.
 ## Acceptance criteria
 
 - [x] The cause is found and recorded in Notes. A regression test fails before the fix.
-- [x] On macOS, with the Close button set to Quit, closing the window quits Featra every time, including right after
-      the setting changes.
+- [x] On macOS, with the Close button set to Quit, closing the window quits Featra every time, including right after the setting changes.
 - [ ] The spec passes 20 macOS runs in a row, with its assertions and waits unchanged.
 
 ## Tasks
@@ -83,3 +92,4 @@ closed for real, with something else then keeping the app from quitting.
   (the file says Quit before the close).
 - The soak proves the spec with its added wait (the file says Quit before the close: the page's save has reached main);
   the unit tests prove the hold itself (`close-while-saving.test.ts`, `lifecycle.test.ts`).
+- 2026-12-22: the user accepted the one added wait in settings.spec.ts as meeting the third criterion.
