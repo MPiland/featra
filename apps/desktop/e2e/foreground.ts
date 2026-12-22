@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { onWslg } from "../src/lifecycle.ts";
+import { watchHelper } from "./helper-process.ts";
 import { finderInFront, mac } from "./mac.ts";
 
 /**
@@ -41,42 +42,62 @@ function powershell(script: string): [string, string] {
   return ["/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe", windowsPath];
 }
 
+interface Waiting {
+  resolve: (line: string) => void;
+  reject: (e: Error) => void;
+}
+
 function startHelper(): Helper {
   const [exe, script] = powershell("user32-helper.ps1");
+  // stderr is kept, not passed through: a helper that fails says how far it got (helper-process.ts).
   const child = spawn(exe, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], {
-    stdio: ["pipe", "pipe", "inherit"],
+    stdio: ["pipe", "pipe", "pipe"],
   });
+  const watched = watchHelper("the user32 helper", child);
   // The helper ends when its stdin closes; this also covers a worker that exits without cleaning up.
   process.once("exit", () => child.kill());
-  const answers: { resolve: (line: string) => void; reject: (e: Error) => void }[] = [];
+  const answers: Waiting[] = [];
   let failure: Error | undefined;
+  let stopping = false;
   const fail = (e: Error) => {
+    if (failure) return;
     failure = e;
     for (const waiting of answers.splice(0)) waiting.reject(e);
-    helper = undefined;
+    if (helper === self) helper = undefined;
   };
   child.once("error", (e) => fail(new Error("Could not start the user32 helper (PowerShell)", { cause: e })));
-  child.once("exit", (code) => fail(new Error(`The user32 helper exited (code ${code})`)));
+  // On close, not exit: by then all of its stderr is in.
+  child.once("close", () => {
+    if (!stopping) fail(new Error(`The user32 helper ${watched.state()}`));
+  });
+  // An answer that doesn't come stops the helper, failing with what it said and was doing; the next call starts another.
+  const timedOut = (command: string) => {
+    if (stopping || failure) return;
+    stopping = true;
+    if (helper === self) helper = undefined;
+    void watched.failure(`The user32 helper didn't answer "${command}" in ${ANSWER_TIMEOUT_MS} ms`).then(fail);
+  };
   const lines = createInterface({ input: child.stdout });
   // The first line is "ready", once the bindings are compiled; it answers the implicit first wait below.
-  const ready = waitFor(answers, "ready");
-  lines.on("line", (line) => answers.shift()?.resolve(line));
+  const ready = waitFor(answers, "ready", timedOut);
+  lines.once("line", watched.answered);
+  lines.on("line", (line) => {
+    if (!stopping) answers.shift()?.resolve(line);
+  });
   const ask = async (command: string): Promise<string> => {
     await ready;
     if (failure) throw failure;
-    const answer = waitFor(answers, command);
+    const answer = waitFor(answers, command, timedOut);
     child.stdin.write(`${command}\n`);
     return answer;
   };
-  return { ask, stop: () => child.stdin.end() };
+  const self: Helper = { ask, stop: () => child.stdin.end() };
+  return self;
 }
 
-function waitFor(answers: { resolve: (line: string) => void; reject: (e: Error) => void }[], command: string) {
+function waitFor(answers: Waiting[], command: string, timedOut: (command: string) => void) {
   return new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error(`The user32 helper didn't answer "${command}" in ${ANSWER_TIMEOUT_MS} ms`)),
-      ANSWER_TIMEOUT_MS,
-    );
+    const timer = setTimeout(() => timedOut(command), ANSWER_TIMEOUT_MS);
     answers.push({
       resolve: (line) => {
         clearTimeout(timer);
@@ -225,8 +246,9 @@ export async function busyUserInFront(): Promise<{ dispose: () => void }> {
   const child: ChildProcess = spawn(
     exe,
     ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-ParentPid", parent],
-    { stdio: ["ignore", "pipe", "inherit"] },
+    { stdio: ["ignore", "pipe", "pipe"] },
   );
+  const watched = watchHelper("the busy-user window", child);
   let windowsPid: string | undefined;
   // A test that times out never reaches its own dispose: the window then goes with the test worker, not seconds later
   // when it notices its parent is gone.
@@ -240,10 +262,18 @@ export async function busyUserInFront(): Promise<{ dispose: () => void }> {
   };
   try {
     const hwnd = await new Promise<bigint>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("The busy-user window didn't open in 15 s")), 15_000);
-      child.once("exit", (code) => reject(new Error(`The busy-user window exited (code ${code})`)));
+      // Not opening in time stops it, failing with what it said and was doing (helper-process.ts).
+      let late = false;
+      const timer = setTimeout(() => {
+        late = true;
+        void watched.failure("The busy-user window didn't open in 15 s").then(reject);
+      }, 15_000);
+      child.once("close", () => {
+        if (!late) reject(new Error(`The busy-user window ${watched.state()}`));
+      });
       createInterface({ input: child.stdout! }).once("line", (line) => {
         clearTimeout(timer);
+        watched.answered();
         const [, handle, pid] = line.split(" ");
         windowsPid = pid;
         resolve(BigInt(handle ?? "0"));

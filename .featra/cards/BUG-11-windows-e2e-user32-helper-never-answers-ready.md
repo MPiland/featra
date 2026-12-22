@@ -42,7 +42,7 @@ Gate and E2E (Ubuntu) passed in the same run. This is the harness, not product c
 
 - [ ] The cause is found and recorded in Notes: slow PowerShell start on the runner, a blocked Add-Type compile, or
   something else
-- [ ] The helper is stopped when it fails to start, so a start failure doesn't also show as a teardown leak
+- [x] The helper is stopped when it fails to start, so a start failure doesn't also show as a teardown leak
 - [ ] E2E (Windows) passes 20 runs in a row with the tests' assertions unchanged
 
 ## Tasks
@@ -53,3 +53,13 @@ Gate and E2E (Ubuntu) passed in the same run. This is the harness, not product c
 ## Notes
 
 - Found by the Dev Lead while merging PR #9.
+- Developer, 2026-12-22 (branch claude/bug-11-27-windows-helpers, with BUG-27): cause found only as far as the logs
+  go, so the first criterion stays open. The helper didn't answer while the Windows runner as a whole was stalled:
+  a cold PowerShell start plus `Add-Type` takes about 1 s on a quiet PC, and this one was still not ready about 27 s
+  after it started (teardown still listed pid 2868). The same stall broke the busy-user window three times (BUG-27).
+  Which step the stall holds up (PowerShell's start, the csc.exe compile, or something else) the old harness couldn't
+  say: it kept no stderr. The helpers now write timed steps to stderr, and a helper that doesn't answer is reported
+  with its state, exit code, stderr, child processes and the busiest processes, then stopped with its children, so the
+  next failure names the slow step. A helper that failed to start is dropped and stopped, so it no longer shows as a
+  teardown leak: proved by `e2e-helper-start.test.ts` against the real `foreground.ts`. The 15 s wait is unchanged
+  (see decisions.md, 2026-12-22). Evidence and fail-first output are in decisions.md.

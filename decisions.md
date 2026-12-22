@@ -5235,3 +5235,39 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
 - No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
   Playwright's locators wait, so no soak.
+
+## 2026-12-22 — BUG-11 and BUG-27: the e2e harness's Windows helpers say why they didn't answer, and are stopped (developer)
+
+- **Cause, as far as the logs show:** both are a PowerShell helper of the e2e harness (`user32-helper.ps1`,
+  `busy-user.ps1`) not answering in 15 s while the Windows runner as a whole was stalled. Both start a cold Windows
+  PowerShell 5.1, compile C# with `Add-Type` (csc.exe, a child process) and, for busy-user, load Windows Forms; that
+  takes 0.6 to 1 s on a quiet PC. A scan of the Windows E2E logs of every failed or rerun CI and Soak run found four
+  hits and nothing else: BUG-11's run 42648027018 (the user32 helper's "ready", in global setup) and the busy-user
+  window in runs 43932200612, 45630801411 and 49361499121. In each busy-user failure the tests around it ran slow
+  too, against the same tests in the rerun that passed: in 49361499121 six tests in a row took 2 to 23 times as long
+  (19.1 s against 1.4 s, 32.1 s against 1.8 s), with a slow app start in the failed test's main.log; in 45630801411
+  the two tray tests before it took 21.7 s and 28.8 s against 1.3 s and 1.7 s; in 43932200612 the tests either side
+  were 2 to 7 times slower. In 40 passing Windows runs the busy-user tray test takes 1.3 to 3.4 s, with outliers of
+  5.5 s and 12.9 s on runs where its neighbours were slow too. BUG-11's helper was still not ready about 27 s after
+  it started (teardown still listed it). What stalls the runner, and which helper step it holds up, the logs can't
+  say: the helpers wrote nothing to stderr and the harness kept nothing of them.
+- **Fix:** the helpers name their steps. `helper-steps.ps1`, dot-sourced by both, writes "<ms since PowerShell
+  started> ms: <step>" to stderr before and after `Add-Type`, the window's load and show, and the answer.
+  `helper-process.ts` watches a helper: it keeps its stderr and exit state, logs a helper that answers after more
+  than 5 s with its steps, and on a timeout lists the helper's child processes (a csc.exe still compiling shows
+  there) and the busiest processes on the PC, then stops the helper with its children (`taskkill /T`). The failure
+  then reads, for example, `The user32 helper didn't answer "ready" in 15000 ms: the user32 helper (pid 2868) was
+  still running after 15000 ms. Its stderr: ...`. A helper that exits before answering says its exit code and
+  stderr. A user32 helper that failed to start is dropped, so the next call starts a new one, and it no longer
+  shows up again as a teardown leak (BUG-11's second criterion).
+- **The 15 s waits are unchanged.** The CI timings don't show that a cold start needs longer: it needs about 1 s
+  quiet, and the stalls that broke it lasted minutes (about 2.5 minutes in 49361499121), so a longer wait would
+  mostly move the failure. If the new failures show `Add-Type`'s csc.exe as the slow step, the helpers could call
+  user32 without compiling (P/Invoke through Reflection.Emit); that isn't done without the evidence.
+- **Fail-first:** `e2e-helper-start.test.ts` runs the real `foreground.ts` with only the processes, clock and OS
+  faked. Against the old harness all six tests failed: the timeout said only `The user32 helper didn't answer
+  "ready" in 15000 ms`, with no state, stderr or stop; the next call reused the dead helper ("expected [ …(1) ] to
+  have a length of 2 but got 1"); a slow answer wasn't logged; and the busy-user cases gave the bare 15 s message
+  and an exit code without stderr. `e2e-helper-steps.test.ts` runs the real `user32-helper.ps1` on Windows; against
+  the old script its stderr was empty ("expected [ '' ] to deeply equal [ StringMatching{…}, …(3) ]"). Both pass now.
+- No ADR: a test-harness diagnostic. No CHANGELOG line: nothing a user sees changed.
