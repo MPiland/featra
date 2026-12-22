@@ -80,4 +80,4 @@ quit. The cause is not known: something keeps the app from exiting, or the close
   the hang.
 - Soak 50884990369 (macOS, `settings.spec.ts:85`) failed otherwise: with the Close button set to Quit, a window close
   logged "Window hidden" and the app did not exit; its close at teardown quit at once. Not this bug; reported for its
-  own card.
+  own card.- 2026-12-21: the user merged PR #171 with this card kept open until a failure shows the app-side cause.

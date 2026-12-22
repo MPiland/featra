@@ -2,7 +2,7 @@
 id: BUG-47
 type: bug
 title: E2E teardown throws on an app that exited on its own
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-47-84-e2e-app-close
-pr: 171
+pr: "171"
 created: 2026-11-28T16:55:00Z
 history:
   - at: 2026-11-28T16:55:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:story-76
+  - at: 2026-12-22T01:46:53Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-22T01:46:53Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -38,8 +48,7 @@ event. A regression test: a unit test of `closeLeftRunning` with an app whose `p
 
 ## Acceptance criteria
 
-- [x] Teardown skips an app that has already exited, whether or not Playwright has disposed it, and still saves the
-      evidence of one left running
+- [x] Teardown skips an app that has already exited, whether or not Playwright has disposed it, and still saves the evidence of one left running
 
 ## Tasks
 
