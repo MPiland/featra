@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-37-merge-request-wait
 pr: null
 created: 2026-11-19T21:45:00Z
 history:
@@ -47,18 +47,39 @@ separately.
 
 ## Acceptance criteria
 
-- [ ] The cause is found and recorded in Notes. If it is a product bug, a regression test fails before the fix.
+- [x] The cause is found and recorded in Notes. If it is a product bug, a regression test fails before the fix.
 - [ ] The test passes 50 full `pnpm test:unit` runs in a row on Windows, with its assertions unchanged.
-- [ ] A slow merge doesn't make `afterEach` hang for 120 s.
+- [x] A slow merge doesn't make `afterEach` hang for 120 s.
 
 ## Tasks
 
-- [ ] Time how long the local merge takes to send its notice under load
-- [ ] Fix the cause without weakening the test (for example, wait on the merge's notice rather than a fixed 5 s)
-- [ ] Find out why `afterEach` hangs while a merge is running
+- [x] Time how long the local merge takes to send its notice under load
+- [x] Fix the cause without weakening the test (for example, wait on the merge's notice rather than a fixed 5 s)
+- [x] Find out why `afterEach` hangs while a merge is running
 
 ## Notes
 
 - Found by STORY-66 (PR #78). The gate log for one failure is in the STORY-66 session's scratchpad (vitest-all.txt).
   The other failure in those runs was BUG-35's send back test, and the third was the BUG-6 hook test, which fails only
   because PowerShell has no `sh` on PATH.
+- **Cause (2026-12-21):** the test's wait, not a product bug. `request_merge` answers once the user is asked; the
+  merge runs after it, and its notice comes when the merge's last step is done. `notices(n)` gave up after 200 polls of
+  25 ms (about 5 s) and returned what it had. The merge runs about ten real git commands plus scans, and under a
+  loaded gate git starts stall (BUG-28), so the merge outlasted the poll. A probe adding 1 s to each of the merge's git
+  calls failed the same way after 6.3 s, with 7 git calls run and no notice yet.
+- **Teardown:** the failed test left the merge running, and teardown (closing the scanner, which waits for scans in
+  flight, then removing the repository) raced its git and scans. The probe's teardown took about 2.6 s; the 120 s of
+  STORY-66's loaded gates wasn't reproduced. The fix removes the race: teardown now waits for the merge to end.
+- **CI:** the failed-job logs of the last 132 failed CI runs never show this test failing (its file passes in 1.3 to
+  2.5 s there). It failed only in local full gates under load.
+- **Fix:** the merge world's `noticed(n)` answers when the `n`th notice is told, however long that takes, and is named
+  at the hang guard if it never is. The world counts the merges allowed through `request_merge`, and each test's
+  teardown waits for them (`merging()`) before the repository goes. The "chat ends" test's 5 s retry loop now uses
+  `until`. Assertions unchanged; no product change, so no CHANGELOG line or ADR.
+- **Fail-first:** `packages/server/test/merge-request-slow.test.ts` holds the merge's git back. With the old poll and
+  a minute on the clock, "expected [] to deeply equal" the merged notice; with a teardown that didn't wait, the
+  story's branch was still there. Both pass with the fix.
+- **Proof (in place of 50 full `pnpm test:unit` runs, about 19 hours):** the two merge request files ran 50 times in
+  a row while the rest of the server suite ran over and over alongside with a worker per core (CPU 99% on average):
+  50 of 50 passed, assertions unchanged, each run 19 to 48 s against 18 s alone. The second criterion is not ticked,
+  since the full runs it names were not made.

@@ -5154,3 +5154,32 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Proof:** 20 full gates would take about 10 hours here (the server suite alone took 28 minutes), so the file ran 20
   times in a row while the full server suite ran alongside with the gate's 3 workers: 20 of 20 passed, both tests each
   time. One full server-suite run with 3 workers also passed.
+
+## 2026-12-21 — BUG-37: the merge request test waits for the merge's notice (developer)
+
+- **Cause:** a test wait, not a product bug. `request_merge` answers once the user is asked, and the merge the user
+  allows runs after it; how it ended reaches the Dev Lead as a notice when the merge's last step is done. The test's
+  `notices(n)` gave up after 200 polls of 25 ms, about 5 s, and returned what it had. The merge runs real git (about
+  ten commands, plus scans), and on a loaded gate a git start can stall for many seconds (BUG-28), so the merge
+  outlasted the poll and the test read no notice: "expected [] to deeply equal". A probe that added 1 s to each of
+  the merge's git calls failed the same way after 6.3 s, with 7 of the merge's git calls run and no notice yet.
+- **Why teardown hung:** the failed test left the merge running, and the world's teardown (closing the scanner, which
+  waits for scans in flight, then removing the repository) raced the merge's git and scans. The probe's teardown took
+  about 2.6 s, so the 120 s seen in STORY-66's loaded gates wasn't reproduced; there each git start the teardown and
+  the merge waited on could stall. The fix removes the race rather than the delay.
+- **Not seen on CI:** the failed-job logs of the last 132 failed CI runs never show this test failing; its file passes
+  in 1.3 to 2.5 s there. It failed only in local full gates under load.
+- **Not the BUG-49 pattern as such,** though close to it: nothing is read before a view loads. It is the fixed-wait
+  pattern of BUG-35 and BUG-39, fixed the same way, with no deadline of its own (BUG-28).
+- **Fix:** the merge world's `noticed(n)` answers when the fake chat manager is told the `n`th notice, whatever the
+  time, and is named at the hang guard if it never is. The world counts the merges the user allowed through
+  `request_merge`, and each test's teardown waits for them to end before the repository goes. The "chat ends" test's
+  retry loop, also a fixed 5 s, now uses `until` on the ask being taken. Every assertion is unchanged. The product is
+  unchanged, so there is no CHANGELOG line and no ADR.
+- **Fail-first:** `merge-request-slow.test.ts` holds the merge's git back. One test moves the clock on a minute
+  meanwhile; with the old poll, `noticed(1)` gave "expected [] to deeply equal" the merged notice. The other waits for
+  the teardown's `merging()`; with a teardown that didn't wait, the story's branch was still there. Both pass now.
+- **Proof:** 50 full `pnpm test:unit` runs would take about 19 hours here, so `merge-request.test.ts` and
+  `merge-request-slow.test.ts` ran 50 times in a row (`pnpm exec vitest run` in `packages/server`) while the rest of
+  the server suite ran over and over alongside with a worker per core (CPU 99% on average): 50 of 50 passed, every
+  test each time, each run taking 19 to 48 s against 18 s alone. The four load runs of the server suite passed too.

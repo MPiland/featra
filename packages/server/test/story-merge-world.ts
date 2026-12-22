@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, vi, type MockInstance } from "vitest";
+import { waitingFor } from "@featra/tooling/waits";
 import { withCheckEvidence, type Notice } from "@featra/work-format";
 import type { AppApproval, ChatManager } from "../src/chat-manager-types.ts";
 import { createCardLane, type CardLane } from "../src/card-lane.ts";
@@ -66,6 +67,13 @@ export interface MergeWorld {
   gitRun: typeof runGit | undefined;
   /** How the user answers the next approval: resolve it with true (allow) or false (deny). */
   answer: (allow: boolean) => void;
+  /** The Dev Lead's notices, once there are `n`: told as the notice is, however long the merge before it takes. */
+  noticed: (n: number) => Promise<{ chat: string; notice: Notice }[]>;
+  /**
+   * Waits for the merges the user allowed through `requests` to end. Each test's teardown waits for them before the
+   * repository goes, so a merge still running can't race its removal (BUG-37).
+   */
+  merging: () => Promise<void>;
   start: (options?: PrStartOptions) => Promise<void>;
   /**
    * STORY-1 with committed work in its worktree, in `status` and Verified for that commit, as a passing run records
@@ -86,6 +94,8 @@ export function mergeWorld(): MergeWorld {
   const w = prWorld();
   const m = { w } as MergeWorld;
   let answers: ((allow: boolean) => void)[] = [];
+  let waiters: (() => void)[] = [];
+  const inFlight = new Set<Promise<unknown>>();
   const listeners = new Set<() => void>();
   let timing = 0;
   let timingClock: MockInstance<() => number> | undefined;
@@ -118,6 +128,7 @@ export function mergeWorld(): MergeWorld {
     },
     notify: (chat: string, notice: Notice) => {
       m.notices.push({ chat, notice });
+      for (const tell of waiters) tell();
     },
   };
 
@@ -134,10 +145,13 @@ export function mergeWorld(): MergeWorld {
     m.gitRun = undefined;
     m.onRetire = undefined;
     answers = [];
+    waiters = [];
     timing = 0;
     timingClock = vi.spyOn(performance, "now").mockImplementation(() => timing);
   });
-  afterEach(() => {
+  // Registered after the PR world's teardown, so it runs before it: the merges end before the repository goes.
+  afterEach(async () => {
+    await m.merging();
     timingClock?.mockRestore();
   });
 
@@ -149,6 +163,22 @@ export function mergeWorld(): MergeWorld {
     for (const told of listeners) told();
   };
   m.answer = (allow) => answers.shift()?.(allow);
+  m.noticed = (n) =>
+    waitingFor(
+      `${n} notices to the Dev Lead`,
+      new Promise((resolve) => {
+        const tell = () => {
+          if (m.notices.length < n) return;
+          waiters = waiters.filter((t) => t !== tell);
+          resolve(m.notices);
+        };
+        waiters.push(tell);
+        tell();
+      }),
+    );
+  m.merging = async () => {
+    await Promise.allSettled(inFlight);
+  };
   m.tip = (branch) => w.repo.git(w.repo.main, "rev-parse", `refs/heads/${branch}`).trim();
   m.parents = (cwd, rev) => w.repo.git(cwd, "log", "-1", "--format=%P", rev).trim().split(" ").filter(Boolean);
   m.hasBranch = (branch) => w.repo.git(w.repo.main, "branch", "--list", branch).trim() !== "";
@@ -188,7 +218,15 @@ export function mergeWorld(): MergeWorld {
     m.requests = createMergeRequest({
       scan: w.watches.scan,
       chats,
-      merge: m.merges.merge,
+      merge: (...args) => {
+        const merge = m.merges.merge(...args);
+        const ended: Promise<unknown> = merge.then(
+          () => inFlight.delete(ended),
+          () => inFlight.delete(ended),
+        );
+        inFlight.add(ended);
+        return merge;
+      },
       log: (line) => m.logs.push(line),
     });
     w.onMerged = (dir, id) => m.merges.merged(dir, id);
