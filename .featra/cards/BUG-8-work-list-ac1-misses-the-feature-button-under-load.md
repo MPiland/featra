@@ -2,7 +2,7 @@
 id: BUG-8
 type: bug
 title: Work list AC1 misses the feature button under load
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-49-delegation-row
-pr: 170
+pr: "170"
 created: 2026-11-08T22:52:19Z
 history:
   - at: 2026-11-08T22:52:19Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:bug-6
+  - at: 2026-12-22T01:34:27Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-22T01:34:27Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -61,3 +71,4 @@ The test waits for the "Work list" region with `findByRole`, then looks for the 
   package's suite (`pnpm vitest run --project @featra/client`, which holds this test) ran 50 times in a row on Windows
   at 2ff0b1d6: 50 of 50 passed, 1449 of 1449 tests each time. The second criterion asks for full runs, so it stays
   unticked.
+- 2026-12-21: the user accepted 50 client-suite runs in place of 50 full unit-test runs.

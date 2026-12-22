@@ -2,7 +2,7 @@
 id: BUG-49
 type: bug
 title: Tests look up the Delegation row before the cards load
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-49-delegation-row
-pr: 170
+pr: "170"
 created: 2026-11-28T19:02:01Z
 history:
   - at: 2026-11-28T19:02:01Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:story-76
+  - at: 2026-12-22T01:34:27Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-22T01:34:27Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -36,10 +46,7 @@ BUG-8 is the same race in `work-list.test.tsx`. Files that still do it include `
 
 ## Acceptance criteria
 
-- [ ] Every test that looks up a feature's row after the Work list region waits on the row itself, with its assertions
-      unchanged
-
-  Done instead: every such test waits on the list's loaded state, which comes in the same render as the rows.
+- [ ] Every test that looks up a feature's row after the Work list region waits on the row itself, with its assertions unchanged
 
 ## Tasks
 
@@ -63,3 +70,4 @@ Found by STORY-76's developer; not fixed there.
   passes, three runs in a row, and in the PR's CI gate.
 - **Left for BUG-85:** the other fakes still answer their first update in a microtask, and the card pane has no
   `aria-busy`.
+- 2026-12-21: the user accepted waiting on the loaded state of the list in place of waiting on each row.
