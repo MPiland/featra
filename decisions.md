@@ -5132,6 +5132,59 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **BUG-47** was fixed by BUG-55 (e1a70326); its regression test is added here and fails on the code before it.
 - **No CHANGELOG line, no ADR:** test harness only; users see no change.
 
+## 2026-12-21 — BUG-84: what the macOS hang of run 50947865068 shows, and what the next one will say (developer)
+
+- **The hang.** CI run 50947865068 (attempt 1), E2E (macOS), `start-story.spec.ts:16`, test 94. Every step passed by
+  4.2 s; "Close context" ran from 4.26 s to 34.51 s. `main.log` ends at "Server: Page connected" (01:55:26.584Z), with
+  no "Quitting". Still in the group: the Electron main, its GPU, utility and renderer helpers, and a zombie, 9284.
+- **Playwright asked the app to quit, then dropped its connection.** Playwright 1.64.1's Electron close evaluates
+  `app.quit()` in the main process (any error swallowed), closes its inspector connection, then waits for the process
+  to exit, with no limit. Electron's stderr, in the probe's error, has "Debugger ending on ws://…": Node prints that
+  when the last inspector session leaves while the inspector still listens (`InspectorSocketServer::SessionTerminated`).
+  So the harness's probe through Playwright ("Target page, context or browser has been closed", 3 ms) could never
+  work in a hang of Playwright's close: by then Playwright has always dropped the connection.
+- **No stacks: `sample` timed out.** The close ended 15.2 s after the probe, which is `sample`'s 15 s limit, and the
+  harness swallowed the error, so no file and no reason.
+- **What the group suggests (not proven).** The server is forked from main with the Electron binary as Node, so a
+  running one is listed as "Electron" with no `--type`. None is, so it had exited. It exits when main closes its IPC
+  channel, which main's `before-quit` does (`server.stop()`). The zombie is most likely that server: Node reaps its
+  children on main's event loop. "Quitting" is queued in that same `before-quit`, but the log is written by the event
+  loop too. Both point the same way: `before-quit` ran, and then main's event loop stopped running, with its window
+  close, `will-quit` and `app.exit` never reached or never finished. That `app.quit()` itself returned (Playwright went
+  on to close its connection) puts the stop after it. Not proven: the zombie's pid and parent weren't recorded, and
+  9284 could be another child.
+- **Not BUG-86.** BUG-86's log shows main's loop running ("Window hidden" after the close), and its teardown quit took
+  0.2 s. Here the loop stopped after the quit began. BUG-86's fix is in `lifecycle.ts`, `ipc.ts` and the settings;
+  this change touches only main's quit handlers, so the two don't share code paths.
+- **What the next hang will say.** The app records each step of its quit from `before-quit` on, in memory, timed:
+  the window's close and closed, `will-quit` (and a repeat of it), each flush the exit waits on, and `exit`
+  (`src/quit-path.ts`; e2e reads it as `featraTest.quit`). It can't go in `main.log`, which needs the loop, and lines
+  after "Quitting" would break its "last line" rule. The harness asks for it through the app's Node inspector on a
+  connection of its own (port from `process.debugPort` at launch, `e2e/inspector-probe.ts`) once Playwright's is gone.
+  Its HTTP side answers from the inspector's thread, but the question runs on the main thread, so "didn't answer within
+  3 s" now means main isn't running JavaScript. The message also says why the stacks are missing ("sample didn't
+  finish within 15 s", or what the tool said), and gives each process's state and parent from `ps`, so a zombie shows
+  with its parent.
+- **Fail-first:** `test/quit-path.test.ts` and `test/e2e-app-close-looks.test.ts` fail on origin/main: the modules and
+  exports they test don't exist. The looks test asks a real Node inspector, its own process's. The existing close
+  tests pass unchanged.
+- **No CHANGELOG line, no ADR:** e2e diagnostics: the app keeps its quit steps in memory, read only in e2e runs;
+  users see no change.
+- **Soak, no hang:** full e2e suite x3, macOS 50960305086, 50960309065, 50960313766; Ubuntu 50960317408,
+  50960321134; all passed. PR #173 CI 50960507273 green on all three OSes. BUG-84 stays open until a hang is caught
+  with these diagnostics.
+- **After review: the quit's start is noted first.** `before-quit` noted its start last, after the lifecycle, the
+  server's stop, the stall watch and "Quitting", so a call there that threw or never returned left "not asked to quit".
+  Main's quit handlers move to `src/quit-handlers.ts`: the start is noted first, then each call as it returns
+  (`lifecycle`, `server stop asked`, `stalls stopped`, `logged`), so the last step noted names the call it stopped
+  after (`test/quit-handlers.test.ts` failed on the old order). To check with the next `sample`: main has no
+  `uncaughtException` handler, so a throw in a quit handler shows Electron's modal error box and holds the main thread,
+  with no "Quitting" line, which would fit run 50947865068 (not shown). The stacks would show the dialog's run loop.
+- **The inspector path, proved against Electron.** `failure-evidence.spec.ts` asks a running app through its own
+  inspector, at `process.debugPort`, and gets "…; quit: not asked to quit": the port is the bound one under
+  `--inspect=0`, the inspector listens, and `featraTest` is reached. The probe gives up after 3 s or when the harness
+  does, closing its connection, and a `ps` that fails is named in the message like a stacks tool.
+
 ## 2026-12-21 — BUG-10: settings.spec waits for each settings file to be saved (developer)
 
 - **Cause: the test, not the app.** Playwright's `expect.poll` stops at the first error its callback throws; it only
@@ -5235,6 +5288,31 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
 - No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
   Playwright's locators wait, so no soak.
+
+## 2026-12-21 — BUG-86: a close while the Close button is being saved follows the new choice (developer)
+
+- **Cause:** main applies a Close button change only once `settings.json` is saved (BUG-32: a failed save applies
+  nothing), so a close that came while the save was running read the old choice. In soak run 50884990369
+  (`settings.spec.ts` AC6, macOS) the test checked Quit and closed the window 4 ms later: on macOS `trayExists` is
+  always false, so the poll before the close didn't wait. By the test trace mapped onto `main.log`, `closeFromOs` ran
+  at about 19:58:10.717, while the save was still running: the close handler, still set to keep running, hid the
+  window. "Close button: quit" was logged at 10.719, when the save landed, and "Window hidden" at 10.728, since macOS
+  reports a hide a few ms after `hide()` (the earlier close in the same test: about 20 ms). So the window was hidden by
+  the stale choice, and nothing was stuck in a quit. In the same test the two earlier changes applied about 5 ms before
+  `check()` returned; this one landed during the close.
+- **Product:** a user can hit it too: a save that takes longer (a busy disk, or on Windows a file another program holds,
+  which the store retries) leaves a close that follows the old choice. **Fix:** the settings IPC (now its own module,
+  `settings-ipc.ts`) tells the lifecycle a save is running (`holdCloseUntil`); a close before it settles is held, then
+  tried again, so it follows what the save left: the choice just picked, or the one still stored if the save failed.
+  A quit (Cmd+Q, Exit) is never held.
+- **Test:** the spec now also waits for `settings.json` to say Quit before closing, as it already did for the tray
+  choice. `check()` returns before the page's save reaches main, while `closeFromOs` goes to main directly; the file
+  says Quit only once main has the save, and main holds a close from when the save starts. Its assertions and
+  existing waits are unchanged.
+- **Fail-first:** `close-while-saving.test.ts` holds the store's rename and closes during the save: before the fix,
+  5 of 6 failed (Quit then close hid the window on darwin, win32 and linux; keep running then close closed it; a failed
+  save didn't follow the stored choice). After: all pass.
+- No ADR: it keeps BUG-32's apply-after-save and only makes a close wait for it.
 
 ## 2026-12-22 — BUG-50, BUG-45, BUG-51: the Windows runner pauses the whole app as it starts (developer)
 

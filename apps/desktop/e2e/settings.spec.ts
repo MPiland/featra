@@ -93,6 +93,9 @@ test.describe("STORY-20: Settings", () => {
 
       await close.getByRole("radio", { name: "Quit" }).check();
       await expect.poll(() => trayExists(app)).toBe(false);
+      // check() returns before the page's save reaches main, but the close goes to main directly, and on macOS the
+      // poll above doesn't wait (no tray). Main holds a close once the save starts; the file says Quit after (BUG-86).
+      await expect.poll(async () => (await readSettings(profile.dir)).closeButton).toBe("quit");
       const gone = exited(app);
       await closeFromOs(app);
       expect(await gone).toBe(0);

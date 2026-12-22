@@ -6,7 +6,7 @@ import { applyDockIcon } from "./app-icon.ts";
 import { APP_ID, nameApp } from "./app-name.ts";
 import { takeInstanceLock } from "./instance-lock.ts";
 import { allowedDirs, registerIpc } from "./ipc.ts";
-import { createLifecycle, onWslg } from "./lifecycle.ts";
+import { closesToTray, createLifecycle, onWslg } from "./lifecycle.ts";
 import { createLog, type Log } from "./log.ts";
 import { readLoginPath, readsLoginPath } from "./login-path.ts";
 import { createNotifier } from "./notifier.ts";
@@ -15,6 +15,8 @@ import { createOsBadge } from "./os-badge.ts";
 import { createTrayBadge } from "./tray-badge.ts";
 import { setNativeMenu } from "./native-menu.ts";
 import { createProjectRegistry, findProject } from "./project-registry.ts";
+import { createQuitHandlers } from "./quit-handlers.ts";
+import { createQuitPath } from "./quit-path.ts";
 import { agentBrowser, agentDone, agentOff, agentOn } from "./agent-browser-host.ts";
 import { capturePage, guardContents } from "./dev-pages.ts";
 import { createServerProcess, startAfter } from "./server-process.ts";
@@ -110,8 +112,23 @@ if (!takeInstanceLock(app, userDataDir)) {
         }),
     }),
   );
-  // The quit's stop of the server: the app exits once the server has (it stops the dev servers it started first).
-  let serverStopped: Promise<void> = Promise.resolve();
+  // How far a quit got, read by the e2e harness when an app doesn't close (BUG-84).
+  const quitPath = createQuitPath();
+  if (e2e) testHooks.quit = quitPath.describe;
+  // Don't lose the last sidebar toggle (or the notice flag) to a fast quit: pending writes land first.
+  const quit = createQuitHandlers({
+    path: quitPath,
+    stopServer: () => server.stop(),
+    stopStalls: stalls.stop,
+    log,
+    flushes: () => ({
+      "ui state": store.flush(),
+      "app state": appState.flush(),
+      settings: settingsStore.flush(),
+      projects: projects.store.flush(),
+    }),
+    exit: (code) => app.exit(code),
+  });
   const client = clientIndex({ appPath: app.getAppPath(), packaged: app.isPackaged });
   let tray: Tray | undefined;
 
@@ -137,7 +154,7 @@ if (!takeInstanceLock(app, userDataDir)) {
     const lifecycle = createLifecycle({
       platform: process.platform,
       // Settings > General > Close button: keep running in the tray (the default) or quit.
-      closeToTray: appSettings.closeButton === "tray",
+      closeToTray: closesToTray(appSettings),
       trayAvailable: hasTray,
       noticeShown: remembered.trayNoticeShown,
       notify: showNotice,
@@ -208,8 +225,8 @@ if (!takeInstanceLock(app, userDataDir)) {
           const closeChanged = next.closeButton !== appSettings.closeButton;
           appSettings = next;
           if (closeChanged) {
-            lifecycle.setCloseToTray(next.closeButton === "tray");
-            log.info(`Close button: ${next.closeButton === "tray" ? "keep running" : "quit"}`);
+            lifecycle.setCloseToTray(closesToTray(next));
+            log.info(`Close button: ${closesToTray(next) ? "keep running" : "quit"}`);
             if (win && !win.isDestroyed()) syncTray(win);
           }
         },
@@ -225,15 +242,7 @@ if (!takeInstanceLock(app, userDataDir)) {
         },
       },
     });
-    let loggedQuit = false;
-    app.on("before-quit", () => {
-      lifecycle.onBeforeQuit();
-      // A server main stops logs nothing, so "Quitting" stays the log's last line.
-      serverStopped = server.stop();
-      stalls.stop();
-      if (!loggedQuit) log.info("Quitting");
-      loggedQuit = true;
-    });
+    app.on("before-quit", () => quit.beforeQuit(lifecycle));
 
     // Only reached when close doesn't hide the window (the Close button is set to Quit).
     app.on("window-all-closed", () => {
@@ -251,6 +260,8 @@ if (!takeInstanceLock(app, userDataDir)) {
       const w = createWindow(client);
       w.on("hide", () => log.info("Window hidden"));
       w.on("show", () => log.info("Window shown"));
+      w.on("close", () => quitPath.step("window close"));
+      w.on("closed", () => quitPath.step("window closed"));
       keepBadgeOn(w, badge);
       lifecycle.manage(w);
       return w;
@@ -272,23 +283,5 @@ if (!takeInstanceLock(app, userDataDir)) {
     for (const w of BrowserWindow.getAllWindows()) w.setBackgroundColor(windowBackground());
   });
 
-  // Don't lose the last sidebar toggle (or the notice flag) to a fast quit: let pending writes land first. By
-  // will-quit the windows are closed and every quit handler has run, so finish with app.exit() rather than a second
-  // app.quit(): on Linux a re-entered quit after DevTools have been opened is sometimes dropped and the app hangs.
-  let exiting = false;
-  app.on("will-quit", (e) => {
-    e.preventDefault();
-    if (exiting) return;
-    exiting = true;
-    void Promise.all([
-      store.flush(),
-      appState.flush(),
-      settingsStore.flush(),
-      projects.store.flush(),
-      log.flush(),
-      // On Windows the app's exit ends the server process at once, and the dev servers it hadn't stopped yet would
-      // keep running (STORY-25). A server that doesn't exit in time is ended (server-process.ts).
-      serverStopped,
-    ]).finally(() => app.exit(0));
-  });
+  app.on("will-quit", quit.willQuit);
 }

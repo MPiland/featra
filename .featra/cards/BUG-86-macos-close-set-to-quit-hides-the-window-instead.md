@@ -2,7 +2,7 @@
 id: BUG-86
 type: bug
 title: macOS close set to Quit hides the window instead of quitting
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-86-macos-close-quit
+pr: "172"
 created: 2026-12-21T22:30:00Z
 history:
   - at: 2026-12-21T22:30:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:bug-47-84
+  - at: 2026-12-22T15:30:07Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-22T15:30:07Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -52,15 +62,14 @@ closed for real, with something else then keeping the app from quitting.
 
 ## Acceptance criteria
 
-- [ ] The cause is found and recorded in Notes. A regression test fails before the fix.
-- [ ] On macOS, with the Close button set to Quit, closing the window quits Featra every time, including right after
-      the setting changes.
+- [x] The cause is found and recorded in Notes. A regression test fails before the fix.
+- [x] On macOS, with the Close button set to Quit, closing the window quits Featra every time, including right after the setting changes.
 - [ ] The spec passes 20 macOS runs in a row, with its assertions and waits unchanged.
 
 ## Tasks
 
-- [ ] Find why the close hid the window, or why the app didn't quit after it closed
-- [ ] Fix it without weakening the test
+- [x] Find why the close hid the window, or why the app didn't quit after it closed
+- [x] Fix it without weakening the test
 
 ## Notes
 
@@ -69,3 +78,18 @@ closed for real, with something else then keeping the app from quitting.
   `electron-85-logs/main.log` and the window screenshot.
 - Found by BUG-47/BUG-84's developer while soaking PR #171; not fixed there (outside its scope). It passed in the other
   8 macOS full-suite soaks x3 on that branch.
+- Cause: main applies a Close button change only once `settings.json` is saved, so a close during the save read the
+  old choice and hid the window. The test closed about 4 ms after checking Quit (on macOS the `trayExists` poll doesn't
+  wait); mapped onto `main.log`, the close ran at about 19:58:10.717, the save landed at 10.719 ("Close button: quit"),
+  and macOS reported the hide at 10.728. A slow save (busy disk, or on Windows a held file) does the same for a user.
+- Fix: a close while app settings are being saved is held until the save settles, then follows what it left
+  (`holdCloseUntil` in `lifecycle.ts`, called from the new `settings-ipc.ts`). The spec also waits for the file to say
+  Quit before closing, as it already did for the tray choice; its assertions and existing waits are unchanged.
+- Fail-first: `apps/desktop/test/close-while-saving.test.ts` failed 5 of 6 before the fix (Quit then close hid the
+  window on darwin, win32 and linux), and passes after.
+- Proof: macOS soak of `settings.spec.ts` x30, run 50959802462: 150 passed, none failed or flaky. The third
+  criterion stays open for the user: the spec's assertions and existing waits are unchanged, but it has one added wait
+  (the file says Quit before the close).
+- The soak proves the spec with its added wait (the file says Quit before the close: the page's save has reached main);
+  the unit tests prove the hold itself (`close-while-saving.test.ts`, `lifecycle.test.ts`).
+- 2026-12-22: the user accepted the one added wait in settings.spec.ts as meeting the third criterion.
