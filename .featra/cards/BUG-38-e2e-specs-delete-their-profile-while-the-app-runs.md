@@ -2,7 +2,7 @@
 id: BUG-38
 type: bug
 title: E2E specs delete their profile while the app runs
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-38-profile-delete
-pr: 177
+pr: "177"
 created: 2026-11-22T00:00:00Z
 history:
   - at: 2026-11-22T00:00:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-22T23:29:09Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-22T23:29:09Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

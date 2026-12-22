@@ -76,6 +76,8 @@ jobs:
           SPECS: ${{ needs.plan.outputs.specs }}
           RUNS: ${{ needs.plan.outputs.runs }}
           PLATFORM: ${{ needs.plan.outputs.platform }}
+          # Each launch's log, kept for passing runs too: the stall lines that tell a busy runner from slow work (BUG-50).
+          FEATRA_E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
         run: |
           read -ra specs <<<"$SPECS"
           cmd=(pnpm --filter @featra/desktop test:e2e "${specs[@]}" --repeat-each "$RUNS" --max-failures 1)
@@ -109,6 +111,14 @@ jobs:
         with:
           name: soak-unit-${{ needs.plan.outputs.platform }}-output
           path: soak-output
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Upload each launch's log
+        if: always() && needs.plan.outputs.suite == 'e2e'
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-${{ needs.plan.outputs.platform }}-logs
+          path: ${{ runner.temp }}/e2e-logs
           retention-days: 30
           if-no-files-found: ignore
       - name: Upload the failing run's trace
