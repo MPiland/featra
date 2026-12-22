@@ -6,7 +6,7 @@ import { applyDockIcon } from "./app-icon.ts";
 import { APP_ID, nameApp } from "./app-name.ts";
 import { takeInstanceLock } from "./instance-lock.ts";
 import { allowedDirs, registerIpc } from "./ipc.ts";
-import { createLifecycle, onWslg } from "./lifecycle.ts";
+import { closesToTray, createLifecycle, onWslg } from "./lifecycle.ts";
 import { createLog, type Log } from "./log.ts";
 import { readLoginPath, readsLoginPath } from "./login-path.ts";
 import { createNotifier } from "./notifier.ts";
@@ -154,7 +154,7 @@ if (!takeInstanceLock(app, userDataDir)) {
     const lifecycle = createLifecycle({
       platform: process.platform,
       // Settings > General > Close button: keep running in the tray (the default) or quit.
-      closeToTray: appSettings.closeButton === "tray",
+      closeToTray: closesToTray(appSettings),
       trayAvailable: hasTray,
       noticeShown: remembered.trayNoticeShown,
       notify: showNotice,
@@ -225,8 +225,8 @@ if (!takeInstanceLock(app, userDataDir)) {
           const closeChanged = next.closeButton !== appSettings.closeButton;
           appSettings = next;
           if (closeChanged) {
-            lifecycle.setCloseToTray(next.closeButton === "tray");
-            log.info(`Close button: ${next.closeButton === "tray" ? "keep running" : "quit"}`);
+            lifecycle.setCloseToTray(closesToTray(next));
+            log.info(`Close button: ${closesToTray(next) ? "keep running" : "quit"}`);
             if (win && !win.isDestroyed()) syncTray(win);
           }
         },

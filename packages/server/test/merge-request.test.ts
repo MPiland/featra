@@ -10,16 +10,11 @@ import { createLogWriter } from "../src/log-writer.ts";
 import { createMergeRequest } from "../src/merge-request.ts";
 import { chat, closeChats } from "./chat-fixture.ts";
 import { until } from "./until.ts";
-import { FEATURE_BRANCH, LEAD, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
+import { FEATURE_BRANCH, LEAD, MERGED, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
 const ask = (lead = LEAD) => m.requests.request(w.repo.main, { story: "STORY-1" }, lead);
-/** Waits until the Dev Lead has had `n` notices. */
-async function notices(n: number) {
-  for (let i = 0; i < 200 && m.notices.length < n; i++) await new Promise((r) => setTimeout(r, 25));
-  return m.notices;
-}
 
 describe("request_merge (AC3)", () => {
   it("puts an approval card in front of the user in the Dev Lead's chat, and approving merges", async () => {
@@ -33,9 +28,7 @@ describe("request_merge (AC3)", () => {
     });
     expect(m.hasBranch(STORY_BRANCH)).toBe(true);
     m.answer(true);
-    expect(await notices(1)).toEqual([
-      { chat: LEAD, notice: { story: "STORY-1", outcome: "merged", summary: `${FEATURE_BRANCH}.` } },
-    ]);
+    expect(await m.noticed(1)).toEqual([MERGED]);
     expect(isMerged(parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1")))).toBe(true);
     expect(m.hasBranch(STORY_BRANCH)).toBe(false);
   });
@@ -46,7 +39,7 @@ describe("request_merge (AC3)", () => {
     const feature = m.tip(FEATURE_BRANCH);
     await ask();
     m.answer(false);
-    expect(await notices(1)).toEqual([
+    expect(await m.noticed(1)).toEqual([
       { chat: LEAD, notice: { story: "STORY-1", outcome: "merge declined", summary: "" } },
     ]);
     expect(m.tip(FEATURE_BRANCH)).toBe(feature);
@@ -59,7 +52,7 @@ describe("request_merge (AC3)", () => {
     await ask();
     m.checked = null;
     m.answer(true);
-    expect(await notices(1)).toEqual([
+    expect(await m.noticed(1)).toEqual([
       { chat: LEAD, notice: { story: "STORY-1", outcome: "not merged", summary: MERGE_MESSAGES.stale("STORY-1") } },
     ]);
   });
@@ -100,13 +93,15 @@ describe("an ask whose Dev Lead chat ends (review fix)", () => {
     await until(() => lead.events.some((e) => e.type === "approval"));
     await expect(askNow()).rejects.toThrow(REQUEST_MERGE_MESSAGES.waiting("STORY-1"));
     lead.manager.closeProjects(() => false);
+    // The ask ends as the chat does; until then a new one is refused as waiting.
     let asked = false;
-    for (let i = 0; i < 200 && !asked; i++) {
-      asked = await askNow().then(
-        () => true,
-        () => new Promise<boolean>((r) => setTimeout(() => r(false), 25)),
-      );
-    }
+    await until(
+      async () =>
+        (asked = await askNow().then(
+          () => true,
+          () => false,
+        )),
+    );
     expect(asked).toBe(true);
     expect(m.hasBranch(STORY_BRANCH)).toBe(true);
   });

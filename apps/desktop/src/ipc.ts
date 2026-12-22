@@ -2,18 +2,11 @@ import { app, clipboard, ipcMain, nativeTheme, shell } from "electron";
 import {
   EDIT_COMMANDS,
   IPC,
-  normalizeAppSettings,
   normalizeUiState,
-  normalizeWorkOverrides,
   sizeButtonAction,
   THEME_CHOICES,
-  WORK_SETTING_KEYS,
-  type AppSettings,
-  type AppSettingsSave,
-  type ProjectSettings,
   type ProjectsResult,
   type ProjectsSnapshot,
-  type SettingsSnapshot,
 } from "@featra/client/bridge";
 import { normalizeZoom } from "@featra/client/zoom";
 import { httpsLink, isOneOf, toText } from "@featra/work-format";
@@ -26,12 +19,12 @@ import { openEvidenceFile, type EvidenceShell } from "./evidence-open.ts";
 import { openPreview } from "./dev-pages.ts";
 import { fromOurWindow } from "./our-window.ts";
 import { pickFolder } from "./folder-dialog.ts";
-import { closeToTraySupport, type Lifecycle } from "./lifecycle.ts";
+import type { Lifecycle } from "./lifecycle.ts";
 import type { Log } from "./log.ts";
 import type { Notifier } from "./notifier.ts";
 import type { ProjectRegistry } from "./project-registry.ts";
 import type { ServerProcess } from "./server-process.ts";
-import { readProjectSettings, saveAppSettings, writeProjectValue, type SettingsStore } from "./settings-store.ts";
+import { registerSettingsIpc, type SettingsDeps } from "./settings-ipc.ts";
 import { e2e, testHooks } from "./test-hooks.ts";
 import { clearCacheAndRestart, resetAppData, type TroubleshootDeps } from "./troubleshoot.ts";
 import type { UiStateStore } from "./ui-state-store.ts";
@@ -51,24 +44,11 @@ export interface MainDeps {
   projects: ProjectRegistry;
   server: ServerProcess;
   notifier: Notifier;
-  settings: {
-    store: SettingsStore;
-    current: () => AppSettings;
-    /** Whether this Featra checks for updates (update-host.ts), for Settings > General > Check for updates automatically. */
-    checksForUpdates: boolean;
-    /** Applies stored app settings: the close button at once (the page applies the theme). */
-    apply: (next: AppSettings) => void;
-  };
+  settings: SettingsDeps;
 }
 
 /** The folders the server may act on for the page: every project on the list. */
 export const allowedDirs = (snapshot: ProjectsSnapshot): string[] => snapshot.projects.map((p) => p.dir);
-
-const notOpen = (dir: unknown): ProjectSettings => ({
-  dir: toText(dir),
-  overrides: {},
-  error: "Not an open project.",
-});
 
 /** Answers the page's calls (see `IPC` in the client's bridge). Every payload is checked: the page is not trusted. */
 export function registerIpc({ store, lifecycle, log, troubleshoot, projects, server, notifier, settings }: MainDeps) {
@@ -101,36 +81,7 @@ export function registerIpc({ store, lifecycle, log, troubleshoot, projects, ser
   ipcMain.on(IPC.edit, (e, command: unknown) => {
     if (isOneOf(EDIT_COMMANDS, command)) e.sender[command]();
   });
-  ipcMain.handle(IPC.settingsLoad, (): SettingsSnapshot => ({
-    app: settings.current(),
-    closeToTray: closeToTraySupport(lifecycle, process.platform),
-    checksForUpdates: settings.checksForUpdates,
-  }));
-  // The server reads the app defaults from the data folder; it is told they changed (STORY-59: auto-merge turned on).
-  // A save that fails applies nothing; the page is answered with what is stored and why (BUG-32).
-  ipcMain.handle(IPC.settingsSaveApp, async (_e, next: unknown): Promise<AppSettingsSave> => {
-    const { store: stored, current, apply } = settings;
-    const saved = await saveAppSettings(stored, current, normalizeAppSettings(next), apply, (m) => log.info(m));
-    if (saved.error === null) server.settingsChanged();
-    return saved;
-  });
-  // The page may only reach projects on the list: the folders the user opened or created.
-  const knownProject = projects.has;
-  // A project's switches only its user may turn on are kept in the app's data folder (ADR 0050).
-  const dataDir = app.getPath("userData");
-  ipcMain.handle(IPC.settingsLoadProject, (_e, dir: unknown) =>
-    knownProject(dir) ? readProjectSettings(dir, dataDir) : notOpen(dir),
-  );
-  // The server is told a project's setting changed too: a chat's agent learns its browser tools changed (STORY-40).
-  ipcMain.handle(IPC.settingsSetProjectValue, async (_e, dir: unknown, key: unknown, value: unknown) => {
-    if (!knownProject(dir)) return notOpen(dir);
-    if (!isOneOf(WORK_SETTING_KEYS, key)) return readProjectSettings(dir, dataDir);
-    const valid = value === null ? null : normalizeWorkOverrides({ [key]: value })[key];
-    if (valid === undefined) return readProjectSettings(dir, dataDir);
-    const written = await writeProjectValue(dir, key, valid, dataDir, { log: (m) => log.info(m) });
-    if (!written.saveError) server.settingsChanged();
-    return written;
-  });
+  registerSettingsIpc({ lifecycle, log, projects, server, settings });
   ipcMain.handle(IPC.projectsList, () => projects.snapshot());
   // After a change to the list, the server learns it before the page does: the page's next call may be about the
   // folder just opened.

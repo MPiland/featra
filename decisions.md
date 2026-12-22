@@ -5230,6 +5230,40 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   times in a row while the full server suite ran alongside with the gate's 3 workers: 20 of 20 passed, both tests each
   time. One full server-suite run with 3 workers also passed.
 
+## 2026-12-21 — BUG-37: the merge request test waits for the merge's notice (developer)
+
+- **Cause:** a test wait, not a product bug. `request_merge` answers once the user is asked, and the merge the user
+  allows runs after it; how it ended reaches the Dev Lead as a notice when the merge's last step is done. The test's
+  `notices(n)` gave up after 200 polls of 25 ms, about 5 s, and returned what it had. The merge runs real git (about
+  ten commands, plus scans), and on a loaded gate a git start can stall for many seconds (BUG-28), so the merge
+  outlasted the poll and the test read no notice: "expected [] to deeply equal". A probe that added 1 s to each of
+  the merge's git calls failed the same way after 6.3 s, with 7 of the merge's git calls run and no notice yet.
+- **Why teardown hung:** the failed test left the merge running, and the world's teardown (closing the scanner, which
+  waits for scans in flight, then removing the repository) raced the merge's git and scans. The probe's teardown took
+  about 2.6 s, so the 120 s seen in STORY-66's loaded gates wasn't reproduced; there each git start the teardown and
+  the merge waited on could stall. The fix removes the race rather than the delay.
+- **Not seen on CI:** the failed-job logs of the last 132 failed CI runs never show this test failing; its file passes
+  in 1.3 to 2.5 s there. It failed only in local full gates under load.
+- **Not the BUG-49 pattern as such,** though close to it: nothing is read before a view loads. It is the fixed-wait
+  pattern of BUG-35 and BUG-39, fixed the same way, with no deadline of its own (BUG-28).
+- **Fix:** the merge world's `noticed(n)` answers when the fake chat manager is told the `n`th notice, whatever the
+  time, and is named at the hang guard if it never is. The world counts the merges the user allowed through
+  `request_merge`, and each test's teardown waits for them to end before the repository goes. The "chat ends" test's
+  retry loop, also a fixed 5 s, now uses `until` on the ask being taken. Every assertion is unchanged. The product is
+  unchanged, so there is no CHANGELOG line and no ADR.
+- **Fail-first:** `merge-request-slow.test.ts` holds the merge's git back. One test moves the clock on a minute
+  meanwhile; with the old poll, `noticed(1)` gave "expected [] to deeply equal" the merged notice. The other waits for
+  the teardown's `merging()`; with a teardown that didn't wait, the story's branch was still there. Both pass now.
+- **Proof:** 50 full `pnpm test:unit` runs would take about 19 hours here, so `merge-request.test.ts` and
+  `merge-request-slow.test.ts` ran 50 times in a row (`pnpm exec vitest run` in `packages/server`) while the rest of
+  the server suite ran over and over alongside with a worker per core (CPU 99% on average): 50 of 50 passed, every
+  test each time, each run taking 19 to 48 s against 18 s alone. The four load runs of the server suite passed too.
+- **Review fixes:** `merge-request-teardown.test.ts` proves the teardown's wait. It leaves a held merge running as its
+  test ends, then checks after the world's teardown that it ended merged. Without `await m.merging()` it failed 5 of
+  5 runs: git couldn't start in the removed folder and the merge ended "not merged". The 120 s hang was never
+  reproduced; the fix removes the race believed to cause it. A merge that never ends is named at the hang guard as
+  "the allowed merges to end". The Dev Lead not seeing a merge under way after allowing it went to the roadmap.
+
 ## 2026-12-21 — BUG-49: tests find the Work list once its cards are in (developer)
 
 - **Cause:** a test race, not a product bug. The Work list region shows "Loading…" until the server's first list
@@ -5254,3 +5288,28 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
 - No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
   Playwright's locators wait, so no soak.
+
+## 2026-12-21 — BUG-86: a close while the Close button is being saved follows the new choice (developer)
+
+- **Cause:** main applies a Close button change only once `settings.json` is saved (BUG-32: a failed save applies
+  nothing), so a close that came while the save was running read the old choice. In soak run 50884990369
+  (`settings.spec.ts` AC6, macOS) the test checked Quit and closed the window 4 ms later: on macOS `trayExists` is
+  always false, so the poll before the close didn't wait. By the test trace mapped onto `main.log`, `closeFromOs` ran
+  at about 19:58:10.717, while the save was still running: the close handler, still set to keep running, hid the
+  window. "Close button: quit" was logged at 10.719, when the save landed, and "Window hidden" at 10.728, since macOS
+  reports a hide a few ms after `hide()` (the earlier close in the same test: about 20 ms). So the window was hidden by
+  the stale choice, and nothing was stuck in a quit. In the same test the two earlier changes applied about 5 ms before
+  `check()` returned; this one landed during the close.
+- **Product:** a user can hit it too: a save that takes longer (a busy disk, or on Windows a file another program holds,
+  which the store retries) leaves a close that follows the old choice. **Fix:** the settings IPC (now its own module,
+  `settings-ipc.ts`) tells the lifecycle a save is running (`holdCloseUntil`); a close before it settles is held, then
+  tried again, so it follows what the save left: the choice just picked, or the one still stored if the save failed.
+  A quit (Cmd+Q, Exit) is never held.
+- **Test:** the spec now also waits for `settings.json` to say Quit before closing, as it already did for the tray
+  choice. `check()` returns before the page's save reaches main, while `closeFromOs` goes to main directly; the file
+  says Quit only once main has the save, and main holds a close from when the save starts. Its assertions and
+  existing waits are unchanged.
+- **Fail-first:** `close-while-saving.test.ts` holds the store's rename and closes during the save: before the fix,
+  5 of 6 failed (Quit then close hid the window on darwin, win32 and linux; keep running then close closed it; a failed
+  save didn't follow the stored choice). After: all pass.
+- No ADR: it keeps BUG-32's apply-after-save and only makes a close wait for it.
