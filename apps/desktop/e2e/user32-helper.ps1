@@ -8,6 +8,8 @@
 # fails for anyone else). A real click on the tray makes Explorer that process; here a zero-distance mouse move through
 # SendInput makes this helper that process, so it can pass the right to Featra. The move doesn't move the pointer.
 # (AttachThreadInput to the foreground thread, BUG-2's grant, doesn't help: it fails while another app has the input.)
+. "$PSScriptRoot\helper-steps.ps1"
+Write-Step "compiling the user32 bindings (Add-Type)"
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -83,8 +85,10 @@ public static class FeatraUser32 {
   }
 }
 '@
+Write-Step "compiled"
 # UTF-8, so window titles reach the harness intact (Featra's has a "·").
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+Write-Step "answering ready"
 [Console]::Out.WriteLine("ready"); [Console]::Out.Flush()
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $words = $line.Split(' ')

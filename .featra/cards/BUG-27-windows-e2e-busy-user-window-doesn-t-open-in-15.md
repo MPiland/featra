@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-11-27-windows-helpers
+pr: "176"
 created: 2026-11-16T19:26:16Z
 history:
   - at: 2026-11-16T19:26:16Z
@@ -45,3 +45,15 @@ run.
 Found by STORY-61's session while watching PR #64's CI. Not fixed there: it is a project bug in the e2e harness,
 not caused by FEAT-8. Related: BUG-3 (the foreground helper, Done) and BUG-11 (the user32 helper never answering
 ready, New).
+
+- Developer, 2026-12-22 (branch claude/bug-11-27-windows-helpers, with BUG-11): the same failure also hit runs
+  45630801411 and 49361499121; a scan of every failed or rerun Windows E2E job found no other helper failure besides
+  BUG-11's. Each time the runner as a whole was stalled: the tests around the failed one ran 2 to 23 times slower than
+  in the rerun that passed (in 49361499121, six tests in a row; 19.1 s against 1.4 s, 32.1 s against 1.8 s). The
+  window opens in about 1 s on a quiet PC and the busy-user tray test takes 1.3 to 3.4 s in 40 passing runs. Which
+  step the stall held up the old harness couldn't say: it kept no stderr. The window now writes timed steps to stderr
+  (Windows Forms loading, the `Add-Type` compile, the window's load and show), and a window that doesn't open is
+  reported with its state, exit code, stderr, child processes and the busiest processes, then stopped with its
+  children, so the next failure names the slow step. The root cause of the stall itself is still open, so the first
+  criterion stays unticked. The 15 s wait and every assertion are unchanged (see decisions.md, 2026-12-22).
+- 2026-12-22: the user merged PR #176 with this card kept open until a failure caught with these diagnostics names the stalled step.

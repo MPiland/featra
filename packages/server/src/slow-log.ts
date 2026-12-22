@@ -60,23 +60,61 @@ export interface StallWatch {
 }
 
 /**
+ * What a stall line can add (BUG-50): the process's CPU time so far, in ms, and the wall clock. With them the line says
+ * how much CPU the process used in the check's window (from the last on-time check to the late one: the stall plus one
+ * `STALL_EVERY_MS`), so a stall spent in its own work (CPU about the window's length) is told apart from one spent
+ * waiting or not scheduled at all (CPU near none). The CPU counts all the process's threads (libuv's pool, the garbage
+ * collector, Electron's other main-process threads), so it can exceed the window. The window's start, the last on-time
+ * check, is in UTC, so stalls in the app and the server line up although the app stamps the server's lines when they
+ * reach it.
+ */
+export interface StallMeasure {
+  cpuMs: () => number;
+  wallMs: () => number;
+}
+
+/** The running process's own CPU time and the wall clock. */
+export const processMeasure: StallMeasure = {
+  cpuMs: () => {
+    const { user, system } = process.cpuUsage();
+    return (user + system) / 1000;
+  },
+  wallMs: () => Date.now(),
+};
+
+/** " (CPU 12 ms of it, from 10:00:00.250 UTC)": `cpu` used in the check's window, `span` ms that ended at `wall`. */
+const stallDetail = (cpu: number, wall: number, span: number) =>
+  ` (CPU ${Math.round(cpu)} ms of it, from ${new Date(wall - span).toISOString().slice(11, 23)} UTC)`;
+
+/**
  * Logs each time the event loop was blocked `STALL_MS` or more, naming the process watched (`who`: the server, or the
- * desktop app's own main process, BUG-83); the timer never keeps the process alive.
+ * desktop app's own main process, BUG-83), with the CPU it used in the check's window and the window's start when given
+ * a `measure` (BUG-50); the timer never keeps the process alive.
  */
 export function watchStalls(
   log: (message: string) => void,
-  { now = performance.now.bind(performance), who = "server" }: { now?: () => number; who?: string } = {},
+  {
+    now = performance.now.bind(performance),
+    who = "server",
+    measure,
+  }: { now?: () => number; who?: string; measure?: StallMeasure } = {},
 ): StallWatch {
   let last = now();
+  let lastCpu = measure?.cpuMs() ?? 0;
   // On waking, the overdue check and the wake event can come in either order, so both are covered.
   let asleep = false;
   let skip = false;
   const timer = setInterval(() => {
     const at = now();
+    const cpu = measure?.cpuMs() ?? 0;
     const late = Math.round(at - last - STALL_EVERY_MS);
-    if (late >= STALL_MS && !asleep && !skip) log(`The ${who} was blocked for ${late} ms`);
+    if (late >= STALL_MS && !asleep && !skip) {
+      const detail = measure ? stallDetail(cpu - lastCpu, measure.wallMs(), at - last) : "";
+      log(`The ${who} was blocked for ${late} ms${detail}`);
+    }
     skip = false;
     last = at;
+    lastCpu = cpu;
   }, STALL_EVERY_MS);
   timer.unref();
   return {

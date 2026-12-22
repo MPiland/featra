@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { IPC } from "@featra/client/bridge";
-import { watchStalls } from "@featra/server/slow-log";
+import { processMeasure, watchStalls } from "@featra/server/slow-log";
 import { app, BrowserWindow, nativeTheme, Notification, powerMonitor, session, type Tray } from "electron";
 import { applyDockIcon } from "./app-icon.ts";
 import { APP_ID, nameApp } from "./app-name.ts";
@@ -79,7 +79,7 @@ if (!takeInstanceLock(app, userDataDir)) {
   log.info(`Featra ${app.getVersion()} started (${process.platform})`);
   // A stall here holds every window, notification and OS call, so it is logged as the server's are (BUG-83).
   // Stopped before a restart's line and as the app quits, so "Quitting" stays the log's last line.
-  const stalls = watchStalls((message) => log.info(message), { who: "app" });
+  const stalls = watchStalls((message) => log.info(message), { who: "app", measure: processMeasure });
   let win: BrowserWindow | undefined;
   // An e2e launch opens the window once the test has started tracing the app (BUG-55); held from the start.
   const windowHeld = windowHold(process.env);

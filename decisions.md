@@ -5314,6 +5314,95 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   save didn't follow the stored choice). After: all pass.
 - No ADR: it keeps BUG-32's apply-after-save and only makes a close wait for it.
 
+## 2026-12-22 — BUG-11 and BUG-27: the e2e harness's Windows helpers say why they didn't answer, and are stopped (developer)
+
+- **Cause, as far as the logs show:** both are a PowerShell helper of the e2e harness (`user32-helper.ps1`,
+  `busy-user.ps1`) not answering in 15 s while the Windows runner as a whole was stalled. Both start a cold Windows
+  PowerShell 5.1, compile C# with `Add-Type` (csc.exe, a child process) and, for busy-user, load Windows Forms; that
+  takes 0.6 to 1 s on a quiet PC. A scan of the Windows E2E logs of every failed or rerun CI and Soak run found four
+  hits and nothing else: BUG-11's run 42648027018 (the user32 helper's "ready", in global setup) and the busy-user
+  window in runs 43932200612, 45630801411 and 49361499121. In each busy-user failure the tests around it ran slow
+  too, against the same tests in the rerun that passed: in 49361499121 six tests in a row took 2 to 23 times as long
+  (19.1 s against 1.4 s, 32.1 s against 1.8 s), with a slow app start in the failed test's main.log; in 45630801411
+  the two tray tests before it took 21.7 s and 28.8 s against 1.3 s and 1.7 s; in 43932200612 the tests either side
+  were 2 to 7 times slower. In 40 passing Windows runs the busy-user tray test takes 1.3 to 3.4 s, with outliers of
+  5.5 s and 12.9 s on runs where its neighbours were slow too. BUG-11's helper was still not ready about 27 s after
+  it started (teardown still listed it). What stalls the runner, and which helper step it holds up, the logs can't
+  say: the helpers wrote nothing to stderr and the harness kept nothing of them.
+- **Fix:** the helpers name their steps. `helper-steps.ps1`, dot-sourced by both, writes "<ms since PowerShell
+  started> ms: <step>" to stderr before and after `Add-Type`, the window's load and show, and the answer.
+  `helper-process.ts` watches a helper: it keeps its stderr and exit state, logs a helper that answers after more
+  than 5 s with its steps, and on a timeout lists the helper's child processes (a csc.exe still compiling shows
+  there) and the busiest processes on the PC, then stops the helper with its children (`taskkill /T`). The failure
+  then reads, for example, `The user32 helper didn't answer "ready" in 15000 ms: the user32 helper (pid 2868) was
+  still running after 15000 ms. Its stderr: ...`. A helper that exits before answering says its exit code and
+  stderr. A user32 helper that failed to start is dropped, so the next call starts a new one, and it no longer
+  shows up again as a teardown leak (BUG-11's second criterion).
+- **The 15 s waits are unchanged.** The CI timings don't show that a cold start needs longer: it needs about 1 s
+  quiet, and the stalls that broke it lasted minutes (about 2.5 minutes in 49361499121), so a longer wait would
+  mostly move the failure. If the new failures show `Add-Type`'s csc.exe as the slow step, the helpers could call
+  user32 without compiling (P/Invoke through Reflection.Emit); that isn't done without the evidence.
+- **Fail-first:** `e2e-helper-start.test.ts` runs the real `foreground.ts` with only the processes, clock and OS
+  faked. Against the old harness all six tests failed: the timeout said only `The user32 helper didn't answer
+  "ready" in 15000 ms`, with no state, stderr or stop; the next call reused the dead helper ("expected [ …(1) ] to
+  have a length of 2 but got 1"); a slow answer wasn't logged; and the busy-user cases gave the bare 15 s message
+  and an exit code without stderr. `e2e-helper-steps.test.ts` runs the real `user32-helper.ps1` on Windows; against
+  the old script its stderr was empty ("expected [ '' ] to deeply equal [ StringMatching{…}, …(3) ]"). Both pass now.
+- No ADR: a test-harness diagnostic. No CHANGELOG line: nothing a user sees changed.
+- **Review fixes:** a busy-user line that came while the timed-out window was being reported resolved the wait, so
+  the failure was lost and the window was then killed under the running test: the line is now ignored once it is
+  late. A helper that ended while its processes were listed (up to 10 s) was still `taskkill /T`ed by its pid, which
+  Windows may have reused: the end is checked again first. A ready that came after the timeout was logged as
+  answered, and a listing that timed out gave the whole command line; both fixed. With the code before these fixes,
+  the four new tests in `e2e-helper-start.test.ts` failed: 'pending' instead of the busy-user failure; "was still
+  running" and a taskkill for a helper that had exited; an "answered after 15000 ms" log; and "Command failed:
+  powershell.exe ...". A new case covers that a timeout on any command, not only ready, stops the helper and the next
+  call starts another. The PowerShell arguments are one constant, `POWERSHELL_FILE`. Under WSLg the start-failure
+  stop isn't covered (`child.kill()` ends only the interop stand-in), and busy-user.ps1's steps have no unit test.
+
+## 2026-12-22 — BUG-50, BUG-45, BUG-51: Windows stalls as the app starts, cause not proved (developer)
+
+- **Evidence gone.** The three failures (runs 46426081400, 45968240720 and 46825915647, Nov 27 to Dec 2) kept no
+  artifacts: CI keeps traces 14 days, only on failure, and each launch's logs 3 days. Since Dec 6 none of their shapes
+  has failed again: every failed Windows job in CI since then was read, and the failures there are other bugs' shapes.
+- **Two shapes, not one.** BUG-45's setup, BUG-51's first Dev Lead chat and BUG-50's `proof-preview.spec.ts` attempt
+  are answers held for over 5 s right after a launch. That matches what BUG-46 (Dec 3) and BUG-56 (Dec 6) found and
+  fixed: SQLite journal files a scanner held, about 2 s per write, on the server's event loop. BUG-50's
+  `inbox.spec.ts:50` attempt doesn't fit it: the page had been trading frames, then nothing came for about 15 s
+  mid-test (from 08.769 to 23.9), while the server owed an `inbox.list` at about 11.65. No start-up pause explains
+  that, and it came before the server logged its stalls (BUG-46), so what held it is not known. It is left open, under
+  no explanation.
+- **What is left at start-up looks like the runner, not the server.** The launch logs CI keeps for passing tests too
+  (55 runs, Dec 21 to 22, 7,465 Windows launches) have 87 "The server was blocked" lines, 46 of 1 s or more, 12 of 2 s
+  or more (up to 4.3 s). All 46 began within 5 s of the launch, 28 before the page connected. In 38 of them Electron's
+  main process, in the same launch, logged "The app was blocked" too; in 31 within 1 s of it, 27 of those within 30% of
+  its length (server 4339 ms and app 4151 ms, 4004 and 4096, 2042 and 1852). One process's own work can't block
+  another's event loop for the same time, so the pause is most likely the machine's (CPU, disk or the scanner at
+  start-up), not work in the server. In 8 of those 55 runs, Ubuntu (1,137 launches) logged no stall at all and macOS
+  (1,089) none in the server; Windows (1,129) logged 17 in the server. A 1 to 5 s pause in the first seconds of a
+  launch can still eat into a test's 5 s wait for the first answers. This is not proved for the three failures.
+- **Change: the stall line says how much the process ran.** `watchStalls` takes a `measure` (`processMeasure`: the
+  process's CPU time and the wall clock) and adds them: "The server was blocked for 1200 ms (CPU 12 ms of it, from
+  10:00:00.250 UTC)". Both cover the late check's window: from the last on-time check to the late one, the stall plus
+  one 250 ms tick. CPU about the window's length means the process's own work held it; CPU near none means it waited
+  or wasn't scheduled. The CPU counts every thread of the process (libuv's pool, the garbage collector, Electron's
+  other main-process threads), so it can exceed the window. The window's start is in UTC, so the app's and the
+  server's stalls line up although the app stamps the server's lines when they reach it. Both the server and main pass
+  `processMeasure`.
+- **Change: soak runs keep each launch's log** (`FEATRA_E2E_LOG_DIR`, artifact `soak-<platform>-logs`, 30 days), as CI
+  does, so a soak's stall lines can be read without a throwaway change.
+- **Fail-first:** against main's `slow-log.ts`, "Tests 2 failed | 7 passed (9)": `slow-log.test.ts > says the CPU used
+  in the late check's window`: "AssertionError: expected "vi.fn()" to be called once with arguments", and `measures
+  the process's own CPU time` (no `processMeasure`). Against main's `soak.yml`, `soak-plan.test.ts > keeps each e2e
+  launch's log` failed: no `FEATRA_E2E_LOG_DIR` in the soak job.
+- **Not fixed:** nothing in Featra is shown to cause either shape, and no product change is made, so no CHANGELOG
+  line. The cards stay open until a failure is read with the new line. No ADR: logging only.
+- **Proof:** soak 51116675721 (69aab63a, before main was merged in), the four specs on Windows x20, 140 passed. Its
+  logs already show a server stall the server barely ran through: "blocked for 1585 ms (CPU 16 ms of it)", with the
+  app blocked 1129 ms at the same time. Soak 51127458841 on acd2fb99, after the merge: 140 passed. In it both
+  processes stall over the same windows on almost no CPU: the server 1999 ms (CPU 63 ms) and the app 1543 ms (CPU 0 ms)
+  from 17:57:12.
+
 ## 2026-12-22 — BUG-38: a spec's folders wait for its app to close (developer)
 
 - **Cause:** a harness bug, not a product bug. Specs close their app at the end of `try` and remove the profile in
