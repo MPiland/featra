@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-86-macos-close-quit
-pr: null
+pr: 172
 created: 2026-12-21T22:30:00Z
 history:
   - at: 2026-12-21T22:30:00Z
@@ -53,7 +53,7 @@ closed for real, with something else then keeping the app from quitting.
 ## Acceptance criteria
 
 - [x] The cause is found and recorded in Notes. A regression test fails before the fix.
-- [ ] On macOS, with the Close button set to Quit, closing the window quits Featra every time, including right after
+- [x] On macOS, with the Close button set to Quit, closing the window quits Featra every time, including right after
       the setting changes.
 - [ ] The spec passes 20 macOS runs in a row, with its assertions and waits unchanged.
 
@@ -78,3 +78,6 @@ closed for real, with something else then keeping the app from quitting.
   Quit before closing, as it already did for the tray choice; its assertions and existing waits are unchanged.
 - Fail-first: `apps/desktop/test/close-while-saving.test.ts` failed 5 of 6 before the fix (Quit then close hid the
   window on darwin, win32 and linux), and passes after.
+- Proof: macOS soak of `settings.spec.ts` x30, run 50959802462: 150 passed, none failed or flaky. The third
+  criterion stays open for the user: the spec's assertions and existing waits are unchanged, but it has one added wait
+  (the file says Quit before the close).
