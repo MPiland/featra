@@ -39,6 +39,8 @@ epics in `.featra/cards/`.
   `git maintenance run --auto` in the background and never wait for it. Caveat: a gc packs refs and holds
   `packed-refs.lock`, so a ref update Featra makes while it runs (another merge, a card commit) can fail; such runs need
   to retry, or the housekeeping must wait until no Featra git is running in that repository.
+- **Show a merge the Dev Lead asked for as merging.** Once the user allows a `request_merge`, nothing shows the merge is
+  under way until the Dev Lead's notice comes (BUG-37 found it; that bug was only the test's wait).
 - **Keep queued story sessions across a restart** (FEAT-5 keeps the queue in memory), or tell the Dev Lead the
   queue was cleared.
   The same goes for story notices held for a busy Dev Lead: they live in memory and are lost across a restart (accepted
