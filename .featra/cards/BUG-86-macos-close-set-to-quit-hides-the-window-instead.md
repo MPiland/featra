@@ -81,3 +81,5 @@ closed for real, with something else then keeping the app from quitting.
 - Proof: macOS soak of `settings.spec.ts` x30, run 50959802462: 150 passed, none failed or flaky. The third
   criterion stays open for the user: the spec's assertions and existing waits are unchanged, but it has one added wait
   (the file says Quit before the close).
+- The soak proves the spec with its added wait (the file says Quit before the close: the page's save has reached main);
+  the unit tests prove the hold itself (`close-while-saving.test.ts`, `lifecycle.test.ts`).

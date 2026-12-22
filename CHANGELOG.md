@@ -18,7 +18,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ### Fixed
 
-- Closing the window just after changing Settings > General > Close button could still do what it did before: on macOS, with Quit just picked, the window hid and Featra kept running. A close now waits until the new choice is saved, then follows it.
+- Closing the window just after changing Settings > General > Close button could still follow the previous choice: on macOS, with Quit just picked, the window hid and Featra kept running. A close now waits until the new choice is saved, then follows it.
 - Parts of a project's Workflow settings (Checks, Pull requests and UAT) could stay on Loading, for good if GitHub didn't answer. They now load together. If GitHub can't be checked within 15 seconds, the page says so and shows the rest of its settings, and saving a setting doesn't wait for GitHub again.
 - When another program was using git in the project for a moment, merging, abandoning or starting work, or discarding a copy's changes, could fail at once, sometimes saying there were local changes to commit or stash. Featra now waits briefly for git to be free, and if it stays busy, says so.
 - If a setting couldn't be saved, Settings kept showing the new value as if it had been. It now goes back to the saved value and says why it wasn't saved.

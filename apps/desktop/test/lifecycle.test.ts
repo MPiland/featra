@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NO_TRAY_REASON } from "@featra/client/bridge";
 import { closeToTraySupport, createLifecycle, onWslg, TRAY_NOTICE, type LifecycleOptions } from "../src/lifecycle.ts";
-
 import { deferred, FakeWindow, settled } from "./fake-window.ts";
 
 function setup(over: Partial<LifecycleOptions> = {}) {
@@ -230,5 +229,27 @@ describe("BUG-86: a close while app settings are being saved", () => {
     await settled();
     expect(win.tryClose()).toBe("closed");
     expect(win.calls).toEqual([]);
+  });
+
+  it("a window destroyed while its close is held is not closed again", async () => {
+    const { lc, win } = setup({ platform: "darwin", closeToTray: false });
+    const save = deferred();
+    lc.holdCloseUntil(save.promise);
+    expect(win.tryClose()).toBe("kept");
+    win.destroyed = true;
+    save.resolve();
+    await settled();
+    expect(win.calls).toEqual([]);
+  });
+
+  it("two closes during one save are tried again once", async () => {
+    const { lc, win } = setup({ platform: "darwin" });
+    const save = deferred();
+    lc.holdCloseUntil(save.promise);
+    expect(win.tryClose()).toBe("kept");
+    expect(win.tryClose()).toBe("kept");
+    save.resolve();
+    await settled();
+    expect(win.calls).toEqual(["close", "hide"]);
   });
 });

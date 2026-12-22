@@ -83,9 +83,9 @@ export interface Lifecycle {
   /** The Close button setting changed: applies to the next close, no restart needed. */
   setCloseToTray: (on: boolean) => void;
   /**
-   * App settings are being saved, and a Close button change applies once they are (BUG-86). A close before `saved`
-   * settles waits for it, then follows the choice the save left: the one just picked, or on a failed save the one
-   * still stored.
+   * App settings are being saved (BUG-86). Any save holds a close, since a Close button change in it applies only once
+   * it is saved: a close before `saved` settles waits for it, then follows the choice the save left, the one just
+   * picked or, on a failed save, the one still stored.
    */
   holdCloseUntil: (saved: Promise<unknown>) => void;
   /** Electron's `before-quit`: any quit (Cmd+Q, OS shutdown, `app.quit`) closes windows for real from here on. */
@@ -120,11 +120,16 @@ export function createLifecycle(o: LifecycleOptions): Lifecycle {
       return quitting;
     },
     manage(win) {
+      /** A held close is tried again once, however many closes came while it was held. */
+      let retrying = false;
       win.on("close", (e) => {
         if (quitting) return;
         if (held) {
           e.preventDefault();
+          if (retrying) return;
+          retrying = true;
           void held.then(() => {
+            retrying = false;
             if (!quitting && !win.isDestroyed()) win.close();
           });
           return;

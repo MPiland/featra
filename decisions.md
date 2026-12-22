@@ -5219,7 +5219,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   tried again, so it follows what the save left: the choice just picked, or the one still stored if the save failed.
   A quit (Cmd+Q, Exit) is never held.
 - **Test:** the spec now also waits for `settings.json` to say Quit before closing, as it already did for the tray
-  choice: the file has it only once main has the change, and a close from then on follows it. Its assertions and
+  choice. `check()` returns before the page's save reaches main, while `closeFromOs` goes to main directly; the file
+  says Quit only once main has the save, and main holds a close from when the save starts. Its assertions and
   existing waits are unchanged.
 - **Fail-first:** `close-while-saving.test.ts` holds the store's rename and closes during the save: before the fix,
   5 of 6 failed (Quit then close hid the window on darwin, win32 and linux; keep running then close closed it; a failed

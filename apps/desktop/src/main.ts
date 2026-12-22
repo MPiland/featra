@@ -209,7 +209,7 @@ if (!takeInstanceLock(app, userDataDir)) {
           appSettings = next;
           if (closeChanged) {
             lifecycle.setCloseToTray(closesToTray(next));
-            log.info(`Close button: ${next.closeButton === "tray" ? "keep running" : "quit"}`);
+            log.info(`Close button: ${closesToTray(next) ? "keep running" : "quit"}`);
             if (win && !win.isDestroyed()) syncTray(win);
           }
         },
