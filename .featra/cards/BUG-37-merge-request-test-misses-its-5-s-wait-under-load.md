@@ -2,7 +2,7 @@
 id: BUG-37
 type: bug
 title: Merge request test misses its 5 s wait under load
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-37-merge-request-wait
-pr: 174
+pr: "174"
 created: 2026-11-19T21:45:00Z
 history:
   - at: 2026-11-19T21:45:00Z
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:story-66
+  - at: 2026-12-22T04:51:08Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-22T04:51:08Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -49,9 +59,7 @@ separately.
 
 - [x] The cause is found and recorded in Notes. If it is a product bug, a regression test fails before the fix.
 - [ ] The test passes 50 full `pnpm test:unit` runs in a row on Windows, with its assertions unchanged.
-- [x] A slow merge doesn't make `afterEach` hang for 120 s.
-  - The 120 s teardown hang was never reproduced: the fix removes the race believed to cause it, and
-    `merge-request-teardown.test.ts` proves teardown now waits for a merge still running.
+- [x] A slow merge doesn't make `afterEach` hang for 120 s. - The 120 s teardown hang was never reproduced: the fix removes the race believed to cause it, and `merge-request-teardown.test.ts` proves teardown now waits for a merge still running.
 
 ## Tasks
 
@@ -90,3 +98,4 @@ separately.
   the merge ran on after the repository went and ended "not merged" ("Git isn't installed or isn't on the PATH", as
   git couldn't start in the removed folder). `merging()` is now named at the hang guard as "the allowed merges to
   end". The slow-merge test waits until the merge runs its first git command before calling `merging()`.
+- 2026-12-21: the user accepted 50 loaded runs of the two merge request test files in place of 50 full unit-test runs.
