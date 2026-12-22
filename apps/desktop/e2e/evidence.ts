@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type ElectronApplication, type TestInfo } from "@playwright/test";
 import { closeWithin, hungMessage, type CloseOutcome } from "./app-close.ts";
+import { askInspector } from "./inspector-probe.ts";
 import { logFolders } from "./kept-logs.ts";
 
 /**
@@ -96,6 +97,36 @@ export function waitingOn(): string {
 }
 
 /**
+ * What a hung app's main process is asked, run there: what its event loop waits on (`waitingOn`), then how far its
+ * quit got (`featraTest.quit`, the app's quit-path.ts), e.g. "FSReqCallback ×2; quit: before-quit +0 ms, will-quit +9 ms".
+ */
+export const MAIN_STATE = `(${waitingOn.toString()})() + "; quit: " + (globalThis.featraTest?.quit?.() ?? "not known")`;
+
+/** An error's message, its first line, with its cause's code: fetch's "fetch failed (ECONNREFUSED)". */
+function said(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = err.cause as { code?: string; message?: string } | undefined;
+  const why = cause ? ` (${cause.code ?? cause.message})` : "";
+  return `${err.message.split("\n")[0]}${why}`;
+}
+
+/**
+ * Asks the app's main process `MAIN_STATE`: through Playwright, or, once Playwright's close has dropped its connection
+ * to it (it does as soon as it has asked the app to quit), through the app's inspector on `port` (BUG-84).
+ */
+export async function askMain(app: Pick<ElectronApplication, "evaluate">, port: Promise<unknown>): Promise<string> {
+  try {
+    return String(await app.evaluate(MAIN_STATE));
+  } catch (err) {
+    const at = await port;
+    if (typeof at !== "number" || at <= 0) throw err;
+    return askInspector(at, MAIN_STATE).catch((direct: unknown) => {
+      throw new Error(`${said(err)}; through its inspector: ${said(direct)}`, { cause: err });
+    });
+  }
+}
+
+/**
  * Starts tracing a launched app on the profile in `userData`; its `close` saves the evidence first, and fails if the
  * app doesn't close (BUG-84). Settles once tracing has started, or failed to: only a window opened after that gets DOM
  * snapshots (BUG-55).
@@ -105,6 +136,8 @@ export function traceUntilClosed(app: ElectronApplication, userData: string): Pr
   const started = context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   const close = app.close.bind(app);
   const proc = app.process();
+  // The main process's inspector port, for asking it once Playwright's close has dropped its connection (BUG-84).
+  const port = app.evaluate(() => process.debugPort).catch(() => undefined);
   let closing: Promise<CloseOutcome> | undefined;
   let closed = false;
   const shut = (afterTest: boolean) => {
@@ -116,6 +149,7 @@ export function traceUntilClosed(app: ElectronApplication, userData: string): Pr
         started.then(() => context),
         afterTest,
         userData,
+        port,
       );
       const over = () => {
         closed = true;
@@ -149,6 +183,7 @@ async function closeKeeping(
   tracing: Promise<ReturnType<ElectronApplication["context"]>>,
   afterTest: boolean,
   userData: string,
+  port: Promise<unknown>,
 ): Promise<CloseOutcome> {
   const info = test.info();
   launches += 1;
@@ -176,7 +211,7 @@ async function closeKeeping(
   // An app launched without a profile folder of its own (userData "") keeps its log where Electron put it.
   const logsIn = userData || (await app.evaluate(({ app: a }) => a.getPath("userData")).catch(() => ""));
   const outcome = await closeWithin(close, proc, {
-    probe: () => app.evaluate(waitingOn),
+    probe: () => askMain(app, port),
     stacksPath: info.outputPath(`electron-${n}-stacks.txt`),
   });
   const last = logsIn ? await keepLogs(info, logsIn, n) : undefined;

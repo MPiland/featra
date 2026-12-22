@@ -15,6 +15,7 @@ import { createOsBadge } from "./os-badge.ts";
 import { createTrayBadge } from "./tray-badge.ts";
 import { setNativeMenu } from "./native-menu.ts";
 import { createProjectRegistry, findProject } from "./project-registry.ts";
+import { createQuitPath } from "./quit-path.ts";
 import { agentBrowser, agentDone, agentOff, agentOn } from "./agent-browser-host.ts";
 import { capturePage, guardContents } from "./dev-pages.ts";
 import { createServerProcess, startAfter } from "./server-process.ts";
@@ -112,6 +113,9 @@ if (!takeInstanceLock(app, userDataDir)) {
   );
   // The quit's stop of the server: the app exits once the server has (it stops the dev servers it started first).
   let serverStopped: Promise<void> = Promise.resolve();
+  // How far a quit got, read by the e2e harness when an app doesn't close (BUG-84).
+  const quitPath = createQuitPath();
+  if (e2e) testHooks.quit = quitPath.describe;
   const client = clientIndex({ appPath: app.getAppPath(), packaged: app.isPackaged });
   let tray: Tray | undefined;
 
@@ -233,6 +237,7 @@ if (!takeInstanceLock(app, userDataDir)) {
       stalls.stop();
       if (!loggedQuit) log.info("Quitting");
       loggedQuit = true;
+      quitPath.begin();
     });
 
     // Only reached when close doesn't hide the window (the Close button is set to Quit).
@@ -251,6 +256,8 @@ if (!takeInstanceLock(app, userDataDir)) {
       const w = createWindow(client);
       w.on("hide", () => log.info("Window hidden"));
       w.on("show", () => log.info("Window shown"));
+      w.on("close", () => quitPath.step("window close"));
+      w.on("closed", () => quitPath.step("window closed"));
       keepBadgeOn(w, badge);
       lifecycle.manage(w);
       return w;
@@ -278,17 +285,21 @@ if (!takeInstanceLock(app, userDataDir)) {
   let exiting = false;
   app.on("will-quit", (e) => {
     e.preventDefault();
+    quitPath.step(exiting ? "will-quit again" : "will-quit");
     if (exiting) return;
     exiting = true;
     void Promise.all([
-      store.flush(),
-      appState.flush(),
-      settingsStore.flush(),
-      projects.store.flush(),
-      log.flush(),
+      quitPath.waitFor("ui state", store.flush()),
+      quitPath.waitFor("app state", appState.flush()),
+      quitPath.waitFor("settings", settingsStore.flush()),
+      quitPath.waitFor("projects", projects.store.flush()),
+      quitPath.waitFor("log", log.flush()),
       // On Windows the app's exit ends the server process at once, and the dev servers it hadn't stopped yet would
       // keep running (STORY-25). A server that doesn't exit in time is ended (server-process.ts).
-      serverStopped,
-    ]).finally(() => app.exit(0));
+      quitPath.waitFor("server", serverStopped),
+    ]).finally(() => {
+      quitPath.step("exit");
+      app.exit(0);
+    });
   });
 }
