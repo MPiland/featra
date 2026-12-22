@@ -74,6 +74,8 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
   const fullAccess = modeChoice ? modeChoice.fullAccess === true : mode.fullAccess;
   const roleName = controls.roles.find((r) => r.id === mine("role"))?.name ?? chat.role.name;
   const error = update.error ?? actionError;
+  // Not while an error shows: a busy section's alert may not be announced.
+  const busy = update === LOADING && error === null;
   const readOnly = chat.story !== undefined || chat.subagent !== undefined;
   const gone = items.some((item) => item.kind === "notice" && item.notice.type === "gone");
   // + shows where the host saves files and the chat's agent takes them (STORY-84), checked by its provider's rules.
@@ -88,7 +90,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
     else setActionError(started.error);
   };
   return (
-    <section className="chat" aria-label={roleName} aria-busy={update === LOADING} data-chat={chat.id}>
+    <section className="chat" aria-label={roleName} aria-busy={busy} data-chat={chat.id}>
       <header className="chat-head" data-actions="chat">
         <span className="chat-role">{roleName}</span>
         {!chat.subagent && (

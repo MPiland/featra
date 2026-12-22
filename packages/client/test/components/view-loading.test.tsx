@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CARD_COPY } from "../../src/card-pane.ts";
+import { CHAT_COPY } from "../../src/chats.ts";
 import { REVIEW_COPY } from "@featra/work-format/review";
 import { PROJECT, findCard, findChat, findReview, findWorkList, renderApp, sidebar } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
@@ -54,5 +55,18 @@ describe("a view while its first update is on its way (BUG-85)", () => {
     const chat = await findChat("Developer");
     expect(chat).toBe(loading);
     expect(within(chat).getByText("Fix the login")).toBeTruthy();
+  });
+
+  it("isn't busy while it says why an action failed, so the alert is announced, though its log is still to come", async () => {
+    const app = renderApp({ browserToolsError: "The chat has ended." });
+    await startChat(app, "Fix the login");
+    await app.user.click(within(sidebar()).getByRole("button", { name: "Work" }));
+    // The server hasn't sent the chat yet.
+    app.chats.bridge.watch = () => () => {};
+    await app.user.click(document.querySelector<HTMLElement>('.chat-row[data-chat="chat-1"]')!);
+    const chat = screen.getByRole("region", { name: "Developer", busy: true });
+    await app.user.click(await within(chat).findByRole("button", { name: CHAT_COPY.browserTools }));
+    expect((await within(chat).findByRole("alert")).textContent).toBe("The chat has ended.");
+    expect(chat.getAttribute("aria-busy")).toBe("false");
   });
 });

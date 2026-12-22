@@ -38,7 +38,7 @@ microtask, so a test that looks inside before the update lands is hidden today, 
 ## Acceptance criteria
 
 - [x] Every fake answers its first update a task later, as the real socket does
-- [x] Every test that looks inside a pane or view after finding it waits on its loaded state or its content, with its
+- [ ] Every test that looks inside a pane or view after finding it waits on its loaded state or its content, with its
       assertions unchanged
 
 ## Tasks
@@ -57,7 +57,11 @@ Found by BUG-49's developer; not fixed there.
   helper. The card pane, a feature's review and a chat are `aria-busy` until their first update. Tests find them with
   the shared `findCard`, `findReview` and `findChat`, which wait for not busy, as `findWorkList` does. Assertions are
   unchanged.
-- **Proof:** `view-loading.test.tsx` fails all three tests without `aria-busy` and passes with it.
-- **Limit:** because of that hidden wait, a new test that finds a view with a plain `findByRole` can still look too early
-  and pass. The other early lookups were found by reading the tests, not by a failing run.
+- **Proof:** `view-loading.test.tsx` fails its three loading tests without `aria-busy` and passes with it.
+  `first-update.test.ts` fails if the first update goes back to a microtask.
+- **Second criterion, not ticked:** beyond the two failures above, the existing tests that looked too early were found by
+  search and reading, and changed. No failing run proves that none is left, and a new test that finds a view with a
+  plain `findByRole` can still look too early and pass.
+- **Review of PR #178:** a chat isn't busy while it shows why an action failed, so the alert is announced (its test
+  failed first). Tests that say a button the Work list brings isn't there wait for the list first (`findUatEntry`).
 - No product bug found.

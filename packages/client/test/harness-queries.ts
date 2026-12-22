@@ -1,5 +1,6 @@
 /** The shell's landmarks as tests find them, and the sidebar's state; re-exported by harness.tsx. */
 import { screen, within } from "@testing-library/react";
+import { UAT_COPY } from "@featra/work-format/uat";
 import { DEFAULT_UI_STATE, WORK_COPY, type UiState } from "../src/bridge.ts";
 export const titleBar = () => screen.getByRole("banner");
 export const viewTitle = () => screen.getByRole("heading", { level: 1 });
@@ -14,6 +15,11 @@ export const findWorkList = () => findRegion(WORK_COPY.region);
 export const findCard = (name: string | RegExp) => screen.findByRole("complementary", { name, busy: false });
 export const findReview = findRegion;
 export const findChat = findRegion;
+/**
+ * The sidebar's UAT entry, in a project with UAT on. The Work list brings it, and the app and its chats share one watch
+ * of the list, so once it shows, a chat has what the list says too: wait for it before saying a button isn't there.
+ */
+export const findUatEntry = () => within(sidebar()).findByRole("button", { name: UAT_COPY.view });
 export const sidebar = () => document.getElementById("sidebar") as HTMLElement;
 /** jsdom has no `inert` property; Chromium's behaviour is proved in e2e. */
 export const isCollapsed = () => sidebar().hasAttribute("inert");

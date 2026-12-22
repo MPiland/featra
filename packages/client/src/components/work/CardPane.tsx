@@ -250,7 +250,7 @@ export function CardPane({
       label={CARD_COPY.pane(id)}
       id={id}
       width={width}
-      busy={!view && card.loading}
+      busy={card.loading}
       focusOnOpen={focusOnOpen}
       closeLabel={CARD_COPY.close}
       onClose={onClose}

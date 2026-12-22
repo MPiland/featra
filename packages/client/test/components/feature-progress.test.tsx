@@ -15,7 +15,7 @@ import {
   type OwnedCard,
 } from "@featra/work-format";
 import { featureRowOf } from "@featra/work-format/feature-progress";
-import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat, findUatEntry } from "../harness.tsx";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 import {
   cards,
@@ -36,7 +36,6 @@ describe("AC1: Feature progress is on a chat that coordinates a feature, and ope
     await startChat({ cards: cards() });
     const button = await screen.findByRole("button", { name: "Feature progress" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    await findChat("Dev Lead");
     button.click();
     const found = await findPane();
     const chat = screen.getByRole("region", { name: "Dev Lead" });
@@ -51,7 +50,8 @@ describe("AC1: Feature progress is on a chat that coordinates a feature, and ope
   });
 
   it("is on the chat that started a story session of the feature, though it didn't draft it", async () => {
-    const app = await startChat({ cards: cards(null) });
+    const app = await startChat({ cards: cards(null), uat: true });
+    await findUatEntry();
     expect(progressButton()).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Work" }));
     await findWorkList();
@@ -63,15 +63,15 @@ describe("AC1: Feature progress is on a chat that coordinates a feature, and ope
   });
 
   it("is not on a chat that leads no feature, nor on a story session", async () => {
-    const app = await startChat({ cards: cards("another-chat") }, "Developer");
-    await findChat("Developer");
+    const app = await startChat({ cards: cards("another-chat"), uat: true }, "Developer");
+    await findUatEntry();
     expect(progressButton()).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Work" }));
     await findWorkList();
     await startStory(app);
     await app.user.click(screen.getByRole("button", { name: "Open the session of STORY-5" }));
-    await findChat("Developer");
     await screen.findByRole("log", { name: "Chat" });
+    await findUatEntry();
     expect(progressButton()).toBeNull();
   });
 

@@ -5414,8 +5414,13 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   visible changes. Tests find them with `findCard`, `findReview` and `findChat`, which wait for not busy, as
   `findWorkList` does. Assertions are unchanged.
 - **Fail-first:** with only the fakes changed, 2 of 1,449 client tests failed, both in `chat-mode.test.tsx`. Testing
-  Library waits out a task after each click and find, so one task's delay hides the other early lookups; those were
-  found by reading the tests. `view-loading.test.tsx` fails all three tests without `aria-busy`.
-- **Limit:** a new test that finds a view with a plain `findByRole` can still look too early and pass. Use the shared
-  finders.
+  Library waits out a task after each click and find, so one task's delay hides the other early lookups.
+  `view-loading.test.tsx` fails its three loading tests without `aria-busy`, and `first-update.test.ts` fails if the
+  first update goes back to a microtask.
+- **Not proved:** that every existing test now waits. The other early lookups were found by search and reading, not by a
+  failing run, so that criterion isn't ticked. A new test that finds a view with a plain `findByRole` can still look too
+  early and pass: use the shared finders.
+- **Review of PR #178:** a chat isn't busy while it shows why an action failed: a busy section's alert may not be
+  announced. Tests that say a button the Work list brings isn't there first wait for the list, by the sidebar's UAT
+  entry (`findUatEntry`), which the same watch brings.
 - No ADR: it extends BUG-49's pattern. No CHANGELOG line: users see no change.

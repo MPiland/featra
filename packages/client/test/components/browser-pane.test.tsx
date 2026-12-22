@@ -44,7 +44,7 @@ describe("AC1: the Browser pane docks beside the card or chat, and resizes and c
     await app.user.click(await screen.findByRole("button", { name: `Start ${STORY}` }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: `Open the session of ${STORY}` }));
     await findChat("Developer");
-    const opener = screen.getByRole("button", { name: BROWSER_COPY.open });
+    const opener = await screen.findByRole("button", { name: BROWSER_COPY.open });
     await app.user.click(opener);
     const pane = await browserPane();
     expect(opener.getAttribute("aria-controls")).toBe(pane.id);

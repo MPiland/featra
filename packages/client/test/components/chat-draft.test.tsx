@@ -6,7 +6,7 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat, findUatEntry } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -30,8 +30,8 @@ function drafted(chat: string, title = "Shaping"): Card[] {
 }
 
 /** Starts a Dev Lead chat from the UI, with the project's cards (and any draft) already there. */
-async function startChat(cards: Card[] = BUILT) {
-  const app = renderApp({ cards: { [PROJECT.dir]: cards } });
+async function startChat(cards: Card[] = BUILT, uat = false) {
+  const app = renderApp({ cards: { [PROJECT.dir]: cards }, uat });
   await app.user.click(screen.getByRole("button", { name: "New chat" }));
   const dialog = await screen.findByRole("dialog", { name: "New chat" });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Dev Lead/ }));
@@ -93,7 +93,8 @@ describe("AC1: the draft opens as a full-height card pane in the chat that draft
   });
 
   it("a chat with no draft shows no pane and no button, and another chat's draft isn't its own", async () => {
-    await startChat([...BUILT, ...drafted("some-other-chat")]);
+    await startChat([...BUILT, ...drafted("some-other-chat")], true);
+    await findUatEntry();
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.queryByRole("button", { name: "Review draft" })).toBeNull();
   });
