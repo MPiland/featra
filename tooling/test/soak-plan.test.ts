@@ -57,6 +57,7 @@ describe("soak plan", () => {
       /- name: Upload each launch's log\n {8}if: always\(\) && needs\.plan\.outputs\.suite == 'e2e'\n[^]*?path: \$\{\{ runner\.temp \}\}\/e2e-logs\n/,
     );
   });
+
   it("rejects branch names that don't follow soak/<platform>/<specs>/<runs>", () => {
     expect(() => soakFromBranch("soak/windows/tray")).toThrow(/soak\/<platform>\/<specs>\/<runs>/);
     expect(() => soakFromBranch("feature/windows/tray/5")).toThrow(/soak\/<platform>/);

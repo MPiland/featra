@@ -95,7 +95,7 @@ describe("watchStalls", () => {
     watch.stop();
   });
 
-  it("says how much CPU the process used over the stall and when it began, in UTC, given a measure (BUG-50)", () => {
+  it("says the CPU used in the late check's window and the window's start, in UTC, given a measure (BUG-50)", () => {
     vi.useFakeTimers();
     const log = vi.fn<(message: string) => void>();
     let t = 0;
@@ -121,9 +121,10 @@ describe("watchStalls", () => {
   });
 
   it("measures the process's own CPU time, which grows as it works, and the wall clock (BUG-50)", () => {
+    // Windows counts CPU time in steps of about 15.6 ms, so the loop works until the count moves, up to a deadline.
     const before = processMeasure.cpuMs();
-    const until = performance.now() + 30;
-    while (performance.now() < until);
+    const deadline = performance.now() + 2000;
+    while (processMeasure.cpuMs() <= before && performance.now() < deadline);
     expect(processMeasure.cpuMs()).toBeGreaterThan(before);
     const wall = processMeasure.wallMs();
     expect(Math.abs(wall - Date.now())).toBeLessThan(1000);

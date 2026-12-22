@@ -61,9 +61,12 @@ export interface StallWatch {
 
 /**
  * What a stall line can add (BUG-50): the process's CPU time so far, in ms, and the wall clock. With them the line says
- * how much of the stall the process spent running, so a stall spent in its own work (CPU about the stall's length) is
- * told apart from one spent waiting or not scheduled at all (CPU near none), and when it began, in UTC, so stalls in
- * the app and the server line up although the app stamps the server's lines when they reach it.
+ * how much CPU the process used in the check's window (from the last on-time check to the late one: the stall plus one
+ * `STALL_EVERY_MS`), so a stall spent in its own work (CPU about the window's length) is told apart from one spent
+ * waiting or not scheduled at all (CPU near none). The CPU counts all the process's threads (libuv's pool, the garbage
+ * collector, Electron's other main-process threads), so it can exceed the window. The window's start, the last on-time
+ * check, is in UTC, so stalls in the app and the server line up although the app stamps the server's lines when they
+ * reach it.
  */
 export interface StallMeasure {
   cpuMs: () => number;
@@ -79,14 +82,14 @@ export const processMeasure: StallMeasure = {
   wallMs: () => Date.now(),
 };
 
-/** " (CPU 12 ms of it, from 10:00:00.250 UTC)": `cpu` used over the `span` ms that ended at `wall`. */
+/** " (CPU 12 ms of it, from 10:00:00.250 UTC)": `cpu` used in the check's window, `span` ms that ended at `wall`. */
 const stallDetail = (cpu: number, wall: number, span: number) =>
   ` (CPU ${Math.round(cpu)} ms of it, from ${new Date(wall - span).toISOString().slice(11, 23)} UTC)`;
 
 /**
  * Logs each time the event loop was blocked `STALL_MS` or more, naming the process watched (`who`: the server, or the
- * desktop app's own main process, BUG-83), with the CPU it used and when it began when given a `measure` (BUG-50); the
- * timer never keeps the process alive.
+ * desktop app's own main process, BUG-83), with the CPU it used in the check's window and the window's start when given
+ * a `measure` (BUG-50); the timer never keeps the process alive.
  */
 export function watchStalls(
   log: (message: string) => void,
