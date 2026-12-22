@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-50-windows-server-silent
+pr: 175
 created: 2026-11-30T13:52:30Z
 history:
   - at: 2026-11-30T13:52:30Z
@@ -56,12 +56,12 @@ server process looks stalled, or its timers and socket writes don't run.
 
 - [ ] The cause is found and recorded in Notes with timings: what the server process is doing while it sends nothing
       (a blocked event loop, a paused process, or writes held up). A regression test fails before the fix.
-- [ ] `inbox.spec.ts` and `proof-preview.spec.ts` pass 20 E2E (Windows) runs in a row, with their assertions and waits
+- [x] `inbox.spec.ts` and `proof-preview.spec.ts` pass 20 E2E (Windows) runs in a row, with their assertions and waits
       unchanged.
 
 ## Tasks
 
-- [ ] Log the server's event-loop delay on Windows CI and keep it with the failure evidence
+- [x] Log the server's event-loop delay on Windows CI and keep it with the failure evidence
 - [ ] Find the cause and fix it without weakening the tests
 
 ## Notes
@@ -71,3 +71,33 @@ server process looks stalled, or its timers and socket writes don't run.
 - BUG-46 (2026-12-03): its freeze matches these traces. The server's event loop was blocked about 2 s at a time by
   synchronous writes to the SQLite card index, so every answer waited, and a run of them reads as a silent server. The
   fix is in PR #116. Check this bug again once #116 merges; it stays open until then.
+- **Investigated 2026-12-22 (branch claude/bug-50-windows-server-silent), cause not proved, card stays open.** The
+  failing run's artifacts have expired (CI keeps traces 14 days and each launch's logs 3 days), so only the timings
+  above remain, and no failed Windows job since Dec 6 has either shape. The two attempts are different shapes:
+  - `proof-preview.spec.ts:15` is answers held for over 5 s right after a launch. That matches the event-loop blocks
+    BUG-46 and BUG-56 fixed (SQLite journal files a scanner held, about 2 s per write). What is left at start-up looks
+    like a pause of the whole machine: in 7,465 Windows launches CI kept on Dec 21 to 22, the server logged 46 blocks
+    of 1 to 4.3 s, all within 5 s of launch, and 31 of them came within 1 s of a block of Electron's main process in
+    the same launch (server 4339 ms, app 4151 ms). In 8 of those 55 runs, Ubuntu and macOS servers logged none. Such
+    a pause can still eat a test's first 5 s wait.
+  - `inbox.spec.ts:50` doesn't fit that. The page had been trading frames, then nothing came for about 15 s mid-test
+    (the last frame at 08.769, the test giving up at 23.9), while the server owed an `inbox.list` at about 11.65. A
+    pause at start-up doesn't explain it, and it came before the server logged its stalls, so what held it is not
+    known.
+  The stall line now gives the CPU the process used in the late check's window and that window's start in UTC ("The
+  server was blocked for 1200 ms (CPU 12 ms of it, from 10:00:00.250 UTC)"), and soak runs keep each launch's log, so
+  the next failure of either shape says whether the process was working or waiting. See decisions.md, 2026-12-22.
+- The ticked task was done before this card's investigation: the server's stall lines came in c9e983ff (BUG-46), and
+  CI keeps each launch's log for passing and failing tests (`e2e-windows-logs`, `if: always()`) since 9b07e0d8. Those
+  logs are kept 3 days, traces 14, which is part of why this run's evidence was lost.
+- **Soak 51116675721 (2026-12-22, commit 69aab63a):** `inbox.spec.ts`, `proof-preview.spec.ts`, `setup.spec.ts` and
+  `review-draft.spec.ts` on Windows, 20 runs each, 140 passed, 0 failed, assertions and waits unchanged. Its 160
+  launch logs already carry the new detail: "The server was blocked for 1585 ms (CPU 16 ms of it, from 17:09:35.060
+  UTC)", with the app blocked for 1129 ms (CPU 109 ms of it, from 17:09:34.527 UTC) in the same launch. The server
+  was barely running while it was blocked, so its own work didn't hold it.
+- **Soak 51127458841 (2026-12-22, commit acd2fb99, after main was merged in):** the same four specs on Windows, 20
+  runs each, 140 passed, 0 failed, assertions and waits unchanged. In its 160 launch logs both processes stall over the
+  same windows on almost no CPU: the server "blocked for 1999 ms (CPU 63 ms of it, from 17:57:12.022 UTC)" and the app
+  "blocked for 1543 ms (CPU 0 ms of it, from 17:57:12.384 UTC)"; the server 1077 ms (CPU 0 ms) and the app 1020 ms at
+  17:52:05. Neither spent most of those windows running.
+- 2026-12-22: the user merged PR #175 with this card kept open until a failure caught with these diagnostics is read with the new stall line.
