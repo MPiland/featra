@@ -38,8 +38,8 @@ vi.mock("@playwright/test", () => ({
   },
 }));
 
-const { traceUntilClosed } = await import("../e2e/evidence.ts");
-const { closeAppsThenRemoveDirs, tempUserData } = await import("../e2e/temp-dirs.ts");
+const { closeLeftRunning, traceUntilClosed } = await import("../e2e/evidence.ts");
+const { closeAppsThenRemoveDirs, tempDir, tempUserData } = await import("../e2e/temp-dirs.ts");
 
 type App = Parameters<typeof traceUntilClosed>[0];
 
@@ -49,23 +49,59 @@ async function keptLog(): Promise<string> {
   return readFile(join(out, folder ?? "no electron-<n>-logs", "main.log"), "utf8");
 }
 
-/** An app running on `profile`; on Windows (`holds`) the OS keeps its files until it is closed. */
-async function launched(profile: string, holds = true) {
+/**
+ * An app running on `profile`; on Windows (`holds`) the OS keeps its files until it is closed or ended. One that
+ * `hangs` never finishes closing, so teardown ends it.
+ */
+async function launched(profile: string, { holds = true, hangs = false } = {}) {
   if (holds) running.add(profile);
-  const proc = Object.assign(new EventEmitter(), { exitCode: null as number | null, signalCode: null, kill() {} });
+  const proc = Object.assign(new EventEmitter(), {
+    exitCode: null as number | null,
+    signalCode: null as string | null,
+    kill() {
+      running.delete(profile);
+      proc.signalCode = "SIGKILL";
+    },
+  });
   const app = Object.assign(new EventEmitter(), {
     context: () => ({ tracing: { start: async () => {}, stop: async () => {} } }),
     windows: () => [],
     evaluate: async () => "",
     process: () => proc,
-    close: async () => {
-      running.delete(profile);
-      proc.exitCode = 0;
-      app.emit("close");
-    },
+    close: () =>
+      hangs
+        ? new Promise<void>(() => {})
+        : Promise.resolve().then(() => {
+            running.delete(profile);
+            proc.exitCode = 0;
+            app.emit("close");
+          }),
   });
   await traceUntilClosed(app as unknown as App, profile);
 }
+
+const realTimeout = globalThis.setTimeout;
+/**
+ * How `work` settled, with the clock faked (the platform): a hung close is given 20 s (BUG-84) before it is ended.
+ * The clock is moved on half a second at a time, letting real file work finish in between.
+ */
+async function settled(work: Promise<void>): Promise<unknown> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const result: { error?: unknown; done: boolean } = { done: false };
+  work.then(
+    () => Object.assign(result, { done: true }),
+    (error: unknown) => Object.assign(result, { done: true, error }),
+  );
+  for (let ticks = 0; ticks < 200 && !result.done; ticks++) {
+    await vi.advanceTimersByTimeAsync(500);
+    await new Promise((resolve) => realTimeout(resolve, 5));
+  }
+  vi.useRealTimers();
+  if (!result.done) throw new Error("teardown didn't settle within 100 s of the faked clock");
+  return result.error;
+}
+
+const HUNG = /^The app didn't close within 15 s, so it was ended: its process was still running/;
 
 beforeEach(async () => {
   vi.stubEnv("FEATRA_E2E_LOG_DIR", "");
@@ -73,6 +109,7 @@ beforeEach(async () => {
 });
 // A test that failed before its teardown leaves its app open: closed here, so the next test keeps only its own log.
 afterEach(async () => {
+  vi.useRealTimers();
   running.clear();
   await closeAppsThenRemoveDirs().catch(() => {});
   await rm(out, { recursive: true, force: true });
@@ -107,7 +144,7 @@ describe("a spec's profile while its app runs (BUG-38)", () => {
     const profile = await tempUserData();
     await mkdir(join(profile.dir, "logs"));
     await writeFile(join(profile.dir, "logs", "main.log"), "settings saved\n");
-    await launched(profile.dir, false);
+    await launched(profile.dir, { holds: false });
 
     await profile.dispose();
     await closeAppsThenRemoveDirs();
@@ -119,5 +156,46 @@ describe("a spec's profile while its app runs (BUG-38)", () => {
     const profile = await tempUserData();
     await profile.dispose();
     expect(existsSync(profile.dir)).toBe(false);
+  });
+});
+
+describe("a teardown that fails (BUG-38)", () => {
+  it("still removes the folders once an app that won't close has been ended, and says the app hung", async () => {
+    const profile = await tempUserData();
+    await launched(profile.dir, { hangs: true });
+    await profile.dispose();
+
+    const error = await settled(closeAppsThenRemoveDirs());
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(HUNG);
+    expect(existsSync(profile.dir)).toBe(false);
+  });
+
+  it("reports a hung app and a folder that couldn't be removed, each in its message", async () => {
+    const profile = await tempUserData();
+    const stub = await tempDir("featra-stub-");
+    running.add(stub.dir); // Held by a process the app started, which outlives it.
+    await launched(profile.dir, { hangs: true });
+    await stub.dispose();
+
+    const error = await settled(closeAppsThenRemoveDirs());
+    expect(error).toBeInstanceOf(AggregateError);
+    const [first, second] = (error as Error).message.split("\n").slice(1);
+    expect(first).toMatch(/^1\. The app didn't close within 15 s/);
+    expect(second).toBe(`2. EBUSY: resource busy or locked, rmdir '${stub.dir}'`);
+    running.delete(stub.dir);
+    await rm(stub.dir, { recursive: true, force: true });
+  });
+
+  it("reports each app the test left running that won't close, in its message", async () => {
+    await launched("", { holds: false, hangs: true });
+    await launched("", { holds: false, hangs: true });
+
+    const error = await settled(closeLeftRunning());
+    expect(error).toBeInstanceOf(AggregateError);
+    const lines = (error as Error).message.split("\n");
+    expect(lines[0]).toBe("Apps the test left running didn't close:");
+    expect(lines[1]).toMatch(/^1\. The app didn't close within 15 s/);
+    expect(lines[2]).toMatch(/^2\. The app didn't close within 15 s/);
   });
 });

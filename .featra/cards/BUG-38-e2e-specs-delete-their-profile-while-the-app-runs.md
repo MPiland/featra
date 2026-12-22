@@ -56,4 +56,16 @@ PR #80. The known "settings.spec 60 s" flake may have been this same pattern.
 - Proof: `apps/desktop/test/e2e-temp-dirs.test.ts` fails against the old `dispose` (EBUSY replaces the step's ENOENT;
   no `electron-<n>-logs/main.log`). The e2e check `evidence-run.spec.ts` was pushed before the fix. Pre-fix soak:
   Windows 51113770456 timed out at 15 s with no log; Ubuntu 51113778071 kept no log. Post-fix soaks of evidence-run,
-  failure-evidence and settings, 5 runs each, all passed: Windows 51121314492, Ubuntu 51121322992, macOS 51121328409.
+  failure-evidence and settings, 5 runs each, on aaef647b before main was merged, all passed: Windows 51121314492,
+  Ubuntu 51121322992, macOS 51121328409. PR CI after the merge of main (f8a2709d): 51126975733, green on all three OSes.
+- AC2 is proved where CI looks: `evidence-run.spec.ts` checks for `electron-<n>-logs/main.log` in the nested test's
+  output folder. That folder is inside `apps/desktop/test-results`, which CI uploads when a test fails.
+- Every spec, for task 1: they all make their profiles, projects and stand-ins with `tempUserData`, `tempProject` or
+  `tempDir`, or route their own disposers through `removeWhenAppsClosed`. In review round 2,
+  `review-feature.spec.ts`'s story worktree was routed too. Out of scope: `uat-journey.ts`'s `commitOnBranch` and
+  `bug-checks.spec.ts`'s `commitOnBranch` remove a worktree in the middle of a test, right after
+  `git worktree remove` has deleted it. The app never opens that folder. `rerun-feature-checks.spec.ts` deletes only
+  a one-file hold marker.
+- Review round 2: when teardown fails more than once, one error now lists each failure in its message. This also
+  covers `closeLeftRunning`. Faked-clock unit cases cover a hung app whose folders are still removed, and two failures
+  at once. Each failed against a broken variant first.

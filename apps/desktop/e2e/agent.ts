@@ -21,8 +21,6 @@ export const pathWithoutClaude = () =>
     .filter(Boolean)
     .filter((d) => !hasClaude(d));
 
-export { tempDir };
-
 /** A folder holding a stand-in `claude`, its path as `where` and `which` name it, and the PATH with it first. */
 export async function standInClaude() {
   const bin = await tempDir("featra-claude-");

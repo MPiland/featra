@@ -251,6 +251,16 @@ export async function closeLeftRunning(): Promise<void> {
   for (const { info, path, png } of held) {
     if (failing(info)) await save(info, path, png);
   }
-  if (hung.length === 1) throw hung[0];
-  if (hung.length > 1) throw new AggregateError(hung, "Apps the test left running didn't close");
+  throwAll(hung, "Apps the test left running didn't close");
+}
+
+/**
+ * Throws what failed: the one error, or one error for several whose message holds each of theirs (BUG-38). Playwright
+ * reports an error by its message and stack, so an `AggregateError`'s own `errors` would not be seen.
+ */
+export function throwAll(failed: readonly unknown[], what: string): void {
+  if (failed.length === 1) throw failed[0];
+  if (failed.length === 0) return;
+  const each = failed.map((err, i) => `${i + 1}. ${err instanceof Error ? err.message : String(err)}`);
+  throw new AggregateError(failed, `${what}:\n${each.join("\n")}`);
 }

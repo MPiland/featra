@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appsOpen, closeLeftRunning } from "./evidence.ts";
+import { appsOpen, closeLeftRunning, throwAll } from "./evidence.ts";
 
 /**
  * The temporary folders a test uses: its profiles, projects and stand-ins (BUG-38). A spec removes them in `finally`,
@@ -14,7 +14,11 @@ import { appsOpen, closeLeftRunning } from "./evidence.ts";
 /** Folders whose removal waits for the test's apps to close. */
 const waiting: string[] = [];
 
-/** Removes `dir`. Electron's helper processes can hold files briefly after the app exits, so it retries. */
+/**
+ * Removes `dir`. Electron's helper processes can hold files briefly after the app exits, so it retries. Node waits
+ * 100 ms longer before each retry, about 20 s in all for one locked path, and a parent folder that is still not empty
+ * is retried as long again, so a file a running app holds can keep this going past any test's timeout.
+ */
 const removeDir = (dir: string) => rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 
 /** Removes `dir` now, or, while an app the test launched is open, once teardown has closed it. */
@@ -52,6 +56,5 @@ export async function closeAppsThenRemoveDirs(): Promise<void> {
   const failed: unknown[] = [];
   await closeLeftRunning().catch((err: unknown) => failed.push(err));
   for (const dir of waiting.splice(0)) await removeDir(dir).catch((err: unknown) => failed.push(err));
-  if (failed.length === 1) throw failed[0];
-  if (failed.length > 1) throw new AggregateError(failed, "The test's teardown failed");
+  throwAll(failed, "The test's teardown failed");
 }

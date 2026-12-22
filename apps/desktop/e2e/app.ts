@@ -11,7 +11,10 @@ import { traceUntilClosed } from "./evidence.ts";
 // No trailing separator: on Windows a trailing backslash escapes the closing quote of the argument.
 const appDir = dirname(fileURLToPath(new URL("../package.json", import.meta.url)));
 
-/** Profiles and projects are removed once the test's apps have closed (BUG-38). */
+/**
+ * Profiles and projects are removed once the test's apps have closed (BUG-38). Exported here too, since the specs
+ * that use them import `launch` from here; `tempDir`, for other folders, comes only from temp-dirs.ts.
+ */
 export { tempProject, tempUserData } from "./temp-dirs.ts";
 
 /**

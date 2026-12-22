@@ -5338,4 +5338,12 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   to fail on CI first (the soak runs are on the card).
 - `tempDir` keeps no return type: the BUG-71 locator check finds temp folder prefixes through a helper only when its
   signature has no braces.
+- **Review round 2:** teardown reports several failures in one error whose message lists each (`throwAll` in
+  `evidence.ts`), since Playwright shows an error's message and stack, not an `AggregateError`'s `errors`. This also
+  applies to `closeLeftRunning`'s "Apps the test left running didn't close". Unit cases, with the clock faked, prove
+  that a hung app is ended and its folders are still removed, and that both messages appear when two things fail.
+  `review-feature.spec.ts` now removes its worktree through `removeWhenAppsClosed`. `tempDir` is imported only from
+  `temp-dirs.ts`. `app.ts` still exports `tempUserData` and `tempProject`, because the specs that use them import
+  `launch` from there. `uat-journey.ts`'s `commitOnBranch` keeps its own removal: it runs in the middle of a test,
+  `git worktree remove` has already deleted the worktree, and the app never opens it.
 - No ADR: a test-harness detail. No CHANGELOG line: nothing a user sees changed. The e2e change is proved on CI.

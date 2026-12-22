@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import {
@@ -12,7 +12,8 @@ import {
   type Card,
 } from "@featra/work-format";
 import { fakeGh } from "../../../packages/server/test/fake-gh.ts";
-import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
+import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
+import { removeWhenAppsClosed, tempDir } from "./temp-dirs.ts";
 import { launch, tempUserData } from "./app.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
@@ -175,7 +176,7 @@ test("Review a feature: summary, proof and run links, Files changed, then the De
   } finally {
     await running?.close().catch(() => {});
     git(repo.dir, "worktree", "remove", "--force", side);
-    await rm(side, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    await removeWhenAppsClosed(side);
     await userData.dispose();
     await repo.dispose();
     await github.dispose();
