@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -45,7 +45,7 @@ async function workPane(host: Host = {}, status = "approved") {
   const app = renderApp({ ...host, cards: { [PROJECT.dir]: withStatus(status) } });
   await findWorkList();
   await app.user.click(screen.getByRole("button", { name: `Open ${FEATURE}` }));
-  return { app, pane: await screen.findByRole("complementary", { name: `${FEATURE} card` }) };
+  return { app, pane: await findCard(`${FEATURE} card`) };
 }
 
 /** A Dev Lead chat whose draft is open in the docked pane and then approved there. */
@@ -55,7 +55,7 @@ async function approvedInChat(host: Host = {}) {
   await findWorkList();
   app.chats.retitle("chat-1", "Shaping", "draft");
   await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
-  const pane = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+  const pane = await findCard(`${FEATURE} card`);
   await app.user.click(await within(pane).findByRole("button", { name: "Approve" }));
   return { app, pane };
 }
@@ -93,7 +93,7 @@ describe("where Start is offered", () => {
     await findWorkList();
     screen.getByRole<HTMLButtonElement>("button", { name: `Open ${FEATURE}` }).focus();
     await app.user.keyboard("{Enter}");
-    expect(await start(await screen.findByRole("complementary", { name: `${FEATURE} card` }))).toBeTruthy();
+    expect(await start(await findCard(`${FEATURE} card`))).toBeTruthy();
   });
 
   it("is not on a story of an approved feature", async () => {
@@ -101,7 +101,7 @@ describe("where Start is offered", () => {
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Shaping" }));
     await app.user.click(screen.getByRole("button", { name: "Draft it" }));
-    const story = await screen.findByRole("complementary", { name: /^STORY-\d+ card$/ });
+    const story = await findCard(/^STORY-\d+ card$/);
     await within(story).findByRole("button", { name: "Title: Draft it" });
     expect(within(story).queryByRole("button", { name: "Start" })).toBeNull();
   });

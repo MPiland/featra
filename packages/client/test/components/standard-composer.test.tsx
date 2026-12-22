@@ -10,7 +10,7 @@ import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { labelOf } from "../../src/components/chat/composer-menus.ts";
 import { CLAUDE_CONTROLS } from "../chat-server.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -24,7 +24,7 @@ async function chatting() {
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-  const chat = await screen.findByRole("region", { name: "Developer" });
+  const chat = await findChat("Developer");
   await within(chat).findByRole("button", { name: /^Model:/ });
   const field = within(chat).getByRole<HTMLTextAreaElement>("textbox", { name: CHAT_COPY.composer });
   const box = field.closest<HTMLElement>(".composer-box")!;
@@ -210,6 +210,6 @@ describe("AC7: Role and Mode are small menus in the row, as before", () => {
       'chat.configure:chat-1:{"mode":"plan"}',
       'chat.configure:chat-1:{"role":"qa"}',
     ]);
-    expect(await screen.findByRole("region", { name: "QA" })).toBeTruthy();
+    expect(await findChat("QA")).toBeTruthy();
   });
 });

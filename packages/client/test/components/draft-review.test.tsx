@@ -5,7 +5,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 import { BUILT, button, chatWithDraft, drafted, FEATURE, gone, type Host } from "./draft-fixture.ts";
@@ -17,7 +17,7 @@ async function workPane(host: Host = {}) {
   const app = renderApp({ ...host, cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-9")] } });
   await findWorkList();
   await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
-  return { app, pane: await screen.findByRole("complementary", { name: `${FEATURE} card` }) };
+  return { app, pane: await findCard(`${FEATURE} card`) };
 }
 
 describe("where Approve and Reject are offered", () => {
@@ -53,7 +53,7 @@ describe("where Approve and Reject are offered", () => {
   it("are not on a story of the draft", async () => {
     const { app, pane } = await chatWithDraft();
     await app.user.click(await within(pane).findByRole("button", { name: /Draft it/ }));
-    const story = await screen.findByRole("complementary", { name: /^STORY-\d+ card$/ });
+    const story = await findCard(/^STORY-\d+ card$/);
     await within(story).findByRole("button", { name: "Title: Draft it" });
     expect(within(story).queryByRole("button", { name: "Approve" })).toBeNull();
     expect(within(story).queryByRole("button", { name: "Reject" })).toBeNull();

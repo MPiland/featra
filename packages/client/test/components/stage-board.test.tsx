@@ -5,7 +5,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildWorkList, DEFAULT_CONFIG, MAIN, setStatus, type Card, type ProjectConfig } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { sessionOf, startStory, STORIES, FEATURE, type App } from "../progress-fixtures.tsx";
 
@@ -241,7 +241,7 @@ describe("AC4: a card shows its ID, title, feature, PR and whether it waits on t
     const app = renderApp(host());
     await toBoard(app);
     await app.user.click(opener("STORY-7"));
-    const pane = await screen.findByRole("complementary", { name: "STORY-7 card" });
+    const pane = await findCard("STORY-7 card");
     expect(opener("STORY-7").getAttribute("aria-expanded")).toBe("true");
     expect(opener("STORY-7").getAttribute("aria-controls")).toBe(pane.id);
     expect(cardIn("STORY-7")?.classList.contains("shown")).toBe(true);
@@ -250,7 +250,7 @@ describe("AC4: a card shows its ID, title, feature, PR and whether it waits on t
     expect(document.activeElement).toBe(opener("STORY-7"));
     opener("BUG-3").focus();
     await app.user.keyboard("{Enter}");
-    expect(await screen.findByRole("complementary", { name: "BUG-3 card" })).toBeTruthy();
+    expect(await findCard("BUG-3 card")).toBeTruthy();
     await app.user.keyboard("{Escape}");
     expect(document.activeElement).toBe(opener("BUG-3"));
   });

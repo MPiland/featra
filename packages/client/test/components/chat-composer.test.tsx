@@ -11,7 +11,7 @@ import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { labelOf } from "../../src/components/chat/composer-menus.ts";
 import { CLAUDE_CONTROLS } from "../chat-server.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -20,7 +20,7 @@ async function chatting(opts: Parameters<typeof renderApp>[0] = {}) {
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-  const chat = await screen.findByRole("region", { name: "Developer" });
+  const chat = await findChat("Developer");
   await within(chat).findByRole("button", { name: /^Model:/ });
   return { ...app, chat };
 }
@@ -64,7 +64,7 @@ describe("AC1: role, model, effort and mode change from the composer", () => {
     const { chat, user, calls } = await chatting();
     await pick(user, chat, "Role", "QA");
     expect(calls).toContain('chat.configure:chat-1:{"role":"qa"}');
-    expect(await screen.findByRole("region", { name: "QA" })).toBeTruthy();
+    expect(await findChat("QA")).toBeTruthy();
   });
 
   it("marks a full-access mode in the picker, and the composer warns once the chat is in it", async () => {

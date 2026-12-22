@@ -8,7 +8,7 @@ import { ACTION_COPY, REQUEST_ACTION_TOOL, type ActionRequest } from "@featra/wo
 import { CHAT_MESSAGES, type ChatEvent } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { INBOX_COPY } from "../../src/inbox.ts";
-import { renderApp, sidebar } from "../harness.tsx";
+import { renderApp, sidebar, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -41,7 +41,7 @@ async function requested(
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-  await screen.findByRole("region", { name: "Developer" });
+  await findChat("Developer");
   await app.user.type(screen.getByRole("textbox", { name: CHAT_COPY.composer }), "release it{Enter}");
   // The agent's call shows as its own row first; the app's card for it follows.
   app.chats.emit("chat-1", { type: "tool", id: "toolu_1", name: RAW, input: { ...REQUEST } });

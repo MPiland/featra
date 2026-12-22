@@ -2,7 +2,7 @@
 import { screen, within } from "@testing-library/react";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import type { UiState } from "../../src/ui-state.ts";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import type { HostOptions } from "../harness-options.ts";
 import { cardOf } from "../work-fixtures.ts";
 
@@ -34,7 +34,7 @@ export async function cardFromWork(app: App) {
   // The list's rows come with the project's cards, which may land after the list itself.
   await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
   await app.user.click(await within(rowOf()).findByRole("button", { name: "Spawn five" }));
-  return screen.findByRole("complementary", { name: `${STORY} card` });
+  return findCard(`${STORY} card`);
 }
 
 /** Opens the card, then the Browser pane from it, with the story's dev server up. */

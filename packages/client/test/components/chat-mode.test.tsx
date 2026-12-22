@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FULL_ACCESS_WARNING, type ModeInfo } from "@featra/work-format/modes";
 import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -19,7 +19,7 @@ async function startChat(opts: Parameters<typeof renderApp>[0] = {}) {
   const app = renderApp(opts);
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   await app.user.click(await screen.findByRole("button", { name: /^QA/ }));
-  return { ...app, chat: await screen.findByRole("region", { name: "QA" }) };
+  return { ...app, chat: await findChat("QA") };
 }
 
 describe("AC7: the picker and the chat name the provider's mode and its source", () => {

@@ -6,7 +6,7 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -35,7 +35,7 @@ async function startChat(cards: Card[] = BUILT) {
   await app.user.click(screen.getByRole("button", { name: "New chat" }));
   const dialog = await screen.findByRole("dialog", { name: "New chat" });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Dev Lead/ }));
-  await screen.findByRole("region", { name: "Dev Lead" });
+  await findChat("Dev Lead");
   return app;
 }
 const pane = (id: string) => screen.queryByRole("complementary", { name: `${id} card` });
@@ -55,7 +55,7 @@ describe("AC1: the draft opens as a full-height card pane in the chat that draft
     composer.focus();
     expect(pane(FEATURE)).toBeNull();
     draftNow(app);
-    const found = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const found = await findCard(`${FEATURE} card`);
     const chat = screen.getByRole("region", { name: "Dev Lead" });
     expect(found.parentElement).toBe(chat.parentElement);
     expect(found.parentElement?.classList.contains("work-split")).toBe(true);
@@ -67,7 +67,7 @@ describe("AC1: the draft opens as a full-height card pane in the chat that draft
   it("lists the draft's stories, opens one, and goes back to the feature", async () => {
     const app = await startChat();
     draftNow(app);
-    const feature = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const feature = await findCard(`${FEATURE} card`);
     const stories = within(feature).getByRole("list", { name: "Stories" });
     expect(
       within(stories)
@@ -75,20 +75,20 @@ describe("AC1: the draft opens as a full-height card pane in the chat that draft
         .map((b) => b.textContent),
     ).toEqual([expect.stringContaining("Draft it"), expect.stringContaining("Review it")]);
     await app.user.click(within(stories).getByRole("button", { name: /Review it/ }));
-    const story = await screen.findByRole("complementary", { name: /^STORY-\d+ card$/ });
+    const story = await findCard(/^STORY-\d+ card$/);
     expect(await within(story).findByRole("button", { name: /^User story: As a builder, I review\./ })).toBeTruthy();
     await app.user.click(within(story).getByRole("button", { name: `Back to ${FEATURE}` }));
-    expect(await screen.findByRole("complementary", { name: `${FEATURE} card` })).toBeTruthy();
+    expect(await findCard(`${FEATURE} card`)).toBeTruthy();
   });
 
   it("closes, and the chat's Review draft button opens it again", async () => {
     const app = await startChat();
     draftNow(app);
-    const found = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const found = await findCard(`${FEATURE} card`);
     await app.user.click(within(found).getByRole("button", { name: "Close card" }));
     expect(pane(FEATURE)).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Review draft" }));
-    expect(await screen.findByRole("complementary", { name: `${FEATURE} card` })).toBeTruthy();
+    expect(await findCard(`${FEATURE} card`)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Review draft" })).toBeNull();
   });
 
@@ -122,8 +122,8 @@ describe("AC3: Review draft in Work opens that chat with the draft pane", () => 
     const row = document.querySelector(`[data-card="${FEATURE}"]`) as HTMLElement;
     expect(screen.queryByRole("button", { name: "Review draft FEAT-1" })).toBeNull();
     await app.user.click(within(row).getByRole("button", { name: `Review draft ${FEATURE}` }));
-    const chat = await screen.findByRole("region", { name: "Dev Lead" });
-    const found = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const chat = await findChat("Dev Lead");
+    const found = await findCard(`${FEATURE} card`);
     expect(found.parentElement).toBe(chat.parentElement);
     expect(document.activeElement).toBe(found);
   });
@@ -134,7 +134,7 @@ describe("AC3: Review draft in Work opens that chat with the draft pane", () => 
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
-    await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    await findCard(`${FEATURE} card`);
     expect(document.querySelector("[data-chat=chat-2][aria-current=page]")).toBeTruthy();
   });
 });
@@ -143,9 +143,9 @@ describe("AC4: a draft card is edited in the pane; the edit saves and is recorde
   it("saves a story's title to the owner and appends a by:user content entry", async () => {
     const app = await startChat();
     draftNow(app);
-    const feature = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const feature = await findCard(`${FEATURE} card`);
     await app.user.click(within(feature).getByRole("button", { name: /Draft it/ }));
-    const story = await screen.findByRole("complementary", { name: /^STORY-\d+ card$/ });
+    const story = await findCard(/^STORY-\d+ card$/);
     await app.user.click(await within(story).findByRole("button", { name: "Title: Draft it" }));
     const field = within(story).getByRole("textbox", { name: "Title" });
     await app.user.clear(field);
@@ -159,7 +159,7 @@ describe("AC4: a draft card is edited in the pane; the edit saves and is recorde
   it("edits the feature's description in the same pane", async () => {
     const app = await startChat();
     draftNow(app);
-    const feature = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const feature = await findCard(`${FEATURE} card`);
     await app.user.click(await within(feature).findByRole("button", { name: /^User story: Talk a feature through/ }));
     const field = within(feature).getByRole("textbox", { name: "User story" });
     await app.user.clear(field);
@@ -171,7 +171,7 @@ describe("AC4: a draft card is edited in the pane; the edit saves and is recorde
   it("offers no status choice that approves the draft", async () => {
     const app = await startChat();
     draftNow(app);
-    const feature = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const feature = await findCard(`${FEATURE} card`);
     await within(feature).findByRole("button", { name: "Title: Shaping" });
     expect(within(feature).queryByText("Approved")).toBeNull();
     // By role: the status list holds only where the draft is now (Approve and Reject are STORY-51's).
@@ -190,7 +190,7 @@ describe("which draft is the chat's", () => {
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Review draft FEAT-20" }));
-    expect(await screen.findByRole("complementary", { name: "FEAT-20 card" })).toBeTruthy();
+    expect(await findCard("FEAT-20 card")).toBeTruthy();
     expect(pane(FEATURE)).toBeNull();
   });
 });
@@ -200,13 +200,13 @@ describe("Review draft when the chat that drafted it is gone", () => {
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...drafted("deleted-chat")] } });
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
-    const found = await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    const found = await findCard(`${FEATURE} card`);
     expect(found.parentElement?.contains(screen.getByRole("region", { name: "Work list" }))).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("region", { name: "Dev Lead" })).toBeNull();
     // The stories open in the same pane.
     await app.user.click(within(found).getByRole("button", { name: /Draft it/ }));
-    expect(await screen.findByRole("complementary", { name: /^STORY-\d+ card$/ })).toBeTruthy();
+    expect(await findCard(/^STORY-\d+ card$/)).toBeTruthy();
   });
 
   it("takes the chat path when the chat is there", async () => {
@@ -214,7 +214,7 @@ describe("Review draft when the chat that drafted it is gone", () => {
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
-    expect(await screen.findByRole("region", { name: "Dev Lead" })).toBeTruthy();
+    expect(await findChat("Dev Lead")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Work list" })).toBeNull();
   });
 });
@@ -225,11 +225,11 @@ describe("the review request is used up once the pane has opened", () => {
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
-    await screen.findByRole("complementary", { name: `${FEATURE} card` });
+    await findCard(`${FEATURE} card`);
     await app.user.click(screen.getByRole("button", { name: "Back" }));
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Forward" }));
-    await screen.findByRole("region", { name: "Dev Lead" });
+    await findChat("Dev Lead");
     expect(await screen.findByRole("button", { name: "Review draft" })).toBeTruthy();
     expect(pane(FEATURE)).toBeNull();
   });

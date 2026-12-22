@@ -5359,3 +5359,20 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   powershell.exe ...". A new case covers that a timeout on any command, not only ready, stops the helper and the next
   call starts another. The PowerShell arguments are one constant, `POWERSHELL_FILE`. Under WSLg the start-failure
   stop isn't covered (`child.kill()` ends only the interop stand-in), and busy-user.ps1's steps have no unit test.
+
+## 2026-12-22 — BUG-85: every fake's first update comes a task later, and tests find loaded views (developer)
+
+- **Cause:** a test race, as in BUG-49. The card, chat, inbox, needs, review and roles fakes answered a watch in a
+  microtask; the real server answers over a socket, a task later. Tests found a pane, then looked inside it with
+  `getBy`, which doesn't wait.
+- **Fakes:** one helper, `firstUpdate` (`packages/client/test/first-update.ts`), sends the first update a task after the
+  watch starts, and nothing once the watch is stopped. The Work list's fake uses it too.
+- **Loaded state:** the card pane, a feature's review and a chat are `aria-busy` until their first update; nothing
+  visible changes. Tests find them with `findCard`, `findReview` and `findChat`, which wait for not busy, as
+  `findWorkList` does. Assertions are unchanged.
+- **Fail-first:** with only the fakes changed, 2 of 1,449 client tests failed, both in `chat-mode.test.tsx`. Testing
+  Library waits out a task after each click and find, so one task's delay hides the other early lookups; those were
+  found by reading the tests. `view-loading.test.tsx` fails all three tests without `aria-busy`.
+- **Limit:** a new test that finds a view with a plain `findByRole` can still look too early and pass. Use the shared
+  finders.
+- No ADR: it extends BUG-49's pattern. No CHANGELOG line: users see no change.

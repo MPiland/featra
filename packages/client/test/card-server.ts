@@ -33,6 +33,7 @@ import { storyEndFakes, type StoryEndActions } from "./card-server-story-end.ts"
 import { storyFlowFakes, type StoryFlowActions } from "./card-server-story-flow.ts";
 import { uatFake, type UatFakeContext } from "./card-server-uat.ts";
 import type { UatBridge } from "../src/uat.ts";
+import { firstUpdate } from "./first-update.ts";
 
 /** The card actions a test can set the server's answer to; each left out, the fake does what the server does. */
 export type ReviewAnswers = Partial<
@@ -154,10 +155,10 @@ export function fakeCardServer(
       const key = JSON.stringify([dir, id]);
       const set = watchers.get(key) ?? new Set();
       watchers.set(key, set.add(listener));
-      queueMicrotask(() => listener({ view: viewOf(dir, id), loading: false, error: null }));
-      return () => {
-        set.delete(listener);
-      };
+      return firstUpdate(
+        () => listener({ view: viewOf(dir, id), loading: false, error: null }),
+        () => void set.delete(listener),
+      );
     },
     // What the server does: apply the edit to the owner's card with work-format's rules, then push the change.
     updateCard: async (dir, id, edit) => {

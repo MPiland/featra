@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { isHeld, MERGE_COPY, mergedStory, recordEvidence, setStatus, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 
@@ -51,7 +51,7 @@ const expectChecked = async (app: App, pane: HTMLElement, checked: "true" | "fal
 };
 const openPane = async (app: App) => {
   await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
-  return screen.findByRole("complementary", { name: "STORY-5 card" });
+  return findCard("STORY-5 card");
 };
 
 describe("STORY-61 AC1: Hold is a toggle on a story in its Work row and its card pane", () => {

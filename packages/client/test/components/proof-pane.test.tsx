@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { PROOF_COPY, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import type { HostOptions } from "../harness-options.ts";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 
@@ -28,7 +28,7 @@ async function openPane(host: HostOptions) {
   await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
   await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-  const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+  const pane = await findCard(`${STORY} card`);
   return { ...app, pane };
 }
 

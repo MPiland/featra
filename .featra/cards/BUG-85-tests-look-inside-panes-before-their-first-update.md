@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-85-first-update-task
 pr: null
 created: 2026-12-21T20:00:00Z
 history:
@@ -37,14 +37,27 @@ microtask, so a test that looks inside before the update lands is hidden today, 
 
 ## Acceptance criteria
 
-- [ ] Every fake answers its first update a task later, as the real socket does
-- [ ] Every test that looks inside a pane or view after finding it waits on its loaded state or its content, with its
+- [x] Every fake answers its first update a task later, as the real socket does
+- [x] Every test that looks inside a pane or view after finding it waits on its loaded state or its content, with its
       assertions unchanged
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [x] Break down when picked up
 
 ## Notes
 
 Found by BUG-49's developer; not fixed there.
+
+- **Fail-first:** with every fake's first update a task later and the tests unchanged, 2 of 1,449 client tests failed,
+  both in `chat-mode.test.tsx` ("shows the warning beside the message box", "shows the note under the header"): they
+  found the chat, then looked for its mode and note with `getByText` before its first update. Far fewer than BUG-49's 244:
+  Testing Library itself waits out a task after each click and find, which hides the other early lookups.
+- **Fix:** the seven fakes that push updates (Work list, card, chat, inbox, needs, review, roles) use one `firstUpdate`
+  helper. The card pane, a feature's review and a chat are `aria-busy` until their first update. Tests find them with
+  the shared `findCard`, `findReview` and `findChat`, which wait for not busy, as `findWorkList` does. Assertions are
+  unchanged.
+- **Proof:** `view-loading.test.tsx` fails all three tests without `aria-busy` and passes with it.
+- **Limit:** because of that hidden wait, a new test that finds a view with a plain `findByRole` can still look too early
+  and pass. The other early lookups were found by reading the tests, not by a failing run.
+- No product bug found.

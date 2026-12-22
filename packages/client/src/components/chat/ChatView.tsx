@@ -54,9 +54,12 @@ export interface ChatViewProps {
   };
 }
 
+/** Until the server's first update, the chat is empty and busy. */
+const LOADING: ChatUpdate = { chat: EMPTY_CHAT, error: null };
+
 /** One chat: the role it runs as, its transcript, and the composer. A chat whose history is gone offers a new one. */
 export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: ChatViewProps) {
-  const [update, setUpdate] = useState<ChatUpdate>({ chat: EMPTY_CHAT, error: null });
+  const [update, setUpdate] = useState(LOADING);
   const [actionError, setActionError] = useState<string | null>(null);
   useEffect(() => chats.watch(chat.id, setUpdate), [chats, chat.id]);
   const controls = useChatControls(chats, chat.id, dir, chat.role.id, chat.subagent === undefined);
@@ -85,7 +88,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
     else setActionError(started.error);
   };
   return (
-    <section className="chat" aria-label={roleName} data-chat={chat.id}>
+    <section className="chat" aria-label={roleName} aria-busy={update === LOADING} data-chat={chat.id}>
       <header className="chat-head" data-actions="chat">
         <span className="chat-role">{roleName}</span>
         {!chat.subagent && (

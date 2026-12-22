@@ -4,6 +4,7 @@
 import { act } from "react";
 import { EMPTY_ROLE_LIST, type RoleEdit, type RoleEditResult, type RoleList } from "@featra/work-format/role-edit";
 import type { RolesBridge, RolesUpdate } from "../src/roles-bridge.ts";
+import { firstUpdate } from "./first-update.ts";
 
 export interface RolesHost {
   /** Each project's roles as the server sends them. Default: none. */
@@ -24,8 +25,10 @@ export function fakeRolesServer(calls: string[], host: RolesHost = {}) {
       const set = watchers.get(dir) ?? new Set();
       watchers.set(dir, set.add(listener));
       calls.push(`roles.watch:${dir}`);
-      queueMicrotask(() => listener({ list: listOf(dir), error: host.roleErrors?.[dir] ?? null }));
-      return () => void set.delete(listener);
+      return firstUpdate(
+        () => listener({ list: listOf(dir), error: host.roleErrors?.[dir] ?? null }),
+        () => void set.delete(listener),
+      );
     },
     edit: async (dir, edit) => {
       calls.push(`roles.edit:${dir}:${edit.action}`);

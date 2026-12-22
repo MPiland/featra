@@ -6,7 +6,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { ATTACHMENT_COPY, type AttachedFile, type AttachmentRules } from "@featra/work-format/attachment-files";
 import { CHAT_COPY } from "../src/chats.ts";
 import { ATTACH_DIR, type AttachHost } from "./attach-fake.ts";
-import { renderApp } from "./harness.tsx";
+import { renderApp, findChat } from "./harness.tsx";
 /** What the fake chat's agent takes: images, PDFs and text, text only up to 1 KB, to prove a size refusal. */
 export const RULES: AttachmentRules = { agent: "Claude Code", kinds: { image: 5_000_000, pdf: 5_000_000, text: 1024 } };
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
@@ -26,7 +26,7 @@ export async function chatting(attach: AttachHost | null = { rules: RULES }) {
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-  const chat = await screen.findByRole("region", { name: "Developer" });
+  const chat = await findChat("Developer");
   await within(chat).findByRole("button", { name: /^Model:/ });
   const field = within(chat).getByRole<HTMLTextAreaElement>("textbox", { name: CHAT_COPY.composer });
   const box = field.closest<HTMLElement>(".composer-box")!;

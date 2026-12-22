@@ -5,7 +5,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -28,7 +28,7 @@ describe("a chat that is starting", () => {
     expect(app.calls.filter((c) => c.startsWith("chat.start:"))).toEqual([`chat.start:${PROJECT.dir}:developer`]);
 
     await app.chats.releaseStart();
-    await screen.findByRole("region", { name: "Developer" });
+    await findChat("Developer");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(app.calls.filter((c) => c.startsWith("chat.start:"))).toHaveLength(1);
   });

@@ -15,7 +15,7 @@ import {
   type OwnedCard,
 } from "@featra/work-format";
 import { featureRowOf } from "@featra/work-format/feature-progress";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 import {
   cards,
@@ -36,7 +36,7 @@ describe("AC1: Feature progress is on a chat that coordinates a feature, and ope
     await startChat({ cards: cards() });
     const button = await screen.findByRole("button", { name: "Feature progress" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    await screen.findByRole("region", { name: "Dev Lead" });
+    await findChat("Dev Lead");
     button.click();
     const found = await findPane();
     const chat = screen.getByRole("region", { name: "Dev Lead" });
@@ -57,19 +57,20 @@ describe("AC1: Feature progress is on a chat that coordinates a feature, and ope
     await findWorkList();
     await startStory(app);
     await app.user.click(screen.getByRole("button", { name: "Back" }));
-    await screen.findByRole("region", { name: "Dev Lead" });
+    await findChat("Dev Lead");
     await app.user.click(await screen.findByRole("button", { name: "Feature progress" }));
     expect(await findPane()).toBeTruthy();
   });
 
   it("is not on a chat that leads no feature, nor on a story session", async () => {
     const app = await startChat({ cards: cards("another-chat") }, "Developer");
-    await screen.findByRole("region", { name: "Developer" });
+    await findChat("Developer");
     expect(progressButton()).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Work" }));
     await findWorkList();
     await startStory(app);
     await app.user.click(screen.getByRole("button", { name: "Open the session of STORY-5" }));
+    await findChat("Developer");
     await screen.findByRole("log", { name: "Chat" });
     expect(progressButton()).toBeNull();
   });
@@ -115,7 +116,7 @@ describe("AC2: a feature's row in Work opens the same pane", () => {
     await fromWork(app);
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     await app.user.click(screen.getByRole("button", { name: "Spawn five" }));
-    expect(await screen.findByRole("complementary", { name: "STORY-5 card" })).toBeTruthy();
+    expect(await findCard("STORY-5 card")).toBeTruthy();
     expect(pane()).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Feature progress of FEAT-2" }));
     await findPane();
@@ -127,7 +128,7 @@ describe("AC2: a feature's row in Work opens the same pane", () => {
     const app = renderApp({ cards: cards(null) });
     const found = await fromWork(app);
     await app.user.click(within(found).getByRole("button", { name: "FEAT-2 card" }));
-    const card = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const card = await findCard("FEAT-2 card");
     await app.user.click(within(card).getByRole("button", { name: "Back to FEAT-2 progress" }));
     expect(await findPane()).toBeTruthy();
   });
@@ -212,7 +213,7 @@ describe("AC4: a story opens its chat, or its card, and a story waiting on the u
     const app = renderApp({ cards: cards(null) });
     const found = await fromWork(app);
     await app.user.click(within(found).getByRole("button", { name: "STORY-6 Report back" }));
-    const card = await screen.findByRole("complementary", { name: "STORY-6 card" });
+    const card = await findCard("STORY-6 card");
     expect(document.activeElement).toBe(card);
     await app.user.click(within(card).getByRole("button", { name: "Back to FEAT-2 progress" }));
     expect(await findPane()).toBeTruthy();
@@ -235,7 +236,7 @@ describe("AC4: a story opens its chat, or its card, and a story waiting on the u
     const found = await fromWork(app);
     within(found).getByRole("button", { name: "STORY-6 Report back" }).focus();
     await app.user.keyboard("{Enter}");
-    expect(await screen.findByRole("complementary", { name: "STORY-6 card" })).toBeTruthy();
+    expect(await findCard("STORY-6 card")).toBeTruthy();
   });
 
   it("marks a story whose session waits on an approval, and a story in Acceptance", async () => {

@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect } from "vitest";
 import { DRAFTED_BY, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "./harness.tsx";
+import { PROJECT, findWorkList, renderApp, findChat } from "./harness.tsx";
 import { cardOf } from "./work-fixtures.ts";
 
 export type Host = Parameters<typeof renderApp>[0];
@@ -34,7 +34,7 @@ export async function startChat(host: Host, role = "Dev Lead") {
   await app.user.click(screen.getByRole("button", { name: "New chat" }));
   const dialog = await screen.findByRole("dialog", { name: "New chat" });
   await app.user.click(await within(dialog).findByRole("button", { name: new RegExp(`^${role}`) }));
-  await screen.findByRole("region", { name: role });
+  await findChat(role);
   return app;
 }
 

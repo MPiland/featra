@@ -6,7 +6,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -37,6 +37,7 @@ describe("AC4: Start on a story row", () => {
     await waitFor(() => expect(within(row).getByText(/claude · opus/)).toBeTruthy());
     expect(within(row).queryByRole("button", { name: "Start STORY-5" })).toBeNull();
     await app.user.click(await within(row).findByRole("button", { name: "Open the session of STORY-5" }));
+    await findChat("Developer");
     await screen.findByRole("log", { name: "Chat" });
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
   });
@@ -51,7 +52,7 @@ describe("AC4: Start on a story row", () => {
   it("is in the story's card pane as well", async () => {
     const app = await opened();
     await app.user.click(screen.getByRole("button", { name: "Spawn five" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     await app.user.click(await within(pane).findByRole("button", { name: "Start STORY-5" }));
     await waitFor(() => expect(app.calls).toContain(`startStory:${PROJECT.dir}:STORY-5`));
     await waitFor(() => expect(within(pane).queryByRole("button", { name: "Start STORY-5" })).toBeNull());

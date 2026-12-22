@@ -3,6 +3,7 @@
 import { act } from "react";
 import { EMPTY_NEEDS, type NeedsList } from "@featra/work-format";
 import type { NeedsBridge } from "../src/needs.ts";
+import { firstUpdate } from "./first-update.ts";
 
 export function fakeNeedsServer(initial: NeedsList = EMPTY_NEEDS) {
   let current = initial;
@@ -10,8 +11,10 @@ export function fakeNeedsServer(initial: NeedsList = EMPTY_NEEDS) {
   const bridge: NeedsBridge = {
     watch(listener) {
       listeners.add(listener);
-      queueMicrotask(() => listeners.has(listener) && listener(current));
-      return () => void listeners.delete(listener);
+      return firstUpdate(
+        () => listener(current),
+        () => void listeners.delete(listener),
+      );
     },
   };
   return {
