@@ -5132,6 +5132,44 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **BUG-47** was fixed by BUG-55 (e1a70326); its regression test is added here and fails on the code before it.
 - **No CHANGELOG line, no ADR:** test harness only; users see no change.
 
+## 2026-12-21 — BUG-84: what the macOS hang of run 50947865068 shows, and what the next one will say (developer)
+
+- **The hang.** CI run 50947865068 (attempt 1), E2E (macOS), `start-story.spec.ts:16`, test 94. Every step passed by
+  4.2 s; "Close context" ran from 4.26 s to 34.51 s. `main.log` ends at "Server: Page connected" (01:55:26.584Z), with
+  no "Quitting". Still in the group: the Electron main, its GPU, utility and renderer helpers, and a zombie, 9284.
+- **Playwright asked the app to quit, then dropped its connection.** Playwright 1.64.1's Electron close evaluates
+  `app.quit()` in the main process (any error swallowed), closes its inspector connection, then waits for the process
+  to exit, with no limit. Electron's stderr, in the probe's error, has "Debugger ending on ws://…": Node prints that
+  when the last inspector session leaves while the inspector still listens (`InspectorSocketServer::SessionTerminated`).
+  So the harness's probe through Playwright ("Target page, context or browser has been closed", 3 ms) could never
+  work in a hang of Playwright's close: by then Playwright has always dropped the connection.
+- **No stacks: `sample` timed out.** The close ended 15.2 s after the probe, which is `sample`'s 15 s limit, and the
+  harness swallowed the error, so no file and no reason.
+- **What the group suggests (not proven).** The server is forked from main with the Electron binary as Node, so a
+  running one is listed as "Electron" with no `--type`. None is, so it had exited. It exits when main closes its IPC
+  channel, which main's `before-quit` does (`server.stop()`). The zombie is most likely that server: Node reaps its
+  children on main's event loop. "Quitting" is queued in that same `before-quit`, but the log is written by the event
+  loop too. Both point the same way: `before-quit` ran, and then main's event loop stopped running, with its window
+  close, `will-quit` and `app.exit` never reached or never finished. That `app.quit()` itself returned (Playwright went
+  on to close its connection) puts the stop after it. Not proven: the zombie's pid and parent weren't recorded, and
+  9284 could be another child.
+- **Not BUG-86.** BUG-86's log shows main's loop running ("Window hidden" after the close), and its teardown quit took
+  0.2 s. Here the loop stopped after the quit began. BUG-86's fix is in `lifecycle.ts`, `ipc.ts` and the settings;
+  this change touches only main's quit handlers, so the two don't share code paths.
+- **What the next hang will say.** The app records each step of its quit from `before-quit` on, in memory, timed:
+  the window's close and closed, `will-quit` (and a repeat of it), each flush the exit waits on, and `exit`
+  (`src/quit-path.ts`; e2e reads it as `featraTest.quit`). It can't go in `main.log`, which needs the loop, and lines
+  after "Quitting" would break its "last line" rule. The harness asks for it through the app's Node inspector on a
+  connection of its own (port from `process.debugPort` at launch, `e2e/inspector-probe.ts`) once Playwright's is gone.
+  Its HTTP side answers from the inspector's thread, but the question runs on the main thread, so "didn't answer within
+  3 s" now means main isn't running JavaScript. The message also says why the stacks are missing ("sample didn't
+  finish within 15 s", or what the tool said), and gives each process's state and parent from `ps`, so a zombie shows
+  with its parent.
+- **Fail-first:** `test/quit-path.test.ts` and `test/e2e-app-close-looks.test.ts` fail on origin/main: the modules and
+  exports they test don't exist. The looks test asks a real Node inspector, its own process's. The existing close
+  tests pass unchanged.
+- **No CHANGELOG line, no ADR:** e2e diagnostics: the app keeps its quit steps in memory, read only in e2e runs; users see no change.
+
 ## 2026-12-21 — BUG-10: settings.spec waits for each settings file to be saved (developer)
 
 - **Cause: the test, not the app.** Playwright's `expect.poll` stops at the first error its callback throws; it only
