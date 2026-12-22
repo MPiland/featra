@@ -5110,6 +5110,28 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   saved `ci` or `local` is kept on timeout (the `local` case timed out before the fix, waiting the limit again).
 - `bounded` is exported and tested: a failing detection answers null at once and leaves no timer.
 
+## 2026-12-21 — BUG-47, BUG-84: every e2e app close is timed, and a hung one says where it stuck (developer)
+
+- **BUG-84, the harness's part.** Playwright's `ElectronApplication.close()` has no time limit: it asks the app to quit,
+  then waits for its process to close. The harness's close copied `main.log` before the quit and dropped the app from
+  `openApps` before closing it, so a close that never ended held the test to its timeout and the worker's teardown,
+  with a log that couldn't show the quit (Ubuntu run 50848228594, macOS run 50863425835).
+- **Timed, not hidden.** `e2e/app-close.ts`: after 15 s a close asks the app's main process what its event loop waits
+  on, keeps its threads' stacks, lists its process group, ends the group (tree on Windows), and fails with that. The
+  log is copied after the close. Playwright's own `close({ timeout })` was proposed upstream (microsoft/playwright#40586)
+  and closed unbuilt, so the harness does it. 15 s is well over a normal close (under 1 s) and the server's 5 s stop.
+  This cuts a hang off and says where it stuck; it doesn't fix the hang.
+- **A gone app's pid isn't ended.** Once the app's own process has exited, its pid may be another process's: Windows
+  then ends nothing, and macOS and Linux end the process group only while `ps` still lists processes in it (a group id
+  in use isn't reused). The app stays in `openApps` until it has closed, so teardown joins a spec's close still hung
+  when the test timed out, and fails with its message, even when the app has exited and Playwright's close waits on
+  its output. An exited app whose close never started is skipped (BUG-47).
+- **App side still open.** One hang caught with the timed close (soak 50870471645, macOS): the app was still running
+  and never logged "Quitting". 2,559 macOS and 756 Ubuntu tests since, with the probe, had none. BUG-84 stays open for
+  that cause; the next hang names it.
+- **BUG-47** was fixed by BUG-55 (e1a70326); its regression test is added here and fails on the code before it.
+- **No CHANGELOG line, no ADR:** test harness only; users see no change.
+
 ## 2026-12-21 — BUG-10: settings.spec waits for each settings file to be saved (developer)
 
 - **Cause: the test, not the app.** Playwright's `expect.poll` stops at the first error its callback throws; it only
@@ -5183,3 +5205,28 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `merge-request-slow.test.ts` ran 50 times in a row (`pnpm exec vitest run` in `packages/server`) while the rest of
   the server suite ran over and over alongside with a worker per core (CPU 99% on average): 50 of 50 passed, every
   test each time, each run taking 19 to 48 s against 18 s alone. The four load runs of the server suite passed too.
+
+## 2026-12-21 — BUG-49: tests find the Work list once its cards are in (developer)
+
+- **Cause:** a test race, not a product bug. The Work list region shows "Loading…" until the server's first list
+  comes, and its rows come with that list in one render; nothing changes after. About 50 client test files found the
+  region with `findByRole`, which passes on the loading region at once, then looked up rows with `getByRole`, which
+  doesn't wait. The harness's fake server answered in a microtask, so the list nearly always won; the real server
+  answers over a socket, a task later. Under a loaded gate the lookup ran first: "Unable to find an accessible element
+  with the role "button" and name "Delegation"" (run 46174728281, `send-annotations.test.tsx`; BUG-8 was the same in
+  `work-list.test.tsx`). A scan of the failed CI runs since then found no other hit.
+- **Fix:** the region is `aria-busy` while its cards load, as `Page` already is while it loads. Tests find it with the
+  shared `findWorkList()` (`harness-queries.ts`), which waits for it not busy, so every row and control the list shows
+  is there. Every `findByRole("region", { name: "Work list" })` in the client tests now uses it; their assertions are
+  unchanged. The fake server answers the first list a task later, as the real one does, so a lookup that doesn't wait
+  fails every run instead of under load.
+- **Fail-first:** with the fake answering a task later and the tests unchanged, 244 tests in 36 files failed, every one
+  a lookup of the list's content before the list came ("Delegation", "Cards and the feature list", "Review draft
+  FEAT-2", "Layout", "New bug" and others). `work-list-loading.test.tsx` failed both tests without the product's
+  `aria-busy`: no busy region, and the server's alert not there yet. After the fix: every client test passes, three runs
+  in a row.
+- Only the Work list fake answers a task later for now. The card, chat, inbox, needs, review and roles fakes still
+  answer their first update in a microtask, and the card pane has no `aria-busy`: that is BUG-85.
+- BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
+- No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
+  Playwright's locators wait, so no soak.

@@ -6,7 +6,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -22,7 +22,7 @@ type Host = Parameters<typeof renderApp>[0];
 /** Starts the story from its row, and the agent starts a turn. */
 async function running(host: Host = {}) {
   const app = renderApp({ cards: cards(), ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
   const row = screen.getByRole("row", { name: /Spawn five/ });
@@ -127,7 +127,7 @@ describe("AC3: Resume", () => {
 describe("Stop on a story that waits in the queue", () => {
   it("takes it out of the queue: no Queued, no Stopped mark, and the story keeps its stage", async () => {
     const app = renderApp({ cards: cards(), queueStories: true });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
     const row = rowOf;

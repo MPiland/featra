@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Card, CardPr } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf, LEGACY_PR, PLAN } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -30,7 +30,7 @@ async function workRow(pr: string | null, state?: CardPr) {
     cards: { [PROJECT.dir]: cards(pr) },
     ...(state ? { cardPrs: { [STORY]: state } } : {}),
   });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
   const row = screen.getByRole("button", { name: "Open a folder" }).closest('[role="row"]') as HTMLElement;
   return { ...app, row };
@@ -82,7 +82,7 @@ describe("AC3: the PR chip", () => {
 describe("a pr recorded as the number alone, as older cards have it", () => {
   it("shows #N as text with no link, on the Work row and the card", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: [...PLAN, LEGACY_PR].map(cardOf) } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
     const row = screen.getByRole("button", { name: "Older card" }).closest('[role="row"]') as HTMLElement;
     expect(within(row).getByText("#15")).toBeTruthy();
@@ -128,7 +128,7 @@ describe("AC2: Create PR", () => {
       cardPrs: { [STORY]: { status: null, create: true, opening: false, note } },
       review: { createPr: async () => ({ ok: false, error: "This story already has a PR." }) },
     });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
     const pane = await screen.findByRole("complementary", { name: `${STORY} card` });

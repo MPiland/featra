@@ -6,7 +6,7 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -118,7 +118,7 @@ describe("AC3: Review draft in Work opens that chat with the draft pane", () => 
   it("is on the draft's row, and opens its chat with the pane, focused", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-1")] } });
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     const row = document.querySelector(`[data-card="${FEATURE}"]`) as HTMLElement;
     expect(screen.queryByRole("button", { name: "Review draft FEAT-1" })).toBeNull();
     await app.user.click(within(row).getByRole("button", { name: `Review draft ${FEATURE}` }));
@@ -132,7 +132,7 @@ describe("AC3: Review draft in Work opens that chat with the draft pane", () => 
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-2")] } });
     await app.chats.bridge.start(PROJECT.dir, "developer");
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
     await screen.findByRole("complementary", { name: `${FEATURE} card` });
     expect(document.querySelector("[data-chat=chat-2][aria-current=page]")).toBeTruthy();
@@ -188,7 +188,7 @@ describe("which draft is the chat's", () => {
     const newer: Card = { ...old, id: "FEAT-20", title: "Newer" };
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...first, newer] } });
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Review draft FEAT-20" }));
     expect(await screen.findByRole("complementary", { name: "FEAT-20 card" })).toBeTruthy();
     expect(pane(FEATURE)).toBeNull();
@@ -198,7 +198,7 @@ describe("which draft is the chat's", () => {
 describe("Review draft when the chat that drafted it is gone", () => {
   it("opens the draft in Work's card pane, with no error", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...drafted("deleted-chat")] } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
     const found = await screen.findByRole("complementary", { name: `${FEATURE} card` });
     expect(found.parentElement?.contains(screen.getByRole("region", { name: "Work list" }))).toBe(true);
@@ -212,7 +212,7 @@ describe("Review draft when the chat that drafted it is gone", () => {
   it("takes the chat path when the chat is there", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-1")] } });
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
     expect(await screen.findByRole("region", { name: "Dev Lead" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Work list" })).toBeNull();
@@ -223,11 +223,11 @@ describe("the review request is used up once the pane has opened", () => {
   it("going back to the chat shows the header button, not the pane again", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: [...BUILT, ...drafted("chat-1")] } });
     await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
     await screen.findByRole("complementary", { name: `${FEATURE} card` });
     await app.user.click(screen.getByRole("button", { name: "Back" }));
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Forward" }));
     await screen.findByRole("region", { name: "Dev Lead" });
     expect(await screen.findByRole("button", { name: "Review draft" })).toBeTruthy();

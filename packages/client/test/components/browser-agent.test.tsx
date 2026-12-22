@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { DEFAULT_WORK_SETTINGS } from "../../src/bridge.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cards as storyCards, startChat, startStory } from "../progress-fixtures.tsx";
 import { STORY, browserPane, cards, key, openBrowser } from "./browser-steps.tsx";
 import { isOn, openSettings, row, switchFor, WORK } from "./settings/helpers.tsx";
@@ -78,7 +78,7 @@ describe("AC3: the pane's own controls take it from the agent", () => {
 describe("AC3: opening a URL with the pane closed opens it", () => {
   it("opens the project's pane on the story the agent asks for", async () => {
     const app = renderApp({ cards: cards(), cardProof: { [STORY]: { browser: true } } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.browser.agentOpen({ dir: "/somewhere/else", id: STORY });
     expect(screen.queryByRole("complementary", { name: BROWSER_COPY.pane(STORY) })).toBeNull();
     await app.browser.agentOpen({ dir: PROJECT.dir, id: STORY });
@@ -152,7 +152,7 @@ describe("AC2: and per chat, from its header", () => {
   it("is in a story session's header too", async () => {
     const app = await startChat({ cards: storyCards(null) });
     await app.user.click(screen.getByRole("button", { name: "Work" }));
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await startStory(app);
     await app.user.click(screen.getByRole("button", { name: "Open the session of STORY-5" }));
     const session = (await screen.findByRole("log", { name: "Chat" })).closest("section") as HTMLElement;

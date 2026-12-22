@@ -3,12 +3,12 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { EMPTY_WORK_LIST } from "@featra/work-format/work-list";
 import { SERVER_UNAVAILABLE, WORK_COPY } from "../../src/bridge.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { PLAN, workList } from "../work-fixtures.ts";
 
 afterEach(cleanup);
 
-const region = () => screen.findByRole("region", { name: "Work list" });
+const region = findWorkList;
 const unreachable = { [PROJECT.dir]: SERVER_UNAVAILABLE };
 
 describe("Work while the server can't be reached (BUG-76)", () => {

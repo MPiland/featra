@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { SEND_COPY } from "../../src/annotation-send.ts";
 import { ANNOTATE_COPY } from "../../src/annotations.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import { stubLayout } from "./chip-layout.ts";
@@ -61,7 +61,7 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
 
   it("asks for a chat when none is tied yet", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: projectCards() }, cardProof: { [STORY]: { browser: true } } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: "Spawn five" }));
     const card = await screen.findByRole("complementary", { name: `${STORY} card` });

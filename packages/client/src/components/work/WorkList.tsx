@@ -211,6 +211,8 @@ export function WorkList(props: {
           style={grid}
           data-columns={columns.join(" ")}
           aria-label={WORK_COPY.region}
+          // Busy while the cards load: its rows come with them (BUG-49).
+          aria-busy={!list}
           data-view="work"
           data-project={project.dir}
         >

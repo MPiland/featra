@@ -20,7 +20,7 @@ import {
 } from "@featra/work-format";
 import { CARD_COPY } from "../../src/card-pane.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
@@ -57,7 +57,7 @@ const rowOf = () => screen.getByRole("row", { name: /Spawn five/ });
 
 async function openPane(status: string, host: Host = {}, change?: (c: Card) => Card) {
   const app = renderApp({ cards: cards(status, change), ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(screen.getByRole("button", { name: "Spawn five" }));
   const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
@@ -87,7 +87,7 @@ describe("AC1: the ladder leads the card's header and the story's Work row", () 
 
   it("leads the story's Work row with its ladder, which says the steps held and the proven count on hover", async () => {
     const app = renderApp({ cards: cards("In Review") });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     const pips = rowOf().querySelector<HTMLElement>(".ladder-pips") as HTMLElement;
     const title = within(rowOf()).getByRole("button", { name: "Spawn five" });

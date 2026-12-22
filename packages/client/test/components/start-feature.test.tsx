@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -43,7 +43,7 @@ function withStatus(to: string): Card[] {
 /** Work's own pane on the feature, opened from its row (an approved feature has no Review draft). */
 async function workPane(host: Host = {}, status = "approved") {
   const app = renderApp({ ...host, cards: { [PROJECT.dir]: withStatus(status) } });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: `Open ${FEATURE}` }));
   return { app, pane: await screen.findByRole("complementary", { name: `${FEATURE} card` }) };
 }
@@ -52,7 +52,7 @@ async function workPane(host: Host = {}, status = "approved") {
 async function approvedInChat(host: Host = {}) {
   const app = renderApp({ ...host, cards: { [PROJECT.dir]: drafted("chat-1") } });
   await app.chats.bridge.start(PROJECT.dir, "dev-lead");
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   app.chats.retitle("chat-1", "Shaping", "draft");
   await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
   const pane = await screen.findByRole("complementary", { name: `${FEATURE} card` });
@@ -81,7 +81,7 @@ describe("where Start is offered", () => {
   it("is not on a draft or an active feature, and neither has an Open button on its row", async () => {
     for (const kind of ["draft", "active"]) {
       renderApp({ cards: { [PROJECT.dir]: withStatus(kind) } });
-      await screen.findByRole("region", { name: "Work list" });
+      await findWorkList();
       expect(screen.queryByRole("button", { name: `Open ${FEATURE}` })).toBeNull();
       expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
       cleanup();
@@ -90,7 +90,7 @@ describe("where Start is offered", () => {
 
   it("is on the pane of an approved feature opened by its Open button, reachable from the keyboard", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: withStatus("approved") } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     screen.getByRole<HTMLButtonElement>("button", { name: `Open ${FEATURE}` }).focus();
     await app.user.keyboard("{Enter}");
     expect(await start(await screen.findByRole("complementary", { name: `${FEATURE} card` }))).toBeTruthy();
@@ -98,7 +98,7 @@ describe("where Start is offered", () => {
 
   it("is not on a story of an approved feature", async () => {
     const app = renderApp({ cards: { [PROJECT.dir]: withStatus("approved") } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Shaping" }));
     await app.user.click(screen.getByRole("button", { name: "Draft it" }));
     const story = await screen.findByRole("complementary", { name: /^STORY-\d+ card$/ });

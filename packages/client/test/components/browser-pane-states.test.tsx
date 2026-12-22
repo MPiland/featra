@@ -7,7 +7,7 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BROWSER_COPY } from "../../src/browser.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cards as led, fromWork, startChat } from "../progress-fixtures.tsx";
 import { STORY, browserPane, cards, device, key, openBrowser, rowOf } from "./browser-steps.tsx";
 import { choose } from "./dropdown-steps.ts";
@@ -201,7 +201,7 @@ describe("AC1: it opens from a feature's card pane and from the Dev Lead's chat"
 
   it("isn't offered in a story's chat whose card has nothing to serve", async () => {
     const app = renderApp({ cards: cards("New") });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(await screen.findByRole("button", { name: `Start ${STORY}` }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: `Open the session of ${STORY}` }));
