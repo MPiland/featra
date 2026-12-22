@@ -5205,6 +5205,11 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `merge-request-slow.test.ts` ran 50 times in a row (`pnpm exec vitest run` in `packages/server`) while the rest of
   the server suite ran over and over alongside with a worker per core (CPU 99% on average): 50 of 50 passed, every
   test each time, each run taking 19 to 48 s against 18 s alone. The four load runs of the server suite passed too.
+- **Review fixes:** `merge-request-teardown.test.ts` proves the teardown's wait. It leaves a held merge running as its
+  test ends, then checks after the world's teardown that it ended merged. Without `await m.merging()` it failed 5 of
+  5 runs: git couldn't start in the removed folder and the merge ended "not merged". The 120 s hang was never
+  reproduced; the fix removes the race believed to cause it. A merge that never ends is named at the hang guard as
+  "the allowed merges to end". The Dev Lead not seeing a merge under way after allowing it went to the roadmap.
 
 ## 2026-12-21 — BUG-49: tests find the Work list once its cards are in (developer)
 

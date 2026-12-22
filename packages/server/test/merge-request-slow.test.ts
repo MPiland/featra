@@ -4,50 +4,43 @@
  * the test lets it go, and the clock is moved by hand while it waits.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runGit } from "../src/git-run.ts";
-import { FEATURE_BRANCH, LEAD, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
+import { LEAD, MERGED, mergeWorld, STORY_BRANCH, type MergeWorld } from "./story-merge-world.ts";
 
 const m = mergeWorld();
-const merged = [{ chat: LEAD, notice: { story: "STORY-1", outcome: "merged", summary: `${FEATURE_BRANCH}.` } }];
+let held: ReturnType<MergeWorld["hold"]> | undefined;
 
-/** Lets the held merge's git run. */
-let release = (): void => {};
-
-/** Starts a merge the user allows, whose git waits until `release` is called. */
+/** Starts a merge the user allows, whose git is held back until `held.release()`. */
 async function heldMerge() {
   await m.start({ remote: false });
   await m.verified();
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  m.gitRun = async (...args) => {
-    await held;
-    return runGit(...args);
-  };
+  held = m.hold();
   await m.requests.request(m.w.repo.main, { story: "STORY-1" }, LEAD);
   m.answer(true);
+  return held;
 }
 
 describe("a slow merge (BUG-37)", () => {
   // A test that failed while the merge was held lets it go, so the world's teardown can wait for it.
   afterEach(() => {
     vi.useRealTimers();
-    release();
+    held?.release();
+    held = undefined;
   });
 
   it("tells the Dev Lead once it ends, however long that takes", async () => {
-    await heldMerge();
+    const { release } = await heldMerge();
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const seen = m.noticed(1);
     // A minute passes with the merge's git still running.
     await vi.advanceTimersByTimeAsync(60_000);
     vi.useRealTimers();
     release();
-    expect(await seen).toEqual(merged);
+    expect(await seen).toEqual([MERGED]);
   });
 
-  it("ends before the test's teardown goes on, so it never races the repository's removal", async () => {
-    await heldMerge();
+  it("is waited for by `merging`, which the world's teardown waits on", async () => {
+    const { reached, release } = await heldMerge();
+    await reached;
     const ended = m.merging();
     release();
     await ended;

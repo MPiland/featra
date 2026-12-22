@@ -10,7 +10,7 @@ import { createLogWriter } from "../src/log-writer.ts";
 import { createMergeRequest } from "../src/merge-request.ts";
 import { chat, closeChats } from "./chat-fixture.ts";
 import { until } from "./until.ts";
-import { FEATURE_BRANCH, LEAD, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
+import { FEATURE_BRANCH, LEAD, MERGED, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
@@ -28,9 +28,7 @@ describe("request_merge (AC3)", () => {
     });
     expect(m.hasBranch(STORY_BRANCH)).toBe(true);
     m.answer(true);
-    expect(await m.noticed(1)).toEqual([
-      { chat: LEAD, notice: { story: "STORY-1", outcome: "merged", summary: `${FEATURE_BRANCH}.` } },
-    ]);
+    expect(await m.noticed(1)).toEqual([MERGED]);
     expect(isMerged(parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1")))).toBe(true);
     expect(m.hasBranch(STORY_BRANCH)).toBe(false);
   });

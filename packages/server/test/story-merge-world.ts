@@ -32,6 +32,10 @@ export { FEATURE_BRANCH, STORY_BRANCH };
 /** The Dev Lead's chat, which started STORY-1, and STORY-1's session. */
 export const LEAD = "lead-1";
 export const SESSION = "chat-1";
+/** What the Dev Lead is told once STORY-1 merges into the feature's branch. */
+export const MERGED = { chat: LEAD, notice: { story: "STORY-1", outcome: "merged", summary: `${FEATURE_BRANCH}.` } };
+
+const noop = (): void => {};
 
 export interface MergeWorld {
   w: PrWorld;
@@ -74,6 +78,11 @@ export interface MergeWorld {
    * repository goes, so a merge still running can't race its removal (BUG-37).
    */
   merging: () => Promise<void>;
+  /**
+   * Holds the merge's git back, as a loaded machine does: `reached` once the merge runs its first git command,
+   * `release` to let it run.
+   */
+  hold: () => { reached: Promise<void>; release: () => void };
   start: (options?: PrStartOptions) => Promise<void>;
   /**
    * STORY-1 with committed work in its worktree, in `status` and Verified for that commit, as a passing run records
@@ -177,7 +186,23 @@ export function mergeWorld(): MergeWorld {
       }),
     );
   m.merging = async () => {
-    await Promise.allSettled(inFlight);
+    await waitingFor("the allowed merges to end", Promise.allSettled(inFlight));
+  };
+  m.hold = () => {
+    let release = noop;
+    let reach = noop;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reached = new Promise<void>((resolve) => {
+      reach = resolve;
+    });
+    m.gitRun = async (...args) => {
+      reach();
+      await held;
+      return runGit(...args);
+    };
+    return { reached, release };
   };
   m.tip = (branch) => w.repo.git(w.repo.main, "rev-parse", `refs/heads/${branch}`).trim();
   m.parents = (cwd, rev) => w.repo.git(cwd, "log", "-1", "--format=%P", rev).trim().split(" ").filter(Boolean);

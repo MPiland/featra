@@ -50,6 +50,8 @@ separately.
 - [x] The cause is found and recorded in Notes. If it is a product bug, a regression test fails before the fix.
 - [ ] The test passes 50 full `pnpm test:unit` runs in a row on Windows, with its assertions unchanged.
 - [x] A slow merge doesn't make `afterEach` hang for 120 s.
+  - The 120 s teardown hang was never reproduced: the fix removes the race believed to cause it, and
+    `merge-request-teardown.test.ts` proves teardown now waits for a merge still running.
 
 ## Tasks
 
@@ -83,3 +85,8 @@ separately.
   a row while the rest of the server suite ran over and over alongside with a worker per core (CPU 99% on average):
   50 of 50 passed, assertions unchanged, each run 19 to 48 s against 18 s alone. The second criterion is not ticked,
   since the full runs it names were not made.
+- **Review fixes:** `merge-request-teardown.test.ts` leaves a held merge running as its test ends, and checks after
+  the world's teardown that it ended merged. With the teardown's `await m.merging()` removed it failed 5 of 5 runs:
+  the merge ran on after the repository went and ended "not merged" ("Git isn't installed or isn't on the PATH", as
+  git couldn't start in the removed folder). `merging()` is now named at the hang guard as "the allowed merges to
+  end". The slow-merge test waits until the merge runs its first git command before calling `merging()`.
