@@ -3,7 +3,10 @@
 # process that got the last input. Windows' foreground lock then stays on for every other process, as it does when a
 # person is typing elsewhere. Prints `busy <hwnd> <pid>` once it is shown. Test-only.
 param([Parameter(Mandatory)][int]$ParentPid)
+. "$PSScriptRoot\helper-steps.ps1"
+Write-Step "loading Windows Forms"
 Add-Type -AssemblyName System.Windows.Forms
+Write-Step "compiling the input bindings (Add-Type)"
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -20,12 +23,15 @@ public static class FeatraBusyUser {
   }
 }
 '@
+Write-Step "compiled; opening the window"
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Featra e2e: busy user"; $form.Width = 320; $form.Height = 120
 $form.StartPosition = "Manual"; $form.Left = 40; $form.Top = 40; $form.ShowInTaskbar = $false
 $timer = New-Object System.Windows.Forms.Timer; $timer.Interval = 100
 $timer.Add_Tick({ [FeatraBusyUser]::Nudge() })
+$form.Add_Load({ Write-Step "the window is loading" })
 $form.Add_Shown({
+  Write-Step "the window is shown"
   [FeatraBusyUser]::Nudge()
   [void][FeatraBusyUser]::SetForegroundWindow($form.Handle)
   [Console]::Out.WriteLine("busy $($form.Handle.ToInt64()) $PID"); [Console]::Out.Flush()
