@@ -11,7 +11,7 @@ import { withScenarios, withUatStarted, withUatStatus, type Card, type Scenario 
 import { UAT_COPY } from "@featra/work-format/uat";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { INBOX_COPY } from "../../src/inbox.ts";
-import { PROJECT, renderApp, sidebar } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, sidebar } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { main, openSettings, WORK } from "./settings/helpers.tsx";
 
@@ -54,7 +54,7 @@ async function openUat(feature: Card = writing, host: Parameters<typeof renderAp
 describe("AC1: with UAT off nothing changes", () => {
   it("has no UAT view in the sidebar, nor a UAT line on the feature's card", async () => {
     const { user } = renderApp({ cards: cards(writing) });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(uatButton()).toBeNull();
     await user.click(await screen.findByRole("button", { name: "Feature progress of FEAT-2" }));
     const progress = await screen.findByRole("complementary", { name: "FEAT-2 progress" });
@@ -201,7 +201,7 @@ describe("AC3: the UAT view belongs to the projects with UAT on", () => {
     expect(item().dataset.status).toBe("writing");
     await app.user.click(screen.getByRole("button", { name: /^Switch project: / }));
     await app.user.click(screen.getByRole("menuitemradio", { name: "website" }));
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(screen.queryByRole("region", { name: UAT_COPY.view })).toBeNull();
     expect(uatButton()).toBeNull();
   });

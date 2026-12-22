@@ -8,7 +8,7 @@ import { SEND_COPY } from "../../src/annotation-send.ts";
 import type { Annotation, AnnotationsState } from "../../src/annotations.ts";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
 
 export const SHOT = "data:image/png;base64,iVBORw0KGgo=";
@@ -54,7 +54,7 @@ export async function started(host: Host = {}) {
     cardProof: { [STORY]: { browser: true } },
     ...host,
   });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.chats.bridge.start(PROJECT.dir, "dev-lead");
   // The list shows while the project's cards load; the feature's row comes with them.
   await app.user.click(await screen.findByRole("button", { name: "Delegation" }));

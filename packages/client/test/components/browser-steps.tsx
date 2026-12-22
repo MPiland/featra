@@ -2,7 +2,7 @@
 import { screen, within } from "@testing-library/react";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import type { UiState } from "../../src/ui-state.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import type { HostOptions } from "../harness-options.ts";
 import { cardOf } from "../work-fixtures.ts";
 
@@ -30,7 +30,7 @@ export async function openCard(host: Host = {}) {
 
 /** In Work, opens STORY-5's card from its feature's group. */
 export async function cardFromWork(app: App) {
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   // The list's rows come with the project's cards, which may land after the list itself.
   await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
   await app.user.click(await within(rowOf()).findByRole("button", { name: "Spawn five" }));

@@ -18,7 +18,7 @@ import { AgentReply } from "../../src/components/chat/AgentReply.tsx";
 import { LogRow } from "../../src/components/chat/LogRow.tsx";
 import { UserMessage } from "../../src/components/chat/UserMessage.tsx";
 import { ToolRow } from "../../src/components/chat/ToolRow.tsx";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { declarations, readSheets } from "../styles-lint.ts";
 import { cardOf } from "../work-fixtures.ts";
 
@@ -162,7 +162,7 @@ describe("AC2: front matter, session ids and temp or worktree paths stay out of 
         ],
       },
     });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     await app.user.click(screen.getByRole("button", { name: "Spawn five" }));
     const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });

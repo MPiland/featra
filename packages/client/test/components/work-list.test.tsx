@@ -1,14 +1,14 @@
 /** STORY-3: the Work list, through the real App over a fake host whose server sends lists built by work-format. */
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { PLAN, workList } from "../work-fixtures.ts";
 import { variantOf } from "./action-groups.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 
 afterEach(cleanup);
 
-const region = () => screen.findByRole("region", { name: "Work list" });
+const region = findWorkList;
 const epic = (name: string) => screen.findByRole("region", { name });
 const toggle = (name: string) => screen.getByRole("button", { name });
 const cells = (row: HTMLElement) =>

@@ -12,7 +12,7 @@ import { NAV_VIEWS, VIEWS, viewDef } from "../../src/views.ts";
 import { CHECKS_PAGE_COPY } from "../../src/checks-bridge.ts";
 import { ViewPlaceholder } from "../../src/components/ViewPlaceholder.tsx";
 import { NO_CHECKS } from "../checks-server.ts";
-import { PROJECT, renderApp, sidebar } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, sidebar } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { navButton, openSettings, WORK } from "./settings/helpers.tsx";
 import { shown } from "./setup-helpers.tsx";
@@ -89,7 +89,7 @@ describe("AC1: Setup, Settings, Review and the Inbox share one page container an
 
   it("Work stays full width: its list is no page", async () => {
     renderApp();
-    const list = await screen.findByRole("region", { name: "Work list" });
+    const list = await findWorkList();
     expect(list.closest(".page")).toBeNull();
   });
 });

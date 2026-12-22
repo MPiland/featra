@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { evidenceState, recordEvidence, SEND_BACK_MAX, setStatus, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf, workList, type CardSpec } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
@@ -33,7 +33,7 @@ const classes = (scope: HTMLElement) => [sendBack(scope)?.className, accept(scop
 /** Starts the story from its row, and its agent reports it ready for acceptance. */
 async function waiting(host: Host = {}, verified = false) {
   const app = renderApp({ cards: cards(), ...host });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
   await within(rowOf()).findByRole("button", { name: "Open the session of STORY-5" });
@@ -95,7 +95,7 @@ describe("AC1: Accept and Send back for a story in Acceptance", () => {
 
   it("are not offered on a story in another stage", async () => {
     const app = renderApp({ cards: cards() });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     expect(accept(rowOf())).toBeNull();
     expect(sendBack(rowOf())).toBeNull();
@@ -220,7 +220,7 @@ describe("AC1: a story whose owner has no editable copy", () => {
   ];
   const show = async (canEdit: () => boolean) => {
     const app = renderApp({ work: { [PROJECT.dir]: workList(plan, [], [], [], canEdit) } });
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     return rowOf();
   };

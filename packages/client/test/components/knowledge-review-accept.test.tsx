@@ -16,7 +16,7 @@ import {
   type Card,
   type KnowledgeChange,
 } from "@featra/work-format";
-import { PROJECT, renderApp, type HostOptions } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, type HostOptions } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -32,7 +32,7 @@ const FEATURE = cardOf({ id: "FEAT-2", type: "feature", status: "active", title:
 
 async function workList(card: Card, host: HostOptions = {}) {
   const app = renderApp({ ...host, cards: { [PROJECT.dir]: [FEATURE, card] } });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   return app;
 }

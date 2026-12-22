@@ -150,12 +150,17 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
         const set = watchers.get(dir) ?? new Set();
         watchers.set(dir, set.add(listener));
         const unreachable = host.workUnreachable?.[dir];
-        queueMicrotask(() =>
-          listener(
-            unreachable === undefined
-              ? { list: listOf(dir), error: null }
-              : { list: EMPTY_WORK_LIST, error: unreachable },
-          ),
+        // The first list comes back over the socket, a task later, as the real server's does: a test that looks up a
+        // row before the cards land fails every time, not only under load (BUG-49). A test that fakes setTimeout before
+        // the first list arrives never gets it.
+        setTimeout(
+          () =>
+            set.has(listener) &&
+            listener(
+              unreachable === undefined
+                ? { list: listOf(dir), error: null }
+                : { list: EMPTY_WORK_LIST, error: unreachable },
+            ),
         );
         return () => {
           set.delete(listener);

@@ -5,7 +5,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildWorkList, DEFAULT_CONFIG, MAIN, setStatus, type Card, type ProjectConfig } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { sessionOf, startStory, STORIES, FEATURE, type App } from "../progress-fixtures.tsx";
 
@@ -46,7 +46,7 @@ const waiting = (id: string) => within(cardIn(id) as HTMLElement).queryByText("W
 
 /** Opens Work's board from the header toggle. */
 async function toBoard(app: App) {
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(option("Board"));
   return findBoard();
 }
@@ -54,7 +54,7 @@ async function toBoard(app: App) {
 describe("AC1: a List and Board toggle in Work's header switches to the board, remembered per project", () => {
   it("is a labelled segmented control, List pressed until the user picks Board", async () => {
     const app = renderApp(host());
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     expect(layout().closest(".work-head")).toBeTruthy();
     expect(checked("List")).toBe(true);
     expect(checked("Board")).toBe(false);
@@ -221,7 +221,7 @@ describe("AC4: a card shows its ID, title, feature, PR and whether it waits on t
 
   it("marks a story whose session waits on an approval, and a story in Acceptance", async () => {
     const app = renderApp(host());
-    await screen.findByRole("region", { name: "Work list" });
+    await findWorkList();
     await startStory(app);
     await toBoard(app);
     expect(waiting("STORY-5")).toBeNull();

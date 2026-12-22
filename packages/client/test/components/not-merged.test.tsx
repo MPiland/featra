@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkedEvent, MERGE_COPY, notMergedStory, recordEvidence, setStatus, type Card } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -27,7 +27,7 @@ const shown = (scope: HTMLElement) => within(scope).queryByText(MERGE_COPY.notMe
 /** The story started from its row, in review and Verified, and then refused when it tried to merge on its own. */
 async function refused() {
   const app = renderApp({ cards: cards() });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(await screen.findByRole("button", { name: "Start STORY-5" }));
   await within(rowOf()).findByRole("button", { name: "Open the session of STORY-5" });

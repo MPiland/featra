@@ -15,7 +15,7 @@ import {
   type StoredChange,
   type StoredHandIn,
 } from "@featra/work-format";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -45,7 +45,7 @@ async function openStory(status: string, stored: StoredHandIn | null, type: "sto
       ],
     },
   });
-  await screen.findByRole("region", { name: "Work list" });
+  await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(await screen.findByRole("button", { name: "Spawn five" }));
   return screen.findByRole("complementary", { name: "STORY-5 card" });
