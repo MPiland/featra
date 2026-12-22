@@ -3,7 +3,8 @@ import { readdir, readFile, readlink, realpath, writeFile } from "node:fs/promis
 import { existsSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 import { expect, test } from "../fixtures.ts";
-import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "../agent.ts";
+import { FAKE_SDK, PATH_KEY, standInClaude } from "../agent.ts";
+import { tempDir } from "../temp-dirs.ts";
 import { launchExecutable, startFromSource, tempProject, tempUserData } from "../app.ts";
 import { pressShortcut } from "../keys.ts";
 import { chatLog, newDeveloperChat, queries, send, startedWith } from "./chat.ts";

@@ -5402,3 +5402,37 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   app blocked 1129 ms at the same time. Soak 51127458841 on acd2fb99, after the merge: 140 passed. In it both
   processes stall over the same windows on almost no CPU: the server 1999 ms (CPU 63 ms) and the app 1543 ms (CPU 0 ms)
   from 17:57:12.
+
+## 2026-12-22 — BUG-38: a spec's folders wait for its app to close (developer)
+
+- **Cause:** a harness bug, not a product bug. Specs close their app at the end of `try` and remove the profile in
+  `finally`. After a failed step, `finally` ran while the app was still open, before the evidence fixture closes it.
+  On Windows the app holds files in its profile, so `rm`'s retries (`maxRetries: 20`, retried again for each parent
+  folder) waited until the 60 s test timeout. The step's error never left `finally`, so Playwright reported only
+  "Test timeout of 60000ms exceeded". Run 44843791866: `settings.spec.ts:84` failed in 0.0 s on an ENOENT (the
+  stuck-step reporter's line), the test ended at 1.0 m, and it kept `electron-54-window-1.png` and `electron-54.zip`
+  but no `electron-54-logs`: the log had gone with the profile before the fixture copied it. On macOS and Linux the
+  removal succeeds at once, so the log was lost there too.
+- **Fix:** one shared `temp-dirs.ts` makes every temporary folder (`tempUserData`, `tempProject`, `tempDir`). Its
+  `dispose` removes the folder at once when no app the test launched is open; otherwise the folder waits, and the
+  evidence fixture removes it after it has closed the apps and kept their logs, even when a close hung and the app
+  was ended. The four spec-local copies of the `rm` disposer and `draft-project.ts`'s use it too. No spec changed
+  how it closes or disposes.
+- **Fail-first:** `test/e2e-temp-dirs.test.ts` runs the real `temp-dirs.ts`, `evidence.ts` and fixture teardown, with
+  Playwright's app and Windows' file lock faked. With `dispose` removing at once, as before, the failed spec rejected
+  with "EBUSY: resource busy or locked" instead of its ENOENT, and with no lock (macOS, Linux) no
+  `electron-<n>-logs/main.log` was kept. Both pass with the fix. End to end, `evidence-run.spec.ts` runs a stuck test
+  (`stuck-app/failed-step.stuck.ts`) that fails a step and removes its profile in `finally` with the real app open,
+  and checks that the step's error is reported, not a timeout, and the log is kept. It was committed before the fix,
+  to fail on CI first (the soak runs are on the card).
+- `tempDir` keeps no return type: the BUG-71 locator check finds temp folder prefixes through a helper only when its
+  signature has no braces.
+- **Review round 2:** teardown reports several failures in one error whose message lists each (`throwAll` in
+  `evidence.ts`), since Playwright shows an error's message and stack, not an `AggregateError`'s `errors`. This also
+  applies to `closeLeftRunning`'s "Apps the test left running didn't close". Unit cases, with the clock faked, prove
+  that a hung app is ended and its folders are still removed, and that both messages appear when two things fail.
+  `review-feature.spec.ts` now removes its worktree through `removeWhenAppsClosed`. `tempDir` is imported only from
+  `temp-dirs.ts`. `app.ts` still exports `tempUserData` and `tempProject`, because the specs that use them import
+  `launch` from there. `uat-journey.ts`'s `commitOnBranch` keeps its own removal: it runs in the middle of a test,
+  `git worktree remove` has already deleted the worktree, and the app never opens it.
+- No ADR: a test-harness detail. No CHANGELOG line: nothing a user sees changed. The e2e change is proved on CI.

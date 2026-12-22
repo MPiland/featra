@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeWhenAppsClosed } from "./temp-dirs.ts";
 import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
 import { newCard, parseCard, serializeCard, type Card, type CardType } from "@featra/work-format";
 import { launch, tempUserData } from "./app.ts";
@@ -67,7 +68,7 @@ async function planRepo() {
     root,
     main,
     story,
-    dispose: () => rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }),
+    dispose: () => removeWhenAppsClosed(root),
   };
 }
 

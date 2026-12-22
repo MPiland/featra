@@ -91,7 +91,9 @@ result. Look there for a slow step's `took N ms` line in a run that passed.
 
 Every spec imports `test` and `expect` from `apps/desktop/e2e/fixtures.ts`, not `@playwright/test`. Its evidence
 fixture closes the apps a test left running, so a test that times out still keeps the screenshots, the trace and the
-log (`apps/desktop/e2e/evidence.ts`).
+log (`apps/desktop/e2e/evidence.ts`). Make temporary profiles, projects and other folders with `tempUserData`,
+`tempProject` or `tempDir` (`apps/desktop/e2e/temp-dirs.ts`), and call their `dispose` in `finally`: while an app the
+test launched is still open, the folder is removed only after the fixture has closed it and kept its log (BUG-38).
 
 **A unit test the hang guard stopped.** Vitest reports `Test timed out in <n>ms` and, as a second error, what the test
 was still waiting for, how long, and the test line that asked:
