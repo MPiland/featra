@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-85-first-update-task
-pr: null
+pr: "178"
 created: 2026-12-21T20:00:00Z
 history:
   - at: 2026-12-21T20:00:00Z
