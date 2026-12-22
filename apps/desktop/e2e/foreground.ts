@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { onWslg } from "../src/lifecycle.ts";
-import { watchHelper } from "./helper-process.ts";
+import { POWERSHELL_FILE, watchHelper } from "./helper-process.ts";
 import { finderInFront, mac } from "./mac.ts";
 
 /**
@@ -50,9 +50,7 @@ interface Waiting {
 function startHelper(): Helper {
   const [exe, script] = powershell("user32-helper.ps1");
   // stderr is kept, not passed through: a helper that fails says how far it got (helper-process.ts).
-  const child = spawn(exe, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], {
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  const child = spawn(exe, [...POWERSHELL_FILE, script], { stdio: ["pipe", "pipe", "pipe"] });
   const watched = watchHelper("the user32 helper", child);
   // The helper ends when its stdin closes; this also covers a worker that exits without cleaning up.
   process.once("exit", () => child.kill());
@@ -80,7 +78,10 @@ function startHelper(): Helper {
   const lines = createInterface({ input: child.stdout });
   // The first line is "ready", once the bindings are compiled; it answers the implicit first wait below.
   const ready = waitFor(answers, "ready", timedOut);
-  lines.once("line", watched.answered);
+  // A ready that comes after the helper timed out is ignored below, so it isn't logged as answered either.
+  lines.once("line", () => {
+    if (!stopping) watched.answered();
+  });
   lines.on("line", (line) => {
     if (!stopping) answers.shift()?.resolve(line);
   });
@@ -243,11 +244,9 @@ export async function busyUserInFront(): Promise<{ dispose: () => void }> {
   const [exe, script] = powershell("busy-user.ps1");
   // Under WSLg this process has no Windows pid; the helper's PowerShell lives as long as the test worker.
   const parent = wslg ? await user32("pid") : String(process.pid);
-  const child: ChildProcess = spawn(
-    exe,
-    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-ParentPid", parent],
-    { stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const child: ChildProcess = spawn(exe, [...POWERSHELL_FILE, script, "-ParentPid", parent], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   const watched = watchHelper("the busy-user window", child);
   let windowsPid: string | undefined;
   // A test that times out never reaches its own dispose: the window then goes with the test worker, not seconds later
@@ -272,6 +271,8 @@ export async function busyUserInFront(): Promise<{ dispose: () => void }> {
         if (!late) reject(new Error(`The busy-user window ${watched.state()}`));
       });
       createInterface({ input: child.stdout! }).once("line", (line) => {
+        // Too late: it is being stopped and its failure reported, so it must not open as if in time.
+        if (late) return;
         clearTimeout(timer);
         watched.answered();
         const [, handle, pid] = line.split(" ");

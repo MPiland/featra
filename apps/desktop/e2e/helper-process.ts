@@ -14,6 +14,8 @@ const KEPT_STDERR = 4_000;
 export const SLOW_ANSWER_MS = 5_000;
 /** How long listing the helper's children and the busiest processes may take, on a machine that is already slow. */
 const LIST_TIMEOUT_MS = 10_000;
+/** Windows PowerShell's arguments before a helper's script path: no profile, no prompts, any execution policy. */
+export const POWERSHELL_FILE = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"] as const;
 
 export interface WatchedHelper {
   /** Its pid, whether it is still running or how it ended, after how long, then its stderr. */
@@ -34,9 +36,12 @@ const LIST_SCRIPT = (pid: number) =>
 
 function run(file: string, args: string[]): Promise<string> {
   return new Promise((resolve) => {
-    execFile(file, args, { encoding: "utf8", timeout: LIST_TIMEOUT_MS, windowsHide: true }, (error, stdout) =>
-      resolve(error ? `They couldn't be listed: ${error.message.split("\n")[0]}` : stdout.trim()),
-    );
+    execFile(file, args, { encoding: "utf8", timeout: LIST_TIMEOUT_MS, windowsHide: true }, (error, stdout) => {
+      if (!error) resolve(stdout.trim());
+      // A timed-out command's message is the whole command line: say what happened instead.
+      else if (error.killed) resolve(`They couldn't be listed: it didn't finish within ${LIST_TIMEOUT_MS / 1000} s.`);
+      else resolve(`They couldn't be listed: ${error.message.split("\n")[0]}`);
+    });
   });
 }
 
@@ -71,6 +76,9 @@ export function watchHelper(name: string, child: ChildProcess, now: () => number
         return new Error(report);
       }
       const listed = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", LIST_SCRIPT(child.pid)]);
+      // Listing can take seconds: one that ended meanwhile is reported as it ended, and its pid, which Windows may have
+      // given another process by now, isn't killed.
+      if (ended !== undefined) return new Error(`${message}: ${name} ${state()}\n${listed}`);
       // Its children too: a compiler Add-Type started would otherwise outlive it.
       await run("taskkill", ["/PID", String(child.pid), "/T", "/F"]);
       child.kill();

@@ -5349,3 +5349,13 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   and an exit code without stderr. `e2e-helper-steps.test.ts` runs the real `user32-helper.ps1` on Windows; against
   the old script its stderr was empty ("expected [ '' ] to deeply equal [ StringMatching{…}, …(3) ]"). Both pass now.
 - No ADR: a test-harness diagnostic. No CHANGELOG line: nothing a user sees changed.
+- **Review fixes:** a busy-user line that came while the timed-out window was being reported resolved the wait, so
+  the failure was lost and the window was then killed under the running test: the line is now ignored once it is
+  late. A helper that ended while its processes were listed (up to 10 s) was still `taskkill /T`ed by its pid, which
+  Windows may have reused: the end is checked again first. A ready that came after the timeout was logged as
+  answered, and a listing that timed out gave the whole command line; both fixed. With the code before these fixes,
+  the four new tests in `e2e-helper-start.test.ts` failed: 'pending' instead of the busy-user failure; "was still
+  running" and a taskkill for a helper that had exited; an "answered after 15000 ms" log; and "Command failed:
+  powershell.exe ...". A new case covers that a timeout on any command, not only ready, stops the helper and the next
+  call starts another. The PowerShell arguments are one constant, `POWERSHELL_FILE`. Under WSLg the start-failure
+  stop isn't covered (`child.kill()` ends only the interop stand-in), and busy-user.ps1's steps have no unit test.

@@ -61,5 +61,12 @@ Gate and E2E (Ubuntu) passed in the same run. This is the harness, not product c
   say: it kept no stderr. The helpers now write timed steps to stderr, and a helper that doesn't answer is reported
   with its state, exit code, stderr, child processes and the busiest processes, then stopped with its children, so the
   next failure names the slow step. A helper that failed to start is dropped and stopped, so it no longer shows as a
-  teardown leak: proved by `e2e-helper-start.test.ts` against the real `foreground.ts`. The 15 s wait is unchanged
-  (see decisions.md, 2026-12-22). Evidence and fail-first output are in decisions.md.
+  teardown leak: proved on Windows by `e2e-helper-start.test.ts` against the real `foreground.ts`. Under WSLg it is
+  not covered: there `child.kill()` ends only WSL's interop stand-in, not the Windows PowerShell. The 15 s wait is
+  unchanged (see decisions.md, 2026-12-22). Evidence and fail-first output are in decisions.md.
+- Not covered by unit tests: busy-user.ps1's steps (only user32-helper.ps1's are, in `e2e-helper-steps.test.ts`) and
+  the WSLg path. `e2e-helper-steps.test.ts` runs only on Windows (the pre-commit run and Soak), not in the Ubuntu Gate.
+- Review fixes (PR #176): a busy-user line that comes while the window is being stopped is ignored, so the
+  failure isn't lost and the window isn't killed under a running test; a helper that ends while its processes are
+  listed isn't killed by its pid, which Windows may have given another process; a late ready isn't logged as
+  answered; a listing that times out says so. Each has a test that failed first.

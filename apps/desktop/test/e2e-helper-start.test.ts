@@ -28,11 +28,22 @@ const { LISTED, spawned, execFile } = vi.hoisted(() => {
   return {
     LISTED: listed,
     spawned: [] as FakeChild[],
-    execFile: vi.fn<(file: string, args: string[], options: object, done: (e: null, out: string) => void) => void>(
+    execFile: vi.fn<(file: string, args: string[], options: object, done: ExecDone) => void>(
       (file, _args, _options, done) => done(null, file === "powershell.exe" ? `${listed}\n` : ""),
     ),
   };
 });
+
+type ExecDone = (e: (Error & { killed?: boolean }) | null, out: string) => void;
+
+/** Holds the next listing of the helper's processes until the returned function lets it finish. */
+function holdListing(): () => void {
+  let done: ExecDone | undefined;
+  execFile.mockImplementationOnce((_file, _args, _options, d) => (done = d));
+  return () => done!(null, `${LISTED}\n`);
+}
+
+const taskkilled = () => execFile.mock.calls.some(([file]) => file === "taskkill");
 
 vi.mock("node:child_process", () => ({
   spawn: vi.fn<() => FakeChild>(() => {
@@ -139,6 +150,73 @@ describe("e2e harness: the user32 helper", () => {
       `e2e: the user32 helper answered after 7000 ms, slower than 5000 ms. Its stderr:\n${steps.trimEnd()}\n`,
     );
   });
+
+  it("that doesn't answer a command after ready is stopped too, and the next call starts a new one", async () => {
+    const asked = foreground.desktopState();
+    spawned[0]!.stdout.write("ready\n");
+    await expect(after(15_000, asked)).rejects.toThrow(
+      new Error(
+        `The user32 helper didn't answer "desktop" in 15000 ms: the user32 helper (pid 2868) was still running after ` +
+          `15000 ms. It wrote nothing to stderr.\n${LISTED}\nIt was stopped, with its child processes.`,
+      ),
+    );
+    expect(spawned[0]!.kill).toHaveBeenCalled();
+    const again = foreground.desktopState();
+    expect(spawned).toHaveLength(2);
+    answersDesktop(spawned[1]!);
+    spawned[1]!.stdout.write("ready\n");
+    await expect(after(0, again)).resolves.toMatchObject({ inputDesktop: "Default" });
+  });
+
+  it("whose ready comes after it timed out doesn't log it as answered", async () => {
+    const log = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const asked = foreground.desktopState();
+    const release = holdListing();
+    await vi.advanceTimersByTimeAsync(15_000);
+    spawned[0]!.stdout.write("ready\n");
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await expect(after(0, asked)).rejects.toThrow(/didn't answer "ready"/);
+    expect(log.mock.calls.filter(([text]) => String(text).includes("answered after"))).toEqual([]);
+  });
+});
+
+describe("e2e harness: a helper being reported", () => {
+  it("that ends while its processes are listed isn't killed by its pid, which may be another process's by then", async () => {
+    const { watchHelper } = await import("../e2e/helper-process.ts");
+    const child = new FakeChild();
+    const release = holdListing();
+    const report = watchHelper("the user32 helper", child as never, () => 900).failure("It didn't answer");
+    await vi.advanceTimersByTimeAsync(0);
+    child.end(0);
+    release();
+    await expect(report).resolves.toEqual(
+      new Error(
+        `It didn't answer: the user32 helper (pid 2868) exited with code 0 after 0 ms. It wrote nothing to stderr.\n` +
+          LISTED,
+      ),
+    );
+    expect(taskkilled()).toBe(false);
+  });
+
+  it("whose processes can't be listed in time says so, not the whole command line", async () => {
+    const { watchHelper } = await import("../e2e/helper-process.ts");
+    execFile.mockImplementationOnce((_file, _args, _options, done) =>
+      done(
+        Object.assign(new Error("Command failed: powershell.exe -NoProfile -Command $c = Get-CimInstance"), {
+          killed: true,
+        }),
+        "",
+      ),
+    );
+    const report = await watchHelper("the user32 helper", new FakeChild() as never, () => 0).failure(
+      "It didn't answer",
+    );
+    expect(report.message).toBe(
+      "It didn't answer: the user32 helper (pid 2868) was still running after 0 ms. It wrote nothing to stderr.\n" +
+        "They couldn't be listed: it didn't finish within 10 s.\nIt was stopped, with its child processes.",
+    );
+  });
 });
 
 describe("e2e harness: the busy-user window", () => {
@@ -157,6 +235,27 @@ describe("e2e harness: the busy-user window", () => {
       ["/PID", "2868", "/T", "/F"],
       expect.anything(),
       expect.anything(),
+    );
+  });
+
+  it("whose line comes while it is being stopped for not opening fails, and isn't used", async () => {
+    const opening = foreground.busyUserInFront();
+    let outcome: unknown = "pending";
+    opening.then(
+      () => (outcome = "opened"),
+      (e: unknown) => (outcome = e),
+    );
+    const release = holdListing();
+    await vi.advanceTimersByTimeAsync(15_000);
+    spawned[0]!.stdout.write("busy 1234 5678\n");
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outcome).toEqual(
+      new Error(
+        "The busy-user window didn't open in 15 s: the busy-user window (pid 2868) was still running after 15000 ms. " +
+          `It wrote nothing to stderr.\n${LISTED}\nIt was stopped, with its child processes.`,
+      ),
     );
   });
 
