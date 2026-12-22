@@ -108,3 +108,4 @@ quit. The cause is not known: something keeps the app from exiting, or the close
   `uncaughtException` handler, so a throw in a quit handler would show Electron's modal error box and hold the main
   thread with no "Quitting" line, which would fit run 50947865068 (not shown). The inspector path is proved against real Electron
   (`failure-evidence.spec.ts`).
+- 2026-12-22: the user merged PR #173 with this card kept open until a hang caught with these diagnostics shows the cause.
