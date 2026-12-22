@@ -252,4 +252,21 @@ describe("BUG-86: a close while app settings are being saved", () => {
     await settled();
     expect(win.calls).toEqual(["close", "hide"]);
   });
+
+  it("a close during a later save is held and tried again too", async () => {
+    const { lc, win } = setup({ platform: "darwin" });
+    const first = deferred();
+    lc.holdCloseUntil(first.promise);
+    expect(win.tryClose()).toBe("kept");
+    first.resolve();
+    await settled();
+    expect(win.calls).toEqual(["close", "hide"]);
+    win.show();
+    const second = deferred();
+    lc.holdCloseUntil(second.promise);
+    expect(win.tryClose()).toBe("kept");
+    second.resolve();
+    await settled();
+    expect(win.calls).toEqual(["close", "hide", "show", "close", "hide"]);
+  });
 });
