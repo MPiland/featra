@@ -8,6 +8,7 @@ import { atReviewSize } from "./ux-shot.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { openView } from "./nav.ts";
+import { removeWorktree } from "./side-worktree.ts";
 
 /**
  * STORY-15: a started feature's bar says what it stands for, and a story added after Start shows as added scope. The
@@ -63,7 +64,7 @@ test("A started feature's bar shows its breakdown on focus, and a story added af
       git(side, "add", "-A");
       git(side, "commit", "-q", "-m", "STORY-3: added");
     } finally {
-      git(repo.dir, "worktree", "remove", "--force", side);
+      await removeWorktree(repo.dir, side);
     }
 
     // AC4: the Scope cell says what was added, and the story row says it was added.

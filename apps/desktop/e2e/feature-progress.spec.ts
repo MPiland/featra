@@ -7,6 +7,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { openView } from "./nav.ts";
+import { removeWorktree } from "./side-worktree.ts";
 
 /**
  * STORY-24: a feature's progress pane, from the Dev Lead chat that drafted it and from its row in Work. The real app,
@@ -57,7 +58,7 @@ test("Feature progress opens beside the chat and in Work, follows the cards live
       git(side, "add", "-A");
       git(side, "commit", "-q", "-m", "STORY-3: added");
     } finally {
-      git(repo.dir, "worktree", "remove", "--force", side);
+      await removeWorktree(repo.dir, side);
     }
     await expect(stories.getByRole("button", { name: "STORY-3 Share the draft" })).toBeVisible({ timeout: 30_000 });
     await expect(progress).toContainText("+1 added: 1 story");

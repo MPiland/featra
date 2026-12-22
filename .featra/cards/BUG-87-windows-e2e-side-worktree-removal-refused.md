@@ -1,0 +1,69 @@
+---
+id: BUG-87
+type: bug
+title: "Windows E2E: removing a test's side worktree is refused"
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: claude/bug-87-side-worktree-locked
+pr: null
+created: 2026-12-22T23:30:00Z
+history:
+  - at: 2026-12-22T23:30:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+On Windows, an e2e test's own `git worktree remove --force` can fail with "failed to delete …-side: Permission denied"
+while another process still uses that folder. The test then fails although the app did nothing wrong.
+
+Seen on PR #178 (run 51191241473, head 64825dcc, E2E Windows): `uat-failure.spec.ts:27`, in `commitOnBranch`
+(`uat-journey.ts`). Nothing in that PR touches e2e.
+
+## Acceptance criteria
+
+- [x] What held the folder is named from evidence, or the card says it couldn't be
+- [x] A test's side worktree is removed even when a process holds the folder briefly, in one shared helper that every
+      spec uses
+- [x] A removal that stays refused still fails the test, with git's reason
+
+## Tasks
+
+- [x] Find what held the folder in run 51191241473
+- [x] One shared helper, and every spec's removal through it
+- [x] Unit test with real git and a real holder, failing on the old direct call
+- [ ] Windows soak of the specs that remove a side worktree
+
+## Notes
+
+- BUG-66 hit the same line of the same spec with another failure: a 60 s timeout. Since its fix the app commits UAT
+  writes in whichever checkout has the feature's branch, so the app's own git may be running in the side worktree while
+  the test removes it. Checked below.
+- **The holder in run 51191241473 couldn't be named.** Nothing in its artifacts lists processes. What is known:
+  - The app was writing FEAT-2's card in that worktree during the removal. Its log has "UAT can't start the Tester on
+    FEAT-2: ENOENT … .featra-tmp" at 23:02:49.739Z. That write comes before the app's `git commit`, and nothing runs
+    git after it fails, so the app's commit wasn't the holder in this run.
+  - Local probes on Windows 11 with git 2.55: open Node handles, the app's file watches and git's housekeeping never
+    caused a refusal. A card written during the removal can (10 of 780), but git then says "Directory not empty".
+  - Any process whose working folder is the worktree gives CI's exact message. What is left as the holder is a
+    short-lived process, or a program outside the test such as a virus scanner. Neither is shown.
+- **The app's own commit can cause the same failure in other runs.** A `git commit` in the worktree, made as the app
+  makes it, gave "Permission denied" and left an empty folder in 3 of 360 removals. The app needs that commit
+  (BUG-66) and it takes about 0.2 s, so this isn't a handle kept too long, and no product change is made.
+- After any refusal git has already dropped the worktree's registration, so a second `git worktree remove` fails with
+  "is not a working tree". The helper (`apps/desktop/e2e/side-worktree.ts`) removes what git left instead, for about
+  2 s, and writes a line to the run's output each time it was needed.
+- `review-feature.spec.ts` removes its Dev Lead's worktree without `--force`. Nothing said it was on purpose; it is
+  kept, because git then refuses if an uncommitted edit would be lost.
+- Fail-first, `apps/desktop/test/e2e-side-worktree.test.ts` on Windows with the old direct call: 3 failed, 2 passed,
+  with "error: failed to delete '…/side': Permission denied". With the helper: 5 passed.

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseCard, serializeCard, setStatus } from "@featra/work-format";
@@ -8,6 +8,7 @@ import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { choose, dropdown } from "./dropdown.ts";
+import { removeWorktree } from "./side-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { openView } from "./nav.ts";
 
@@ -24,7 +25,7 @@ const BRANCH = "feature/2-shaping";
 const CARD = ".featra/cards/BUG-1-loses-focus.md";
 
 /** Commits on the feature's branch, as a session's work would, without checking it out here. */
-function commitOnBranch(dir: string, message: string, files: Record<string, string>) {
+async function commitOnBranch(dir: string, message: string, files: Record<string, string>) {
   const tree = mkdtempSync(join(tmpdir(), "featra-bug-fix-"));
   try {
     git(dir, "worktree", "add", "-q", "--detach", tree, BRANCH);
@@ -33,8 +34,7 @@ function commitOnBranch(dir: string, message: string, files: Record<string, stri
     git(tree, "commit", "-q", "-m", message);
     git(dir, "update-ref", `refs/heads/${BRANCH}`, git(tree, "rev-parse", "HEAD"));
   } finally {
-    git(dir, "worktree", "remove", "--force", tree);
-    rmSync(tree, { recursive: true, force: true });
+    await removeWorktree(dir, tree);
   }
 }
 const bugOnBranch = (dir: string) => parseCard(git(dir, "show", `${BRANCH}:${CARD}`));
@@ -83,7 +83,7 @@ test("A bug's fix is checked on its branch: it fails, then passes once fixed, an
 
     // A first try at the fix moves it to Acceptance; the checks run at that commit and fail, with their output.
     const acceptance = setStatus(bugOnBranch(repo.dir), "Acceptance", "dev-lead", new Date().toISOString());
-    commitOnBranch(repo.dir, "Try a fix", { "try.txt": "tried\n", [CARD]: serializeCard(acceptance) });
+    await commitOnBranch(repo.dir, "Try a fix", { "try.txt": "tried\n", [CARD]: serializeCard(acceptance) });
     await work.getByRole("button", { name: "Shaping", exact: true }).click();
     await work
       .getByRole("row", { name: /Loses focus/ })
@@ -98,7 +98,7 @@ test("A bug's fix is checked on its branch: it fails, then passes once fixed, an
     await uxShot(page, "feat12-bug-checks-failed", card);
 
     // The fix lands on the branch: the checks run again at it and pass, and the bug is Verified.
-    commitOnBranch(repo.dir, "Fix focus", { "fixed.txt": "fixed\n" });
+    await commitOnBranch(repo.dir, "Fix focus", { "fixed.txt": "fixed\n" });
     await expect(section.getByRole("status")).toContainText("Checks passed", { timeout: 30_000 });
     await expect(card.getByRole("list", { name: "Evidence" })).toContainText("Verified: yes");
     await expect
