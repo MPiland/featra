@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-50-windows-server-silent
-pr: null
+pr: 175
 created: 2026-11-30T13:52:30Z
 history:
   - at: 2026-11-30T13:52:30Z
@@ -56,7 +56,7 @@ server process looks stalled, or its timers and socket writes don't run.
 
 - [ ] The cause is found and recorded in Notes with timings: what the server process is doing while it sends nothing
       (a blocked event loop, a paused process, or writes held up). A regression test fails before the fix.
-- [ ] `inbox.spec.ts` and `proof-preview.spec.ts` pass 20 E2E (Windows) runs in a row, with their assertions and waits
+- [x] `inbox.spec.ts` and `proof-preview.spec.ts` pass 20 E2E (Windows) runs in a row, with their assertions and waits
       unchanged.
 
 ## Tasks
@@ -81,3 +81,8 @@ server process looks stalled, or its timers and socket writes don't run.
   first 5 s wait. The stall line now gives the CPU the process used and the stall's start in UTC ("The server was
   blocked for 1200 ms (CPU 12 ms of it, from 10:00:00.250 UTC)"), and soak runs keep each launch's log, so the next
   failure says whether the process was working or waiting. See decisions.md, 2026-12-22.
+- **Soak 51116675721 (2026-12-22, commit 69aab63a):** `inbox.spec.ts`, `proof-preview.spec.ts`, `setup.spec.ts` and
+  `review-draft.spec.ts` on Windows, 20 runs each, 140 passed, 0 failed, assertions and waits unchanged. Its 160
+  launch logs already carry the new detail: "The server was blocked for 1585 ms (CPU 16 ms of it, from 17:09:35.060
+  UTC)", with the app blocked for 1129 ms (CPU 109 ms of it, from 17:09:34.527 UTC) in the same launch. The server
+  was barely running while it was blocked, so its own work didn't hold it.

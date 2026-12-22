@@ -5344,3 +5344,5 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `soak-plan.test.ts > keeps each e2e launch's log` failed: no `FEATRA_E2E_LOG_DIR` in the soak job.
 - **Not fixed:** nothing in Featra causes the pause, and no product change is made, so no CHANGELOG line. The cards
   stay open until a failure is read with the new line. No ADR: logging only.
+- **Proof:** soak 51116675721, the four specs on Windows x20, 140 passed. Its logs already show a server stall the
+  server barely ran through: "blocked for 1585 ms (CPU 16 ms of it)", with the app blocked 1129 ms at the same time.
