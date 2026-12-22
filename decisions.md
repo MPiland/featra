@@ -5201,3 +5201,27 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - BUG-8 is the same race, in `work-list.test.tsx` AC1 on "Cards and the feature list": the same fix covers it.
 - No ADR: `aria-busy` while loading follows `Page`. No CHANGELOG line: nothing a user sees changed. No e2e change:
   Playwright's locators wait, so no soak.
+
+## 2026-12-21 — BUG-86: a close while the Close button is being saved follows the new choice (developer)
+
+- **Cause:** main applies a Close button change only once `settings.json` is saved (BUG-32: a failed save applies
+  nothing), so a close that came while the save was running read the old choice. In soak run 50884990369
+  (`settings.spec.ts` AC6, macOS) the test checked Quit and closed the window 4 ms later: on macOS `trayExists` is
+  always false, so the poll before the close didn't wait. By the test trace mapped onto `main.log`, `closeFromOs` ran
+  at about 19:58:10.717, while the save was still running: the close handler, still set to keep running, hid the
+  window. "Close button: quit" was logged at 10.719, when the save landed, and "Window hidden" at 10.728, since macOS
+  reports a hide a few ms after `hide()` (the earlier close in the same test: about 20 ms). So the window was hidden by
+  the stale choice, and nothing was stuck in a quit. In the same test the two earlier changes applied about 5 ms before
+  `check()` returned; this one landed during the close.
+- **Product:** a user can hit it too: a save that takes longer (a busy disk, or on Windows a file another program holds,
+  which the store retries) leaves a close that follows the old choice. **Fix:** the settings IPC (now its own module,
+  `settings-ipc.ts`) tells the lifecycle a save is running (`holdCloseUntil`); a close before it settles is held, then
+  tried again, so it follows what the save left: the choice just picked, or the one still stored if the save failed.
+  A quit (Cmd+Q, Exit) is never held.
+- **Test:** the spec now also waits for `settings.json` to say Quit before closing, as it already did for the tray
+  choice: the file has it only once main has the change, and a close from then on follows it. Its assertions and
+  existing waits are unchanged.
+- **Fail-first:** `close-while-saving.test.ts` holds the store's rename and closes during the save: before the fix,
+  5 of 6 failed (Quit then close hid the window on darwin, win32 and linux; keep running then close closed it; a failed
+  save didn't follow the stored choice). After: all pass.
+- No ADR: it keeps BUG-32's apply-after-save and only makes a close wait for it.

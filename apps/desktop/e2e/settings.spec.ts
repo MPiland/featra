@@ -93,6 +93,8 @@ test.describe("STORY-20: Settings", () => {
 
       await close.getByRole("radio", { name: "Quit" }).check();
       await expect.poll(() => trayExists(app)).toBe(false);
+      // macOS never has a tray, so the poll above doesn't wait: main has the choice once it is saved (BUG-86).
+      await expect.poll(async () => (await readSettings(profile.dir)).closeButton).toBe("quit");
       const gone = exited(app);
       await closeFromOs(app);
       expect(await gone).toBe(0);

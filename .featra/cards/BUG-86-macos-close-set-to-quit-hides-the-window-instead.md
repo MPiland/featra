@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-86-macos-close-quit
 pr: null
 created: 2026-12-21T22:30:00Z
 history:
@@ -52,15 +52,15 @@ closed for real, with something else then keeping the app from quitting.
 
 ## Acceptance criteria
 
-- [ ] The cause is found and recorded in Notes. A regression test fails before the fix.
+- [x] The cause is found and recorded in Notes. A regression test fails before the fix.
 - [ ] On macOS, with the Close button set to Quit, closing the window quits Featra every time, including right after
       the setting changes.
 - [ ] The spec passes 20 macOS runs in a row, with its assertions and waits unchanged.
 
 ## Tasks
 
-- [ ] Find why the close hid the window, or why the app didn't quit after it closed
-- [ ] Fix it without weakening the test
+- [x] Find why the close hid the window, or why the app didn't quit after it closed
+- [x] Fix it without weakening the test
 
 ## Notes
 
@@ -69,3 +69,12 @@ closed for real, with something else then keeping the app from quitting.
   `electron-85-logs/main.log` and the window screenshot.
 - Found by BUG-47/BUG-84's developer while soaking PR #171; not fixed there (outside its scope). It passed in the other
   8 macOS full-suite soaks x3 on that branch.
+- Cause: main applies a Close button change only once `settings.json` is saved, so a close during the save read the
+  old choice and hid the window. The test closed about 4 ms after checking Quit (on macOS the `trayExists` poll doesn't
+  wait); mapped onto `main.log`, the close ran at about 19:58:10.717, the save landed at 10.719 ("Close button: quit"),
+  and macOS reported the hide at 10.728. A slow save (busy disk, or on Windows a held file) does the same for a user.
+- Fix: a close while app settings are being saved is held until the save settles, then follows what it left
+  (`holdCloseUntil` in `lifecycle.ts`, called from the new `settings-ipc.ts`). The spec also waits for the file to say
+  Quit before closing, as it already did for the tray choice; its assertions and existing waits are unchanged.
+- Fail-first: `apps/desktop/test/close-while-saving.test.ts` failed 5 of 6 before the fix (Quit then close hid the
+  window on darwin, win32 and linux), and passes after.
