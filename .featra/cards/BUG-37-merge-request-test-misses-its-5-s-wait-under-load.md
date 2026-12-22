@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-37-merge-request-wait
-pr: null
+pr: 174
 created: 2026-11-19T21:45:00Z
 history:
   - at: 2026-11-19T21:45:00Z
