@@ -56,3 +56,4 @@ ready, New).
   reported with its state, exit code, stderr, child processes and the busiest processes, then stopped with its
   children, so the next failure names the slow step. The root cause of the stall itself is still open, so the first
   criterion stays unticked. The 15 s wait and every assertion are unchanged (see decisions.md, 2026-12-22).
+- 2026-12-22: the user merged PR #176 with this card kept open until a failure caught with these diagnostics names the stalled step.

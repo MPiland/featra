@@ -70,3 +70,4 @@ Gate and E2E (Ubuntu) passed in the same run. This is the harness, not product c
   failure isn't lost and the window isn't killed under a running test; a helper that ends while its processes are
   listed isn't killed by its pid, which Windows may have given another process; a late ready isn't logged as
   answered; a listing that times out says so. Each has a test that failed first.
+- 2026-12-22: the user merged PR #176 with this card kept open until a failure caught with these diagnostics names the stalled step.
