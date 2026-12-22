@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-11-27-windows-helpers
+pr: "176"
 created: 2026-11-09T16:30:00Z
 history:
   - at: 2026-11-09T16:30:00Z

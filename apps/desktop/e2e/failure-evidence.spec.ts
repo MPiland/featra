@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { exited, launch, tempUserData } from "./app.ts";
-import { closeLeftRunning, keptFiles } from "./evidence.ts";
+import { closeLeftRunning, keptFiles, MAIN_STATE } from "./evidence.ts";
 import { expect, test } from "./fixtures.ts";
+import { askInspector } from "./inspector-probe.ts";
 import { readZip } from "./zip.ts";
 
 /**
@@ -77,6 +78,28 @@ test("BUG-31: a test stopped while the app runs keeps the app's log, with the ma
     const text = await readFile(kept[0] ?? "", "utf8");
     expect(text).toMatch(/Featra \S+ started \(/);
     expect(text).toContain("Server listening");
+  } finally {
+    await profile.dispose();
+  }
+});
+
+test("BUG-84: a running app's main process answers through its own inspector, on a connection of the harness's", async () => {
+  const profile = await tempUserData();
+  try {
+    const { app, page } = await launch(profile.dir);
+    try {
+      await page.getByRole("banner").waitFor();
+      // Playwright launches Electron with --inspect=0: the port bound is the one the harness asks once Playwright's
+      // connection is gone (evidence.ts).
+      const port = await app.evaluate(() => process.debugPort);
+      expect(port).toBeGreaterThan(0);
+
+      const answer = await askInspector(port, MAIN_STATE);
+
+      expect(answer).toMatch(/; quit: not asked to quit$/);
+    } finally {
+      await app.close();
+    }
   } finally {
     await profile.dispose();
   }
