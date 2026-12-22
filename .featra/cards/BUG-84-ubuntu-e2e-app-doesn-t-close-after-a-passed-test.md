@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: claude/bug-47-84-e2e-app-close
-pr: 171
+branch: claude/bug-84-app-quit-hang
+pr: 173
 created: 2026-12-21T17:00:00Z
 history:
   - at: 2026-12-21T17:00:00Z
@@ -80,4 +80,32 @@ quit. The cause is not known: something keeps the app from exiting, or the close
   the hang.
 - Soak 50884990369 (macOS, `settings.spec.ts:85`) failed otherwise: with the Close button set to Quit, a window close
   logged "Window hidden" and the app did not exit; its close at teardown quit at once. Not this bug; reported for its
-  own card.- 2026-12-21: the user merged PR #171 with this card kept open until a failure shows the app-side cause.
+  own card.
+- 2026-12-21: the user merged PR #171 with this card kept open until a failure shows the app-side cause.
+- **Third hang, first with the probe** (CI run 50947865068, E2E (macOS), `start-story.spec.ts:16`, test 94): "Close
+  context" 4.26 s to 34.51 s, `main.log` ends at "Server: Page connected", no "Quitting". The probe failed in 3 ms
+  because Playwright's close had already dropped its connection to the main process: it evaluates `app.quit()`, then
+  closes that connection, then waits for the exit (Electron's stderr has Node's "Debugger ending on ws://…"). So that
+  probe could never answer in a hang. No stacks: `sample` ran into its 15 s limit (the close ended 15.2 s after the
+  probe) and the error was swallowed.
+- **What it suggests, not proven:** the server (a running one is listed as "Electron" with no `--type`) had exited,
+  and a zombie, 9284, stayed in the group. The server exits when main's `before-quit` closes its IPC channel, and Node
+  reaps it on main's event loop, which also writes the log. So `before-quit` likely ran and main's event loop then
+  stopped. The zombie's parent wasn't recorded, so this is not the cause yet.
+- **Not BUG-86's cause:** there main's loop kept running ("Window hidden" after the close) and its quit at teardown
+  took 0.2 s. Separate code paths (BUG-86: `lifecycle.ts`, `ipc.ts`, settings; this: main's quit handlers).
+- **Next hang names more** (branch `claude/bug-84-app-quit-hang`): the app keeps its quit steps in memory
+  (`src/quit-path.ts`: `before-quit`, window close and closed, `will-quit`, each flush the exit waits on, `exit`); the
+  harness asks the main process for them, and what its loop waits on, through its Node inspector on its own
+  connection (`e2e/inspector-probe.ts`), so "didn't answer within 3 s" means main's thread isn't running JavaScript.
+  The message also says why the stacks are missing and gives each process's state and parent (`ps`), so a zombie
+  shows with its parent.
+- **Soak with the new diagnostics, no hang:** full e2e suite x3 on PR #173's branch, macOS 50960305086, 50960309065,
+  50960313766 and Ubuntu 50960317408, 50960321134, all passed; PR CI 50960507273 green on all three OSes. Cause still
+  unknown; the next hang will name how far the quit got.
+- **After review:** `before-quit` notes the quit's start first, then each of its calls as it returns
+  (`src/quit-handlers.ts`), so a quit stuck inside one names it. To check with the next `sample`: main has no
+  `uncaughtException` handler, so a throw in a quit handler would show Electron's modal error box and hold the main
+  thread with no "Quitting" line, which would fit run 50947865068 (not shown). The inspector path is proved against real Electron
+  (`failure-evidence.spec.ts`).
+- 2026-12-22: the user merged PR #173 with this card kept open until a hang caught with these diagnostics shows the cause.

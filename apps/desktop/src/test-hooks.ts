@@ -43,6 +43,8 @@ export interface TestHooks {
   updates: UpdateRecord;
   tray?: Tray;
   trayMenu?: Menu;
+  /** How far a quit got (BUG-84, quit-path.ts), for the e2e harness to read from an app that doesn't close. */
+  quit?: () => string;
 }
 
 /**
