@@ -6,16 +6,29 @@
  * itself runs on the main thread, so no answer means the main thread isn't running JavaScript.
  */
 
-/** Evaluates `expression` in the main process listening on inspector `port`, and resolves with its string value. */
-export async function askInspector(port: number, expression: string, host = "127.0.0.1"): Promise<string> {
-  const targets = (await (await fetch(`http://${host}:${port}/json/list`)).json()) as {
-    webSocketDebuggerUrl?: string;
-  }[];
+/** How long the inspector has to answer, unless the caller gives up first. */
+const ANSWER_MS = 3_000;
+
+/**
+ * Evaluates `expression` in the main process listening on inspector `port`, and resolves with its string value. Gives
+ * up, closing its connection, after `ms` or once `signal` aborts.
+ */
+export async function askInspector(
+  port: number,
+  expression: string,
+  { host = "127.0.0.1", ms = ANSWER_MS, signal }: { host?: string; ms?: number; signal?: AbortSignal } = {},
+): Promise<string> {
+  const limit = AbortSignal.timeout(ms);
+  const until = signal ? AbortSignal.any([signal, limit]) : limit;
+  const listed = await fetch(`http://${host}:${port}/json/list`, { signal: until });
+  const targets = (await listed.json()) as { webSocketDebuggerUrl?: string }[];
   const url = targets.find((t) => t.webSocketDebuggerUrl)?.webSocketDebuggerUrl;
   if (!url) throw new Error("its inspector lists no target");
+  until.throwIfAborted();
   const socket = new WebSocket(url);
   try {
     return await new Promise<string>((resolve, reject) => {
+      until.addEventListener("abort", () => reject(new Error(`its inspector didn't answer: ${String(until.reason)}`)));
       socket.addEventListener("error", () => reject(new Error("its inspector's connection failed")));
       socket.addEventListener("close", () => reject(new Error("its inspector closed the connection")));
       socket.addEventListener("open", () => {

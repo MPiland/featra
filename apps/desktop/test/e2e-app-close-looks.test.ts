@@ -1,4 +1,6 @@
 import { EventEmitter } from "node:events";
+import { createServer, type Server } from "node:http";
+import { createServer as createTcpServer, type Socket } from "node:net";
 import { close as closeInspector, open as openInspector, url as inspectorUrl } from "node:inspector";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -29,14 +31,22 @@ const dropped = new Error(
 );
 const playwrightGone = { evaluate: async () => Promise.reject(dropped) };
 
+/** `server`, listening on a free port of this machine. */
+async function listening<S extends Server | ReturnType<typeof createTcpServer>>(server: S) {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port: at } = server.address() as { port: number };
+  return { server, port: at, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+}
+
 describe("asking a hung app's main process (BUG-84)", () => {
   it("asks through the app's inspector once Playwright's connection has closed, with how far its quit got", async () => {
     globalThis.featraTest = { quit: () => "before-quit +0 ms, window close +2 ms" } as never;
+    const pending = setTimeout(() => {}, 60_000);
 
-    const answer = await askMain(playwrightGone as never, Promise.resolve(port));
+    const answer = await askMain(playwrightGone as never, Promise.resolve(port)).finally(() => clearTimeout(pending));
 
     expect(answer).toMatch(/; quit: before-quit \+0 ms, window close \+2 ms$/);
-    expect(answer).not.toMatch(/^nothing;/); // this process's event loop has the inspector's socket at least
+    expect(answer).toMatch(/(^|, )Timeout ×[1-9]\d*[,;]/); // the timer above, which its event loop waits on
   });
 
   it("says the quit isn't known in a process without Featra's quit path", async () => {
@@ -58,6 +68,35 @@ describe("asking a hung app's main process (BUG-84)", () => {
     await expect(askMain(playwrightGone as never, Promise.resolve(closedPort))).rejects.toThrow(
       /^electronApplication\.evaluate: Target page, context or browser has been closed; through its inspector: fetch failed/,
     );
+  });
+
+  it("gives up, closing its connection, when the inspector doesn't list its targets in time", async () => {
+    const silent = await listening(createServer(() => {}));
+
+    await expect(askInspector(silent.port, MAIN_STATE, { ms: 50 })).rejects.toThrow(/timeout/i);
+    await silent.close();
+  });
+
+  it("closes its connection to the inspector once the caller gives up", async () => {
+    // An inspector that lists a target, then takes the connection and never answers on it.
+    const taken: Socket[] = [];
+    const mute = await listening(createTcpServer((socket) => void taken.push(socket)));
+    const lists = await listening(
+      createServer((_req, res) => {
+        res.end(JSON.stringify([{ webSocketDebuggerUrl: `ws://127.0.0.1:${mute.port}/mute` }]));
+      }),
+    );
+    const caller = new AbortController();
+
+    const asking = askInspector(lists.port, MAIN_STATE, { signal: caller.signal, ms: 60_000 });
+    const connected = await new Promise<Socket>((resolve) => mute.server.once("connection", resolve));
+    const ended = new Promise<void>((resolve) => connected.once("close", () => resolve()));
+    caller.abort(new Error("too late"));
+
+    await expect(asking).rejects.toThrow("its inspector didn't answer: Error: too late");
+    await ended;
+    for (const socket of taken) socket.destroy();
+    await Promise.all([mute.close(), lists.close()]);
   });
 
   it("asks through Playwright while its connection is up", async () => {
@@ -127,9 +166,52 @@ describe("a hung app's processes (BUG-84)", () => {
         noStacks: "sample didn't finish within 15 s",
         states: ["9280 Ss, parent 9279", "9284 Z, parent 9280"],
       });
+      expect(
+        hungMessage({ exited: false, held, main: "Timeout ×1", noStates: "ps failed: ps: illegal option" }, undefined),
+      ).toBe(
+        "The app didn't close within 15 s, so it was ended: its process was still running; it kept no log; its main process answered, waiting on: Timeout ×1. Still in its process group: 9280 Electron; 9284 <defunct>. Their states couldn't be read: ps failed: ps: illegal option.",
+      );
       expect(hungMessage(outcome as never, "2026-12-22T01:55:26.584Z Server: Page connected")).toBe(
         "The app didn't close within 15 s, so it was ended: its process was still running; its log ends with \"2026-12-22T01:55:26.584Z Server: Page connected\"; asking its main process failed: Error: Target closed; its threads' stacks couldn't be read: sample didn't finish within 15 s. Still in its process group: 9280 Electron; 9284 <defunct>. Their states: 9280 Ss, parent 9279; 9284 Z, parent 9280.",
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("stops asking a main process that doesn't answer in time, and says why ps couldn't give the states", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const proc = Object.assign(new EventEmitter(), { pid: 9280, exitCode: null, signalCode: null });
+      const close = () => new Promise<void>((resolve) => proc.once("exit", () => resolve()));
+      const os = {
+        group: () => ["9280 Electron"],
+        stacks: () => true,
+        states: () => "ps failed: ps: illegal option",
+        end: () => void proc.emit("exit", null, "SIGKILL"),
+      };
+      let asked: AbortSignal | undefined;
+      const probe = async (signal: AbortSignal) => {
+        asked = signal;
+        return new Promise<string>(() => {});
+      };
+
+      const closing = closeWithin(close, proc as never, { os, probe, stacksPath: "electron-1-stacks.txt" });
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(asked?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(3_000);
+      const outcome = await closing;
+
+      expect(asked?.aborted).toBe(true);
+      expect(outcome).toEqual({
+        kind: "hung",
+        exited: false,
+        held: ["9280 Electron"],
+        main: undefined,
+        stacks: "electron-1-stacks.txt",
+        noStacks: undefined,
+        states: undefined,
+        noStates: "ps failed: ps: illegal option",
+      });
     } finally {
       vi.useRealTimers();
     }

@@ -5168,10 +5168,22 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Fail-first:** `test/quit-path.test.ts` and `test/e2e-app-close-looks.test.ts` fail on origin/main: the modules and
   exports they test don't exist. The looks test asks a real Node inspector, its own process's. The existing close
   tests pass unchanged.
-- **No CHANGELOG line, no ADR:** e2e diagnostics: the app keeps its quit steps in memory, read only in e2e runs; users see no change.
+- **No CHANGELOG line, no ADR:** e2e diagnostics: the app keeps its quit steps in memory, read only in e2e runs;
+  users see no change.
 - **Soak, no hang:** full e2e suite x3, macOS 50960305086, 50960309065, 50960313766; Ubuntu 50960317408,
   50960321134; all passed. PR #173 CI 50960507273 green on all three OSes. BUG-84 stays open until a hang is caught
   with these diagnostics.
+- **After review: the quit's start is noted first.** `before-quit` noted its start last, after the lifecycle, the
+  server's stop, the stall watch and "Quitting", so a call there that threw or never returned left "not asked to quit".
+  Main's quit handlers move to `src/quit-handlers.ts`: the start is noted first, then each call as it returns
+  (`lifecycle`, `server stop asked`, `stalls stopped`, `logged`), so the last step noted names the call it stopped
+  after (`test/quit-handlers.test.ts` failed on the old order). To check with the next `sample`: main has no
+  `uncaughtException` handler, so a throw in a quit handler shows Electron's modal error box and holds the main thread,
+  with no "Quitting" line, which would fit run 50947865068 (not shown). The stacks would show the dialog's run loop.
+- **The inspector path, proved against Electron.** `failure-evidence.spec.ts` asks a running app through its own
+  inspector, at `process.debugPort`, and gets "…; quit: not asked to quit": the port is the bound one under
+  `--inspect=0`, the inspector listens, and `featraTest` is reached. The probe gives up after 3 s or when the harness
+  does, closing its connection, and a `ps` that fails is named in the message like a stacks tool.
 
 ## 2026-12-21 — BUG-10: settings.spec waits for each settings file to be saved (developer)
 

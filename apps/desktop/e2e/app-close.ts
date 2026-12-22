@@ -24,7 +24,8 @@ export type CloseOutcome =
    * still in its process group, which Electron started and which hold its output (macOS and Linux); `main`: what its
    * main process answered (what it waits on), or the error asking it met, if it answered in time; `stacks`: the file
    * its threads' stacks were written to, if they could be, else `noStacks`, why not; `states`: each still-running
-   * process's state and parent, as `ps` gives them (a zombie, `Z`, is one its parent hasn't reaped).
+   * process's state and parent, as `ps` gives them (a zombie, `Z`, is one its parent hasn't reaped), else `noStates`,
+   * why not.
    */
   | {
       kind: "hung";
@@ -34,6 +35,7 @@ export type CloseOutcome =
       stacks?: string;
       noStacks?: string;
       states?: string[];
+      noStates?: string;
     };
 
 /** A hung app's main process's answer: what it is waiting on, or the error asking it met. */
@@ -45,16 +47,19 @@ export interface AppProcesses {
   group: (pid: number) => string[];
   /** Writes the stacks of `pid`'s threads to `path`: true, or why they couldn't be read (false: not said). */
   stacks: (pid: number, path: string) => boolean | string;
-  /** Each process of the group `pgid` leads, as `<pid> <state>, parent <ppid>` (macOS and Linux). */
-  states?: (pgid: number) => string[];
+  /**
+   * Each process of the group `pgid` leads, as `<pid> <state>, parent <ppid>` (macOS and Linux), or why `ps`
+   * failed.
+   */
+  states?: (pgid: number) => string[] | string;
   /** Ends the app's process and every process it started, at once. `held`: what `group` found still in its group. */
   end: (proc: ChildProcess, held: readonly string[]) => void;
 }
 
 /** What a hung close looks into before it ends the app. */
 export interface Looks {
-  /** Asks the app's main process what it is waiting on. */
-  probe?: () => Promise<string>;
+  /** Asks the app's main process what it is waiting on; `signal` aborts once the answer is too late. */
+  probe?: (signal: AbortSignal) => Promise<string>;
   /** Where the app's threads' stacks are written. */
   stacksPath?: string;
 }
@@ -90,7 +95,10 @@ export function groupIn(ps: string, pgid: number): string[] {
   });
 }
 
-/** The processes of process group `pgid` in `ps -A -o pid=,ppid=,pgid=,stat=` output, as `<pid> <state>, parent <ppid>`. */
+/**
+ * The processes of process group `pgid` in `ps -A -o pid=,ppid=,pgid=,stat=` output, as
+ * `<pid> <state>, parent <ppid>`.
+ */
 export function statesIn(ps: string, pgid: number): string[] {
   return ps.split("\n").flatMap((line) => {
     const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)/.exec(line);
@@ -98,12 +106,16 @@ export function statesIn(ps: string, pgid: number): string[] {
   });
 }
 
-function states(pgid: number): string[] {
+function states(pgid: number): string[] | string {
   if (process.platform === "win32") return [];
   try {
-    return statesIn(execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid=,stat="], { encoding: "utf8" }), pgid);
-  } catch {
-    return [];
+    const ps = execFileSync("ps", ["-A", "-o", "pid=,ppid=,pgid=,stat="], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return statesIn(ps, pgid);
+  } catch (err) {
+    return stacksError(err, "ps");
   }
 }
 
@@ -213,16 +225,21 @@ async function look(proc: ChildProcess, os: AppProcesses, { probe, stacksPath }:
   const exited = gone(proc);
   const pid = proc.pid;
   const held = pid === undefined ? [] : os.group(pid);
+  const asked = new AbortController();
   const main =
     exited || !probe
       ? undefined
       : await within<Answer | undefined>(
-          probe().catch((err: unknown): Answer => ({ error: String(err).split("\n")[0] ?? "" })),
+          probe(asked.signal).catch((err: unknown): Answer => ({ error: String(err).split("\n")[0] ?? "" })),
           PROBE_MS,
-          () => undefined,
+          () => {
+            asked.abort();
+            return undefined;
+          },
         );
   const read = !exited && pid !== undefined && stacksPath ? os.stacks(pid, stacksPath) : undefined;
   const left = held.length > 0 && pid !== undefined ? (os.states?.(pid) ?? []) : [];
+  const listed = typeof left === "string" ? [] : left;
   return {
     kind: "hung",
     exited,
@@ -230,7 +247,8 @@ async function look(proc: ChildProcess, os: AppProcesses, { probe, stacksPath }:
     main,
     stacks: read === true ? stacksPath : undefined,
     noStacks: typeof read === "string" ? read : undefined,
-    states: left.length > 0 ? left : undefined,
+    states: listed.length > 0 ? listed : undefined,
+    noStates: typeof left === "string" ? left : undefined,
   };
 }
 
@@ -260,7 +278,7 @@ export async function closeWithin(
 
 /** What a hung close says: where it stuck, by the app's processes and the last line of its log. */
 export function hungMessage(
-  outcome: { exited: boolean; held: string[]; main?: Answer; noStacks?: string; states?: string[] },
+  outcome: { exited: boolean; held: string[]; main?: Answer; noStacks?: string; states?: string[]; noStates?: string },
   lastLogLine: string | undefined,
   ms = CLOSE_MS,
 ): string {
@@ -278,5 +296,7 @@ export function hungMessage(
   const noStacks = outcome.noStacks ? `; its threads' stacks couldn't be read: ${outcome.noStacks}` : "";
   const held = outcome.held.length > 0 ? ` Still in its process group: ${outcome.held.join("; ")}.` : "";
   const left = outcome.states ? ` Their states: ${outcome.states.join("; ")}.` : "";
-  return `The app didn't close within ${ms / 1000} s, so it was ended: ${where}; ${log}${main}${noStacks}.${held}${left}`;
+  const noStates = outcome.noStates ? ` Their states couldn't be read: ${outcome.noStates}.` : "";
+  const stuck = `The app didn't close within ${ms / 1000} s, so it was ended: ${where}; ${log}`;
+  return `${stuck}${main}${noStacks}.${held}${left}${noStates}`;
 }

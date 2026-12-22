@@ -98,7 +98,8 @@ export function waitingOn(): string {
 
 /**
  * What a hung app's main process is asked, run there: what its event loop waits on (`waitingOn`), then how far its
- * quit got (`featraTest.quit`, the app's quit-path.ts), e.g. "FSReqCallback ×2; quit: before-quit +0 ms, will-quit +9 ms".
+ * quit got (`featraTest.quit`, the app's quit-path.ts), e.g. "FSReqCallback ×2; quit: before-quit +0 ms, will-quit
+ * +9 ms".
  */
 export const MAIN_STATE = `(${waitingOn.toString()})() + "; quit: " + (globalThis.featraTest?.quit?.() ?? "not known")`;
 
@@ -112,15 +113,20 @@ function said(err: unknown): string {
 
 /**
  * Asks the app's main process `MAIN_STATE`: through Playwright, or, once Playwright's close has dropped its connection
- * to it (it does as soon as it has asked the app to quit), through the app's inspector on `port` (BUG-84).
+ * to it (it does as soon as it has asked the app to quit), through the app's inspector on `port` (BUG-84). `signal`:
+ * the caller has given up.
  */
-export async function askMain(app: Pick<ElectronApplication, "evaluate">, port: Promise<unknown>): Promise<string> {
+export async function askMain(
+  app: Pick<ElectronApplication, "evaluate">,
+  port: Promise<unknown>,
+  signal?: AbortSignal,
+): Promise<string> {
   try {
     return String(await app.evaluate(MAIN_STATE));
   } catch (err) {
     const at = await port;
     if (typeof at !== "number" || at <= 0) throw err;
-    return askInspector(at, MAIN_STATE).catch((direct: unknown) => {
+    return askInspector(at, MAIN_STATE, { signal }).catch((direct: unknown) => {
       throw new Error(`${said(err)}; through its inspector: ${said(direct)}`, { cause: err });
     });
   }
@@ -211,7 +217,7 @@ async function closeKeeping(
   // An app launched without a profile folder of its own (userData "") keeps its log where Electron put it.
   const logsIn = userData || (await app.evaluate(({ app: a }) => a.getPath("userData")).catch(() => ""));
   const outcome = await closeWithin(close, proc, {
-    probe: () => askMain(app, port),
+    probe: (signal) => askMain(app, port, signal),
     stacksPath: info.outputPath(`electron-${n}-stacks.txt`),
   });
   const last = logsIn ? await keepLogs(info, logsIn, n) : undefined;

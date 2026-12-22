@@ -103,3 +103,8 @@ quit. The cause is not known: something keeps the app from exiting, or the close
 - **Soak with the new diagnostics, no hang:** full e2e suite x3 on PR #173's branch, macOS 50960305086, 50960309065,
   50960313766 and Ubuntu 50960317408, 50960321134, all passed; PR CI 50960507273 green on all three OSes. Cause still
   unknown; the next hang will name how far the quit got.
+- **After review:** `before-quit` notes the quit's start first, then each of its calls as it returns
+  (`src/quit-handlers.ts`), so a quit stuck inside one names it. To check with the next `sample`: main has no
+  `uncaughtException` handler, so a throw in a quit handler would show Electron's modal error box and hold the main
+  thread with no "Quitting" line, which would fit run 50947865068 (not shown). The inspector path is proved against real Electron
+  (`failure-evidence.spec.ts`).
