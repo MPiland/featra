@@ -14,6 +14,14 @@ import { appsOpen, closeLeftRunning, throwAll } from "./evidence.ts";
 /** Folders whose removal waits for the test's apps to close. */
 const waiting: string[] = [];
 
+/** What failed in a spec's own teardown, for the fixture's to report. */
+const failures: unknown[] = [];
+
+/** Fails the test with `err` from the fixture's teardown, so that it doesn't replace a step's error (BUG-87). */
+export function failTeardown(err: unknown): void {
+  failures.push(err);
+}
+
 /**
  * Removes `dir`. Electron's helper processes can hold files briefly after the app exits, so it retries. Node waits
  * 100 ms longer before each retry, about 20 s in all for one locked path, and a parent folder that is still not empty
@@ -53,7 +61,7 @@ export async function tempProject(
  * app was ended. Every failure is reported.
  */
 export async function closeAppsThenRemoveDirs(): Promise<void> {
-  const failed: unknown[] = [];
+  const failed: unknown[] = failures.splice(0);
   await closeLeftRunning().catch((err: unknown) => failed.push(err));
   for (const dir of waiting.splice(0)) await removeDir(dir).catch((err: unknown) => failed.push(err));
   throwAll(failed, "The test's teardown failed");

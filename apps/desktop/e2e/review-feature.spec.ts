@@ -13,7 +13,8 @@ import {
 } from "@featra/work-format";
 import { fakeGh } from "../../../packages/server/test/fake-gh.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
-import { removeWhenAppsClosed, tempDir } from "./temp-dirs.ts";
+import { disposeWorktree, removeWorktree } from "./side-worktree.ts";
+import { tempDir } from "./temp-dirs.ts";
 import { launch, tempUserData } from "./app.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
@@ -157,7 +158,8 @@ test("Review a feature: summary, proof and run links, Files changed, then the De
       "utf8",
     );
     git(led, "commit", "-q", "-am", "FEAT-2: led by the Dev Lead's chat");
-    git(repo.dir, "worktree", "remove", led);
+    // Not forced: git refuses while the checkout has an edit nobody committed, which would be lost with it.
+    await removeWorktree(repo.dir, led, { force: false });
     await composer(page).fill("write_summary");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByRole("log", { name: "Chat" })).toContainText("Tool said: Wrote the summary of FEAT-2.");
@@ -175,8 +177,7 @@ test("Review a feature: summary, proof and run links, Files changed, then the De
     await app.close();
   } finally {
     await running?.close().catch(() => {});
-    git(repo.dir, "worktree", "remove", "--force", side);
-    await removeWhenAppsClosed(side);
+    await disposeWorktree(repo.dir, side);
     await userData.dispose();
     await repo.dispose();
     await github.dispose();

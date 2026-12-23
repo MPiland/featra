@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
@@ -18,6 +18,7 @@ import { leadCard } from "./branch-cards.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
 import { openView } from "./nav.ts";
+import { disposeWorktree, removeWorktree } from "./side-worktree.ts";
 import { bareRemote } from "../../../packages/server/test/bare-remote.ts";
 
 /**
@@ -48,8 +49,7 @@ export async function commitOnBranch(dir: string, file: string, card: Card, mess
     await writeFile(join(side, file), serializeCard(card), "utf8");
     git(side, "commit", "-q", "-am", message);
   } finally {
-    git(dir, "worktree", "remove", "--force", side);
-    await rm(side, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    await removeWorktree(dir, side);
   }
 }
 
@@ -140,7 +140,7 @@ export async function lastStoryAtAcceptance() {
   git(repo.dir, "worktree", "add", "-q", side, BRANCH);
   const onBranch = async () => parseCard(await readFile(join(side, FEATURE_CARD), "utf8"));
   const dispose = async () => {
-    git(repo.dir, "worktree", "remove", "--force", side);
+    await disposeWorktree(repo.dir, side);
     await repo.dispose();
   };
   return { repo, side, onBranch, dispose };
