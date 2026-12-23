@@ -21,7 +21,7 @@ import {
   type UatMergeRead,
 } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
-import { PROJECT, renderApp, sidebar } from "../harness.tsx";
+import { PROJECT, renderApp, sidebar, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -234,7 +234,7 @@ describe("AC4 and AC5: every scenario passed accepts the feature, which merges o
   it("shows the merge on the feature's card too", async () => {
     const app = await passAll();
     await app.user.click(within(run()).getByRole("button", { name: UAT_COPY.openCard }));
-    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const pane = await findCard("FEAT-2 card");
     const line = pane.querySelector<HTMLElement>(".card-uat")!;
     expect(line.dataset.uat).toBe("merging");
     expect(line.textContent).toContain(UAT_COPY.mergeStatus.merging);
@@ -244,7 +244,7 @@ describe("AC4 and AC5: every scenario passed accepts the feature, which merges o
 /** The feature's card's UAT line, opened from the run. */
 async function cardLine(app: App) {
   await app.user.click(within(run()).getByRole("button", { name: UAT_COPY.openCard }));
-  const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+  const pane = await findCard("FEAT-2 card");
   return pane.querySelector<HTMLElement>(".card-uat")!;
 }
 

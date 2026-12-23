@@ -18,7 +18,7 @@ import { AgentReply } from "../../src/components/chat/AgentReply.tsx";
 import { LogRow } from "../../src/components/chat/LogRow.tsx";
 import { UserMessage } from "../../src/components/chat/UserMessage.tsx";
 import { ToolRow } from "../../src/components/chat/ToolRow.tsx";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { declarations, readSheets } from "../styles-lint.ts";
 import { cardOf } from "../work-fixtures.ts";
 
@@ -165,7 +165,7 @@ describe("AC2: front matter, session ids and temp or worktree paths stay out of 
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Delegation" }));
     await app.user.click(screen.getByRole("button", { name: "Spawn five" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     const section = within(pane).getByRole("region", { name: CARD_COPY.notes });
     const read = within(section).getByRole("button", { name: /^Notes/ });
     expect(read.textContent).toContain("Ran in check.log; see notes.md.");

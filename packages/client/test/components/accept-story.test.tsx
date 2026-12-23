@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { evidenceState, recordEvidence, SEND_BACK_MAX, setStatus, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf, workList, type CardSpec } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
@@ -51,11 +51,11 @@ async function waiting(host: Host = {}, verified = false) {
 
 const openPane = async (app: App) => {
   await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
-  return screen.findByRole("complementary", { name: "STORY-5 card" });
+  return findCard("STORY-5 card");
 };
 const openSession = async (app: App) => {
   await app.user.click(within(rowOf()).getByRole("button", { name: "Open the session of STORY-5" }));
-  return screen.findByRole("region", { name: "Developer" });
+  return findChat("Developer");
 };
 
 describe("AC1: Accept and Send back for a story in Acceptance", () => {

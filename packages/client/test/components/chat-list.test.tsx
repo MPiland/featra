@@ -6,7 +6,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { CLAUDE_INSTALLED } from "../chat-server.ts";
-import { PROJECT, renderApp, viewTitle } from "../harness.tsx";
+import { PROJECT, renderApp, viewTitle, findChat } from "../harness.tsx";
 import { item, labels, menuAt, openPath } from "../menu-harness.ts";
 
 afterEach(cleanup);
@@ -24,7 +24,7 @@ const dialog = () => screen.findByRole("dialog", { name: CHAT_COPY.newChat });
 /** Picks `role` in the open New chat dialog and waits for its chat. */
 async function pick(app: App, role: string) {
   await app.user.click(await within(await dialog()).findByRole("button", { name: new RegExp(`^${role}`) }));
-  await screen.findByRole("region", { name: role });
+  await findChat(role);
 }
 
 async function startFromKeys(app: App, role: string) {

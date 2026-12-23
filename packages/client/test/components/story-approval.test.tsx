@@ -5,7 +5,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -15,7 +15,7 @@ describe("AC3: an approval a story session still needs", () => {
     await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
     const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
     await app.user.click(await within(dialog).findByRole("button", { name: /^Dev Lead/ }));
-    await screen.findByRole("region", { name: "Dev Lead" });
+    await findChat("Dev Lead");
     app.chats.emit("chat-1", {
       type: "approval",
       id: "c1",

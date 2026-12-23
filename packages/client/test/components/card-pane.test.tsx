@@ -2,7 +2,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Card } from "@featra/work-format";
-import { EDIT_AT, PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { EDIT_AT, PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -26,7 +26,7 @@ async function openStory() {
   await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
   const row = screen.getByRole("button", { name: "Open a folder" });
   await app.user.click(row);
-  const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+  const pane = await findCard(`${STORY} card`);
   await within(pane).findByRole("button", { name: `User story: ${STORY_TEXT}` });
   return { ...app, row, pane };
 }
@@ -56,7 +56,7 @@ describe("AC1: a story opens in a docked pane beside the list", () => {
     const row = screen.getByRole("button", { name: "Open a folder" });
     row.focus();
     await app.user.keyboard("{Enter}");
-    const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+    const pane = await findCard(`${STORY} card`);
     expect(document.activeElement).toBe(pane);
     await app.user.keyboard("{Escape}");
     expect(screen.queryByRole("complementary")).toBeNull();
@@ -209,7 +209,7 @@ describe("AC5: the pane resizes from its handle", () => {
     await app.user.keyboard("{Escape}");
     expect(screen.queryByRole("complementary")).toBeNull();
     await app.user.click(app.row);
-    const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+    const pane = await findCard(`${STORY} card`);
     expect(handle().getAttribute("aria-valuenow")).toBe("336");
     expect(pane.style.width).toBe("336px");
   });
@@ -219,7 +219,7 @@ describe("AC5: the pane resizes from its handle", () => {
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-    const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+    const pane = await findCard(`${STORY} card`);
     expect(pane.style.width).toBe("500px");
     expect(handle().getAttribute("aria-valuenow")).toBe("500");
   });

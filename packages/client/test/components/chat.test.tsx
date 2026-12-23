@@ -9,7 +9,7 @@ import { BUILT_IN_ROLES } from "@featra/work-format/roles";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { labelOf } from "../../src/components/chat/composer-menus.ts";
 import { CLAUDE_CONTROLS } from "../chat-server.ts";
-import { PROJECT, renderApp } from "../harness.tsx";
+import { PROJECT, renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -22,7 +22,7 @@ async function startChat(role = "Developer", opts: Parameters<typeof renderApp>[
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: new RegExp(`^${role}`) }));
-  await screen.findByRole("region", { name: role });
+  await findChat(role);
   return app;
 }
 

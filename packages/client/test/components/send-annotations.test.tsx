@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { SEND_COPY } from "../../src/annotation-send.ts";
 import { ANNOTATE_COPY } from "../../src/annotations.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import { stubLayout } from "./chip-layout.ts";
@@ -53,7 +53,7 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
     const app = await annotatedFromCard();
     await choose(app.user, target(app.pane), LEAD);
     await app.user.click(sendButton(app.pane));
-    const chat = await screen.findByRole("region", { name: "Dev Lead" });
+    const chat = await findChat("Dev Lead");
     await waitFor(() => expect(chip(chat, 2)).toBeTruthy());
     expect(within(chat).queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
     noSend(app.calls);
@@ -64,7 +64,7 @@ describe("AC1: Send goes to the session tied to the preview, and a picker change
     await findWorkList();
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: "Spawn five" }));
-    const card = await screen.findByRole("complementary", { name: `${STORY} card` });
+    const card = await findCard(`${STORY} card`);
     await app.user.click(await within(card).findByRole("button", { name: BROWSER_COPY.open }));
     const pane = await browserPane();
     await app.browser.annotations(two());
@@ -81,7 +81,7 @@ describe("AC2: Send puts the annotations in the chat's composer as one chip, and
   it("opens the story's session with one chip of every annotation, and leaves the box empty", async () => {
     const app = await annotatedFromCard();
     await app.user.click(sendButton(app.pane));
-    await screen.findByRole("region", { name: "Developer" });
+    await findChat("Developer");
     const form = await draftForm();
     expect(box(form).value).toBe("");
     expect(chip(form, 2).getAttribute("aria-expanded")).toBe("false");
@@ -219,7 +219,7 @@ describe("AC2: the draft waits in the chat until it is sent or discarded", () =>
     const form = await draftForm();
     await app.user.type(box(form), "Please fix both.");
     await app.user.click(chatRow("Dev Lead"));
-    await screen.findByRole("region", { name: "Dev Lead" });
+    await findChat("Dev Lead");
     expect(screen.queryByRole("form", { name: SEND_COPY.draft })).toBeNull();
     await app.user.click(chatRow(`${STORY} Spawn five`));
     const back = await draftForm();

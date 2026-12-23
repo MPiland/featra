@@ -12,7 +12,7 @@ import { ATTACHMENT_LIMITS } from "@featra/work-format/attachments";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { ATTACH_DIR } from "../attach-fake.ts";
 import { binary, chatting, chipNames, chips, drop, paste, picked, png, RULES, text } from "../attach-chat.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -115,7 +115,7 @@ describe("AC3: Send sends the attached files with the message", () => {
     await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
     const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
     await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-    const chat = await screen.findByRole("region", { name: "Developer" });
+    const chat = await findChat("Developer");
     await within(chat).findByRole("button", { name: ATTACHMENT_COPY.attach });
     const field = within(chat).getByRole("textbox", { name: CHAT_COPY.composer });
     const box = field.closest<HTMLElement>(".composer-box")!;

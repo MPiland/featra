@@ -7,7 +7,7 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BROWSER_COPY } from "../../src/browser.ts";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cards as led, fromWork, startChat } from "../progress-fixtures.tsx";
 import { STORY, browserPane, cards, device, key, openBrowser, rowOf } from "./browser-steps.tsx";
 import { choose } from "./dropdown-steps.ts";
@@ -173,7 +173,7 @@ describe("AC1: it opens from a feature's card pane and from the Dev Lead's chat"
     const app = renderApp({ cards: led(null), cardProof: { "FEAT-2": { browser: true } } });
     // An active feature's card opens from its progress.
     await app.user.click(within(await fromWork(app)).getByRole("button", { name: "FEAT-2 card" }));
-    const card = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const card = await findCard("FEAT-2 card");
     await app.user.click(await within(card).findByRole("button", { name: BROWSER_COPY.open }));
     const pane = await browserPane("FEAT-2");
     expect(within(pane).getByText("Browser · FEAT-2")).toBeTruthy();
@@ -205,7 +205,7 @@ describe("AC1: it opens from a feature's card pane and from the Dev Lead's chat"
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(await screen.findByRole("button", { name: `Start ${STORY}` }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: `Open the session of ${STORY}` }));
-    await screen.findByRole("region", { name: "Developer" });
+    await findChat("Developer");
     await settled();
     expect(screen.queryByRole("button", { name: BROWSER_COPY.open })).toBeNull();
   });

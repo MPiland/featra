@@ -6,7 +6,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Card } from "@featra/work-format";
 import type { EvidenceFile } from "@featra/work-format/evidence-link";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findReview } from "../harness.tsx";
 import { OPEN_COPY } from "../evidence-server.ts";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 
@@ -47,7 +47,7 @@ async function openPane(disk: Record<string, EvidenceFile> = files) {
   await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
   await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-  const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+  const pane = await findCard(`${STORY} card`);
   await within(pane).findByRole("button", { name: "Open open.png" });
   return { ...app, pane };
 }
@@ -176,7 +176,7 @@ describe("the review screen shows the same evidence (STORY-72 AC1, AC2, AC3, AC4
     const app = renderApp({ cards: { [PROJECT.dir]: [FEATURE, story] }, evidence: files });
     await app.user.click(screen.getByRole("button", { name: "Work" }));
     await app.user.click(await screen.findByRole("button", { name: "Review FEAT-2" }));
-    const shown = await screen.findByRole("region", { name: "Review FEAT-2" });
+    const shown = await findReview("Review FEAT-2");
     const item = shown.querySelector(`[data-card="${STORY}"]`) as HTMLElement;
     const shot = await within(criterion(item, ACS[0])).findByRole("button", { name: "Open open.png" });
     expect(within(criterion(item, ACS[1])).getByRole("link", { name: "notes.txt" })).toBeTruthy();

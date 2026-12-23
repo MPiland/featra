@@ -7,7 +7,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BUG_COPY, type BugPlacements } from "@featra/work-format/bug-copy";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { choose, dropdownValue, optionsOf } from "./dropdown-steps.ts";
 
@@ -36,7 +36,7 @@ async function asked() {
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Dev Lead/ }));
-  await screen.findByRole("region", { name: "Dev Lead" });
+  await findChat("Dev Lead");
   app.chats.emit("chat-1", {
     type: "approval",
     id: "bug-1",

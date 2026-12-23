@@ -8,7 +8,7 @@ import { SEND_COPY } from "../../src/annotation-send.ts";
 import type { Annotation, AnnotationsState } from "../../src/annotations.ts";
 import { BROWSER_COPY } from "../../src/browser.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { STORY, browserPane, projectCards, rowOf } from "./browser-steps.tsx";
 
 export const SHOT = "data:image/png;base64,iVBORw0KGgo=";
@@ -67,7 +67,7 @@ export async function started(host: Host = {}) {
 export async function annotatedFromCard(host: Host = {}) {
   const app = await started(host);
   await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
-  const card = await screen.findByRole("complementary", { name: `${STORY} card` });
+  const card = await findCard(`${STORY} card`);
   await app.user.click(await within(card).findByRole("button", { name: BROWSER_COPY.open }));
   const pane = await browserPane();
   await app.browser.annotations(two());
@@ -78,7 +78,7 @@ export async function annotatedFromCard(host: Host = {}) {
 export async function annotatedBesideSession(host: Host = {}) {
   const app = await started(host);
   await app.user.click(within(rowOf()).getByRole("button", { name: `Open the session of ${STORY}` }));
-  const chat = await screen.findByRole("region", { name: "Developer" });
+  const chat = await findChat("Developer");
   await app.user.click(await within(chat).findByRole("button", { name: BROWSER_COPY.open }));
   const pane = await browserPane();
   await app.browser.annotations(two());

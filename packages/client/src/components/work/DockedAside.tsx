@@ -23,6 +23,8 @@ export interface DockedAsideProps {
   onEscape?: () => boolean;
   /** A class besides `card-pane`, for a pane with a layout of its own (the Browser pane). */
   className?: string;
+  /** What the pane shows is still loading. */
+  busy?: boolean;
   children: ReactNode;
 }
 
@@ -44,6 +46,7 @@ export function DockedAside(props: DockedAsideProps) {
     paneRef,
     onEscape,
     className,
+    busy,
     children,
   } = props;
   const own = useRef<HTMLElement>(null);
@@ -65,6 +68,7 @@ export function DockedAside(props: DockedAsideProps) {
       className={className ? `card-pane ${className}` : "card-pane"}
       style={{ width }}
       aria-label={label}
+      aria-busy={busy}
       tabIndex={-1}
       onKeyDown={onKey}
     >

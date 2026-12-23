@@ -5436,3 +5436,25 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `launch` from there. `uat-journey.ts`'s `commitOnBranch` keeps its own removal: it runs in the middle of a test,
   `git worktree remove` has already deleted the worktree, and the app never opens it.
 - No ADR: a test-harness detail. No CHANGELOG line: nothing a user sees changed. The e2e change is proved on CI.
+
+## 2026-12-22 — BUG-85: every fake's first update comes a task later, and tests find loaded views (developer)
+
+- **Cause:** a test race, as in BUG-49. The card, chat, inbox, needs, review and roles fakes answered a watch in a
+  microtask; the real server answers over a socket, a task later. Tests found a pane, then looked inside it with
+  `getBy`, which doesn't wait.
+- **Fakes:** one helper, `firstUpdate` (`packages/client/test/first-update.ts`), sends the first update a task after the
+  watch starts, and nothing once the watch is stopped. The Work list's fake uses it too.
+- **Loaded state:** the card pane, a feature's review and a chat are `aria-busy` until their first update; nothing
+  visible changes. Tests find them with `findCard`, `findReview` and `findChat`, which wait for not busy, as
+  `findWorkList` does. Assertions are unchanged.
+- **Fail-first:** with only the fakes changed, 2 of 1,449 client tests failed, both in `chat-mode.test.tsx`. Testing
+  Library waits out a task after each click and find, so one task's delay hides the other early lookups.
+  `view-loading.test.tsx` fails its three loading tests without `aria-busy`, and `first-update.test.ts` fails if the
+  first update goes back to a microtask.
+- **Not proved:** that every existing test now waits. The other early lookups were found by search and reading, not by a
+  failing run, so at Accept the user reworded that criterion to say so. A new test that finds a view with a plain `findByRole` can still look too
+  early and pass: use the shared finders.
+- **Review of PR #178:** a chat isn't busy while it shows why an action failed: a busy section's alert may not be
+  announced. Tests that say a button the Work list brings isn't there first wait for the list, by the sidebar's UAT
+  entry (`findUatEntry`), which the same watch brings.
+- No ADR: it extends BUG-49's pattern. No CHANGELOG line: users see no change.

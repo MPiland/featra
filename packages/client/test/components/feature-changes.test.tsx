@@ -16,7 +16,7 @@ import {
   type Card,
   type FeatureMergeState,
 } from "@featra/work-format";
-import { EDIT_AT, PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { EDIT_AT, PROJECT, findWorkList, renderApp, findReview } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -44,7 +44,7 @@ async function openReview(cards: Card[] = ready(), host: Host = {}) {
   await app.user.click(screen.getByRole("button", { name: "Work" }));
   await findWorkList();
   await app.user.click(await screen.findByRole("button", { name: `Review ${ID}` }));
-  const shown = await screen.findByRole("region", { name: `Review ${ID}` });
+  const shown = await findReview(`Review ${ID}`);
   await waitFor(() => approve(shown));
   return { ...app, shown };
 }

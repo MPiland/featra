@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BROWSER_COPY } from "../../src/browser.ts";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import {
   STORY,
   WEBSITE,
@@ -43,8 +43,8 @@ describe("AC1: the Browser pane docks beside the card or chat, and resizes and c
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(await screen.findByRole("button", { name: `Start ${STORY}` }));
     await app.user.click(await within(rowOf()).findByRole("button", { name: `Open the session of ${STORY}` }));
-    await screen.findByRole("region", { name: "Developer" });
-    const opener = screen.getByRole("button", { name: BROWSER_COPY.open });
+    await findChat("Developer");
+    const opener = await screen.findByRole("button", { name: BROWSER_COPY.open });
     await app.user.click(opener);
     const pane = await browserPane();
     expect(opener.getAttribute("aria-controls")).toBe(pane.id);
@@ -56,7 +56,7 @@ describe("AC1: the Browser pane docks beside the card or chat, and resizes and c
     await findWorkList();
     await app.user.click(await screen.findByRole("button", { name: "Delegation" }));
     await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
-    const card = await screen.findByRole("complementary", { name: `${STORY} card` });
+    const card = await findCard(`${STORY} card`);
     expect(within(card).queryByRole("button", { name: BROWSER_COPY.open })).toBeNull();
   });
 

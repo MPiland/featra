@@ -5,7 +5,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ABANDON_COPY, ABANDON_MESSAGES, CANCELLED, type AbandonWarning } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { variantOf } from "./action-groups.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
@@ -44,7 +44,7 @@ async function openPane(host: Host = {}, status?: string) {
   await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(screen.getByRole("button", { name: "Spawn five" }));
-  return { app, pane: await screen.findByRole("complementary", { name: "STORY-5 card" }) };
+  return { app, pane: await findCard("STORY-5 card") };
 }
 
 async function ask(host: Host = {}) {

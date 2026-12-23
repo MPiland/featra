@@ -15,7 +15,7 @@ import {
   type Card,
   type CardChecks,
 } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findReview } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -70,7 +70,7 @@ const css = (f: string) => readFileSync(join(import.meta.dirname, "../../src/sty
 const ruleOf = (file: string, selector: string) =>
   new RegExp(`(^|\\n)${selector.replaceAll(".", "\\.")}\\s*\\{[^}]*\\}`).exec(css(file))?.[0] ?? "";
 
-const screenOf = () => screen.findByRole("region", { name: "Review FEAT-2" });
+const screenOf = () => findReview("Review FEAT-2");
 const item = (scope: HTMLElement, id: string) => scope.querySelector(`[data-card="${id}"]`) as HTMLElement;
 
 async function toWork(app: ReturnType<typeof renderApp>) {
@@ -99,7 +99,7 @@ describe("Review on an active feature (STORY-69 AC1)", () => {
     await app.user.click(await screen.findByRole("button", { name: "Feature progress of FEAT-2" }));
     const progress = await screen.findByRole("complementary", { name: "FEAT-2 progress" });
     await app.user.click(within(progress).getByRole("button", { name: "FEAT-2 card" }));
-    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const pane = await findCard("FEAT-2 card");
     await app.user.click(within(pane).getByRole("button", { name: "Review FEAT-2" }));
     expect(await screenOf()).toBeTruthy();
   });

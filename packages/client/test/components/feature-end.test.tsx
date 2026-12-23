@@ -18,7 +18,7 @@ import {
   type FeatureMergeState,
   withFeatureAccepted,
 } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findReview } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -49,7 +49,7 @@ async function openReview(cards: Card[] = ready(), host: Host = {}) {
   await app.user.click(screen.getByRole("button", { name: "Work" }));
   await findWorkList();
   await app.user.click(await screen.findByRole("button", { name: `Review ${ID}` }));
-  const shown = await screen.findByRole("region", { name: `Review ${ID}` });
+  const shown = await findReview(`Review ${ID}`);
   return { ...app, shown };
 }
 
@@ -177,7 +177,7 @@ async function openCard(cards: Card[] = ready(), host: Host = {}) {
   const app = renderApp({ cards: { [PROJECT.dir]: cards }, ...host });
   await findWorkList();
   await app.user.click(await screen.findByRole("button", { name: `Open ${ID}` }));
-  const pane = await screen.findByRole("complementary", { name: `${ID} card` });
+  const pane = await findCard(`${ID} card`);
   return { ...app, pane };
 }
 
@@ -189,7 +189,7 @@ describe("AC3: the feature's card pane", () => {
     expect(merge(app.pane)).toBeNull();
     expect(approve(app.pane)).toBeNull();
     await app.user.click(review);
-    const shown = await screen.findByRole("region", { name: `Review ${ID}` });
+    const shown = await findReview(`Review ${ID}`);
     expect(await waitFor(() => merge(shown) as HTMLButtonElement)).toBeTruthy();
   });
 

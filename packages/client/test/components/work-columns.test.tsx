@@ -5,7 +5,7 @@
  */
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -44,7 +44,7 @@ describe("the Work list's columns with the card pane (STORY-62 AC2)", () => {
   it("hides Tasks and Scope while the pane is open, and brings them back when it closes", async () => {
     const app = await openFeature();
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-2 card" });
+    const pane = await findCard("STORY-2 card");
     expect(headers()).toEqual(["Feature", "Status", "Progress", "Story", "Stage", "Criteria"]);
     expect(cells("FEAT-2")).toHaveLength(3);
     expect(cells("STORY-2")).toHaveLength(3);
@@ -64,7 +64,7 @@ describe("the Work list's columns with the card pane (STORY-62 AC2)", () => {
     // Both row types take the list's template; neither sets its own.
     for (const row of rows) expect(row.style.gridTemplateColumns).toBe("");
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-    await screen.findByRole("complementary", { name: "STORY-2 card" });
+    await findCard("STORY-2 card");
     const features = within(table())
       .getAllByRole("row")
       .filter((r) => r.classList.contains("frow"));
@@ -124,7 +124,7 @@ describe("a feature's progress while its column is hidden (STORY-62)", () => {
       expect(progressIn(cells("FEAT-2")[2] as HTMLElement)).toBeTruthy();
 
       await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-      const pane = await screen.findByRole("complementary", { name: "STORY-2 card" });
+      const pane = await findCard("STORY-2 card");
       layout.resize();
       expect(headers()).toEqual(["Feature", "Status", "Story", "Stage"]);
       expect(cells("FEAT-2")).toHaveLength(2);
@@ -148,7 +148,7 @@ describe("a story's line of marks (STORY-62 AC3)", () => {
     expect(meta()?.querySelector("a")).toBeNull();
 
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-2 card" });
+    const pane = await findCard("STORY-2 card");
     expect(within(meta() as HTMLElement).getByRole("link", { name: "#15" })).toBeTruthy();
     expect(within(rowOf("STORY-2")).getAllByRole("link", { name: "#15" })).toHaveLength(1);
 

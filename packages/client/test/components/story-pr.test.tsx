@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Card, CardPr } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf, LEGACY_PR, PLAN } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -39,7 +39,7 @@ async function workRow(pr: string | null, state?: CardPr) {
 async function openCard(pr: string | null, state?: CardPr) {
   const app = await workRow(pr, state);
   await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-  const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+  const pane = await findCard(`${STORY} card`);
   const section = await within(pane).findByRole("region", { name: "PR" });
   return { ...app, pane, section };
 }
@@ -88,7 +88,7 @@ describe("a pr recorded as the number alone, as older cards have it", () => {
     expect(within(row).getByText("#15")).toBeTruthy();
     expect(within(row).queryByRole("link")).toBeNull();
     await app.user.click(screen.getByRole("button", { name: "Older card" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     const section = await within(pane).findByRole("region", { name: "PR" });
     expect(within(section).getByText("#15")).toBeTruthy();
     expect(within(section).queryByRole("link")).toBeNull();
@@ -131,7 +131,7 @@ describe("AC2: Create PR", () => {
     await findWorkList();
     await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
     await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-    const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+    const pane = await findCard(`${STORY} card`);
     const section = await within(pane).findByRole("region", { name: "PR" });
     expect(within(section).getByText(note)).toBeTruthy();
     await app.user.click(within(missing(pane)).getByRole("button", { name: "Create PR" }));

@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Card, CardChecks } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf, PLAN } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -39,7 +39,7 @@ async function openStory(checks?: CardChecks) {
   await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
   await app.user.click(screen.getByRole("button", { name: "Open a folder" }));
-  const pane = await screen.findByRole("complementary", { name: `${STORY} card` });
+  const pane = await findCard(`${STORY} card`);
   await within(pane).findByRole("region", { name: "Acceptance criteria" });
   return { ...app, pane };
 }
