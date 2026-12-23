@@ -18,6 +18,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ### Fixed
 
+- Merging a story could delete another git worktree or repository inside its folder, with work that was saved nowhere else, and nothing said so. The story's folder now stays if anything in it has uncommitted files, stashes or commits that aren't anywhere else, and Featra says where they are. Abandoning a story lists them before you confirm.
 - Closing the window just after changing Settings > General > Close button could still follow the previous choice: on macOS, with Quit just picked, the window hid and Featra kept running. A close now waits until the new choice is saved, then follows it.
 - Parts of a project's Workflow settings (Checks, Pull requests and UAT) could stay on Loading, for good if GitHub didn't answer. They now load together. If GitHub can't be checked within 15 seconds, the page says so and shows the rest of its settings, and saving a setting doesn't wait for GitHub again.
 - When another program was using git in the project for a moment, merging, abandoning or starting work, or discarding a copy's changes, could fail at once, sometimes saying there were local changes to commit or stash. Featra now waits briefly for git to be free, and if it stays busy, says so.

@@ -54,7 +54,10 @@ export function storyEndFakes({
       const card = find(dir, id);
       const why = abandonRefusal(card && owned(card), id, DEFAULT_CONFIG, true);
       if (why !== null) return { ok: false, error: why };
-      return { ok: true, warning: { files: [], unpushed: [], pr: null, branch: null, remotes: [], token: "t" } };
+      return {
+        ok: true,
+        warning: { files: [], nested: [], unpushed: [], pr: null, branch: null, remotes: [], token: "t" },
+      };
     },
     abandonStory: async (dir, id, keep, token) => {
       calls.push(`abandonStory:${dir}:${id}:${keep}:${token}`);

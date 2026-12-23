@@ -33,6 +33,7 @@ import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit, REMOVE_NOTES } from "./merge-git.ts";
 import { aheadNote, featureBranchOf } from "./merge-settle.ts";
+import { nestedLabel, type NestedWork } from "./nested-work.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -63,6 +64,8 @@ interface Look {
   copies: RemoteCopy[];
   kept: string[];
   feature: string | null;
+  /** The unsaved work in repositories and worktrees inside its folder, which goes with it. */
+  nested: NestedWork[];
 }
 
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -99,13 +102,15 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const branch = inWorktree ? owner.branch : card.branch;
     const tip = branch ? await git.commitOf(top, `refs/heads/${branch}`) : null;
     const files = inWorktree && found.root ? await git.uncommitted(found.root, path) : [];
+    const nested = inWorktree && found.root ? await git.nestedWork(found.root) : [];
     const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature) : { shas: [], commits: [] };
     const remote = branch ? await branches.remoteCopies(top, branch, tip) : { deletable: [], kept: [] };
     const pr = withPr ? await openPr(dir, id, card.pr) : null;
     const shown = branch !== null && (tip !== null || remote.deletable.length > 0 || inWorktree) ? branch : null;
-    const local = digest([found.root, files, lost.shas, tip, remote.deletable, remote.kept]);
+    const local = digest([found.root, files, nested, lost.shas, tip, remote.deletable, remote.kept]);
     const warning: AbandonWarning = {
       files,
+      nested: nested.map(nestedLabel),
       unpushed: lost.commits,
       pr,
       branch: shown,
@@ -113,7 +118,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
       token: digest([local, pr]),
     };
     const copies = remote.deletable;
-    return { warning, local, scan, root: found.root, branch, tip, copies, kept: remote.kept, feature };
+    return { warning, local, scan, root: found.root, branch, tip, copies, kept: remote.kept, feature, nested };
   }
 
   /** The turn of story `id`'s session stopped, when one runs or waits; the session itself stays for now. */
@@ -157,7 +162,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const { branch } = l;
     const top = l.scan.collected.paths.top;
     const remains: string[] = [];
-    const removal = inWorktree && l.root ? await git.removeFolder(top, l.root) : null;
+    const removal = inWorktree && l.root ? await git.removeFolder(top, l.root, l.nested) : null;
     if (removal?.note) remains.push(removal.note);
     if (!branch) return remains;
     if (removal && !removal.dropped) {

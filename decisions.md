@@ -5522,3 +5522,30 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   tests in `worktree-remove-kept.test.ts` and 5 client tests failed on the reviewed code; for the re-review, 3 more server
   tests and 1 client test.
 - ADRs 0034, 0035 and 0071 are amended; no new one.
+
+## 2026-12-23 — BUG-93: a story's folder stays while a repository in it has work of its own (developer)
+
+- **Cause:** a merge looked for unsaved work with `git status`, which leaves out ignored folders, and then
+  `git worktree remove --force` deleted the whole folder. A worktree or repository in `.claude/` went with it, unsaid.
+- **Merge:** it still goes through. When a repository or worktree inside the folder has work that may exist nowhere
+  else, nothing in the folder is deleted, its branches stay, and the note names each place and what is there.
+- **Abandon:** the same places are listed in its warning and are part of the token the user confirms, so a change since
+  asks again. What was confirmed goes; anything new found right before the removal keeps the folder.
+- **One place:** `removeWorktree` looks right before git's removal, for every caller. Only a temporary checkout opts out:
+  Featra makes it for itself, and test fixtures leave repositories in it. A start that is taken back is protected.
+- **Clean ones go,** or a SwiftPM or CMake build would keep every story's folder. Commits that no branch of the remote
+  has but that were fetched (a tag's, a shallow submodule's) are told from the user's own by the fetch refspec, the
+  reflog, `FETCH_HEAD` and `shallow`. What can't be told counts as work.
+- **Every folder is read,** `node_modules` too, since nothing says a repository there isn't someone's. Links and junctions
+  aren't followed. 38,403 files in 10,202 folders took 0.3 to 0.45 s. Few folders and repositories are read at once, so the
+  server isn't held up: asking 8 repositories at once stopped its event loop for 100 ms, and 2 at once for 30 ms.
+- **Git in a repository Featra doesn't own** (`foreign-git.ts`): its config can name programs that `git status` runs.
+  fsmonitor, hooks and every filter it names are turned off from the environment, which wins over its config; nothing
+  is fetched and no lock is taken, so its index isn't rewritten. With filters off, a file they change (Git LFS) can count
+  as changed when git has to read it again: the folder then stays though it needn't.
+- **`--git-dir` is always given:** with a broken `.git`, git would look further up and answer for the story instead.
+- **Rejected:** skipping `node_modules` by name; refusing the merge; deleting the rest of the folder around the work.
+- **Gap that stays:** work made between the look and git's deletion is lost. Ignored files aren't counted.
+- **Fail-first:** on the old code 23 of the 36 new server tests failed, each because the work was deleted or not listed. The
+  other 13 say what should still go.
+- ADRs 0034 and 0035 are amended; no new one.

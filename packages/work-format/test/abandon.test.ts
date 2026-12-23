@@ -53,6 +53,7 @@ const rows = (cards: Card[]) =>
   buildWorkList({ cards: cards.map((c) => owned(c, MAIN)), stale: [], problems: [] }, config).epics[0]?.features[0];
 const warning = (over: Partial<AbandonWarning> = {}): AbandonWarning => ({
   files: [],
+  nested: [],
   unpushed: [],
   pr: null,
   branch: "claude/story-1-x",
@@ -174,6 +175,16 @@ describe("the warning (AC1)", () => {
       "PR #12 closes",
     ]);
     expect(lines.removes).toBe("Its folder and the branch claude/story-1-x are removed, here and on origin.");
+  });
+
+  it("names work in repositories and worktrees inside its folder, which alone is a risk (BUG-93)", () => {
+    const w = warning({ nested: [".claude/a (1 file)", "sub (2 commits, 1 stash)"] });
+    expect(atRisk(w)).toBe(true);
+    expect(warningLines(w).risks).toEqual([
+      "Work in its folder that may not be saved anywhere else: .claude/a (1 file), sub (2 commits, 1 stash)",
+    ]);
+    expect(normalizeAbandonWarning(JSON.parse(JSON.stringify(w)))).toEqual(w);
+    expect(normalizeAbandonWarning({ ...w, nested: undefined })).toBeNull();
   });
 
   it("is a plain question when nothing would be lost", () => {

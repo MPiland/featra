@@ -22,6 +22,8 @@ still have the copy the story was planned with.
   or Discard card. `story.abandon` carries the warning's token, a digest of what it showed. The story is read again
   after its turn stops and in the card lane, and any change refuses with nothing done. The token covers which files are
   uncommitted, not later edits to a file already listed: those are lost too, as the warning said of that file.
+  Work in repositories and worktrees inside the folder that may exist nowhere else is a risk like these and part of the
+  token (BUG-93, ADR 0034); what appears there after the last read keeps the folder, and is named.
 - **One ending at a time.** Merge and Abandon share one gate per story. While either runs, the session takes no
   message, Send back or Resume, and the other ending is refused.
 - **In order.** Stop the story's turn; read it again and compare tokens; close its open PR with `gh pr close <url>`;

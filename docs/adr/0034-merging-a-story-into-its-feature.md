@@ -83,6 +83,10 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
     changed stops it. The branches don't wait for it, unless git has a new worktree there. A folder still there after
     that stays, and its path is in the list; Featra doesn't come back to it. When git refuses before it
     deletes anything, or can't say, the folder and both branches stay.
+  - A repository or another worktree inside the folder, in an ignored folder too, may have work that exists nowhere else
+    (BUG-93): files not committed, stashes, commits no remote has. Featra looks right before the removal
+    (`nested-work.ts`). If there is any, or git can't say, the folder stays whole with both branches, and each place is
+    named. One with nothing of its own goes with the folder. Files it ignores aren't counted.
   - Anything that can't be removed is listed in one line, and so is how far the local feature branch is ahead of
     GitHub after a GitHub merge.
   - If the feature branch can't take the card commit, nothing changes: the worktree's card isn't written as merged, so
