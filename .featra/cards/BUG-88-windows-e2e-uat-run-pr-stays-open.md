@@ -78,3 +78,5 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
 - **Fail-first, review fixes:** with the stand-in's wording corrected, 15 of the 19 tests in the three files failed.
   All 10 feature tests stopped in their shared setup, on the wording alone. So each other fix was also undone on its
   own, 12 in all, and a test failed each time.
+- **Runs, at 783ac0ce, with the review fixes:** CI 51248841225 passed on its first attempt; the Windows soak 51248999537
+  passed `uat-run.spec.ts` 25 times. Only this card changed after that commit.
