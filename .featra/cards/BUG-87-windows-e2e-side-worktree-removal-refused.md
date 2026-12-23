@@ -42,7 +42,7 @@ Seen on PR #178 (run 51191241473, head 64825dcc, E2E Windows): `uat-failure.spec
 - [x] Find what held the folder in run 51191241473
 - [x] One shared helper, and every spec's removal through it
 - [x] Unit test with real git and a real holder, failing on the old direct call
-- [ ] Windows soak of the specs that remove a side worktree
+- [x] Windows soak of the specs that remove a side worktree
 
 ## Notes
 
@@ -67,3 +67,9 @@ Seen on PR #178 (run 51191241473, head 64825dcc, E2E Windows): `uat-failure.spec
   kept, because git then refuses if an uncommitted edit would be lost.
 - Fail-first, `apps/desktop/test/e2e-side-worktree.test.ts` on Windows with the old direct call: 3 failed, 2 passed,
   with "error: failed to delete '…/side': Permission denied". With the helper: 5 passed.
+- Windows soak at 15ee68ab, run 51206543039: `uat-failure`, `uat-run`, `feature-progress` and `review-feature`, 25 times
+  each, 100 passed. Git was never refused in it, so it shows the specs work with the helper; the rescue itself is
+  proved by the unit test's real holder.
+- CI run 51206546261 at 15ee68ab: E2E passed on Windows, macOS and Ubuntu. The Gate failed on the new unit test's own
+  cleanup: it released its hold twice, and git had by then removed the empty `.git/worktrees`. Each hold is now
+  released once. A replay with real git on Linux confirmed that the hold holds there and that the removal then succeeds.
