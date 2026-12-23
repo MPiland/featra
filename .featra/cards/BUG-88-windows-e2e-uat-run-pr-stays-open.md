@@ -89,3 +89,6 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
   failed, each on the wording. The log's reason and the single line were each proved by undoing them on their own.
 - **Runs, at 783ac0ce, with the first review's fixes:** CI 51248841225 passed on its first attempt; the Windows soak 51248999537
   passed `uat-run.spec.ts` 25 times.
+- **Run, at 20426e74, with the second review's fixes:** CI 51269121704 failed on E2E (Ubuntu), job 158369379540; the other
+  six jobs passed. `work-list.spec.ts:109` found main's copy of a card deleted just after "Apply to owner". That code is the
+  same as on main. The likely cause is that git deletes the file before writing it back. Filed as BUG-95.

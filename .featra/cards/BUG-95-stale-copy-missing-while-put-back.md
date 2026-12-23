@@ -1,0 +1,58 @@
+---
+id: BUG-95
+type: bug
+title: "A stale copy is missing for a moment while Featra puts it back, so its flag can go too early"
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: null
+pr: null
+created: 2026-12-23T08:00:00Z
+history:
+  - at: 2026-12-23T08:00:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+When the user clicks "Apply to owner" on a card edited outside its owner, Featra puts the stale copy back with
+`git restore`. Git deletes the file and then writes it. A scan in between finds no copy there.
+
+What a user could see: the "Edited outside its owner" flag goes before the copy is back. For that moment the card's file
+is missing from the folder, and git, or an editor with the file open, shows it as deleted.
+
+Found when E2E (Ubuntu) failed on PR #180 (BUG-88), which doesn't change this code.
+
+## Acceptance criteria
+
+- [ ] A scan never sees the copy missing while it's put back
+- [ ] The row's flag changes only once the copy is back
+- [ ] A regression test fails before the fix
+
+## Tasks
+
+- [ ] Break down when picked up
+
+## Notes
+
+- **Proved:**
+  - CI run 51269121704, job 158369379540: `apps/desktop/e2e/work-list.spec.ts:109` expected no change to main's copy of
+    STORY-2 after "Apply to owner", and got `D .featra/cards/STORY-2-card.md`. The flag had already gone. The other 127
+    tests passed.
+  - The app's own command, `git restore --source=HEAD --staged --worktree`, run in a small repository on Windows while a
+    script watched the file: it was missing at some point in 60 of 60 restores.
+- **By reading, not proved:** a scan fell in that gap, found no stale copy, and the flag went. The spec then asked git
+  before the file was written. The spec's failure wasn't reproduced, and the restore wasn't timed on Ubuntu.
+- The code: `restore` in `packages/server/src/repo-git.ts`, called by `apply` in `copy-actions.ts`. "Discard" calls the
+  same `restore`, so it's probably exposed too; that's untested.
+- The job's artifacts `e2e-ubuntu-logs` and `e2e-ubuntu-traces` were saved from the run. The app's log for this test shows
+  nothing unusual.
