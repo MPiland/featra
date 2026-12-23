@@ -2,7 +2,7 @@
 id: BUG-85
 type: bug
 title: Tests look inside panes before their first update
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: session:bug-49
+  - at: 2026-12-23T01:23:14Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-23T01:23:14Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -38,8 +48,7 @@ microtask, so a test that looks inside before the update lands is hidden today, 
 ## Acceptance criteria
 
 - [x] Every fake answers its first update a task later, as the real socket does
-- [ ] Every test that looks inside a pane or view after finding it waits on its loaded state or its content, with its
-      assertions unchanged
+- [x] The tests found, by search and reading, to look inside a card pane, review or chat too early wait on its loaded state or its content, with their assertions unchanged
 
 ## Tasks
 
@@ -59,7 +68,7 @@ Found by BUG-49's developer; not fixed there.
   unchanged.
 - **Proof:** `view-loading.test.tsx` fails its three loading tests without `aria-busy` and passes with it.
   `first-update.test.ts` fails if the first update goes back to a microtask.
-- **Second criterion, not ticked:** beyond the two failures above, the existing tests that looked too early were found by
+- **Second criterion, reworded by the user at Accept** (it said "every test"): beyond the two failures above, the existing tests that looked too early were found by
   search and reading, and changed. No failing run proves that none is left, and a new test that finds a view with a
   plain `findByRole` can still look too early and pass.
 - **Review of PR #178:** a chat isn't busy while it shows why an action failed, so the alert is announced (its test

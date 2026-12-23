@@ -5452,7 +5452,7 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   `view-loading.test.tsx` fails its three loading tests without `aria-busy`, and `first-update.test.ts` fails if the
   first update goes back to a microtask.
 - **Not proved:** that every existing test now waits. The other early lookups were found by search and reading, not by a
-  failing run, so that criterion isn't ticked. A new test that finds a view with a plain `findByRole` can still look too
+  failing run, so at Accept the user reworded that criterion to say so. A new test that finds a view with a plain `findByRole` can still look too
   early and pass: use the shared finders.
 - **Review of PR #178:** a chat isn't busy while it shows why an action failed: a busy section's alert may not be
   announced. Tests that say a button the Work list brings isn't there first wait for the list, by the sidebar's UAT
