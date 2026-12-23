@@ -5458,3 +5458,22 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   announced. Tests that say a button the Work list brings isn't there first wait for the list, by the sidebar's UAT
   entry (`findUatEntry`), which the same watch brings.
 - No ADR: it extends BUG-49's pattern. No CHANGELOG line: users see no change.
+
+## 2026-12-22 — BUG-88: checks that couldn't be read are told from checks that haven't passed (developer)
+
+- **Cause:** the app couldn't read GitHub, and said the feature's checks hadn't passed. In CI run 51213405617 a read
+  that began after the checks were set to passed still ended in "Checks haven't passed on its latest commit yet", which
+  the code reaches there only when `gh pr view` or `gh pr checks` gives no answer. Reads of about 15 s fit
+  `GH_TIMEOUT_MS`. That the call timed out, which call it was, and why it stalled aren't proved: nothing was logged.
+- **Told apart:** `FeatureChecks` has `unread`, shown as "Couldn't read its checks. Trying again." wherever the merge's
+  reason shows. A story's Merge says "Couldn't read STORY-1's checks. Try again.", as Abandon does for a PR it can't
+  read. Unread checks still never allow a merge.
+- **Read again:** the PR poller takes `unread` from its reader and reads again after 15 s, doubling each time, never
+  later than the project's interval, so a GitHub outage isn't asked every 15 s. Only a feature's reads use it: they are
+  what a merge after UAT waits on. The 15 s `gh` limit is unchanged.
+- **Logged:** `runGh` tells its caller's `log` when `gh` ran out of time or couldn't run, by the command's fixed words
+  only, never its arguments. Finding out whether GitHub is usable passes no log: no `gh` there is normal.
+- **Fail-first:** `feature-checks-unread.test.ts` failed 3 of 3 with the old message.
+- **Not promised:** `uat-run.spec.ts` waits 30 s for the merge, so a `gh` that stalls several times in a row can still
+  fail it. The screenshot and log will then say so.
+- No ADR: it follows ADR 0072's "say it couldn't be checked" for one more read.

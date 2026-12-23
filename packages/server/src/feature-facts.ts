@@ -10,6 +10,7 @@
 import {
   behindMessage,
   checksWhere,
+  prCiOutcome,
   safeBranch,
   type FeatureChecks,
   type FeatureMergeFacts,
@@ -26,7 +27,7 @@ import type { FeaturePrs } from "./feature-pr.ts";
 import { githubRemote } from "./github-detect.ts";
 import type { FoundPr, GithubPrDeps } from "./github-prs.ts";
 import type { MergeGit } from "./merge-git.ts";
-import { ciRead } from "./pr-ci.ts";
+import { checksUnread, readChecks } from "./pr-ci.ts";
 
 export interface FeatureFactsDeps extends GithubPrDeps {
   git: MergeGit;
@@ -83,8 +84,14 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
   /** Where the feature's checks stand at its tip: CI on its PR, or the check command here (started when due). */
   async function checksAt(dir: string, look: FeatureLook, pr: FoundPr | null, ci: boolean): Promise<FeatureChecks> {
     if (ci) {
-      if (!pr || pr.head !== look.tip) return "pending";
-      const { passed } = await ciRead(dir, { ...look.card, branch: look.branch }, pr, undefined, deps);
+      if (!look.card.pr || (pr && pr.head !== look.tip)) return "pending";
+      const read = pr && (await readChecks(dir, { ...look.card, branch: look.branch }, pr, undefined, deps));
+      // Not the same as not passed (BUG-88): it is said, logged, and read again soon (feature-refresh.ts).
+      if (!read || checksUnread(read)) {
+        log(`${look.card.id}'s checks couldn't be read`);
+        return "unread";
+      }
+      const { passed } = prCiOutcome(read);
       return passed === true ? "passed" : passed === false ? "failed" : "pending";
     }
     const verdict = checks.verdict(dir, look.card.id, look.tip, look.config.checkCommand);

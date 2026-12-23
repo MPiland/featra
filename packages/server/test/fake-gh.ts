@@ -81,6 +81,10 @@ export interface FakeGhState {
   viewDelayMs?: number;
   /** When set, `gh pr view` fails with this message, as when GitHub can't be reached (STORY-60). */
   viewFails?: string;
+  /** How long `gh pr checks` takes to answer (BUG-88). */
+  checksDelayMs?: number;
+  /** When set, `gh pr checks` fails with this message, as when GitHub can't be reached (BUG-88). */
+  checksFail?: string;
   /** How long `gh pr view` takes to start, before the call is recorded (BUG-21). */
   viewStartDelayMs?: number;
   /** How long each `gh api` call takes to answer, as on a loaded CI runner (PR #140). */

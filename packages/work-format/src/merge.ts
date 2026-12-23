@@ -39,6 +39,8 @@ export const MERGE_MESSAGES = {
   dirty: (id: string, files: readonly string[]) =>
     `${id} has changes not committed yet: ${fileList(files)}. Commit them first.`,
   stale: (id: string) => `${id}'s checks haven't passed on its latest commit yet.`,
+  /** GitHub couldn't be read, so whether they passed isn't known (BUG-88). */
+  unread: (id: string) => `Couldn't read ${id}'s checks. Try again.`,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */

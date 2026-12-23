@@ -88,8 +88,11 @@ export interface FeatureWorld {
    * the retry. Written with work-format's own rules.
    */
   acceptOnBranch: () => Promise<void>;
-  /** Featra quits and starts again: a new feature end over the same project, its memory gone. */
-  restart: () => Promise<void>;
+  /**
+   * Featra quits and starts again: a new feature end over the same project, its memory gone. Its `gh` then has
+   * `ghTimeoutMs` to answer, no limit by default (BUG-28).
+   */
+  restart: (ghTimeoutMs?: number) => Promise<void>;
   /** The feature's PR merged on GitHub by someone else, at the branch's tip there; the merge commit. */
   mergedOnGithub: () => Promise<string>;
   /** The check runs from now wait, after they start, until `releaseChecks`. */
@@ -134,7 +137,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
 
   let checkTimeoutMs = TEST_PROCESS_LIMIT_MS;
   let checkTimers: Timers | undefined;
-  const build = () =>
+  const build = (ghTimeoutMs = FAKE_GH_TIMEOUT_MS) =>
     createFeatureEnd({
       scan: w.watches.scan,
       observe: w.watches.observe,
@@ -146,7 +149,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
       lane,
       log: (message) => w.logs.push(message),
       ghCommand: w.gh.command,
-      ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
+      ghTimeoutMs,
       checkTimeoutMs,
       ...(checkTimers ? { checkTimers } : {}),
     });
@@ -221,10 +224,10 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     await w.watches.watch(repo.main, () => {});
     await w.settle();
   };
-  w.restart = async () => {
+  w.restart = async (ghTimeoutMs) => {
     w.features.close();
     await w.features.idle();
-    w.features = build();
+    w.features = build(ghTimeoutMs);
     await w.settle();
   };
 

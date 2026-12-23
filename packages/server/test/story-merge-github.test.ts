@@ -151,6 +151,21 @@ describe("the head GitHub merges, with checks on CI (review fix)", () => {
     await expect(m.merges.merge(w.repo.main, "STORY-1")).resolves.toEqual({ remains: [AHEAD] });
     expect((await w.callsOf("pr merge"))[0]).toContain(b);
   });
+
+  it("says it couldn't read the checks, not that they haven't passed, and merges once it can (BUG-88)", async () => {
+    await m.start({ yaml: "checksWhere: ci\n" });
+    await m.verified();
+    await w.gh.change((s) => {
+      s.prs[0]!.checks = [checkRun("SUCCESS")];
+      s.checksFail = "error connecting to api.github.com";
+    });
+    await expect(m.merges.merge(w.repo.main, "STORY-1")).rejects.toThrow("Couldn't read STORY-1's checks. Try again.");
+    expect(await w.callsOf("pr merge")).toEqual([]);
+    await w.gh.change((s) => {
+      delete s.checksFail;
+    });
+    await expect(m.merges.merge(w.repo.main, "STORY-1")).resolves.toEqual({ remains: [AHEAD] });
+  });
 });
 
 describe("the card's commit on the feature branch (review fixes)", () => {

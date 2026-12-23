@@ -1,14 +1,15 @@
 /**
  * Reads each project's open PRs again (STORY-11): every N minutes (the project's setting) and soon after the window
  * regains focus. One read per project at a time: a request while one runs makes one more afterwards, never two at
- * once. The reads use `gh` only, so they cost no tokens.
+ * once. A read GitHub didn't answer is tried again sooner than the interval, waiting twice as long each time (BUG-88).
+ * The reads use `gh` only, so they cost no tokens.
  */
 import type { Timers } from "./inbox.ts";
 
 export interface PrPollerDeps {
   timers: Timers;
-  /** Reads `dir`'s open PRs once. */
-  refresh: (dir: string) => Promise<void>;
+  /** Reads `dir`'s open PRs once; `unread` when something it waits on couldn't be read, so it is read again soon. */
+  refresh: (dir: string) => Promise<void | "unread">;
   /** The project's interval, in minutes, read each time the next read is scheduled. */
   minutes: (dir: string) => number;
   log: (message: string) => void;
@@ -20,11 +21,15 @@ export interface PrPollerDeps {
 
 const MINUTE_MS = 60_000;
 export const FOCUS_SETTLE_MS = 1_000;
+/** The wait before the first new try of a read GitHub didn't answer; each one after waits twice as long. */
+export const UNREAD_RETRY_MS = 15_000;
 
 interface Project {
   timer: unknown;
   running: boolean;
   again: boolean;
+  /** How many reads in a row came back `unread`. */
+  unread: number;
   stopped: boolean;
   done: Promise<void>;
 }
@@ -41,13 +46,15 @@ export function createPrPoller({ timers, refresh, minutes, log, what, focusMs = 
   const schedule = (dir: string, p: Project) => {
     unschedule(p);
     if (p.stopped) return;
+    const interval = minutes(dir) * MINUTE_MS;
+    const wait = p.unread > 0 ? Math.min(interval, UNREAD_RETRY_MS * 2 ** (p.unread - 1)) : interval;
     // The read is returned, and the timer named, so a clock moved by hand can wait for this poller's own read.
     p.timer = timers.set(
       () => {
         p.timer = null;
         return tick(dir);
       },
-      minutes(dir) * MINUTE_MS,
+      wait,
       what,
     );
   };
@@ -65,7 +72,7 @@ export function createPrPoller({ timers, refresh, minutes, log, what, focusMs = 
       do {
         p.again = false;
         try {
-          await refresh(dir);
+          p.unread = (await refresh(dir)) === "unread" ? p.unread + 1 : 0;
         } catch (err) {
           log(`PRs of ${dir} couldn't be read: ${err instanceof Error ? err.message : String(err)}`);
         }
@@ -80,7 +87,14 @@ export function createPrPoller({ timers, refresh, minutes, log, what, focusMs = 
     /** Starts reading `dir`'s PRs: once now, then on the interval. Returns how to stop. */
     start(dir: string): () => void {
       if (closed) return () => {};
-      const p: Project = { timer: null, running: false, again: false, stopped: false, done: Promise.resolve() };
+      const p: Project = {
+        timer: null,
+        running: false,
+        again: false,
+        unread: 0,
+        stopped: false,
+        done: Promise.resolve(),
+      };
       projects.set(dir, p);
       void tick(dir);
       return () => {

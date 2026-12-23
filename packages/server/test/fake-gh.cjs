@@ -179,6 +179,8 @@ if (first === "--version") {
   pr.state = "CLOSED";
   write(state);
 } else if (first === "pr" && second === "checks") {
+  if (state.checksDelayMs) sleep(state.checksDelayMs);
+  if (state.checksFail) fail(state.checksFail);
   const pr = state.prs.find((p) => p.url === args[2]);
   if (!pr) fail("GraphQL: Could not resolve to a PullRequest");
   const required = args.includes("--required");

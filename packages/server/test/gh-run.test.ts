@@ -70,4 +70,27 @@ describe("running gh", () => {
     });
     expect(r === null || r.code !== 0).toBe(true);
   });
+
+  it("logs a gh that ran out of time by its command, and nothing of what it was asked about (BUG-88)", async () => {
+    await gh.change((s) => {
+      s.checksDelayMs = 3000;
+    });
+    const logs: string[] = [];
+    const log = (message: string) => void logs.push(message);
+    const url = "https://github.com/acme/private/pull/1";
+    expect(await runGh(process.cwd(), ["pr", "checks", url], { gh: gh.command, timeoutMs: 500, log })).toBeNull();
+    expect(logs).toEqual(["gh pr checks timed out after 500 ms"]);
+  });
+
+  it("logs nothing for a gh that answered, even with a failure", async () => {
+    await gh.change((s) => {
+      s.checksFail = "error connecting to api.github.com";
+    });
+    const logs: string[] = [];
+    const log = (message: string) => void logs.push(message);
+    const args = ["pr", "checks", "1"];
+    const r = await runGh(process.cwd(), args, { gh: gh.command, timeoutMs: FAKE_GH_TIMEOUT_MS, log });
+    expect(r?.code).toBe(1);
+    expect(logs).toEqual([]);
+  });
 });

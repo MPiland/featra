@@ -86,9 +86,10 @@ describe("Approve (AC1, AC2)", () => {
     });
   }
 
-  it("is off with the checks' own reason when they failed, wait or have no command", () => {
+  it("is off with the checks' own reason when they failed, wait, couldn't be read or have no command", () => {
     expect(approvalOf(ready(), { checks: "failed" })?.reason).toBe(m.failed);
     expect(approvalOf(ready(), { checks: "pending" })?.reason).toBe(m.pending);
+    expect(approvalOf(ready(), { checks: "unread" })?.reason).toBe(m.unread);
     expect(approvalOf(ready(), { checks: "no-command" })?.reason).toBe(m.noCommand);
   });
 

@@ -14,6 +14,8 @@ export interface GhOptions {
   timeoutMs?: number;
   /** Text written to standard input. */
   input?: string;
+  /** Told when `gh` gave no answer: it ran out of time or couldn't run (BUG-88). */
+  log?: (message: string) => void;
 }
 
 /** Characters cmd.exe reads even inside double quotes; an argument with one is not run on Windows. */
@@ -35,13 +37,27 @@ export function windowsCommand(gh: string, args: readonly string[]): string | nu
   return [program, ...args.map((a) => (PLAIN_ON_WINDOWS.test(a) ? a : `"${a}"`))].join(" ");
 }
 
-/** Runs `gh <args>` in `dir`. Null when it couldn't run at all (not installed, refused, timed out). */
-export function runGh(dir: string, args: string[], { gh = "gh", timeoutMs = GH_TIMEOUT_MS, input }: GhOptions = {}) {
+/** The `gh` command in `args` as the log names it: its fixed words, never what it was asked about. */
+const nameOf = ([first = "", second = ""]: readonly string[]) =>
+  first === "api" || first.startsWith("-") ? `gh ${first}` : `gh ${first} ${second}`;
+
+/** Runs `gh <args>` in `dir`. Null, and logged, when it couldn't run at all (not installed, refused, timed out). */
+export function runGh(
+  dir: string,
+  args: string[],
+  { gh = "gh", timeoutMs = GH_TIMEOUT_MS, input, log }: GhOptions = {},
+) {
   return new Promise<Run | null>((resolve) => {
     const options = { cwd: dir, env: gitEnv(), timeout: timeoutMs, windowsHide: true, maxBuffer: MAX_OUTPUT };
     const done = (err: Error | null, stdout: string | Buffer, stderr: string | Buffer) => {
       const code = isRecord(err) ? err.code : 0;
-      if (err && (typeof code !== "number" || (isRecord(err) && err.killed === true))) return resolve(null);
+      const killed = isRecord(err) && err.killed === true;
+      if (err && (typeof code !== "number" || killed)) {
+        // Killed with no error code of its own: by the time limit, not for printing too much.
+        const late = killed && typeof code !== "string";
+        log?.(`${nameOf(args)} ${late ? `timed out after ${timeoutMs} ms` : "couldn't run"}`);
+        return resolve(null);
+      }
       resolve({ code: typeof code === "number" ? code : 0, stdout: String(stdout), stderr: String(stderr) });
     };
     // A .cmd shim on Windows needs the shell (`windowsCommand`).

@@ -21,6 +21,8 @@ export interface GithubPrDeps {
   gitCommand?: string;
   ghCommand?: string;
   ghTimeoutMs?: number;
+  /** Told when `gh` gave no answer (BUG-88). */
+  log?: (message: string) => void;
 }
 
 export type FoundPr = ReadPr;
@@ -42,7 +44,11 @@ function why(text: string): string {
   return lines.find((l) => /^(error|fatal):/.test(l)) ?? lines[0] ?? "";
 }
 export const because = (what: string, said: string) => (why(said) ? `${what}: ${why(said)}` : `${what}.`);
-export const ghOptions = (deps: GithubPrDeps): GhOptions => ({ gh: deps.ghCommand, timeoutMs: deps.ghTimeoutMs });
+export const ghOptions = (deps: GithubPrDeps): GhOptions => ({
+  gh: deps.ghCommand,
+  timeoutMs: deps.ghTimeoutMs,
+  log: deps.log,
+});
 
 /**
  * Pushes the story's branch from its worktree to the project's GitHub remote, and first the feature branch when the
