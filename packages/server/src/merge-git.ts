@@ -12,6 +12,7 @@ import { commitWithCard, type CardWriteGuard, type CommitFile, type Must } from 
 import { checkoutOf as checkoutIn } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
+import { FOLDER_NOTES, removeWorktree } from "./worktree-remove.ts";
 
 /** A merge's tree, or the files that conflict. */
 export type MergeTree = { tree: string } | { conflicts: string[] };
@@ -33,12 +34,12 @@ export interface MergeCommitInput {
 export interface RemovedStory {
   /** What couldn't be removed, as the user is told it. */
   remains: string[];
-  /** Whether the worktree went: when it stays, so do the branches. */
+  /** Whether git let the worktree go: while it hasn't, the branches stay. Its folder may still be there, said. */
   removed: boolean;
 }
 
 export const REMOVE_NOTES = {
-  folder: (path: string) => `The story's folder ${path} is still there.`,
+  ...FOLDER_NOTES,
   branch: (branch: string) => `The branch ${branch} is still there.`,
   remote: (branch: string) => `The remote branch ${branch} is still there.`,
   unmerged: (branch: string) => `The remote branch ${branch} has commits that aren't merged, so it's still there.`,
@@ -162,15 +163,14 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return place(top, branch, made.commit, old, guard.bare === true);
   }
 
-  /** `git worktree remove --force`, tried again (`move`) while Windows still holds a file in it; true once gone. */
-  async function removeFolder(top: string, folder: string): Promise<boolean> {
-    return (await move(top, ["worktree", "remove", "--force", folder])).code === 0;
-  }
+  /** Removes the worktree at `folder`, waiting briefly while Windows still holds something in it (BUG-90). */
+  const removeFolder = (top: string, folder: string) => removeWorktree(git, top, folder);
 
   /**
    * Removes a merged story's worktree and its local branch, which must be in `into`'s history. What can't go stays,
    * and is said. A worktree with uncommitted changes besides its card (`card`) stays whole, branch too, so `--force`
-   * only ever discards the card, which the feature branch has. Only what git ignores is left to lose.
+   * only ever discards the card, which the feature branch has. Only what git ignores is left to lose. The branch
+   * doesn't wait for a folder that is still in use once git let the worktree go (BUG-90).
    */
   async function removeStory(
     top: string,
@@ -184,10 +184,9 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
       remains.push(REMOVE_NOTES.kept(folder), REMOVE_NOTES.branch(branch));
       return { remains, removed: false };
     }
-    if (!(await removeFolder(top, folder))) {
-      remains.push(REMOVE_NOTES.folder(folder), REMOVE_NOTES.branch(branch));
-      return { remains, removed: false };
-    }
+    const { dropped, note } = await removeFolder(top, folder);
+    if (note !== null) remains.push(note);
+    if (!dropped) return { remains: [...remains, REMOVE_NOTES.branch(branch)], removed: false };
     const tip = await commitOf(top, `refs/heads/${branch}`);
     const inFeature = tip !== null && (await isAncestor(top, tip, `refs/heads/${into}`));
     if (tip !== null && (!inFeature || (await move(top, ["branch", "-D", branch])).code !== 0)) {
@@ -250,6 +249,17 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return [...remains];
   }
 
+  /** That `branch` is still on a remote, when it is (or was, on one that can't be reached): it stays with the rest. */
+  async function stillOnRemotes(top: string, branch: string): Promise<string[]> {
+    const remotes = (await git(top, ["remote"])).stdout.split(/\r?\n/).filter(Boolean);
+    for (const remote of remotes) {
+      const tip = await remoteTip(top, remote, branch);
+      const there = tip === undefined ? await commitOf(top, `refs/remotes/${remote}/${branch}`) : tip;
+      if (there !== null) return [REMOVE_NOTES.remote(branch)];
+    }
+    return [];
+  }
+
   /** Fetches `branch` from `remote` (git ≥2.48 can move `origin/HEAD` too): its commit there, or null. */
   async function fetchTip(top: string, remote: string, branch: string): Promise<string | null> {
     const ref = `refs/remotes/${remote}/${branch}`;
@@ -275,6 +285,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     deleteRemote,
     mergedInto,
     deleteFromRemotes,
+    stillOnRemotes,
     fetchTip,
   };
 }

@@ -13,8 +13,8 @@ export interface AbandonActions {
 export interface AbandonOptions {
   id: string;
   actions: AbandonActions;
-  /** Called once the card is discarded, so the pane around it can close. */
-  onDiscarded: () => void;
+  /** Called once the card is discarded, with what couldn't be removed, so the pane around it can close or say so. */
+  onDiscarded: (remains: string[]) => void;
   /** Where focus goes back to when the question closes or the abandon is refused: what opened it. */
   focusBack: () => void;
 }
@@ -69,7 +69,7 @@ export function useAbandon({ id, actions, onDiscarded, focusBack }: AbandonOptio
       const result = await actions.abandon(id, keep, warning.token);
       if (!result.ok) refused(result.error);
       else if (keep) setRemains(result.remains);
-      else onDiscarded();
+      else onDiscarded(result.remains);
     } catch (err) {
       refused(err);
     } finally {

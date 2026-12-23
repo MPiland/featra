@@ -149,15 +149,21 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     return aheadNote(git, dir, top, feature, deps.gitCommand);
   }
 
-  /** The story's worktree, then its local and remote branches, removed; what stayed, as notes. */
+  /**
+   * The story's worktree, then its local and remote branches, removed; what stayed, as notes. While git still has the
+   * worktree the branches stay too; a folder that is only still in use doesn't keep them (BUG-90).
+   */
   async function removeBranches(l: Look, inWorktree: boolean): Promise<string[]> {
     const { branch } = l;
     const top = l.scan.collected.paths.top;
-    if (inWorktree && l.root && !(await git.removeFolder(top, l.root))) {
-      return [REMOVE_NOTES.folder(l.root), ...(branch ? [REMOVE_NOTES.branch(branch)] : [])];
-    }
-    if (!branch) return [];
     const remains: string[] = [];
+    const removal = inWorktree && l.root ? await git.removeFolder(top, l.root) : null;
+    if (removal?.note) remains.push(removal.note);
+    if (!branch) return remains;
+    if (removal && !removal.dropped) {
+      const there = l.copies.length > 0 ? [REMOVE_NOTES.remote(branch)] : [];
+      return [...new Set([...remains, REMOVE_NOTES.branch(branch), ...there, ...l.kept])];
+    }
     if (l.tip !== null) {
       const note = await branches.deleteBranch(top, branch, l.tip);
       if (note !== null) remains.push(note);

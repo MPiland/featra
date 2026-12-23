@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-90-held-story-folder
 pr: null
 created: 2026-12-23T01:40:00Z
 history:
@@ -36,21 +36,29 @@ Found in the review of BUG-87, whose e2e helper had the same cause.
 
 ## Acceptance criteria
 
-- [ ] A story's folder and its branch are removed when Windows holds the folder briefly
-- [ ] A hold that lasts is reported truthfully, naming everything that's left, the remote branch included
-- [ ] Trying again after a refused removal removes the folder and the local and remote branches, whether the folder is
-      inside or outside the repository
-- [ ] A folder that git refused to remove before deleting anything is left as it is, uncommitted work included
-- [ ] A regression test with real git and a real hold fails before the fix
+- [x] A story's folder and its branch are removed when Windows holds the folder briefly
+- [x] A hold that lasts is reported truthfully, naming everything that's left, the remote branch included
+- [x] After a hold that lasts, the local and remote branches are gone, only what couldn't be deleted is named, and
+      nothing is said to be removed that isn't, whether the folder is inside or outside the repository
+- [x] A folder that git refused to remove before deleting anything is left as it is, uncommitted work included
+- [x] A regression test with real git and a real hold fails before the fix
 
 ## Tasks
 
-- [ ] Remove what a refused `worktree remove` left, in one shared place, with a bounded number of tries
-- [ ] Use it in every place listed below
-- [ ] Correct `lockHeld`'s comment, and the test that fakes the refusal
+- [x] Remove what a refused `worktree remove` left, in one shared place, with a bounded number of tries
+- [x] Use it in every place listed below
+- [x] Correct `lockHeld`'s comment, and the test that fakes the refusal
+- [x] Say in the card's pane what a discarded story left, and keep a merge's notes once its card is read-only
 
 ## Notes
 
+- Criterion 3 was "Trying again after a refused removal removes the folder and the local and remote branches". The user
+  decided on 2026-12-23 that Featra only says what's left: no later clean-up and no button. The coordinator reworded it.
+- The shared place is `packages/server/src/worktree-remove.ts`. Proof: `worktree-remove.test.ts` and
+  `story-held-folder.test.ts` (real git, real holds), and `abandon-story.test.tsx` and `merge-story.test.tsx`.
+- Not proved: a story merged on GitHub outside Featra says what stayed only in the log, as before. A start whose folder
+  has a leftover file in it is refused by git ("already exists"), as before; an empty leftover is reused.
+- The notes below are from before the fix.
 - Reproduction, with the real `createMergeGit().removeStory` and git 2.55 on Windows 11: add a worktree `story` on its
   own branch, start a process with that folder as its working folder that exits after 0.7 s, then call `removeStory`.
   - It gave up after about 0.4 s: `removed: false`, "The story's folder … is still there." and "The branch story is

@@ -138,13 +138,16 @@ export function createMergeSettle(deps: MergeSettleDeps) {
         git.removeStory(top, root, path, owner.branch, into),
       );
       remains.push(...removed.remains);
-      if (removed.removed && remote) {
+      if (!removed.removed) {
+        const branch = owner.branch;
+        remains.push(...(await step("looking for its remote branch", () => git.stillOnRemotes(top, branch))));
+      } else if (remote) {
         const safe = git.mergedInto(top, owner.branch, into);
         const note = await step("deleting its remote branch", () =>
           git.deleteRemote(top, remote.name, owner.branch, safe),
         );
         if (note !== null) remains.push(note);
-      } else if (removed.removed) {
+      } else {
         remains.push(
           ...(await step("deleting its remote branches", () => git.deleteFromRemotes(top, owner.branch, into))),
         );

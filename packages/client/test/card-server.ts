@@ -29,7 +29,7 @@ import type { CardBridge, CardUpdate } from "../src/card-pane.ts";
 import { clearDesignReviewFake, previewFake, withProof, type CardProof } from "./card-server-proof.ts";
 import { featureEndFakes, type FeatureActions } from "./card-server-features.ts";
 import { featureBranch, owned } from "./card-server-owners.ts";
-import { storyEndFakes, type StoryEndActions } from "./card-server-story-end.ts";
+import { storyEndFakes, type StoryEndAnswers } from "./card-server-story-end.ts";
 import { storyFlowFakes, type StoryFlowActions } from "./card-server-story-flow.ts";
 import { uatFake, type UatFakeContext } from "./card-server-uat.ts";
 import type { UatBridge } from "../src/uat.ts";
@@ -48,10 +48,10 @@ export type ReviewAnswers = Partial<
     | "previewStory"
     | "clearDesignReview"
     | StoryFlowActions
-    | StoryEndActions
     | FeatureActions
   >
->;
+> &
+  StoryEndAnswers;
 
 export type { CardProof };
 

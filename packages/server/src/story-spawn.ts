@@ -31,8 +31,10 @@ import { fileIn, writeAtomic } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { StoryPrep } from "./chat-stories.ts";
 import { busyDetail, failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { REMOVE_NOTES } from "./merge-git.ts";
 import { moveRefs, mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
+import { removeWorktree } from "./worktree-remove.ts";
 
 export const SPAWN_MESSAGES = {
   notProject: "This folder isn't a Featra project in git.",
@@ -42,7 +44,6 @@ export const SPAWN_MESSAGES = {
     [`Couldn't start ${id}.`, why, ...remains].join(" "),
   inUse: (id: string, branch: string) => `${id}'s branch ${branch} is open in another folder.`,
   cardAdded: (branch: string) => `Its card was added to ${branch}.`,
-  folderStays: (folder: string) => `The story's folder ${folder} is still there.`,
 } as const;
 
 export interface StorySpawnDeps {
@@ -66,7 +67,8 @@ export interface SpawnResult {
 export interface Prepared {
   cwd: string;
   first: string;
-  undo: () => Promise<void>;
+  /** What it couldn't take back, as the user is told it. */
+  undo: () => Promise<readonly string[]>;
 }
 
 /** The card, its feature and the feature's branch, as the scan has them. */
@@ -98,6 +100,9 @@ export function createStorySpawn({
   };
   /** Runs a git that moves a branch or worktree: the Work list's watches hear it (BUG-61, ADR 0066). */
   const move = (root: string, args: string[]) => moveRefs(git, root, args);
+
+  const hasBranch = async (top: string, branch: string) =>
+    (await git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).code === 0;
 
   /** Adds the provider's worktree folder to the repository's `info/exclude`, once. */
   async function exclude(top: string, pattern: string) {
@@ -155,15 +160,19 @@ export function createStorySpawn({
     const remains: string[] = [];
     let made = false;
     let created = false;
-    /** Takes back the worktree, and the branch when this start made it. What it can't take back it says. */
-    const rollback = async () => {
+    /** Takes back the worktree, and the branch when this start made it; what it can't take back, as notes. */
+    const rollback = async (): Promise<string[]> => {
+      const stayed: string[] = [];
       if (made) {
-        const gone = await move(top, ["worktree", "remove", "--force", folder]);
-        if (gone.code !== 0) remains.push(SPAWN_MESSAGES.folderStays(folder));
+        const { note } = await removeWorktree(git, top, folder);
+        if (note !== null) stayed.push(note);
         made = false;
       }
-      if (created) await move(top, ["branch", "-D", branch]);
+      if (created && (await hasBranch(top, branch)) && (await move(top, ["branch", "-D", branch])).code !== 0) {
+        stayed.push(REMOVE_NOTES.branch(branch));
+      }
       created = false;
+      return stayed;
     };
     try {
       if (await onFeatureBranch(top, featureBranch, owned.path, owned.card)) {
@@ -171,7 +180,7 @@ export function createStorySpawn({
       }
       if (spot.ignore) await exclude(top, spot.ignore);
       // A branch left from an earlier start is reused when no worktree has it; otherwise it is cut from the feature's.
-      const left = (await git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).code === 0;
+      const left = await hasBranch(top, branch);
       if (left && (await checkedOut(top)).has(branch)) throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));
       created = !left;
       // A worktree git made before it failed (its post-checkout hook refused) is this start's to take back.
@@ -216,7 +225,7 @@ export function createStorySpawn({
       });
       return { cwd: folder, first, undo: () => lane.exclusive(rollback) };
     } catch (err) {
-      await rollback();
+      remains.push(...(await rollback()));
       if (err instanceof ApiError) throw err;
       const why = err instanceof Error ? err.message : String(err);
       throw new ApiError(SPAWN_MESSAGES.failed(input.story, why, remains), busyDetail(err));

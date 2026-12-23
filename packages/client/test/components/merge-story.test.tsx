@@ -5,7 +5,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { isMerged, MERGE_COPY, recordEvidence, setStatus, type Card } from "@featra/work-format";
+import { isMerged, MERGE_COPY, mergedStory, recordEvidence, setStatus, type Card } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
@@ -114,6 +114,27 @@ describe("Merging (AC2, AC5)", () => {
     const session = await openSession(app);
     await app.user.click(await within(session).findByRole("button", { name: "Merge STORY-5" }));
     expect((await within(session).findByRole("status")).textContent).toBe(remains[0]);
+  });
+
+  it("says it in the card pane too, once the merged card is read-only (BUG-90)", async () => {
+    const remains = ["The story's folder /wt/story-5 is still there."];
+    // No checkout has the feature's branch, so the card is read-only once its worktree is gone.
+    const away: string[] = [];
+    const app: App = await reviewed({
+      away,
+      review: {
+        mergeStory: async () => {
+          away.push("STORY-5");
+          app.pushCard(PROJECT.dir, mergedStory(story(app), "feature/2-delegation", "system", "2026-11-12T11:00:00Z"));
+          return { ok: true, remains };
+        },
+      },
+    });
+    const pane = await openPane(app);
+    await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
+    await within(pane).findByText(MERGE_COPY.mergedInto("feature/2-delegation"));
+    expect((await within(pane).findByRole("status")).textContent).toBe(remains[0]);
+    expect(merge(pane)).toBeNull();
   });
 
   it("shows a refusal or conflict in one sentence and keeps the button (AC4)", async () => {

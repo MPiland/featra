@@ -110,11 +110,13 @@ function commandAt(args: readonly string[]): number {
 const commandOf = (args: readonly string[]): string => args[commandAt(args)] ?? "";
 
 /**
- * Whether `git <args>` failed only because another process holds something it needs, so it changed nothing and can
- * run again (BUG-34): a held lock in git's own words on any line (a ref's delete exits 1, and `worktree add` says what
- * it prepares first), or a file Windows still holds. A command that runs a hook first counts only git's own fatal lock
- * failure (`lockedOut`), so its hooks never run twice; a ref that moved never counts. (`runPatiently` also never runs a
- * `worktree add` again once it made the worktree, whose post-checkout hook has then run.)
+ * Whether `git <args>` failed only because another process holds something it needs, so it can run again (BUG-34). It
+ * changed nothing, except a `worktree remove`: that may have deleted part of the worktree and dropped it before it met
+ * the held file, and run again it only says so (`removeWorktree` finishes it, BUG-90). It counts a held lock in git's
+ * own words on any line (a ref's delete exits 1, and `worktree add` says what it prepares first), or a file Windows
+ * still holds. A command that runs a hook first counts only git's own fatal lock failure (`lockedOut`), so its hooks
+ * never run twice; a ref that moved never counts. (`runPatiently` also never runs a `worktree add` again once it made
+ * the worktree, whose post-checkout hook has then run.)
  */
 export function lockHeld(args: readonly string[], r: Run): boolean {
   if (r.code === 0 || MOVED.test(r.stderr)) return false;

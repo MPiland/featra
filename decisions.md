@@ -5482,3 +5482,25 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   the 2 added in review failed on the first version of the helper. Those that need a hold are skipped for root, which a
   read-only folder doesn't stop.
 - No ADR: a test-harness detail. No CHANGELOG line: nothing a user sees changed.
+
+## 2026-12-23 — BUG-90: a story's folder that is still in use is said, and its branches don't wait (user, developer)
+
+- **Cause:** on Windows, `git worktree remove --force` of a folder in use deletes what it can, drops the worktree's
+  registration and fails with "failed to delete". Featra ran it again, got "is not a working tree" and gave up. The
+  folder and the branches stayed, the remote branch wasn't mentioned, and merging or abandoning again was refused.
+- **The user chose (2026-12-23):** wait out a short hold, about 2 seconds, then say truthfully what's left. The branches
+  go once git has let the worktree go, under the same checks as before. Featra names the folder; the user deletes it.
+- **Rejected:** remembering the folder and deleting it when the project next opens; a Try again button; looking for a
+  hold before starting.
+- **One place:** `removeWorktree` (`worktree-remove.ts`) serves merge, abandon, a failed start and temporary checkouts.
+  It deletes what git left only when git's own error says "failed to delete" and git no longer has the folder as that
+  worktree, and never follows a link or junction. After any other refusal, or when git can't say, everything stays.
+- **No prune:** it would also drop the user's worktrees whose folder is only away. The one before each temporary checkout
+  is filed as BUG-91.
+- **Messages:** the folder is said to be in use only when Windows says so. When git refuses before deleting anything, the
+  remote branch is now named too. A discarded card's pane stays open to say what's left, and Merge's notes stay in the
+  card's pane when the merged card becomes read-only; both were lost before. No new component.
+- **Fail-first:** on the old code 19 of the 41 server tests in the 4 files failed, and both new client tests. One of the
+  19 (git can't say whether it has the worktree) failed only because the old code never asks. The fake refusal in
+  `story-merge-local.test.ts` now does what real git does, and its assertions are unchanged.
+- ADRs 0034, 0035 and 0071 are amended; no new one.
