@@ -2,7 +2,7 @@
 id: BUG-90
 type: bug
 title: "Windows: a story's folder and branch stay when its folder is held for a moment"
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-23T13:52:08Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-23T13:52:08Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -38,8 +48,7 @@ Found in the review of BUG-87, whose e2e helper had the same cause.
 
 - [x] A story's folder and its branch are removed when Windows holds the folder briefly
 - [x] A hold that lasts is reported truthfully, naming everything that's left, the remote branch included
-- [x] After a hold that lasts, the local and remote branches are gone, only what couldn't be deleted is named, and
-      nothing is said to be removed that isn't, whether the folder is inside or outside the repository
+- [x] After a hold that lasts, the local and remote branches are gone, only what couldn't be deleted is named, and nothing is said to be removed that isn't, whether the folder is inside or outside the repository
 - [x] A folder that git refused to remove before deleting anything is left as it is, uncommitted work included
 - [x] A regression test with real git and a real hold fails before the fix
 
