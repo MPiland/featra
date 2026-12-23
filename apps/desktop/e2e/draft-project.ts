@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeWhenAppsClosed } from "./temp-dirs.ts";
 import { newCard, serializeCard } from "@featra/work-format";
 
 /** Shared by the draft journeys (STORY-8, 49, 50): a real git project to draft into, and its card files. */
@@ -74,7 +75,7 @@ export async function project(config = "version: 1\n", { firstFeature = true } =
   if (firstFeature) await writeFirst(dir);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "plan");
-  return { dir, dispose: () => rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) };
+  return { dir, dispose: () => removeWhenAppsClosed(dir) };
 }
 
 async function writeFirst(dir: string) {

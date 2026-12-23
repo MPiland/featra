@@ -1,6 +1,6 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { tempDir } from "./temp-dirs.ts";
 import { expect, test, type Page } from "./fixtures.ts";
 import { switcher } from "./nav.ts";
 import { folderDialogs, launch, queueFolderPicks, tempProject, tempUserData } from "./app.ts";
@@ -14,11 +14,6 @@ const projectMenu = (page: Page) => page.getByRole("menu", { name: "Projects" })
 const titleProject = (page: Page) => page.getByRole("banner").locator(".ttl-proj");
 const workProject = (page: Page) => page.locator("main [data-view=work]");
 const dialog = (page: Page) => page.getByRole("dialog");
-
-async function tempFolder(prefix: string) {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
-  return { dir, dispose: () => rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) };
-}
 
 /** Labels of the items directly in a menu: name followed by shortcut. */
 const menuLabels = (menu: ReturnType<typeof projectMenu>) =>
@@ -51,8 +46,8 @@ test.describe("STORY-19: switch, create and open projects", () => {
   test("open a folder, switch back, create a project, open its settings; the list survives a restart (AC1-AC4)", async () => {
     const profile = await tempUserData();
     const first = await tempProject("progress: stories\n");
-    const other = await tempFolder("featra-other-");
-    const home = await tempFolder("featra-home-");
+    const other = await tempDir("featra-other-");
+    const home = await tempDir("featra-home-");
     const firstName = basename(first.dir);
     const otherName = basename(other.dir);
     try {

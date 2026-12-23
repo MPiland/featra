@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { tempDir } from "./temp-dirs.ts";
 import { newChangelog } from "@featra/work-format/changelog";
 import { expect, test, type Page } from "./fixtures.ts";
 import { launch, queueFolderPicks, tempUserData } from "./app.ts";
@@ -29,11 +29,6 @@ const listed = (page: Page, label: string) =>
     .filter({ has: page.locator("dt", { hasText: label }) })
     .locator("dd code");
 
-async function tempFolder(prefix: string) {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
-  return { dir, dispose: () => rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }) };
-}
-
 const exists = (path: string) =>
   stat(path).then(
     () => true,
@@ -52,7 +47,7 @@ const OUR_CHANGELOG = "# History\n\n* 1.0: first cut\n";
 test.describe("STORY-42: set up a project on one screen", () => {
   test("a plain folder: untick one file, set up, see the result and the files, Done shows the list (AC1-AC5)", async () => {
     const profile = await tempUserData();
-    const project = await tempFolder("featra-plain-");
+    const project = await tempDir("featra-plain-");
     await writeFile(join(project.dir, "CLAUDE.md"), "# My own agent rules\n");
     try {
       const { app, page } = await launch(profile.dir);
@@ -147,7 +142,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
 
   test("an existing repository: files it has, CHANGELOG.md too, are kept as they were, and no .gitignore is offered", async () => {
     const profile = await tempUserData();
-    const project = await tempFolder("featra-repo-");
+    const project = await tempDir("featra-repo-");
     git(project.dir, "init");
     await writeFile(join(project.dir, "CONTEXT.md"), "# My own context\n");
     await writeFile(join(project.dir, ".gitignore"), "secret/\n");
@@ -185,7 +180,7 @@ test.describe("STORY-42: set up a project on one screen", () => {
 
   test("a new project shows the page; Skip goes to the empty list and changes nothing", async () => {
     const profile = await tempUserData();
-    const home = await tempFolder("featra-home-");
+    const home = await tempDir("featra-home-");
     try {
       const { app, page } = await launch(profile.dir);
       await pressShortcut(page, "newProject");

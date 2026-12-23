@@ -13,7 +13,7 @@ import {
 } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
 import { expect } from "./fixtures.ts";
-import { tempDir } from "./agent.ts";
+import { tempDir } from "./temp-dirs.ts";
 import { leadCard } from "./branch-cards.ts";
 import { composer } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";

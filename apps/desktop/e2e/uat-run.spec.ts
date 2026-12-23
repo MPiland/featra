@@ -13,7 +13,8 @@ import {
 } from "@featra/work-format";
 import { UAT_COPY } from "@featra/work-format/uat";
 import { checkRun, fakeGh } from "../../../packages/server/test/fake-gh.ts";
-import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
+import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
+import { tempDir } from "./temp-dirs.ts";
 import { launch, tempUserData } from "./app.ts";
 import { git, project } from "./draft-project.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";

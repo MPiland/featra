@@ -3,7 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BUILT_IN_ROLES, DEV_LEAD_CHANGELOG_RULE, DEVELOPER_CHANGELOG_RULE } from "@featra/work-format";
 import { expect, test, type Page } from "./fixtures.ts";
-import { FAKE_SDK, PATH_KEY, standInClaude, tempDir } from "./agent.ts";
+import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
+import { tempDir } from "./temp-dirs.ts";
 import { launch, tempProject, tempUserData } from "./app.ts";
 import { pressShortcut } from "./keys.ts";
 
