@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-90-held-story-folder
-pr: null
+pr: "181"
 created: 2026-12-23T01:40:00Z
 history:
   - at: 2026-12-23T01:40:00Z
