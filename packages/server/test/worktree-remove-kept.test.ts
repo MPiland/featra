@@ -73,8 +73,9 @@ describe("what someone puts in the folder after git gave up", { skip: !CAN_HOLD 
       "another repository's worktree",
       ".git",
       async () => {
-        const other = join(repo.root, "other");
-        git(repo.root, "clone", "-q", repo.main, other);
+        // Not beside the folder: off Windows, the hold makes that read-only.
+        const other = join(repo.main, "other");
+        git(repo.main, "clone", "-q", repo.main, other);
         git(other, "worktree", "add", "-q", "-b", "theirs", folder);
       },
     ],
