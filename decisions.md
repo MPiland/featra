@@ -5483,6 +5483,46 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   read-only folder doesn't stop.
 - No ADR: a test-harness detail. No CHANGELOG line: nothing a user sees changed.
 
+## 2026-12-23 — BUG-90: a story's folder that is still in use is said, and its branches don't wait (user, developer)
+
+- **Cause:** on Windows, `git worktree remove --force` of a folder in use deletes what it can, drops the worktree's
+  registration and fails with "failed to delete". Featra ran it again, got "is not a working tree" and gave up. The
+  folder and the branches stayed, the remote branch wasn't mentioned, and merging or abandoning again was refused.
+- **The user chose (2026-12-23):** wait out a short hold, about 2 seconds, then say truthfully what's left. The branches
+  go once git has let the worktree go, under the same checks as before. Featra names the folder; the user deletes it.
+- **Rejected:** remembering the folder and deleting it when the project next opens; a Try again button; looking for a
+  hold before starting.
+- **One place:** `removeWorktree` (`worktree-remove.ts`) serves merge, abandon, a failed start and temporary checkouts.
+  It deletes what git left only when git's own error says "failed to delete", and git no longer lists the folder as a
+  worktree or lists it only because its registration was held too. It never follows a link or junction. After any other
+  refusal, or when git can't say, everything stays.
+- **Only what git left (PR #181 review):** git's removal ran again after "failed to delete", and the tries after it
+  deleted whatever was in the folder. A worktree, repository or file someone put there in those seconds was lost. Git's
+  removal is now never run again after those words. What git left is listed once, and only entries still as they were
+  listed go, each looked at right before; anything new or changed, or another `.git`, stops it and everything stays.
+  Two gaps of milliseconds stay, named in `leftovers.ts`. Tries are begun for 2 seconds from git's refusal, by the clock
+  (they took 3.7 s when they were counted), and the one under way is finished: 30,000 files took about 9 s.
+- **Hard links (re-review):** deleting one link of a file changes the ctime of its others, so in a pnpm tree Featra took
+  its own deletions for someone's change and stopped. The ctime of a file listed with several links is no longer
+  compared; one rewritten in place with its size and date put back then isn't noticed. With one link it still is.
+- **Rejected:** closing the second gap by ctime too. Git changes that of a held read-only file, whose folder would then
+  always stay.
+- **Rejected:** moving the folder aside before deleting it, since Windows refuses to rename a folder in use.
+- **No prune:** it would also drop the user's worktrees whose folder is only away. The one before each temporary checkout
+  is filed as BUG-91.
+- **Messages:** the folder is said to be in use only when Windows says so. When git refuses before deleting anything, the
+  remote branch is now named too. A discarded card's pane stays open to say what's left, and Merge's notes stay in the
+  card's pane when the merged card becomes read-only; both were lost before. No new component. An old merge refusal goes
+  once the story is merged, not as soon as Merge is off: a conflict turns Merge off, and its message must stay. Opening
+  another card while one is being discarded or merged still loses the notes: no existing surface could carry them.
+- **Windows in CI:** the Gate runs on Ubuntu, so E2E (Windows) also runs the removal's tests with real holds.
+- **Fail-first:** on the old code 19 of the 41 server tests in the 4 files failed, and both new client tests. One of the
+  19 (git can't say whether it has the worktree) failed only because the old code never asks. The fake refusal in
+  `story-merge-local.test.ts` now does what real git does, and its assertions are unchanged. For the review, 8 of the 9
+  tests in `worktree-remove-kept.test.ts` and 5 client tests failed on the reviewed code; for the re-review, 3 more server
+  tests and 1 client test.
+- ADRs 0034, 0035 and 0071 are amended; no new one.
+
 ## 2026-12-22 — BUG-88: checks that couldn't be read are told from checks that haven't passed (developer)
 
 - **Cause:** the app couldn't read GitHub, and said the feature's checks hadn't passed. In CI run 51213405617 a read

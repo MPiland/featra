@@ -5,7 +5,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { isMerged, MERGE_COPY, recordEvidence, setStatus, type Card } from "@featra/work-format";
+import { isMerged, MERGE_COPY, mergedStory, recordEvidence, setStatus, type Card } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
@@ -116,6 +116,27 @@ describe("Merging (AC2, AC5)", () => {
     expect((await within(session).findByRole("status")).textContent).toBe(remains[0]);
   });
 
+  it("says it in the card pane too, once the merged card is read-only (BUG-90)", async () => {
+    const remains = ["The story's folder /wt/story-5 is still there."];
+    // No checkout has the feature's branch, so the card is read-only once its worktree is gone.
+    const away: string[] = [];
+    const app: App = await reviewed({
+      away,
+      review: {
+        mergeStory: async () => {
+          away.push("STORY-5");
+          app.pushCard(PROJECT.dir, mergedStory(story(app), "feature/2-delegation", "system", "2026-11-12T11:00:00Z"));
+          return { ok: true, remains };
+        },
+      },
+    });
+    const pane = await openPane(app);
+    await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
+    await within(pane).findByText(MERGE_COPY.mergedInto("feature/2-delegation"));
+    expect((await within(pane).findByRole("status")).textContent).toBe(remains[0]);
+    expect(merge(pane)).toBeNull();
+  });
+
   it("shows a refusal or conflict in one sentence and keeps the button (AC4)", async () => {
     const conflict =
       "Nothing was merged: work.txt conflict. STORY-5 is back in In Progress, and its session has the files.";
@@ -124,6 +145,31 @@ describe("Merging (AC2, AC5)", () => {
     await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
     expect((await within(pane).findByRole("alert")).textContent).toBe(conflict);
     expect((merge(pane) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("keeps a conflict's message once the story is back in In Progress, where Merge isn't offered (BUG-90)", async () => {
+    const conflict = "Nothing was merged: work.txt conflict. STORY-5 is back in In Progress.";
+    const app = await reviewed({ review: { mergeStory: async () => ({ ok: false, error: conflict }) } });
+    const pane = await openPane(app);
+    await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
+    app.pushCard(PROJECT.dir, setStatus(story(app), "In Progress", "system", "2026-11-12T11:00:00Z"));
+    await waitFor(() => expect(merge(pane)).toBeNull());
+    expect(within(pane).getByRole("alert").textContent).toBe(conflict);
+  });
+
+  it.each([
+    ["row", async () => rowOf()],
+    ["card pane", openPane],
+    ["session", openSession],
+  ])("drops an old refusal from the %s once the story is merged (BUG-90)", async (_, open) => {
+    const why = "The checks aren't done yet.";
+    const app = await reviewed({ review: { mergeStory: async () => ({ ok: false, error: why }) } });
+    const scope = await open(app);
+    await app.user.click(await within(scope).findByRole("button", { name: "Merge STORY-5" }));
+    expect((await within(scope).findByRole("alert")).textContent).toBe(why);
+    app.pushCard(PROJECT.dir, mergedStory(story(app), "feature/2-delegation", "system", "2026-11-12T11:00:00Z"));
+    await waitFor(() => expect(merge(scope)).toBeNull());
+    expect(within(scope).queryByRole("alert")).toBeNull();
   });
 });
 

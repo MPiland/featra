@@ -5,8 +5,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { CHAT_MESSAGES } from "@featra/work-format";
 import { createChatManager, type ChatManager } from "../src/chat-manager.ts";
+import { STORY_MESSAGES } from "../src/chat-stories.ts";
 import { createClaudeProvider } from "../src/claude-provider.ts";
 import { createRoleRegistry } from "../src/role-registry.ts";
+import { FOLDER_NOTES } from "../src/worktree-remove.ts";
 import { DIR } from "./chat-fixture.ts";
 import { fakeClaude } from "./fake-query.ts";
 
@@ -56,5 +58,28 @@ describe("AC6: a provider that can't run story sessions", () => {
     const run = spawnWith([claude]);
     await expect(run.attempt).resolves.toMatchObject({ queued: false });
     expect(run.prepared()).toBe(1);
+  });
+});
+
+describe("BUG-90: a story session that goes away while its worktree is made", () => {
+  it.each([
+    ["says what couldn't be taken back", [FOLDER_NOTES.folder("/wt/story-5")]],
+    ["says only that it was closed when nothing stayed", []],
+  ])("%s", async (_, stayed) => {
+    const manager = createChatManager({
+      providers: [createClaudeProvider(fakeClaude().deps)],
+      roles: createRoleRegistry(),
+    });
+    managers.push(manager);
+    const attempt = manager.startStory({
+      dir: DIR,
+      roleId: "developer",
+      story,
+      prepare: async () => {
+        manager.close();
+        return { cwd: DIR, first: "go", undo: async () => stayed };
+      },
+    });
+    await expect(attempt).rejects.toThrow(new Error([STORY_MESSAGES.closed, ...stayed].join(" ")));
   });
 });

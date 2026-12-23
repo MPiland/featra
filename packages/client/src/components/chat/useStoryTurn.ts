@@ -30,6 +30,7 @@ export function useStoryTurn(work: WorkBridge, { chats, chat, dir }: Pick<ChatVi
     awaiting: row?.awaiting === true,
     reviewFirst: row?.review === true,
     mergeable: row?.mergeable === true,
+    merged: row?.merged === true,
     notMerged: row?.notMerged ?? null,
   };
 }

@@ -70,6 +70,8 @@ export function CardPane({
   const card = useCard(work, dir, id);
   const pane = useRef<HTMLElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // What a discarded story left behind: the pane then stays open to say it (BUG-90).
+  const [left, setLeft] = useState<string[]>([]);
   // A draft's Approve and Reject, held here so they outlive their buttons (BUG-31).
   const review = useAction();
   // Run checks and Create PR, shared by a gap and its section, so one run is in flight wherever it started (STORY-79).
@@ -83,6 +85,11 @@ export function CardPane({
   useLayoutEffect(() => {
     if (review.error && !pane.current?.contains(document.activeElement)) reviewAlert.current?.focus();
   }, [review.error]);
+  // The question had focus and went with the card; focus the user has moved elsewhere since stays there.
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (left.length > 0 && (at === document.body || pane.current?.contains(at))) pane.current?.focus();
+  }, [left]);
 
   const send = async (edit: CardEdit) => {
     // An edit moves on from a failed Approve or Reject: its message goes.
@@ -101,8 +108,13 @@ export function CardPane({
     const r = await send(edit);
     setError(r.ok ? null : r.error);
   };
+  const discarded = (remains: string[]) => {
+    if (remains.length === 0) onClose();
+    else setLeft(remains);
+  };
   let body;
-  if (!view) body = <p className="meta">{card.loading ? CARD_COPY.loading : CARD_COPY.gone}</p>;
+  if (left.length > 0) body = <p className="meta">{CARD_COPY.gone}</p>;
+  else if (!view) body = <p className="meta">{card.loading ? CARD_COPY.loading : CARD_COPY.gone}</p>;
   else {
     const readOnly = view.readOnly !== null;
     // A feature's end acts on its branch wherever it is: its checks and PR aren't edits to its card.
@@ -169,7 +181,7 @@ export function CardPane({
           {/* Where the feature stands at UAT, and its run (STORY-93). */}
           {view.uat && <CardUat id={id} uat={view.uat} />}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>
-          <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onClose={onClose}>
+          <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onDiscarded={discarded}>
             {view.draftChat && !readOnly && (
               <>
                 <DraftReview
@@ -274,7 +286,13 @@ export function CardPane({
         </p>
       )}
       <EvidenceContext.Provider value={evidence}>
-        <div className="card-body">{body}</div>
+        <div className="card-body">
+          {body}
+          {/* There before its words are, so a screen reader announces them. */}
+          <p aria-live="polite" role={left[0] && "status"} className={left[0] ? undefined : "sr-only"}>
+            {left.join(" ")}
+          </p>
+        </div>
       </EvidenceContext.Provider>
     </DockedAside>
   );

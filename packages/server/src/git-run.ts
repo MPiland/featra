@@ -109,16 +109,22 @@ function commandAt(args: readonly string[]): number {
 /** The git command in `args`. */
 const commandOf = (args: readonly string[]): string => args[commandAt(args)] ?? "";
 
+/** Git's own words, in English, once a `worktree remove` has begun deleting and met something it can't delete. */
+export const FAILED_TO_DELETE = /^error: failed to delete /m;
+
 /**
- * Whether `git <args>` failed only because another process holds something it needs, so it changed nothing and can
- * run again (BUG-34): a held lock in git's own words on any line (a ref's delete exits 1, and `worktree add` says what
- * it prepares first), or a file Windows still holds. A command that runs a hook first counts only git's own fatal lock
- * failure (`lockedOut`), so its hooks never run twice; a ref that moved never counts. (`runPatiently` also never runs a
- * `worktree add` again once it made the worktree, whose post-checkout hook has then run.)
+ * Whether `git <args>` failed only because another process holds something it needs, having changed nothing, so it can
+ * run again (BUG-34). It counts a held lock in git's own words on any line (a ref's delete exits 1, and `worktree add`
+ * says what it prepares first), or a file Windows still holds. A command that runs a hook first counts only git's own
+ * fatal lock failure (`lockedOut`), so its hooks never run twice; a ref that moved never counts, nor does a
+ * `worktree remove` that began deleting: run again it would delete whatever is at that path by then (`removeWorktree`
+ * finishes it, BUG-90). (`runPatiently` also never runs a `worktree add` again once it made the worktree, whose
+ * post-checkout hook has then run.)
  */
 export function lockHeld(args: readonly string[], r: Run): boolean {
   if (r.code === 0 || MOVED.test(r.stderr)) return false;
   const command = commandOf(args);
+  if (command === "worktree" && FAILED_TO_DELETE.test(r.stderr)) return false;
   if (HOOKED.has(command) || (command === "merge" && !args.includes("--ff-only"))) return lockedOut(r);
   return LOCK_TAKEN.test(r.stderr) || (!REMOTE.has(command) && FILE_HELD.test(r.stderr));
 }

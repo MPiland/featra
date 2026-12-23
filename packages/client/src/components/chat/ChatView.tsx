@@ -48,6 +48,8 @@ export interface ChatViewProps {
     review?: (() => void) | undefined;
     /** The story is Verified and can merge: Merge is offered beside Accept (STORY-12). */
     mergeable: boolean;
+    /** It is merged: an old refusal to merge goes (BUG-90). */
+    merged: boolean;
     merge: MergeAction;
     /** Why the story didn't merge on its own, while that stands (STORY-60); null otherwise. */
     notMerged: string | null;
@@ -145,7 +147,13 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
         <div className="chat-accept" data-actions="story">
           {story.awaiting && <AcceptStory id={chat.story} actions={story.acceptance} review={story.review} />}
           {story.notMerged && <NotMerged reason={story.notMerged} />}
-          <MergeStory id={chat.story} mergeable={story.mergeable} merge={story.merge} besideAccept={story.awaiting} />
+          <MergeStory
+            id={chat.story}
+            mergeable={story.mergeable}
+            merged={story.merged}
+            merge={story.merge}
+            besideAccept={story.awaiting}
+          />
         </div>
       )}
       {readOnly && (

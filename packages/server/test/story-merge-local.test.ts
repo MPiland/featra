@@ -4,7 +4,7 @@
  * read, and cleans up the story's branch on a remote. Real merge, settle, message, stop, scanner and card lane on a
  * real repository; the chat manager, the clock and, where a test says so, git's answers are faked.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isMerged, MERGE_MESSAGES, parseCard, stoppedStory } from "@featra/work-format";
@@ -204,6 +204,10 @@ describe("what goes after a local merge (review fixes)", () => {
     m.gitRun = async (command, root, args, options) => {
       if (args[0] !== "worktree" || args[1] !== "remove" || !held) return runGit(command, root, args, options);
       held = false;
+      // What real git does to a folder in use: it goes from git's list and is emptied, but stays, and git fails.
+      const gone = await runGit(command, root, args, options);
+      expect(gone.code).toBe(0);
+      await mkdir(w.tree);
       return { code: 255, stdout: "", stderr: "error: failed to delete 'story-1': Device or resource busy\n" };
     };
     await expect(merge()).resolves.toEqual({ remains: [] });
