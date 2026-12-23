@@ -27,6 +27,9 @@ test("Merge a story with another worktree in its folder: the work there stays, a
       { timeout: 30_000 },
     );
     await expect(row).toContainText("Merged");
+    // All of it can be read: the note wraps inside its row instead of running past the edge that cuts it off.
+    const [shown, around] = [await note.boundingBox(), await row.boundingBox()];
+    expect(shown!.x + shown!.width).toBeLessThanOrEqual(around!.x + around!.width);
     await uxShot(page, "bug-93-merged-folder-with-other-work", note);
     expect(await readFile(join(side, "wip.txt"), "utf8")).toBe("not committed\n");
     expect(await readFile(join(folder, "work.txt"), "utf8")).toBe("the story's work\n");

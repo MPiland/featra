@@ -80,6 +80,15 @@
   white-space: nowrap;
 }
 
+/* What a merge couldn't remove is sentences, not a mark: it takes a line of its own and wraps, so none of it is cut off
+   (BUG-93). */
+.story-meta > .story-action:has(> [role="status"]) {
+  flex: 1 1 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .story-agent {
   margin-left: var(--space-2);
 }
