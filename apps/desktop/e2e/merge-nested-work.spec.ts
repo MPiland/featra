@@ -4,27 +4,17 @@ import { expect, test } from "./fixtures.ts";
 import { git } from "./draft-project.ts";
 import { githubApp, provenStory } from "./proven-story.ts";
 import { uxShot } from "./ux-shot.ts";
-import { openView } from "./nav.ts";
 
 /**
  * BUG-93: merging a story whose folder holds another worktree with uncommitted work, in the world of proven-story.ts.
- * Auto-merge is turned off, so the user clicks Merge. The story merges, its folder stays with everything in it, and
- * the row says which worktree in it has work.
+ * Auto-merge is off in the project's settings, so the user clicks Merge. The story merges, its folder stays with
+ * everything in it, and the row says which worktree in it has work.
  */
 test("Merge a story with another worktree in its folder: the work there stays, and the row says so", async () => {
-  const world = await githubApp();
+  const config = "version: 1\nchecksWhere: ci\ntestReportArtifact: test-report-*\nautoMerge: false\n";
+  const world = await githubApp({}, { files: { ".featra/config.yaml": config } });
   try {
     const { page, repo } = world;
-    await openView(page, "Settings");
-    await page
-      .getByRole("navigation", { name: "Settings pages" })
-      .getByRole("list", { name: "Project" })
-      .getByRole("button", { name: "Workflow" })
-      .click();
-    const autoMerge = page.getByRole("switch", { name: "Auto-merge stories" });
-    await autoMerge.click();
-    await expect(autoMerge).toHaveAttribute("aria-checked", "false");
-
     const { row, id, branch, folder } = await provenStory(world);
     const side = join(folder, ".claude", "worktrees", "side");
     git(repo.dir, "worktree", "add", "-q", "-b", "side", side);
