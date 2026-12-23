@@ -14,6 +14,7 @@
  */
 import {
   acceptedFeature,
+  checksUnknown,
   doneFeature,
   evidenceState,
   featureAcceptRefusal,
@@ -69,9 +70,9 @@ export class ChecksStillRunning extends ApiError {
 }
 
 /** A merge refused because GitHub couldn't be read: it says nothing of the checks, and is tried again soon (BUG-88). */
-export class ChecksUnread extends ApiError {
-  constructor() {
-    super(FEATURE_END_MESSAGES.unread);
+export class GithubUnread extends ApiError {
+  constructor(blocked: string | null = null) {
+    super(blocked ?? FEATURE_END_MESSAGES.prUnread);
   }
 }
 
@@ -194,9 +195,9 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const remote = await githubRemote(dir, deps.gitCommand);
       if (!remote) throw new ApiError(GITHUB_COPY.noRemote);
       const pr = await deps.prs.readNow(dir, id, look.card.pr);
-      if (!pr) throw new ChecksUnread();
+      if (!pr) throw new GithubUnread();
       if (pr.status.state === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
-      if (pr.head === null) throw new ChecksUnread();
+      if (pr.head === null) throw new GithubUnread();
       if (pr.head !== judged.tip) throw new ApiError(FEATURE_END_MESSAGES.moved(look.branch));
       if (pr.status.state === "merged") return settleNow(dir, id, remote, pr.url, approve);
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
@@ -238,7 +239,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
         if (!state.mergeable) {
           const { checks } = judged.facts;
           if (checks === "running" && waitsOnChecks(judged.facts)) throw new ChecksStillRunning(state.blocked);
-          if (checks === "unread" && waitsOnChecks(judged.facts)) throw new ChecksUnread();
+          if (checksUnknown(checks) && waitsOnChecks(judged.facts)) throw new GithubUnread(state.blocked);
           throw new ApiError(state.blocked ?? MERGE_NOTES.failed);
         }
         const github = await deps.github(dir);

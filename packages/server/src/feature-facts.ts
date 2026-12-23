@@ -59,8 +59,8 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
   const { git, settings, chats, checks, prs, log } = deps;
   /** The base commit each feature's Dev Lead was last told about. */
   const told = new Map<string, string>();
-  /** The features whose checks couldn't be read at their last read: said in the log once, when that starts. */
-  const unread = new Set<string>();
+  /** What the log last said of each feature whose PR or checks couldn't be read: said again only when it changes. */
+  const unread = new Map<string, string>();
 
   /** Posts `notice` to the feature's Dev Lead; false when none was found or the post failed. */
   function tell(dir: string, look: FeatureLook, notice: Omit<Notice, "story">): boolean {
@@ -83,6 +83,12 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     if (tell(dir, look, { outcome: "behind main", summary })) told.set(key, baseTip);
   }
 
+  /** Logs what of feature `key` couldn't be read, unless the last read said the same. */
+  function sayUnread(key: string, line: string) {
+    if (unread.get(key) !== line) log(line);
+    unread.set(key, line);
+  }
+
   /** Where the feature's checks stand at its tip: CI on its PR, or the check command here (started when due). */
   async function checksAt(dir: string, look: FeatureLook, pr: FoundPr | null, ci: boolean): Promise<FeatureChecks> {
     if (ci) {
@@ -91,13 +97,14 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
         unread.delete(key);
         return "pending";
       }
-      const known = pr && pr.head !== null;
-      const read = known ? await readChecks(dir, { ...look.card, branch: look.branch }, pr, undefined, deps) : null;
       // Not the same as not passed (BUG-88): it is said, logged, and read again soon (feature-refresh.ts).
-      if (!read || checksUnread(read)) {
-        const why = pr && !known ? ": GitHub gave no head commit" : "";
-        if (!unread.has(key)) log(`${look.card.id}'s checks couldn't be read${why}`);
-        unread.add(key);
+      if (!pr || pr.head === null) {
+        sayUnread(key, `${look.card.id}'s PR couldn't be read${pr ? ": GitHub gave no head commit" : ""}`);
+        return "pr-unread";
+      }
+      const read = await readChecks(dir, { ...look.card, branch: look.branch }, pr, undefined, deps);
+      if (checksUnread(read)) {
+        sayUnread(key, `${look.card.id}'s checks couldn't be read`);
         return "unread";
       }
       unread.delete(key);

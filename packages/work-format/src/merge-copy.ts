@@ -12,6 +12,9 @@ export function fileList(files: readonly string[]): string {
   return files.length > LISTED ? `${shown} and ${files.length - LISTED} more` : shown;
 }
 
+/** Story `id`'s PR couldn't be read from GitHub. Shared by the merge's and the abandon's wording. */
+export const prUnread = (id: string) => `Couldn't read ${id}'s PR. Try again.`;
+
 /** The approval the Dev Lead's `request_merge` puts in its chat: the tool row's name. */
 export const REQUEST_MERGE_TOOL = "request_merge";
 

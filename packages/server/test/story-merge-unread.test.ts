@@ -11,11 +11,12 @@ import { mergeWorld } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
+const DOWN = "error connecting to api.github.com";
 const merge = () => m.merges.merge(w.repo.main, "STORY-1");
 
-/** STORY-1 verified with its PR open and its checks passed, then GitHub changed by `change`. */
-async function verifiedThen(change: (state: FakeGhState) => void) {
-  await m.start({ yaml: "checksWhere: ci\n" });
+/** STORY-1 verified with its PR open and its checks passed, run `where`, then GitHub changed by `change`. */
+async function verifiedThen(change: (state: FakeGhState) => void, where: "ci" | "local" = "ci") {
+  await m.start({ yaml: `checksWhere: ${where}\n` });
   await m.verified();
   await w.gh.change((s) => {
     s.prs[0]!.checks = [checkRun("SUCCESS")];
@@ -34,18 +35,25 @@ describe("a story's Merge that can't tell where its checks stand (BUG-88)", () =
     expect(m.treeExists()).toBe(true);
   });
 
-  it.each<[string, Partial<FakeGhState>]>([
-    ["couldn't be read", { viewFails: "error connecting to api.github.com" }],
-    ["came without its head commit", { headlessFrom: 1 }],
-  ])("says it couldn't read them when the PR %s, and merges once it can", async (_, github) => {
-    await verifiedThen((s) => void Object.assign(s, github));
-    await expect(merge()).rejects.toThrow("Couldn't read STORY-1's checks. Try again.");
-    expect(await w.callsOf("pr merge")).toEqual([]);
-    await w.gh.change((s) => {
-      delete s.viewFails;
-      delete s.headlessFrom;
-    });
-    await merge();
-    expect(await w.callsOf("pr merge")).toHaveLength(1);
-  });
+  it.each<[string, "ci" | "local", string, Partial<FakeGhState>]>([
+    ["checks", "ci", "they couldn't be read", { checksFail: DOWN }],
+    ["PR", "ci", "it couldn't be read", { viewFails: DOWN }],
+    ["PR", "ci", "it came without its head commit", { headlessFrom: 1 }],
+    ["PR", "local", "it couldn't be read", { viewFails: DOWN }],
+    ["PR", "local", "it came without its head commit", { headlessFrom: 1 }],
+  ])(
+    "says it couldn't read its %s, with checks on %s, when %s, and merges once it can",
+    async (what, where, _, github) => {
+      await verifiedThen((s) => void Object.assign(s, github), where);
+      await expect(merge()).rejects.toThrow(`Couldn't read STORY-1's ${what}. Try again.`);
+      expect(await w.callsOf("pr merge")).toEqual([]);
+      await w.gh.change((s) => {
+        delete s.checksFail;
+        delete s.viewFails;
+        delete s.headlessFrom;
+      });
+      await merge();
+      expect(await w.callsOf("pr merge")).toHaveLength(1);
+    },
+  );
 });

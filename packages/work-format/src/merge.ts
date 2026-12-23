@@ -15,7 +15,7 @@ import type { OwnedCard } from "./owner-copies.ts";
 import { resumedStory } from "./story-stop.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 import { isRecord } from "./utils/guards.ts";
-import { fileList } from "./merge-copy.ts";
+import { fileList, prUnread } from "./merge-copy.ts";
 
 export const MERGE_MESSAGES = {
   gone: "That card is gone.",
@@ -41,6 +41,7 @@ export const MERGE_MESSAGES = {
   stale: (id: string) => `${id}'s checks haven't passed on its latest commit yet.`,
   /** GitHub couldn't be read, so whether they passed isn't known (BUG-88). */
   unread: (id: string) => `Couldn't read ${id}'s checks. Try again.`,
+  prUnread,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */

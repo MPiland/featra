@@ -79,6 +79,8 @@ export const FEATURE_END_MESSAGES = {
   pending: "Checks haven't passed on its latest commit yet.",
   /** GitHub couldn't be read, so whether they passed isn't known; Featra reads them again soon (BUG-88). */
   unread: "Couldn't read its checks. Trying again.",
+  /** The same for its PR: its checks may have passed on this computer. */
+  prUnread: "Couldn't read its PR. Trying again.",
   noCommand: "Set a check command in Project settings.",
   baseBusy: (base: string) => `${base} has local changes. Commit or stash them, then merge again.`,
   moved: (branch: string) => `${branch} moved meanwhile. Merge again.`,

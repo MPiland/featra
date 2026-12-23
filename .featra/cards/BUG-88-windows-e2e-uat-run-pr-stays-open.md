@@ -63,7 +63,7 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
   latest commit yet." where "Couldn't read its checks. Trying again." was expected. It passes with it.
 - **What this doesn't promise:** the spec gives the merge 30 s. If `gh` stalls for its whole 15 s several times in a
   row, the spec can still fail; the screenshot and the log will then name the cause.
-- **Filed as BUG-92:** when the GitHub sign-in can't be confirmed, a feature can merge locally with its CI failing.
+- **Filed as BUG-92:** when the GitHub sign-in can't be confirmed, a feature or story can merge locally with its CI failing.
 - **Runs, at 52cab5c1:** CI 51226028919 passed on its first attempt; the Windows soak 51226035098 passed `uat-run.spec.ts` 25
   times. The failure was rare before too (25 passes in an earlier soak), so the soak shows no regression, not a cure.
 - **Runs, at afaf26de:** CI 51227903684 passed only on its second attempt. The first failed on E2E (Windows) with the
@@ -78,5 +78,14 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
 - **Fail-first, review fixes:** with the stand-in's wording corrected, 15 of the 19 tests in the three files failed.
   All 10 feature tests stopped in their shared setup, on the wording alone. So each other fix was also undone on its
   own, 12 in all, and a test failed each time.
-- **Runs, at 783ac0ce, with the review fixes:** CI 51248841225 passed on its first attempt; the Windows soak 51248999537
-  passed `uat-run.spec.ts` 25 times. Only this card changed after that commit.
+- **Found in the second review, fixed here:**
+  - With `checksWhere: local` the checks can have passed on this computer while `gh pr view` fails, yet the user read
+    "Couldn't read its checks." When it's the PR that couldn't be read, or came without its head commit, a feature now says
+    "Couldn't read its PR. Trying again." and a story's Merge "Couldn't read STORY-1's PR. Try again.", wherever its checks
+    run. The checks wording stays for when only the checks couldn't be read.
+  - The log also says when a PR that couldn't be read then comes without its head commit.
+  - A test proves that two tries that fail for the same reason log one "didn't merge after UAT" line.
+- **Fail-first, second review:** 12 of the 21 tests in `feature-checks-unread.test.ts` and `story-merge-unread.test.ts`
+  failed, each on the wording. The log's reason and the single line were each proved by undoing them on their own.
+- **Runs, at 783ac0ce, with the first review's fixes:** CI 51248841225 passed on its first attempt; the Windows soak 51248999537
+  passed `uat-run.spec.ts` 25 times.

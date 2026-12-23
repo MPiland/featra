@@ -52,7 +52,7 @@ describe("STORY-60 review 1: a refusal that isn't the story's own is neither rec
     expect(notMergedEvents(await w.read())).toEqual([]);
     expect(m.logs).toEqual([
       "gh pr view exited 1",
-      `STORY-1 didn't merge on its own: ${MERGE_MESSAGES.unread("STORY-1")}`,
+      `STORY-1 didn't merge on its own: ${MERGE_MESSAGES.prUnread("STORY-1")}`,
     ]);
     expect(m.treeExists()).toBe(true);
 

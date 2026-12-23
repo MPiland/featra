@@ -9,12 +9,12 @@
  * its checks fail, its facts say why. A try that fails is kept as its note, and so is a merge that leaves its branch
  * checked out, its card there still In Progress, so the Work list and the card say what stays to do.
  */
-import { errorMessage, mergeStateOf, uatMerges, type FeatureMergeFacts } from "@featra/work-format";
+import { checksUnknown, errorMessage, mergeStateOf, uatMerges, type FeatureMergeFacts } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
-import { ChecksUnread, MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
+import { GithubUnread, MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { mergedFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -131,13 +131,13 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       return "merged";
     } catch (err) {
       if (setNote(key, { error: errorMessage(err) })) log(`${id} didn't merge after UAT: ${errorMessage(err)}`);
-      return err instanceof ChecksUnread ? "unread" : "failed";
+      return err instanceof GithubUnread ? "unread" : "failed";
     }
   }
 
   /**
    * Reads `dir`'s finished features again; a PR merged outside Featra settles once the user accepted or approved it.
-   * `unread` when a feature waits on checks that couldn't be read: they are read again soon (BUG-88).
+   * `unread` when a feature waits on a PR or checks that couldn't be read: they are read again soon (BUG-88).
    */
   return async function refresh(dir: string): Promise<void | "unread"> {
     const use = (await settings.githubUse(dir)).usable;
@@ -183,8 +183,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       // Not tried: a failure from an earlier try no longer says why it waits.
       if (!tried) setNote(key, null);
       const note = notes.get(key);
-      // The merge reads GitHub again itself, so the checks can go unread there too.
-      unread ||= next.checks === "unread" || outcome === "unread";
+      // The merge reads GitHub again itself, so it can fail to there too.
+      unread ||= checksUnknown(next.checks) || outcome === "unread";
       changed = keep(key, next) || JSON.stringify(note ?? null) !== before || changed;
     }
     if (changed) await push(dir);

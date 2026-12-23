@@ -101,6 +101,10 @@ epics in `.featra/cards/`.
 - **PR chip: required versus optional checks.** The chip reports every check while Verified uses only required checks,
   so a Verified story can show "Checks failing" from an optional check. Show which checks are required. From STORY-11.
 
+- **Say when no checks have run on a PR.** With checks on CI and no workflow that runs, a merge waits with "Checks haven't
+  passed on its latest commit yet.", which doesn't tell the user it may wait forever. Say "No checks have run on its PR".
+  From BUG-88.
+
 - **CI test reports: download limits.** Only the XML read is size-limited; downloads have no total size or time limit
   and run one after another, which can hold up the PR poll. From STORY-57.
 - **CI test reports: re-run detection.** A re-run that finishes within one poll interval is missed; compare the run's
