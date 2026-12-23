@@ -11,7 +11,7 @@ import { withScenarios, withUatStarted, withUatStatus, type Card, type Scenario 
 import { UAT_COPY } from "@featra/work-format/uat";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { INBOX_COPY } from "../../src/inbox.ts";
-import { PROJECT, findWorkList, renderApp, sidebar } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, sidebar, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { main, openSettings, WORK } from "./settings/helpers.tsx";
 
@@ -59,7 +59,7 @@ describe("AC1: with UAT off nothing changes", () => {
     await user.click(await screen.findByRole("button", { name: "Feature progress of FEAT-2" }));
     const progress = await screen.findByRole("complementary", { name: "FEAT-2 progress" });
     await user.click(within(progress).getByRole("button", { name: "FEAT-2 card" }));
-    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const pane = await findCard("FEAT-2 card");
     expect(pane.querySelector(".card-uat")).toBeNull();
   });
 });
@@ -136,7 +136,7 @@ describe("AC3: the UAT view lists the features waiting at UAT", () => {
     const { user } = await openUat(ready);
     await user.click(within(item()).getByRole("button", { name: UAT_COPY.openRun }));
     await user.click(within(runPage()).getByRole("button", { name: UAT_COPY.openCard }));
-    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const pane = await findCard("FEAT-2 card");
     const line = pane.querySelector<HTMLElement>(".card-uat")!;
     expect(line.dataset.uat).toBe("ready");
     expect(line.textContent).toContain(UAT_COPY.status.ready);
@@ -147,7 +147,7 @@ describe("AC3: the UAT view lists the features waiting at UAT", () => {
   it("opens the card from the list too, where it says the scenarios are being written", async () => {
     const { user } = await openUat();
     await user.click(within(item()).getByRole("button", { name: UAT_COPY.openCard }));
-    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const pane = await findCard("FEAT-2 card");
     expect(pane.querySelector(".card-uat")!.textContent).toContain(UAT_COPY.status.writing);
   });
 });
@@ -164,7 +164,7 @@ describe("AC2: a Tester that couldn't start says why, and the user writes the sc
     expect(within(runPage()).queryByText(UAT_COPY.noScenarios)).toBeNull();
     expect(within(runPage()).getByRole("button", { name: UAT_COPY.retry })).toBeTruthy();
     await user.click(within(runPage()).getByRole("button", { name: UAT_COPY.openCard }));
-    const pane = await screen.findByRole("complementary", { name: "FEAT-2 card" });
+    const pane = await findCard("FEAT-2 card");
     expect(pane.querySelector<HTMLElement>(".card-uat")!.dataset.uat).toBe("no-tools");
     expect(within(pane).getByText(UAT_COPY.stuck["no-tools"])).toBeTruthy();
     expect(within(pane).getByRole("button", { name: UAT_COPY.retry })).toBeTruthy();

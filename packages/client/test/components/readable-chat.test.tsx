@@ -6,7 +6,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { storyFirstMessage } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -19,7 +19,7 @@ async function replied(reply: string) {
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-  await screen.findByRole("region", { name: "Developer" });
+  await findChat("Developer");
   app.chats.emit("chat-1", { type: "user", text: "Go" }, { type: "text", block: "m1:0", delta: reply });
   await within(log()).findByText("Go");
   return app;

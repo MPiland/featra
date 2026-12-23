@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mergedStory, type Card } from "@featra/work-format";
 import { EVIDENCE_WORDS, evidenceLadder, evidenceMeaning, LADDER_LABELS } from "@featra/work-format/evidence-ladder";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { LadderStepper } from "../../src/components/work/EvidenceLadder.tsx";
 import { EvidenceWord } from "../../src/components/work/EvidenceWord.tsx";
@@ -66,7 +66,7 @@ describe("AC4: evidence words explain themselves in a tooltip", () => {
     expect(held.getAttribute("data-tip")).toBe(EVIDENCE_WORDS.Held);
 
     await app.user.click(within(row()).getByRole("button", { name: "Spawn five" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     const mark = within(pane).getByText(MERGE_COPY.held, { selector: ".card-held" });
     expect(mark.getAttribute("data-tip")).toBe(EVIDENCE_WORDS.Held);
     for (const word of Object.values(LADDER_LABELS)) {

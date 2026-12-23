@@ -5,7 +5,7 @@
 import { expect } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { DEFAULT_CONFIG, planDraft, type Card } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 export const BUILT = [cardOf({ id: "FEAT-1", type: "feature", status: "done", title: "Built" })];
@@ -35,7 +35,7 @@ export async function chatWithDraft(host: Host = {}, more: Card[] = []) {
   await findWorkList();
   app.chats.retitle("chat-1", "Shaping", "draft");
   await app.user.click(screen.getByRole("button", { name: `Review draft ${FEATURE}` }));
-  return { app, pane: await screen.findByRole("complementary", { name: `${FEATURE} card` }) };
+  return { app, pane: await findCard(`${FEATURE} card`) };
 }
 
 export const button = (pane: HTMLElement, name: string) =>

@@ -7,7 +7,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findReview } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -53,7 +53,7 @@ describe("AC5: the minor list", () => {
   it("names the feature once in the review's heading, under a quiet Back with its arrow", async () => {
     const app = await work();
     await app.user.click(await screen.findByRole("button", { name: "Review FEAT-2" }));
-    const review = await screen.findByRole("region", { name: "Review FEAT-2" });
+    const review = await findReview("Review FEAT-2");
     const heading = await within(review).findByRole("heading", { name: "FEAT-2 Delegation" });
     expect(heading.textContent).not.toMatch(/Review/);
     const back = within(review).getByRole("button", { name: "Back" });

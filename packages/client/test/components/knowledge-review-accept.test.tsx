@@ -16,7 +16,7 @@ import {
   type Card,
   type KnowledgeChange,
 } from "@featra/work-format";
-import { PROJECT, findWorkList, renderApp, type HostOptions } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, type HostOptions, findCard, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -45,7 +45,7 @@ describe("Accept while knowledge changes wait for review", () => {
     );
     const app = await workList(story);
     await app.user.click(await within(rowOf("Spawn five")).findByRole("button", { name: "Accept STORY-5" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     expect(within(pane).getByRole("checkbox", { name: "Keep Unit suites" })).toBeTruthy();
     expect(app.calls.some((c) => c.startsWith("acceptStory:"))).toBe(false);
   });
@@ -65,9 +65,9 @@ describe("Accept while knowledge changes wait for review", () => {
     const card = app.cardsIn(PROJECT.dir).find((c) => c.id === "STORY-5") as Card;
     app.pushCard(PROJECT.dir, waiting(setStatus(card, "Acceptance", "session:story-chat-1", AT)));
     await app.user.click(within(rowOf("Spawn five")).getByRole("button", { name: "Open the session of STORY-5" }));
-    const session = await screen.findByRole("region", { name: "Developer" });
+    const session = await findChat("Developer");
     await app.user.click(await within(session).findByRole("button", { name: "Accept STORY-5" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     expect(within(pane).getByRole("checkbox", { name: "Keep Unit suites" })).toBeTruthy();
     expect(app.calls.some((c) => c.startsWith("acceptStory:"))).toBe(false);
   });
@@ -87,7 +87,7 @@ describe("a bug on its feature's branch, which no checkout has", () => {
     );
     const app = await workList(bug, { away: ["BUG-3"] });
     await app.user.click(await within(rowOf("Lost focus")).findByRole("button", { name: "Accept BUG-3" }));
-    const pane = await screen.findByRole("complementary", { name: "BUG-3 card" });
+    const pane = await findCard("BUG-3 card");
     expect(within(pane).getByText("Switch the project to feature/FEAT-2 to edit it.")).toBeTruthy();
     await app.user.click(within(pane).getByRole("button", { name: "Accept BUG-3" }));
     const review = [{ id: changeId(NOTE), keep: true }];
@@ -105,7 +105,7 @@ describe("an accepted story whose Verified was lost", () => {
   it("can be sent back from its card, which clears the Accept", async () => {
     const app = await workList(accepted(verified(story()), true));
     await app.user.click(within(rowOf("Spawn five")).getByRole("button", { name: "Spawn five" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     expect(within(pane).queryByRole("button", { name: "Accept STORY-5" })).toBeNull();
     await app.user.click(within(pane).getByRole("button", { name: "Send back STORY-5" }));
     await app.user.type(within(pane).getByRole("textbox", { name: "Reason" }), "Its checks fail.");
@@ -118,7 +118,7 @@ describe("an accepted story whose Verified was lost", () => {
   it("is not offered Send back while still Verified", async () => {
     const app = await workList(accepted(verified(setStatus(story(), "Acceptance", "user", AT)), false));
     await app.user.click(within(rowOf("Spawn five")).getByRole("button", { name: "Spawn five" }));
-    const pane = await screen.findByRole("complementary", { name: "STORY-5 card" });
+    const pane = await findCard("STORY-5 card");
     expect(within(pane).queryByRole("button", { name: "Send back STORY-5" })).toBeNull();
   });
 });

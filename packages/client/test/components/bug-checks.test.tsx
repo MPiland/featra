@@ -10,7 +10,7 @@ import { GAP_COPY } from "@featra/work-format/evidence-ladder";
 import { BUG_CHECKS_COPY, type Card, type CardChecks } from "@featra/work-format";
 import { CARD_COPY } from "../../src/card-pane.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
-import { PROJECT, findWorkList, renderApp, type HostOptions } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, type HostOptions, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -36,7 +36,7 @@ async function openAway(card: Card, host: HostOptions = {}) {
   await findWorkList();
   await app.user.click(screen.getByRole("button", { name: "Delegation" }));
   await app.user.click(screen.getByRole("button", { name: card.title }));
-  const pane = await screen.findByRole("complementary", { name: `${card.id} card` });
+  const pane = await findCard(`${card.id} card`);
   return { ...app, pane };
 }
 

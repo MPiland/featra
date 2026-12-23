@@ -70,7 +70,7 @@ describe("AC3: the closed switcher shows a dot when another project needs the us
     await app.user.click(switcher());
     // The needs have landed: the menu shows them on the current project.
     expect(
-      within(projectMenu()).getByRole("menuitemradio", { name: "manager, 2 agents waiting, to review" }),
+      await within(projectMenu()).findByRole("menuitemradio", { name: "manager, 2 agents waiting, to review" }),
     ).toBeTruthy();
     await app.user.keyboard("{Escape}");
     expect(dot()).toBeNull();

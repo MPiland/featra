@@ -12,6 +12,7 @@ import {
   type StalledItem,
 } from "@featra/work-format";
 import { noInbox, type InboxBridge, type InboxUpdate } from "../src/inbox.ts";
+import { firstUpdate } from "./first-update.ts";
 
 /** What the Inbox shows of the chat a request belongs to. */
 export interface ChatFacts {
@@ -74,8 +75,10 @@ export function fakeInboxServer() {
       watches.push({ dir, wait });
       const w: Watcher = { dir, wait, listener, sent: null };
       watchers.add(w);
-      queueMicrotask(() => watchers.has(w) && send(w));
-      return () => void watchers.delete(w);
+      return firstUpdate(
+        () => send(w),
+        () => void watchers.delete(w),
+      );
     },
     asked(dir, listener) {
       const entry = { dir, listener };

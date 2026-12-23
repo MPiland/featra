@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ChatEvent, Question } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { INBOX_COPY } from "../../src/inbox.ts";
-import { PROJECT, renderApp, sidebar } from "../harness.tsx";
+import { PROJECT, renderApp, sidebar, findChat } from "../harness.tsx";
 import { approval, call, started } from "./inbox-helpers.tsx";
 import { openSettings } from "./settings/helpers.tsx";
 
@@ -162,7 +162,7 @@ describe("AC2: answering it in the Inbox or the chat answers it once and clears 
     app.chats.inbox.advance(10 * MINUTE);
     await openInbox(app.user);
     await app.user.click(within(await within(main()).findByRole("listitem")).getByRole("button", { name: "test it" }));
-    expect(await screen.findByRole("region", { name: "Developer" })).toBeTruthy();
+    expect(await findChat("Developer")).toBeTruthy();
   });
 });
 
@@ -180,7 +180,7 @@ describe("AC3: the page hands each request to the host as it arrives", () => {
     await app.user.click(within(sidebar()).getByRole("button", { name: "Work" }));
     expect(screen.queryByRole("region", { name: "Developer" })).toBeNull();
     app.clickNotification("chat-1");
-    expect(await screen.findByRole("region", { name: "Developer" })).toBeTruthy();
+    expect(await findChat("Developer")).toBeTruthy();
   });
 
   it("turns notifications off and on in Settings > General", async () => {
@@ -267,7 +267,7 @@ describe("every open project, not only the one in front (review fixes)", () => {
     await openInbox(app.user);
     await app.user.click(within(await within(main()).findByRole("listitem")).getByRole("button", { name: "test it" }));
     await waitFor(() => expect(app.calls).toContain(`switchTo:${PROJECT.dir}`));
-    expect(await screen.findByRole("region", { name: "Developer" })).toBeTruthy();
+    expect(await findChat("Developer")).toBeTruthy();
     expect(within(sidebar()).getByRole("button", { name: /^Switch project: manager/ })).toBeTruthy();
   });
 
@@ -277,7 +277,7 @@ describe("every open project, not only the one in front (review fixes)", () => {
     await inWebsite(app);
     expect(screen.queryByRole("region", { name: "Developer" })).toBeNull();
     app.clickNotification("chat-1", PROJECT.dir);
-    expect(await screen.findByRole("region", { name: "Developer" })).toBeTruthy();
+    expect(await findChat("Developer")).toBeTruthy();
     expect(app.calls).toContain(`switchTo:${PROJECT.dir}`);
   });
 });

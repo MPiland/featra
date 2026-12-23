@@ -6,7 +6,7 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -66,7 +66,7 @@ describe("AC2: Stop", () => {
   it("is in the session too, and the mark shows there", async () => {
     const { app, row } = await running();
     await app.user.click(within(row()).getByRole("button", { name: "Open the session of STORY-5" }));
-    const session = await screen.findByRole("region", { name: "Developer" });
+    const session = await findChat("Developer");
     await app.user.click(await within(session).findByRole("button", { name: "Stop STORY-5" }));
     await within(session).findByText("Stopped");
     // Resume waits for the turn to end.
@@ -147,7 +147,7 @@ describe("Resume on an idle session that ended without finishing", () => {
     await waitFor(() => expect(app.calls).toContain(`resumeStory:${PROJECT.dir}:STORY-5`));
     expect(within(row()).queryByText("Stopped")).toBeNull();
     await app.user.click(within(row()).getByRole("button", { name: "Open the session of STORY-5" }));
-    const session = await screen.findByRole("region", { name: "Developer" });
+    const session = await findChat("Developer");
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
     expect(within(session).getByText("Watching the story's agent.")).toBeTruthy();
   });

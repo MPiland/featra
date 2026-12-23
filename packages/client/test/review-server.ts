@@ -21,6 +21,7 @@ import {
   type WorkList,
 } from "@featra/work-format";
 import type { ReviewBridge } from "../src/review-screen.ts";
+import { firstUpdate } from "./first-update.ts";
 
 export interface ReviewSource {
   listOf: (dir: string) => WorkList | null;
@@ -69,8 +70,10 @@ export function fakeReviewServer(cards: ReviewSource, options: ReviewFakeOptions
   return {
     watchReview(dir, id, listener) {
       const push = () => listener({ review: reviewOf(dir, id), loading: false, error: null });
-      queueMicrotask(push);
-      return cards.onChange((d) => d === dir && push());
+      return firstUpdate(
+        push,
+        cards.onChange((d) => d === dir && push()),
+      );
     },
     askChanges: async (dir, id, reason) => {
       calls.push(`askChanges:${dir}:${id}:${reason}`);

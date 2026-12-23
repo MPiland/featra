@@ -6,7 +6,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 
 afterEach(cleanup);
 
@@ -17,7 +17,7 @@ async function spawned(stoppable = true) {
   const app = renderApp();
   await app.user.keyboard("{Control>}n{/Control}");
   await app.user.click(await screen.findByRole("button", { name: /^Developer/ }));
-  await screen.findByRole("region", { name: "Developer" });
+  await findChat("Developer");
   const session = "chat-1";
   const sub = app.chats.addSubagent(session, "Review the diff", stoppable);
   return { app, session, sub };

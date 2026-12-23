@@ -7,7 +7,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { isMerged, MERGE_COPY, recordEvidence, setStatus, type Card } from "@featra/work-format";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { PROJECT, findWorkList, renderApp } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
@@ -41,11 +41,11 @@ async function reviewed(host: Host = {}, status = "In Review", verified = true) 
 
 const openPane = async (app: App) => {
   await app.user.click(within(rowOf()).getByRole("button", { name: "Spawn five" }));
-  return screen.findByRole("complementary", { name: "STORY-5 card" });
+  return findCard("STORY-5 card");
 };
 const openSession = async (app: App) => {
   await app.user.click(within(rowOf()).getByRole("button", { name: "Open the session of STORY-5" }));
-  return screen.findByRole("region", { name: "Developer" });
+  return findChat("Developer");
 };
 
 describe("AC1: Merge on a Verified story", () => {
@@ -133,7 +133,7 @@ async function asked() {
   await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
   const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Dev Lead/ }));
-  await screen.findByRole("region", { name: "Dev Lead" });
+  await findChat("Dev Lead");
   app.chats.emit("chat-1", {
     type: "approval",
     id: "merge-1",

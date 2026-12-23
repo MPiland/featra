@@ -11,7 +11,7 @@ import { forAgent } from "@featra/work-format/annotation-details";
 import { summaryOf, type SentAnnotation } from "@featra/work-format/annotations";
 import { SEND_COPY } from "../../src/annotation-send.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
-import { renderApp } from "../harness.tsx";
+import { renderApp, findChat } from "../harness.tsx";
 import { STORY } from "./browser-steps.tsx";
 import {
   SAVED,
@@ -86,7 +86,7 @@ describe("AC2: a message sent with annotations, in the thread", () => {
     const app = await sent("Please fix both.");
     await within(app.log).findAllByRole("img");
     await app.user.click(chatRow("Dev Lead"));
-    await screen.findByRole("region", { name: "Dev Lead" });
+    await findChat("Dev Lead");
     await app.user.click(chatRow(`${STORY} Spawn five`));
     const shots = await within(log()).findAllByRole("img", { name: /^Screenshot of annotation/ });
     expect(shots).toHaveLength(2);
@@ -141,7 +141,7 @@ describe("AC2: a message with annotations from the chat's history", () => {
     await app.user.click(screen.getByRole("button", { name: CHAT_COPY.newChat }));
     const dialog = await screen.findByRole("dialog", { name: CHAT_COPY.newChat });
     await app.user.click(await within(dialog).findByRole("button", { name: /^Developer/ }));
-    await screen.findByRole("region", { name: "Developer" });
+    await findChat("Developer");
     const {
       id: _id,
       comment: _comment,

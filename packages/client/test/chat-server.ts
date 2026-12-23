@@ -25,6 +25,7 @@ import type { ChatBridge, ChatListUpdate, ChatUpdate } from "../src/chats.ts";
 import { fakeBrowserTools, type BrowserToolsHost } from "./chat-browser-tools-fake.ts";
 import { fakeChatControls } from "./chat-controls-fake.ts";
 import { fakeAttach, type AttachHost } from "./attach-fake.ts";
+import { firstUpdate } from "./first-update.ts";
 import { fakeInboxServer } from "./inbox-server.ts";
 
 export { CLAUDE_CONTROLS } from "./chat-controls-fake.ts";
@@ -159,8 +160,10 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     watch: (id, listener) => {
       const set = watchers.get(id) ?? new Set();
       watchers.set(id, set.add(listener));
-      queueMicrotask(() => listener(update(id)));
-      return () => void set.delete(listener);
+      return firstUpdate(
+        () => listener(update(id)),
+        () => void set.delete(listener),
+      );
     },
     // What the server does with a message: records it, and the agent's turn starts.
     send: async (id, text, annotations = [], files = []) => {
@@ -223,16 +226,19 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     list: (dir, listener) => {
       const watcher = { dir, listener };
       listWatchers.add(watcher);
-      queueMicrotask(() => listWatchers.has(watcher) && sendList(watcher));
-      return () => void listWatchers.delete(watcher);
+      return firstUpdate(
+        () => sendList(watcher),
+        () => void listWatchers.delete(watcher),
+      );
     },
     // The server answers the count as the watch starts, then pushes each change; a server gone answers null.
     working: (listener) => {
       workingWatchers.add(listener);
       workingSent = workingNow();
-      const sent = workingSent;
-      queueMicrotask(() => workingWatchers.has(listener) && listener(host.workingError ? null : sent));
-      return () => void workingWatchers.delete(listener);
+      return firstUpdate(
+        () => listener(host.workingError ? null : workingSent),
+        () => void workingWatchers.delete(listener),
+      );
     },
   };
   return {

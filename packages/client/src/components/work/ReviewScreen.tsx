@@ -134,7 +134,7 @@ export function ReviewScreen({
   const evidence = useMemo(() => ({ dir, work, revision: review }), [dir, work, review]);
   return (
     <EvidenceContext.Provider value={evidence}>
-      <Page className="review-screen" label={REVIEW_COPY.reviewOf(id)} data-view="review">
+      <Page className="review-screen" label={REVIEW_COPY.reviewOf(id)} busy={loading} data-view="review">
         <PageHeader
           id="review-title"
           headingRef={heading}

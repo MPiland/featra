@@ -9,7 +9,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ANNOTATE_COPY, type Annotation, type AnnotationsState } from "../../src/annotations.ts";
 import { BROWSER_COPY } from "../../src/browser.ts";
-import { PROJECT } from "../harness.tsx";
+import { PROJECT, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { STORY, browserPane, key, openBrowser, projectCards } from "./browser-steps.tsx";
 import { variantOf } from "./action-groups.ts";
@@ -228,7 +228,7 @@ describe("AC5: closing the pane with unsent annotations asks first", () => {
     expect(ask()).not.toBeNull();
     await app.user.click(within(ask()!).getByRole("button", { name: ANNOTATE_COPY.keep }));
     await app.user.click(screen.getByRole("button", { name: "Spawn six" }));
-    const card6 = await screen.findByRole("complementary", { name: "STORY-6 card" });
+    const card6 = await findCard("STORY-6 card");
     await app.user.click(within(card6).getByRole("button", { name: BROWSER_COPY.open }));
     expect(ask()).not.toBeNull();
     await app.user.click(within(ask()!).getByRole("button", { name: ANNOTATE_COPY.closeAnyway }));

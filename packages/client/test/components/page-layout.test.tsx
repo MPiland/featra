@@ -12,7 +12,7 @@ import { NAV_VIEWS, VIEWS, viewDef } from "../../src/views.ts";
 import { CHECKS_PAGE_COPY } from "../../src/checks-bridge.ts";
 import { ViewPlaceholder } from "../../src/components/ViewPlaceholder.tsx";
 import { NO_CHECKS } from "../checks-server.ts";
-import { PROJECT, findWorkList, renderApp, sidebar } from "../harness.tsx";
+import { PROJECT, findWorkList, renderApp, sidebar, findReview } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { navButton, openSettings, WORK } from "./settings/helpers.tsx";
 import { shown } from "./setup-helpers.tsx";
@@ -75,7 +75,7 @@ describe("AC1: Setup, Settings, Review and the Inbox share one page container an
     const { user } = renderApp({ cards: { [PROJECT.dir]: [FEATURE, STORY] } });
     await user.click(within(sidebar()).getByRole("button", { name: "Work" }));
     await user.click(await screen.findByRole("button", { name: "Review FEAT-2" }));
-    const region = await screen.findByRole("region", { name: "Review FEAT-2" });
+    const region = await findReview("Review FEAT-2");
     const { page, headers, titles } = pageOf(region);
     expect(headers).toHaveLength(1);
     expect(document.activeElement).toBe(titles[0]);
