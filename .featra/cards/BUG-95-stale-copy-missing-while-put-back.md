@@ -50,8 +50,16 @@ Found when E2E (Ubuntu) failed on PR #180 (BUG-88), which doesn't change this co
     tests passed.
   - The app's own command, `git restore --source=HEAD --staged --worktree`, run in a small repository on Windows while a
     script watched the file: it was missing at some point in 60 of 60 restores.
-- **By reading, not proved:** a scan fell in that gap, found no stale copy, and the flag went. The spec then asked git
+- **Likely, not proved:** a scan fell in that gap, found no stale copy, and the flag went. The spec then asked git
   before the file was written. The spec's failure wasn't reproduced, and the restore wasn't timed on Ubuntu.
+- **From BUG-88's reviewer, for and against:**
+  - For: `D ` after the spec's trim means the file was missing from the folder but still in the index, which fits a
+    restore in progress.
+  - Against: in the trace the flag was gone by 521 ms and `git status` started after 532 ms, so the file was missing for
+    at least about 11 ms. The longest gap in 40 restores on a Windows PC was 0.73 ms (median 0.39 ms). A stalled runner
+    could explain that, but nothing shows it.
+  - It isn't known whether the file ever came back.
+- So look for other causes too before fixing this one.
 - The code: `restore` in `packages/server/src/repo-git.ts`, called by `apply` in `copy-actions.ts`. "Discard" calls the
   same `restore`, so it's probably exposed too; that's untested.
 - The job's artifacts `e2e-ubuntu-logs` and `e2e-ubuntu-traces` were saved from the run. The app's log for this test shows

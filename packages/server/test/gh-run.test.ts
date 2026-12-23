@@ -83,6 +83,17 @@ describe("running gh", () => {
     expect(logs).toEqual(["gh pr checks timed out after 500 ms"]);
   });
 
+  it("takes checks gh ran out of time for as unread, and logs why (BUG-88)", async () => {
+    await gh.change((s) => {
+      s.checksDelayMs = 3000;
+    });
+    const logs: string[] = [];
+    const log = (message: string) => void logs.push(message);
+    const deps = { ghCommand: gh.command, ghTimeoutMs: 500, log };
+    expect(await requiredChecks(process.cwd(), "https://github.com/acme/app/pull/1", deps)).toBeNull();
+    expect(logs).toEqual(["gh pr checks timed out after 500 ms"]);
+  });
+
   it("logs nothing for a gh that answered, even with a failure", async () => {
     await gh.change((s) => {
       s.checksFail = "error connecting to api.github.com";

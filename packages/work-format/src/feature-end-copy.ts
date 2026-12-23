@@ -81,6 +81,9 @@ export const FEATURE_END_MESSAGES = {
   unread: "Couldn't read its checks. Trying again.",
   /** The same for its PR: its checks may have passed on this computer. */
   prUnread: "Couldn't read its PR. Trying again.",
+  /** The same two for the user's own click, Merge to main or Approve, which Featra doesn't try again. */
+  unreadClick: "Couldn't read its checks. Try again.",
+  prUnreadClick: "Couldn't read its PR. Try again.",
   noCommand: "Set a check command in Project settings.",
   baseBusy: (base: string) => `${base} has local changes. Commit or stash them, then merge again.`,
   moved: (branch: string) => `${branch} moved meanwhile. Merge again.`,

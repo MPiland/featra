@@ -130,7 +130,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       setNote(key, remains.length ? { merged: remains.join(" ") } : null);
       return "merged";
     } catch (err) {
-      if (setNote(key, { error: errorMessage(err) })) log(`${id} didn't merge after UAT: ${errorMessage(err)}`);
+      const why = err instanceof GithubUnread ? err.retrying : errorMessage(err);
+      if (setNote(key, { error: why })) log(`${id} didn't merge after UAT: ${why}`);
       return err instanceof GithubUnread ? "unread" : "failed";
     }
   }

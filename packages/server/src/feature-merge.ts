@@ -69,10 +69,16 @@ export class ChecksStillRunning extends ApiError {
   }
 }
 
-/** A merge refused because GitHub couldn't be read: it says nothing of the checks, and is tried again soon (BUG-88). */
+/**
+ * A merge refused because GitHub didn't give the PR, or `checksOnly` its checks: it says nothing of the checks (BUG-88).
+ * Its message is for the user's click, which isn't tried again; `retrying` is for the merge after UAT, which is.
+ */
 export class GithubUnread extends ApiError {
-  constructor(blocked: string | null = null) {
-    super(blocked ?? FEATURE_END_MESSAGES.prUnread);
+  readonly retrying: string;
+  constructor(checksOnly = false) {
+    const m = FEATURE_END_MESSAGES;
+    super(checksOnly ? m.unreadClick : m.prUnreadClick);
+    this.retrying = checksOnly ? m.unread : m.prUnread;
   }
 }
 
@@ -239,7 +245,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
         if (!state.mergeable) {
           const { checks } = judged.facts;
           if (checks === "running" && waitsOnChecks(judged.facts)) throw new ChecksStillRunning(state.blocked);
-          if (checksUnknown(checks) && waitsOnChecks(judged.facts)) throw new GithubUnread(state.blocked);
+          if (checksUnknown(checks) && waitsOnChecks(judged.facts)) throw new GithubUnread(checks === "unread");
           throw new ApiError(state.blocked ?? MERGE_NOTES.failed);
         }
         const github = await deps.github(dir);

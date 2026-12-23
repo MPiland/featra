@@ -5536,6 +5536,9 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   "Couldn't read its PR. Trying again." (`pr-unread`) and the story "Couldn't read STORY-1's PR. Try again.", the words
   Abandon uses. With `checksWhere: local` the checks can have passed here, so naming them would be untrue. It is said
   the same way with checks on CI.
+- **A click says "Try again.":** the merge after UAT is the only one Featra retries. A Merge to main or Approve that
+  fails this way isn't, so it ends in "Try again." instead of "Trying again.", for the PR and for the checks.
+  `GithubUnread` carries both wordings.
 - **Read again:** the PR poller takes `unread` from its reader and reads again after 15 s, doubling each time, never
   later than the project's interval, so a GitHub outage isn't asked every 15 s. Only a feature's reads use it: they are
   what a merge after UAT waits on. The 15 s `gh` limit is unchanged.
@@ -5545,9 +5548,9 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **When the merge's own read fails** it throws `GithubUnread`, so the feature is read again soon.
 - **Logged:** `gh-run.ts` tells its caller's `log` why a command gave nothing usable ("timed out after 15000 ms",
   "exited 1"), by the command's fixed words only, never its arguments or what `gh` printed. It logs when that changes,
-  and once when it answers again, not at every read. The feature's own line is kept by its reason too: a PR that can't be
-  read and then comes without its head commit is logged twice. Finding out whether GitHub is usable passes no log: no
-  `gh` there is normal.
+  and once when it answers again, not at every read. The feature's own line is kept by its reason too: when a PR that
+  can't be read then comes without its head commit, it logs a second line, with the new reason. Finding out whether
+  GitHub is usable passes no log: no `gh` there is normal.
 - **Fail-first:** `feature-checks-unread.test.ts` failed 3 of 3 with the old message. For the review's fixes, each was
   undone on its own and a test failed each time.
 - **Not here:** GitHub's sign-in that can't be confirmed still counts as signed out, so a feature or story can merge

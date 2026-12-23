@@ -87,6 +87,11 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
   - A test proves that two tries that fail for the same reason log one "didn't merge after UAT" line.
 - **Fail-first, second review:** 12 of the 21 tests in `feature-checks-unread.test.ts` and `story-merge-unread.test.ts`
   failed, each on the wording. The log's reason and the single line were each proved by undoing them on their own.
+- **Found in the last review, fixed here:** after a click on Merge to main or Approve, "Trying again." was untrue, since
+  only the merge after UAT is retried. A failed click now ends in "Try again.", for the PR and for the checks. Fail-first:
+  all 8 new click tests in `feature-checks-unread.test.ts` failed, each on that wording. A new test in `gh-run.test.ts`
+  also covers a `gh pr checks` that runs out of time, which is the likely cause here. It passed at once: that part
+  already worked.
 - **Runs, at 783ac0ce, with the first review's fixes:** CI 51248841225 passed on its first attempt; the Windows soak 51248999537
   passed `uat-run.spec.ts` 25 times.
 - **Run, at 20426e74, with the second review's fixes:** CI 51269121704 failed on E2E (Ubuntu), job 158369379540; the other

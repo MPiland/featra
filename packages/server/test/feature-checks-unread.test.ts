@@ -221,6 +221,35 @@ describe("a merge after UAT whose checks passed on this computer (BUG-88 review)
   });
 });
 
+describe.each(["merge", "approve"] as const)(
+  "the user's own click when GitHub can't be read: %s (BUG-88 review)",
+  (click) => {
+    const TRY_PR = "Couldn't read its PR. Try again.";
+    it.each<[string, "ci" | "local", Partial<FakeGhState>, string | null, string]>([
+      ["its checks can't be read", "ci", { checksFail: DOWN }, UNREAD, "Couldn't read its checks. Try again."],
+      ["its PR can't be read", "ci", { viewFails: DOWN }, PR_UNREAD, TRY_PR],
+      ["its PR can't be read, its checks having passed here", "local", { viewFails: DOWN }, null, TRY_PR],
+      ["its PR has no head commit, its checks having passed here", "local", { headlessFrom: 1 }, null, TRY_PR],
+    ])("says to try again, since Featra doesn't, when %s", async (_, where, github, waiting, said) => {
+      await w.start({ gh: { prs: [], next: 1 }, checks: where });
+      if (click === "merge") await w.acceptOnBranch();
+      await w.gh.change((s) => {
+        for (const pr of s.prs) pr.checks = [checkRun("SUCCESS")];
+        Object.assign(s, github);
+      });
+      await w.poll();
+      // Before the click, the screen says what Featra does do: it reads GitHub again.
+      expect(w.features.mergeState(dir(), ID)?.blocked).toBe(waiting);
+      await expect(w.features[click](dir(), ID)).rejects.toThrow(said);
+      await back();
+      for (let i = 0; i < 2; i++) await w.poll();
+      expect(await w.callsOf("pr merge")).toEqual([]);
+      await w.features.merge(dir(), ID);
+      expect(w.onMain().status).toBe("done");
+    });
+  },
+);
+
 describe("a feature's PR with no checks yet (BUG-88 review)", () => {
   it.each([
     ["the repo requires none", undefined],
