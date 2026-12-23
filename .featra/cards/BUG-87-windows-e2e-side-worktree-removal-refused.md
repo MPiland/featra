@@ -2,7 +2,7 @@
 id: BUG-87
 type: bug
 title: "Windows E2E: removing a test's side worktree is refused"
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-23T03:03:32Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-23T03:03:32Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,8 +43,7 @@ Seen on PR #178 (run 51191241473, head 64825dcc, E2E Windows): `uat-failure.spec
 ## Acceptance criteria
 
 - [x] What held the folder is named from evidence, or the card says it couldn't be
-- [x] A test's side worktree is removed even when a process holds the folder briefly, in one shared helper that every
-      spec uses
+- [x] A test's side worktree is removed even when a process holds the folder briefly, in one shared helper that every spec uses
 - [x] A removal that stays refused still fails the test, with git's reason
 
 ## Tasks

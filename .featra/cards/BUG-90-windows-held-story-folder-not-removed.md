@@ -37,7 +37,10 @@ Found in the review of BUG-87, whose e2e helper had the same cause.
 ## Acceptance criteria
 
 - [ ] A story's folder and its branch are removed when Windows holds the folder briefly
-- [ ] A hold that lasts is reported truthfully, and the removal can be tried again
+- [ ] A hold that lasts is reported truthfully, naming everything that's left, the remote branch included
+- [ ] Trying again after a refused removal removes the folder and the local and remote branches, whether the folder is
+      inside or outside the repository
+- [ ] A folder that git refused to remove before deleting anything is left as it is, uncommitted work included
 - [ ] A regression test with real git and a real hold fails before the fix
 
 ## Tasks
@@ -53,8 +56,14 @@ Found in the review of BUG-87, whose e2e helper had the same cause.
   - It gave up after about 0.4 s: `removed: false`, "The story's folder … is still there." and "The branch story is
     still there."
   - The folder was still there and git no longer listed it. The branch was still there.
-  - Called again once the process had exited, it threw "git status failed: fatal: not a git repository", because
-    `removeStory` first looks for uncommitted changes in a folder that is no longer a worktree.
+  - Called again once the process had exited, with the folder outside the repository, it threw "git status failed:
+    fatal: not a git repository", because `removeStory` first looks for uncommitted changes in a folder that is no
+    longer a worktree.
+  - With the folder inside the repository, as `.claude/worktrees/` is, it didn't throw. It said the folder and branch
+    were still there each time, because `git status` in the emptied folder answers for the main checkout.
+- By reading, not run: `merge-settle.ts:123` says nothing is left once the story has no worktree, so settling again
+  hides a folder and branch that stayed. It deletes the remote branch only once the folder is gone, so that stays too,
+  and nothing says so.
 - Places, all in `packages/server/src`:
   - `merge-git.ts:187`: `removeStory`, through `removeFolder` (line 166).
   - `story-abandon.ts:156`: `removeBranches`. It returns before it deletes the branches.
@@ -64,3 +73,5 @@ Found in the review of BUG-87, whose e2e helper had the same cause.
   refusal leaves the worktree whole. Real git doesn't do that.
 - When both the folder and `.git/worktrees/<id>` are held, git empties both and leaves both. So whether both exist
   doesn't say if anything was deleted; ask git whether the folder is still a worktree (`apps/desktop/e2e/side-worktree.ts`).
+- Don't copy that helper's check as it is: it takes any git failure to mean that git deleted something. In the product
+  that could delete uncommitted work, so remove what's left only when git's own error says "failed to delete".
