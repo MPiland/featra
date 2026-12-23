@@ -177,9 +177,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const remote = await githubRemote(dir, deps.gitCommand);
     if (!remote) throw new ApiError(GITHUB_COPY.noRemote);
     const pr = await readPrAt(dir, r.card.pr, deps);
-    if (!pr) throw new ApiError(`${MERGE_MESSAGES.failed}.`);
+    if (!pr) throw new ApiError(MERGE_MESSAGES.unread(id));
     if (pr.status.state === "merged") return { kind: "merged", into: r.into, remote };
     if (pr.status.state === "closed") throw new StoryRefusal(MERGE_MESSAGES.prClosed(id), "prClosed");
+    if (pr.head === null) throw new ApiError(MERGE_MESSAGES.unread(id));
     if (pr.head !== r.tip) throw new ApiError(MERGE_MESSAGES.stale(id));
     if (checksWhere(r.config, await settings.github(dir)) === "local") {
       if (!checkedTip(dir, id, r)) throw new ApiError(MERGE_MESSAGES.stale(id));

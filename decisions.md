@@ -5495,9 +5495,19 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Read again:** the PR poller takes `unread` from its reader and reads again after 15 s, doubling each time, never
   later than the project's interval, so a GitHub outage isn't asked every 15 s. Only a feature's reads use it: they are
   what a merge after UAT waits on. The 15 s `gh` limit is unchanged.
-- **Logged:** `runGh` tells its caller's `log` when `gh` ran out of time or couldn't run, by the command's fixed words
-  only, never its arguments. Finding out whether GitHub is usable passes no log: no `gh` there is normal.
-- **Fail-first:** `feature-checks-unread.test.ts` failed 3 of 3 with the old message.
+- **No checks yet is an answer:** `gh pr checks` says "no checks reported on the '<branch>' branch" for a PR with none,
+  even with `--required` (gh 2.96.0). Only that exact line counts as `none`, which never allows a merge; any other error
+  is unread. The first version of this fix missed it, because the stand-in `gh` worded it differently.
+- **Unread too:** a PR that can't be read, or comes without its head commit, for a feature and for a story's Merge. When
+  the merge's own read fails it throws `ChecksUnread`, so the feature is read again soon.
+- **Logged:** `gh-run.ts` tells its caller's `log` why a command gave nothing usable ("timed out after 15000 ms",
+  "exited 1"), by the command's fixed words only, never its arguments or what `gh` printed. It logs when that changes,
+  and once when it answers again, not at every read. Finding out whether GitHub is usable passes no log: no
+  `gh` there is normal.
+- **Fail-first:** `feature-checks-unread.test.ts` failed 3 of 3 with the old message. For the review's fixes, each was
+  undone on its own and a test failed each time.
+- **Not here:** GitHub's sign-in that can't be confirmed still counts as signed out, so a feature can merge locally
+  with its CI failing. Filed as BUG-92.
 - **Not promised:** `uat-run.spec.ts` waits 30 s for the merge, so a `gh` that stalls several times in a row can still
   fail it. The screenshot and log will then say so.
 - No ADR: it follows ADR 0072's "say it couldn't be checked" for one more read.

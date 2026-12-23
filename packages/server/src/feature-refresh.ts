@@ -9,18 +9,12 @@
  * its checks fail, its facts say why. A try that fails is kept as its note, and so is a merge that leaves its branch
  * checked out, its card there still In Progress, so the Work list and the card say what stays to do.
  */
-import {
-  errorMessage,
-  FEATURE_END_MESSAGES,
-  mergeStateOf,
-  uatMerges,
-  type FeatureMergeFacts,
-} from "@featra/work-format";
+import { errorMessage, mergeStateOf, uatMerges, type FeatureMergeFacts } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
-import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
+import { ChecksUnread, MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { mergedFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -125,20 +119,19 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   }
 
   /**
-   * Merges feature `id`, which the user accepted at UAT, now that nothing stops it; whether it merged. What stays to
-   * do, or why it failed, is kept as its note: the Work list and the card say it.
+   * Merges feature `id`, which the user accepted at UAT, now that nothing stops it. What stays to do, or why it failed,
+   * is kept as its note: the Work list and the card say it. `unread` when the merge couldn't read GitHub itself.
    */
-  async function mergeAfterUat(dir: string, id: string): Promise<boolean> {
+  async function mergeAfterUat(dir: string, id: string): Promise<"merged" | "failed" | "unread"> {
     const key = keyOf(dir, id);
     try {
       const { remains } = await merges.merge(dir, id);
       for (const note of remains) log(`${id} merged after UAT: ${note}`);
       setNote(key, remains.length ? { merged: remains.join(" ") } : null);
-      return true;
+      return "merged";
     } catch (err) {
-      log(`${id} didn't merge after UAT: ${errorMessage(err)}`);
-      setNote(key, { error: errorMessage(err) });
-      return false;
+      if (setNote(key, { error: errorMessage(err) })) log(`${id} didn't merge after UAT: ${errorMessage(err)}`);
+      return err instanceof ChecksUnread ? "unread" : "failed";
     }
   }
 
@@ -181,7 +174,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       if (closed()) return;
       const tried = uatMerges(look.card) && mergeStateOf(next).mergeable;
       const before = JSON.stringify(notes.get(key) ?? null);
-      if (tried && (await mergeAfterUat(dir, id))) {
+      const outcome = tried ? await mergeAfterUat(dir, id) : null;
+      if (outcome === "merged") {
         facts.delete(key);
         changed = true;
         continue;
@@ -189,9 +183,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       // Not tried: a failure from an earlier try no longer says why it waits.
       if (!tried) setNote(key, null);
       const note = notes.get(key);
-      // The merge reads the checks again itself, so they can go unread there too.
-      const mergeUnread = note && "error" in note && note.error === FEATURE_END_MESSAGES.unread;
-      unread ||= next.checks === "unread" || mergeUnread === true;
+      // The merge reads GitHub again itself, so the checks can go unread there too.
+      unread ||= next.checks === "unread" || outcome === "unread";
       changed = keep(key, next) || JSON.stringify(note ?? null) !== before || changed;
     }
     if (changed) await push(dir);

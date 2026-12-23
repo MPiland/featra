@@ -13,7 +13,7 @@ import {
   type PrChecks,
   type ReadPr,
 } from "@featra/work-format";
-import { ghJson, runGh, type GhOptions } from "./gh-run.ts";
+import { ghJson, ghRead, runGh, type GhOptions } from "./gh-run.ts";
 import type { GithubRemote } from "./github-detect.ts";
 import { runGit } from "./git-run.ts";
 
@@ -21,7 +21,7 @@ export interface GithubPrDeps {
   gitCommand?: string;
   ghCommand?: string;
   ghTimeoutMs?: number;
-  /** Told when `gh` gave no answer (BUG-88). */
+  /** Told what is wrong with a `gh` command, when that changes (BUG-88). */
   log?: (message: string) => void;
 }
 
@@ -80,6 +80,8 @@ export async function branchTip(dir: string, branch: string | null, { gitCommand
   return r.code === 0 && /^[0-9a-f]{7,64}$/.test(oid) ? oid : null;
 }
 
+const listOf = (value: unknown): unknown[] | null => (Array.isArray(value) ? value : null);
+
 /**
  * The open PR from `branch` into `base` in the project's own repository (a fork's branch of the same name isn't it),
  * when there is one; undefined when `gh` couldn't tell.
@@ -91,14 +93,18 @@ export async function openPrFor(
 ): Promise<FoundPr | null | undefined> {
   if (!safeBranch(pr.head) || !safeBranch(pr.base)) return undefined;
   const args = ["pr", "list", "--head", pr.head, "--base", pr.base, "--state", "open", "--json", PR_FIELDS];
-  const answer = await ghJson(dir, args, ghOptions(deps));
-  if (!Array.isArray(answer)) return undefined;
+  const answer = await ghJson(dir, args, ghOptions(deps), listOf);
+  if (answer === null) return undefined;
   return answer.map(readPr).find((found) => found?.repo === pr.repo) ?? null;
 }
 
+/** `gh pr checks` on a PR with nothing to list: no checks at all (even asked for the required ones), or none required. */
+const NONE_REPORTED = /^no (required )?checks reported on the '.+' branch\r?$/m;
+
 /**
- * The verdict of the repo's required checks on the PR at `url`: `unrequired` when the repo requires none, null when
- * `gh` couldn't say. `gh pr checks` exits non-zero while checks fail or run, so its JSON is read whatever the exit.
+ * The verdict of the repo's required checks on the PR at `url`: `none` when it has no checks yet, `unrequired` when the
+ * repo requires none of them, null when `gh` couldn't say. `gh pr checks` exits non-zero while checks fail or run, so
+ * its JSON is read whatever the exit.
  */
 export async function requiredChecks(
   dir: string,
@@ -107,14 +113,16 @@ export async function requiredChecks(
 ): Promise<PrChecks | "unrequired" | null> {
   const safe = githubPrUrl(url);
   if (!safe) return null;
-  const r = await runGh(dir, ["pr", "checks", safe, "--required", "--json", CHECK_FIELDS], ghOptions(deps));
-  if (!r) return null;
-  if (/no required checks reported/i.test(r.stderr)) return "unrequired";
-  try {
-    return bucketsVerdict(JSON.parse(r.stdout));
-  } catch {
-    return null;
-  }
+  const args = ["pr", "checks", safe, "--required", "--json", CHECK_FIELDS];
+  return ghRead<PrChecks | "unrequired">(dir, args, ghOptions(deps), ({ code, stdout, stderr }) => {
+    const none = code === 0 ? null : NONE_REPORTED.exec(stderr);
+    if (none) return none[1] ? "unrequired" : "none";
+    try {
+      return bucketsVerdict(JSON.parse(stdout));
+    } catch {
+      return null;
+    }
+  });
 }
 
 /** Opens a PR from `head` into `base`; the PR, or why it couldn't. */
@@ -138,5 +146,5 @@ export async function createPr(
 export async function readPrAt(dir: string, url: string, deps: GithubPrDeps = {}): Promise<FoundPr | null> {
   const safe = githubPrUrl(url);
   if (!safe) return null;
-  return readPr(await ghJson(dir, ["pr", "view", safe, "--json", PR_FIELDS], ghOptions(deps)));
+  return ghJson(dir, ["pr", "view", safe, "--json", PR_FIELDS], ghOptions(deps), readPr);
 }

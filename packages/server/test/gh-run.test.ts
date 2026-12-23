@@ -5,7 +5,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PR_FIELDS } from "@featra/work-format";
-import { runGh, windowsCommand } from "../src/gh-run.ts";
+import { ghJson, runGh, windowsCommand } from "../src/gh-run.ts";
+import { requiredChecks } from "../src/github-prs.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh } from "./fake-gh.ts";
 
 describe("the Windows command line", () => {
@@ -92,5 +93,38 @@ describe("running gh", () => {
     const r = await runGh(process.cwd(), args, { gh: gh.command, timeoutMs: FAKE_GH_TIMEOUT_MS, log });
     expect(r?.code).toBe(1);
     expect(logs).toEqual([]);
+  });
+
+  it("logs in fixed words why there is no JSON to read, once while it stays so (BUG-88)", async () => {
+    const logs: string[] = [];
+    const log = (message: string) => void logs.push(message);
+    const ask = (args: string[]) => ghJson(process.cwd(), args, { gh: gh.command, timeoutMs: FAKE_GH_TIMEOUT_MS, log });
+    const view = ["pr", "view", "https://github.com/acme/private/pull/1"];
+    for (let i = 0; i < 2; i++) expect(await ask(view)).toBeNull();
+    // Signed in, it prints lines of text.
+    for (let i = 0; i < 2; i++) expect(await ask(["auth", "status"])).toBeNull();
+    expect(logs).toEqual(["gh pr view exited 1", "gh auth status gave an answer Featra couldn't read"]);
+  });
+
+  it.runIf(process.platform === "win32")("logs a command it wouldn't run, and nothing of it (BUG-88)", async () => {
+    const logs: string[] = [];
+    const log = (message: string) => void logs.push(message);
+    const args = ["pr", "view", "%PATH%"];
+    expect(await runGh(process.cwd(), args, { gh: gh.command, timeoutMs: FAKE_GH_TIMEOUT_MS, log })).toBeNull();
+    expect(logs).toEqual(["gh pr view wasn't run: it has a character cmd.exe would read"]);
+  });
+
+  it.each([
+    ["no checks reported on the 'story/1-a' branch", "none"],
+    ["no required checks reported on the 'story/1-a' branch", "unrequired"],
+    ["HTTP 502: no checks reported on the server", null],
+    ["error: no checks reported on the 'story/1-a' branch could be read", null],
+  ])("takes gh's own words for a PR with nothing to list, and no other error, as an answer: %s", async (said, is) => {
+    await gh.change((s) => {
+      s.checksFail = said;
+    });
+    const url = "https://github.com/acme/app/pull/1";
+    const deps = { ghCommand: gh.command, ghTimeoutMs: FAKE_GH_TIMEOUT_MS };
+    expect(await requiredChecks(process.cwd(), url, deps)).toBe(is);
   });
 });

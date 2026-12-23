@@ -58,12 +58,23 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
   merge whose checks had passed could wait that long. A story's Merge gave the same wrong reason.
 - **Fix:** a feature says "Couldn't read its checks. Trying again." and reads them again after 15 s, then 30 s, 60 s and
   so on, never later than the PR interval. A story's Merge says "Couldn't read STORY-1's checks. Try again." The log
-  names the `gh` command that ran out of time or couldn't run, and the feature whose checks went unread. The 15 s limit
-  is unchanged.
+  names the `gh` command and why it gave nothing, and the feature whose checks went unread. The 15 s limit is unchanged.
 - **Fail-first:** `feature-checks-unread.test.ts` failed 3 of 3 before the fix, each with "Checks haven't passed on its
   latest commit yet." where "Couldn't read its checks. Trying again." was expected. It passes with it.
 - **What this doesn't promise:** the spec gives the merge 30 s. If `gh` stalls for its whole 15 s several times in a
   row, the spec can still fail; the screenshot and the log will then name the cause.
-- **Seen, not changed:** a `gh auth status` that runs out of time makes the app treat GitHub as not set up for a minute.
+- **Filed as BUG-92:** when the GitHub sign-in can't be confirmed, a feature can merge locally with its CI failing.
 - **Runs, at 52cab5c1:** CI 51226028919 passed on its first attempt; the Windows soak 51226035098 passed `uat-run.spec.ts` 25
   times. The failure was rare before too (25 passes in an earlier soak), so the soak shows no regression, not a cure.
+- **Runs, at afaf26de:** CI 51227903684 passed only on its second attempt. The first failed on E2E (Windows) with the
+  close hang of BUG-84, not with this bug.
+- **Found in review, fixed here:**
+  - The first fix took a PR with no checks for one that couldn't be read. Real `gh` says "no checks reported on the
+    '<branch>' branch", even when asked for the required ones; the stand-in worded it differently. It now counts as no
+    checks yet, which never allows a merge.
+  - The log says why, in fixed words such as "gh pr view exited 1", when that changes and not at every read.
+  - A PR that can't be read, or comes without its head commit, is also said to be unread, for a feature and for a
+    story's Merge. A feature reads again soon, also when only the merge's own read failed.
+- **Fail-first, review fixes:** with the stand-in's wording corrected, 15 of the 19 tests in the three files failed.
+  All 10 feature tests stopped in their shared setup, on the wording alone. So each other fix was also undone on its
+  own, 12 in all, and a test failed each time.

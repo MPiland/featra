@@ -59,6 +59,8 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
   const { git, settings, chats, checks, prs, log } = deps;
   /** The base commit each feature's Dev Lead was last told about. */
   const told = new Map<string, string>();
+  /** The features whose checks couldn't be read at their last read: said in the log once, when that starts. */
+  const unread = new Set<string>();
 
   /** Posts `notice` to the feature's Dev Lead; false when none was found or the post failed. */
   function tell(dir: string, look: FeatureLook, notice: Omit<Notice, "story">): boolean {
@@ -84,13 +86,21 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
   /** Where the feature's checks stand at its tip: CI on its PR, or the check command here (started when due). */
   async function checksAt(dir: string, look: FeatureLook, pr: FoundPr | null, ci: boolean): Promise<FeatureChecks> {
     if (ci) {
-      if (!look.card.pr || (pr && pr.head !== look.tip)) return "pending";
-      const read = pr && (await readChecks(dir, { ...look.card, branch: look.branch }, pr, undefined, deps));
+      const key = keyOf(dir, look.card.id);
+      if (!look.card.pr || (pr && pr.head !== null && pr.head !== look.tip)) {
+        unread.delete(key);
+        return "pending";
+      }
+      const known = pr && pr.head !== null;
+      const read = known ? await readChecks(dir, { ...look.card, branch: look.branch }, pr, undefined, deps) : null;
       // Not the same as not passed (BUG-88): it is said, logged, and read again soon (feature-refresh.ts).
       if (!read || checksUnread(read)) {
-        log(`${look.card.id}'s checks couldn't be read`);
+        const why = pr && !known ? ": GitHub gave no head commit" : "";
+        if (!unread.has(key)) log(`${look.card.id}'s checks couldn't be read${why}`);
+        unread.add(key);
         return "unread";
       }
+      unread.delete(key);
       const { passed } = prCiOutcome(read);
       return passed === true ? "passed" : passed === false ? "failed" : "pending";
     }
@@ -146,7 +156,8 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     tell,
 
     forget(dir: string) {
-      for (const key of told.keys()) if (key.startsWith(keyOf(dir, ""))) told.delete(key);
+      for (const kept of [told, unread])
+        for (const key of kept.keys()) if (key.startsWith(keyOf(dir, ""))) kept.delete(key);
     },
   };
 }
