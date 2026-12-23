@@ -59,6 +59,13 @@ jobs:
           FEATRA_JUNIT: test-report/e2e-windows.xml
           # Each launch's log, kept for passing tests too: slow-step lines such as a merge's settle (BUG-70, BUG-73).
           FEATRA_E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
+      # Only Windows refuses to delete a folder in use, and the Gate runs on Ubuntu (BUG-90).
+      - name: Removing a folder in use
+        if: success() || failure()
+        shell: bash
+        run: pnpm exec vitest run --project "@featra/server" worktree-remove story-held-folder
+        env:
+          FEATRA_HANG_GUARD_MS: "300000"
       # A JUnit report of the e2e tests, read with the other platforms' reports to prove criteria (STORY-63).
       - name: Upload the e2e test report
         if: success() || failure()

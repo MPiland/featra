@@ -146,6 +146,30 @@ describe("Merging (AC2, AC5)", () => {
     expect((await within(pane).findByRole("alert")).textContent).toBe(conflict);
     expect((merge(pane) as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it("keeps a conflict's message once the story is back in In Progress, where Merge isn't offered (BUG-90)", async () => {
+    const conflict = "Nothing was merged: work.txt conflict. STORY-5 is back in In Progress.";
+    const app = await reviewed({ review: { mergeStory: async () => ({ ok: false, error: conflict }) } });
+    const pane = await openPane(app);
+    await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
+    app.pushCard(PROJECT.dir, setStatus(story(app), "In Progress", "system", "2026-11-12T11:00:00Z"));
+    await waitFor(() => expect(merge(pane)).toBeNull());
+    expect(within(pane).getByRole("alert").textContent).toBe(conflict);
+  });
+
+  it.each([
+    ["row", async () => rowOf()],
+    ["card pane", openPane],
+  ])("drops an old refusal from the %s once the story is merged (BUG-90)", async (_, open) => {
+    const why = "The checks aren't done yet.";
+    const app = await reviewed({ review: { mergeStory: async () => ({ ok: false, error: why }) } });
+    const scope = await open(app);
+    await app.user.click(await within(scope).findByRole("button", { name: "Merge STORY-5" }));
+    expect((await within(scope).findByRole("alert")).textContent).toBe(why);
+    app.pushCard(PROJECT.dir, mergedStory(story(app), "feature/2-delegation", "system", "2026-11-12T11:00:00Z"));
+    await waitFor(() => expect(merge(scope)).toBeNull());
+    expect(within(scope).queryByRole("alert")).toBeNull();
+  });
 });
 
 /** A Dev Lead chat, and the `request_merge` card its agent put in front of the user. */

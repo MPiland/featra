@@ -5493,14 +5493,26 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Rejected:** remembering the folder and deleting it when the project next opens; a Try again button; looking for a
   hold before starting.
 - **One place:** `removeWorktree` (`worktree-remove.ts`) serves merge, abandon, a failed start and temporary checkouts.
-  It deletes what git left only when git's own error says "failed to delete" and git no longer has the folder as that
-  worktree, and never follows a link or junction. After any other refusal, or when git can't say, everything stays.
+  It deletes what git left only when git's own error says "failed to delete", and git no longer lists the folder as a
+  worktree or lists it only because its registration was held too. It never follows a link or junction. After any other
+  refusal, or when git can't say, everything stays.
+- **Only what git left (PR #181 review):** git's removal ran again after "failed to delete", and the tries after it
+  deleted whatever was in the folder. A worktree, repository or file someone put there in those seconds was lost. Git's
+  removal is now never run again after those words. What git left is listed once, and only entries still as they were
+  listed go, each looked at right before; anything new or changed, or another `.git`, stops it and everything stays.
+  Two small gaps stay, named in `leftovers.ts`. The tries are bound by elapsed time, 2 seconds from git's refusal; they
+  took 3.7 s when they were counted.
+- **Rejected:** moving the folder aside before deleting it, since Windows refuses to rename a folder in use.
 - **No prune:** it would also drop the user's worktrees whose folder is only away. The one before each temporary checkout
   is filed as BUG-91.
 - **Messages:** the folder is said to be in use only when Windows says so. When git refuses before deleting anything, the
   remote branch is now named too. A discarded card's pane stays open to say what's left, and Merge's notes stay in the
-  card's pane when the merged card becomes read-only; both were lost before. No new component.
+  card's pane when the merged card becomes read-only; both were lost before. No new component. An old merge refusal goes
+  once the story is merged, not as soon as Merge is off: a conflict turns Merge off, and its message must stay. Opening
+  another card while one is being discarded or merged still loses the notes: no existing surface could carry them.
+- **Windows in CI:** the Gate runs on Ubuntu, so E2E (Windows) also runs the removal's tests with real holds.
 - **Fail-first:** on the old code 19 of the 41 server tests in the 4 files failed, and both new client tests. One of the
   19 (git can't say whether it has the worktree) failed only because the old code never asks. The fake refusal in
-  `story-merge-local.test.ts` now does what real git does, and its assertions are unchanged.
+  `story-merge-local.test.ts` now does what real git does, and its assertions are unchanged. For the review, 8 of the 9
+  tests in `worktree-remove-kept.test.ts` and 5 client tests failed on the reviewed code.
 - ADRs 0034, 0035 and 0071 are amended; no new one.

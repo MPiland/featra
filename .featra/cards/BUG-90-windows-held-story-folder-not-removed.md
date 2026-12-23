@@ -56,8 +56,17 @@ Found in the review of BUG-87, whose e2e helper had the same cause.
   decided on 2026-12-23 that Featra only says what's left: no later clean-up and no button. The coordinator reworded it.
 - The shared place is `packages/server/src/worktree-remove.ts`. Proof: `worktree-remove.test.ts` and
   `story-held-folder.test.ts` (real git, real holds), and `abandon-story.test.tsx` and `merge-story.test.tsx`.
-- Not proved: a story merged on GitHub outside Featra says what stayed only in the log, as before. A start whose folder
-  has a leftover file in it is refused by git ("already exists"), as before; an empty leftover is reused.
+- Review of PR #181: git's removal ran again after "failed to delete", and the tries after it deleted whatever was in the
+  folder, so a new worktree, repository or file put there meanwhile was lost. Now only what git left goes, while it is
+  as git left it (`leftovers.ts`). Proof: `worktree-remove-kept.test.ts`. E2E (Windows) runs these server tests too, and
+  `discard-locked-story.spec.ts` proves the discard's note in the real app.
+- Gaps that stay: a file rewritten in the moment between Featra's last look at it and its deletion, and one put in the
+  folder before Featra lists what git left, with dates older than the removal (a copy that keeps them). What someone
+  adds while git's own removal still runs is git's to delete.
+- Limits: opening another card while a story is being discarded or merged loses what stayed, as no existing place could
+  show it. A story merged on GitHub outside Featra says what stayed only in the log, as before (BUG-94). A start whose
+  folder has a leftover file in it is refused, as before, in git's own words ("already exists"); an empty leftover is
+  reused. A worktree nested in the story's folder goes with it, as before (BUG-93).
 - The notes below are from before the fix.
 - Reproduction, with the real `createMergeGit().removeStory` and git 2.55 on Windows 11: add a worktree `story` on its
   own branch, start a process with that folder as its working folder that exits after 0.7 s, then call `removeStory`.

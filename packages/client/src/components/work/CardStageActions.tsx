@@ -113,6 +113,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onDiscarded, c
             key={`merge-${id}`}
             id={id}
             mergeable={ends && view.mergeable === true}
+            merged={view.mergedInto !== undefined}
             besideAccept={accepting}
             merge={(story) => work.mergeStory(dir, story)}
           />

@@ -85,6 +85,11 @@ export function CardPane({
   useLayoutEffect(() => {
     if (review.error && !pane.current?.contains(document.activeElement)) reviewAlert.current?.focus();
   }, [review.error]);
+  // The question had focus and went with the card; focus the user has moved elsewhere since stays there.
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (left.length > 0 && (at === document.body || pane.current?.contains(at))) pane.current?.focus();
+  }, [left]);
 
   const send = async (edit: CardEdit) => {
     // An edit moves on from a failed Approve or Reject: its message goes.
@@ -104,19 +109,11 @@ export function CardPane({
     setError(r.ok ? null : r.error);
   };
   const discarded = (remains: string[]) => {
-    if (remains.length === 0) return onClose();
-    setLeft(remains);
-    // Its More menu, which had focus, goes with the card.
-    pane.current?.focus();
+    if (remains.length === 0) onClose();
+    else setLeft(remains);
   };
   let body;
-  if (left.length > 0)
-    body = (
-      <>
-        <p className="meta">{CARD_COPY.gone}</p>
-        <p role="status">{left.join(" ")}</p>
-      </>
-    );
+  if (left.length > 0) body = <p className="meta">{CARD_COPY.gone}</p>;
   else if (!view) body = <p className="meta">{card.loading ? CARD_COPY.loading : CARD_COPY.gone}</p>;
   else {
     const readOnly = view.readOnly !== null;
@@ -289,7 +286,13 @@ export function CardPane({
         </p>
       )}
       <EvidenceContext.Provider value={evidence}>
-        <div className="card-body">{body}</div>
+        <div className="card-body">
+          {body}
+          {/* There before its words are, so a screen reader announces them. */}
+          <p aria-live="polite" role={left[0] && "status"} className={left[0] ? undefined : "sr-only"}>
+            {left.join(" ")}
+          </p>
+        </div>
       </EvidenceContext.Provider>
     </DockedAside>
   );

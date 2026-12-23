@@ -13,7 +13,9 @@ import type { FeatureFakeContext } from "./card-server-features.ts";
 
 export type StoryEndActions = "holdStory" | "abandonCheck" | "abandonStory";
 /** What a test sets of a story's end: the server's answers, or what an abandon the fake does itself couldn't remove. */
-export type StoryEndAnswers = Partial<Pick<CardBridge, StoryEndActions>> & { abandonRemains?: string[] };
+export type StoryEndAnswers = Partial<Pick<CardBridge, StoryEndActions>> & {
+  abandonRemains?: string[] | Promise<string[]>;
+};
 
 export interface StoryEndFakeContext extends Omit<FeatureFakeContext, "review" | "configOf"> {
   review: StoryEndAnswers;
@@ -62,7 +64,7 @@ export function storyEndFakes({
       if (why !== null || !card) return { ok: false, error: why ?? "That card is gone." };
       if (keep) changed(dir, abandonedStory(card, "user", at));
       else removed(dir, [id]);
-      return { ok: true, remains: review.abandonRemains ?? [] };
+      return { ok: true, remains: (await review.abandonRemains) ?? [] };
     },
   };
 }

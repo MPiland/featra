@@ -134,6 +134,35 @@ describe("the choice (AC2)", () => {
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "STORY-5 card" })).toBeNull());
   });
 
+  it("announces what a discarded card left, in a region that was there before it (BUG-90)", async () => {
+    const { app, dialog, pane } = await ask({ review: { abandonRemains: [FOLDER_LEFT] } });
+    const regions = [...pane.querySelectorAll('[aria-live="polite"]')];
+    await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
+    expect(regions).toContain(await within(pane).findByText(FOLDER_LEFT));
+  });
+
+  it("leaves focus where the user put it while the card was discarded (BUG-90)", async () => {
+    let answer: ((remains: string[]) => void) | undefined;
+    const abandonRemains = new Promise<string[]>((done) => (answer = done));
+    const { app, dialog, pane } = await ask({ review: { abandonRemains } });
+    await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
+    // The card goes first, and the question with it; the folder is tried for a while longer.
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const elsewhere = screen.getByRole("button", { name: "Delegation" });
+    elsewhere.focus();
+    answer?.([FOLDER_LEFT]);
+    await within(pane).findByText(FOLDER_LEFT);
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("puts focus on the pane when the answer comes before the card goes (BUG-90)", async () => {
+    const abandonStory = async () => ({ ok: true as const, remains: [FOLDER_LEFT] });
+    const { app, dialog, pane } = await ask({ review: { abandonStory } });
+    await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
+    await within(pane).findByText(FOLDER_LEFT);
+    expect(document.activeElement).toBe(pane);
+  });
+
   it("shows what couldn't be removed after keeping it", async () => {
     const note = "The remote branch featra/story-5-x has commits that aren't here, so it's still there.";
     const { dialog, pane, app } = await ask({ review: { abandonStory: async () => ({ ok: true, remains: [note] }) } });
