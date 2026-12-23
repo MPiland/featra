@@ -11,6 +11,7 @@ import { basename, join } from "node:path";
 import { errorMessage } from "@featra/work-format";
 import type { MergeGit } from "./merge-git.ts";
 import { samePath } from "./same-path.ts";
+import { worktreeFolders } from "./worktree-remove.ts";
 
 /** The folders of checkouts this process made and hasn't removed: a sweep leaves them be. */
 const live = new Set<string>();
@@ -101,11 +102,7 @@ export async function removeCheckout(git: MergeGit, checkout: TempCheckout | nul
 async function checkoutsNamed(git: MergeGit, dir: string, prefix: string): Promise<string[]> {
   const listed = await git.git(dir, ["worktree", "list", "--porcelain"]);
   if (listed.code !== 0) return [];
-  return listed.stdout
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith("worktree "))
-    .map((line) => line.slice("worktree ".length).trim())
-    .filter((folder) => basename(folder).startsWith(prefix));
+  return worktreeFolders(listed.stdout).filter((folder) => basename(folder).startsWith(prefix));
 }
 
 /**

@@ -9,6 +9,7 @@ import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { variantOf } from "./action-groups.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
+import { CARD_COPY } from "../../src/card-pane.ts";
 
 afterEach(cleanup);
 
@@ -21,6 +22,9 @@ const cards = (status = "In Progress") => ({
     cardOf({ id: "STORY-5", type: "story", parent: "FEAT-2", status, title: "Spawn five", acs: [0, 1] }),
   ],
 });
+
+const FOLDER_LEFT =
+  "The story's folder /wt/story-5 is in use, so it's still there. Close what's using it, then delete it.";
 
 const RISKY: AbandonWarning = {
   files: ["notes.txt"],
@@ -115,6 +119,48 @@ describe("the choice (AC2)", () => {
     await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
     await waitFor(() => expect(story(app)).toBeUndefined());
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "STORY-5 card" })).toBeNull());
+  });
+
+  it("keeps the pane open to say what a discarded card left, until it is closed (BUG-90)", async () => {
+    const note = FOLDER_LEFT;
+    const { app, dialog } = await ask({ review: { abandonRemains: [note] } });
+    await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
+    await waitFor(() => expect(story(app)).toBeUndefined());
+    const pane = await findCard("STORY-5 card");
+    expect((await within(pane).findByRole("status")).textContent).toBe(note);
+    expect(within(pane).getByText(CARD_COPY.gone)).toBeTruthy();
+    expect(document.activeElement).toBe(pane);
+    await app.user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "STORY-5 card" })).toBeNull());
+  });
+
+  it("announces what a discarded card left, in a region that was there before it (BUG-90)", async () => {
+    const { app, dialog, pane } = await ask({ review: { abandonRemains: [FOLDER_LEFT] } });
+    const regions = [...pane.querySelectorAll('[aria-live="polite"]')];
+    await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
+    expect(regions).toContain(await within(pane).findByText(FOLDER_LEFT));
+  });
+
+  it("leaves focus where the user put it while the card was discarded (BUG-90)", async () => {
+    let answer: ((remains: string[]) => void) | undefined;
+    const abandonRemains = new Promise<string[]>((done) => (answer = done));
+    const { app, dialog, pane } = await ask({ review: { abandonRemains } });
+    await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
+    // The card goes first, and the question with it; the folder is tried for a while longer.
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const elsewhere = screen.getByRole("button", { name: "Delegation" });
+    elsewhere.focus();
+    answer?.([FOLDER_LEFT]);
+    await within(pane).findByText(FOLDER_LEFT);
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("puts focus on the pane when the answer comes before the card goes (BUG-90)", async () => {
+    const abandonStory = async () => ({ ok: true as const, remains: [FOLDER_LEFT] });
+    const { app, dialog, pane } = await ask({ review: { abandonStory } });
+    await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.discard }));
+    await within(pane).findByText(FOLDER_LEFT);
+    expect(document.activeElement).toBe(pane);
   });
 
   it("shows what couldn't be removed after keeping it", async () => {

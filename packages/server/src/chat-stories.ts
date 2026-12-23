@@ -44,9 +44,9 @@ export interface StoryStartOpts {
   title?: string;
   /**
    * Makes the session's worktree and card, and says where the agent works and what its first message is. `undo` takes
-   * them back, for a session that goes away before its agent starts.
+   * them back, for a session that goes away before its agent starts, and says what it couldn't.
    */
-  prepare: (prep: StoryPrep) => Promise<{ cwd: string; first: string; undo: () => Promise<void> }>;
+  prepare: (prep: StoryPrep) => Promise<{ cwd: string; first: string; undo: () => Promise<readonly string[] | void> }>;
 }
 
 /** What the runner needs of the manager. */
@@ -134,18 +134,21 @@ export function createStoryRunner(host: StoryHost): StoryRunner {
     const spot = adapter.worktrees;
     if (!spot) throw new ChatError(CHAT_MESSAGES.noRunner);
     const made = await opts.prepare({ chat: c.id, adapter, role, settings, spot });
-    const undo = () =>
-      made.undo().catch((e: unknown) => host.log(`Story ${opts.story.id} was not undone: ${reason(e)}`));
+    /** Takes it all back; `err`, with what stayed said after it (BUG-90). */
+    const undone = async (err: unknown): Promise<unknown> => {
+      const stayed = await made
+        .undo()
+        .catch((e: unknown) => host.log(`Story ${opts.story.id} was not undone: ${reason(e)}`));
+      return stayed?.length ? new ChatError([reason(err), ...stayed].join(" ")) : err;
+    };
     // The chat went away while its worktree was being made: nothing is left with no session to own it.
     if (!host.chats.has(c.id) || c.closed) {
-      await undo();
-      throw new ChatError(STORY_MESSAGES.closed);
+      throw await undone(new ChatError(STORY_MESSAGES.closed));
     }
     try {
       await begin(c, opts, adapter, role, made);
     } catch (err) {
-      await undo();
-      throw err;
+      throw await undone(err);
     }
   }
 

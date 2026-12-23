@@ -39,6 +39,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A check that hung could hold up every other card's checks for ten minutes. An outdated check now stops as soon as a newer one is asked for, and a project can set how long its checks may run in its config file (`checkTimeoutMinutes`).
 - A check that left a background process running could keep other checks waiting even after it was stopped or ran out of time. A stopped or timed-out check now frees its place at once.
 - On a busy computer, mostly on Windows, starting a feature could take several seconds before its branch was made. Featra now runs the git steps that don't depend on each other at the same time, so Start, and the card changes Featra commits, wait on git less.
+- On Windows, merging a story in Featra or abandoning it while something was using its folder, such as an open terminal, could leave its folder and branches behind, and Featra didn't mention the remote branch. Featra now waits briefly for the folder to be free and removes the branches either way. If the folder is still in use, Featra tells you where it is so you can delete it, including after you discard the card. Anything new you put in that folder meanwhile is kept.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

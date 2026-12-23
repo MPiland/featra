@@ -30,6 +30,14 @@ Developer decisions, BUG-34, and its review:
   post-checkout hook has run; a story's start takes back a worktree git made before its hook failed. Other writes
   (`update-ref`, `branch -D`) have their stderr read whole, a reference-transaction hook's output included: such a hook
   that prints a held lock in git's form is run again with the write, as git itself would be.
+- **A `worktree remove` isn't undone by failing** (BUG-90). It fails on a held file after it deleted the others and
+  dropped the registration. Run again, it says "is not a working tree", or removes a worktree someone made at that path
+  since. So once git's own error says "failed to delete", it is never run again (`lockHeld`); a refusal before that
+  still waits. `removeWorktree` (`worktree-remove.ts`), which every removal goes through, then deletes what git left. It
+  begins tries for about 2 seconds from git's refusal and finishes the one it is in, so a large folder takes longer. It
+  does so once git no longer lists the folder as a worktree, or lists it only because its registration was held too. It
+  lists what git left once, deletes only entries that are as they were listed, and stops at anything new, changed, or a
+  `.git` that isn't that worktree's own (`leftovers.ts`, which names the gaps that stay).
 - **The message.** A lock still held after the waits is said as `GIT_BUSY`, "Git is busy. Try again in a moment.":
   `mustMove` throws `GitBusy`, and `place` throws `BranchBusy`, an `ApiError` (so an auto-merge tries again later).
   Git's own words go to the log (`ApiError.detail`). A lock git may not create ("Permission denied") is waited for but

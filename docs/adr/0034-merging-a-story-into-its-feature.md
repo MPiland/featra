@@ -78,6 +78,11 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
     `git push --delete`, not `gh --delete-branch`, which also changes local checkouts. In local mode it is deleted from
     each remote that has it, only when the feature branch has its tip, and with `--force-with-lease` at that tip. One
     with commits the feature doesn't have stays and is listed, and so is one that can't be reached.
+  - Windows doesn't delete a folder in use (BUG-90): git then deletes what it can and lets the worktree go. Featra
+    deletes the rest, beginning tries for about 2 seconds (`worktree-remove.ts`), and nothing put there since: anything new or
+    changed stops it. The branches don't wait for it, unless git has a new worktree there. A folder still there after
+    that stays, and its path is in the list; Featra doesn't come back to it. When git refuses before it
+    deletes anything, or can't say, the folder and both branches stay.
   - Anything that can't be removed is listed in one line, and so is how far the local feature branch is ahead of
     GitHub after a GitHub merge.
   - If the feature branch can't take the card commit, nothing changes: the worktree's card isn't written as merged, so

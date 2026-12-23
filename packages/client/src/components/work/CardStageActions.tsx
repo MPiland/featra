@@ -25,8 +25,8 @@ export interface CardStageActionsProps {
   id: string;
   view: CardView;
   readOnly: boolean;
-  /** The card went away (a story abandoned and discarded): the pane closes. */
-  onClose: () => void;
+  /** The card went away (a story abandoned and discarded), with what couldn't be removed. */
+  onDiscarded: (remains: string[]) => void;
   /** A draft's review and a feature's Start, which keep their own groups inside the bar, after its main action. */
   children?: ReactNode;
 }
@@ -38,7 +38,7 @@ export interface CardStageActionsProps {
  * a refusal show under the bar, and focus comes back to More. A story's design review (STORY-73) stays a block of its
  * own below.
  */
-export function CardStageActions({ work, dir, id, view, readOnly, onClose, children }: CardStageActionsProps) {
+export function CardStageActions({ work, dir, id, view, readOnly, onDiscarded, children }: CardStageActionsProps) {
   const isStory = view.type === "story";
   // Accept where the card can be edited, and on a bug whose feature's branch has no checkout, which it commits onto.
   const accepting = view.awaiting === true && (!readOnly || view.acceptOnBranch === true);
@@ -53,7 +53,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
       check: (story) => work.abandonCheck(dir, story),
       abandon: (story, keep, token) => work.abandonStory(dir, story, keep, token),
     },
-    onDiscarded: onClose,
+    onDiscarded,
     focusBack: focusMore,
   });
   const ends = isStory && (!readOnly || view.abandonable === true);
@@ -107,11 +107,13 @@ export function CardStageActions({ work, dir, id, view, readOnly, onClose, child
             onSend={(reason, addCriterion) => work.sendBackStory(dir, id, reason, addCriterion)}
           />
         )}
-        {ends && (
+        {/* Kept once merged, when the card is read-only wherever its feature's branch isn't open: it says what stayed. */}
+        {isStory && (
           <MergeStory
             key={`merge-${id}`}
             id={id}
-            mergeable={view.mergeable === true}
+            mergeable={ends && view.mergeable === true}
+            merged={view.mergedInto !== undefined}
             besideAccept={accepting}
             merge={(story) => work.mergeStory(dir, story)}
           />

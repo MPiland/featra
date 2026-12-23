@@ -100,7 +100,13 @@ export function Story({ story }: { story: StoryRow }) {
             review={story.review ? () => open(story.id) : undefined}
           />
         )}
-        <MergeStory id={story.id} mergeable={story.mergeable} merge={agents.merge} besideAccept={story.awaiting} />
+        <MergeStory
+          id={story.id}
+          mergeable={story.mergeable}
+          merged={story.merged}
+          merge={agents.merge}
+          besideAccept={story.awaiting}
+        />
         <HoldStory id={story.id} held={story.held} hold={agents.hold} />
         {story.held && <EvidenceWord word={MERGE_COPY.held} before="· " className="meta" />}
         {story.merged && <EvidenceWord word={MERGE_COPY.merged} before="· " className="meta" />}
