@@ -38,7 +38,10 @@ let releases: (() => Promise<void>)[];
 
 /** Keeps `folder` from being deleted, until the returned release. */
 async function hold(folder: string): Promise<() => Promise<void>> {
-  const release = process.platform === "win32" ? await holdByProcess(folder) : await holdByParent(folder);
+  const letGo = process.platform === "win32" ? await holdByProcess(folder) : await holdByParent(folder);
+  // Once: `afterEach` releases every hold, and by then git may have removed the parent folder too.
+  let released: Promise<void> | null = null;
+  const release = () => (released ??= letGo());
   releases.push(release);
   return release;
 }

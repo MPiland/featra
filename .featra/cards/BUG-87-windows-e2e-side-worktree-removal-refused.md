@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-87-side-worktree-locked
-pr: null
+pr: "179"
 created: 2026-12-22T23:30:00Z
 history:
   - at: 2026-12-22T23:30:00Z
