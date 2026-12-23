@@ -1,0 +1,66 @@
+---
+id: BUG-90
+type: bug
+title: "Windows: a story's folder and branch stay when its folder is held for a moment"
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: null
+pr: null
+created: 2026-12-23T01:40:00Z
+history:
+  - at: 2026-12-23T01:40:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+On Windows, when a process uses a story's folder for a moment as Featra removes it, Featra gives up at once. It says the
+story's folder and branch are still there, although the hold ended soon after.
+
+`git worktree remove --force` fails with "Permission denied" when a process has the folder as its working folder. By
+then git has emptied the folder and dropped its registration. Featra's patient retry (`runPatiently` in `git-run.ts`)
+runs the same command again, because `lockHeld` takes a held file to mean that git changed nothing. For
+`worktree remove` that is false: the second run says "is not a working tree", which isn't retried.
+
+Found in the review of BUG-87, whose e2e helper had the same cause.
+
+## Acceptance criteria
+
+- [ ] A story's folder and its branch are removed when Windows holds the folder briefly
+- [ ] A hold that lasts is reported truthfully, and the removal can be tried again
+- [ ] A regression test with real git and a real hold fails before the fix
+
+## Tasks
+
+- [ ] Remove what a refused `worktree remove` left, in one shared place, with a bounded number of tries
+- [ ] Use it in every place listed below
+- [ ] Correct `lockHeld`'s comment, and the test that fakes the refusal
+
+## Notes
+
+- Reproduction, with the real `createMergeGit().removeStory` and git 2.55 on Windows 11: add a worktree `story` on its
+  own branch, start a process with that folder as its working folder that exits after 0.7 s, then call `removeStory`.
+  - It gave up after about 0.4 s: `removed: false`, "The story's folder … is still there." and "The branch story is
+    still there."
+  - The folder was still there and git no longer listed it. The branch was still there.
+  - Called again once the process had exited, it threw "git status failed: fatal: not a git repository", because
+    `removeStory` first looks for uncommitted changes in a folder that is no longer a worktree.
+- Places, all in `packages/server/src`:
+  - `merge-git.ts:187`: `removeStory`, through `removeFolder` (line 166).
+  - `story-abandon.ts:156`: `removeBranches`. It returns before it deletes the branches.
+  - `story-spawn.ts:161`: `rollback` of a story that couldn't start. The folder stays.
+  - `temp-checkout.ts:94`: `removeCheckout`. An `rm` after it mostly covers this, but it doesn't retry a held folder.
+- `story-merge-local.test.ts`, "removes a worktree that Windows still holds for a moment", passes today because its fake
+  refusal leaves the worktree whole. Real git doesn't do that.
+- When both the folder and `.git/worktrees/<id>` are held, git empties both and leaves both. So whether both exist
+  doesn't say if anything was deleted; ask git whether the folder is still a worktree (`apps/desktop/e2e/side-worktree.ts`).

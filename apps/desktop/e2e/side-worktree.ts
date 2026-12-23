@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { git, tryGit } from "./draft-project.ts";
 import { appsOpen } from "./evidence.ts";
-import { removeWhenAppsClosed } from "./temp-dirs.ts";
+import { failTeardown, removeWhenAppsClosed } from "./temp-dirs.ts";
 
 /** The waits before each try at what a refused removal left: one at once, then 20 more 100 ms apart. */
 const WAITS: readonly number[] = [0, ...Array.from({ length: 20 }, () => 100)];
@@ -33,7 +33,9 @@ export async function removeWorktree(dir: string, side: string, { force = true }
   try {
     git(dir, "worktree", "remove", ...(force ? ["--force"] : []), side);
   } catch (refused) {
-    if (admin === null || (existsSync(admin) && existsSync(side))) throw refused;
+    // Still a worktree, so git deleted nothing. That both folders exist doesn't say so: git leaves both, emptied, when
+    // both are held.
+    if (admin === null || tryGit(side, "rev-parse", "--absolute-git-dir") === admin) throw refused;
     const from = Date.now();
     let left: string | null = null;
     for (const ms of WAITS) {
@@ -52,9 +54,10 @@ export async function removeWorktree(dir: string, side: string, { force = true }
 /**
  * Removes the worktree `side` in a spec's teardown. After a failed step the app is still open and may hold the folder,
  * so, as with a spec's other folders (BUG-38), it goes once the app has closed; its registration goes with the
- * repository. Otherwise a refusal here would be reported instead of the step's error.
+ * repository. A removal that stays refused fails the test from the fixture's teardown: thrown here, in `finally`, it
+ * would replace the step's error and skip the spec's other removals.
  */
 export async function disposeWorktree(dir: string, side: string): Promise<void> {
   if (appsOpen()) await removeWhenAppsClosed(side);
-  else await removeWorktree(dir, side);
+  else await removeWorktree(dir, side).catch(failTeardown);
 }

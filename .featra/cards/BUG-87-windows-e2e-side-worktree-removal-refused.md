@@ -59,10 +59,17 @@ Seen on PR #178 (run 51191241473, head 64825dcc, E2E Windows): `uat-failure.spec
     short-lived process, or a program outside the test such as a virus scanner. Neither is shown.
 - **The app's own commit can cause the same failure in other runs.** A `git commit` in the worktree, made as the app
   makes it, gave "Permission denied" and left an empty folder in 3 of 360 removals. The app needs that commit
-  (BUG-66) and it takes about 0.2 s, so this isn't a handle kept too long, and no product change is made.
+  (BUG-66) and it takes about 0.2 s, so this isn't a handle kept too long.
+- **The app's own worktree removal has the same bug**, found in review: it runs git's removal again after a refusal,
+  which can't work. Filed as BUG-90, not fixed here.
 - After any refusal git has already dropped the worktree's registration, so a second `git worktree remove` fails with
-  "is not a working tree". The helper (`apps/desktop/e2e/side-worktree.ts`) removes what git left instead, for about
-  2 s, and writes a line to the run's output each time it was needed.
+  "is not a working tree". The helper (`apps/desktop/e2e/side-worktree.ts`) removes what git left instead, in a fixed
+  number of tries (one at once, then 20 more 100 ms apart; not a deadline), and writes a line to the run's output each
+  time it was needed.
+- Review fixes: with the folder and its registration both held, git empties both and leaves both, which the helper took
+  for a removal refused before anything was deleted, so it never tried again. It now asks git whether the folder is
+  still a worktree. In teardown, a removal that stays refused is reported by the fixture, so it no longer replaces the
+  step's error or skips the spec's other removals. Both tests failed first, with git's "failed to delete".
 - `review-feature.spec.ts` removes its Dev Lead's worktree without `--force`. Nothing said it was on purpose; it is
   kept, because git then refuses if an uncommitted edit would be lost.
 - Fail-first, `apps/desktop/test/e2e-side-worktree.test.ts` on Windows with the old direct call: 3 failed, 2 passed,
@@ -73,3 +80,5 @@ Seen on PR #178 (run 51191241473, head 64825dcc, E2E Windows): `uat-failure.spec
 - CI run 51206546261 at 15ee68ab: E2E passed on Windows, macOS and Ubuntu. The Gate failed on the new unit test's own
   cleanup: it released its hold twice, and git had by then removed the empty `.git/worktrees`. Each hold is now
   released once. A replay with real git on Linux confirmed that the hold holds there and that the removal then succeeds.
+- CI run 51213405617 at 4b3ae11a: the Gate, packages, and Ubuntu and macOS E2E passed. E2E Windows had 126 passed and 1
+  failed, `uat-run.spec.ts:163`, whose PR stayed open. That is BUG-88; the spec used nothing this branch had changed by then.

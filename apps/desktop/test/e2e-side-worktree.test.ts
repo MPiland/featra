@@ -83,6 +83,12 @@ async function openAppHolding(folder: string) {
   await traceUntilClosed(app as unknown as Parameters<typeof traceUntilClosed>[0], beside.dir);
 }
 
+/**
+ * For a test that needs `hold` to hold. It can't run as root outside Windows: a read-only parent folder doesn't stop
+ * root from deleting what is in it, so nothing would be refused.
+ */
+const NEEDS_HOLD = { skip: process.getuid?.() === 0 };
+
 const listed = () => git(repo.dir, "worktree", "list").split("\n").length;
 
 beforeEach(async () => {
@@ -102,7 +108,7 @@ afterEach(async () => {
 });
 
 describe("a test's side worktree (BUG-87)", () => {
-  it("goes once the process that held its folder has let go", async () => {
+  it("goes once the process that held its folder has let go", NEEDS_HOLD, async () => {
     const release = await hold(side);
     // Git runs, and is refused, before this returns.
     const removed = removeWorktree(repo.dir, side);
@@ -115,7 +121,7 @@ describe("a test's side worktree (BUG-87)", () => {
     git(repo.dir, "worktree", "add", "-q", side, "side");
   });
 
-  it("goes, registration and all, when the registration is what was held", async () => {
+  it("goes, registration and all, when the registration is what was held", NEEDS_HOLD, async () => {
     const admin = git(side, "rev-parse", "--absolute-git-dir");
     const release = await hold(admin);
     const removed = removeWorktree(repo.dir, side);
@@ -127,7 +133,19 @@ describe("a test's side worktree (BUG-87)", () => {
     expect(listed()).toBe(1);
   });
 
-  it("fails with git's reason when the folder stays held", async () => {
+  it("goes once let go when both its folder and its registration were held", NEEDS_HOLD, async () => {
+    const admin = git(side, "rev-parse", "--absolute-git-dir");
+    const holds = [await hold(side), await hold(admin)];
+    const removed = removeWorktree(repo.dir, side);
+    // Git emptied both, and both are still there: that isn't a removal it refused before deleting anything.
+    expect([existsSync(side), existsSync(admin), existsSync(join(side, CARD))]).toEqual([true, true, false]);
+    for (const release of holds) await release();
+    await removed;
+    expect([existsSync(side), existsSync(admin)]).toEqual([false, false]);
+    expect(listed()).toBe(1);
+  });
+
+  it("fails with git's reason when the folder stays held", NEEDS_HOLD, async () => {
     await hold(side);
     await expect(removeWorktree(repo.dir, side)).rejects.toThrow(/failed to delete '.*side': Permission denied/);
     expect(existsSync(side)).toBe(true);
@@ -144,7 +162,16 @@ describe("a test's side worktree (BUG-87)", () => {
     expect(existsSync(side)).toBe(false);
   });
 
-  it("waits, in teardown, for the app a failed step left open", async () => {
+  it("leaves a teardown's refusal for the fixture to report", NEEDS_HOLD, async () => {
+    await hold(side);
+    // Doesn't throw in the spec's `finally`, where it would replace the step's error and skip the other removals.
+    await disposeWorktree(repo.dir, side);
+    await expect(closeAppsThenRemoveDirs()).rejects.toThrow(/failed to delete '.*side': Permission denied/);
+    // Said once: the next test's teardown starts clean.
+    await closeAppsThenRemoveDirs();
+  });
+
+  it("waits, in teardown, for the app a failed step left open", NEEDS_HOLD, async () => {
     await openAppHolding(side);
     await disposeWorktree(repo.dir, side);
     expect(existsSync(join(side, CARD))).toBe(true);

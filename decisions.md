@@ -5443,14 +5443,20 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   doesn't wait: it fails with "Permission denied" after deleting what it could and dropping the registration. Which
   process held it in run 51191241473 couldn't be named. The app's own `git commit` there can cause the same refusal
   (3 of 360 local removals), but in that run it had not started. The card has the evidence.
-- **Not a product bug, as far as shown:** the app must commit a feature's record where its branch is checked out
-  (ADR 0063), and holds the folder only while that git runs, about 0.2 s.
-- **Fix:** `e2e/side-worktree.ts`. `removeWorktree` runs git once, then removes what a refused removal left, trying for
-  about 2 s; one that stays refused fails with git's reason. It doesn't run git's removal again, since git then says
-  only "is not a working tree". A removal git refuses before deleting anything isn't tried again. Each rescue writes a
-  line to the run's output, so holds stay visible.
-- **Teardown:** `disposeWorktree` waits for an app a failed step left open, as BUG-38 does for other folders, so a
-  refusal doesn't hide the step's error. `feature-burn-up.spec.ts` used to ignore a refusal; it now fails the test.
+- **The app's commit is legitimate:** it must commit a feature's record where its branch is checked out (ADR 0063), and
+  holds the folder only while that git runs, about 0.2 s.
+- **The product has the same removal bug:** `removeFolder` in `merge-git.ts` runs git's removal again after a refusal,
+  as if git had changed nothing. The story's folder and branch then stay. Filed as BUG-90, not fixed here.
+- **Fix:** `e2e/side-worktree.ts`. `removeWorktree` runs git once, then removes what a refused removal left, in one try
+  at once and 20 more 100 ms apart (a number of tries, not a deadline); one that stays refused fails with git's reason.
+  It doesn't run git's removal again, since git then says only "is not a working tree". A removal git refuses before
+  deleting anything (the folder is still a worktree) isn't tried again. Each rescue writes a line to the run's output,
+  so holds stay visible.
+- **Teardown:** `disposeWorktree` waits for an app a failed step left open, as BUG-38 does for other folders. A removal
+  that stays refused is reported by the fixture's teardown, so it doesn't replace the step's error or skip later
+  removals. `feature-burn-up.spec.ts` used to ignore a refusal; it now fails the test.
 - **Fail-first:** `test/e2e-side-worktree.test.ts` uses real git and, on Windows, a real process in the folder;
-  elsewhere a read-only parent folder gives git's same message. On the old direct call 3 of 5 failed.
+  elsewhere a read-only parent folder gives git's same message. On the old direct call 3 of the first 5 failed;
+  the 2 added in review failed on the first version of the helper. Those that need a hold are skipped for root, which a
+  read-only folder doesn't stop.
 - No ADR: a test-harness detail. No CHANGELOG line: nothing a user sees changed.
