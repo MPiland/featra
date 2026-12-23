@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-93-nested-repos-deleted
-pr: null
+pr: "182"
 created: 2026-12-23T07:00:00Z
 history:
   - at: 2026-12-23T07:00:00Z
