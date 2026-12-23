@@ -6,6 +6,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { disposeWorktree } from "./side-worktree.ts";
 
 /**
  * STORY-16: the burn-up in a feature's progress pane. The real app, its real local server, the real MCP process and
@@ -80,13 +81,7 @@ test("The burn-up starts when the feature goes in progress and follows card chan
     await app.close();
   } finally {
     await running?.close().catch(() => {});
-    if (checkedOut) {
-      try {
-        git(repo.dir, "worktree", "remove", "--force", side);
-      } catch {
-        // The temporary repository goes with it below.
-      }
-    }
+    if (checkedOut) await disposeWorktree(repo.dir, side);
     await userData.dispose();
     await repo.dispose();
     await bin.dispose();
