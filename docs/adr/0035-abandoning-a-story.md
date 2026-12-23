@@ -40,8 +40,8 @@ still have the copy the story was planned with.
   through the same `deleteRemote` Merge uses: `git push --force-with-lease=<tip> --delete`, only while its tip is the
   one the warning read, where that tip is the local tip or behind it. A remote with
   commits that aren't here keeps its branch, and that is said. The worktree is removed with `--force`, as confirmed.
-  A folder still in use on Windows, or with something new in it, is left and named, as after a merge (ADR 0034, BUG-90): the branches go all the same,
-  and after Discard card the card's pane stays open to say it.
+  A folder still in use on Windows, or with something new in it, is left and named, as after a merge (ADR 0034,
+  BUG-90): the branches go all the same, and after Discard card the card's pane stays open to say it.
 - **A deleted card stays deleted.** The scanner resolves owners as before (ADR 0002). Then, for a card whose owner has
   no copy of it, it asks git whether the owner deleted it: its HEAD has the file, or the owner branch's history had it.
   If so, the card is left out, with no problem, however many older copies other branches keep. An uncommitted edit to

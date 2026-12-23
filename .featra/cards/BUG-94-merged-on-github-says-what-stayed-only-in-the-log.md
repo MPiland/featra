@@ -34,5 +34,6 @@ user isn't told.
 
 ## Notes
 
-- By reading: `packages/server/src/merge-settle.ts` logs what stayed. Merge and Abandon in Featra say it on screen.
+- By reading: `merged` in `packages/server/src/story-merge.ts` logs what stayed; `merge-settle.ts` only returns the
+  list. Merge and Abandon in Featra say it on screen.
 - Found while fixing BUG-90 (PR #181), which left it as it was.

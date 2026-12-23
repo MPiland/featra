@@ -4,7 +4,7 @@
  * real holds (held-folder.ts); each hold ends as the new content arrives, so only Featra's own care keeps it.
  */
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, rename, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runGit } from "../src/git-run.ts";
@@ -30,6 +30,14 @@ function then(nth: number, act: () => Promise<unknown>): typeof runGit {
     if (looks === nth) await act();
     return r;
   };
+}
+
+/** Three links in the worktree to `store`, after a folder that is held. */
+async function linked(store: string) {
+  await mkdir(join(folder, "a-held", "inner"), { recursive: true });
+  await writeFile(store, "MIT\n");
+  for (const name of ["one", "three", "two"]) await link(store, join(folder, "a-held", name));
+  return holdFolder(join(folder, "a-held", "inner"));
 }
 
 beforeEach(async () => {
@@ -90,19 +98,57 @@ describe("what someone puts in the folder after git gave up", { skip: !CAN_HOLD 
     expect(existsSync(join(folder, name))).toBe(true);
   });
 
-  it("keeps a file written again in place, and what is beside it", async () => {
+  it.each([
+    ["", false],
+    [" with its size and date put back", true],
+  ])("keeps a file written again in place%s, and what is beside it", async (_, putBack) => {
     // Git stops at the held folder, so the file after it is left too.
     const log = join(folder, "a-held", "log.txt");
+    const date = new Date("2026-01-02T03:04:05Z");
     await mkdir(join(folder, "a-held", "inner"), { recursive: true });
     await writeFile(log, "old\n");
+    await utimes(log, date, date);
     const release = await holdFolder(join(folder, "a-held", "inner"));
     const run = then(1, async () => {
       expect(await readFile(log, "utf8")).toBe("old\n");
       await writeFile(log, "new\n");
+      if (putBack) await utimes(log, date, date);
       await release();
     });
     await expect(remove(run)).resolves.toEqual({ dropped: true, note: FOLDER_NOTES.folder(folder) });
     expect(await readFile(log, "utf8")).toBe("new\n");
+  });
+
+  it("doesn't say the folder is in use once only something new keeps it there", async () => {
+    const release = await holdFolder(folder);
+    // The first try finds it in use; before the second, the hold is over and a file is there.
+    const run = then(2, async () => {
+      await writeFile(join(folder, "saved.txt"), "keep\n");
+      await release();
+    });
+    await expect(remove(run)).resolves.toEqual({ dropped: true, note: FOLDER_NOTES.folder(folder) });
+  });
+});
+
+describe("files that are hard links to one file, as pnpm makes them", { skip: !CAN_HOLD }, () => {
+  it("all go, though deleting one changes the others", async () => {
+    const store = join(repo.main, "LICENSE");
+    const release = await linked(store);
+    await expect(remove(then(1, release))).resolves.toEqual({ dropped: true, note: null });
+    expect(existsSync(folder)).toBe(false);
+    expect(await readFile(store, "utf8")).toBe("MIT\n");
+  });
+
+  it("all go when a link outside the folder is deleted between the tries", async () => {
+    const store = join(repo.main, "LICENSE");
+    const release = await linked(store);
+    const run = then(1, async () => {
+      expect(existsSync(join(folder, "a-held", "two"))).toBe(true);
+      await rm(store);
+      await release();
+    });
+    await expect(remove(run)).resolves.toEqual({ dropped: true, note: null });
+    expect(existsSync(folder)).toBe(false);
   });
 });
 

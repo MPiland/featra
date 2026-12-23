@@ -160,6 +160,7 @@ describe("Merging (AC2, AC5)", () => {
   it.each([
     ["row", async () => rowOf()],
     ["card pane", openPane],
+    ["session", openSession],
   ])("drops an old refusal from the %s once the story is merged (BUG-90)", async (_, open) => {
     const why = "The checks aren't done yet.";
     const app = await reviewed({ review: { mergeStory: async () => ({ ok: false, error: why }) } });

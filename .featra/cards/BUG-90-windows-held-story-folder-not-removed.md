@@ -60,9 +60,14 @@ Found in the review of BUG-87, whose e2e helper had the same cause.
   folder, so a new worktree, repository or file put there meanwhile was lost. Now only what git left goes, while it is
   as git left it (`leftovers.ts`). Proof: `worktree-remove-kept.test.ts`. E2E (Windows) runs these server tests too, and
   `discard-locked-story.spec.ts` proves the discard's note in the real app.
-- Gaps that stay: a file rewritten in the moment between Featra's last look at it and its deletion, and one put in the
-  folder before Featra lists what git left, with dates older than the removal (a copy that keeps them). What someone
-  adds while git's own removal still runs is git's to delete.
+- Gaps of milliseconds that stay: a file rewritten between Featra's last look at it and its deletion; one with old dates
+  moved in between git's failure and Featra's listing; and a listed folder moved away and replaced by a junction to it,
+  which loses the moved file. What someone adds while git's own removal still runs is git's to delete.
+- A file with several hard links, as pnpm makes them, that is rewritten in place during the hold with the same size and
+  its date put back isn't noticed. One with a single link is.
+- The 2 seconds bound when tries begin, not a large deletion: 30,000 leftover files took about 9 s.
+- A program that writes by file name in the folder during the hold makes Featra stop, so everything git hadn't deleted
+  stays. That is the safe side, and accepted.
 - Limits: opening another card while a story is being discarded or merged loses what stayed, as no existing place could
   show it. A story merged on GitHub outside Featra says what stayed only in the log, as before (BUG-94). A start whose
   folder has a leftover file in it is refused, as before, in git's own words ("already exists"); an empty leftover is

@@ -13,7 +13,7 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { isRecord } from "@featra/work-format";
 import { BUSY_RETRY, FAILED_TO_DELETE, type GitOptions, type Run } from "./git-run.ts";
-import { anySince, deleteListed, listing, markOf, onlyFrom, type Listing } from "./leftovers.ts";
+import { anySince, deleteListed, entryAt, listing, onlyFrom, same, type Listing } from "./leftovers.ts";
 import { moveRefs } from "./own-commits.ts";
 import { samePath } from "./same-path.ts";
 
@@ -32,7 +32,10 @@ export interface FolderRemoval {
 
 type Git = (root: string, args: string[], options?: GitOptions) => Promise<Run>;
 
-/** How long what git left is tried for, counted from git's refusal: a try begun before then is finished. */
+/**
+ * How long tries of what git left are begun, counted from git's refusal. One begun by then is finished, however long it
+ * takes: 30,000 files took about 9 seconds.
+ */
 const TRY_MS = 2000;
 /** So that git's words are the ones `FAILED_TO_DELETE` knows. */
 const ENGLISH = { env: { LC_ALL: "C" } };
@@ -83,7 +86,7 @@ export async function removeWorktree(git: Git, top: string, folder: string): Pro
   };
 
   const known = await registered();
-  const ownGit = await markOf(dotGit);
+  const ownGit = await entryAt(dotGit);
   const registration = await registrationOf(at);
   const since = Date.now();
   const removal = await moveRefs((dir, args) => git(dir, args, ENGLISH), top, [
@@ -109,19 +112,22 @@ export async function removeWorktree(git: Git, top: string, folder: string): Pro
     !left ||
     anySince(left, since) ||
     [...left.keys()].some((path) => isGit(path) && path !== dotGit) ||
-    (left.has(dotGit) && left.get(dotGit)?.mark !== ownGit);
+    (left.has(dotGit) && !same(left.get(dotGit), ownGit));
 
   let has: boolean | null = true;
   let busy = false;
   let stop = foreign;
   while (!stop) {
+    // Only the last try tells: what it finds in use may be free by now.
+    busy = false;
     has = await registered();
     // Git still has the worktree, whole: it deleted nothing after all.
     if (has === null || (has && (await isThere(dotGit)))) break;
     // Looked at last, right before the deletion: anything new or changed there is someone's, and it all stays.
     const now = await whatIsLeft();
     if (!left || !now || !onlyFrom(now, left)) break;
-    ({ busy } = await deleteListed(now));
+    // As first listed: by now, a file that had several names may have one.
+    ({ busy } = await deleteListed(left));
     stop = (await whatIsLeft())?.size === 0 || Date.now() >= until;
     if (!stop) await new Promise((done) => setTimeout(done, BUSY_RETRY.retryDelay));
   }

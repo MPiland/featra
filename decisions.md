@@ -5500,8 +5500,13 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   deleted whatever was in the folder. A worktree, repository or file someone put there in those seconds was lost. Git's
   removal is now never run again after those words. What git left is listed once, and only entries still as they were
   listed go, each looked at right before; anything new or changed, or another `.git`, stops it and everything stays.
-  Two small gaps stay, named in `leftovers.ts`. The tries are bound by elapsed time, 2 seconds from git's refusal; they
-  took 3.7 s when they were counted.
+  Two gaps of milliseconds stay, named in `leftovers.ts`. Tries are begun for 2 seconds from git's refusal, by the clock
+  (they took 3.7 s when they were counted), and the one under way is finished: 30,000 files took about 9 s.
+- **Hard links (re-review):** deleting one link of a file changes the ctime of its others, so in a pnpm tree Featra took
+  its own deletions for someone's change and stopped. The ctime of a file listed with several links is no longer
+  compared; one rewritten in place with its size and date put back then isn't noticed. With one link it still is.
+- **Rejected:** closing the second gap by ctime too. Git changes that of a held read-only file, whose folder would then
+  always stay.
 - **Rejected:** moving the folder aside before deleting it, since Windows refuses to rename a folder in use.
 - **No prune:** it would also drop the user's worktrees whose folder is only away. The one before each temporary checkout
   is filed as BUG-91.
@@ -5514,5 +5519,6 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Fail-first:** on the old code 19 of the 41 server tests in the 4 files failed, and both new client tests. One of the
   19 (git can't say whether it has the worktree) failed only because the old code never asks. The fake refusal in
   `story-merge-local.test.ts` now does what real git does, and its assertions are unchanged. For the review, 8 of the 9
-  tests in `worktree-remove-kept.test.ts` and 5 client tests failed on the reviewed code.
+  tests in `worktree-remove-kept.test.ts` and 5 client tests failed on the reviewed code; for the re-review, 3 more server
+  tests and 1 client test.
 - ADRs 0034, 0035 and 0071 are amended; no new one.
