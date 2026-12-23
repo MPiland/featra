@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-88-uat-merge-stays-open
-pr: null
+pr: "180"
 created: 2026-12-23T03:00:00Z
 history:
   - at: 2026-12-23T03:00:00Z
@@ -65,3 +65,5 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
 - **What this doesn't promise:** the spec gives the merge 30 s. If `gh` stalls for its whole 15 s several times in a
   row, the spec can still fail; the screenshot and the log will then name the cause.
 - **Seen, not changed:** a `gh auth status` that runs out of time makes the app treat GitHub as not set up for a minute.
+- **Runs, at 52cab5c1:** CI 51226028919 passed on its first attempt; the Windows soak 51226035098 passed `uat-run.spec.ts` 25
+  times. The failure was rare before too (25 passes in an earlier soak), so the soak shows no regression, not a cure.
