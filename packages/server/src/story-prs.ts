@@ -37,7 +37,8 @@ import { watchProjects } from "./project-watch.ts";
 import { openStoryPr, PR_REFUSALS } from "./story-pr-open.ts";
 import { createPrPush } from "./story-pr-push.ts";
 import { recordPr } from "./story-pr-record.ts";
-import { keyOf, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
+import { createPrsGithub } from "./story-prs-github.ts";
+import { keyOf, reviewMoves, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -65,20 +66,10 @@ export function createStoryPrs(deps: StoryPrsDeps) {
   const opening = new Set<string>();
   const inFlight = new Set<Promise<unknown>>();
   const seen = new Map<string, ProjectSeen>();
-  const usable = new Map<string, boolean>();
-  /** The projects whose last look couldn't tell whether GitHub is usable, and the stories moved into review then. */
-  const unsure = new Set<string>();
-  const owed = new Set<string>();
+  const github = createPrsGithub(settings);
   let closed = false;
 
   const evidenceDeps = { scan: scanDir, lane, now, gitCommand: deps.gitCommand };
-  const refreshUse = async (dir: string) => {
-    const use = await settings.githubUse(dir);
-    usable.set(dir, use.usable);
-    if (use.unknown) unsure.add(dir);
-    else unsure.delete(dir);
-    return use;
-  };
   const push = (dir: string) => (closed ? Promise.resolve(null) : scanDir(dir).catch(() => null));
   const track = <T>(work: Promise<T>) => {
     inFlight.add(work);
@@ -145,12 +136,12 @@ export function createStoryPrs(deps: StoryPrsDeps) {
    * Featra couldn't tell whether GitHub is usable.
    */
   async function refresh(dir: string): Promise<void | "unread"> {
-    const use = await refreshUse(dir);
+    const use = await github.look(dir);
     if (use.unknown) return "unread";
     if (!use.usable || closed) return;
     const project = seen.get(dir);
     for (const story of project?.stories ?? [])
-      if (owed.delete(keyOf(dir, story.id)) && story.inReview) reviewed(dir, story, project?.auto === true);
+      if (github.settle(dir, story.id) && story.inReview) reviewed(dir, story, project?.auto === true);
     const scan = await scanDir(dir);
     if (!scan || closed) return;
     const { config } = scan.collected;
@@ -197,42 +188,34 @@ export function createStoryPrs(deps: StoryPrsDeps) {
   });
 
   async function watchProject(dir: string): Promise<() => void> {
-    await refreshUse(dir);
+    await github.look(dir);
     if (closed) return () => {};
-    let baseline = true;
-    // Each story as last seen. A scan that caught its card mid-write leaves it out; that isn't the story leaving, so
-    // its move into review is still told from the last scan that had it (BUG-23).
-    const known = new Map<string, Followed>();
+    const movedToReview = reviewMoves();
     const consider = (next: ProjectSeen) => {
       const before = seen.get(dir);
       seen.set(dir, next);
       if (before && before.minutes !== next.minutes) poller.reschedule(dir);
       for (const story of next.stories) {
-        const key = keyOf(dir, story.id);
-        if (!story.inReview) {
-          notes.delete(key);
-          owed.delete(key);
-        }
-        const was = known.get(story.id);
-        known.set(story.id, story);
-        // Only a move into review opens a PR or pushes again; stories already in review when Featra starts are left.
-        if (baseline || !was || was.inReview || !story.inReview) continue;
-        if (usable.get(dir)) reviewed(dir, story, next.auto);
-        else if (unsure.has(dir)) owed.add(key);
+        if (story.inReview) continue;
+        notes.delete(keyOf(dir, story.id));
+        github.settle(dir, story.id);
+      }
+      // Only a move into review opens a PR or pushes again; stories already in review when Featra starts are left.
+      for (const story of movedToReview(next)) {
+        if (github.usable(dir)) reviewed(dir, story, next.auto);
+        else if (github.unsure(dir)) github.owe(dir, story.id);
       }
     };
     const { value, stop } = await observe(dir, (scan) => seenOf(scan), consider);
     consider(value);
-    baseline = false;
     const stopPolling = poller.start(dir);
     return () => {
       stop();
       stopPolling();
       seen.delete(dir);
-      usable.delete(dir);
-      unsure.delete(dir);
+      github.forget(dir);
       proven.forget(dir);
-      for (const kept of [read, notes, owed])
+      for (const kept of [read, notes])
         for (const key of kept.keys()) if (key.startsWith(keyOf(dir, ""))) kept.delete(key);
     };
   }
@@ -248,7 +231,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       const last = read.get(key);
       const status = story.pr && last?.url === story.pr ? last.status : null;
       const isOpening = opening.has(key);
-      const create = usable.get(dir) === true && story.inReview && !story.pr && story.worktree && !isOpening;
+      const create = github.usable(dir) && story.inReview && !story.pr && story.worktree && !isOpening;
       const note = notes.get(key) ?? null;
       const report = proven.proofOf(dir, id);
       if (!status && !create && !isOpening && !note) return undefined;
@@ -264,9 +247,8 @@ export function createStoryPrs(deps: StoryPrsDeps) {
 
     /** The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. */
     async createPr(dir: string, id: string): Promise<null> {
-      const use = await settings.githubUse(dir);
+      const use = await github.look(dir);
       if (!use.usable) throw unusableRefusal(use, PR_REFUSALS.notReady);
-      usable.set(dir, true);
       const scan = await scanDir(dir);
       const found = ownedIn(scan, id);
       if (found?.owned.card.pr) throw new ApiError(PR_REFUSALS.hasPr);
@@ -278,8 +260,11 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     },
 
     /** Story `id`'s branch has a commit of Featra's own (its accepted knowledge, STORY-98): pushed to its PR, if any. */
-    pushAgain: (dir: string, id: string): Promise<void> =>
-      usable.get(dir) === true ? pushOnce(dir, id) : Promise.resolve(),
+    pushAgain: (dir: string, id: string): Promise<void> => (github.usable(dir) ? pushOnce(dir, id) : Promise.resolve()),
+
+    /** Whether story `id`'s PR is opening, or will be once GitHub has been asked again (BUG-92). */
+    prComing: (dir: string, id: string): boolean =>
+      opening.has(keyOf(dir, id)) || (github.owes(dir, id) && seen.get(dir)?.auto === true),
 
     /** The head commit story `id`'s PR at `url` had when last read; null when unknown. */
     headOf: (dir: string, id: string, url: string): string | null => {

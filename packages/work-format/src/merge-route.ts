@@ -4,7 +4,7 @@
  * here, it has no PR, and GitHub is known not to be usable. In every other case nothing merges, and the rule says what
  * GitHub needs first, so a check on CI that nobody read never counts as passed.
  */
-import { defaultChecksWhere } from "./checks.ts";
+import { shownChecksWhere } from "./checks.ts";
 import type { ChecksWhere, GithubDetection } from "./checks-types.ts";
 import { GITHUB_COPY, type GithubUse } from "./prs-types.ts";
 
@@ -34,7 +34,11 @@ interface NeedCopy {
 const both = (text: string): NeedCopy => ({ waiting: text, click: text });
 
 export const GITHUB_NEEDS: Record<GithubNeed, NeedCopy> = {
-  unchecked: { waiting: "Couldn't check GitHub. Trying again.", click: "Couldn't check GitHub. Try again." },
+  // The way out is for what no waiting ends: a token GitHub refuses, which reads the same as no connection.
+  unchecked: {
+    waiting: "Couldn't check GitHub. Trying again. If this goes on, run gh auth login.",
+    click: "Couldn't check GitHub. Try again. If this goes on, run gh auth login.",
+  },
   visibility: {
     waiting: "Couldn't tell if its checks run on CI. Trying again. Or choose in Project settings.",
     click: "Couldn't tell if its checks run on CI. Try again, or choose in Project settings.",
@@ -50,12 +54,6 @@ export const GITHUB_NEEDS: Record<GithubNeed, NeedCopy> = {
 /** Whether `need` may be gone the next time GitHub is asked, with nothing for the user to do. */
 export const needPasses = (need: GithubNeed) => need === "unchecked" || need === "visibility";
 
-/** Where the project's checks run: its own choice, else the default; null when only GitHub's silence decides it. */
-function knownWhere(chosen: ChecksWhere | null, found: GithubDetection): ChecksWhere | null {
-  if (chosen !== null) return chosen;
-  return found.remote && found.workflows && found.public === null ? null : defaultChecksWhere(found).where;
-}
-
 const none = (need: GithubNeed): MergeRoute => ({ via: "none", need });
 
 /** How an item whose PR is `pr` merges, in a project that chose `chosen` for its checks, by what GitHub answered. */
@@ -64,8 +62,10 @@ export function mergeRoute(
   chosen: ChecksWhere | null,
   pr: string | null,
 ): MergeRoute {
-  if (use.unknown || found.unknown) return none("unchecked");
-  const where = knownWhere(chosen, found);
+  // Usable with no remote found: the two answers are of different moments, so neither is gone by.
+  if (use.unknown || found.unknown || (use.usable && !found.remote)) return none("unchecked");
+  // Its own choice, else the default; null when only GitHub's silence decides it.
+  const where = chosen ?? shownChecksWhere(found).where;
   if (use.usable) return where === null ? none("visibility") : { via: "github", checks: where };
   if (where === "local" && !pr) return { via: "local" };
   if (use.missing === GITHUB_COPY.noRemote) return none(pr ? "remoteForPr" : "remoteForCi");

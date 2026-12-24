@@ -10,14 +10,15 @@ import { describe, expect, it } from "vitest";
 import { isMerged, MERGE_MESSAGES } from "@featra/work-format";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { checkRun } from "./fake-gh.ts";
-import { comeBack, goWrong, type Trouble } from "./sign-in-trouble.ts";
+import { comeBack, goWrong, OFFLINE, type Trouble } from "./sign-in-trouble.ts";
 import { FEATURE_BRANCH } from "./story-merge-world.ts";
 
 const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld();
 const merge = () => m.merges.merge(w.repo.main, "STORY-1");
 const checks = (conclusion: string) => w.gh.change((s) => void (s.prs[0]!.checks = [checkRun(conclusion)]));
 
-const UNCHECKED = "Couldn't check GitHub. Try again.";
+const UNCHECKED = "Couldn't check GitHub. Try again. If this goes on, run gh auth login.";
+const RETRYING = "Couldn't check GitHub. Trying again. If this goes on, run gh auth login.";
 const SIGN_IN = "Sign in to GitHub first: run gh auth login.";
 const INSTALL = "Install the GitHub CLI (gh) and sign in to GitHub first.";
 const TROUBLES: [Trouble, string][] = [
@@ -98,6 +99,28 @@ describe("a story's Merge while GitHub can't be used (BUG-92)", () => {
   });
 });
 
+describe("a story's Merge just after GitHub can be used again (BUG-92)", () => {
+  it("says its PR isn't open yet while Featra is about to open it", async () => {
+    await m.start({ yaml: "checksWhere: local\n", gh: { authFails: OFFLINE } });
+    await m.verified();
+    await comeBack(w.gh, w.detection);
+    w.clock.advance(5_000);
+    await expect(merge()).rejects.toThrow("STORY-1's PR isn't open yet. Try again.");
+  });
+
+  it("goes by a sign-in made seconds after it asked for one", async () => {
+    await m.start({ yaml: "checksWhere: local\n" });
+    await m.verified();
+    await goWrong("signed out", w.gh, w.detection);
+    w.clock.advance(61_000);
+    await expect(merge()).rejects.toThrow(SIGN_IN);
+    await comeBack(w.gh, w.detection);
+    w.clock.advance(5_000);
+    await merge();
+    expect(await w.callsOf("pr merge")).toHaveLength(1);
+  });
+});
+
 /** The project on GitHub with workflows and no choice of where checks run, so its visibility decides. */
 async function byDefault(gh: Parameters<typeof m.start>[0]) {
   await mkdir(join(w.repo.main, ".github", "workflows"), { recursive: true });
@@ -148,11 +171,47 @@ describe("auto-merge while GitHub can't be used (BUG-92)", () => {
     }
     await expectNotMerged(base);
     expect(m.notices).toEqual([]);
-    const logged = why === UNCHECKED ? "Couldn't check GitHub. Trying again." : why;
+    const logged = why === UNCHECKED ? RETRYING : why;
     expect(m.logs.filter((l) => l.startsWith("STORY-1"))).toEqual([`STORY-1 didn't merge on its own: ${logged}`]);
 
     await comeBack(w.gh, w.detection);
     w.clock.advance(120_000);
+    await settled(auto);
+    expect(isMerged(onFeature())).toBe(true);
+    expect(m.notices.map((n) => n.notice.outcome)).toEqual(["merged"]);
+    stopAll();
+  });
+
+  // The first try falls at different times around the read that opens the PR the story is owed since its move to review.
+  it.each([0, 5_000, 14_000])("waits for the PR Featra is about to open, first tried %i ms on", async (ms) => {
+    await m.start({ yaml: "checksWhere: local\n", gh: { authFails: OFFLINE } });
+    await proven();
+    w.clock.advance(ms);
+    const auto = autoMerge();
+    await settled(auto);
+    await comeBack(w.gh, w.detection);
+    for (const next of [15_000, 0, 120_000, 120_000]) {
+      w.clock.advance(next);
+      await settled(auto);
+    }
+    expect(m.notices.map((n) => n.notice.outcome)).toEqual(["merged"]);
+    expect(isMerged(onFeature())).toBe(true);
+    expect((await w.gh.load()).prs.map((pr) => pr.state)).toEqual(["MERGED"]);
+    stopAll();
+  });
+
+  it("waits, telling no one, while GitHub doesn't say how the PR is, and merges once it does", async () => {
+    await m.start({ yaml: "checksWhere: ci\n" });
+    await proven();
+    await checks("SUCCESS");
+    const base = m.tip(FEATURE_BRANCH);
+    await w.gh.change((s) => void (s.viewFails = "error connecting to api.github.com"));
+    const auto = autoMerge();
+    await settled(auto);
+    await expectNotMerged(base);
+    expect(m.notices).toEqual([]);
+    await w.gh.change((s) => void delete s.viewFails);
+    w.clock.advance(15_000);
     await settled(auto);
     expect(isMerged(onFeature())).toBe(true);
     expect(m.notices.map((n) => n.notice.outcome)).toEqual(["merged"]);

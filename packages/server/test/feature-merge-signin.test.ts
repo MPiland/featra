@@ -34,10 +34,12 @@ const ON_CI: FeatureStartOptions = { checks: "ci", yaml: "checkCommand: node che
 
 const SIGN_IN = "Sign in to GitHub first: run gh auth login.";
 const INSTALL = "Install the GitHub CLI (gh) and sign in to GitHub first.";
+const RETRYING = "Couldn't check GitHub. Trying again. If this goes on, run gh auth login.";
+const UNCHECKED = "Couldn't check GitHub. Try again. If this goes on, run gh auth login.";
 const TROUBLES: [Trouble, string, string][] = [
   ["signed out", SIGN_IN, SIGN_IN],
-  ["hanging", "Couldn't check GitHub. Trying again.", "Couldn't check GitHub. Try again."],
-  ["erroring", "Couldn't check GitHub. Trying again.", "Couldn't check GitHub. Try again."],
+  ["hanging", RETRYING, UNCHECKED],
+  ["erroring", RETRYING, UNCHECKED],
   ["not installed", INSTALL, INSTALL],
 ];
 
@@ -90,7 +92,7 @@ describe("the merge after UAT while GitHub can't be used (BUG-92)", () => {
     w.clock.advance(15_000);
     await w.settle();
     await expectNotMerged(base);
-    expect(waits()).toMatchObject({ reason: "Couldn't check GitHub. Trying again." });
+    expect(waits()).toMatchObject({ reason: RETRYING });
     // The second read in a row GitHub didn't answer: the next is 30 seconds later, not the whole PR interval.
     await comeBack(w.gh, w.detection);
     w.clock.advance(30_000);
@@ -160,6 +162,31 @@ describe("the user's click while GitHub can't be used (BUG-92)", () => {
   });
 });
 
+const dropRemote = async () => void w.repo.git(dir(), "remote", "remove", "origin");
+
+describe("a merge whose GitHub remote can't be read just then (BUG-92)", () => {
+  it.each(["when it is judged", "once it is judged"])("merges nothing if that is %s, then merges", async (when) => {
+    await w.start(ON_CI);
+    await w.acceptOnBranch();
+    await w.poll();
+    await checks("SUCCESS");
+    await w.poll();
+    const base = w.tip("main");
+    // Asked just now, so the merge goes by that answer: GitHub is usable.
+    expect((await w.settings.githubUse(dir())).usable).toBe(true);
+    await w.settings.github(dir());
+    if (when === "when it is judged") await dropRemote();
+    else w.beforeLane = dropRemote;
+    await expect(w.features.merge(dir(), ID)).rejects.toThrow(UNCHECKED);
+    await expectNotMerged(base);
+
+    w.repo.git(dir(), "remote", "add", "origin", w.remote);
+    await w.poll();
+    await w.features.merge(dir(), ID);
+    expect(await w.callsOf("pr merge")).toHaveLength(1);
+  });
+});
+
 describe("a project whose merges are this computer's (BUG-92)", () => {
   it("merges with no GitHub remote and no gh, asking gh nothing", async () => {
     w.detection.ghCommand = "gh-that-is-not-installed";
@@ -184,8 +211,8 @@ describe("a project whose merges are this computer's (BUG-92)", () => {
     await w.acceptOnBranch();
     await w.poll();
     const base = w.tip("main");
-    await expect(w.features.merge(dir(), ID)).rejects.toThrow("Couldn't check GitHub. Try again.");
-    await expect(w.features.createPr(dir(), ID)).rejects.toThrow("Couldn't check GitHub. Try again.");
+    await expect(w.features.merge(dir(), ID)).rejects.toThrow(UNCHECKED);
+    await expect(w.features.createPr(dir(), ID)).rejects.toThrow(UNCHECKED);
     expect(w.tip("main")).toBe(base);
   });
 });

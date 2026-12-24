@@ -43,8 +43,9 @@ describe("GitHub usable or local mode (AC1)", () => {
       usable: false,
       missing: GITHUB_COPY.signedOut,
     });
-    // Only the exit code of `gh auth status` is read; nothing it prints is kept.
-    expect(await w.callsOf("auth status")).toEqual([["auth", "status", "--hostname", "github.com"]]);
+    // Only how `gh auth status` ended is read; nothing it prints is kept. Spec change (BUG-92): only the account gh uses is
+    // asked about, so another stored one can't fail it.
+    expect(await w.callsOf("auth status")).toEqual([["auth", "status", "--active", "--hostname", "github.com"]]);
   });
 
   it("shows the missing line in Project settings and does nothing in local mode", async () => {

@@ -5579,6 +5579,18 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   this computer. That evidence can't merge anything, since the merge asks again. Abandoning while clearly signed out
   still leaves the PR open.
 - **Work row:** a refusal wraps there now. BUG-93 does the same for what a merge couldn't remove.
+- **After the review of PR #183:**
+  - `gh auth status` asks with `--active`, so another stored account can't fail it. Only "unknown flag" falls back.
+  - The way out in the message is `gh auth login`, not `gh auth status`: it helps with a refused token, and with an
+    Enterprise-only sign-in on an old `gh`, where `gh auth status` alone would look healthy. Newer `gh`'s `--json hosts`
+    isn't used to tell a refused token apart; the message covers both.
+  - A story whose PR is opening or owed makes a merge wait. Otherwise auto-merge records "has no PR" and never retries.
+  - Only "usable" is kept for a minute; every other answer for 5 s.
+  - Usable with no GitHub remote found counts as couldn't tell: the two answers are from different moments.
+  - `story-prs.ts` gave up what it knows of GitHub (`story-prs-github.ts`) and which stories moved into review;
+    `services.ts` its closing (`services-close.ts`).
+  - Fail-first: a stale second account read as unknown; auto-merge said "not merged" at 0, 5 and 14 s; a sign-in made 5 s
+    earlier still read as signed out; Settings had "This computer" checked.
 - **Fail-first:** on the old code 33 of the first 41 new server tests failed. The 8 for Merge to main and Approve first
   failed on their own setup, with the checks still running; once it let them settle, all 8 failed because the merge went
   through.

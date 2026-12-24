@@ -81,6 +81,10 @@ export interface FakeGhState {
   authDelayMs?: number;
   /** When set, `gh auth status` fails with this message, whatever `signedIn` says (BUG-92). */
   authFails?: string;
+  /** Another account is stored beside the active one, and GitHub refuses it: without `--active` that fails (BUG-92). */
+  staleAccount?: boolean;
+  /** An older `gh`, which has no `--active` (BUG-92). */
+  noActiveFlag?: boolean;
   /** How long `gh --version` takes to answer (BUG-92). */
   versionDelayMs?: number;
   /** When set, `gh --version` fails with this message (BUG-92). */

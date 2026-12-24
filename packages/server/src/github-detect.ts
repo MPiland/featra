@@ -107,6 +107,7 @@ export async function detectGithub(
  * Whether GitHub is usable for the project in `dir` (STORY-11): a GitHub remote and a `gh` that runs and is signed in
  * to github.com. What `gh auth status` prints is never kept or logged. It exits 1 and says the token is invalid both
  * for a refused token and when it can't reach GitHub, so only its own words for no account at all are a clear no.
+ * Only the account `gh` uses is asked about: another stored one that GitHub refuses would fail it too.
  */
 export async function detectGithubUse(
   dir: string,
@@ -123,8 +124,14 @@ export async function detectGithubUse(
   );
   const gh = ran ?? (installed ? null : false);
   if (!gh) return githubUse({ remote, gh, signedIn: null });
-  const signedIn = await ghRead(dir, ["auth", "status", "--hostname", "github.com"], { ...options, log }, (r) =>
-    r.code === 0 ? true : /\bnot logged in/i.test(`${r.stdout}\n${r.stderr}`) ? false : null,
-  );
-  return githubUse({ remote, gh, signedIn });
+  const status = (...flags: string[]) =>
+    ghRead(dir, ["auth", "status", ...flags, "--hostname", "github.com"], { ...options, log }, (r) => {
+      if (r.code === 0) return true;
+      if (/^unknown flag: --active\b/m.test(r.stderr)) return "no flag";
+      return /\bnot logged in/i.test(`${r.stdout}\n${r.stderr}`) ? false : null;
+    });
+  // An older `gh` has no `--active`: it is asked as it can be.
+  const active = await status("--active");
+  const signedIn = active === "no flag" ? await status() : active;
+  return githubUse({ remote, gh, signedIn: signedIn === "no flag" ? null : signedIn });
 }

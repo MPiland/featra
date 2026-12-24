@@ -20,7 +20,6 @@ import {
   featureAcceptRefusal,
   featureItemsRefusal,
   FEATURE_END_MESSAGES,
-  GITHUB_COPY,
   GITHUB_NEEDS,
   type FeatureMergeFacts,
   mergeCommitMessage,
@@ -192,7 +191,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const look = await unmoved(dir, id, judged, approve);
       if (!look.card.pr) throw new ApiError(FEATURE_END_MESSAGES.noPr);
       const remote = await githubRemote(dir, deps.gitCommand);
-      if (!remote) throw new ApiError(GITHUB_COPY.noRemote);
+      if (!remote) throw githubNeeded("unchecked");
       const pr = await deps.prs.readNow(dir, id, look.card.pr);
       if (!pr) throw githubUnread();
       if (pr.status.state === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);

@@ -44,6 +44,7 @@ import { createWorkWatches } from "./work-watch.ts";
 import { createScanner } from "./work-scan.ts";
 import type { ServiceOptions, Services } from "./services-options.ts";
 import { createSettingsChanges } from "./settings-changes.ts";
+import { closeServices } from "./services-close.ts";
 
 export type { ServiceOptions, Services };
 
@@ -146,6 +147,7 @@ export function createServices({
     settings: checkSettings,
     chats,
     checkedHead: (dir, id, stored) => checks.settledHead(dir, id, stored),
+    prComing: (dir, id) => prs.prComing(dir, id),
     onGithubMerge: (dir) => prs.refresh(dir),
     gh,
     timers: prTimers,
@@ -270,33 +272,18 @@ export function createServices({
       void agents.settingsSaved();
     },
     devServers: proof.servers,
-    async close() {
-      stopClosing();
-      // The Browser pane's servers stop first, and their temporary checkouts go once their processes end (STORY-74).
-      await proof.browser.close();
-      proof.servers.stopAll();
-      checks.close();
-      prs.close();
-      features.close();
-      uat.close();
-      knowledgeInbox.close();
-      autoMerges.close();
-      needs.close();
-      diffs.close();
-      // A project watch still starting finishes against open watches, then stops itself.
-      await prs.idle();
-      await features.idle();
-      await uat.idle();
-      await knowledgeInbox.idle();
-      await autoMerges.idle();
-      await needs.ready();
-      await diffs.idle();
-      await settingsChanges.idle();
-      chats.close();
-      await chats.flush();
-      watches.close();
-      roleWatches.close();
-      await scanner.close();
-    },
+    close: () =>
+      closeServices({
+        stopListening: stopClosing,
+        proof,
+        checks,
+        followers: [prs, features, uat, knowledgeInbox, autoMerges, diffs],
+        needs,
+        settingsChanges,
+        chats,
+        watches,
+        roleWatches,
+        scanner,
+      }),
   };
 }

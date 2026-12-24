@@ -40,6 +40,41 @@ describe("whether GitHub is usable (BUG-92)", () => {
     expect(w.detection.logs).toEqual(["gh auth status exited 1"]);
   });
 
+  it("goes by the account gh uses, not by another stored one that GitHub refuses", async () => {
+    await startWith({ staleAccount: true, visibility: "PRIVATE" });
+    expect(await use()).toEqual({ usable: true, missing: null });
+    expect(w.detection.logs).toEqual([]);
+  });
+
+  it("asks an older gh, which has no --active, without it, and logs nothing of that", async () => {
+    await startWith({ noActiveFlag: true, visibility: "PRIVATE" });
+    expect(await use()).toEqual({ usable: true, missing: null });
+    await w.gh.change((s) => void (s.signedIn = false));
+    w.clock.advance(61_000);
+    expect(await use()).toEqual(SIGNED_OUT);
+    expect(w.detection.logs).toEqual([]);
+    // Signed in to an Enterprise host only, it can't tell: a merge then says to sign in if that goes on.
+    await w.gh.change((s) => void (s.authFails = 'Hostname "github.com" not found among authenticated GitHub hosts'));
+    w.clock.advance(61_000);
+    expect(await use()).toEqual(UNKNOWN);
+    expect(w.detection.logs).toEqual(["gh auth status exited 1"]);
+  });
+
+  it("asks again without --active only when gh rejects that flag, not for another failure", async () => {
+    await startWith({ authFails: OFFLINE });
+    expect(await use()).toEqual(UNKNOWN);
+    const asked = (await w.callsOf("auth status")).map((args) => args.includes("--active"));
+    expect(new Set(asked)).toEqual(new Set([true]));
+  });
+
+  it("sees a sign-in within seconds of saying there was none", async () => {
+    await startWith({ signedIn: false });
+    expect(await use()).toEqual(SIGNED_OUT);
+    await comeBack(w.gh, w.detection);
+    w.clock.advance(5_000);
+    expect(await use()).toEqual({ usable: true, missing: null });
+  });
+
   it("can't tell when gh doesn't answer in time, and logs it", async () => {
     await startWith({ visibility: "PRIVATE" });
     await goWrong("hanging", w.gh, w.detection);

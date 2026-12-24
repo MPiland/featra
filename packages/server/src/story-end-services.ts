@@ -25,6 +25,7 @@ export interface StoryEndServicesDeps {
   settings: StoryMergeDeps["settings"] & StoryAbandonDeps["settings"];
   chats: StoryMergeDeps["chats"] & StoryAbandonDeps["chats"] & AutoMergeDeps["chats"];
   checkedHead: StoryMergeDeps["checkedHead"];
+  prComing: NonNullable<StoryMergeDeps["prComing"]>;
   onGithubMerge: NonNullable<StoryMergeDeps["onGithubMerge"]>;
   gh: GithubPrDeps;
   /** The clock of auto-merge's tries after GitHub stopped one. */
@@ -46,6 +47,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     checkedHead: deps.checkedHead,
     ...gh,
     ending,
+    prComing: deps.prComing,
     onGithubMerge: deps.onGithubMerge,
   });
   const autoMerges = createAutoMerge({

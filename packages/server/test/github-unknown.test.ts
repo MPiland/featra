@@ -40,7 +40,9 @@ describe("a story's PR while Featra can't tell whether GitHub is usable (BUG-92)
   it("isn't created by a click, which says to try again", async () => {
     await a.start({ yaml: "openStoryPrs: false\n", gh: { authFails: OFFLINE } });
     await w.move("In Review");
-    await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow("Couldn't check GitHub. Try again.");
+    await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow(
+      "Couldn't check GitHub. Try again. If this goes on, run gh auth login.",
+    );
   });
 
   it("isn't left open by Abandon, which changes nothing until GitHub answers", async () => {

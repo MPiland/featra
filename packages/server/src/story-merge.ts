@@ -58,6 +58,8 @@ export interface StoryMergeDeps extends GithubPrDeps {
   gitRun?: typeof runGit;
   /** The stories being merged or abandoned, which the server shares with Abandon (STORY-58). */
   ending?: StoryEnding;
+  /** Whether Featra is opening story `id`'s PR, or will once it has asked GitHub again (story-prs.ts). */
+  prComing?: (dir: string, id: string) => boolean;
   /** Featra merged story `id`'s PR on GitHub: its PR state is read again soon, not at the next poll (FEAT-8 review). */
   onGithubMerge?: (dir: string, id: string) => Promise<void>;
 }
@@ -177,7 +179,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   /** The story's PR merged on GitHub, at the commit its branch is at and its CI checked. */
   async function mergeOnGithub(dir: string, id: string, options: MergeOptions, routes: MergeRoutes): Promise<Attempt> {
     const r = await ready(dir, id, options);
-    if (!r.card.pr) throw new StoryRefusal(MERGE_MESSAGES.noPr(id), "noPr");
+    if (!r.card.pr) {
+      if (deps.prComing?.(dir, id)) throw new GithubWait(MERGE_MESSAGES.prComing(id));
+      throw new StoryRefusal(MERGE_MESSAGES.noPr(id), "noPr");
+    }
     const remote = await githubRemote(dir, deps.gitCommand);
     if (!remote) throw githubNeeded("unchecked");
     const pr = await readPrAt(dir, r.card.pr, deps);

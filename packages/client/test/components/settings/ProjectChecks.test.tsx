@@ -1,7 +1,7 @@
 /** STORY-56 (the user's side): Project settings' Checks section chooses where checks run and confirms the commands. */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { CHECKS_COPY, GITHUB_COPY, type ChecksView } from "@featra/work-format";
+import { CHECKS_COPY, GITHUB_COPY, shownChecksWhere, type ChecksView } from "@featra/work-format";
 import { PROJECT, renderApp } from "../../harness.tsx";
 import { main, openSettings, WORK } from "./helpers.tsx";
 import { quiet } from "../action-groups.ts";
@@ -46,6 +46,20 @@ describe("AC1: where checks run", () => {
     await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"where":"ci"}`));
     expect(within(section).getByRole<HTMLInputElement>("radio", { name: "CI" }).checked).toBe(true);
     expect(within(section).queryByText(CHECKS_COPY.notPublic)).toBeNull();
+  });
+});
+
+describe("BUG-92: GitHub hasn't said whether the repo is public", () => {
+  it("shows neither place as chosen, asks for a choice, and saves this computer when picked", async () => {
+    const unknown = shownChecksWhere({ remote: true, workflows: true, public: null });
+    const { section, user, calls } = await open({ ...VIEW, ...unknown });
+    const radio = (name: string) => within(section).getByRole<HTMLInputElement>("radio", { name });
+    expect(radio("This computer").checked).toBe(false);
+    expect(radio("CI").checked).toBe(false);
+    expect(within(section).getByText("Couldn't tell if it's public on GitHub. Choose where checks run.")).toBeTruthy();
+    await user.click(radio("This computer"));
+    await waitFor(() => expect(calls).toContain(`checks.set:${PROJECT.dir}:{"where":"local"}`));
+    expect(radio("This computer").checked).toBe(true);
   });
 });
 

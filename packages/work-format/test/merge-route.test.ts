@@ -59,6 +59,11 @@ describe("how an item may merge (BUG-92)", () => {
     expect(route("ci", onGithub({ workflows: true }))).toEqual({ via: "github", checks: "ci" });
   });
 
+  it("goes by neither answer when GitHub is usable but no remote was found", () => {
+    for (const pr of [PR, null])
+      expect(mergeRoute({ use: usable, found: nowhere }, "local", pr)).toEqual(none("unchecked"));
+  });
+
   it("merges here only an item with no PR whose checks run here", () => {
     expect(mergeRoute({ use: noRemote, found: nowhere }, null, null)).toEqual(local);
     expect(mergeRoute({ use: noRemote, found: nowhere }, "local", null)).toEqual(local);

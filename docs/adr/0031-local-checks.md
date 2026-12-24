@@ -12,7 +12,7 @@ tokens and no waiting, so Featra can run it itself.
 
 - **A project setting chooses where checks run**: `checksWhere: ci | local` in `.featra/config.yaml`, shared through git.
   With no value it defaults to CI when the repo has a GitHub remote, workflow files and `gh` says it is public; otherwise
-  this computer. An unknown answer (no `gh`, signed out, failing) counts as not public and says so: "Couldn't tell if it's public on GitHub, so checks run on this computer." The reason for the default is shown.
+  this computer. An unknown answer (no `gh`, signed out, failing) counts as not public and says so: "Couldn't tell if it's public on GitHub. Choose where checks run." Project settings then show neither place as chosen, and nothing merges until it is known or chosen (ADR 0074). The reason for the default is shown.
   GitHub detection is one module (`github-detect.ts`) with a fixed `gh` argv, for STORY-11 to reuse.
 - **Two commands, confirmed by the user.** `checkCommand` runs once per story; `linkedTestCommand` is a template run once
   per test file that acceptance criteria link (`{file}`, `{namePattern}` for all the file's linked names, `{name}` for a
