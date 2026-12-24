@@ -6,6 +6,7 @@
  */
 import { stageCategory } from "./config.ts";
 import { isMerged, setStatus } from "./history.ts";
+import { prUnread } from "./merge-copy.ts";
 import type { OwnedCard } from "./owner-copies.ts";
 import { CANCELLED, type Card, type ProjectConfig } from "./types.ts";
 
@@ -23,7 +24,7 @@ export const ABANDON_MESSAGES = {
   /** The story isn't as the warning showed it any more: something new would be lost. */
   changed: (id: string) => `${id} changed since the warning. Look again.`,
   /** GitHub couldn't say whether the story's PR is open, so what Abandon would close isn't known. */
-  noPr: (id: string) => `Couldn't read ${id}'s PR. Try again.`,
+  noPr: prUnread,
   noFeature: (id: string) => `${id} has no feature branch to keep its card on.`,
   /** The feature branch couldn't take the card: nothing was removed. */
   featureBusy: (branch: string) => `${branch} has local changes to the card. Commit or stash them, then abandon again.`,

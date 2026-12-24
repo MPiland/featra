@@ -34,6 +34,15 @@ if (slowStart && args[0] === "pr" && args[1] === "view") {
 const apiDelay = JSON.parse(fs.readFileSync(statePath, "utf8")).apiDelayMs;
 if (apiDelay && args[0] === "api") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, apiDelay);
 fs.appendFileSync(`${statePath}.calls`, `${JSON.stringify({ args, input })}\n`);
+/** Whether this call is at or past call `from` of its command, counted from 1 (BUG-88). */
+const reached = (from) =>
+  from !== undefined &&
+  fs
+    .readFileSync(`${statePath}.calls`, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line).args)
+    .filter((a) => a[0] === args[0] && a[1] === args[1]).length >= from;
 
 const out = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 const fail = (message, code = 1) => {
@@ -49,6 +58,7 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 const state = read();
 const OWNER = "acme";
 const REPO = "app";
+if (reached(state.failFrom?.[`${args[0]} ${args[1]}`])) fail("error connecting to api.github.com");
 
 /** The tip of `branch` in the remote, as GitHub would have it; null when the remote doesn't have it. */
 function tipOf(branch) {
@@ -99,7 +109,7 @@ const view = (pr) => ({
   state: pr.state,
   isDraft: pr.isDraft === true,
   statusCheckRollup: checksOf(pr),
-  headRefOid: tipOf(pr.head) ?? undefined,
+  headRefOid: reached(state.headlessFrom) ? undefined : (tipOf(pr.head) ?? undefined),
   headRepository: { name: REPO },
   headRepositoryOwner: { login: pr.headOwner ?? OWNER },
 });
@@ -179,11 +189,15 @@ if (first === "--version") {
   pr.state = "CLOSED";
   write(state);
 } else if (first === "pr" && second === "checks") {
+  if (state.checksDelayMs) sleep(state.checksDelayMs);
+  if (state.checksFail) fail(state.checksFail);
   const pr = state.prs.find((p) => p.url === args[2]);
   if (!pr) fail("GraphQL: Could not resolve to a PullRequest");
   const required = args.includes("--required");
-  const checks = checksOf(pr).filter((c) => !required || (pr.required ?? []).includes(c.name));
-  if (checks.length === 0) fail(`no ${required ? "required " : ""}checks reported on the '${pr.head}' branch`);
+  const all = checksOf(pr);
+  const checks = all.filter((c) => !required || (pr.required ?? []).includes(c.name));
+  // As gh 2.96.0 words it: with no checks at all it says so even when asked for the required ones (BUG-88).
+  if (checks.length === 0) fail(`no ${all.length > 0 ? "required " : ""}checks reported on the '${pr.head}' branch`);
   out(checks.map((c) => ({ bucket: bucketOf(c), name: c.name })));
 } else if (first === "api" && second === "repos/{owner}/{repo}/pulls" && flag("--method") === "POST") {
   if (state.createFails) fail(state.createFails);

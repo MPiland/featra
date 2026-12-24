@@ -3,7 +3,7 @@
  * when it requires none), and they count only for the commit the story's branch is at. Checks for a commit the
  * branch has moved past remove Verified and never grant it.
  */
-import { prCiOutcome, type Card, type CheckOutcome } from "@featra/work-format";
+import { prCiOutcome, type Card, type CheckOutcome, type PrRead } from "@featra/work-format";
 import { runGit } from "./git-run.ts";
 import { branchTip, requiredChecks, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 
@@ -27,19 +27,26 @@ export async function pushNeed(dir: string, card: Card, pr: FoundPr, deps: Githu
   return ahead.code === 0 ? "push" : "behind";
 }
 
-/** The evidence of a read of `pr`, whose head was `lastHead` at the read before (unknown when undefined). */
-export async function ciRead(
+/** What GitHub says of `pr`'s checks, whose head was `lastHead` at the read before (unknown when undefined). */
+export async function readChecks(
   dir: string,
   card: Card,
   pr: FoundPr,
   lastHead: string | null | undefined,
   deps: GithubPrDeps = {},
-): Promise<CheckOutcome> {
+): Promise<PrRead> {
   const stale = await headIsStale(dir, card, pr, deps);
   const moved = !!lastHead && pr.head !== null && lastHead !== pr.head;
   const required = stale ? null : await requiredChecks(dir, pr.url, deps);
-  return prCiOutcome({ stale, moved, verdict: required === "unrequired" ? pr.status.checks : required });
+  return { stale, moved, verdict: required === "unrequired" ? pr.status.checks : required };
 }
+
+/** Whether `gh` couldn't read the checks `read` was for, which says nothing of whether they passed (BUG-88). */
+export const checksUnread = (read: PrRead): boolean => !read.stale && read.verdict === null;
+
+/** The evidence of a read of `pr`'s checks (`readChecks`). */
+export const ciRead = async (...args: Parameters<typeof readChecks>): Promise<CheckOutcome> =>
+  prCiOutcome(await readChecks(...args));
 
 /** Removes Verified, and records nothing when it isn't set. */
 export const UNVERIFY: CheckOutcome = { passed: false, acs: [] };

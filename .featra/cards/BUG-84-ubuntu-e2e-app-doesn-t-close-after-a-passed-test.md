@@ -109,3 +109,8 @@ quit. The cause is not known: something keeps the app from exiting, or the close
   thread with no "Quitting" line, which would fit run 50947865068 (not shown). The inspector path is proved against real Electron
   (`failure-evidence.spec.ts`).
 - 2026-12-22: the user merged PR #173 with this card kept open until a hang caught with these diagnostics shows the cause.
+- **Fourth hang, first on Windows and first with the inspector probe** (CI run 51227903684 attempt 1, job 158233796356,
+  PR #180, `uat-failure.spec.ts:27`, app 108): every step had passed. "Close context" ran from 02:37:20.4 until the app was
+  ended. `main.log` has no "Quitting"; its last line is from 02:37:14.187, 6 s before the close. The inspector got no
+  answer in 3 s, so main's thread wasn't running JavaScript, and no quit step or Windows stack was read. The cause is
+  still not known.

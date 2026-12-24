@@ -68,4 +68,20 @@ describe("a PR poller's interval timer", () => {
     await fired;
     expect(settled).toBe(true);
   });
+
+  it("comes sooner after a read GitHub didn't answer, later each time, and never past the interval (BUG-88)", async () => {
+    const { set, timers } = namedTimers();
+    const answers: ("unread" | undefined)[] = ["unread", "unread", "unread", "unread", undefined, "unread"];
+    const poller = createPrPoller({
+      timers,
+      refresh: async () => answers.shift(),
+      minutes: () => 1,
+      log: () => {},
+      what: "Feature checks",
+    });
+    poller.start("/p");
+    await poller.idle();
+    while (answers.length > 0) await set.at(-1)!.run();
+    expect(set.map((s) => s.ms / 1000)).toEqual([15, 30, 60, 60, 60, 15]);
+  });
 });
