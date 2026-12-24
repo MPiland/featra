@@ -13,7 +13,7 @@ import { checkoutOf as checkoutIn } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
 import { nestedWork } from "./nested-work.ts";
-import { FOLDER_NOTES, removeWorktree, type MayLose } from "./worktree-remove.ts";
+import { FOLDER_NOTES, removeWorktree, type RemovalOptions } from "./worktree-remove.ts";
 
 /** A merge's tree, or the files that conflict. */
 export type MergeTree = { tree: string } | { conflicts: string[] };
@@ -165,7 +165,8 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   }
 
   /** Removes the worktree at `folder`, waiting briefly while Windows still holds something in it (BUG-90). */
-  const removeFolder = (top: string, folder: string, mayLose?: MayLose) => removeWorktree(git, top, folder, mayLose);
+  const removeFolder = (top: string, folder: string, options?: RemovalOptions) =>
+    removeWorktree(git, top, folder, options);
 
   /**
    * Removes a merged story's worktree and its local branch, which must be in `into`'s history. What can't go stays,
@@ -182,11 +183,11 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     into: string,
   ): Promise<RemovedStory> {
     const remains: string[] = [];
-    if ((await uncommitted(folder, card)).length > 0) {
-      remains.push(REMOVE_NOTES.kept(folder), REMOVE_NOTES.branch(branch));
-      return { remains, removed: false };
-    }
-    const { dropped, note } = await removeFolder(top, folder);
+    const changed = async () => ((await uncommitted(folder, card)).length > 0 ? REMOVE_NOTES.kept(folder) : null);
+    const before = await changed();
+    // Asked again after the look inside the folder, which can take seconds.
+    const { dropped, note } =
+      before === null ? await removeFolder(top, folder, { stays: changed }) : { dropped: false, note: before };
     if (note !== null) remains.push(note);
     if (!dropped) return { remains: [...remains, REMOVE_NOTES.branch(branch)], removed: false };
     const tip = await commitOf(top, `refs/heads/${branch}`);

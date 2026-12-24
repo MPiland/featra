@@ -1,7 +1,8 @@
 /**
  * The git repositories and worktrees inside a story's folder (BUG-93), wherever they are: `git status` leaves out the
  * folders git ignores, where tools and agents put them. Every folder is read, `node_modules` included, since anyone can
- * have made a repository there; only folders are read, never files, and no link or junction is followed.
+ * have made a repository there, and so is a repository's own folder: people keep worktrees in a bare one. Only folders
+ * are read, never files, and no link or junction is followed.
  */
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,6 +15,8 @@ export interface FoundRepos {
   gitDirs: string[];
   /** The folders that can't be read, so nobody can say what is in them. */
   unread: string[];
+  /** Whether every folder was looked in. */
+  whole: boolean;
 }
 
 /** How many folders are read at once: few, so the server's other file work never waits behind a whole tree. */
@@ -24,24 +27,23 @@ const GIT_DIR = ["head", "objects", "refs"] as const;
 
 const isGone = (err: unknown) => isRecord(err) && (err.code === "ENOENT" || err.code === "ENOTDIR");
 
-/** The repositories in `folder`, a worktree whose own `.git` doesn't count, and in the folders `more`. */
-export async function findRepos(folder: string, more: readonly string[] = []): Promise<FoundRepos> {
-  const found: FoundRepos = { checkouts: [], gitDirs: [], unread: [] };
+/** The repositories in `folder`, whose own `.git` doesn't count. Stops when `signal` does, and says so. */
+export async function findRepos(folder: string, signal: AbortSignal): Promise<FoundRepos> {
+  const found: FoundRepos = { checkouts: [], gitDirs: [], unread: [], whole: true };
   const visit = async (dir: string): Promise<string[]> => {
     const entries = await readdir(dir, { withFileTypes: true }).catch((err: unknown) => {
       if (!isGone(err)) found.unread.push(dir);
       return [];
     });
     const names = new Set(entries.map((e) => e.name.toLowerCase()));
-    if (GIT_DIR.every((name) => names.has(name))) {
-      found.gitDirs.push(dir);
-      // Its submodules' repositories, which stay there when their folders are gone, its other worktrees' included.
-      return [join(dir, "modules"), join(dir, "worktrees")];
-    }
+    if (GIT_DIR.every((name) => names.has(name))) found.gitDirs.push(dir);
     if (dir !== folder && names.has(".git")) found.checkouts.push(dir);
     return entries.filter((e) => e.isDirectory()).map((e) => join(dir, e.name));
   };
-  const next = [folder, ...more];
-  while (next.length > 0) next.push(...(await Promise.all(next.splice(-AT_ONCE).map(visit))).flat());
+  const next = [folder];
+  while (next.length > 0 && !signal.aborted) {
+    next.push(...(await Promise.all(next.splice(-AT_ONCE).map(visit))).flat());
+  }
+  found.whole = next.length === 0;
   return found;
 }

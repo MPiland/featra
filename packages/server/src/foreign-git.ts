@@ -2,9 +2,12 @@
  * Git in a repository Featra doesn't own (BUG-93): one found inside a story's folder. Its config can name programs that
  * even `git status` runs (`core.fsmonitor`, a filter's `clean`), so those are turned off, by its own names, and nothing
  * is fetched, written or run there. It is always named with `--git-dir`: a broken one would otherwise make git answer
- * for the repository around it, that it has no changes.
+ * for the repository around it, that it has no changes. It never runs in the repository's folder: Windows looks for
+ * programs there first, and can't start one in a folder whose path is longer than 260 characters.
  */
+import { homedir } from "node:os";
 import type { GitOptions, Run } from "./git-run.ts";
+import type { Config } from "./received.ts";
 
 export type Git = (root: string, args: string[], options?: GitOptions) => Promise<Run>;
 
@@ -18,9 +21,8 @@ export interface ForeignRepo {
 export type Ask = (args: string[], input?: string) => Promise<string | null>;
 
 const COMPLAINT = /^(?:error|fatal|warning): /m;
-/** A filter's settings: `filter.<name>.<what>`, where the name can hold anything. */
-const FILTER = /^filter\.([\s\S]+)\.[^.]+$/;
-const FETCH = /^remote\.[\s\S]+\.fetch$/;
+/** A filter's settings: `filter.<name>.<what>`, where the name can hold anything, or be empty. */
+const FILTER = /^filter\.([\s\S]*)\.[^.]+$/;
 
 const OFF = [
   ["core.fsmonitor", "false"],
@@ -41,6 +43,8 @@ function configEnv(settings: readonly (readonly [string, string])[]): Record<str
 
 const QUIET = {
   LC_ALL: "C",
+  // Settings given with `git -c` to a git that started Featra: they would win over those here.
+  GIT_CONFIG_PARAMETERS: "",
   GIT_OPTIONAL_LOCKS: "0",
   GIT_TERMINAL_PROMPT: "0",
   // A partial clone would fetch what it lacks.
@@ -49,32 +53,28 @@ const QUIET = {
   GIT_NO_REPLACE_OBJECTS: "1",
 } as const;
 
-/** The refs of `repo` that a fetch writes, as its config says (a mirror's are all of them), and how to ask it. */
-export async function openForeign(git: Git, repo: ForeignRepo): Promise<{ ask: Ask; fetched: string[] } | null> {
+/** How to ask `repo`, and its settings; null when those can't be read. */
+export async function openForeign(git: Git, repo: ForeignRepo): Promise<{ ask: Ask; config: Config } | null> {
   const where = ["--no-pager", "--git-dir", repo.gitDir, ...(repo.workTree ? ["--work-tree", repo.workTree] : [])];
   const asking =
     (settings: readonly (readonly [string, string])[]): Ask =>
     async (args, input) => {
       const env = { ...QUIET, ...configEnv(settings) };
-      const r = await git(repo.workTree ?? repo.gitDir, [...where, ...args], { env, input }).catch(() => null);
+      const r = await git(homedir(), [...where, ...args], { env, input }).catch(() => null);
       return r?.code === 0 && !COMPLAINT.test(r.stderr) ? r.stdout : null;
     };
   // Reading the config runs nothing it names.
-  const config = await asking(OFF)(["config", "--list", "-z"]);
-  if (config === null) return null;
-  const filters = new Set<string>();
-  const fetched = new Set<string>();
-  for (const entry of config.split("\0")) {
+  const listed = await asking(OFF)(["config", "--list", "-z"]);
+  if (listed === null) return null;
+  const config = listed.split("\0").map((entry) => {
     const [key = "", ...rest] = entry.split("\n");
-    const filter = FILTER.exec(key)?.[1];
-    if (filter !== undefined) filters.add(filter);
-    const to = FETCH.test(key) ? rest.join("\n").split(":")[1] : undefined;
-    if (to?.startsWith("refs/")) fetched.add(to);
-  }
+    return [key, rest.join("\n")] as const;
+  });
+  const filters = new Set(config.flatMap(([key]) => FILTER.exec(key)?.[1] ?? []));
   const off = [...filters].flatMap((name) => [
     [`filter.${name}.clean`, ""] as const,
     [`filter.${name}.process`, ""] as const,
     [`filter.${name}.required`, "false"] as const,
   ]);
-  return { ask: asking([...OFF, ...off]), fetched: [...fetched] };
+  return { ask: asking([...OFF, ...off]), config };
 }

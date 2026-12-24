@@ -9,9 +9,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runGit } from "../src/git-run.ts";
 import { checkoutAt, removeCheckout } from "../src/temp-checkout.ts";
 import { createMergeGit } from "../src/merge-git.ts";
-import { removeWorktree } from "../src/worktree-remove.ts";
+import { FOLDER_NOTES, removeWorktree } from "../src/worktree-remove.ts";
 import { cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
-import { CLEAN, goneSubmodule, remoteRepo, WITH_WORK, type Site } from "./nested-places.ts";
+import { CLEAN, goneSubmodule, WITH_WORK } from "./nested-places.ts";
+import { remoteRepo, type Site } from "./nested-site.ts";
 
 let repo: CardRepo;
 let site: Site;
@@ -77,7 +78,10 @@ describe("a place whose work is all somewhere else", () => {
     await writeFile(join(outside, "wip.txt"), "mine\n");
     await mkdir(site.dir, { recursive: true });
     await symlink(outside, join(site.dir, "link"), "junction");
-    await expect(remove()).resolves.toEqual({ dropped: true, note: null });
+    const { dropped, note } = await remove();
+    expect(dropped).toBe(true);
+    // Git leaves a junction with something in it on Windows, and says that all went well.
+    expect(note).toBe(existsSync(site.folder) ? FOLDER_NOTES.folder(site.folder) : null);
     expect(await readFile(join(outside, "wip.txt"), "utf8")).toBe("mine\n");
   });
 });
@@ -124,5 +128,7 @@ describe("a checkout Featra made for itself", () => {
     await writeFile(join(checkout.folder, "fixture", "made.txt"), "");
     await removeCheckout(git, checkout);
     expect(existsSync(checkout.folder)).toBe(false);
+    // Git let it go too, which it doesn't while the look inside keeps a folder.
+    expect(repo.git(repo.main, "worktree", "list")).not.toContain("featra-nested-");
   });
 });

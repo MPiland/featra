@@ -12,6 +12,9 @@
  * Nothing is deleted while a repository or worktree inside the folder has work that exists nowhere else (BUG-93,
  * `nested-work.ts`), unless the caller says it may go. That is looked at right before the removal, so what is made
  * there between that look and git's deletion still goes.
+ *
+ * Git can also say that all went well and leave the folder: on Windows it doesn't go into a junction with something in
+ * it, or delete it. What is still there is always said.
  */
 import { lstat, realpath } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -43,6 +46,13 @@ export interface FolderRemoval {
  * checkout Featra made for itself, where nobody works.
  */
 export type MayLose = readonly NestedWork[] | "any";
+
+/** What the caller asks of a removal, besides that it is done. */
+export interface RemovalOptions {
+  mayLose?: MayLose;
+  /** Asked last, right before the removal, since the look inside can take seconds: why the folder stays, or null. */
+  stays?: () => Promise<string | null>;
+}
 
 /**
  * How long tries of what git left are begun, counted from git's refusal. One begun by then is finished, however long it
@@ -79,7 +89,7 @@ export async function removeWorktree(
   git: Git,
   top: string,
   folder: string,
-  mayLose: MayLose = [],
+  { mayLose = [], stays }: RemovalOptions = {},
 ): Promise<FolderRemoval> {
   // By its real path, as git lists it.
   const at = await realpath(folder).catch(() => folder);
@@ -102,6 +112,8 @@ export async function removeWorktree(
     const kept = work.filter((w) => !mayLose.some((m) => m.path === w.path && m.key === w.key));
     if (kept.length > 0) return { dropped: false, note: FOLDER_NOTES.nested(folder, kept) };
   }
+  const why = (await stays?.()) ?? null;
+  if (why !== null) return { dropped: false, note: why };
   const since = Date.now();
   const removal = await moveRefs((dir, args) => git(dir, args, ENGLISH), top, [
     "worktree",
@@ -109,7 +121,7 @@ export async function removeWorktree(
     "--force",
     folder,
   ]);
-  if (removal.code === 0) return { dropped: true, note: null };
+  if (removal.code === 0) return ended(true);
   // Not known to git by this path before, so git not listing it now would say nothing.
   if (!FAILED_TO_DELETE.test(removal.stderr) || known !== true) return ended(false);
 

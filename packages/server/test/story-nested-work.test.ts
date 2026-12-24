@@ -60,6 +60,25 @@ describe("merging a story with other work inside its folder", () => {
     expect(m.hasBranch(STORY_BRANCH)).toBe(true);
   });
 
+  it("keeps the folder for a file written in the story while it looked inside", async () => {
+    await start();
+    await m.verified();
+    push();
+    w.repo.git(w.repo.main, "worktree", "add", "-q", "-b", "wip", nested("tree"));
+    let removals = 0;
+    m.gitRun = async (...args) => {
+      const git = args[2];
+      if (git.includes("--git-dir") && git.includes("config")) await writeFile(join(w.tree, "late.txt"), "mine\n");
+      if (isRemoval(git)) removals++;
+      return runGit(...args);
+    };
+    await expect(m.merges.merge(w.repo.main, "STORY-1")).resolves.toEqual({
+      remains: [REMOVE_NOTES.kept(w.tree), ...branchesStay],
+    });
+    expect(removals).toBe(0);
+    expect(await readFile(join(w.tree, "late.txt"), "utf8")).toBe("mine\n");
+  });
+
   it("removes the folder and what is in it when that has nothing unsaved", async () => {
     await start();
     await m.verified();

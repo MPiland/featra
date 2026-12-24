@@ -162,7 +162,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const { branch } = l;
     const top = l.scan.collected.paths.top;
     const remains: string[] = [];
-    const removal = inWorktree && l.root ? await git.removeFolder(top, l.root, l.nested) : null;
+    const removal = inWorktree && l.root ? await git.removeFolder(top, l.root, { mayLose: l.nested }) : null;
     if (removal?.note) remains.push(removal.note);
     if (!branch) return remains;
     if (removal && !removal.dropped) {
