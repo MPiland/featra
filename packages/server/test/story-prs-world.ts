@@ -17,6 +17,7 @@ import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, moved, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh, type FakeGhState } from "./fake-gh.ts";
 import { manualClock } from "./manual-clock.ts";
+import { detectingWith, newDetection, type Detection } from "./sign-in-trouble.ts";
 import { bareRemote } from "./bare-remote.ts";
 
 export const STORY_BRANCH = "featra/story-1-pr";
@@ -49,6 +50,8 @@ export interface PrWorld {
   prs: StoryPrs;
   watches: WorkWatches;
   settings: CheckSettings;
+  /** What the settings' detection of GitHub runs and logs (BUG-92). */
+  detection: Detection;
   allowed: AllowedProjects;
   start: (options?: PrStartOptions) => Promise<void>;
   /** The story's status changes in its worktree, as a session's report would write it, and everything settles. */
@@ -129,7 +132,11 @@ export function prWorld(): PrWorld {
     await repo.write(w.tree, storyCard(status));
     w.gh = await fakeGh({ remote: w.remote, ...gh });
     const deps = { ghCommand: noGh ? "gh-that-is-not-installed" : w.gh.command, ghTimeoutMs };
-    w.settings = createCheckSettings({ scan: w.watches.scan, now: w.clock.now, ...deps });
+    if (noGh) w.detection.ghCommand = deps.ghCommand;
+    w.detection.ghTimeoutMs = ghTimeoutMs;
+    w.settings = createCheckSettings(
+      detectingWith(w.detection, w.gh.command, { scan: w.watches.scan, now: w.clock.now }),
+    );
     w.allowed.set([repo.main]);
     w.prs = createStoryPrs({
       scan: w.watches.scan,
@@ -155,6 +162,7 @@ export function prWorld(): PrWorld {
     await w.repo.write(w.repo.main, storyCard("Ready"));
     w.repo.commit(w.repo.main, "plan");
     w.allowed = createAllowedProjects();
+    w.detection = newDetection();
     w.clock = manualClock(Date.parse("2026-11-12T10:00:00Z"));
     scanner = createScanner(createRepoGit());
     w.watches = createWorkWatches(scanner, () => {});

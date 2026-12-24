@@ -21,6 +21,7 @@ import {
   featureItemsRefusal,
   FEATURE_END_MESSAGES,
   GITHUB_COPY,
+  GITHUB_NEEDS,
   type FeatureMergeFacts,
   mergeCommitMessage,
   mergeStateOf,
@@ -39,6 +40,7 @@ import type { GithubPrDeps } from "./github-prs.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
+import { githubNeeded, GithubWait } from "./merge-route.ts";
 import { cardOnBranch, SETTLE_NOTES } from "./merge-settle.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -48,9 +50,7 @@ export interface FeatureMergeDeps extends GithubPrDeps {
   lane: CardLane;
   now: () => Date;
   prs: Pick<FeaturePrs, "readNow">;
-  /** Whether GitHub is usable for the project. */
-  github: (dir: string) => Promise<boolean>;
-  /** What the merge waits on, read fresh, and the commits it was judged at. */
+  /** What the merge waits on, read fresh, the commits it was judged at, and how it merges. */
   check: (dir: string, look: FeatureLook) => Promise<Judged>;
 }
 
@@ -69,18 +69,11 @@ export class ChecksStillRunning extends ApiError {
   }
 }
 
-/**
- * A merge refused because GitHub didn't give the PR, or `checksOnly` its checks: it says nothing of the checks (BUG-88).
- * Its message is for the user's click, which isn't tried again; `retrying` is for the merge after UAT, which is.
- */
-export class GithubUnread extends ApiError {
-  readonly retrying: string;
-  constructor(checksOnly = false) {
-    const m = FEATURE_END_MESSAGES;
-    super(checksOnly ? m.unreadClick : m.prUnreadClick);
-    this.retrying = checksOnly ? m.unread : m.prUnread;
-  }
-}
+/** A merge refused because GitHub didn't give the PR, or `checksOnly` its checks: it says nothing of them (BUG-88). */
+const githubUnread = (checksOnly = false) => {
+  const m = FEATURE_END_MESSAGES;
+  return checksOnly ? new GithubWait(m.unreadClick, m.unread) : new GithubWait(m.prUnreadClick, m.prUnread);
+};
 
 /** Whether only the checks stop the merge `facts` are of: as passed, nothing else would. */
 const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, checks: "passed" }).mergeable;
@@ -201,9 +194,9 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const remote = await githubRemote(dir, deps.gitCommand);
       if (!remote) throw new ApiError(GITHUB_COPY.noRemote);
       const pr = await deps.prs.readNow(dir, id, look.card.pr);
-      if (!pr) throw new GithubUnread();
+      if (!pr) throw githubUnread();
       if (pr.status.state === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
-      if (pr.head === null) throw new GithubUnread();
+      if (pr.head === null) throw githubUnread();
       if (pr.head !== judged.tip) throw new ApiError(FEATURE_END_MESSAGES.moved(look.branch));
       if (pr.status.state === "merged") return settleNow(dir, id, remote, pr.url, approve);
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
@@ -234,7 +227,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
 
   return {
     /**
-     * Merges feature `id` to the base, once nothing stops it: on GitHub when it is usable here, else with git. For
+     * Merges feature `id` to the base, once nothing stops it: on GitHub, or with git for a local one (`mergeRoute`). For
      * Approve (`approve`, STORY-70) the feature is finished but not accepted yet, and the Done card carries the
      * user's Accept: nothing is committed to its branch first, so the merge stays at the commit its checks passed on.
      */
@@ -243,13 +236,15 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
         const judged = await deps.check(dir, await ready(dir, id, approve));
         const state = mergeStateOf(judged.facts);
         if (!state.mergeable) {
-          const { checks } = judged.facts;
+          const { checks, github } = judged.facts;
+          if (github && state.blocked === GITHUB_NEEDS[github].waiting) throw githubNeeded(github);
           if (checks === "running" && waitsOnChecks(judged.facts)) throw new ChecksStillRunning(state.blocked);
-          if (checksUnknown(checks) && waitsOnChecks(judged.facts)) throw new GithubUnread(checks === "unread");
+          if (checksUnknown(checks) && waitsOnChecks(judged.facts)) throw githubUnread(checks === "unread");
           throw new ApiError(state.blocked ?? MERGE_NOTES.failed);
         }
-        const github = await deps.github(dir);
-        return github ? mergeOnGithub(dir, id, judged, approve) : mergeLocally(dir, id, judged, approve);
+        // The route the facts were judged by, never asked again: GitHub going away since can't turn it local (BUG-92).
+        const local = judged.route.via === "local";
+        return local ? mergeLocally(dir, id, judged, approve) : mergeOnGithub(dir, id, judged, approve);
       }),
 
     /**

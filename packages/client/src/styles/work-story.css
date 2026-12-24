@@ -67,6 +67,18 @@
   flex-wrap: nowrap;
 }
 
+/* Why an action was refused is a sentence the user has to read: it wraps on a line of its own, never cut off (BUG-92). */
+.story-meta > .story-action:has(> [role="alert"]) {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.story-meta > .story-action > [role="alert"] {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .story-meta > .story-agent,
 .story-meta > .story-action {
   margin-left: 0;

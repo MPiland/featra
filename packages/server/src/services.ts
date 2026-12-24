@@ -94,7 +94,7 @@ export function createServices({
     checks: (dir, id) => checks.checksFor(dir, id) ?? features.checksFor(dir, id),
     prState: (dir, id) => prs.prState(dir, id) ?? features.prState(dir, id),
   });
-  const checkSettings = createCheckSettings({ scan: watches.scan, now, dataDir, gitCommand, ghCommand, ghTimeoutMs });
+  const checkSettings = createCheckSettings({ scan: watches.scan, now, dataDir, log, ...gh });
   // What the services that watch open projects' stories and features share.
   const watched = {
     scan: watches.scan,
@@ -148,6 +148,7 @@ export function createServices({
     checkedHead: (dir, id, stored) => checks.settledHead(dir, id, stored),
     onGithubMerge: (dir) => prs.refresh(dir),
     gh,
+    timers: prTimers,
     stopDevServer: (dir, id) => proof.servers.stop(dir, id),
   });
   const { busy, merges, autoMerges, abandons } = ends;

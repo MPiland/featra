@@ -45,7 +45,7 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   (declined, merged, or not merged and why) reaches the Dev Lead as a notice. A story session can't ask.
 - **A merge commit, never squash, rebase or force.** With GitHub usable the story's PR is merged:
   `gh pr merge --merge --match-head-commit <tip>`, so GitHub merges only the head Featra checked. A story with no PR is
-  refused. In local mode Featra makes the merge commit itself with `git merge-tree --write-tree` and `commit-tree`
+  refused. In local mode (only with checks here and no PR, ADR 0074) Featra makes the merge commit itself with `git merge-tree --write-tree` and `commit-tree`
   (parents: the feature branch, then the story branch), with the merged card in it. It then moves the feature branch by a
   fast-forward where it is checked out, or by `update-ref` with the old value where it isn't. No checkout is touched
   mid-merge.

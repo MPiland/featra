@@ -6,6 +6,7 @@
 import { createAutoMerge, type AutoMergeDeps } from "./auto-merge.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
+import type { Timers } from "./inbox.ts";
 import { readAutoMerge } from "./mcp-enabled.ts";
 import { recordNotMerged } from "./not-merged-record.ts";
 import { createStoryAbandon, type StoryAbandonDeps } from "./story-abandon.ts";
@@ -26,6 +27,8 @@ export interface StoryEndServicesDeps {
   checkedHead: StoryMergeDeps["checkedHead"];
   onGithubMerge: NonNullable<StoryMergeDeps["onGithubMerge"]>;
   gh: GithubPrDeps;
+  /** The clock of auto-merge's tries after GitHub stopped one. */
+  timers: Timers;
   /** Stops story `id`'s dev server as it starts to end. */
   stopDevServer: (dir: string, id: string) => void;
 }
@@ -53,6 +56,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     chats,
     record: (dir, id, tried, reason) => recordNotMerged({ scan, lane, now }, dir, id, tried, reason),
     log,
+    timers: deps.timers,
   });
   const abandons = createStoryAbandon({ scan, now, lane, settings, chats, ...gh, ending });
   return { busy: ending.busy, merges, autoMerges, abandons };

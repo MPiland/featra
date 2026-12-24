@@ -145,10 +145,17 @@ const runView = (run) => ({
 
 const [first, second] = args;
 if (first === "--version") {
+  if (state.versionDelayMs) sleep(state.versionDelayMs);
+  if (state.versionFails) fail(state.versionFails);
   out("gh version 2.99.0 (fake)");
 } else if (first === "auth" && second === "status") {
+  if (state.authDelayMs) sleep(state.authDelayMs);
+  if (state.authFails) fail(state.authFails);
   if (!state.signedIn) fail("You are not logged into any GitHub hosts. To log in, run: gh auth login");
   process.stdout.write("github.com\n  Logged in to github.com account fake\n");
+} else if (first === "repo" && second === "view" && state.visibility) {
+  if (!state.signedIn) fail("To get started with GitHub CLI, please run:  gh auth login", 4);
+  out({ visibility: state.visibility });
 } else if (first === "pr" && second === "list") {
   const head = flag("--head");
   const base = flag("--base");

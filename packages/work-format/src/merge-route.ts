@@ -1,0 +1,75 @@
+/**
+ * How a story or a feature may merge (BUG-92, ADR 0074): one rule for every merge Featra makes. Its PR merges on GitHub
+ * when GitHub is usable. It merges on this computer only when the project is known to be local for it: its checks run
+ * here, it has no PR, and GitHub is known not to be usable. In every other case nothing merges, and the rule says what
+ * GitHub needs first, so a check on CI that nobody read never counts as passed.
+ */
+import { defaultChecksWhere } from "./checks.ts";
+import type { ChecksWhere, GithubDetection } from "./checks-types.ts";
+import { GITHUB_COPY, type GithubUse } from "./prs-types.ts";
+
+/** What a merge needs of GitHub first, by what is missing. */
+export type GithubNeed =
+  /** Featra couldn't tell whether GitHub is usable: no answer in time, or a failure that isn't a clear answer. */
+  | "unchecked"
+  /** GitHub is usable, but didn't say whether the repo is public, so where its checks run isn't known. */
+  | "visibility"
+  | "signIn"
+  | "install"
+  /** The same two where choosing this computer for the checks would do too. */
+  | "signInOrChoose"
+  | "installOrChoose"
+  /** The project has no GitHub remote, but the item has a PR, or its checks run on CI. */
+  | "remoteForPr"
+  | "remoteForCi";
+
+export type MergeRoute = { via: "github"; checks: ChecksWhere } | { via: "local" } | { via: "none"; need: GithubNeed };
+
+/** What a merge that waits on `need` says: `waiting` while Featra tries again itself, `click` to the user's own click. */
+interface NeedCopy {
+  waiting: string;
+  click: string;
+}
+
+const both = (text: string): NeedCopy => ({ waiting: text, click: text });
+
+export const GITHUB_NEEDS: Record<GithubNeed, NeedCopy> = {
+  unchecked: { waiting: "Couldn't check GitHub. Trying again.", click: "Couldn't check GitHub. Try again." },
+  visibility: {
+    waiting: "Couldn't tell if its checks run on CI. Trying again. Or choose in Project settings.",
+    click: "Couldn't tell if its checks run on CI. Try again, or choose in Project settings.",
+  },
+  signIn: both("Sign in to GitHub first: run gh auth login."),
+  install: both("Install the GitHub CLI (gh) and sign in to GitHub first."),
+  signInOrChoose: both("Sign in to GitHub (run gh auth login), or choose where checks run in Project settings."),
+  installOrChoose: both("Install the GitHub CLI (gh), or choose where checks run in Project settings."),
+  remoteForPr: both("It has a PR, but the project has no GitHub remote. Add the remote first."),
+  remoteForCi: both("Its checks run on CI, but the project has no GitHub remote. Add the remote first."),
+};
+
+/** Whether `need` may be gone the next time GitHub is asked, with nothing for the user to do. */
+export const needPasses = (need: GithubNeed) => need === "unchecked" || need === "visibility";
+
+/** Where the project's checks run: its own choice, else the default; null when only GitHub's silence decides it. */
+function knownWhere(chosen: ChecksWhere | null, found: GithubDetection): ChecksWhere | null {
+  if (chosen !== null) return chosen;
+  return found.remote && found.workflows && found.public === null ? null : defaultChecksWhere(found).where;
+}
+
+const none = (need: GithubNeed): MergeRoute => ({ via: "none", need });
+
+/** How an item whose PR is `pr` merges, in a project that chose `chosen` for its checks, by what GitHub answered. */
+export function mergeRoute(
+  { use, found }: { use: GithubUse; found: GithubDetection },
+  chosen: ChecksWhere | null,
+  pr: string | null,
+): MergeRoute {
+  if (use.unknown || found.unknown) return none("unchecked");
+  const where = knownWhere(chosen, found);
+  if (use.usable) return where === null ? none("visibility") : { via: "github", checks: where };
+  if (where === "local" && !pr) return { via: "local" };
+  if (use.missing === GITHUB_COPY.noRemote) return none(pr ? "remoteForPr" : "remoteForCi");
+  const choose = where === null && !pr;
+  if (use.missing === GITHUB_COPY.noGh) return none(choose ? "installOrChoose" : "install");
+  return none(choose ? "signInOrChoose" : "signIn");
+}

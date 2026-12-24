@@ -5558,3 +5558,27 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Not promised:** `uat-run.spec.ts` waits 30 s for the merge, so a `gh` that stalls several times in a row can still
   fail it. The screenshot and log will then say so.
 - No ADR: it follows ADR 0072's "say it couldn't be checked" for one more read.
+
+## 2026-12-24 — BUG-92: nothing merges on this computer when CI has the say (developer)
+
+- **Three answers for GitHub:** usable, clearly not, or couldn't tell (ADR 0074). Only no GitHub remote, no `gh` file on
+  the PATH, or `gh`'s own "not logged in" is a clear no. `gh auth status` prints the same "token is invalid" for a
+  refused token and with no network, so that counts as couldn't tell.
+- **One rule for every merge:** `mergeRoute` in work-format. A merge is made here only when the checks run here, there is
+  no PR, and GitHub is clearly not usable. Only two places make a local merge, `story-merge.ts` and `feature-merge.ts`,
+  and both ask it.
+- **No choice of where checks run:** when only the repo's visibility decides and GitHub hasn't said, nothing merges. This
+  stops merges here for a project with workflows and no signed-in `gh`; the message says to sign in or choose.
+- **`checksWhere: local`, a GitHub remote, no PR:** kept as it was. Signed in, Merge asks for the PR. Clearly signed out,
+  it merges here.
+- **An unknown answer is kept for 5 s**, so BUG-88's reads after 15 s ask again. Auto-merge has the same retry, up to
+  2 minutes apart, since nothing else would wake it.
+- **Abandon and opening PRs:** both took couldn't-tell for local mode. Abandon now refuses, and a story moved into review
+  gets its PR once GitHub answers.
+- **Left as they are:** where a story's or bug's checks run while the repo's visibility is unknown still falls back to
+  this computer. That evidence can't merge anything, since the merge asks again. Abandoning while clearly signed out
+  still leaves the PR open.
+- **Work row:** a refusal wraps there now. BUG-93 does the same for what a merge couldn't remove.
+- **Fail-first:** on the old code 33 of the first 41 new server tests failed. The 8 for Merge to main and Approve first
+  failed on their own setup, with the checks still running; once it let them settle, all 8 failed because the merge went
+  through.
