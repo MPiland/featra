@@ -75,8 +75,14 @@ export function doneFeature(card: Card, from: string, into: string, pr: string |
   return setStatus(withPr, "done", by, at);
 }
 
-/** Where a feature's checks stand for the commit its branch is at. */
-export type FeatureChecks = "passed" | "failed" | "running" | "pending" | "no-command";
+/**
+ * Where a feature's checks stand for the commit its branch is at; `unread` when GitHub didn't give them (BUG-88), and
+ * `pr-unread` when it didn't give the PR they are on.
+ */
+export type FeatureChecks = "passed" | "failed" | "running" | "pending" | "unread" | "pr-unread" | "no-command";
+
+/** Whether GitHub couldn't be read, so where the checks stand isn't known. */
+export const checksUnknown = (checks: FeatureChecks) => checks === "unread" || checks === "pr-unread";
 
 /** What the server found of a finished feature, which Approve and Merge to main wait on. */
 export interface FeatureMergeFacts {
@@ -112,6 +118,8 @@ export function featureMergeBlock(f: FeatureMergeFacts): string | null {
   if (f.baseBusy) return m.baseBusy(f.base);
   if (f.checks === "passed") return null;
   if (f.checks === "no-command") return m.noCommand;
+  if (f.checks === "unread") return m.unread;
+  if (f.checks === "pr-unread") return m.prUnread;
   return f.checks === "running" ? m.running : f.checks === "failed" ? m.failed : m.pending;
 }
 

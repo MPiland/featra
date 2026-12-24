@@ -14,6 +14,7 @@
  */
 import {
   acceptedFeature,
+  checksUnknown,
   doneFeature,
   evidenceState,
   featureAcceptRefusal,
@@ -68,9 +69,21 @@ export class ChecksStillRunning extends ApiError {
   }
 }
 
-/** Whether `facts` stop the merge only while the checks run: as passed, nothing else would. */
-const waitsOnChecks = (facts: FeatureMergeFacts) =>
-  facts.checks === "running" && mergeStateOf({ ...facts, checks: "passed" }).mergeable;
+/**
+ * A merge refused because GitHub didn't give the PR, or `checksOnly` its checks: it says nothing of the checks (BUG-88).
+ * Its message is for the user's click, which isn't tried again; `retrying` is for the merge after UAT, which is.
+ */
+export class GithubUnread extends ApiError {
+  readonly retrying: string;
+  constructor(checksOnly = false) {
+    const m = FEATURE_END_MESSAGES;
+    super(checksOnly ? m.unreadClick : m.prUnreadClick);
+    this.retrying = checksOnly ? m.unread : m.prUnread;
+  }
+}
+
+/** Whether only the checks stop the merge `facts` are of: as passed, nothing else would. */
+const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, checks: "passed" }).mergeable;
 
 /** What stays to do after the merge: a checkout of the feature branch keeps its cards there. */
 const leftover = (look: FeatureLook) => (look.root ? [MERGE_NOTES.checkedOut(look.branch, look.base)] : []);
@@ -188,8 +201,9 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const remote = await githubRemote(dir, deps.gitCommand);
       if (!remote) throw new ApiError(GITHUB_COPY.noRemote);
       const pr = await deps.prs.readNow(dir, id, look.card.pr);
-      if (!pr) throw new ApiError(MERGE_NOTES.failed);
+      if (!pr) throw new GithubUnread();
       if (pr.status.state === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
+      if (pr.head === null) throw new GithubUnread();
       if (pr.head !== judged.tip) throw new ApiError(FEATURE_END_MESSAGES.moved(look.branch));
       if (pr.status.state === "merged") return settleNow(dir, id, remote, pr.url, approve);
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
@@ -228,8 +242,12 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       once(dir, id, async () => {
         const judged = await deps.check(dir, await ready(dir, id, approve));
         const state = mergeStateOf(judged.facts);
-        if (!state.mergeable && waitsOnChecks(judged.facts)) throw new ChecksStillRunning(state.blocked);
-        if (!state.mergeable) throw new ApiError(state.blocked ?? MERGE_NOTES.failed);
+        if (!state.mergeable) {
+          const { checks } = judged.facts;
+          if (checks === "running" && waitsOnChecks(judged.facts)) throw new ChecksStillRunning(state.blocked);
+          if (checksUnknown(checks) && waitsOnChecks(judged.facts)) throw new GithubUnread(checks === "unread");
+          throw new ApiError(state.blocked ?? MERGE_NOTES.failed);
+        }
         const github = await deps.github(dir);
         return github ? mergeOnGithub(dir, id, judged, approve) : mergeLocally(dir, id, judged, approve);
       }),

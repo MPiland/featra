@@ -168,6 +168,8 @@ describe("Merge to main waits (AC3, AC4)", () => {
     expect(featureMergeBlock(facts({ checks: "running" }))).toBe(m.running);
     expect(featureMergeBlock(facts({ checks: "pending" }))).toBe(m.pending);
     expect(featureMergeBlock(facts({ checks: "no-command" }))).toBe(m.noCommand);
+    expect(featureMergeBlock(facts({ checks: "unread" }))).toBe(m.unread);
+    expect(featureMergeBlock(facts({ checks: "pr-unread" }))).toBe(m.prUnread);
     expect(mergeStateOf(facts({ checks: "pending" }))).toEqual({ mergeable: false, blocked: m.pending });
   });
 

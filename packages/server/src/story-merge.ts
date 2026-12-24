@@ -20,6 +20,7 @@ import {
   mergedStory,
   mergeRefusal,
   MERGE_MESSAGES,
+  prCiOutcome,
   serializeCard,
   toIso,
   type Card,
@@ -36,7 +37,7 @@ import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
-import { ciRead } from "./pr-ci.ts";
+import { checksUnread, readChecks } from "./pr-ci.ts";
 import { sendThenRecord } from "./send-then-record.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
 import type { Scan } from "./work-scan.ts";
@@ -176,15 +177,18 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const remote = await githubRemote(dir, deps.gitCommand);
     if (!remote) throw new ApiError(GITHUB_COPY.noRemote);
     const pr = await readPrAt(dir, r.card.pr, deps);
-    if (!pr) throw new ApiError(`${MERGE_MESSAGES.failed}.`);
+    if (!pr) throw new ApiError(MERGE_MESSAGES.prUnread(id));
     if (pr.status.state === "merged") return { kind: "merged", into: r.into, remote };
     if (pr.status.state === "closed") throw new StoryRefusal(MERGE_MESSAGES.prClosed(id), "prClosed");
+    if (pr.head === null) throw new ApiError(MERGE_MESSAGES.prUnread(id));
     if (pr.head !== r.tip) throw new ApiError(MERGE_MESSAGES.stale(id));
     if (checksWhere(r.config, await settings.github(dir)) === "local") {
       if (!checkedTip(dir, id, r)) throw new ApiError(MERGE_MESSAGES.stale(id));
-    } else if ((await ciRead(dir, r.card, pr, undefined, deps)).passed !== true) {
+    } else {
       // CI's checks, read now: the poller's last read may be for a commit pushed before this one.
-      throw new ApiError(MERGE_MESSAGES.stale(id));
+      const read = await readChecks(dir, r.card, pr, undefined, deps);
+      if (checksUnread(read)) throw new ApiError(MERGE_MESSAGES.unread(id));
+      if (prCiOutcome(read).passed !== true) throw new ApiError(MERGE_MESSAGES.stale(id));
     }
     const outcome =
       (await prMergeable(dir, pr.url, deps)) === "CONFLICTING"

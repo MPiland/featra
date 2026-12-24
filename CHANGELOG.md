@@ -18,8 +18,6 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ### Fixed
 
-- Merging a story could delete another git worktree or repository inside its folder, with work that was saved nowhere else, and nothing said so. The story's folder now stays if anything in it has uncommitted files, stashes or commits that aren't anywhere else, and Featra says where they are. Abandoning a story lists them before you confirm.
-- In the Work list, a long message about why Merge or Accept was refused was cut off at the edge of the story's row. It now wraps so you can read all of it.
 - Closing the window just after changing Settings > General > Close button could still follow the previous choice: on macOS, with Quit just picked, the window hid and Featra kept running. A close now waits until the new choice is saved, then follows it.
 - Parts of a project's Workflow settings (Checks, Pull requests and UAT) could stay on Loading, for good if GitHub didn't answer. They now load together. If GitHub can't be checked within 15 seconds, the page says so and shows the rest of its settings, and saving a setting doesn't wait for GitHub again.
 - When another program was using git in the project for a moment, merging, abandoning or starting work, or discarding a copy's changes, could fail at once, sometimes saying there were local changes to commit or stash. Featra now waits briefly for git to be free, and if it stays busy, says so.
@@ -42,6 +40,9 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A check that left a background process running could keep other checks waiting even after it was stopped or ran out of time. A stopped or timed-out check now frees its place at once.
 - On a busy computer, mostly on Windows, starting a feature could take several seconds before its branch was made. Featra now runs the git steps that don't depend on each other at the same time, so Start, and the card changes Featra commits, wait on git less.
 - On Windows, merging a story in Featra or abandoning it while something was using its folder, such as an open terminal, could leave its folder and branches behind, and Featra didn't mention the remote branch. Featra now waits briefly for the folder to be free and removes the branches either way. If the folder is still in use, Featra tells you where it is so you can delete it, including after you discard the card. Anything new you put in that folder meanwhile is kept.
+- When GitHub didn't answer in time, a feature waiting to merge said its checks hadn't passed, even if they had, and could wait minutes before looking again. It now says it couldn't read the pull request or its checks, and looks again within seconds. If you click Merge or Approve and GitHub doesn't answer, on a feature or a story, Featra says so and asks you to try again.
+- Merging a story could delete another git worktree or repository inside its folder, with work that was saved nowhere else, and nothing said so. The story's folder now stays if anything in it has uncommitted files, stashes or commits that aren't anywhere else, and Featra says where they are. Abandoning a story lists them before you confirm.
+- In the Work list, a long message about why Merge or Accept was refused was cut off at the edge of the story's row. It now wraps so you can read all of it.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
