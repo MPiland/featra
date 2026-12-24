@@ -2,7 +2,7 @@
 id: BUG-88
 type: bug
 title: "Windows E2E: a UAT run's PR stays open after Merge"
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-24T17:10:09Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-24T17:10:09Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,8 +43,7 @@ imports. The spec passed 25 times in a Windows soak and in the CI run before.
 ## Acceptance criteria
 
 - [x] The cause is named from evidence, or the card says it couldn't be
-- [x] If a `gh` call that ran out of time is the cause, the user can tell that from checks that haven't passed, and the
-      app reads them again
+- [x] If a `gh` call that ran out of time is the cause, the user can tell that from checks that haven't passed, and the app reads them again
 - [x] A regression test fails before the fix
 
 ## Tasks
