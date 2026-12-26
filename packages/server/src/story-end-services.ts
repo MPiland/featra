@@ -27,7 +27,7 @@ export interface StoryEndServicesDeps {
   checkedHead: StoryMergeDeps["checkedHead"];
   prComing: NonNullable<StoryMergeDeps["prComing"]>;
   onGithubMerge: NonNullable<StoryMergeDeps["onGithubMerge"]>;
-  outside: NonNullable<StoryMergeDeps["outside"]>;
+  outside: NonNullable<StoryMergeDeps["outside"] & StoryAbandonDeps["outside"]>;
   gh: GithubPrDeps;
   /** The clock of auto-merge's tries after GitHub stopped one. */
   timers: Timers;
@@ -62,6 +62,6 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     log,
     timers: deps.timers,
   });
-  const abandons = createStoryAbandon({ scan, now, lane, settings, chats, ...gh, ending });
+  const abandons = createStoryAbandon({ scan, now, lane, settings, chats, ...gh, ending, outside: deps.outside });
   return { busy: ending.busy, merges, autoMerges, abandons };
 }

@@ -43,3 +43,8 @@ user isn't told.
   and in the window by `outside-inbox.test.tsx` and the journey in `auto-merge-fails.spec.ts`.
 - Gaps, accepted by the Dev Lead: an item stays until Dismiss if the folder's parent folder was deleted too, or if it names
   a branch on GitHub. What auto-merge's own merge leaves is only in the log when the story has no Dev Lead.
+- Gaps on their own card (BUG-105): two open projects of one repository show the item twice, and "has changes not committed
+  yet" stays after the user commits them, until the folder goes or Dismiss.
+- After the review: a story that Merge in Featra merged while its PR was being read isn't settled again, nor given an item.
+  A Dismiss that can't be saved says so and keeps the item. An item that the file couldn't take is shown, and saved with
+  the next change. Proved by `outside-merges-beside.test.ts`.

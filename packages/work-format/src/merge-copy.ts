@@ -28,6 +28,7 @@ export const OUTSIDE_COPY = {
   /** After what is unfinished in the story's folder. */
   notYet: "Until then, it isn't shown as merged here.",
   dismiss: "Dismiss",
+  notDismissed: "Couldn't dismiss this. Try again.",
   dismissLabel: (id: string) => `Dismiss ${id}'s merge on GitHub`,
 } as const;
 

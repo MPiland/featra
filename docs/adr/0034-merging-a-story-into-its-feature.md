@@ -72,7 +72,8 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   `StoryRefusal`, so it isn't recorded on the card. (Amended 2026-12-26, BUG-100.) A rebase takes the folder off the
   story's branch, so the scan can't read the card there. Auto-merge then tries the story as it last picked it, which is
   refused with the reason. After a restart in the middle of a rebase there is no such pick, and the Dev Lead isn't told
-  until it ends.
+  until it ends. What was told is forgotten when the story stops being ready, so if it is ready again at the same commit,
+  the Dev Lead is told the same reason again.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send
@@ -111,10 +112,11 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
     until the user dismisses it or nothing it says is still so. The items are in the repository's git directory
     (`featra/outside-merges.json`), so they outlive a restart and nothing is committed. Folders are looked at only while
     there is an item. A folder that can't be read, or whose drive is away, isn't gone. A file that isn't a list of items
-    means no items, and is kept as `outside-merges.json.bad`.
+    means no items, and is kept as `outside-merges.json.bad`. When the file can't be read or saved, what is new is shown
+    and saved with the next change. A Dismiss that can't be saved is refused, and the item stays.
   - **While something unfinished has the folder off its branch, nothing is settled** (BUG-100). Git may hold the card
     there, not committed, and settling would lose it. The same Inbox item says what to finish, and the story settles once
-    that is done.
+    that is done. An abandoned story has no item.
   - **What isn't said.** After a restart in the middle of a rebase, nothing until it ends: the PR last read isn't known,
     and GitHub isn't asked for it. An item stays until Dismiss if the folder's parent folder was deleted too, or if it
     names a branch on GitHub. What auto-merge's own merge leaves is only in the log when the story has no Dev Lead.

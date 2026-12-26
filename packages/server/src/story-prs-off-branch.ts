@@ -3,7 +3,7 @@
  * card, with its PR, is in that folder and can't be read until then, so only a PR read before that is read again: after
  * a restart in the middle of it, nothing is known of the PR until the card is back.
  */
-import { isMerged, type PrStatus } from "@featra/work-format";
+import { isMerged, stageCategory, type PrStatus } from "@featra/work-format";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import { keyOf } from "./story-prs-seen.ts";
 import { foldersOffBranch } from "./story-unfinished.ts";
@@ -16,7 +16,7 @@ export interface ReadPr {
   head: string | null;
 }
 
-/** Of those stories of `dir`, the ones whose PR is merged on GitHub now; `read` is each story's PR as last read. */
+/** Of those stories of `dir`, not merged or abandoned here, the ones whose PR is merged on GitHub now; `read` is each story's PR as last read. */
 export async function mergedOffBranch(
   dir: string,
   scan: Scan,
@@ -29,6 +29,7 @@ export async function mergedOffBranch(
     const last = read.get(key);
     const story = scan.resolution.cards.find((c) => c.card.id === id);
     if (!last || !story || story.owner.kind === "worktree" || isMerged(story.card)) continue;
+    if (stageCategory(story.card.status, scan.collected.config) === null) continue;
     const pr = last.status.state === "merged" ? last : await readPrAt(dir, last.url, gh);
     if (pr?.status.state !== "merged") continue;
     read.set(key, { url: last.url, status: pr.status, head: pr.head });

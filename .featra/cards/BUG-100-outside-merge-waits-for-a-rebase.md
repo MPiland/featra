@@ -49,3 +49,6 @@ still on its branch, as in a merge, is: the Dev Lead is told what it waits for (
 - Proved on real git by `outside-merges-inbox.test.ts`, `outside-merges.test.ts` and `auto-merge-unfinished.test.ts`.
 - Gap, accepted by the Dev Lead: after a restart in the middle of a rebase, neither the Inbox nor the Dev Lead is told until
   the rebase ends. The story then settles or merges as usual.
+- The Dev Lead is told again for the same reason and commit when the story stops being ready meanwhile, as when it is moved
+  back to In Progress, and then is ready again.
+- After the review: an abandoned story has no item, even when git keeps its folder.

@@ -20,6 +20,7 @@ import {
   type OutsideItem,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
+import { ApiError } from "./api-error.ts";
 import { createJsonStore } from "./json-store.ts";
 import { REMOVE_NOTES } from "./merge-git.ts";
 import { isGone } from "./nested-repos.ts";
@@ -40,6 +41,13 @@ export interface OutsideLeft {
 interface Kept extends Omit<OutsideItem, "project">, OutsideLeft {
   /** Dismissed while it waits: the PR poller finds it again at each read, and it isn't shown again. */
   hidden?: true;
+}
+
+/** The items of a repository. */
+interface Items {
+  list: Kept[];
+  /** What its file has, as text; null while the file couldn't be read, so `list` is only what was added since. */
+  file: string | null;
 }
 
 /** What `notes` says of a story that waits because of `why`. */
@@ -108,8 +116,8 @@ export interface OutsideMergesDeps {
 }
 
 export function createOutsideMerges({ observe, allowed, now, log }: OutsideMergesDeps) {
-  /** The items by git directory, as last read or written, and the git directory of each project. */
-  const known = new Map<string, Kept[]>();
+  /** The items by git directory, as shown, and the git directory of each project. */
+  const known = new Map<string, Items>();
   const commons = new Map<string, string>();
   /** What the last scan of each watched project says: how its folders are looked at again on focus. */
   const looks = new Map<string, () => Promise<void>>();
@@ -119,7 +127,7 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
   const all = (): OutsideItem[] =>
     [...commons]
       .flatMap(([project, common]) =>
-        (known.get(common) ?? [])
+        (known.get(common)?.list ?? [])
           .filter((k) => !k.hidden)
           .map(({ story, title, since, notes }) => ({ project, story, title, since, notes })),
       )
@@ -129,29 +137,51 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
     for (const listener of listeners) listener(current);
   };
 
+  const failed = (err: unknown) => log(`What merges on GitHub left couldn't be read or saved: ${errorMessage(err)}`);
   const bad = (kept: string) => log(`What merges on GitHub left couldn't be read. The file is kept as ${kept}.`);
 
-  /** Changes the items of project `dir`, whose git directory is `common`, after the changes before it. One not saved still shows. */
-  function change(dir: string, common: string, edit: (items: Kept[]) => Kept[] | Promise<Kept[]>): Promise<void> {
+  /**
+   * Changes the items of project `dir`, whose git directory is `common`, after the changes before it. What the file
+   * couldn't take is shown, and saved with the next change; with `orNot` nothing changes then. Rejects either way.
+   */
+  function change(dir: string, common: string, edit: (items: Kept[]) => Kept[] | Promise<Kept[]>, orNot = false) {
     const store = createJsonStore(join(common, "featra"), "outside-merges.json", itemsOf, { bad });
-    queue = queue
-      .then(async () => {
-        const before = known.get(common) ?? (await store.read());
-        const next = await edit(before);
-        known.set(common, next);
-        commons.set(dir, common);
-        tell();
-        if (JSON.stringify(next) !== JSON.stringify(before)) await store.save(next);
-      })
-      .catch((err: unknown) => log(`What merges on GitHub left couldn't be read or saved: ${errorMessage(err)}`));
-    return queue;
+    const show = (items: Items) => {
+      known.set(common, items);
+      commons.set(dir, common);
+      tell();
+    };
+    const work = queue.then(async () => {
+      let { list, file } = known.get(common) ?? { list: [], file: null };
+      try {
+        if (file === null) {
+          const read = await store.read();
+          const added = new Set(list.map((i) => i.story));
+          list = [...read.filter((i) => !added.has(i.story)), ...list];
+          file = JSON.stringify(read);
+        }
+        const next = await edit(list);
+        if (!orNot) show({ list: next, file });
+        const text = JSON.stringify(next);
+        if (text !== file) await store.save(next);
+        known.set(common, { list: next, file: text });
+        if (orNot) tell();
+      } catch (err) {
+        if (file === null && !orNot) show({ list: await edit(list), file });
+        throw err;
+      }
+    });
+    queue = work.catch(() => {});
+    return work;
   }
+  /** As `change`, for what Featra does by itself: a failure is only logged. */
+  const logged = (...args: Parameters<typeof change>): Promise<void> => change(...args).catch(failed);
 
   async function watchProject(dir: string): Promise<() => void> {
     const look = (seen: ReturnType<typeof seenOf>) => {
       if (!seen) return;
       const again = () =>
-        change(dir, seen.common, async (items) =>
+        logged(dir, seen.common, async (items) =>
           (await Promise.all(items.map((i) => stillSo(i, seen.branches)))).filter((i) => i !== null),
         );
       looks.set(dir, again);
@@ -172,7 +202,7 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
   return {
     /** What there is to say of story `card`, merged outside Featra, in place of what was; nothing when it says nothing. */
     set: (dir: string, scan: Scan, card: { id: string; title: string }, left: OutsideLeft): Promise<void> =>
-      change(dir, scan.collected.git.paths.common, (items) => {
+      logged(dir, scan.collected.git.paths.common, (items) => {
         const was = items.find((i) => i.story === card.id);
         const rest = items.filter((i) => i !== was);
         if (left.notes.length === 0) return rest;
@@ -180,13 +210,23 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
         return [...rest, { story: card.id, title: card.title, since: was?.since ?? toIso(now()), ...left, ...hidden }];
       }),
 
-    /** The user's Dismiss of story `id`'s item. One that waits says its next thing once it settles. */
+    /** Story `id` was abandoned: there is nothing more to say of it. */
+    drop: (dir: string, scan: Scan, id: string): Promise<void> =>
+      logged(dir, scan.collected.git.paths.common, (items) => items.filter((i) => i.story !== id)),
+
+    /**
+     * The user's Dismiss of story `id`'s item; throws when it couldn't be saved, and the item stays. One that waits
+     * says its next thing once it settles.
+     */
     async dismiss(dir: string, id: string): Promise<null> {
       const common = commons.get(dir);
       if (common === undefined) return null;
-      await change(dir, common, (items) =>
-        items.flatMap((i) => (i.story !== id ? [i] : i.waits ? [{ ...i, hidden: true as const }] : [])),
-      );
+      const without = (items: Kept[]) =>
+        items.flatMap((i) => (i.story !== id ? [i] : i.waits ? [{ ...i, hidden: true as const }] : []));
+      await change(dir, common, without, true).catch((err: unknown) => {
+        failed(err);
+        throw new ApiError(OUTSIDE_COPY.notDismissed);
+      });
       return null;
     },
 

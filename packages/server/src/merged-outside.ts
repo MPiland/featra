@@ -4,7 +4,7 @@
  * While something unfinished in its folder has taken the folder off the story's branch, git keeps the card that isn't
  * committed there, so nothing is settled: the item says what the story waits for, and the poller comes back (BUG-100).
  */
-import { errorMessage } from "@featra/work-format";
+import { errorMessage, isMerged, stageCategory } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import { githubRemote } from "./github-detect.ts";
 import { featureBranchOf, type MergeSettle } from "./merge-settle.ts";
@@ -30,6 +30,8 @@ export function createMergedOutside({ scan: scanDir, settle, ending, outside, gi
     const into = featureBranchOf(scan, owned?.card);
     const remote = await githubRemote(dir, gitCommand);
     if (!scan || !owned || !into || !remote) return;
+    // Merged or abandoned here since the poller's own scan.
+    if (isMerged(owned.card) || stageCategory(owned.card.status, scan.collected.config) === null) return;
     if (owned.owner.kind !== "worktree") {
       const off = await folderOffBranch(scan, id);
       const why = off && (await unfinishedRefusal(id, off.path));
