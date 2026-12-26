@@ -65,8 +65,9 @@ on while the feature waits, and only an agent working on the feature branch shou
   no story sessions); Merge to main still says why it waits.
 - A notice names the first three conflicting files, then "and N more"; the Dev Lead finds the full list when it
   merges. A notice counts as sent only once it is posted, so a failed post is tried again on the next read.
-- Check verdicts are kept per commit and check command, and each run prunes stale worktrees first and removes its own
-  however it ends.
+- Check verdicts are kept per commit and check command, and each run removes its own worktree however it ends. (Amended
+  2026-12-26, BUG-91.) First it makes git forget Featra's own temporary checkouts whose folder is gone. It ran `git
+  worktree prune` for that, which also forgot the user's worktrees whose folder was only away.
 
 ## Amendment — Approve (STORY-70, 2026-11-23)
 

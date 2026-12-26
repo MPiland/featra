@@ -9,11 +9,16 @@ import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { PREVIEW_PREFIX } from "../src/browser-preview.ts";
-import { BUG_CHECKS_PREFIX } from "../src/bug-checks.ts";
-import { FEATURE_CHECKS_PREFIX } from "../src/feature-checks.ts";
 import { createMergeGit } from "../src/merge-git.ts";
-import { checkoutAt, createCheckoutSweep, ownerFileOf, removeCheckout } from "../src/temp-checkout.ts";
+import {
+  BUG_CHECKS_PREFIX,
+  FEATURE_CHECKS_PREFIX,
+  PREVIEW_PREFIX,
+  checkoutAt,
+  createCheckoutSweep,
+  ownerFileOf,
+  removeCheckout,
+} from "../src/temp-checkout.ts";
 import { cardRepo, type CardRepo } from "./card-repo.ts";
 import { endOtherProcesses, leftoverCheckout, otherProcess } from "./leftover-checkout.ts";
 

@@ -15,11 +15,9 @@ import { lookAt } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { ProofSettings } from "./proof-settings.ts";
 import { samePath } from "./same-path.ts";
-import { checkoutAt, createCheckoutSweep, removeCheckout, type TempCheckout } from "./temp-checkout.ts";
+import { checkoutAt, createCheckoutSweep, PREVIEW_PREFIX, removeCheckout, type TempCheckout } from "./temp-checkout.ts";
 import type { Scan } from "./work-scan.ts";
 
-/** What a feature's preview checkout is named: ones a quit left behind are known by it, and removed. */
-export const PREVIEW_PREFIX = "featra-feature-preview-";
 /** How long an install may run. */
 const INSTALL_MS = 10 * 60_000;
 /** How long a quit waits for a pane's dev server to end before leaving its checkout for the next start's sweep. */
