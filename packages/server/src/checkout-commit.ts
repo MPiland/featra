@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { ApiError } from "./api-error.ts";
 import { removeLater, type Must } from "./card-commit.ts";
 import { leftUncommitted, onDisk } from "./checkout-files.ts";
-import { entriesOf, pinnedTo, putEntries, restoreEntries, treeEntries, type Entries } from "./checkout-index.ts";
+import { entriesOf, pinned, putEntries, restoreEntries, treeEntries, type Entries } from "./checkout-index.ts";
 import {
   CHECKOUT_MESSAGES,
   inTheMiddle,
@@ -94,34 +94,34 @@ async function withHooked(git: Must, { root, tip }: Checkout, built: string, fin
  */
 async function publish(git: Must, at: Checkout, commit: string, message: string, entries: Entries): Promise<boolean> {
   const { root, branch, tip } = at;
-  const pinned: Must = (dir, args, options) => git(dir, args, { ...options, env: pinnedTo(at.gitDir) });
-  const back = () => restoreEntries(pinned, at, entries).catch(() => undefined);
+  const own = pinned(git, at);
+  const back = () => restoreEntries(own, at, entries).catch(() => undefined);
   const midway = () => {
     const going = inTheMiddle(at.gitDir, true);
     return going ? new ApiError(CHECKOUT_MESSAGES.mid(going)) : null;
   };
-  const left = async () => ((await onBranchStill(pinned, at)) ? null : new ApiError(CHECKOUT_MESSAGES.notOn(branch)));
+  const left = async () => ((await onBranchStill(own, at)) ? null : new ApiError(CHECKOUT_MESSAGES.notOn(branch)));
   const refusal = async () => {
     const elsewhere = await left();
     if (elsewhere) return elsewhere;
-    return (await whereIs(pinned, root)).tip === tip ? null : new ApiError(CHECKOUT_MESSAGES.moved(branch));
+    return (await whereIs(own, root)).tip === tip ? null : new ApiError(CHECKOUT_MESSAGES.moved(branch));
   };
   // A merge begun since has its own card staged, which Featra's would take the place of.
   const begun = midway();
   if (begun) throw begun;
-  await putEntries(pinned, root, [...entries.values()].flat());
+  await putEntries(own, root, [...entries.values()].flat());
   try {
     const early = (await left()) ?? midway();
     if (early) throw early;
     const subject = `commit: ${message.split("\n", 1)[0] ?? ""}`;
     const moving = ["update-ref", "-m", subject, `refs/heads/${branch}`, commit, tip];
-    const r = await moveRefs(pinned, root, moving, LOCK_WAITS, at.common);
+    const r = await moveRefs(own, root, moving, LOCK_WAITS, at.common);
     if (r.code !== 0) throw (await refusal()) ?? failedRun(moving, r);
   } catch (err) {
     await back();
     throw err;
   }
-  const stayed = await onBranchStill(pinned, at).catch(() => true);
+  const stayed = await onBranchStill(own, at).catch(() => true);
   if (!stayed) await back();
   return stayed;
 }
@@ -158,7 +158,7 @@ export async function commitFiles(git: Must, at: Checkout, message: string): Pro
     const own: Entries = new Map(files.map((f, i) => [f.path, [`${mode(f.path)} ${blobs[i] ?? ""} 0\t${f.path}`]]));
     const { built, left, entries } = await treeOf(git, at, own, env);
     if (built === at.tipTree) {
-      await putEntries(git, root, [...own.values()].flat());
+      await putEntries(pinned(git, at), root, [...own.values()].flat());
       return { commit: tip, stayed: true };
     }
     const said = await messageOf(git, at, message, env);

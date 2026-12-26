@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseCard } from "@featra/work-format";
 import { onLeftUncommitted } from "../src/checkout-files.ts";
-import { createDraftReview } from "../src/draft-review.ts";
+import { createDraftReview, REVIEW_MESSAGES } from "../src/draft-review.ts";
+import { runGit } from "../src/git-run.ts";
 import { clock, draftFixture, input, lines } from "./draft-review-fixture.ts";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
 import { atGit, type Moment } from "./git-moments.ts";
@@ -150,6 +151,25 @@ describe("what an approve keeps of the user's git (BUG-99)", () => {
     expect(f.head()).toBe(at);
     expect(f.repo.git(f.repo.main, "show", `:${path}`)).toContain("title: Staged");
     expect(readFileSync(onDisk(path), "utf8")).toBe(drafted);
+  });
+});
+
+describe("another git that keeps the index locked once the draft is staged (BUG-99)", () => {
+  it("is refused as git being busy, with the draft and the index as they were", async () => {
+    const feature = await f.draft();
+    const at = f.head();
+    const lock = join(f.repo.main, ".git", "index.lock");
+    // Held from the moment the index is to take the commit's cards until Approve puts the index back.
+    const gitRun: typeof runGit = async (command, dir, args, options) => {
+      if (args[0] === "commit-tree") writeFileSync(lock, "");
+      if (args[0] === "reset") rmSync(lock);
+      return runGit(command, dir, args, options);
+    };
+    const review = createDraftReview({ scan: f.scanner.scan, now: () => clock, lane: f.lane, gitRun });
+    await expect(review.approve(f.repo.main, feature)).rejects.toThrow(REVIEW_MESSAGES.busy(feature));
+    expect(f.head()).toBe(at);
+    expect((await f.read(feature)).status).toBe("draft");
+    expect(lines(f.repo.git(f.repo.main, "diff", "--cached", "--name-only"))).toEqual([]);
   });
 });
 

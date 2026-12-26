@@ -15,7 +15,8 @@ A branch that isn't checked out never had this problem: `commitCardOn` builds th
 
 - **Featra builds this commit too** (`checkout-commit.ts`). It reads the checkout first, writes the file, then makes the
   tree in a temporary index from its own text. The branch moves by `update-ref` only if it is still at the commit that
-  was read. Nothing needs undoing on a branch. Both writers use it: `commitFeature` and Approve.
+  was read. Nothing needs undoing on a branch. Just before the write, Featra looks again: a file that changed while the
+  checkout was read, or a checkout that left the branch, refuses it with nothing written. Both writers use it: `commitFeature` and Approve.
 - **The checkout's index takes the card just before the branch moves.** An index another git keeps locked refuses the
   write first.
 - **A file that is gone refuses the write**, and so does a folder that is gone. The branch stays where it was, and the
@@ -32,11 +33,11 @@ What `git commit` did for the user is kept:
   (`same-card.ts`), or, for a file that isn't a card, differ only in line endings and trailing spaces. Any other card
   stays on disk, uncommitted, and the log says so.
 - **Signing.** `commit-tree` doesn't read `commit.gpgsign`, so Featra reads it and passes `-S`. Git picks the key and the
-  format (openpgp, ssh, x509). A failed signing refuses the write.
+  format (openpgp, ssh, x509). A failed signing refuses the write, and so do settings git can't read.
 - **The user's own changes.** Other staged and unstaged edits stay as they are. An unstaged edit of the card that Featra
   read goes into its commit, as before (ADR 0002). A card staged as another version than the file has is refused, with
   "… is staged as another version. Commit or unstage it, then try again.": the index is the only place that version is.
-- **A merge, rebase or cherry-pick in progress** refuses the write. Git itself refuses to begin a merge while the index
+- **A merge, rebase, `git am` or cherry-pick in progress** refuses the write. Git itself refuses to begin a merge while the index
   has the card and the branch doesn't.
 - **Line endings, filters, identity, dates and HEAD's own log** are git's, as before. The watch hears the commit.
 
@@ -51,9 +52,22 @@ write is refused only when a hook file it would have to run exists. With no hook
 - It takes seven gits one after another instead of two, plus one for each hook. On the Windows PC this was measured on, a
   write went from about 0.18 s to 0.60 s without hooks, and from 0.25 s to 0.98 s with two. Gits that don't depend on each
   other run at the same time, and what git keeps in a plain file is read from it.
-- **Limits.** Another program that writes the card in the instant between Featra's last look at it and Featra's own write
-  is overwritten, as before. A file deleted after the last look is still committed with Featra's text, and shows as
-  deleted in the checkout. A pre-commit hook gets a temporary index, as it does from `git commit -- <card>`.
+- **Limits, on disk:**
+  - Another program that writes the card between Featra's last look and its own write is overwritten. That is the time to
+    write one temporary file and rename it. No git runs in it.
+  - A file deleted after the last look before the branch moves is still committed with Featra's text, and shows as deleted.
+- **Limits, in the index:**
+  - Another version of the card that the user stages after Featra read the index, outside a merge or rebase, is replaced.
+  - If another program keeps `index.lock` while the branch moves and Featra has to put the index back, it can't. The card
+    stays staged, and the next save of it says it is staged as another version.
+  - A commit the user makes in the moment between the index and the branch takes Featra's staged card along. Featra's own
+    write is then refused, as the branch moved.
+  - If the checkout switches just before an Approve moves the branch, the draft is committed on its own branch, and its
+    cards are left uncommitted on the other one.
+- **Limits, for hooks:**
+  - A pre-commit hook gets a temporary index, as it does from `git commit -- <card>`. post-commit gets no `GIT_INDEX_FILE`.
+  - Hooks don't get `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL` and `GIT_AUTHOR_DATE`.
+  - A message a hook changed is cleaned as git does by default. `commit.cleanup` isn't read.
 
 ## Alternatives considered
 

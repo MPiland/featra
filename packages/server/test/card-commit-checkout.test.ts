@@ -55,6 +55,28 @@ describe("an operation in progress in the checkout", () => {
     expect(existsSync(join(dir, left))).toBe(true);
     git(command, "--abort");
   });
+
+  it("refuses the write in a stopped `git am`, in words that are true of it", async () => {
+    conflict();
+    const patch = join(w.repo.root, "theirs.patch");
+    writeFileSync(patch, `${git("format-patch", "-1", "--stdout", "theirs")}\n`);
+    await read();
+    expect(() => git("am", patch)).toThrow("Command failed");
+    expect(await refusedAsItWas()).toContain("in the middle of a rebase or patch.");
+    git("am", "--abort");
+  });
+
+  it("commits the card in a revert, as git does, which stays as it was", async () => {
+    conflict();
+    await read();
+    git("revert", "--no-commit", "HEAD");
+    const at = git("rev-parse", "REVERT_HEAD");
+    expect(status()).toBe("M  other.txt");
+    expect(await write()).toBeNull();
+    expect(git("show", "--name-only", "--format=", "HEAD")).toBe(PATH);
+    expect(git("rev-parse", "REVERT_HEAD")).toBe(at);
+    expect(status()).toBe("M  other.txt");
+  });
 });
 
 describe("a merge begun while Featra writes", () => {

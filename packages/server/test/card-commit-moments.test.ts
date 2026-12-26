@@ -101,6 +101,11 @@ describe("another program that changes the card in between (BUG-99)", () => {
     },
   );
 
+  it("is told to the log, as its version is left uncommitted", async () => {
+    expect(await writeWith((args) => args[0] === "update-ref", overwrite)).toBeNull();
+    expect(w.logged).toEqual([expect.stringContaining(`${PATH} in ${w.side} was changed by`)]);
+  });
+
   it("keeps its text, and the refusal says so, when a hook then refuses the commit", async () => {
     hook("pre-commit", "echo 'hook says no' >&2\nexit 1");
     const end = await writeWith(FIRST, overwrite);

@@ -36,3 +36,23 @@ export function atGit(file: string, moment: Moment, act: () => void | Promise<vo
   };
   return state;
 }
+
+/**
+ * A git runner that calls `act` once, when the last of the gits that read the checkout has ended: they run side by side
+ * before Featra looks at the file again and writes it. `fired` says whether it did.
+ */
+export function onceRead(act: () => void) {
+  const state = { fired: false, run: runGit };
+  let running = 0;
+  state.run = async (command, dir, args, options) => {
+    running++;
+    const done = await runGit(command, dir, args, options);
+    running--;
+    if (running === 0 && !state.fired) {
+      state.fired = true;
+      act();
+    }
+    return done;
+  };
+  return state;
+}

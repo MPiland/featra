@@ -2,11 +2,13 @@
  * BUG-99: the user's hooks, signing, line endings and identity on a commit Featra builds itself in their checkout, as
  * `git commit` applies them. Real git and hooks (card-commit-world.ts); only the signing programs are stand-ins.
  */
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { serializeCard, setStatus } from "@featra/work-format";
 import { cardIndexesRemoved } from "../src/card-commit.ts";
+import { CHECKOUT_MESSAGES } from "../src/checkout-read.ts";
 import { HOOKS_NEED_GIT } from "../src/git-hooks.ts";
 import { runGit } from "../src/git-run.ts";
 import { onOwnCommit } from "../src/own-commits.ts";
@@ -24,6 +26,18 @@ const oldGit: typeof runGit = async (command, dir, args, options) => {
     return { code: 1, stdout: "", stderr: "git: 'hook' is not a git command. See 'git --help'.\n" };
   return runGit(command, dir, args, options);
 };
+
+/** A git whose settings can't be read. */
+const unread: typeof runGit = async (command, dir, args, options) =>
+  args[0] === "config"
+    ? { code: 3, stdout: "", stderr: "fatal: bad config line 1 in file config\n" }
+    : runGit(command, dir, args, options);
+
+/** Whether the git in use runs hooks from its settings (2.54). */
+const [, MAJOR = 0, MINOR = 0] = (
+  /(\d+)\.(\d+)/.exec(execFileSync("git", ["version"], { encoding: "utf8" })) ?? []
+).map(Number);
+const CONFIG_HOOKS = MAJOR > 2 || (MAJOR === 2 && MINOR >= 54);
 
 /** A program that signs as `gpg` or `ssh-keygen` does for git, as far as git reads it; it counts its runs. */
 function signer(body: string) {
@@ -96,6 +110,32 @@ describe("the repository's hooks", () => {
     ]);
   });
 
+  it("refuses the write when a hook leaves no message", async () => {
+    hook("commit-msg", ': > "$1"');
+    expect(await refusedAsItWas()).toBe(CHECKOUT_MESSAGES.noMessage);
+  });
+
+  it("has saved the card whatever post-commit answers, as git has", async () => {
+    hook("post-commit", "echo 'too late' >&2\nexit 1");
+    expect(await write()).toBeNull();
+    expect(committed()).toBe(w.text);
+    expect(status()).toBe("");
+  });
+
+  it.runIf(CONFIG_HOOKS)("runs those that are only in the settings", async () => {
+    git("config", "hook.check.event", "pre-commit");
+    git("config", "hook.check.command", "echo 'settings say no' >&2; exit 1");
+    expect(await refusedAsItWas()).toContain("settings say no");
+  });
+
+  it.runIf(process.platform === "win32")("runs one that is a program on Windows, pre-commit.exe", async () => {
+    hook("post-commit", "exit 0");
+    // Without arguments this answers 2, so the commit is refused.
+    const where = join(process.env["SystemRoot"] ?? "C:/Windows", "System32", "where.exe");
+    copyFileSync(where, join(w.repo.main, ".git", "hooks", "pre-commit.exe"));
+    expect(await refusedAsItWas()).not.toBeNull();
+  });
+
   it("refuses the write on a git older than 2.36 that has a hook to run, and says which git it needs", async () => {
     hook("pre-commit", "exit 0");
     expect(await refusedAsItWas(() => write(oldGit))).toContain(HOOKS_NEED_GIT);
@@ -130,6 +170,10 @@ printf -- '-----BEGIN SSH SIGNATURE-----\\nstand-in\\n-----END SSH SIGNATURE----
     expect(await write()).toBeNull();
     expect(git("cat-file", "commit", "HEAD")).toMatch(new RegExp(`^gpgsig -----BEGIN ${mark}`, "m"));
     expect(committed()).toBe(w.text);
+  });
+
+  it("refuses the write when they can't be read, as it might need signing", async () => {
+    expect(await refusedAsItWas(() => write(unread))).toContain("bad config line 1");
   });
 
   it("refuses the write when signing fails", async () => {

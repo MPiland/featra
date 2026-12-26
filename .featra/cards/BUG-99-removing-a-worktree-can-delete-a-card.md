@@ -83,12 +83,16 @@ Found in CI on PR #183, which didn't cause it.
     log says so.
   - The card is staged as another version than its file has: the save is refused until it is committed or unstaged.
 - **Kept from `git commit`:** hooks, signing (openpgp, ssh and x509), identity, line endings, the user's other staged and
-  unstaged changes, and refusing during a merge, rebase or cherry-pick.
+  unstaged changes, and refusing during a merge, rebase, `git am` or cherry-pick.
 - **Git version:** with a hook to run, saving a card where its branch is checked out needs git 2.36. Without hooks nothing
   changes.
 - **Slower:** a save took about 0.18 s before and 0.60 s now on this Windows PC, or 0.98 s with two hooks (0.25 s before).
 - **Race probe on the fix,** `git worktree remove --force` started 0 to 472 ms after the save began: in 120 runs the card
   was never lost. 117 saves were refused with the branch where it was, and 3 were saved whole. An earlier run gave 118 and
-  2. On the old code 33 of 120 lost the card.
-- **Limits:** another program that writes the card in the instant between Featra's last look and its write is still
-  overwritten. If Featra dies halfway, the card can be left staged; nothing is lost.
+  2. On the final code, after the review: 100 refused, 20 saved whole, none lost. On the old code 33 of 120 lost the card.
+- **Found in review:** an edit made while Featra read the checkout (about 0.1 s) was overwritten, and a checkout that
+  switched branches in that time could be left with Featra's card on the other branch. Featra now looks at both again just
+  before it writes, and refuses. A worktree inside the project's folder that lost its `.git` could get the card into the
+  project's own index when the branch had the card already; no git that writes the index looks for its repository now.
+- **Limits:** another program that writes the card between Featra's last look and its write, while one file is written and
+  renamed, is still overwritten. If Featra dies halfway, the card can be left staged; nothing is lost. ADR 0075 has the rest.

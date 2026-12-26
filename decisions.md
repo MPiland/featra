@@ -5660,6 +5660,13 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
     left the branch has its index put back.
   - A merge can't begin between the index and the branch, because git refuses one while they differ.
   - A missing folder was reported as "Git isn't installed", as Node gives the same error for both.
+- **After the review:**
+  - Featra looks at HEAD and at the file again just before it writes. An edit made while it read the checkout was lost
+    before.
+  - Settings git can't read refuse the write, as signing or a hook could be skipped unsaid.
+  - Not done: reading the tree into the temporary index together with the first reads (about 0.07 s). That git would read
+    whatever commit HEAD has at that moment, not the one the commit is made on, and showing that they are the same takes
+    another git.
 - **Cost:** seven gits one after another instead of two, about 0.4 s more a save on Windows. Reads that
   don't depend on each other run together, and HEAD and the shared git folder are read as files.
 - **Commits checked:** only these two committed from disk. Starting and spawning, bug filing, check evidence, the knowledge

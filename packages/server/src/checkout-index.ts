@@ -9,8 +9,11 @@ import { failed, failedRun, runPatiently } from "./git-run.ts";
 /** Each path's entries: one, or one per side of a conflict; no path, no entry. */
 export type Entries = Map<string, string[]>;
 
-/** Names a checkout's own git folder, so a git in a folder whose `.git` is gone never finds a repository around it. */
-export const pinnedTo = (gitDir: string) => ({ GIT_DIR: gitDir });
+/** `git` on the checkout's own git folder, so one in a folder whose `.git` is gone never finds a repository around it. */
+export const pinned =
+  (git: Must, { gitDir }: Checkout): Must =>
+  (dir, args, options) =>
+    git(dir, args, { ...options, env: { ...options?.env, GIT_DIR: gitDir } });
 
 function listed(text: string): Entries {
   const entries: Entries = new Map();

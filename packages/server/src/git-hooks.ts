@@ -29,12 +29,13 @@ export const HOOK_COUNT = COMMIT_HOOKS.length;
 
 /** The hooks a commit in the checkout at `root` runs, given the lines `HOOK_PATHS` printed there. */
 export async function hooksAt(root: string, paths: readonly string[], configured: boolean): Promise<Hooks> {
-  // A file git may not run is no hook, as for git itself. On Windows every file may.
-  const runs = (path: string) =>
+  // A file git may not run is no hook, as for git itself. On Windows every file may, and a hook can be `<name>.exe`.
+  const may = (path: string) =>
     access(resolve(root, path), constants.X_OK).then(
       () => true,
       () => false,
     );
+  const runs = async (path: string) => (await may(path)) || (process.platform === "win32" && may(`${path}.exe`));
   const there = await Promise.all(paths.map(runs));
   return { files: new Set(COMMIT_HOOKS.filter((_, i) => there[i])), configured };
 }

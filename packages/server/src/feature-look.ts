@@ -9,8 +9,8 @@ import { FEATURE_END_MESSAGES, serializeCard, type Card, type ProjectConfig } fr
 import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { commitFiles } from "./checkout-commit.ts";
-import { putBack, whyRefused } from "./checkout-files.ts";
-import { readCheckout } from "./checkout-read.ts";
+import { onDisk, putBack, whyRefused } from "./checkout-files.ts";
+import { CHECKOUT_MESSAGES, onBranchStill, readCheckout } from "./checkout-read.ts";
 import { locationKey } from "./collect.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { sameCard } from "./same-card.ts";
@@ -98,18 +98,24 @@ export async function commitFeature(git: MergeGit, look: FeatureLook, text: stri
   if (!look.root) return writeFeature(git, look, text, message);
   const { root, path, branch, card } = look;
   const file = fileIn(root, path);
-  let before: string | null = null;
+  let before = "";
+  let wrote = false;
   try {
     before = await readFile(file, "utf8");
     if (!sameCard(before, serializeCard(card))) throw new ApiError(LOOK_MESSAGES.changed);
     const at = await readCheckout(git.git, root, branch, [{ path, text, was: before }]);
+    // Reading the checkout took gits: it may have left the branch since, or the file may have changed.
+    if (!(await onBranchStill(git.git, at))) throw new ApiError(CHECKOUT_MESSAGES.notOn(branch));
+    const now = await onDisk(file);
+    if (now !== before) throw new ApiError(now === null ? CHECKOUT_MESSAGES.deleted(path) : LOOK_MESSAGES.changed);
+    wrote = true;
     await writeAtomic(file, text);
     const { stayed } = await commitFiles(git.git, at, message);
     // The commit is on its branch, which the checkout has left: Featra's edit doesn't go with it to the other branch.
     if (!stayed) await putBack(file, text, before);
   } catch (err) {
     const why = whyRefused(root, err);
-    const back = before === null || (await putBack(file, text, before));
+    const back = !wrote || (await putBack(file, text, before));
     throw new CommitRefused(card.id, back ? why : `${why} ${LOOK_MESSAGES.left}`);
   }
 }

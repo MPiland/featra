@@ -25,7 +25,8 @@ export const CHECKOUT_MESSAGES = {
 export const OPERATIONS = [
   ["MERGE_HEAD", "merge"],
   ["rebase-merge", "rebase"],
-  ["rebase-apply", "rebase"],
+  // `git am` leaves this too.
+  ["rebase-apply", "rebase or patch"],
   ["CHERRY_PICK_HEAD", "cherry-pick"],
   ["REVERT_HEAD", "revert"],
   ["BISECT_LOG", "bisect"],
@@ -108,6 +109,8 @@ export async function onBranchStill(git: Must, { root, gitDir, branch }: Checkou
 /** Whether the user's settings sign commits, and whether they have hooks: `commit-tree` reads neither. */
 async function settingsOf(git: Must, root: string) {
   const r = await git(root, ["config", "-z", "--get-regexp", "^(hook\\..*|commit\\.gpgsign)$"]);
+  // 1 is no such setting. One that can't be read may ask for signing or a hook, which mustn't be skipped unsaid.
+  if (r.code !== 0 && r.code !== 1) throw failed("git config", r);
   const all = r.stdout.split("\0").filter(Boolean);
   const signing = all.findLast((s) => /^commit\.gpgsign(\n|$)/.test(s))?.split("\n");
   // Git's own booleans: a name alone is true, as is any number but 0.
