@@ -5558,3 +5558,47 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Not promised:** `uat-run.spec.ts` waits 30 s for the merge, so a `gh` that stalls several times in a row can still
   fail it. The screenshot and log will then say so.
 - No ADR: it follows ADR 0072's "say it couldn't be checked" for one more read.
+
+## 2026-12-23 — BUG-93: a story's folder stays while a repository in it has work of its own (developer)
+
+- **Cause:** a merge looked for unsaved work with `git status`, which leaves out ignored folders, and then
+  `git worktree remove --force` deleted the whole folder. A worktree or repository in `.claude/` went with it, unsaid.
+- **Merge:** it still goes through. When a repository or worktree inside the folder has work that may exist nowhere
+  else, nothing in the folder is deleted, its branches stay, and the note names each place and what is there.
+- **Abandon:** the same places are listed in its warning and are part of the token the user confirms, so a change since
+  asks again. What was confirmed goes; anything new found right before the removal keeps the folder.
+- **One place:** `removeWorktree` looks right before git's removal, for every caller. Only a temporary checkout opts out:
+  Featra makes it for itself, and test fixtures leave repositories in it. A start that is taken back is protected.
+- **The rule (after the review of PR #182):** a repository goes only when its own records show that a remote has every
+  commit in it (`received.ts`). Believed: `refs/remotes/`, what the clone wrote when it was made (its commit, and its tags
+  while `packed-refs` is as old as it), and `FETCH_HEAD`'s lines from a configured remote. The remote must be on the network
+  or in a folder that stays. The first version believed any ref a refspec names and any fetch, so a tag, a mirror or
+  `git fetch . topic` hid commits made here.
+- **SwiftPM keeps the folder:** its mirrors have the remote's commits as their own branches, and a commit pushed only to
+  one looks the same, so no exception is safe. Clones and submodules, CMake's too, still go.
+- **Also work:** a locked worktree; an unfinished rebase or merge, whose `--autostash` changes `git status` doesn't show; a
+  file that is there but marked `assume-unchanged` or `skip-worktree`; commits and stashes of a nested worktree's
+  submodules, which git keeps in the worktree's registration, outside the folder.
+- **A repository's own folder is walked too,** since worktrees are kept in bare clones and in `.git`.
+- **A limit of 10 seconds** for the whole look, which holds the card lane; git still running then is ended, and what is left
+  couldn't be checked. Forty repositories take about 4 seconds.
+- **Git starts in the home folder,** never in the repository: Windows looks for `git` there first, and a path of 260
+  characters or more crashed the server. `runGit` also listens to its pipes' errors now, which was the crash itself.
+- **The story's own files are looked at again** after the look inside, right before git's removal.
+- **Merge and Accept refusals wrap** in the row by the same CSS rule as the note. Stop's is BUG-96.
+- **Every folder is read,** `node_modules` too, since nothing says a repository there isn't someone's. Links and junctions
+  aren't followed. 40,000 files in 8,000 folders took 0.5 to 0.7 s. Few folders and repositories are read at once, so the
+  server isn't held up: asking 8 repositories at once stopped its event loop for 100 ms, and 2 at once for 30 ms.
+- **Git in a repository Featra doesn't own** (`foreign-git.ts`): its config can name programs that `git status` runs.
+  fsmonitor, hooks and every filter it names are turned off from the environment, which wins over its config; nothing
+  is fetched and no lock is taken, so its index isn't rewritten. With filters off, a file they change (Git LFS) can count
+  as changed when git has to read it again: the folder then stays though it needn't.
+- **`--git-dir` is always given:** with a broken `.git`, git would look further up and answer for the story instead.
+- **Rejected:** skipping `node_modules` by name; refusing the merge; deleting the rest of the folder around the work.
+- **Gaps that stay:** work made between the look and git's deletion is lost. Ignored files aren't counted, nor commits only a
+  reflog has. A remote is believed as last fetched, and so is a ref written by hand under `refs/remotes/`.
+- **Fail-first:** on the old code 23 of the 36 new server tests failed, each because the work was deleted or not listed. The
+  other 13 say what should still go. For the review, 20 of the 53 tests in `worktree-remove-nested.test.ts` failed on the
+  reviewed code, one more there for the autostash, and tests for the late file, the long path, the time limit and a filter
+  with no name.
+- ADRs 0034 and 0035 are amended; no new one.

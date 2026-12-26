@@ -53,6 +53,8 @@ export interface GitOptions {
   env?: Record<string, string>;
   /** Text written to git's standard input. */
   input?: string;
+  /** Ends git when it aborts; the run then rejects. */
+  signal?: AbortSignal;
 }
 
 /** A lock file named in quotes, as git's "Unable to create '….lock'" does in every language it speaks. */
@@ -228,13 +230,21 @@ export function runGit(command: string, dir: string, args: string[], options: Gi
     const child = execFile(
       command,
       args,
-      { cwd: dir, env: { ...gitEnv(), ...options.env }, windowsHide: true, maxBuffer: MAX_OUTPUT },
+      {
+        cwd: dir,
+        env: { ...gitEnv(), ...options.env },
+        windowsHide: true,
+        maxBuffer: MAX_OUTPUT,
+        signal: options.signal,
+      },
       (err, stdout, stderr) => {
         if (err && isRecord(err) && err.code === "ENOENT") return reject(new Error(GIT_MISSING));
         if (err && typeof err.code !== "number") return reject(err);
         resolve({ code: typeof err?.code === "number" ? err.code : 0, stdout, stderr });
       },
     );
+    // A git that ends early, or never starts, breaks its pipes: the run's own end says so, and unheard they'd crash.
+    for (const pipe of [child.stdin, child.stdout, child.stderr]) pipe?.on("error", () => {});
     if (options.input !== undefined) child.stdin?.end(options.input);
   });
 }

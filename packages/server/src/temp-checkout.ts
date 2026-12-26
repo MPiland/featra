@@ -92,7 +92,8 @@ async function sweepOwnerFiles(prefix: string): Promise<void> {
 /** Removes a checkout: git's worktree, then whatever is left of its folder. */
 export async function removeCheckout(git: MergeGit, checkout: TempCheckout | null): Promise<void> {
   if (!checkout) return;
-  await git.removeFolder(checkout.top, checkout.folder);
+  // Featra's own, in the temp folder: only the project's commands write there, and nobody works in it (BUG-93).
+  await git.removeFolder(checkout.top, checkout.folder, { mayLose: "any" });
   await rm(checkout.folder, { recursive: true, force: true }).catch(() => {});
   await rm(ownerFileOf(checkout.folder), { force: true }).catch(() => {});
   live.delete(checkout.folder);
