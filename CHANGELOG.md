@@ -54,6 +54,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - With auto-merge on, a story whose folder was in the middle of a rebase waited without saying so. The Dev Lead is now told once what it's waiting for.
 - A long message about why Start, Stop or Resume was refused ran past the edge of the story's row, its card and its chat, and why Accept or Merge was refused was squeezed into a narrow column beside the button. It now has lines of its own and wraps, so you can read all of it.
 - While a chat was still loading, a screen reader might not announce an error in it, such as why a message wasn't sent or a merge was refused. Only the message list counts as loading now.
+- When a file or folder in the way stopped you from starting, stopping, resuming, holding, accepting, merging or abandoning a story, the reason was the system's own error text. Featra now says which file or folder it is and what to do about it. An error it doesn't recognise still shows the original words.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

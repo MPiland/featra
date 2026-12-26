@@ -14,7 +14,8 @@ import { openView } from "./nav.ts";
 /**
  * STORY-9: the user starts a story of a started feature from its row in Work. The real app, its real local server, the
  * real MCP process and real git; only the platform and the agent are faked (agent.ts), as in start-feature.spec.ts.
- * A Start that git refuses says why in the row, all of it readable (BUG-96); then it works once the cause is gone.
+ * A Start that git refuses says why in the row, all of it readable (BUG-96), in plain words, not git's own: what is in
+ * the way and what to do (BUG-103). Then it works once the cause is gone.
  * The session appears nested in the sidebar, in its own worktree, and the row shows its agent and model.
  */
 test("Start on a story row makes its worktree, nests the session in the sidebar, and the row shows its agent and model", async () => {
@@ -45,14 +46,18 @@ test("Start on a story row makes its worktree, nests the session in the sidebar,
 
     // BUG-96: a folder where the worktree goes is in the way. The reason names it, and wraps inside the row.
     const story = (await start.getAttribute("aria-label"))!.replace("Start ", "");
-    const inTheWay = join(repo.dir, ".claude", "worktrees", `${story}-draft-a-feature`);
+    const name = `${story}-draft-a-feature`;
+    const inTheWay = join(repo.dir, ".claude", "worktrees", name);
     await mkdir(inTheWay, { recursive: true });
     await writeFile(join(inTheWay, "notes.txt"), "not Featra's\n");
     const before = await boxOf(start);
     await start.click();
-    await expect(row.getByRole("alert")).toContainText("already exists", { timeout: 30_000 });
+    const refusal = row.getByRole("alert");
+    await expect(refusal).toContainText(`Couldn't start ${story}.`, { timeout: 30_000 });
+    await expect(refusal).toContainText(`${name} already exists. Move or rename it, then try again.`);
+    await expect(refusal).not.toContainText(/fatal|git worktree failed|Preparing/);
     await refusalFits({ app, page }, nameCell(row), start, before);
-    await uxShot(page, "bug-96-start-refused", row.getByRole("alert"));
+    await uxShot(page, "bug-96-start-refused", refusal);
     await rm(inTheWay, { recursive: true });
 
     await start.click();
@@ -60,6 +65,7 @@ test("Start on a story row makes its worktree, nests the session in the sidebar,
 
     // The worktree is where Claude keeps them, on the story's own branch, cut from the feature's.
     const { branch, id, folder } = await awaitStoryWorktree(repo.dir, "draft-a-feature");
+    await expect(refusal).toHaveCount(0);
     expect(branch).toMatch(/^featra\/story-\d+-draft-a-feature$/);
     expect(existsSync(folder)).toBe(true);
     expect(git(repo.dir, "status", "--porcelain")).toBe("");

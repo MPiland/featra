@@ -14,8 +14,11 @@ export interface AtomicIo {
   pause?: (ms: number) => Promise<unknown>;
 }
 
+/** How the name of `writeAtomic`'s temporary file ends. */
+export const TEMP_SUFFIX = ".featra-tmp";
+
 /** The temporary file `writeAtomic` writes before it replaces `file`. */
-export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}.featra-tmp`);
+export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}${TEMP_SUFFIX}`);
 
 /**
  * Writes `text` (as UTF-8) to `file` through a temporary file in the same folder. A rename that Windows refuses because a scan

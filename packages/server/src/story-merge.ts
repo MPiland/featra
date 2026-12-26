@@ -38,6 +38,7 @@ import { createMergeGit } from "./merge-git.ts";
 import { githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
+import { plainError } from "./plain-error.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { sendThenRecord } from "./send-then-record.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
@@ -229,6 +230,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   /** The story back in its first active stage, by system, once its session has the files. Throws what the user is told. */
   async function conflicted(dir: string, id: string, into: string, files: string[]): Promise<never> {
     let stage = "";
+    /** Why the card, once the session was told, couldn't be written. */
+    let unwritten: unknown = null;
     const record = async () => {
       const scan = await scanDir(dir);
       const found = ownedIn(scan, id);
@@ -236,22 +239,32 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       if (!found?.root || !config) return false;
       const next = conflictedStory(found.owned.card, config, "system", toIso(now()));
       stage = next.status;
-      await write(fileIn(found.root, found.owned.path), serializeCard(next));
+      await write(fileIn(found.root, found.owned.path), serializeCard(next)).catch((err: unknown) => {
+        unwritten = err;
+        throw err;
+      });
       await scanDir(dir);
       return true;
     };
     const session = chats.storySession(dir, id);
     try {
       if (session === null) throw new Error("The story has no session.");
-      await sendThenRecord({
+      const { recorded } = await sendThenRecord({
         lane,
         open: () => chats.open(session),
         send: () => chats.send(session, conflictMessage(id, into, files)),
         record,
       });
+      if (recorded) unwritten = null;
     } catch (err) {
       log(`${id}'s session couldn't be told its merge conflicted: ${err instanceof Error ? err.message : String(err)}`);
       await lane.exclusive(record);
+      unwritten = null;
+    }
+    if (unwritten !== null) {
+      const why = plainError(unwritten);
+      log(`${id}'s card couldn't be moved back after its merge conflicted: ${why.detail ?? why.message}`);
+      throw new StoryRefusal(MERGE_MESSAGES.conflictNotMoved(id, files, why.message), "conflict");
     }
     throw new StoryRefusal(MERGE_MESSAGES.conflict(id, files, stage), "conflict");
   }

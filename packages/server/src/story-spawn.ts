@@ -30,9 +30,10 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { fileIn, writeAtomic } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { StoryPrep } from "./chat-stories.ts";
-import { busyDetail, failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
 import { REMOVE_NOTES } from "./merge-git.ts";
 import { moveRefs, mustMove } from "./own-commits.ts";
+import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 import { removeWorktree } from "./worktree-remove.ts";
 
@@ -227,8 +228,8 @@ export function createStorySpawn({
     } catch (err) {
       remains.push(...(await rollback()));
       if (err instanceof ApiError) throw err;
-      const why = err instanceof Error ? err.message : String(err);
-      throw new ApiError(SPAWN_MESSAGES.failed(input.story, why, remains), busyDetail(err));
+      const why = plainError(err);
+      throw new ApiError(SPAWN_MESSAGES.failed(input.story, why.message, remains), why.detail);
     }
   }
 

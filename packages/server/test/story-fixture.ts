@@ -91,9 +91,12 @@ export async function storyWorld({
   checkTimers,
 }: WorldOptions = {}) {
   const allowed = createAllowedProjects();
+  /** What the server and its services wrote to the host's log. */
+  const logged: string[] = [];
+  const log = (message: string) => void logged.push(message);
   const services = createServices({
     allowed,
-    log: () => {},
+    log,
     now: () => clockNow,
     claude: claude.deps,
     mcpEntry: fileURLToPath(import.meta.url),
@@ -131,7 +134,7 @@ export async function storyWorld({
     token: TOKEN,
     api: services.api,
     agents: services.agents,
-    log: () => {},
+    log,
   });
   services.agents.setPort(server.port);
   const clients: Client[] = [];
@@ -208,6 +211,7 @@ export async function storyWorld({
     drafter,
     allowed,
     claude,
+    logged,
     services,
     window,
     open,
