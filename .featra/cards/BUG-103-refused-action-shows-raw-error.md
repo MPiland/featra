@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: high
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-103-plain-refusals
+pr: https://github.com/MPiland/featra/pull/189
 created: 2026-12-26T18:31:40Z
 history:
   - at: 2026-12-26T18:31:40Z
