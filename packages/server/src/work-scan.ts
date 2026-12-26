@@ -2,6 +2,7 @@
  * One pass over a repository: collect every copy, resolve owners, build the Work list, and record the owners in the
  * index. Indexes stay open per repository (by git common dir) until the scanner closes.
  */
+import { existsSync } from "node:fs";
 import {
   buildWorkList,
   DEFAULT_CONFIG,
@@ -22,6 +23,8 @@ export interface Scan {
   collected: Collected;
   resolution: Resolution;
   list: WorkList;
+  /** The cards whose owner is a worktree git lists but whose folder isn't there, by ID, with that folder (BUG-102). */
+  away: ReadonlyMap<string, string>;
 }
 
 export interface Scanner {
@@ -74,17 +77,22 @@ export interface ScannerOptions {
 
 export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOptions = {}): Scanner {
   const deletions = new WeakMap<GitState, Map<string, boolean>>();
-  /** The copies resolved, leaving out the cards their owner deleted. */
-  const resolve = async (collected: Collected): Promise<Resolution> => {
+  /** The copies resolved, leaving out the cards their owner deleted, and the cards whose owner's folder is missing. */
+  const resolve = async (collected: Collected): Promise<{ resolution: Resolution; away: Map<string, string> }> => {
     const first = resolveCopies(collected.copies, collected.state);
+    const away = new Map<string, string>();
     // An owner whose file can't be read is mid-write or broken, never deleted: the card stays shown (BUG-24).
     const lost = orphans(first).filter((o) => !o.ownerUnread);
-    if (!lost.length) return first;
+    if (!lost.length) return { resolution: first, away };
+    for (const owned of lost) {
+      const folder = collected.roots.get(locationKey(owned.owner));
+      if (folder !== undefined && !existsSync(folder)) away.set(owned.card.id, folder);
+    }
     const seen = deletions.get(collected.git) ?? new Map<string, boolean>();
     deletions.set(collected.git, seen);
     const gone = new Set<string>();
     for (const owned of lost) if (await deletedAtOwner(git, collected.git, owned, seen)) gone.add(owned.card.id);
-    return gone.size ? resolveCopies(collected.copies, collected.state, gone) : first;
+    return { resolution: gone.size ? resolveCopies(collected.copies, collected.state, gone) : first, away };
   };
   const indexes = new Map<string, CardIndex>();
   const indexOf = ({ common }: { common: string }) => {
@@ -102,7 +110,7 @@ export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOption
     const defaults = fallback === undefined ? DEFAULT_CONFIG : { ...DEFAULT_CONFIG, autoMerge: fallback };
     const collected = await collect(dir, { git, index: indexOf, defaults, onPaths }, reuse);
     if (!collected) return null;
-    const resolution = await resolve(collected);
+    const { resolution, away } = await resolve(collected);
     const { config } = collected;
     const list = buildWorkList(
       resolution,
@@ -120,7 +128,7 @@ export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOption
         path: c.path,
       })),
     );
-    return { collected, resolution, list };
+    return { collected, resolution, list, away };
   };
   const scan: Scanner["scan"] = (dir, reuse, onPaths) => {
     const running = scanNow(dir, reuse, onPaths);

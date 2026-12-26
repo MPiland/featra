@@ -70,6 +70,9 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   also when git lists the folder on no branch. If that can't be read, it is refused too. Auto-merge waits and tries
   again on a timer, as nothing watched changes. The Dev Lead is told once for each reason and commit; it isn't a
   `StoryRefusal`, so it isn't recorded on the card.
+- **A missing folder is named.** (Amended 2026-12-26, BUG-102.) Git keeps a worktree whose folder was deleted, or whose
+  drive is away, and its branch stays taken. The merge waits and says which folder is missing and what to do: bring it
+  back, or run `git worktree remove` for it. Featra never does that itself.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send

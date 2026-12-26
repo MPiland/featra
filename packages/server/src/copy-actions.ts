@@ -2,7 +2,8 @@
  * What the user can do with a stale copy (ADR 0016): apply its edit to the owner's card, or discard it. Both run in
  * the card lane, rescan first and act only on a copy that is still stale. Apply works out the owner's new card before
  * writing anything, so a refusal leaves every file as it was; then it writes the owner atomically, puts the stale copy
- * back as git has it, and scans again so watchers hear the change.
+ * back as git has it, and scans again so watchers hear the change. Git has the copy ready before the owner is written,
+ * so the copy follows at once and is never missing (BUG-95). A copy edited since the scan is left, and said.
  */
 import {
   applyCopyEdit,
@@ -16,9 +17,12 @@ import {
   type Card,
   type CopyActionResult,
 } from "@featra/work-format";
+import { ApiError } from "./api-error.ts";
 import { fileIn, writeAtomic, type AtomicIo } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
+import { onDisk } from "./checkout-files.ts";
 import { locationKey } from "./collect.ts";
+import { LOOK_MESSAGES } from "./feature-look.ts";
 import type { RepoGit } from "./repo-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -45,13 +49,22 @@ const GONE: CopyActionResult = { ok: false, error: "That copy has no changes now
 const UNREAD: CopyActionResult = { ok: false, error: "The owner's copy can't be read. Fix it first." };
 
 export function createCopyActions({ git, scan: scanDir, now, lane = createCardLane(), io }: CopyActionDeps) {
-  const restore = (scan: Scan, root: string, location: Parameters<typeof copyKey>[0], path: string) =>
-    git.restore(root, path, scan.collected.headTexts.get(copyKey(location, path)) != null);
+  /** Puts the stale copy back as git has it, after `first`, unless it was edited since the scan. */
+  const restore = (
+    { scan, root, stale, copy }: NonNullable<ReturnType<typeof findStale>>,
+    first?: () => Promise<void>,
+  ) =>
+    git.restore(root, stale.path, scan.collected.headTexts.get(copyKey(stale.location, stale.path)) != null, {
+      first,
+      look: async () => {
+        if ((await onDisk(fileIn(root, stale.path))) !== copy.text) throw new ApiError(LOOK_MESSAGES.changed);
+      },
+    });
 
   async function apply(dir: string, key: string): Promise<CopyActionResult> {
     const found = findStale(await scanDir(dir), key);
     if (!found) return GONE;
-    const { scan, stale, copy, root } = found;
+    const { scan, stale, copy } = found;
     const ownerRoot = scan.collected.roots.get(locationKey(stale.owner));
     if (!ownerRoot) {
       return {
@@ -74,8 +87,8 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
     const result = applyCopyEdit(base, copy.card, ownerCopy?.card ?? null, "user", toIso(now()));
     if (!result.ok) return result;
     try {
-      await writeAtomic(fileIn(ownerRoot, ownerCopy?.path ?? stale.path), serializeCard(result.card), io);
-      await restore(scan, root, stale.location, stale.path);
+      const owner = fileIn(ownerRoot, ownerCopy?.path ?? stale.path);
+      await restore(found, () => writeAtomic(owner, serializeCard(result.card), io));
     } catch (err) {
       return { ok: false, error: `Can't apply the copy: ${errorMessage(err)}` };
     }
@@ -87,7 +100,7 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
     const found = findStale(await scanDir(dir), key);
     if (!found) return GONE;
     try {
-      await restore(found.scan, found.root, found.stale.location, found.stale.path);
+      await restore(found);
     } catch (err) {
       return { ok: false, error: `Can't discard the copy: ${errorMessage(err)}` };
     }

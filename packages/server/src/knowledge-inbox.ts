@@ -29,8 +29,9 @@ import {
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
+import { needFolder } from "./folder-missing.ts";
 import type { runGit } from "./git-run.ts";
 import { branchTip, sessionOf, landedOf, type BranchTip } from "./knowledge-branch.ts";
 import { readKnowledge } from "./knowledge-copy.ts";
@@ -127,10 +128,13 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const landed = found ? landedOf(found.owned) : null;
-    if (!scan || !landed || !itemOf(dir, landed, scan.collected.config)) throw new ApiError(MESSAGES.gone(id));
+    if (!scan || !landed || !itemOf(dir, landed, scan.collected.config)) {
+      throw new ApiError(awayFor(scan, id) ?? MESSAGES.gone(id));
+    }
     const { path } = landed;
     const at = await branchTip(git, scan, landed, MESSAGES.noBranch);
     const checkout = await git.checkoutOf(at.top, at.branch);
+    if (checkout !== null) needFolder(checkout);
     if (checkout !== null && (await git.uncommitted(checkout, "")).includes(path)) {
       throw new ApiError(MESSAGES.edited(id));
     }

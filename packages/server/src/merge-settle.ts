@@ -15,6 +15,7 @@ import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
+import { FolderMissing } from "./folder-missing.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { logIfSlow, timed } from "./slow-log.ts";
 import type { Scan } from "./work-scan.ts";
@@ -91,10 +92,14 @@ export async function cardOnBranch(
       : [local, remoteTip];
   const message = cardMessage(card.id, into);
   const made = await git.mergeCommit(top, { parents, path: card.path, text: card.text, message });
-  // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34).
-  if ("conflicts" in made || !(await busyAs(git.publish(top, into, made.commit, local), false))) {
-    return SETTLE_NOTES.feature(into);
-  }
+  if ("conflicts" in made) return SETTLE_NOTES.feature(into);
+  // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34);
+  // so is a missing folder, which is named (BUG-102).
+  const why = await busyAs(git.publish(top, into, made.commit, local), false).catch((err: unknown) => {
+    if (err instanceof FolderMissing) return err.message;
+    throw err;
+  });
+  if (why !== true) return why || SETTLE_NOTES.feature(into);
   const ahead = await git.git(top, ["rev-list", "--count", `${remoteTip}..${made.commit}`]);
   const commits = Number(ahead.stdout.trim());
   return { ahead: ahead.code === 0 && commits > 0 ? commits : null };

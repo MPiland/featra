@@ -34,12 +34,12 @@ import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
-import { githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
+import { FolderWait, githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { sendThenRecord } from "./send-then-record.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
-import { FolderWait, storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
+import { storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface StoryMergeDeps extends GithubPrDeps {

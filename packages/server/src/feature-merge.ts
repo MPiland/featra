@@ -36,7 +36,7 @@ import type { Judged } from "./feature-facts.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
-import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
+import { lookAtLanded, needLook, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { githubNeeded, GithubWait } from "./merge-route.ts";
@@ -89,8 +89,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
    * finished, every story and bug under it Done or Cancelled; throws why not.
    */
   async function ready(dir: string, id: string, approve: boolean): Promise<FeatureLook> {
-    const look = await lookAt(git, await scanDir(dir), id);
-    if (!look) throw new ApiError(FEATURE_END_MESSAGES.noBranch(id));
+    const look = await needLook(git, await scanDir(dir), id);
     if (!approve && !acceptedFeature(look.card)) throw new ApiError(FEATURE_END_MESSAGES.notAccepted(id));
     const cards = look.scan.resolution.cards.map((c) => c.card);
     const why = approve

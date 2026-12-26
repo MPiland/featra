@@ -5,6 +5,7 @@
  * merge brings does, and is found here before anything is done.
  */
 import type { FeatureLook } from "./feature-look.ts";
+import { needFolder } from "./folder-missing.ts";
 import type { MergeGit } from "./merge-git.ts";
 
 /**
@@ -14,6 +15,7 @@ import type { MergeGit } from "./merge-git.ts";
 export async function baseInTheWay(git: MergeGit, look: FeatureLook, from: string, to: string[]): Promise<string[]> {
   const checkout = await git.checkoutOf(look.top, look.base);
   if (checkout === null) return [];
+  needFolder(checkout);
   const local = await git.uncommitted(checkout, "");
   if (local.length === 0) return [];
   const touched = new Set([look.path]);

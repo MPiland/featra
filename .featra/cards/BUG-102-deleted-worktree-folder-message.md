@@ -30,11 +30,11 @@ open in another folder. Neither says how to get on.
 
 ## Acceptance criteria
 
-- [ ] When the folder that has a branch isn't there, Merge says which folder is missing and what to do: bring it back, or
+- [x] When the folder that has a branch isn't there, Merge says which folder is missing and what to do: bring it back, or
       remove the worktree
-- [ ] Starting a story on such a branch says the same, not that it is open in another folder
-- [ ] A worktree whose folder is only away is never forgotten by Featra on its own
-- [ ] A regression test with real git fails before the fix
+- [x] Starting a story on such a branch says the same, not that it is open in another folder
+- [x] A worktree whose folder is only away is never forgotten by Featra on its own
+- [x] A regression test with real git fails before the fix
 
 ## Notes
 
@@ -45,3 +45,9 @@ open in another folder. Neither says how to get on.
 - By reading only: starting a story says its branch "is open in another folder" (`SPAWN_MESSAGES.inUse`,
   `story-spawn.ts`). A full Merge or start wasn't run.
 - The remedy is `git worktree remove <folder>`, which drops only that worktree.
+- Fixed with BUG-95. One message names the folder and says what to do (`folder-missing.ts`): for Merge, starting a story,
+  Accept, saving a card, ending a feature and the Inbox's knowledge. Accept and saving a card said only "is gone" too.
+- Proved on real git by `folder-missing.test.ts`, `feature-folder-missing.test.ts`, `story-spawn-edge.test.ts` and
+  `knowledge-inbox.test.ts`; ADR 0034 amended.
+- Gaps: a card whose own folder is missing still leaves the Work list, so the message is seen only from a view that was
+  already open, or from a session. Abandon still says "That card is gone."

@@ -5760,3 +5760,20 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   locks, and the rest reads. With the user's `core.fsmonitor` on, git makes folders there, and those don't count.
 - **Fail-first:** the user's worktrees were "not a git repository" once their folders were back; the index was rewritten.
   That Featra's own are still forgotten passed before too; only their owner files stayed behind.
+
+## 2026-12-26 — BUG-95, BUG-102: putting a stale copy back, and a worktree whose folder is missing
+
+- **A stale copy is put back with a rename (ADR 0016 amended).** `git restore` deletes the file before it writes it. Git
+  now writes the committed version in a temporary folder of the checkout, so its filters, line endings and file mode
+  still count, and Featra renames it into place. The folder is at the top of the checkout, not beside the card, because
+  of Windows' path limit.
+- **The owner is written after git is ready**, so a git that is refused changes neither file. An edit the user makes
+  meanwhile is kept, and they are asked to try again.
+- **A missing folder is named, with what to do:** bring it back, or run `git worktree remove` for it. One message for
+  Merge, starting a story, Accept, saving a card, ending a feature, and the Inbox's knowledge. Featra never runs that
+  command itself: the folder may only be on a drive that isn't there.
+- **A merge that finds the folder missing waits**, as one in the middle of a rebase does. It isn't refused for good,
+  because the folder can come back without a new commit.
+- **A merge on GitHub isn't stopped by it.** The pull request merges, and the message says what is left on this computer.
+- **What stays:** a card whose owner's folder is missing still leaves the Work list, so the user sees the message only
+  from a view that was already open, or from a session. Showing such a card would be a change of its own.

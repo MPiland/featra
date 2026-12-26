@@ -21,6 +21,7 @@ import {
 import { writeAtomic } from "./atomic-write.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
+import { folderMissing } from "./folder-missing.ts";
 import type { Scan } from "./work-scan.ts";
 
 export { writeAtomic, type AtomicIo } from "./atomic-write.ts";
@@ -57,6 +58,12 @@ export function ownedIn(scan: Scan | null, id: string) {
   return { owned, root: own ? (scan.collected.roots.get(locationKey(owned.owner)) ?? null) : null };
 }
 
+/** What the user is told of card `id` when its owner's folder is missing (BUG-102); null when it isn't. */
+export function awayFor(scan: Scan | null, id: string): string | null {
+  const folder = scan?.away.get(id);
+  return folder === undefined ? null : folderMissing(folder);
+}
+
 /** The pane's view of card `id` in `scan`, or null when there is no such card. */
 export function cardViewIn(scan: Scan | null, id: string, checks?: CardChecks, prState?: CardPr): CardView | null {
   const found = ownedIn(scan, id);
@@ -72,8 +79,9 @@ export function createCardActions({ scan: scanDir, now, lane = createCardLane(),
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const view = viewOf(scan, dir, id);
-    if (!scan || !found || !view) return { ok: false, error: "That card is gone.", view: null };
-    if (view.readOnly || !found.root) return { ok: false, error: view.readOnly ?? "Can't edit it here.", view };
+    const away = awayFor(scan, id);
+    if (!scan || !found || !view) return { ok: false, error: away ?? "That card is gone.", view: null };
+    if (view.readOnly || !found.root) return { ok: false, error: away ?? view.readOnly ?? "Can't edit it here.", view };
     const result = applyCardEdit(found.owned.card, edit, contextOf(scan), "user", toIso(now()));
     if (!result.ok) return { ...result, view };
     if (result.card === found.owned.card) return { ok: true, view };
