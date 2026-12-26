@@ -96,6 +96,7 @@ export const REPO_OVERRIDES = [
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
   "GIT_COMMON_DIR",
   "GIT_PREFIX",
+  "GIT_CONFIG",
 ];
 
 /** The environment without git's repository overrides, so git works on the folder it runs in. */

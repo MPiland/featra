@@ -1,21 +1,22 @@
 /**
  * What tools, agents and people put inside a story's folder, for the BUG-93 tests: places with work that exists nowhere
- * else, and places without.
+ * else, and places without. Those that turn on what a repository has recorded of its remotes are in `nested-records.ts`.
  */
 import { existsSync } from "node:fs";
-import { mkdir, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   bareWithWorktree,
   clone,
-  cloneWithTag,
-  cloneWithTopic,
+  gone,
   init,
   submodule,
   text,
   worktree,
+  worktreeInMerge,
+  worktreeInPatch,
   worktreeInRebase,
+  worktreeOutside,
   type Make,
   type Site,
 } from "./nested-site.ts";
@@ -112,103 +113,6 @@ export const WITH_WORK: [name: string, make: Make, named: string][] = [
     },
     ".claude/nested/.git/mine/x (1 file)",
   ],
-  // A fetch that brought nothing from a remote.
-  [
-    "a clone that fetched its own branch",
-    async (s) => (await cloneWithTopic(s), s.repo.git(s.dir, "fetch", "-q", ".", "topic")),
-    ".claude/nested (1 commit)",
-  ],
-  [
-    "a clone that pulled its own branch",
-    async (s) => (await cloneWithTopic(s), s.repo.git(s.dir, "pull", "-q", ".", "topic")),
-    ".claude/nested (1 commit)",
-  ],
-  [
-    "a clone that pulled from another clone, since deleted",
-    async (s) => {
-      await clone(s);
-      const other = join(s.repo.root, "other");
-      await clone({ ...s, dir: other });
-      s.repo.commit(other, "mine");
-      s.repo.git(s.dir, "pull", "-q", other, "main");
-      await rm(other, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-    },
-    ".claude/nested (1 commit)",
-  ],
-  // Refs that a fetch writes, and the user too.
-  [
-    "a clone that fetches all tags, with a commit and a tag on it",
-    async (s) => {
-      await clone(s);
-      s.repo.git(s.dir, "config", "--add", "remote.origin.fetch", "+refs/tags/*:refs/tags/*");
-      s.repo.commit(s.dir, "mine");
-      s.repo.git(s.dir, "tag", "mine");
-    },
-    ".claude/nested (1 commit)",
-  ],
-  [
-    "a clone that fetches onto its own branches, with a commit",
-    async (s) => {
-      await clone(s);
-      s.repo.git(s.dir, "config", "remote.origin.fetch", "+refs/heads/*:refs/heads/*");
-      s.repo.commit(s.dir, "mine");
-    },
-    // Nothing tells its commits from those it got, but the one it was cloned at.
-    ".claude/nested (1 commit)",
-  ],
-  [
-    "a mirror with a commit pushed only to it",
-    async (s) => {
-      await clone(s, "--mirror");
-      const from = join(s.repo.root, "from");
-      s.repo.git(s.repo.root, "clone", "-q", s.dir, from);
-      s.repo.commit(from, "mine");
-      s.repo.git(from, "push", "-q", "origin", "main");
-    },
-    ".claude/nested (4 commits)",
-  ],
-  [
-    "a mirror and a clone of it, as SwiftPM keeps them: the mirror doesn't say what it got",
-    async (s) => {
-      await clone(s, "--mirror");
-      await clone({ ...s, url: pathToFileURL(s.dir).href, dir: `${s.dir}-checkout` });
-    },
-    ".claude/nested (3 commits), .claude/nested-checkout (3 commits)",
-  ],
-  [
-    "a clone that pushes to a bare repository in the folder",
-    async (s) => {
-      await clone(s);
-      const beside = `${s.dir}-beside`;
-      s.repo.git(s.folder, "init", "-q", "--bare", beside);
-      s.repo.git(s.dir, "config", "remote.origin.pushurl", beside);
-      s.repo.commit(s.dir, "mine");
-      s.repo.git(s.dir, "push", "-q", "origin", "main");
-    },
-    ".claude/nested (4 commits), .claude/nested-beside (3 commits)",
-  ],
-  // A tag that says nothing of where its commit was made.
-  [
-    "a clone with a commit only a tag has, made in a worktree since removed",
-    (s) => cloneWithTag(s, true),
-    ".claude/nested (1 commit)",
-  ],
-  [
-    "a clone that keeps no logs, with a commit only a tag has",
-    (s) => cloneWithTag(s, false),
-    ".claude/nested (1 commit)",
-  ],
-  [
-    "a clone with such a tag that git has packed since",
-    async (s) => {
-      await cloneWithTag(s, true);
-      s.repo.git(s.dir, "pack-refs", "--all");
-      const later = new Date("2100-01-01");
-      await utimes(join(s.dir, ".git", "packed-refs"), later, later);
-    },
-    // The remote's own tag that is on no branch can't be told from it any more.
-    ".claude/nested (2 commits)",
-  ],
   [
     "a clone with a stash whose log is gone",
     async (s) => {
@@ -243,7 +147,48 @@ export const WITH_WORK: [name: string, make: Make, named: string][] = [
   [
     "a worktree in a rebase that put its changes aside, where git shows none",
     worktreeInRebase,
-    ".claude/nested (unfinished rebase or merge)",
+    ".claude/nested (unfinished merge or update)",
+  ],
+  [
+    "a worktree in a merge that put its changes aside, where git shows none",
+    worktreeInMerge,
+    ".claude/nested (unfinished merge or update)",
+  ],
+  ["a worktree with a patch that didn't apply", worktreeInPatch, ".claude/nested (unfinished merge or update)"],
+  [
+    "a worktree with a commit that only a ref of its own has, which goes with it",
+    async (s) => {
+      await worktree(s, "--detach");
+      s.repo.commit(s.dir, "mine");
+      s.repo.git(s.dir, "update-ref", "refs/worktree/mine", "HEAD");
+    },
+    ".claude/nested (1 commit)",
+  ],
+  // A repository that a worktree somewhere else can't do without (BUG-98).
+  [
+    "a clone with a worktree outside the folder",
+    async (s) => {
+      await clone(s);
+      const outside = await worktreeOutside(s);
+      await text(outside);
+      s.repo.git(outside, "add", "wip.txt");
+    },
+    ".claude/nested (needed by 1 folder elsewhere)",
+  ],
+  [
+    "a bare clone with a worktree outside the folder",
+    async (s) => (await bareWithWorktree(s, "--no-tags"), worktreeOutside(s)),
+    ".claude/nested (needed by 1 folder elsewhere)",
+  ],
+  [
+    "a clone with a locked worktree that is away, as on a drive that isn't plugged in",
+    async (s) => {
+      await clone(s);
+      const outside = await worktreeOutside(s);
+      s.repo.git(s.dir, "worktree", "lock", outside);
+      await gone(outside);
+    },
+    ".claude/nested (needed by 1 folder elsewhere)",
   ],
   [
     "a worktree somebody locked",
@@ -287,6 +232,10 @@ export const CLEAN: [name: string, make: Make][] = [
   ],
   ["a worktree on a branch of its own", (s) => worktree(s, "-b", "done")],
   ["a worktree on a detached HEAD that a branch has", (s) => worktree(s, "--detach")],
+  [
+    "a clone with a worktree outside the folder that is gone",
+    async (s) => (await clone(s), gone(await worktreeOutside(s))),
+  ],
   ["a new, empty repository", init],
   ["a submodule", submodule],
   [
@@ -305,7 +254,7 @@ export const CLEAN: [name: string, make: Make][] = [
 export async function goneSubmodule(site: Site) {
   const sub = await submodule(site);
   site.repo.commit(sub, "mine");
-  await rm(sub, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  await gone(sub);
   await mkdir(sub);
   site.repo.git(site.folder, "add", "-A");
   if (existsSync(join(sub, ".git"))) throw new Error("The submodule's folder is still there.");

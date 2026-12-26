@@ -44,10 +44,10 @@ export async function mergeRoutes(
 }
 
 /**
- * A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). Its message is for the
- * user's click, which isn't tried again; `retrying` is for a merge Featra makes itself, which is.
+ * A merge that waits for something other than the item's own commits. Its message is for the user's click, which isn't
+ * tried again; `retrying` is for a merge Featra makes itself, which is.
  */
-export class GithubWait extends ApiError {
+export class MergeWait extends ApiError {
   readonly retrying: string;
   /** Whether it may pass with nothing for the user to do, so it is tried again soon. */
   readonly passes: boolean;
@@ -57,6 +57,9 @@ export class GithubWait extends ApiError {
     this.passes = passes;
   }
 }
+
+/** A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). */
+export class GithubWait extends MergeWait {}
 
 /** The merge waits on `need`. */
 export const githubNeeded = (need: GithubNeed) =>

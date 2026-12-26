@@ -171,9 +171,9 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   /**
    * Removes a merged story's worktree and its local branch, which must be in `into`'s history. What can't go stays,
    * and is said. A worktree with uncommitted changes besides its card (`card`) stays whole, branch too, so `--force`
-   * only ever discards the card, which the feature branch has. So does one with
-   * unsaved work in a repository or worktree inside it (BUG-93): only the other files git ignores are left to lose.
-   * The branch doesn't wait for a folder that is still in use once git let the worktree go (BUG-90).
+   * only ever discards the card, which the feature branch has. So does one with unsaved work in a repository or
+   * worktree inside it (BUG-93) or in its own unfinished rebase or merge (BUG-98): only the other files git ignores
+   * are left to lose. The branch doesn't wait for a folder that is still in use once git let the worktree go (BUG-90).
    */
   async function removeStory(
     top: string,
