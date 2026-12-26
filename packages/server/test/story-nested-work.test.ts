@@ -11,6 +11,7 @@ import { runGit } from "../src/git-run.ts";
 import { REMOVE_NOTES } from "../src/merge-git.ts";
 import { card } from "./card-repo.ts";
 import { isRemoval } from "./held-folder.ts";
+import { mergePuttingAside } from "./nested-site.ts";
 import { abandonWorld, FEATURE_BRANCH, STORY_BRANCH } from "./story-abandon-world.ts";
 import { startStory2 } from "./story-start.ts";
 
@@ -42,6 +43,46 @@ async function worktree(folder: string) {
   w.repo.git(w.repo.main, "worktree", "add", "-q", "-b", "wip", folder);
   await writeFile(join(folder, "wip.txt"), "mine\n");
 }
+
+/** STORY-1's file changed, and put aside by a merge of its own that isn't finished, so git shows no change. */
+async function putAside() {
+  await writeFile(join(w.tree, "work.txt"), "changed\n");
+  mergePuttingAside(w.repo, w.tree);
+}
+const OWN = "the story itself (unfinished merge or update)";
+
+describe("a story whose own merge put its changes aside (BUG-98)", () => {
+  it.each([
+    ["before it was merged", false],
+    ["by a turn that ran while it was merged", true],
+  ])("merges, and keeps the whole folder and both branches, %s", async (_, meanwhile) => {
+    await start();
+    await m.verified();
+    w.repo.commit(w.tree, "its card");
+    push();
+    m.checked = m.tip(STORY_BRANCH);
+    if (meanwhile) m.onRetire = putAside;
+    else await putAside();
+    await expect(m.merges.merge(w.repo.main, "STORY-1")).resolves.toEqual({
+      remains: [kept(w.tree, OWN), ...branchesStay],
+    });
+    expect(isMerged(parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1")))).toBe(true);
+    expect(w.repo.git(w.tree, "show", "MERGE_AUTOSTASH:work.txt")).toBe("changed");
+  });
+
+  it("says so before it is abandoned, asks again when it appeared since, and removes it once confirmed", async () => {
+    await start();
+    await m.verified();
+    w.repo.commit(w.tree, "its card");
+    const before = await a.check();
+    await putAside();
+    await expect(a.abandon(true, before.token)).rejects.toThrow(ABANDON_MESSAGES.changed("STORY-1"));
+    const warning = await a.check();
+    expect(warningLines(warning).risks).toContain(`Work in its folder that may not be saved anywhere else: ${OWN}`);
+    await expect(a.abandon(true, warning.token)).resolves.toMatchObject({ remains: [] });
+    expect(a.treeExists()).toBe(false);
+  });
+});
 
 describe("merging a story with other work inside its folder", () => {
   it("merges, keeps the whole folder and both branches, and says what it holds (AC1, AC2)", async () => {

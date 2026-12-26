@@ -27,7 +27,17 @@ const GIT_DIR = ["head", "objects", "refs"] as const;
 
 const isGone = (err: unknown) => isRecord(err) && (err.code === "ENOENT" || err.code === "ENOTDIR");
 
-/** The repositories in `folder`, whose own `.git` doesn't count. Stops when `signal` does, and says so. */
+/** Once `signal` stops: what a file system that doesn't answer is waited for no longer than. */
+export const stopped = (signal: AbortSignal): Promise<void> =>
+  new Promise((end) => {
+    if (signal.aborted) end();
+    else signal.addEventListener("abort", () => end(), { once: true });
+  });
+
+/**
+ * The repositories in `folder`, whose own `.git` doesn't count. Stops when `signal` does, with what it found by then,
+ * and says so.
+ */
 export async function findRepos(folder: string, signal: AbortSignal): Promise<FoundRepos> {
   const found: FoundRepos = { checkouts: [], gitDirs: [], unread: [], whole: true };
   const visit = async (dir: string): Promise<string[]> => {
@@ -41,9 +51,12 @@ export async function findRepos(folder: string, signal: AbortSignal): Promise<Fo
     return entries.filter((e) => e.isDirectory()).map((e) => join(dir, e.name));
   };
   const next = [folder];
-  while (next.length > 0 && !signal.aborted) {
-    next.push(...(await Promise.all(next.splice(-AT_ONCE).map(visit))).flat());
+  const late = stopped(signal).then(() => null);
+  while (next.length > 0) {
+    const inside = signal.aborted ? null : await Promise.race([Promise.all(next.splice(-AT_ONCE).map(visit)), late]);
+    // A copy: a folder that answers after all would still add to it.
+    if (inside === null) return structuredClone({ ...found, whole: false });
+    next.push(...inside.flat());
   }
-  found.whole = next.length === 0;
   return found;
 }

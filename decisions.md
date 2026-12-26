@@ -5602,3 +5602,35 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   reviewed code, one more there for the autostash, and tests for the late file, the long path, the time limit and a filter
   with no name.
 - ADRs 0034 and 0035 are amended; no new one.
+
+## 2026-12-25 — BUG-98: the rare work in a story's folder that BUG-93 still let go (developer)
+
+- **The story's own rebase or merge that isn't finished** counts like a nested one: git can have put changed files aside in
+  it (`--autostash`), where `git status` shows none. `nestedWork` looks for it last and names it "the story itself", so
+  Merge keeps the folder, and Abandon lists it and asks again when it changed.
+- **Such a story can still be merged,** as before: its commits are all on its branch, and what was put aside stays with the
+  folder. A story in a rebase is refused as having "no folder of its own", since git lists that worktree on no branch.
+  Refusing both by name would be a product choice; it isn't made here.
+- **A repository with a worktree outside the folder stays,** bare or not: that worktree can't do without it. One whose
+  folder is gone doesn't count, unless somebody locked it, which is how git is told that it is only away.
+- **A changed URL was a gap in BUG-93:** settings say where a remote is now, not where its refs came from. The clone's log
+  does, so when that source doesn't stay, no ref under `refs/remotes/` is believed; the last fetch still is, by the URL
+  git wrote with it. A clone from the network, or of a folder that stays, goes as before.
+- **Refs that two remotes write:** when one of them doesn't stay, what it can write isn't believed for the other. Remotes
+  with git's own refspecs don't share any.
+- **Every ordinary bare clone keeps its folder,** mirrors too: it keeps the remote's branches as its own and no log, so
+  nothing says that they came from a remote. Only one set up to fetch into `refs/remotes/` can go.
+- **`GIT_CONFIG`** made `git config --list` read another file, so a nested repository's filters weren't seen and ran. No git
+  that Featra runs gets it now.
+- **In the product's words:** a nested place says "unfinished merge or update" and "needed by 1 folder elsewhere". BUG-93
+  said "unfinished rebase or merge", which the rule against git's words couldn't see, as it wasn't in a copy table.
+- **The time limit covers the walk too:** a `.git` file can name a drive that doesn't answer. What was found by then is
+  named, and the rest couldn't be checked.
+- **Gaps that stay:** a repository that wasn't cloned (`git init`, then a remote) or keeps no log, whose URL was changed
+  without a fetch since: nothing in it says where its refs came from. A repository elsewhere that borrows this one's
+  commits (`git clone --shared` of it): git doesn't tell this one.
+- **Fail-first:** with the old code the new tests failed: the story's own merge, both clones with a worktree outside, the
+  changed URL and the broad refspec all gave `{dropped: true, note: null}`; Abandon's old token was accepted; the filter's
+  settings went unread; and the walk that got no answer ran into the test's own limit. Then each guard was undone on its
+  own, those of BUG-93 that no test needed too, and a test failed each time.
+- ADR 0034 is amended; no new one.

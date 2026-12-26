@@ -6,17 +6,19 @@
  * - In a repository that goes with the folder: its stashes, and every commit that git hasn't recorded as received from a
  *   remote that stays (`received.ts`). A submodule's repository goes too: git keeps it in its worktree's registration.
  * - In a worktree of a repository that stays: the commits on its detached HEAD that no branch or tag there has.
- * - A rebase or merge that isn't finished: git can have put changed files aside in it, and shows none.
+ * - A rebase or merge that isn't finished: git can have put changed files aside in it, and shows none. The story's own
+ *   too, though nothing else of the story is looked at here (BUG-98).
  * - A worktree somebody locked, which is git's way to say that it must stay.
+ * - In a repository that goes: a worktree of it that is somewhere else, which can't do without it (BUG-98).
  *
  * Any doubt counts as work: what git can't answer for, or not in time. Everything is read, never the network, so what a
  * remote lost since the last fetch isn't known. A commit that only a reflog has isn't counted.
  */
 import { createHash } from "node:crypto";
-import { lstat, readFile, realpath, stat } from "node:fs/promises";
+import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { openForeign, type Ask, type Git } from "./foreign-git.ts";
-import { findRepos } from "./nested-repos.ts";
+import { findRepos, stopped } from "./nested-repos.ts";
 import { received, type Received } from "./received.ts";
 
 /** Unsaved work in one repository or worktree. */
@@ -135,8 +137,37 @@ const count = (n: number, one: string, many: string) => (n === 0 ? [] : [`${n} $
 
 const unchecked = ({ path }: Place): NestedWork => ({ path, what: null, key: "unknown" });
 
-/** Where git keeps a rebase or merge that isn't finished, with the changes it put aside (`--autostash`). */
-const UNFINISHED = ["rebase-merge", "rebase-apply", "MERGE_AUTOSTASH"];
+/** Where git keeps a rebase or merge that isn't finished, and the commit of the changes it put aside (`--autostash`). */
+const UNFINISHED = [
+  ["rebase-merge", "rebase-merge/autostash"],
+  ["rebase-apply", "rebase-apply/autostash"],
+  ["MERGE_AUTOSTASH", "MERGE_AUTOSTASH"],
+] as const;
+/** What the user reads for these, in the product's words. */
+export const NESTED_COPY = {
+  unfinished: "unfinished merge or update",
+  elsewhere: (n: number) => `needed by ${n} ${n === 1 ? "folder" : "folders"} elsewhere`,
+} as const;
+
+/** What tells the rebase or merge in the worktree of `gitDir` that isn't finished; null when there is none. */
+async function unfinishedIn(gitDir: string): Promise<string | null> {
+  for (const [name, aside] of UNFINISHED) {
+    if (await isThere(join(gitDir, name)))
+      return `${name} ${await readFile(join(gitDir, aside), "utf8").catch(() => "")}`;
+  }
+  return null;
+}
+
+/** The worktrees of the repository at `gitDir` that don't go with it: those that are there, or that somebody locked. */
+async function worktreesElsewhere(gitDir: string, goes: (path: string) => boolean): Promise<string[]> {
+  const elsewhere: string[] = [];
+  for (const name of await readdir(join(gitDir, "worktrees")).catch(() => [])) {
+    const registration = join(gitDir, "worktrees", name);
+    const at = await pointed(join(registration, "gitdir"), "", registration);
+    if (at === null ? await isThere(join(registration, "locked")) : !goes(at)) elsewhere.push(name);
+  }
+  return elsewhere;
+}
 
 /** The work in `place` that would be lost; null when there is none. `goes` says whether a folder goes. */
 async function workIn(git: Git, place: Place, goes: (path: string) => boolean): Promise<NestedWork | null> {
@@ -158,14 +189,16 @@ async function workIn(git: Git, place: Place, goes: (path: string) => boolean): 
     all ? ownCommits(ask, await received(gitDir, config, goes), stashes.length === 0) : [],
   ]);
   const head = commits === "head" ? await headCommits(ask) : [];
-  const unfinished = (await Promise.all(UNFINISHED.map((name) => isThere(join(gitDir, name))))).includes(true);
+  const unfinished = await unfinishedIn(gitDir);
+  const elsewhere = all ? await worktreesElsewhere(gitDir, goes) : [];
   if (status === null || hides !== false || own === null || head === null) return unknown;
   const files = status.split("\0").filter(Boolean);
   const what = [
     ...count(files.length, "file", "files"),
     ...count(stashes.length, "stash", "stashes"),
     ...count(own.length + head.length, "commit", "commits"),
-    ...(unfinished ? ["unfinished rebase or merge"] : []),
+    ...(unfinished === null ? [] : [NESTED_COPY.unfinished]),
+    ...(elsewhere.length === 0 ? [] : [NESTED_COPY.elsewhere(elsewhere.length)]),
     ...(locked ? ["locked"] : []),
   ].join(", ");
   if (what === "") return null;
@@ -173,14 +206,28 @@ async function workIn(git: Git, place: Place, goes: (path: string) => boolean): 
     path: place.path,
     what,
     key: createHash("sha256")
-      .update(JSON.stringify([files, stashes, own, head, unfinished, locked]))
+      .update(JSON.stringify([files, stashes, own, head, unfinished, elsewhere, locked]))
       .digest("hex"),
   };
 }
 
+/** The repository or worktree checked out at `path`, named `name`. */
+async function placeAt(path: string, name: string, goes: (path: string) => boolean): Promise<Place> {
+  const gitDir = await gitDirOf(path);
+  const common = gitDir && (await commonOf(gitDir));
+  const linked = common !== gitDir;
+  const commits = !common ? "none" : goes(common) ? (linked ? "none" : "all") : linked ? "head" : "none";
+  const locked = linked && gitDir !== null && (await isThere(join(gitDir, "locked")));
+  return { path: name, gitDir: common && gitDir, workTree: path, commits, locked };
+}
+
+/** How the story's own rebase or merge is named, beside the paths of what is inside its folder. */
+const OWN = "the story itself";
+
 /**
- * The unsaved work in repositories and worktrees inside the worktree at `folder`, in the order of their paths. When
- * `signal` stops it, the gits it runs end, and what it didn't get to couldn't be checked.
+ * The unsaved work in repositories and worktrees inside the worktree at `folder`, in the order of their paths, and its
+ * own rebase or merge that isn't finished. When `signal` stops it, the gits it runs end, and what it didn't get to
+ * couldn't be checked.
  */
 export async function nestedWork(
   git: Git,
@@ -191,8 +238,9 @@ export async function nestedWork(
     signal.throwIfAborted();
     return git(root, args, { ...options, signal });
   };
-  // Folders on a drive that doesn't answer can't be stopped, as git can, so they aren't waited for.
-  const late = new Promise<true>((end) => signal.addEventListener("abort", () => end(true), { once: true }));
+  const late = stopped(signal);
+  /** What `work` finds, else `otherwise`: a drive that doesn't answer can't be stopped, as git can, so it isn't waited for. */
+  const inTime = <T>(work: Promise<T>, otherwise: T): Promise<T> => Promise.race([work, late.then(() => otherwise)]);
   const at = await realpath(folder).catch(() => folder);
   const registration = await registrationOf(at);
   /** What goes: the folder, and the registrations of the worktrees in it, where git keeps their submodules. */
@@ -211,13 +259,11 @@ export async function nestedWork(
     work.push(...found.unread.map((path) => ({ path: named(path), what: null, key: "unread" })));
     whole &&= found.whole;
     for (const path of found.checkouts) {
-      const gitDir = await gitDirOf(path);
-      const common = gitDir && (await commonOf(gitDir));
-      const linked = common !== gitDir;
-      const commits = !common ? "none" : goes(common) ? (linked ? "none" : "all") : linked ? "head" : "none";
-      const locked = linked && gitDir !== null && (await isThere(join(gitDir, "locked")));
-      places.push({ path: named(path), gitDir: common && gitDir, workTree: path, commits, locked });
-      if (linked && common && gitDir && !goes(gitDir)) going.push(gitDir);
+      const name = named(path);
+      const unknown: Place = { path: name, gitDir: null, workTree: path, commits: "none", locked: false };
+      const place = await inTime(placeAt(path, name, goes), unknown);
+      places.push(place);
+      if (place.commits === "head" && place.gitDir && !goes(place.gitDir)) going.push(place.gitDir);
     }
   }
   if (!whole) work.push({ path: "the rest of it", what: null, key: "unread" });
@@ -229,13 +275,13 @@ export async function nestedWork(
 
   for (let i = 0; i < places.length; i += AT_ONCE) {
     const some = await Promise.all(
-      places.slice(i, i + AT_ONCE).map(async (place) => {
-        const found = await Promise.race([workIn(timed, place, goes), late]);
-        return found === true ? unchecked(place) : found;
-      }),
+      places.slice(i, i + AT_ONCE).map((place) => inTime(workIn(timed, place, goes), unchecked(place))),
     );
     work.push(...some.filter((w) => w !== null));
   }
+  // Last, so that one begun meanwhile is seen.
+  const own = registration && (await unfinishedIn(registration));
+  if (own) work.push({ path: OWN, what: NESTED_COPY.unfinished, key: own });
   return work.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 

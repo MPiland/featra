@@ -2,7 +2,7 @@
  * How the BUG-93 tests make what is inside a story's folder: real repositories, worktrees and submodules, each made in
  * `dir` by the git a user would run. `up` is the remote they are cloned from.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect } from "vitest";
@@ -87,6 +87,40 @@ export const worktreeInRebase = async (s: Site) => {
   // What it rebased so far is on the branch too, or not, by the second it ran in.
   s.repo.git(s.dir, "branch", "so-far");
 };
+/**
+ * Stops the worktree at `folder` in a merge that put its changed files aside, where git shows none: a merge that keeps
+ * every file as it is, not committed yet.
+ */
+export function mergePuttingAside(repo: CardRepo, folder: string) {
+  const side = repo.git(folder, "commit-tree", "-p", "HEAD~1", "-m", "side", "HEAD^{tree}").trim();
+  repo.git(folder, "merge", "-q", "--autostash", "--no-commit", "-s", "ours", side);
+  expect(repo.git(folder, "status", "--porcelain")).toBe("");
+}
+/** A worktree whose changed file is only in a merge that isn't finished. */
+export const worktreeInMerge = async (s: Site) => {
+  await writeFile(join(s.repo.main, "a.txt"), "a\n");
+  s.repo.commit(s.repo.main, "a");
+  await worktree(s, "-b", "wip");
+  await writeFile(join(s.dir, "a.txt"), "changed\n");
+  mergePuttingAside(s.repo, s.dir);
+};
+/** A worktree with a patch that didn't apply, which `git am` waits with. */
+export const worktreeInPatch = async (s: Site) => {
+  await worktree(s, "-b", "wip");
+  const patch = join(s.repo.root, "a.patch");
+  const diff = "diff --git a/none.txt b/none.txt\n--- a/none.txt\n+++ b/none.txt\n@@ -1 +1 @@\n-one\n+two\n";
+  await writeFile(patch, `From: A <a@example.invalid>\nSubject: [PATCH] a\n\n---\n${diff}`);
+  expect(() => s.repo.git(s.dir, "am", "-q", patch)).toThrow(/none\.txt/);
+  expect(s.repo.git(s.dir, "status", "--porcelain")).toBe("");
+};
+/** A worktree of the repository at `dir`, on a branch of its own, outside the story's folder; where it is. */
+export const worktreeOutside = async ({ repo, dir }: Site) => {
+  const at = join(repo.root, "outside");
+  repo.git(dir, "worktree", "add", "-q", "-b", "outside", at, "main");
+  return at;
+};
+/** Deletes a folder that git has just written, which Windows can hold for a moment. */
+export const gone = (folder: string) => rm(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 /** The submodule at `sub` of the worktree `folder`, committed on its branch; the folder it is in. */
 export const submodule = async ({ repo, folder, url }: Pick<Site, "repo" | "folder" | "url">, ...options: string[]) => {
   repo.git(folder, "-c", "protocol.file.allow=always", "submodule", "add", "-q", ...options, url, "sub");

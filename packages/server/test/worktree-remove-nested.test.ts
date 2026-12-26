@@ -12,7 +12,8 @@ import { createMergeGit } from "../src/merge-git.ts";
 import { FOLDER_NOTES, removeWorktree } from "../src/worktree-remove.ts";
 import { cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 import { CLEAN, goneSubmodule, WITH_WORK } from "./nested-places.ts";
-import { remoteRepo, type Site } from "./nested-site.ts";
+import { NOT_RECEIVED, RECEIVED } from "./nested-records.ts";
+import { mergePuttingAside, remoteRepo, type Site } from "./nested-site.ts";
 
 let repo: CardRepo;
 let site: Site;
@@ -34,13 +35,16 @@ beforeEach(async () => {
 afterEach(() => repo.dispose());
 
 describe("work inside the folder that exists nowhere else (AC1)", () => {
-  it.each(WITH_WORK)("keeps the whole folder for %s, and names it (AC2)", async (_, make, named) => {
-    await make(site);
-    await expect(remove()).resolves.toEqual({ dropped: false, note: kept(named) });
-    expect(isRegistered()).toBe(true);
-    expect(existsSync(join(site.folder, ".gitignore"))).toBe(true);
-    expect(existsSync(join(site.folder, named.replace(/ \(.*/, "")))).toBe(true);
-  });
+  it.each([...WITH_WORK, ...NOT_RECEIVED])(
+    "keeps the whole folder for %s, and names it (AC2)",
+    async (_, make, named) => {
+      await make(site);
+      await expect(remove()).resolves.toEqual({ dropped: false, note: kept(named) });
+      expect(isRegistered()).toBe(true);
+      expect(existsSync(join(site.folder, ".gitignore"))).toBe(true);
+      expect(existsSync(join(site.folder, named.replace(/ \(.*/, "")))).toBe(true);
+    },
+  );
 
   it("keeps the folder for a commit in a submodule whose own folder is gone", async () => {
     await goneSubmodule(site);
@@ -48,6 +52,16 @@ describe("work inside the folder that exists nowhere else (AC1)", () => {
     expect(dropped).toBe(false);
     expect(note).toMatch(/modules[\\/]sub \(1 commit\)\.$/);
     expect(isRegistered()).toBe(true);
+  });
+
+  it("keeps the folder for changes the story's own merge put aside, where git shows none (BUG-98)", async () => {
+    await writeFile(join(site.folder, ".gitignore"), ".claude/\nmine/\n");
+    mergePuttingAside(repo, site.folder);
+    await expect(remove()).resolves.toEqual({
+      dropped: false,
+      note: kept("the story itself (unfinished merge or update)"),
+    });
+    expect(repo.git(site.folder, "show", "MERGE_AUTOSTASH:.gitignore")).toContain("mine/");
   });
 
   it("names every place, first by path", async () => {
@@ -65,7 +79,7 @@ describe("work inside the folder that exists nowhere else (AC1)", () => {
 });
 
 describe("a place whose work is all somewhere else", () => {
-  it.each(CLEAN)("goes with the folder: %s", async (_, make) => {
+  it.each([...CLEAN, ...RECEIVED])("goes with the folder: %s", async (_, make) => {
     await make(site);
     await expect(remove()).resolves.toEqual({ dropped: true, note: null });
     expect(existsSync(site.folder)).toBe(false);
