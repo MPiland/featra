@@ -1,8 +1,8 @@
 ---
 id: BUG-91
 type: bug
-title: "A temporary checkout can make git forget a worktree whose folder is only away"
-status: New
+title: A temporary checkout can make git forget a worktree whose folder is only away
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T18:06:08Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T18:06:08Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,6 +43,8 @@ unplugged drive, is forgotten: when the folder is back, git no longer takes it a
 - [x] A temporary checkout leaves the registration of every worktree that isn't Featra's own temporary one
 - [x] Featra's own temporary checkouts whose folder is gone are still forgotten
 - [x] A regression test with real git fails before the fix
+
+## Tasks
 
 ## Notes
 
@@ -51,3 +63,8 @@ unplugged drive, is forgotten: when the folder is back, git no longer takes it a
   runs only in a test's own temporary repository.
 - Not covered: git's own housekeeping (`git gc`) forgets a worktree whose folder has been away for three months. Featra
   turns that off for the gits it runs; the user's own git still does it, unless the worktree is locked.
+- Not covered: a user's own worktree named like Featra's temporary ones (`featra-bug-checks-…`) is still forgotten while
+  its folder is away. They are known by name only.
+- **Side effect:** the old prune also cleared worktrees whose folder the user had deleted by hand. Git now keeps their
+  branch taken until the user runs `git worktree remove`. Refusing is right, as git can't tell such a folder from one that
+  is only away, but the messages don't say what to do: BUG-102.

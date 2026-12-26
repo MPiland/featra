@@ -1,8 +1,8 @@
 ---
 id: BUG-101
 type: bug
-title: "A removed story's folder is sometimes kept for no reason"
-status: New
+title: A removed story's folder is sometimes kept for no reason
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T18:06:08Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T18:06:08Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,6 +43,8 @@ are then left behind, with a message. No work is lost.
 - [x] Featra's own look at a story's folder changes nothing in the worktree's registration
 - [x] A file that is really new still keeps the folder
 - [x] A regression test with real git fails before the fix
+
+## Tasks
 
 ## Notes
 
