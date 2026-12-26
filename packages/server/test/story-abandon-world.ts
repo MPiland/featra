@@ -11,7 +11,7 @@ import { beforeEach } from "vitest";
 import { parseCard, type Card } from "@featra/work-format";
 import { runGit } from "../src/git-run.ts";
 import { createStoryAbandon, type StoryAbandon } from "../src/story-abandon.ts";
-import { createStoryEnding, type StoryEnding } from "../src/story-ending.ts";
+import type { StoryEnding } from "../src/story-ending.ts";
 import type { Scan } from "../src/work-scan.ts";
 import { cardPath } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
@@ -55,7 +55,7 @@ export function abandonWorld(): AbandonWorld {
 
   a.start = async (options = {}) => {
     await m.start(options);
-    a.ending = createStoryEnding();
+    a.ending = w.ending;
     a.abandons = createStoryAbandon({
       scan: w.watches.scan,
       now: w.clock.now,
@@ -74,6 +74,7 @@ export function abandonWorld(): AbandonWorld {
       },
       ending: a.ending,
       outside: m.outside,
+      prSettled: (dir, id) => w.prs.prSettled(dir, id),
       ghCommand: options.noGh ? "gh-that-is-not-installed" : w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
       gitRun: (...args) => (m.gitRun ?? runGit)(...args),

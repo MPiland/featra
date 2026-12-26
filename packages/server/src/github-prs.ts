@@ -32,6 +32,10 @@ export const PR_NOTES = {
   branch: "The story's branch name isn't safe to send to GitHub.",
   push: "Couldn't send the story's branch to GitHub",
   open: "Couldn't open the PR",
+  remotes: "Couldn't read the project's git remotes. Try again.",
+  /** Featra opens none by itself while it can't tell whether there is one (BUG-97). */
+  unread: "Couldn't read the story's PRs on GitHub. Trying again.",
+  closed: "Its PR was closed or merged on GitHub, so Featra didn't open another.",
   behind: "The PR has commits the story's branch doesn't. Bring them into the branch to send it again.",
 } as const;
 
@@ -52,7 +56,8 @@ export const ghOptions = (deps: GithubPrDeps): GhOptions => ({
 
 /**
  * Pushes the story's branch from its worktree to the project's GitHub remote, and first the feature branch when the
- * remote doesn't have it yet (the PR needs its base there). Never forced. Null once pushed, else why not.
+ * remote doesn't have it yet (the PR needs its base there). Never forced, and nothing is sent when the remote has the
+ * branch at the same commit already. Null once it is there, else why not.
  */
 export async function pushStory(
   worktree: string,
@@ -62,12 +67,18 @@ export async function pushStory(
   { gitCommand = "git" }: GithubPrDeps = {},
 ): Promise<string | null> {
   if (!safeBranch(base) || !safeBranch(branch)) return PR_NOTES.branch;
-  const has = await runGit(gitCommand, worktree, ["ls-remote", "--exit-code", "--heads", remote.name, base]);
-  if (has.code === 2) {
-    const ref = `refs/heads/${base}`;
-    const pushed = await runGit(gitCommand, worktree, ["push", remote.name, `${ref}:${ref}`]);
+  const [baseRef, ref] = [`refs/heads/${base}`, `refs/heads/${branch}`];
+  const listed = await runGit(gitCommand, worktree, ["ls-remote", remote.name, baseRef, ref]);
+  if (listed.code !== 0) return because(PR_NOTES.push, listed.stderr);
+  // Each line is a commit, a tab and the ref at it.
+  const there = new Map<string | undefined, string | undefined>();
+  for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
+  if (!there.has(baseRef)) {
+    const pushed = await runGit(gitCommand, worktree, ["push", remote.name, `${baseRef}:${baseRef}`]);
     if (pushed.code !== 0) return because(PR_NOTES.push, pushed.stderr);
-  } else if (has.code !== 0) return because(PR_NOTES.push, has.stderr);
+  }
+  const tip = await branchTip(worktree, branch, { gitCommand });
+  if (tip !== null && there.get(ref) === tip) return null;
   const pushed = await runGit(gitCommand, worktree, ["push", "-u", remote.name, branch]);
   return pushed.code === 0 ? null : because(PR_NOTES.push, pushed.stderr);
 }
@@ -96,6 +107,21 @@ export async function openPrFor(
   const answer = await ghJson(dir, args, ghOptions(deps), listOf);
   if (answer === null) return undefined;
   return answer.map(readPr).find((found) => found?.repo === pr.repo) ?? null;
+}
+
+/**
+ * Whether the project's own repository has a closed or merged PR from `branch` at the commit `tip` (BUG-97); undefined
+ * when `gh` couldn't tell.
+ */
+export async function closedPrAt(
+  dir: string,
+  { head, repo, tip }: { head: string; repo: string; tip: string },
+  deps: GithubPrDeps = {},
+): Promise<boolean | undefined> {
+  if (!safeBranch(head)) return undefined;
+  const args = ["pr", "list", "--head", head, "--state", "closed", "--json", PR_FIELDS];
+  const answer = await ghJson(dir, args, ghOptions(deps), listOf);
+  return answer?.map(readPr).some((found) => found?.repo === repo && found.head === tip);
 }
 
 /** `gh pr checks` on a PR with nothing to list: no checks at all (even asked for the required ones), or none required. */

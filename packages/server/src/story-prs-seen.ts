@@ -3,7 +3,7 @@
  * project's PR settings. A move into review is judged against the last scan that had the story and could read its owner's
  * copy (BUG-23, BUG-24).
  */
-import { checksApply, type Card } from "@featra/work-format";
+import { checksApply, isHeld, isMerged, type Card } from "@featra/work-format";
 import type { Scan } from "./work-scan.ts";
 
 /** A story as story PRs follow it. */
@@ -13,10 +13,14 @@ export interface Followed {
   pr: string | null;
   /** Its owner copy is its own worktree, where the branch is pushed from. */
   worktree: boolean;
+  /**
+   * Featra owes it a PR (BUG-97): story PRs open by themselves, and it is in review in its own worktree with none on its
+   * card, neither held nor merged. Read from the card and the settings each time, so a restart changes nothing.
+   */
+  owed: boolean;
 }
 
 export interface ProjectSeen {
-  auto: boolean;
   minutes: number;
   stories: Followed[];
 }
@@ -28,17 +32,23 @@ export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 export const baseOf = (scan: Scan, card: Card) =>
   (card.parent && scan.collected.state.features[card.parent]?.branch) || scan.collected.git.baseBranch;
 
+/** Story `id` as story PRs follow it in `scan`; undefined when it isn't followed. */
+export const followedOf = (scan: Scan, id: string) => seenOf(scan).stories.find((s) => s.id === id);
+
 export function seenOf(scan: Scan | null): ProjectSeen {
-  if (!scan) return { auto: false, minutes: 2, stories: [] };
+  if (!scan) return { minutes: 2, stories: [] };
   const { config } = scan.collected;
   // A story whose owner's copy can't be read is left out: the copy shown may be stale, so the last real state stands
   // (BUG-24).
-  const stories = scan.resolution.cards.flatMap(({ card, owner, ownerUnread }): Followed[] =>
-    card.type === "story" && !ownerUnread
-      ? [{ id: card.id, inReview: checksApply(card, config), pr: card.pr, worktree: owner.kind === "worktree" }]
-      : [],
-  );
-  return { auto: config.openStoryPrs, minutes: config.prRefreshMinutes, stories };
+  const stories = scan.resolution.cards.flatMap(({ card, owner, ownerUnread }): Followed[] => {
+    if (card.type !== "story" || ownerUnread) return [];
+    const { id, pr } = card;
+    const inReview = checksApply(card, config);
+    const worktree = owner.kind === "worktree";
+    const owed = config.openStoryPrs && inReview && worktree && !pr && !isHeld(card) && !isMerged(card);
+    return [{ id, inReview, pr, worktree, owed }];
+  });
+  return { minutes: config.prRefreshMinutes, stories };
 }
 
 /**

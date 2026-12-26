@@ -31,6 +31,7 @@ const RISKY: AbandonWarning = {
   nested: [".claude/side (1 file)"],
   unpushed: ["abc1234 Add a"],
   pr: "https://github.com/o/r/pull/12",
+  prLeft: null,
   branch: "featra/story-5-x",
   remotes: ["origin"],
   token: "t1",
@@ -88,6 +89,17 @@ describe("the warning (AC1)", () => {
     ]);
     expect(within(dialog).getByText(ABANDON_COPY.removes("featra/story-5-x", ["origin"]))).toBeTruthy();
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: ABANDON_COPY.cancel }));
+  });
+
+  it("links a PR that Featra can't close, and says it may stay open (BUG-97)", async () => {
+    const url = "https://github.com/o/r/pull/12";
+    const warning = { ...RISKY, files: [], nested: [], unpushed: [], pr: null, prLeft: url };
+    const { app, dialog } = await ask({ review: { abandonCheck: async () => ({ ok: true, warning }) } });
+    const [line, ...others] = within(dialog).getAllByRole("listitem");
+    expect(others).toEqual([]);
+    expect(line?.textContent).toBe("PR #12 may stay open on GitHub, as Featra can't close it now.");
+    await app.user.click(within(line!).getByRole("link", { name: "#12" }));
+    expect(app.calls).toContain(`openExternal:${url}`);
   });
 
   it("is a plain question when nothing would be lost; Escape closes it, focus back on More", async () => {

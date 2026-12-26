@@ -14,7 +14,7 @@ import {
   type CardPr,
   type PrStatus,
 } from "@featra/work-format";
-import { githubRemote } from "./github-detect.ts";
+import { readGithubRemote } from "./github-detect.ts";
 import { createPr, openPrFor, pushStory, readPrAt, PR_NOTES, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 import type { CardLane } from "./card-lane.ts";
 import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
@@ -48,7 +48,8 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
 
   /** Pushes the feature's branch, never forced, and adopts or opens its PR into the base; the PR, or why not. */
   async function openFor(dir: string, look: FeatureLook): Promise<FoundPr | string> {
-    const remote = await githubRemote(dir, deps.gitCommand);
+    const remote = await readGithubRemote(dir, deps.gitCommand);
+    if (remote === undefined) return PR_NOTES.remotes;
     if (!remote) return GITHUB_COPY.noRemote;
     const pushed = await pushStory(look.top, remote, look.base, look.branch, deps);
     if (pushed !== null) return pushed;

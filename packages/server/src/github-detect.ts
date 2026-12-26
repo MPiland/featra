@@ -32,13 +32,17 @@ export interface GithubRemote {
 
 /** The project's GitHub remote: `origin` when it is on GitHub, else the first that is; null when none is or git fails. */
 export const githubRemote = async (dir: string, git = "git"): Promise<GithubRemote | null> =>
-  (await readRemote(dir, git)) ?? null;
+  (await readGithubRemote(dir, git)) ?? null;
 
 /**
  * As `githubRemote`, but undefined, and logged, when git couldn't say what the remotes are. A folder with no repository
  * has none.
  */
-async function readRemote(dir: string, git: string, log?: GhOptions["log"]): Promise<GithubRemote | null | undefined> {
+export async function readGithubRemote(
+  dir: string,
+  git = "git",
+  log?: GhOptions["log"],
+): Promise<GithubRemote | null | undefined> {
   const answer = await runGit(git, dir, ["remote", "-v"]).catch(() => null);
   const none = answer !== null && answer.code !== 0 && /not a git repository/i.test(answer.stderr);
   const read = answer?.code === 0 || none;
@@ -97,7 +101,7 @@ export async function detectGithub(
   dir: string,
   { gitCommand = "git", ghCommand, ghTimeoutMs, log }: GithubDeps = {},
 ): Promise<GithubDetection> {
-  const [remote, workflows] = await Promise.all([readRemote(dir, gitCommand, log), hasWorkflows(dir)]);
+  const [remote, workflows] = await Promise.all([readGithubRemote(dir, gitCommand, log), hasWorkflows(dir)]);
   if (remote === undefined) return { remote: false, workflows, public: null, unknown: true };
   const isPublic = remote ? await repoIsPublic(dir, ghCommand, ghTimeoutMs, log) : null;
   return { remote: remote !== null, workflows, public: isPublic };
@@ -114,7 +118,7 @@ export async function detectGithubUse(
   { gitCommand = "git", ghCommand = "gh", ghTimeoutMs, log }: GithubDeps = {},
 ): Promise<GithubUse> {
   const options = { gh: ghCommand, timeoutMs: ghTimeoutMs };
-  const found = await readRemote(dir, gitCommand, log);
+  const found = await readGithubRemote(dir, gitCommand, log);
   const remote = found === undefined ? null : found !== null;
   if (!remote) return githubUse({ remote, gh: null, signedIn: null });
   // One that isn't there fails too, in the shell's own words: that is an answer, not a trouble to log.

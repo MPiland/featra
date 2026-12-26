@@ -56,6 +56,7 @@ const warning = (over: Partial<AbandonWarning> = {}): AbandonWarning => ({
   nested: [],
   unpushed: [],
   pr: null,
+  prLeft: null,
   branch: "claude/story-1-x",
   remotes: [],
   token: "t",
@@ -185,6 +186,16 @@ describe("the warning (AC1)", () => {
     ]);
     expect(normalizeAbandonWarning(JSON.parse(JSON.stringify(w)))).toEqual(w);
     expect(normalizeAbandonWarning({ ...w, nested: undefined })).toBeNull();
+  });
+
+  it("is at risk for a PR Featra can't close, alone, and says where to close it afterwards (BUG-97)", () => {
+    const url = "https://github.com/o/r/pull/12";
+    const w = warning({ prLeft: url });
+    expect(atRisk(w)).toBe(true);
+    expect(normalizeAbandonWarning(JSON.parse(JSON.stringify(w)))).toEqual(w);
+    expect(ABANDON_COPY.leftOpen(url)).toBe(`PR #12 may still be open on GitHub. Close it there: ${url}`);
+    // An older card may have the number alone.
+    expect(ABANDON_COPY.leftOpen("12")).toBe("PR #12 may still be open on GitHub. Close it there.");
   });
 
   it("is a plain question when nothing would be lost", () => {

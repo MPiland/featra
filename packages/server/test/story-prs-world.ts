@@ -9,8 +9,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { parseCard, setStatus, type Card } from "@featra/work-format";
 import { createAllowedProjects, type AllowedProjects } from "../src/allowed-projects.ts";
+import type { CardLane } from "../src/card-lane.ts";
 import { createCheckSettings, type CheckSettings } from "../src/check-settings.ts";
 import { createRepoGit } from "../src/repo-git.ts";
+import { createStoryEnding, type StoryEnding } from "../src/story-ending.ts";
 import { createStoryPrs, type StoryPrs } from "../src/story-prs.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
@@ -48,6 +50,12 @@ export interface PrWorld {
   gh: FakeGh;
   clock: ReturnType<typeof manualClock>;
   prs: StoryPrs;
+  /** Closes the PRs and watches them again, as a restart of Featra does: nothing in memory is left. */
+  restart: () => Promise<void>;
+  /** The stories being merged or abandoned, which the PRs share with Merge and Abandon, as in the server. */
+  ending: StoryEnding;
+  /** The lane the PRs write cards through, when a test sets one before `start`. */
+  prLane?: CardLane;
   watches: WorkWatches;
   settings: CheckSettings;
   /** What the settings' detection of GitHub runs and logs (BUG-92). */
@@ -138,17 +146,28 @@ export function prWorld(): PrWorld {
       detectingWith(w.detection, w.gh.command, { scan: w.watches.scan, now: w.clock.now }),
     );
     w.allowed.set([repo.main]);
-    w.prs = createStoryPrs({
-      scan: w.watches.scan,
-      observe: w.watches.observe,
-      allowed: w.allowed,
-      settings: w.settings,
-      now: w.clock.now,
-      timers: w.clock.timers,
-      log: () => {},
-      onMerged: async (dir, id) => w.onMerged?.(dir, id),
-      ...deps,
-    });
+    w.ending = createStoryEnding();
+    const watchPrs = () =>
+      createStoryPrs({
+        scan: w.watches.scan,
+        observe: w.watches.observe,
+        allowed: w.allowed,
+        settings: w.settings,
+        now: w.clock.now,
+        timers: w.clock.timers,
+        log: () => {},
+        ending: w.ending,
+        lane: w.prLane,
+        onMerged: async (dir, id) => w.onMerged?.(dir, id),
+        ...deps,
+      });
+    w.prs = watchPrs();
+    w.restart = async () => {
+      w.prs.close();
+      w.prs = watchPrs();
+      await w.settle();
+      await w.settle();
+    };
     await w.watches.watch(repo.main, () => {});
     // The project's watch starts, which reads its PRs once.
     await w.settle();

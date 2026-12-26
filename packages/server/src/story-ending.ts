@@ -19,26 +19,31 @@ const runningMessage = (kind: Ending, id: string) =>
   kind === "merge" ? MERGE_MESSAGES.merging(id) : ABANDON_MESSAGES.abandoning(id);
 
 export function createStoryEnding(onEnding: (dir: string, id: string) => void = () => {}) {
-  const ending = new Map<string, Ending>();
+  const ending = new Map<string, { kind: Ending; over: Promise<void> }>();
 
   /** Runs `work` as story `id`'s `kind` of ending; refused while another ending of it runs. */
   async function hold<T>(dir: string, id: string, kind: Ending, work: () => Promise<T>): Promise<T> {
     const key = keyOf(dir, id);
-    const running = ending.get(key);
+    const running = ending.get(key)?.kind;
     if (running !== undefined) {
       throw new ApiError(running === kind ? runningMessage(kind, id) : busyMessage(running, id));
     }
-    ending.set(key, kind);
+    let settle: (() => void) | undefined;
+    ending.set(key, { kind, over: new Promise<void>((done) => (settle = done)) });
     try {
       onEnding(dir, id);
       return await work();
     } finally {
       ending.delete(key);
+      settle?.();
     }
   }
 
   /** How story `id` is ending now, or null when it isn't. */
-  const endingOf = (dir: string, id: string): Ending | null => ending.get(keyOf(dir, id)) ?? null;
+  const endingOf = (dir: string, id: string): Ending | null => ending.get(keyOf(dir, id))?.kind ?? null;
+
+  /** Resolves once the ending of story `id` under way, if any, is over. */
+  const over = async (dir: string, id: string): Promise<void> => ending.get(keyOf(dir, id))?.over;
 
   /** Why story `id`'s session takes no message, Send back or Resume now; null when it does. */
   const busy = (dir: string, id: string): string | null => {
@@ -46,7 +51,7 @@ export function createStoryEnding(onEnding: (dir: string, id: string) => void = 
     return kind === null ? null : busyMessage(kind, id);
   };
 
-  return { hold, endingOf, busy };
+  return { hold, endingOf, over, busy };
 }
 
 export type StoryEnding = ReturnType<typeof createStoryEnding>;

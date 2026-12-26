@@ -52,6 +52,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - On Windows, merging a story while something was using its folder could rarely leave the folder and its branch behind, even once the folder was free. A likely cause is fixed: Featra's own check of the folder could look like new work in it.
 - When a story's pull request was merged on GitHub instead of in Featra, nothing told you if its folder or branches couldn't be removed. The Inbox now lists what's left until it's gone or you dismiss it. If the story's folder is in the middle of a rebase, the Inbox says to finish that first; the story then shows as merged.
 - With auto-merge on, a story whose folder was in the middle of a rebase waited without saying so. The Dev Lead is now told once what it's waiting for.
+- A story that went to review while you were signed out of GitHub, or while GitHub couldn't be reached, never got its pull request. Its card now says what's needed, and Featra opens the pull request by itself once GitHub answers, also after a restart. This includes stories that were already in review without one, if Featra opens story pull requests in this project. Featra doesn't replace a pull request you closed; Create PR still can.
+- Abandoning a story while you were signed out of GitHub could leave its pull request open without a word. Featra now warns you before you confirm, with a link, and reminds you afterwards to close it.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
