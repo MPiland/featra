@@ -47,6 +47,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - In rare cases, merging a story still deleted work with its folder: changes git had set aside during an unfinished rebase or merge, a repository that a worktree somewhere else depends on, or commits whose only other copy was in a folder since deleted. The folder now stays, and Featra says why. Abandoning the story lists them before you confirm.
 - Merging a story whose folder had an unfinished rebase or merge sometimes went ahead, and sometimes said that the story had no folder of its own. Merge is now refused and says what to finish first. With auto-merge on, the story merges once that is done.
 - Abandoning a story in the middle of a rebase left its folder behind without saying so. Featra now lists the work in it, and removes the folder once you confirm.
+- Running a feature's or a bug's checks, or previewing a feature, could make git forget one of your worktrees if its folder wasn't there at the time, such as on an unplugged drive. Changes you had staged in it were lost. Git now keeps it, and it works again once the folder is back.
+- On Windows, merging a story while something was using its folder could rarely leave the folder and its branch behind, even once the folder was free. Featra now removes them.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

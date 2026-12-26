@@ -5707,3 +5707,27 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **A feature's checkout** isn't checked: merging a feature removes no folder, and git won't move a branch over changed
   files that are in the way.
 - The check right before a removal stays, for work begun while a merge runs. ADR 0034 and 0035 are amended.
+
+## 2026-12-26 — BUG-91, BUG-101: git's registrations of worktrees, read and forgotten with care (developer)
+
+- **No prune before a temporary checkout (BUG-91).** `git worktree prune` forgets every worktree whose folder isn't there,
+  the user's too, and what was staged in it. Featra now looks only at worktrees named as its own temporary ones, of all
+  three kinds, and removes each whose folder is gone by itself, with its owner file. The names are in one place,
+  `temp-checkout.ts`, as the sweep and this both need them.
+- **Not by `git worktree list`'s "prunable":** an old git doesn't say it, and it says nothing that a look at the folder
+  doesn't.
+- **Rejected:** locking the user's worktrees, or `--expire`. The first changes what isn't Featra's, and the second still
+  forgets one that has been away for longer.
+- **Featra's look writes nothing (BUG-101).** `git status` brings a worktree's index up to date as it reads. Right before a
+  removal that is a new file in the registration, and the removal keeps a folder with new files. `uncommitted()` now runs
+  with `GIT_OPTIONAL_LOCKS=0`, for all who ask it, so it also never holds the user's index lock. `anySince` is unchanged.
+- **Why it was rare:** the index was written at least 4 ms before the removal's start in each of 4,000 looks, but the
+  system dates files up to 1.7 ms later than `Date.now()` says. That is too little by itself, so what made the gap in the
+  failures seen isn't known; that the index was dated after the start is, and now it isn't written at all. The failure
+  didn't come back by load alone: 660 runs of the old code, 10 or 30 at once, all passed, and so did 660 of the new. So
+  the tests don't wait for the race. One compares the registration before the look and at the removal; the other stops
+  the clock before the look, and there the old code kept the folder and the branch each time.
+- **Nothing else writes there** between the look and the removal: the look inside the folder already ran without optional
+  locks, and the rest reads. With the user's `core.fsmonitor` on, git makes folders there, and those don't count.
+- **Fail-first:** the user's worktrees were "not a git repository" once their folders were back; the index was rewritten.
+  That Featra's own are still forgotten passed before too; only their owner files stayed behind.

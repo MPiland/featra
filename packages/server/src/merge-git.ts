@@ -86,9 +86,14 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     return (await git(top, ["merge-base", "--is-ancestor", a, b])).code === 0;
   }
 
-  /** The files with changes that aren't committed in the working tree at `root`, untracked ones too, except `ignore`. */
+  /**
+   * The files with changes that aren't committed in the working tree at `root`, untracked ones too, except `ignore`. Git
+   * may not bring the index up to date as it looks: right after this a story's folder is removed, and a file written
+   * then would be taken for someone's new work (BUG-101).
+   */
   async function uncommitted(root: string, ignore: string): Promise<string[]> {
-    const out = (await must(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"])).stdout;
+    const look = ["status", "--porcelain=v1", "-z", "--untracked-files=all"];
+    const out = (await must(root, look, { env: { GIT_OPTIONAL_LOCKS: "0" } })).stdout;
     return statusPaths(out).filter((p) => p !== ignore);
   }
 

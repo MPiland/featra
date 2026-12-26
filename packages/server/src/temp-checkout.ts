@@ -5,13 +5,20 @@
  * project opens (ADR 0068): the checks' ones by one sweep, the preview's by another of its own. Beside each is a file
  * naming the process that made it, so a sweep in one Featra leaves another's checkouts be (BUG-64).
  */
-import { mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { errorMessage } from "@featra/work-format";
 import type { MergeGit } from "./merge-git.ts";
+import { isGone } from "./nested-repos.ts";
 import { samePath } from "./same-path.ts";
 import { worktreeFolders } from "./worktree-remove.ts";
+
+/** What the checkouts are named: a bug's checks' (ADR 0068), a feature's checks' (ADR 0037), a feature's preview's. */
+export const BUG_CHECKS_PREFIX = "featra-bug-checks-";
+export const FEATURE_CHECKS_PREFIX = "featra-feature-checks-";
+export const PREVIEW_PREFIX = "featra-feature-preview-";
+const PREFIXES = [BUG_CHECKS_PREFIX, FEATURE_CHECKS_PREFIX, PREVIEW_PREFIX];
 
 /** The folders of checkouts this process made and hasn't removed: a sweep leaves them be. */
 const live = new Set<string>();
@@ -60,8 +67,7 @@ export async function checkoutAt(
   tip: string,
   prefix: string,
 ): Promise<{ ok: true; checkout: TempCheckout } | { ok: false; error: string }> {
-  // Worktrees whose folder is gone (removed by hand, or by the OS) are forgotten first.
-  await git.move(top, ["worktree", "prune"]);
+  await forgetGone(git, top);
   // By its real path, as git lists worktrees: a temp folder reached through a link (macOS's /var is /private/var)
   // would otherwise not be known as this process's own by a sweep, which would remove it in use.
   const folder = await realpath(await mkdtemp(join(tmpdir(), prefix)));
@@ -99,11 +105,23 @@ export async function removeCheckout(git: MergeGit, checkout: TempCheckout | nul
   live.delete(checkout.folder);
 }
 
-/** The folders of `dir`'s repository's worktrees named `prefix…`, as `git worktree list` gives them. */
-async function checkoutsNamed(git: MergeGit, dir: string, prefix: string): Promise<string[]> {
+/** The folders of `dir`'s repository's worktrees named after one of `prefixes`, as `git worktree list` gives them. */
+async function checkoutsNamed(git: MergeGit, dir: string, prefixes: readonly string[]): Promise<string[]> {
   const listed = await git.git(dir, ["worktree", "list", "--porcelain"]);
   if (listed.code !== 0) return [];
-  return worktreeFolders(listed.stdout).filter((folder) => basename(folder).startsWith(prefix));
+  return worktreeFolders(listed.stdout).filter((folder) => prefixes.some((p) => basename(folder).startsWith(p)));
+}
+
+/**
+ * Makes git forget Featra's own checkouts whose folder is gone (removed by hand, or by the OS). Never by `git worktree
+ * prune`, which forgets every worktree whose folder isn't there: a user's may only be away, as on an unplugged drive,
+ * and what was staged in it would go too (BUG-91).
+ */
+async function forgetGone(git: MergeGit, top: string): Promise<void> {
+  for (const folder of await checkoutsNamed(git, top, PREFIXES)) {
+    const gone = await lstat(folder).then(() => false, isGone);
+    if (gone) await removeCheckout(git, { top, folder });
+  }
 }
 
 /**
@@ -118,13 +136,11 @@ export function createCheckoutSweep(git: MergeGit, prefixes: readonly string[], 
       for (const dir of dirs) {
         if (sweeps.has(dir)) continue;
         const swept = (async () => {
-          for (const prefix of prefixes) {
-            for (const folder of await checkoutsNamed(git, dir, prefix)) {
-              if ([...live].some((mine) => samePath(mine, folder))) continue;
-              if (await abandoned(folder, Date.now())) await removeCheckout(git, { top: dir, folder });
-            }
-            await sweepOwnerFiles(prefix);
+          for (const folder of await checkoutsNamed(git, dir, prefixes)) {
+            if ([...live].some((mine) => samePath(mine, folder))) continue;
+            if (await abandoned(folder, Date.now())) await removeCheckout(git, { top: dir, folder });
           }
+          for (const prefix of prefixes) await sweepOwnerFiles(prefix);
         })().catch((err: unknown) => log(`Couldn't sweep temporary checkouts: ${errorMessage(err)}`));
         sweeps.set(dir, swept);
       }
