@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-request";
-import type { InboxItem, KnowledgeItem, ReadyItem, StalledItem } from "@featra/work-format/inbox";
+import type { InboxItem, KnowledgeItem, OutsideItem, ReadyItem, StalledItem } from "@featra/work-format/inbox";
 import { toolLabel } from "@featra/work-format/tool-label";
 import { UAT_COPY } from "@featra/work-format/uat";
 import type { ChatBridge } from "../../chats.ts";
 import { CHAT_COPY } from "../../chats.ts";
-import { INBOX_COPY } from "../../inbox.ts";
+import { INBOX_COPY, type InboxBridge } from "../../inbox.ts";
 import type { ProjectRef } from "../../projects.ts";
 import { ApprovalPrompt } from "../chat/ApprovalPrompt.tsx";
 import { QuestionForm } from "../chat/QuestionCard.tsx";
@@ -13,6 +13,7 @@ import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
 import { Page, PageEmpty, PageHeader } from "../Page.tsx";
 import { KnowledgeInboxItem, type KnowledgeActions } from "./KnowledgeInboxItem.tsx";
+import { OutsideInboxItem } from "./OutsideInboxItem.tsx";
 import { StalledInboxItem, type TryStart } from "./StalledInboxItem.tsx";
 
 type Answering = Pick<ChatBridge, "approve" | "answer">;
@@ -33,11 +34,15 @@ interface InboxViewProps {
   /** Finished work's knowledge to review (STORY-99), and its Approve and Dismiss. */
   knowledge?: readonly KnowledgeItem[];
   knowledgeActions?: KnowledgeActions;
+  /** What merges on GitHub outside Featra left to say (BUG-94), and its Dismiss; listed only with it. */
+  outside?: readonly OutsideItem[];
+  onDismissOutside?: InboxBridge["dismissOutside"];
 }
 
 const NONE_READY: readonly ReadyItem[] = [];
 const NONE_STALLED: readonly StalledItem[] = [];
 const NO_KNOWLEDGE: readonly KnowledgeItem[] = [];
+const NONE_OUTSIDE: readonly OutsideItem[] = [];
 
 /** A project's name: the list's, else the last part of its folder. */
 const projectName = (projects: readonly ProjectRef[], dir: string) =>
@@ -91,10 +96,13 @@ export function InboxView({
   onTryStart,
   knowledge = NO_KNOWLEDGE,
   knowledgeActions,
+  outside = NONE_OUTSIDE,
+  onDismissOutside,
 }: InboxViewProps) {
   const shownKnowledge = knowledgeActions ? knowledge : NO_KNOWLEDGE;
   const shownStalled = onTryStart ? stalled : NONE_STALLED;
-  const total = items.length + ready.length + shownStalled.length + shownKnowledge.length;
+  const shownOutside = onDismissOutside ? outside : NONE_OUTSIDE;
+  const total = items.length + ready.length + shownStalled.length + shownKnowledge.length + shownOutside.length;
   // What the last Approve did stays said, as its item goes once all its changes are written, till the next Inbox action.
   const [approved, setApproved] = useState<string | null>(null);
   const answering: Answering = {
@@ -143,6 +151,15 @@ export function InboxView({
                   item={s}
                   project={projectName(projects, s.project)}
                   onTryAgain={onTryStart}
+                />
+              ))}
+            {onDismissOutside &&
+              shownOutside.map((o) => (
+                <OutsideInboxItem
+                  key={`outside:${o.project}:${o.story}`}
+                  item={o}
+                  project={projectName(projects, o.project)}
+                  onDismiss={onDismissOutside}
                 />
               ))}
             {knowledgeActions &&

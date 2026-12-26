@@ -59,6 +59,8 @@ export interface ChatApiDeps {
   uat?: Pick<UatService, "watch" | "watchStalled" | "on">;
   /** The finished work's knowledge to review, told in the Inbox beside the requests (STORY-99). */
   knowledge?: InboxWatchDeps["knowledge"];
+  /** What merges outside Featra left to say in the Inbox (BUG-94). */
+  outside?: InboxWatchDeps["outside"];
   /** Reads the images a message is sent with (STORY-76), from the attachments folder; by default the temp folder's. */
   images?: (paths: readonly string[], takes: ImageLimits | undefined) => Promise<ImageAttachment[]>;
   /** A sent screenshot as a data URL for the thread (STORY-76), from the attachments folder; by default the temp folder's. */
@@ -82,6 +84,7 @@ export function createChatApi({
   needs,
   uat,
   knowledge,
+  outside,
   images = (paths, takes) => readAttachments(undefined, paths, takes),
   image = (path) => readImage(undefined, path),
   files = (paths, rules, takes) => readFiles(undefined, paths, rules, takes),
@@ -208,7 +211,7 @@ export function createChatApi({
         return { count };
       }
       case "inbox.watch":
-        return watchInbox({ chats, allowed, allow, uat, knowledge }, params, id, connection);
+        return watchInbox({ chats, allowed, allow, uat, knowledge, outside }, params, id, connection);
       case "inbox.asked": {
         const p = askedParams(params);
         if (!p) throw new ApiError("Expected { dir } or nothing.");

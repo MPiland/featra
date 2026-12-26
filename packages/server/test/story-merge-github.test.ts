@@ -14,6 +14,7 @@ import { SETTLE_NOTES } from "../src/merge-settle.ts";
 import { cardPath } from "./card-repo.ts";
 import { checkRun } from "./fake-gh.ts";
 import { MINUTE } from "./manual-clock.ts";
+import { mergeOutside } from "./merge-outside.ts";
 import { FEATURE_BRANCH, mergeWorld, SESSION, STORY_BRANCH } from "./story-merge-world.ts";
 
 const m = mergeWorld();
@@ -89,7 +90,7 @@ describe("a PR merged on GitHub outside Featra (AC2)", () => {
   it("is noticed by the PR poller and settles the same way", async () => {
     await m.start();
     await m.verified();
-    const merge = mergeOutside();
+    const merge = mergeOutside(w.repo, w.remote);
     await w.gh.change((s) => {
       s.prs[0]!.state = "MERGED";
     });
@@ -103,7 +104,7 @@ describe("a PR merged on GitHub outside Featra (AC2)", () => {
   it("keeps a worktree with uncommitted work, its files intact, and says so (review fix)", async () => {
     await m.start();
     await m.verified();
-    mergeOutside();
+    mergeOutside(w.repo, w.remote);
     await writeFile(join(w.tree, "draft.txt"), "unsaved\n");
     await w.gh.change((s) => {
       s.prs[0]!.state = "MERGED";
@@ -119,16 +120,6 @@ describe("a PR merged on GitHub outside Featra (AC2)", () => {
     expect(m.logs).toContain(`STORY-1 merged on GitHub: ${REMOVE_NOTES.branch(STORY_BRANCH)}`);
   });
 });
-
-/** The story's PR merged on GitHub's side, with a merge commit as GitHub makes it; that commit. */
-function mergeOutside() {
-  const base = remoteGit("rev-parse", FEATURE_BRANCH);
-  const head = remoteGit("rev-parse", STORY_BRANCH);
-  const tree = remoteGit("merge-tree", "--write-tree", base, head).split("\n")[0]!;
-  const merge = remoteGit("commit-tree", tree, "-p", base, "-p", head, "-m", "Merge pull request #1");
-  remoteGit("update-ref", `refs/heads/${FEATURE_BRANCH}`, merge, base);
-  return merge;
-}
 
 describe("the head GitHub merges, with checks on CI (review fix)", () => {
   it("refuses a commit pushed since CI passed, before the poller reads it, then merges once CI passes it", async () => {
