@@ -23,22 +23,12 @@
  * answers or a merge is cancelled. For the folder the Dev Lead is told once for each reason and commit, and nothing is
  * recorded on the card, where it would stand. Anything else thrown is a bug, and is only logged.
  */
-import {
-  autoMergedSummary,
-  errorMessage,
-  evidenceState,
-  mergesOnItsOwn,
-  notMergedOf,
-  notMergedSummary,
-  type NotMerged,
-} from "@featra/work-format";
+import { autoMergedSummary, errorMessage, notMergedSummary } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
-import { ownedIn } from "./card-actions.ts";
+import { readyOf, refusedHere, type Candidate, type Ready } from "./auto-merge-ready.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { locationKey } from "./collect.ts";
 import type { Timers } from "./inbox.ts";
-import { featureBranchOf } from "./merge-settle.ts";
 import { tellLead } from "./merge-request.ts";
 import { createMergeRetry } from "./merge-retry.ts";
 import { MergeWait } from "./merge-route.ts";
@@ -47,7 +37,6 @@ import { watchProjects } from "./project-watch.ts";
 import { sessionBusy, StoryRefusal, type StoryMerge } from "./story-merge.ts";
 import { keyOf } from "./story-prs-seen.ts";
 import { FolderWait } from "./story-unfinished.ts";
-import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
 export interface AutoMergeDeps {
@@ -62,57 +51,6 @@ export interface AutoMergeDeps {
   log: (message: string) => void;
   /** The clock of the tries after one waited. */
   timers: Timers;
-}
-
-/** A story that would merge on its own were the setting on: what it merges into, and the commits it is at. */
-interface Candidate {
-  id: string;
-  into: string;
-  /** Its worktree's HEAD, as the scan read it: the commit Merge merges. */
-  head: string | null;
-  /** The commit its checks last settled on, as its card records it. */
-  checked: string | null;
-  /** The tip of the feature branch it merges into, as the scan read it. */
-  tip: string | null;
-  /** Whether its card has a PR: a story refused for having none is tried again once it does (BUG-92). */
-  hasPr: boolean;
-  /** What its card says of the automatic merge that didn't happen, while that stands (STORY-60). */
-  refusal: NotMerged | null;
-}
-
-/** Whether `story`'s card says it didn't merge on its own where it is now: its commit, and for a conflict its feature's tip. */
-const refusedHere = ({ head, tip, refusal }: Candidate) =>
-  head !== null && refusal?.head === head && (refusal.tip === undefined || refusal.tip === tip);
-
-/**
- * What auto-merge follows of a project: the stories that could merge, and the setting in effect (the project's own
- * `autoMerge`, else the app default, as the scan's config carries it), which a change to re-checks them.
- */
-interface Ready {
-  own: boolean;
-  stories: Candidate[];
-}
-
-/** The stories of `scan` that merge on their own when the setting is on. */
-export function readyOf(scan: Scan | null): Ready {
-  if (!scan) return { own: false, stories: [] };
-  const { config } = scan.collected;
-  const cards = scan.resolution.cards;
-  const stories = cards.flatMap(({ card }): Candidate[] => {
-    if (card.type !== "story") return [];
-    const found = ownedIn(scan, card.id);
-    const into = featureBranchOf(scan, card);
-    if (!found || !into) return [];
-    const head = scan.collected.heads.get(locationKey(found.owned.owner)) ?? null;
-    const feature = cards.find((c) => c.card.id === card.parent)?.card;
-    if (!mergesOnItsOwn(found.owned, config, found.root !== null, true, { head, feature })) return [];
-    const tip = scan.collected.git.branches.find((b) => b.name === into)?.head ?? null;
-    const refusal = notMergedOf(card);
-    return [
-      { id: card.id, into, head, checked: evidenceState(card).checkedHead, tip, hasPr: card.pr !== null, refusal },
-    ];
-  });
-  return { own: config.autoMerge, stories };
 }
 
 /** A try of a story at the commits `at`; an attempt runs only while it is still the story's latest. */
