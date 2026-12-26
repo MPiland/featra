@@ -1,8 +1,8 @@
 ---
 id: BUG-94
 type: bug
-title: "A story merged on GitHub outside Featra says what stayed only in the log"
-status: New
+title: A story merged on GitHub outside Featra says what stayed only in the log
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,7 +20,18 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T21:25:00Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T21:25:00Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
+
 ## Description
 
 When a story's PR is merged on GitHub rather than with Merge in Featra, Featra removes the story's folder and branches
@@ -31,6 +42,8 @@ user isn't told.
 
 - [x] After a merge made outside Featra, the user can see in the app what couldn't be removed
 - [x] Nothing is said when everything was removed
+
+## Tasks
 
 ## Notes
 

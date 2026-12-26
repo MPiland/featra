@@ -1,8 +1,8 @@
 ---
 id: BUG-100
 type: bug
-title: "A story in the middle of a rebase waits to settle or merge on its own, and nothing says so"
-status: New
+title: A story in the middle of a rebase waits to settle or merge on its own, and nothing says so
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T21:25:00Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T21:25:00Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -36,6 +46,8 @@ still on its branch, as in a merge, is: the Dev Lead is told what it waits for (
 - [x] With auto-merge on, the Dev Lead is told once that such a story waits, and why
 - [x] Its folder stays while the rebase isn't finished
 - [x] A test with real git fails before the fix
+
+## Tasks
 
 ## Notes
 

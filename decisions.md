@@ -5772,7 +5772,7 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   untrue. No git runs for this while there is no item.
 - **Auto-merge** tries a story that a rebase took off its branch as it last picked it, so the Dev Lead is told once what it
   waits for. Reasons that take turns at one commit are each told once; before, each turn was told again. What was told is
-  forgotten when the story merges, is abandoned or gets a new commit.
+  forgotten when the story merges, is abandoned, gets a new commit or stops being ready.
 - **Found while building:** `git rebase --autostash` puts the card's changes aside before it leaves the branch, so for a
   moment the card is as it was committed. A story with less history than it had counts as the same one.
 - **Gaps accepted by the Dev Lead:** after a restart in the middle of a rebase nothing is said until it ends. An item stays

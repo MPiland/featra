@@ -34,6 +34,8 @@ removes it.
 
 - [ ] With two open projects of one repository, an item is shown once
 - [ ] An item stops saying that the folder has changes not committed yet once it has none
+- [ ] An abandoned story leaves no waiting item, also when Abandon fails after its card is Cancelled
+- [ ] An item Featra removed while its file couldn't be read stays gone once the file can be read
 - [ ] A test with real git fails before the fix
 
 ## Notes
@@ -42,3 +44,7 @@ removes it.
 - The items are kept by git directory and listed for each project that has it (`all` in
   `packages/server/src/outside-merges.ts`). `stillSo` there looks at whether the folder and the branch are gone, not at
   what the folder has.
+- Two more found in the second review, both reproduced and rare. Abandon drops the waiting item last (`story-abandon.ts`),
+  so a failure after the card is Cancelled leaves it, and a second Abandon only says that the story is already cancelled.
+  Drop it right after the card is recorded. And if the file has been unreadable since Featra started, a removal is only in
+  memory, so the old item is back at the next good read (`outside-merges.ts`).
