@@ -34,13 +34,15 @@ Found when E2E (Ubuntu) failed on PR #180 (BUG-88), which doesn't change this co
 
 ## Acceptance criteria
 
-- [ ] A scan never sees the copy missing while it's put back
-- [ ] The row's flag changes only once the copy is back
-- [ ] A regression test fails before the fix
+- [x] A scan never sees the copy missing while it's put back
+- [x] The row's flag changes only once the copy is back
+- [x] A regression test fails before the fix
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [x] Look for other causes of the missing file
+- [x] Put the copy back with one rename, for Apply to owner and Discard
+- [x] Look at the copy again just before it changes
 
 ## Notes
 
@@ -64,3 +66,16 @@ Found when E2E (Ubuntu) failed on PR #180 (BUG-88), which doesn't change this co
   same `restore`, so it's probably exposed too; that's untested.
 - The job's artifacts `e2e-ubuntu-logs` and `e2e-ubuntu-traces` were saved from the run. The app's log for this test shows
   nothing unusual.
+- **Fix:** git writes the committed version, through its own filters, in a temporary folder at the top of the checkout,
+  and a rename puts it in place. The index goes first, so when git is refused neither file has changed. The owner is
+  written only once git's copy is ready, right before the rename. An edit made meanwhile is kept, and the user is told
+  (`restore-file.ts`, `copy-actions.ts`). Tests: `copy-put-back.test.ts`, which holds real git in the middle of its write.
+- **Other causes looked at:**
+  - The watch scans 50 ms after the owner is written, just as `git restore` started. So a slow runner puts a scan right
+    at the gap. That explains the timing, not a gap of 11 ms.
+  - The file is missing for as long as a filter of the project runs (proved), but the spec has no filter.
+  - When what is applied equals the copy, the flag goes as soon as the owner is written. The spec's texts differ. The two
+    writes now follow each other at once, so only a scan already running could see that.
+- **Not proved:** what kept the file missing for about 11 ms on the runner, and whether it came back.
+- **Stays:** an edit made while git updates the index is kept, but a different version the user had staged is dropped by
+  then, as it was before.

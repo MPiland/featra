@@ -5,7 +5,7 @@
  * A real git repository with a started feature, the real window and agent sockets, Accept, Merge, card lane,
  * worktrees, work watch and work-format rules; only the Agent SDK, the clock and GitHub (a bare remote) are faked.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -225,6 +225,15 @@ describe("a merged story's knowledge in the Inbox", () => {
     } finally {
       git(w.repo.main, "worktree", "remove", "--force", tree);
     }
+  });
+
+  it("names the folder its branch is checked out in when that is missing (BUG-102)", async () => {
+    const tree = join(w.repo.root, "feature-away");
+    git(w.repo.main, "worktree", "add", "-q", tree, feature);
+    await rm(tree, { recursive: true });
+    const error = `The folder ${tree} is missing. Bring it back, or run: git worktree remove "${tree}"`;
+    expect(await ask("knowledge.dismiss")).toMatchObject({ ok: false, error });
+    git(w.repo.main, "worktree", "remove", tree);
   });
 
   it("drops what waits on Dismiss, writing no knowledge file, and the item goes", async () => {

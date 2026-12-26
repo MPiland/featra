@@ -2,11 +2,11 @@
  * The git reads and restores the Work list needs (ADR 0016): where the repository is, its worktrees and branches,
  * and card files in commits that aren't checked out. Every call runs the real `git`; tests use it in temp folders.
  */
-import { rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { CARDS_DIR } from "@featra/work-format";
 import { openBatch, treeEntries } from "./git-batch.ts";
 import { failed, failedRun, runGit, runPatiently } from "./git-run.ts";
+import { restoreFile, type RestoreSteps } from "./restore-file.ts";
 
 export interface RepoPaths {
   /** The working tree the opened folder is in. */
@@ -58,8 +58,8 @@ export interface RepoGit {
    * the trees, then the blobs `cache` doesn't have (BUG-6).
    */
   committedCards: (top: string, revs: readonly string[], cache: BlobCache) => Promise<Map<string, CommittedFile[]>>;
-  /** Puts `path` back as HEAD has it in the working tree at `root`, or removes it when HEAD has none. */
-  restore: (root: string, path: string, inHead: boolean) => Promise<void>;
+  /** Puts `path` back as HEAD has it in the working tree at `root`, or removes it when HEAD has none (`restoreFile`). */
+  restore: (root: string, path: string, inHead: boolean, steps?: RestoreSteps) => Promise<void>;
   /**
    * Whether `rev` or a commit before it had a card file of `id` (STORY-58). A card its owner lacks but once had was
    * deleted there. False when `rev` doesn't resolve.
@@ -174,13 +174,6 @@ export function createRepoGit(command = "git", platform = runGit): RepoGit {
       const r = await run(top, ["log", "-1", "--format=%H", rev, "--", ...files]);
       return r.code === 0 && r.stdout.trim() !== "";
     },
-    async restore(root, path, inHead) {
-      if (inHead) {
-        await write(root, ["restore", "--source=HEAD", "--staged", "--worktree", "--", path]);
-        return;
-      }
-      await write(root, ["rm", "--cached", "--force", "--ignore-unmatch", "--quiet", "--", path]);
-      await rm(join(root, ...path.split("/")), { force: true });
-    },
+    restore: (root, path, inHead, steps) => restoreFile(write, root, path, inHead, steps),
   };
 }

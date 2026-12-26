@@ -40,8 +40,9 @@ per rev, then a `cat-file --batch` per rev).
    `by: "user"`. A field changed on both sides is a conflict. The apply is refused and touches neither file. After a
    successful apply, the stale copy is restored from git. The owner must be checked out in a worktree; a feature
    branch without one is refused with "Check it out first."
-5. **Discard** restores the stale copy from HEAD (`git restore --staged --worktree`), or deletes it when HEAD does not
-   have the file.
+5. **Discard** restores the stale copy from HEAD, or deletes it when HEAD does not have the file. Git writes HEAD's
+   version in a temporary folder and a rename puts it in place, so no scan finds the file missing (amended 2026-12-26,
+   BUG-95: `git restore --worktree` deletes the file before it writes it).
 
 **Index.** `<git-common-dir>/featra/index.sqlite`, shared by every worktree of the repository, through `node:sqlite`.
 

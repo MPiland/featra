@@ -5,7 +5,7 @@
  */
 import { serializeCard, type Card, type ProjectConfig } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { Scan } from "./work-scan.ts";
 
 /** Why the card can't take the mark, or null when it can: `card` is undefined when it is gone. */
@@ -30,7 +30,7 @@ export function createCardMark({ scan, write = writeAtomic }: CardMarkDeps) {
     const found = ownedIn(scanned, id);
     const card = found?.owned.card;
     const config = scanned?.collected.config;
-    const why = config ? refusal(card, config) : messages.gone;
+    const why = awayFor(scanned, id) ?? (config ? refusal(card, config) : messages.gone);
     if (why !== null) throw new ApiError(why);
     if (!found?.root || !card || !config) throw new ApiError(messages.readOnly);
     return { card, config, file: fileIn(found.root, found.owned.path) };

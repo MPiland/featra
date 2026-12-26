@@ -5,7 +5,7 @@
  * while the worktree is made leaves nothing behind. Real services, sockets and git; only the Agent SDK and clock are faked.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { story, storyWorld, type StoryWorld } from "./story-fixture.ts";
@@ -75,6 +75,17 @@ describe("a branch left from an earlier start", () => {
     expect(reply).toMatchObject({ ok: false });
     expect(String(reply.error)).toContain("featra/story-7-spawn-seven is open in another folder.");
     expect(existsSync(folder("STORY-7-spawn-seven"))).toBe(false);
+  });
+
+  it("names the folder when it isn't there, and starts once the user has git forget it (BUG-102)", async () => {
+    const [there, branch] = [join(w.repo.root, "unplugged"), "featra/story-9-spawn-9"];
+    w.repo.git(w.repo.main, "worktree", "add", there, "-b", branch, FEATURE);
+    await rename(there, join(w.repo.root, "unplugged-away"));
+    const told = `The folder ${there} is missing. Bring it back, or run: git worktree remove "${there}"`;
+    expect(await start("STORY-9")).toMatchObject({ ok: false, error: told });
+    expect(w.repo.git(w.repo.main, "worktree", "list", "--porcelain")).toContain(`worktree ${sh(there)}`);
+    w.repo.git(w.repo.main, "worktree", "remove", sh(there));
+    expect(await start("STORY-9")).toMatchObject({ ok: true });
   });
 });
 
