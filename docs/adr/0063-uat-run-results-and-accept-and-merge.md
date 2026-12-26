@@ -25,7 +25,7 @@ what merges the feature, and how the run learns that CI failed.
   Accept, is committed there, path-limited to the card. An uncommitted card would block switching that checkout back to
   main after the merge, and would leave the Accept out of the commit the PR merges. When the commit fails (a hook says
   no), the card is put back and the click says why: nothing is saved. The PR's URL, recorded on a UAT-accepted
-  feature's card, is committed the same way.
+  feature's card, is committed the same way. Since ADR 0075 Featra builds that commit from its own text.
 - **A click names its scenario by place and title** (`feature.uatResult { dir, id, scenario, title, result }`). Scenarios
   have no id; the title guards the place, so a click made before the Tester rewrote the scenarios is refused
   ("The scenarios changed. Open the run again.") rather than saved on the wrong one.

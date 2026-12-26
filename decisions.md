@@ -5642,3 +5642,25 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Fail-first:** on the old code 33 of the first 41 new server tests failed. The 8 for Merge to main and Approve first
   failed on their own setup, with the checks still running; once it let them settle, all 8 failed because the merge went
   through.
+
+## 2026-12-26 — BUG-99: a card in a checkout is committed as Featra wrote it
+
+- **Decision (ADR 0075):** `git commit -- <card>` is gone from Featra. It committed what was on disk: a deletion while the
+  worktree was being removed, or another program's text. Featra builds the commit from its own text in a temporary index
+  and moves the branch only from the commit it read. `commitFeature` and Approve share it.
+- **Why not check the commit afterwards and undo it:** the branch would have the bad commit for a moment, and another
+  commit or a push could come in between.
+- **Agreed with the Dev Lead:**
+  - The same card is one that parses to an equal card. A hook that only reformats it gets its version committed. Any other
+    version a hook writes is left uncommitted, and the log says so.
+  - A git older than 2.36 is refused only when a hook file it would have to run exists.
+- **Found while building:**
+  - A card the user staged as another version than its file has is refused: the index is the only place that version is.
+  - The checkout can switch branches at any moment, so Featra reads HEAD again before and after the move. A checkout that
+    left the branch has its index put back.
+  - A merge can't begin between the index and the branch, because git refuses one while they differ.
+  - A missing folder was reported as "Git isn't installed", as Node gives the same error for both.
+- **Cost:** seven gits one after another instead of two, about 0.4 s more a save on Windows. Reads that
+  don't depend on each other run together, and HEAD and the shared git folder are read as files.
+- **Commits checked:** only these two committed from disk. Starting and spawning, bug filing, check evidence, the knowledge
+  hand-in, accept and inbox, abandon, and merges make theirs from Featra's own text or from committed trees.

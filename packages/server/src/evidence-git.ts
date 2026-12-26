@@ -19,7 +19,7 @@ function gitBytes(command: string, dir: string, args: string[]): Promise<Buffer 
       args,
       { cwd: dir, env: gitEnv(), windowsHide: true, encoding: "buffer", maxBuffer: EVIDENCE_BYTES + 1 },
       (err, stdout) => {
-        if (err && isRecord(err) && err.code === "ENOENT") return reject(spawnError(err));
+        if (err && isRecord(err) && err.code === "ENOENT") return reject(spawnError(err, dir));
         resolve(err ? null : stdout);
       },
     );

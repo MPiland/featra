@@ -6,6 +6,7 @@ import { createKnowledgeInbox } from "./knowledge-inbox.ts";
 import { createDesignReviews } from "./design-reviews.ts";
 import { createCardLane } from "./card-lane.ts";
 import { createCheckSettings } from "./check-settings.ts";
+import { onLeftUncommitted } from "./checkout-files.ts";
 import { createWorkChecks } from "./work-checks.ts";
 import { createFeatureEnd } from "./feature-end.ts";
 import { createUatAnnotations } from "./uat-annotations.ts";
@@ -79,6 +80,7 @@ export function createServices({
 }: ServiceOptions): Services {
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
   const appAutoMerge = readAppAutoMerge(dataDir);
+  const stopHearingLeft = onLeftUncommitted(log);
   const scanner = createScanner(repoGit, { appAutoMerge, log });
   const watches = createWorkWatches(scanner, log);
   // One lane for every card write: a draft that allocates IDs and a card edit never interleave (ADR 0002).
@@ -284,6 +286,6 @@ export function createServices({
         watches,
         roleWatches,
         scanner,
-      }),
+      }).finally(stopHearingLeft),
   };
 }

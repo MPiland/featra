@@ -3,9 +3,10 @@
  * the card lane and reads the draft fresh inside it, so a second approve (or an approve after a reject) finds the draft
  * already gone from `draft` and is refused. The draft is the feature and every story under it, and each must be
  * untracked and owned by main's checkout, else the action is refused and names the story. Approve commits only the
- * draft's own card files, with a pathspec-limited commit, so whatever else the user has staged or edited is never swept
- * in; it never pushes and the repo's hooks run. It is all or nothing: if anything fails the card files go back byte for
- * byte and the index entries of those paths as they were. Reject deletes the draft's files, and only when git tracks
+ * draft's own card files, as it read or wrote them (checkout-commit.ts, BUG-99), so neither what else the user has staged
+ * or edited, nor what another program writes in the draft meanwhile, is ever swept in; it never pushes and the repo's
+ * hooks run. It is all or nothing: if anything fails the card files go back byte for byte, but for one another program
+ * wrote since, and the index entries of those paths as they were (draft-restore.ts). Reject deletes the draft's files, and only when git tracks
  * none of them. Each git command waits out another git process that holds a lock it needs, such as a `git status`
  * beside it, and an approve that fails anyway is written to the app's log (BUG-31).
  */
@@ -28,9 +29,22 @@ import {
 import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
+import { commitFiles } from "./checkout-commit.ts";
+import { OPERATIONS, readCheckout } from "./checkout-read.ts";
 import { locationKey } from "./collect.ts";
-import { GIT_BUSY, GitFailure, LOCK_WAITS, lockedOut, runGit, runPatiently, type Run } from "./git-run.ts";
-import { mustMove } from "./own-commits.ts";
+import { restoreDraft, type Touched } from "./draft-restore.ts";
+import {
+  busyDetail,
+  GIT_BUSY,
+  GitBusy,
+  GitFailure,
+  LOCK_WAITS,
+  lockedOut,
+  runGit,
+  runPatiently,
+  type GitOptions,
+  type Run,
+} from "./git-run.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const REVIEW_MESSAGES = {
@@ -46,21 +60,12 @@ export const REVIEW_MESSAGES = {
   tracked: (id: string, paths: readonly string[]) =>
     `${id} can't be deleted: git tracks ${paths.join(", ")}. Remove them with git instead.`,
   changed: (id: string) => `${id} changed while it was being approved. Try again.`,
+  left: (paths: readonly string[]) => `Another program changed ${paths.join(", ")} meanwhile, so it was left as it is.`,
   commit: (id: string, why: string) => `Couldn't approve ${id}; nothing was changed. ${why}`,
   busy: (id: string) => `Couldn't approve ${id}; nothing was changed. ${GIT_BUSY}`,
   commitAndRestore: (id: string, why: string, restore: string) =>
     `Couldn't approve ${id}, and putting things back failed too, so check git status. ${why} ${restore}`,
 } as const;
-
-/** What a clean main checkout lacks: the files git leaves while a merge, rebase, pick, revert or bisect is going on. */
-const OPERATIONS = [
-  ["MERGE_HEAD", "merge"],
-  ["rebase-merge", "rebase"],
-  ["rebase-apply", "rebase"],
-  ["CHERRY_PICK_HEAD", "cherry-pick"],
-  ["REVERT_HEAD", "revert"],
-  ["BISECT_LOG", "bisect"],
-] as const;
 
 export interface DraftReviewDeps {
   scan: (dir: string) => Promise<Scan | null>;
@@ -69,6 +74,8 @@ export interface DraftReviewDeps {
   lane?: CardLane;
   /** The git command (default `git`). */
   gitCommand?: string;
+  /** How git is run (default `runGit`; tests change the disk between its runs). */
+  gitRun?: typeof runGit;
   /** How the approved feature reaches disk. Default: atomically. */
   write?: (file: string, text: string) => Promise<void>;
   /** The app's log: an approve that fails, not one refused, is written there (BUG-31). */
@@ -106,12 +113,14 @@ export function createDraftReview({
   now,
   lane = createCardLane(),
   gitCommand = "git",
+  gitRun = runGit,
   write = writeAtomic,
   log = () => {},
   lockWaits = LOCK_WAITS,
 }: DraftReviewDeps) {
-  const platform = (root: string, args: string[]) => runGit(gitCommand, root, args);
-  const git = (root: string, args: string[]) => runPatiently(platform, root, args, lockWaits);
+  const platform = (root: string, args: string[], options?: GitOptions) => gitRun(gitCommand, root, args, options);
+  const git = (root: string, args: string[], options?: GitOptions) =>
+    runPatiently((dir, a) => platform(dir, a, options), root, args, lockWaits);
   const must = async (root: string, args: string[]): Promise<Run> => {
     const r = await git(root, args);
     if (r.code !== 0) throw new GitFailure(`git ${args[0] ?? ""}`, r);
@@ -181,44 +190,11 @@ export function createDraftReview({
       root,
       files.map((f) => f.path),
     );
-    return { root, files, tracked };
-  }
-
-  /** The index entries (mode, blob, stage, path) git holds for `paths`, as `git ls-files -s` lists them. */
-  async function indexEntries(root: string, paths: readonly string[]): Promise<string[]> {
-    const r = await must(root, ["ls-files", "-s", "-z", "--", ...paths]);
-    return r.stdout.split("\0").filter(Boolean);
-  }
-
-  /**
-   * Puts the files back exactly as held and the index entries of `paths` as `before` recorded them; no `paths`, the
-   * index is left alone. Tries both and throws, saying which failed, so the caller can be honest about what is left.
-   */
-  async function restore(root: string, files: readonly Held[], paths: readonly string[], before: readonly string[]) {
-    const problems: string[] = [];
-    try {
-      await Promise.all(files.map((f) => writeFile(f.file, f.bytes)));
-    } catch (err) {
-      problems.push(`Restoring the card files failed: ${errorMessage(err)}`);
-    }
-    if (paths.length) {
-      try {
-        await must(root, ["reset", "-q", "--", ...paths]);
-        for (const entry of before) {
-          const [info = "", path] = entry.split("\t");
-          const [mode, sha, stage] = info.split(" ");
-          if (stage !== "0" || !mode || !sha || !path) continue;
-          await must(root, ["update-index", "--add", "--cacheinfo", `${mode},${sha},${path}`]);
-        }
-      } catch (err) {
-        problems.push(`Restoring the index failed: ${errorMessage(err)}`);
-      }
-    }
-    if (problems.length) throw new Error(problems.join(" "));
+    return { root, base, files, tracked };
   }
 
   async function approve(dir: string, id: string): Promise<ApproveResult> {
-    const { root, files, tracked } = await hold(dir, id, true);
+    const { root, base, files, tracked } = await hold(dir, id, true);
     const plan = planApproval(
       id,
       files.map((f) => f.card),
@@ -237,39 +213,46 @@ export function createDraftReview({
     // A cancelled story git already tracks goes into the commit as Cancelled; one it never saw is deleted.
     const dropped = plan.drop.map(held);
     const drop = dropped.filter((f) => !tracked.has(f.path));
-    const commit = [held(plan.feature), ...plan.keep.map(held), ...dropped.filter((f) => tracked.has(f.path))].map(
-      (f) => f.path,
-    );
+    const kept = [held(plan.feature), ...plan.keep.map(held), ...dropped.filter((f) => tracked.has(f.path))];
+    const approved = serializeCard(plan.feature);
+    const own = kept.map((f) => ({ path: f.path, text: f.card.id === id ? approved : f.bytes, was: f.bytes }));
+    const commit = kept.map((f) => f.path);
+    const at = await readCheckout(platform, root, base, own);
     await unchanged(files, id);
-    const before = await indexEntries(root, commit);
     // Whether the index may hold some of the draft: `git add` can stage some paths and then fail (on an ignored one),
     // so only an add another git kept out of the index leaves it as it was (BUG-31).
     let staged = false;
+    let made: string;
     try {
-      await write(held(plan.feature).file, serializeCard(plan.feature));
+      await write(held(plan.feature).file, approved);
       await Promise.all(drop.map((f) => rm(f.file, { force: true })));
       const added = await git(root, ["add", "-A", "--", ...commit]);
       staged = !lockedOut(added);
       if (added.code !== 0) throw new GitFailure("git add", added);
-      // The commit moves the base branch: the Work list's watches hear it (BUG-61, ADR 0066).
-      await mustMove(platform, root, ["commit", "-m", approvalMessage(plan.feature), "--", ...commit], lockWaits);
+      made = (await commitFiles(platform, at, approvalMessage(plan.feature))).commit;
     } catch (err) {
-      const why = err instanceof Error ? err.message : errorMessage(err);
+      const why = busyDetail(err) ?? errorMessage(err);
+      let left: string[] = [];
       let message: string = REVIEW_MESSAGES.commit(id, why);
       let restored = true;
       try {
-        await restore(root, files, staged ? commit : [], before);
+        const touched = files.map((f): Touched => {
+          const ours = f.card.id === id ? approved : drop.includes(f) ? null : f.bytes.toString();
+          return { path: f.path, file: f.file, bytes: f.bytes, ours };
+        });
+        left = await restoreDraft(git, root, touched, staged ? commit : [], at.index);
       } catch (again) {
         restored = false;
         message = REVIEW_MESSAGES.commitAndRestore(id, why, errorMessage(again));
       }
+      const others = left.length > 0 ? ` ${REVIEW_MESSAGES.left(left)}` : "";
       // The log keeps git's own words; the pane says it in one line when git was only busy.
-      log(`Approve ${id} failed: ${message}`);
-      const busy = restored && err instanceof GitFailure && lockedOut(err.run);
-      throw new ApiError(busy ? REVIEW_MESSAGES.busy(id) : message);
+      log(`Approve ${id} failed: ${message}${others}`);
+      const busy = restored && err instanceof GitFailure && (err instanceof GitBusy || lockedOut(err.run));
+      throw new ApiError(`${busy ? REVIEW_MESSAGES.busy(id) : message}${others}`);
     }
     await scanDir(dir);
-    return { commit: (await must(root, ["rev-parse", "--short", "HEAD"])).stdout.trim() };
+    return { commit: (await must(root, ["rev-parse", "--short", made])).stdout.trim() };
   }
 
   async function reject(dir: string, id: string): Promise<RejectResult> {
