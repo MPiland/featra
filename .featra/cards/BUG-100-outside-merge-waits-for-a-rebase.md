@@ -32,10 +32,10 @@ still on its branch, as in a merge, is: the Dev Lead is told what it waits for (
 
 ## Acceptance criteria
 
-- [ ] Such a story is shown as merged, or Featra says what it waits for
-- [ ] With auto-merge on, the Dev Lead is told once that such a story waits, and why
-- [ ] Its folder stays while the rebase isn't finished
-- [ ] A test with real git fails before the fix
+- [x] Such a story is shown as merged, or Featra says what it waits for
+- [x] With auto-merge on, the Dev Lead is told once that such a story waits, and why
+- [x] Its folder stays while the rebase isn't finished
+- [x] A test with real git fails before the fix
 
 ## Notes
 
@@ -43,3 +43,9 @@ still on its branch, as in a merge, is: the Dev Lead is told what it waits for (
   the card, and settling does nothing for a story that isn't owned by its worktree (`merge-settle.ts`).
 - Auto-merge picks only stories that their own worktree owns (`readyOf` in `auto-merge.ts`). It was so before BUG-98.
 - BUG-98 finds that folder for Merge and Abandon (`folderOffBranch` in `story-unfinished.ts`).
+- The story isn't settled at once, as git can hold its card, not committed, during a rebase. The Inbox says what it waits
+  for, and it settles once that is done (`merged-outside.ts`, ADR 0034). Auto-merge tries it as it last picked it, so the
+  Dev Lead is told once for each reason (`auto-merge-ready.ts`).
+- Proved on real git by `outside-merges-inbox.test.ts`, `outside-merges.test.ts` and `auto-merge-unfinished.test.ts`.
+- Gap, accepted by the Dev Lead: after a restart in the middle of a rebase, neither the Inbox nor the Dev Lead is told until
+  the rebase ends. The story then settles or merges as usual.

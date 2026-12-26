@@ -48,6 +48,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Merging a story whose folder had an unfinished rebase or merge sometimes went ahead, and sometimes said that the story had no folder of its own. Merge is now refused and says what to finish first. With auto-merge on, the story merges once that is done.
 - Abandoning a story in the middle of a rebase left its folder behind without saying so. Featra now lists the work in it, and removes the folder once you confirm.
 - Removing a git worktree at the moment Featra saved a card in it, such as a test result or your Accept, could delete that card from its branch. If another program changed the card at that moment, its text could be committed as Featra's. Approving a draft could do the same. Featra now commits only what it wrote itself. If the folder or file is gone, nothing is saved and Featra says so; if another program changed the card, that version stays as an uncommitted change. If your project has git hooks, saving a card where its branch is checked out now needs git 2.36 or later.
+- When a story's pull request was merged on GitHub instead of in Featra, nothing told you if its folder or branches couldn't be removed. The Inbox now lists what's left until it's gone or you dismiss it. If the story's folder is in the middle of a rebase, the Inbox says to finish that first; the story then shows as merged.
+- With auto-merge on, a story whose folder was in the middle of a rebase waited without saying so. The Dev Lead is now told once what it's waiting for.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

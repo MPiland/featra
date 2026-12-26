@@ -34,6 +34,7 @@ import { createEvidenceFiles } from "./evidence-files.ts";
 import { readFiles } from "./chat-files.ts";
 import { readableAttachments, readAttachments, readImage } from "./chat-images.ts";
 import { createGit } from "./git.ts";
+import { createOutsideMerges } from "./outside-merges.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
 import { readAgentTools, readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
@@ -138,6 +139,7 @@ export function createServices({
   });
   const starts = createFeatureStart({ scan: watches.scan, now, lane, gitCommand, log });
   const spawns = createStorySpawn({ scan: watches.scan, now, lane, chats, gitCommand, knowledge });
+  const outside = createOutsideMerges(watched);
   const ends = createStoryEndServices({
     scan: watches.scan,
     observe: watches.observe,
@@ -151,6 +153,7 @@ export function createServices({
     checkedHead: (dir, id, stored) => checks.settledHead(dir, id, stored),
     prComing: (dir, id) => prs.prComing(dir, id),
     onGithubMerge: (dir) => prs.refresh(dir),
+    outside,
     gh,
     timers: prTimers,
     stopDevServer: (dir, id) => proof.servers.stop(dir, id),
@@ -249,6 +252,7 @@ export function createServices({
     needs: async (listener) => needs.watch(listener),
     uat,
     knowledge: knowledgeInbox,
+    outside,
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
     image: (path) => readImage(dataDir, path),
     files: (paths, rules, takes) => readFiles(dataDir, paths, rules, takes),
@@ -279,7 +283,7 @@ export function createServices({
         stopListening: stopClosing,
         proof,
         checks,
-        followers: [prs, features, uat, knowledgeInbox, autoMerges, diffs],
+        followers: [prs, features, uat, knowledgeInbox, outside, autoMerges, diffs],
         needs,
         settingsChanges,
         chats,

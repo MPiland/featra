@@ -5,6 +5,7 @@
  * branch is then read from git's own files.
  */
 import { branchStateOf, mergeRefusal, MERGE_MESSAGES } from "@featra/work-format";
+import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import { cardBranchesOf } from "./collect.ts";
 import { gitDirOf } from "./git-dirs.ts";
@@ -30,8 +31,8 @@ export async function unfinishedRefusal(id: string, folder: string): Promise<str
  */
 export class FolderWait extends MergeWait {}
 
-/** The folder of story `id` that git has taken off its branch until it is finished, and that branch; null when none. */
-export async function folderOffBranch(scan: Scan, id: string): Promise<{ path: string; branch: string } | null> {
+/** The folders git has taken off their story's branch until something is finished, with that branch, by story. */
+export async function foldersOffBranch(scan: Scan): Promise<Record<string, { path: string; branch: string }>> {
   const { config, copies, git } = scan.collected;
   const off: { path: string; branch: string }[] = [];
   for (const { path, branch } of git.trees) {
@@ -40,16 +41,24 @@ export async function folderOffBranch(scan: Scan, id: string): Promise<{ path: s
     if (held) off.push({ path, branch: held });
   }
   const cardBranches = cardBranchesOf(copies);
-  const owned = branchStateOf({ baseBranch: config.baseBranch, worktrees: off, branches: [], cardBranches });
-  const folder = owned.worktrees[id];
+  return branchStateOf({ baseBranch: config.baseBranch, worktrees: off, branches: [], cardBranches }).worktrees;
+}
+
+/** Story `id`'s, of those; null when it has none. */
+export async function folderOffBranch(scan: Scan, id: string): Promise<{ path: string; branch: string } | null> {
+  const folder = (await foldersOffBranch(scan))[id];
   return folder ? { path: folder.path, branch: folder.branch } : null;
 }
 
-/** `mergeRefusal` for story `id` as `scan` has it, which says so when its folder is only off its branch for now. */
-export async function storyMergeRefusal(scan: Scan, id: string): Promise<string | null> {
+/**
+ * `mergeRefusal` for story `id` as `scan` has it; a merge that waits (`FolderWait`) when its folder is only off its
+ * branch for now.
+ */
+export async function storyMergeRefusal(scan: Scan, id: string): Promise<ApiError | null> {
   const found = ownedIn(scan, id);
   const refusal = mergeRefusal(found?.owned, id, scan.collected.config, found?.root != null);
-  if (refusal !== MERGE_MESSAGES.noWorktree(id)) return refusal;
-  const folder = await folderOffBranch(scan, id);
-  return (folder && (await unfinishedRefusal(id, folder.path))) ?? refusal;
+  if (refusal === null) return null;
+  const folder = refusal === MERGE_MESSAGES.noWorktree(id) ? await folderOffBranch(scan, id) : null;
+  const unfinished = folder && (await unfinishedRefusal(id, folder.path));
+  return unfinished ? new FolderWait(unfinished) : new ApiError(refusal);
 }

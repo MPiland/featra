@@ -29,11 +29,17 @@ user isn't told.
 
 ## Acceptance criteria
 
-- [ ] After a merge made outside Featra, the user can see in the app what couldn't be removed
-- [ ] Nothing is said when everything was removed
+- [x] After a merge made outside Featra, the user can see in the app what couldn't be removed
+- [x] Nothing is said when everything was removed
 
 ## Notes
 
 - By reading: `merged` in `packages/server/src/story-merge.ts` logs what stayed; `merge-settle.ts` only returns the
   list. Merge and Abandon in Featra say it on screen.
 - Found while fixing BUG-90 (PR #181), which left it as it was.
+- What stayed is now an Inbox item with Dismiss, also after a restart (`outside-merges.ts`, ADR 0034). It goes by itself
+  once nothing it says is still so. Fixed with BUG-100, which uses the same item.
+- Proved on real git by `outside-merges-inbox.test.ts` (the server as the window calls it) and `outside-merges.test.ts`,
+  and in the window by `outside-inbox.test.tsx` and the journey in `auto-merge-fails.spec.ts`.
+- Gaps, accepted by the Dev Lead: an item stays until Dismiss if the folder's parent folder was deleted too, or if it names
+  a branch on GitHub. What auto-merge's own merge leaves is only in the log when the story has no Dev Lead.

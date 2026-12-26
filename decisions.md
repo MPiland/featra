@@ -5736,3 +5736,21 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   don't depend on each other run together, and HEAD and the shared git folder are read as files.
 - **Commits checked:** only these two committed from disk. Starting and spawning, bug filing, check evidence, the knowledge
   hand-in, accept and inbox, abandon, and merges make theirs from Featra's own text or from committed trees.
+
+## 2026-12-26 — BUG-94, BUG-100: what Featra does by itself is said in the app
+
+- **Decision (with the Dev Lead; ADR 0034 amended):** when a story's pull request is merged on GitHub, what Featra couldn't
+  remove is an Inbox item with Dismiss. A notification would be gone, and a line on the card unread, once the story is
+  merged. "The feature has commits that aren't pushed" and "couldn't take the card" stay in the log.
+- **A merged story in the middle of a rebase waits, and the Inbox says for what.** Settling it at once was the other way.
+  Git can hold the card, not committed, during a rebase, so that could lose the user's changes to it.
+- **The item goes by itself** once nothing it says is still so. One that stayed after the folder was deleted would be
+  untrue. No git runs for this while there is no item.
+- **Auto-merge** tries a story that a rebase took off its branch as it last picked it, so the Dev Lead is told once what it
+  waits for. Reasons that take turns at one commit are each told once; before, each turn was told again. What was told is
+  forgotten when the story merges, is abandoned or gets a new commit.
+- **Found while building:** `git rebase --autostash` puts the card's changes aside before it leaves the branch, so for a
+  moment the card is as it was committed. A story with less history than it had counts as the same one.
+- **Gaps accepted by the Dev Lead:** after a restart in the middle of a rebase nothing is said until it ends. An item stays
+  until Dismiss if the folder's parent was deleted too, or if it names a branch on GitHub. What auto-merge itself leaves is
+  only in the log when the story has no Dev Lead.

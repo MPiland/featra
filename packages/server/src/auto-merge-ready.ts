@@ -1,5 +1,5 @@
 /** What auto-merge (auto-merge.ts) reads of a project's scan: the stories that would merge on their own, and where they are. */
-import { evidenceState, mergesOnItsOwn, notMergedOf, type NotMerged } from "@featra/work-format";
+import { evidenceState, isMerged, mergesOnItsOwn, notMergedOf, type NotMerged } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import { locationKey } from "./collect.ts";
 import { featureBranchOf } from "./merge-settle.ts";
@@ -19,6 +19,10 @@ export interface Candidate {
   hasPr: boolean;
   /** What its card says of the automatic merge that didn't happen, while that stands (STORY-60). */
   refusal: NotMerged | null;
+  /** How many entries its card's history has: each change Featra makes adds one. */
+  history: number;
+  /** Its folder is off its branch, so this is the story as it was before that (`Ready.others`). */
+  off?: true;
 }
 
 /** Whether `story`'s card says it didn't merge on its own where it is now: its commit, and for a conflict its feature's tip. */
@@ -32,11 +36,16 @@ export const refusedHere = ({ head, tip, refusal }: Candidate) =>
 export interface Ready {
   own: boolean;
   stories: Candidate[];
+  /**
+   * The other stories that may only look as if they no longer could (BUG-100, `stillKnown`): not merged yet, and in a
+   * folder on their branch, or (`off`) in none while git has some folder off its branch, which may be theirs.
+   */
+  others: { id: string; history: number; off: boolean }[];
 }
 
 /** The stories of `scan` that merge on their own when the setting is on. */
 export function readyOf(scan: Scan | null): Ready {
-  if (!scan) return { own: false, stories: [] };
+  if (!scan) return { own: false, stories: [], others: [] };
   const { config } = scan.collected;
   const cards = scan.resolution.cards;
   const stories = cards.flatMap(({ card }): Candidate[] => {
@@ -49,9 +58,30 @@ export function readyOf(scan: Scan | null): Ready {
     if (!mergesOnItsOwn(found.owned, config, found.root !== null, true, { head, feature })) return [];
     const tip = scan.collected.git.branches.find((b) => b.name === into)?.head ?? null;
     const refusal = notMergedOf(card);
-    return [
-      { id: card.id, into, head, checked: evidenceState(card).checkedHead, tip, hasPr: card.pr !== null, refusal },
-    ];
+    const checked = evidenceState(card).checkedHead;
+    const history = card.history.length;
+    return [{ id: card.id, into, head, checked, tip, hasPr: card.pr !== null, refusal, history }];
   });
-  return { own: config.autoMerge, stories };
+  const detached = scan.collected.git.trees.some((t) => t.branch === null);
+  const picked = new Set(stories.map((c) => c.id));
+  const others = cards.flatMap(({ card, owner }) => {
+    const off = owner.kind !== "worktree";
+    if (card.type !== "story" || picked.has(card.id) || isMerged(card) || (off && !detached)) return [];
+    return [{ id: card.id, history: card.history.length, off }];
+  });
+  return { own: config.autoMerge, stories, others };
+}
+
+/**
+ * The stories of `last`, as last picked, that `ready` doesn't pick only because something is unfinished in their
+ * folder. While it takes the folder off the story's branch the card can't be read (`off`). Just before that git puts
+ * the card's changes aside, so for a moment it is as it was committed, with less history than it had.
+ */
+export function stillKnown(ready: Ready, last: ReadonlyMap<string, Candidate>): Candidate[] {
+  return ready.others.flatMap(({ id, history, off }): Candidate[] => {
+    const story = last.get(id);
+    if (!story || (!off && history >= story.history)) return [];
+    const { off: _, ...known } = story;
+    return [off ? { ...known, off } : known];
+  });
 }

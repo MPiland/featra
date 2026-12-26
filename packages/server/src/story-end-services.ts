@@ -27,6 +27,7 @@ export interface StoryEndServicesDeps {
   checkedHead: StoryMergeDeps["checkedHead"];
   prComing: NonNullable<StoryMergeDeps["prComing"]>;
   onGithubMerge: NonNullable<StoryMergeDeps["onGithubMerge"]>;
+  outside: NonNullable<StoryMergeDeps["outside"]>;
   gh: GithubPrDeps;
   /** The clock of auto-merge's tries after GitHub stopped one. */
   timers: Timers;
@@ -49,6 +50,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     ending,
     prComing: deps.prComing,
     onGithubMerge: deps.onGithubMerge,
+    outside: deps.outside,
   });
   const autoMerges = createAutoMerge({
     observe: deps.observe,

@@ -16,6 +16,7 @@ import type { DraftActions } from "./draft-actions.ts";
 import type { DraftReview } from "./draft-review.ts";
 import type { FeatureStart } from "./feature-start.ts";
 import type { KnowledgeInbox } from "./knowledge-inbox.ts";
+import type { OutsideMerges } from "./outside-merges.ts";
 import type { StorySpawn } from "./story-spawn.ts";
 import type { StoryAcceptance } from "./story-acceptance.ts";
 import type { StoryMerge } from "./story-merge.ts";
@@ -68,6 +69,8 @@ export interface ApiDeps {
   uat?: ChatApiDeps["uat"] & FeatureApiDeps["uat"];
   /** The finished work's knowledge to review in the Inbox, and its Approve and Dismiss (STORY-99). */
   knowledge?: ChatApiDeps["knowledge"] & Pick<KnowledgeInbox, "approve" | "dismiss">;
+  /** What merges outside Featra left to say in the Inbox, and its Dismiss (BUG-94). */
+  outside?: ChatApiDeps["outside"] & Pick<OutsideMerges, "dismiss" | "focus">;
   /** Reads the images a message is sent with (STORY-76). */
   images?: ChatApiDeps["images"];
   /** Reads a sent screenshot for the thread (STORY-76). */
