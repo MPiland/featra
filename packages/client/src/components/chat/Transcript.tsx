@@ -72,10 +72,13 @@ function Item({ item, actions }: { item: ChatItem; actions: TranscriptActions })
 
 /** The chat's messages, tool rows and notices, in the reading column (STORY-77), kept scrolled to the newest. */
 export function Transcript({
+  busy,
   items,
   running,
   actions,
 }: {
+  /** The chat's messages are still on their way. */
+  busy: boolean;
   items: readonly ChatItem[];
   running: boolean;
   actions: TranscriptActions;
@@ -92,7 +95,7 @@ export function Transcript({
     if (last) end.current?.scrollIntoView?.({ block: "end" });
   }, [last]);
   return (
-    <div className="chat-log" role="log" aria-label={CHAT_COPY.transcript}>
+    <div className="chat-log" role="log" aria-label={CHAT_COPY.transcript} aria-busy={busy}>
       <div className="chat-column">
         {shown.map((item) =>
           item.kind === "tools" ? (

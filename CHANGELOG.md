@@ -52,6 +52,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - On Windows, merging a story while something was using its folder could rarely leave the folder and its branch behind, even once the folder was free. A likely cause is fixed: Featra's own check of the folder could look like new work in it.
 - When a story's pull request was merged on GitHub instead of in Featra, nothing told you if its folder or branches couldn't be removed. The Inbox now lists what's left until it's gone or you dismiss it. If the story's folder is in the middle of a rebase, the Inbox says to finish that first; the story then shows as merged.
 - With auto-merge on, a story whose folder was in the middle of a rebase waited without saying so. The Dev Lead is now told once what it's waiting for.
+- A long message about why Start, Stop or Resume was refused ran past the edge of the story's row, its card and its chat, and why Accept or Merge was refused was squeezed into a narrow column beside the button. It now has lines of its own and wraps, so you can read all of it.
+- While a chat was still loading, a screen reader might not announce an error in it, such as why a message wasn't sent or a merge was refused. Only the message list counts as loading now.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
