@@ -1,8 +1,8 @@
 ---
 id: BUG-99
 type: bug
-title: "Removing a worktree while Featra commits a card in it can delete the card from its branch"
-status: New
+title: Removing a worktree while Featra commits a card in it can delete the card from its branch
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T15:47:41Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T15:47:41Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -93,6 +103,7 @@ Found in CI on PR #183, which didn't cause it.
 - **Found in review:** an edit made while Featra read the checkout (about 0.1 s) was overwritten, and a checkout that
   switched branches in that time could be left with Featra's card on the other branch. Featra now looks at both again just
   before it writes, and refuses. A worktree inside the project's folder that lost its `.git` could get the card into the
-  project's own index when the branch had the card already; no git that writes the index looks for its repository now.
+  project's own index when the branch had the card already; when a card is saved, no git that writes the project's index
+  looks for its repository now. Approve still has three that do (`draft-review.ts`, `draft-restore.ts`).
 - **Limits:** another program that writes the card between Featra's last look and its write, while one file is written and
   renamed, is still overwritten. If Featra dies halfway, the card can be left staged; nothing is lost. ADR 0075 has the rest.

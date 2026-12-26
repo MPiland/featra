@@ -53,8 +53,9 @@ write is refused only when a hook file it would have to run exists. With no hook
   write went from about 0.18 s to 0.60 s without hooks, and from 0.25 s to 0.98 s with two. Gits that don't depend on each
   other run at the same time, and what git keeps in a plain file is read from it.
 - **Limits, on disk:**
-  - Another program that writes the card between Featra's last look and its own write is overwritten. That is the time to
-    write one temporary file and rename it. No git runs in it.
+  - Another program that writes or deletes the card between Featra's last look and its own write loses that: Featra's text
+    is there afterwards. That is the time to write one temporary file and rename it. No git runs in it. The same goes for
+    putting Featra's own edit back.
   - A file deleted after the last look before the branch moves is still committed with Featra's text, and shows as deleted.
 - **Limits, in the index:**
   - Another version of the card that the user stages after Featra read the index, outside a merge or rebase, is replaced.
