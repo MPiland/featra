@@ -1,8 +1,8 @@
 ---
 id: BUG-93
 type: bug
-title: "Merging a story deletes a worktree nested in its folder, uncommitted work included"
-status: New
+title: Merging a story deletes a worktree nested in its folder, uncommitted work included
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,7 +20,18 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T03:46:55Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T03:46:55Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
+
 ## Description
 
 High priority: work is lost with no warning.
@@ -31,12 +42,10 @@ nothing says so.
 
 ## Acceptance criteria
 
-- [x] Merging a story whose folder holds another worktree, or a repository of its own (`git init` or `git clone`),
-      doesn't delete the work in it
+- [x] Merging a story whose folder holds another worktree, or a repository of its own (`git init` or `git clone`), doesn't delete the work in it
 - [x] The user is told what stayed and why, with the path of the nested worktree or repository
 - [x] A regression test with real git fails before the fix
-- [x] Abandoning a story says which work in repositories and worktrees inside its folder will be lost, and asks again
-      if that changed
+- [x] Abandoning a story says which work in repositories and worktrees inside its folder will be lost, and asks again if that changed
 
 ## Tasks
 
