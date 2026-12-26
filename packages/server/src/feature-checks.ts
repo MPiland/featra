@@ -4,7 +4,7 @@
  * checkouts are never touched, and a branch nobody has checked out can be checked. The result is kept here, for that
  * commit only, and never written to the card: a card commit on the branch would move it past the commit it is for.
  * One run per feature at a time; a run for a commit the branch has moved past, or for a check command since changed,
- * still finishes, and counts for nothing. Worktrees a run left behind (the app quit mid-run) are pruned first.
+ * still finishes, and counts for nothing. Checkouts a run left behind go when their project opens.
  */
 import { CHECKS_COPY, toIso, type CardChecks, type FeatureChecks, type ProjectConfig } from "@featra/work-format";
 import { CHECKS_FAILED } from "./check-requests.ts";
@@ -13,10 +13,7 @@ import { limitedRun, runLimitMs } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import { systemTimers, type Timers } from "./inbox.ts";
 import type { MergeGit } from "./merge-git.ts";
-import { checkoutAt, removeCheckout } from "./temp-checkout.ts";
-
-/** What the temporary checkouts of feature checks are named after (ADR 0037). */
-export const FEATURE_CHECKS_PREFIX = "featra-feature-checks-";
+import { checkoutAt, FEATURE_CHECKS_PREFIX, removeCheckout } from "./temp-checkout.ts";
 
 export interface FeatureChecksDeps {
   git: MergeGit;
