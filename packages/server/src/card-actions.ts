@@ -7,7 +7,6 @@ import { join } from "node:path";
 import {
   applyCardEdit,
   buildCardView,
-  errorMessage,
   sameLocation,
   serializeCard,
   toIso,
@@ -21,6 +20,7 @@ import {
 import { writeAtomic } from "./atomic-write.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
+import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 
 export { writeAtomic, type AtomicIo } from "./atomic-write.ts";
@@ -32,6 +32,8 @@ export interface CardActionDeps {
    */
   scan: (dir: string) => Promise<Scan | null>;
   now: () => Date;
+  /** The host's log: the system's own words behind a save that failed (BUG-103). */
+  log?: (message: string) => void;
   /** The lane every card write goes through, shared with the draft writer so a draft and an edit never interleave. */
   lane?: CardLane;
   /** What the server knows of a story's checks on this computer (STORY-56), for the view. */
@@ -65,7 +67,14 @@ export function cardViewIn(scan: Scan | null, id: string, checks?: CardChecks, p
 
 export const fileIn = (root: string, path: string) => join(root, ...path.split("/"));
 
-export function createCardActions({ scan: scanDir, now, lane = createCardLane(), checks, prState }: CardActionDeps) {
+export function createCardActions({
+  scan: scanDir,
+  now,
+  log,
+  lane = createCardLane(),
+  checks,
+  prState,
+}: CardActionDeps) {
   const viewOf = (scan: Scan | null, dir: string, id: string) =>
     cardViewIn(scan, id, checks?.(dir, id), prState?.(dir, id));
   async function apply(dir: string, id: string, edit: CardEdit): Promise<CardUpdateResult> {
@@ -80,7 +89,9 @@ export function createCardActions({ scan: scanDir, now, lane = createCardLane(),
     try {
       await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(result.card));
     } catch (err) {
-      return { ok: false, error: `Can't save the card: ${errorMessage(err)}`, view };
+      const { message, detail } = plainError(err);
+      if (detail) log?.(`${id} couldn't be saved: ${detail}`);
+      return { ok: false, error: `Can't save the card: ${message}`, view };
     }
     const after = viewOf(await scanDir(dir), dir, id);
     return after ? { ok: true, view: after } : { ok: false, error: "That card is gone.", view: null };

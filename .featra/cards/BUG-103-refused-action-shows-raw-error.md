@@ -1,0 +1,54 @@
+---
+id: BUG-103
+type: bug
+title: "A refused story action shows the system's own error text"
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: high
+sessions: []
+branch: null
+pr: null
+created: 2026-12-26T18:31:40Z
+history:
+  - at: 2026-12-26T18:31:40Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+**Low priority.** When the disk or git stops a story action, the user reads the system's own text. Resume said "EPERM:
+operation not permitted, rename '...' -> '...'", and Start said "git worktree failed: Preparing worktree (new branch
+'...') fatal: '...' already exists". Neither says in plain words what couldn't be done or what to do about it.
+
+Found while fixing BUG-96, which made all of that text readable.
+
+## Acceptance criteria
+
+- [ ] A refused Start names the folder in the way and says what to do about it
+- [ ] When a card's file can't be written, Stop, Resume, Hold, Accept, Merge and Abandon say which action didn't finish, which file it was and what to do
+- [ ] The system's or git's own text goes to the log, not the screen, when Featra words the error itself
+- [ ] An error that Featra doesn't recognise keeps the system's or git's words, after a plain first sentence
+- [ ] A regression test fails before the fix
+
+## Tasks
+
+- [ ] One shared place that words file and git errors
+- [ ] Use it where the server answers a request, and in Start
+- [ ] Tests over the real socket, and a journey in the app
+
+## Notes
+
+- **Where:** `plain-error.ts` in `packages/server/src`, used by `respond` in `ws-server.ts`.
+- Windows says EPERM both for a file that another program has open and for a read-only one, so the message names both.
+- An action that failed may have done some of its work, so the message says "Couldn't finish", never that nothing
+  changed.
+- **Not included:** a story's worktree folder that was deleted is BUG-102. The notes a card shows after a PR couldn't be
+  opened or its checks couldn't run still show the system's text.

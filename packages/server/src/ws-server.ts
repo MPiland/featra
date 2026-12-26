@@ -13,6 +13,7 @@ import {
   type ServerResponse,
 } from "@featra/work-format";
 import { ApiError, type Api, type Connection } from "./api.ts";
+import { failureOf, plainError } from "./plain-error.ts";
 import { sameSecret } from "./secret.ts";
 import { timed } from "./slow-log.ts";
 
@@ -127,26 +128,41 @@ function connect(socket: WebSocket): Link {
   };
 }
 
-/** Answers request `id` on its socket with what `work` gives, or why it failed (`failed` hears the error first). */
-async function respond(socket: WebSocket, id: number, work: () => Promise<unknown>, failed?: (err: unknown) => void) {
+/** Answers request `id` on its socket with what `work` gives, or why it failed, in the words `failed` gives. */
+async function respond(socket: WebSocket, id: number, work: () => Promise<unknown>, failed: (err: unknown) => string) {
   let response: ServerResponse;
   try {
     response = { id, ok: true, result: await work() };
   } catch (err) {
-    failed?.(err);
-    response = { id, ok: false, error: errorMessage(err) };
+    response = { id, ok: false, error: failed(err) };
   }
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(response));
 }
 
 /** An agent's request, answered on its socket: the chat is the connection's, and the method one it may call. */
-async function answerAgent(socket: WebSocket, chat: string, agent: AgentSockets, link: object, text: string) {
+async function answerAgent(
+  socket: WebSocket,
+  chat: string,
+  agent: AgentSockets,
+  link: object,
+  text: string,
+  log: ServerOptions["log"],
+) {
   const request = parseAgentRequest(text);
   if ("error" in request) {
     if (request.id !== null) socket.send(JSON.stringify({ id: request.id, ok: false, error: request.error }));
     return;
   }
-  await respond(socket, request.id, () => agent.call(chat, request.method, request.params, link));
+  await respond(
+    socket,
+    request.id,
+    () => agent.call(chat, request.method, request.params, link),
+    (err) => {
+      const { message, detail } = plainError(err);
+      if (detail) log(`An agent's ${request.method} failed: ${detail}`);
+      return message;
+    },
+  );
 }
 
 /**
@@ -187,6 +203,7 @@ export function startServer({
         if (!(err instanceof ApiError)) log(`${request.method} failed: ${errorMessage(err)}`);
         // A refusal the user reads as is, but whose cause only the log should have (git's words behind "Git is busy").
         else if (err.detail) log(`${request.method} refused: ${err.message} (${err.detail})`);
+        return failureOf(request.method, request.params, err);
       },
     );
   };
@@ -201,7 +218,7 @@ export function startServer({
       });
       socket.on("message", (data, isBinary) => {
         if (isBinary) return socket.close(1003, "Text frames only.");
-        void answerAgent(socket, chat, agents, link, frameText(data));
+        void answerAgent(socket, chat, agents, link, frameText(data), log);
       });
       socket.on("error", (err) => log(`Socket error: ${err.message}`));
       return;
