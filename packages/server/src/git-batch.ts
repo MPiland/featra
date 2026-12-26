@@ -71,7 +71,7 @@ export function openBatch(command: string, dir: string): GitBatch {
   child.stdin.on("error", () => {
     // The process ended early; `close` below says why.
   });
-  child.on("error", (e) => stop(spawnError(e)));
+  child.on("error", (e) => stop(spawnError(e, dir)));
   const closed = new Promise<void>((resolve) => {
     child.on("close", (code) => {
       const r = { code: code ?? -1, stdout: "", stderr: Buffer.concat(err).toString("utf8") };

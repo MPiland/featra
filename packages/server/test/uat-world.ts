@@ -17,6 +17,7 @@ import { CLAUDE_IMAGES } from "../src/claude-input.ts";
 import type { ImageAttachment } from "../src/provider.ts";
 import { createUatAnnotations } from "../src/uat-annotations.ts";
 import { createUat, type UatService } from "../src/uat-service.ts";
+import type { runGit } from "../src/git-run.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import type { ChatManager } from "../src/chat-manager.ts";
 import { createScanner, type Scanner } from "../src/work-scan.ts";
@@ -42,6 +43,8 @@ export interface UatWorld {
   attached: { id: string; images: ImageAttachment[]; annotations: SentAnnotation[] }[];
   /** The app's data folder, where the run's annotations are kept and their screenshots saved; none by default. */
   dataDir: string | undefined;
+  /** How the UAT service runs git, set before `start` or `restart`; the platform's by default (BUG-99). */
+  gitRun: typeof runGit | undefined;
   logs: string[];
   /** Whether the project's agents get the Featra tools. Default: they do. */
   tools: boolean;
@@ -150,6 +153,7 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
     sent: [],
     attached: [],
     dataDir: undefined,
+    gitRun: undefined,
     logs: [],
     tools: true,
     startFails: null,
@@ -177,6 +181,7 @@ export async function uatWorld({ watchFolder }: { watchFolder?: WatchFolder } = 
       now,
       chats,
       bugs: createBugFiling({ scan: watches.scan, now, lane }),
+      ...(world.gitRun ? { gitRun: world.gitRun } : {}),
       tools: async () => world.tools,
       log: (m) => world.logs.push(m),
       shots: createUatAnnotations({ dataDir: world.dataDir, takes: () => CLAUDE_IMAGES }),

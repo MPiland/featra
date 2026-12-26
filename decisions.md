@@ -5707,3 +5707,32 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **A feature's checkout** isn't checked: merging a feature removes no folder, and git won't move a branch over changed
   files that are in the way.
 - The check right before a removal stays, for work begun while a merge runs. ADR 0034 and 0035 are amended.
+
+## 2026-12-26 — BUG-99: a card in a checkout is committed as Featra wrote it
+
+- **Decision (ADR 0075):** `git commit -- <card>` is gone from Featra. It committed what was on disk: a deletion while the
+  worktree was being removed, or another program's text. Featra builds the commit from its own text in a temporary index
+  and moves the branch only from the commit it read. `commitFeature` and Approve share it.
+- **Why not check the commit afterwards and undo it:** the branch would have the bad commit for a moment, and another
+  commit or a push could come in between.
+- **Agreed with the Dev Lead:**
+  - The same card is one that parses to an equal card. A hook that only reformats it gets its version committed. Any other
+    version a hook writes is left uncommitted, and the log says so.
+  - A git older than 2.36 is refused only when a hook file it would have to run exists.
+- **Found while building:**
+  - A card the user staged as another version than its file has is refused: the index is the only place that version is.
+  - The checkout can switch branches at any moment, so Featra reads HEAD again before and after the move. A checkout that
+    left the branch has its index put back.
+  - A merge can't begin between the index and the branch, because git refuses one while they differ.
+  - A missing folder was reported as "Git isn't installed", as Node gives the same error for both.
+- **After the review:**
+  - Featra looks at HEAD and at the file again just before it writes. An edit made while it read the checkout was lost
+    before.
+  - Settings git can't read refuse the write, as signing or a hook could be skipped unsaid.
+  - Not done: reading the tree into the temporary index together with the first reads (about 0.07 s). That git would read
+    whatever commit HEAD has at that moment, not the one the commit is made on, and showing that they are the same takes
+    another git.
+- **Cost:** seven gits one after another instead of two, about 0.4 s more a save on Windows. Reads that
+  don't depend on each other run together, and HEAD and the shared git folder are read as files.
+- **Commits checked:** only these two committed from disk. Starting and spawning, bug filing, check evidence, the knowledge
+  hand-in, accept and inbox, abandon, and merges make theirs from Featra's own text or from committed trees.

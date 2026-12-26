@@ -54,16 +54,22 @@ export function ownCommit(common: string | null, why?: string): void {
  * say which repository that is, every watch does. What it returns is git's own result, whatever the telling did.
  * It also turns off the housekeeping git starts after a fetch, commit or merge, so nobody waits for a gc (BUG-75), and
  * waits, after each of `waits`, while another git holds a lock it needs (BUG-34). `run` must not wait itself.
+ * A caller that knows the shared git folder says it as `known`, which saves the git that asks (BUG-99).
  */
 export async function moveRefs(
   run: RunGit,
   dir: string,
   args: string[],
   waits: readonly number[] = LOCK_WAITS,
+  known?: string,
 ): Promise<Run> {
   // Git's housekeeping after a fetch, commit or merge isn't waited for (BUG-75).
   const moved = await runPatiently(run, dir, withoutHousekeeping(args), waits);
   if (moved.code !== 0) return moved;
+  if (known !== undefined) {
+    ownCommit(known);
+    return moved;
+  }
   try {
     const common = await run(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     if (common.code !== 0) throw failed("git rev-parse", common);
