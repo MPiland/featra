@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-91-worktree-registrations
-pr: null
+pr: "186"
 created: 2026-12-23T04:30:00Z
 history:
   - at: 2026-12-23T04:30:00Z

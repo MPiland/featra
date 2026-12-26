@@ -18,10 +18,14 @@ export interface AtomicIo {
 export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}.featra-tmp`);
 
 /**
- * Writes `text` to `file` through a temporary file in the same folder. A rename that Windows refuses because a scan
+ * Writes `text` (as UTF-8) to `file` through a temporary file in the same folder. A rename that Windows refuses because a scan
  * or a scanner has the file open is tried again a few times (BUG-16).
  */
-export async function writeAtomic(file: string, text: string, { rename: move = rename, pause }: AtomicIo = {}) {
+export async function writeAtomic(
+  file: string,
+  text: string | Buffer,
+  { rename: move = rename, pause }: AtomicIo = {},
+) {
   const temp = tempFor(file);
   try {
     await writeFile(temp, text, "utf8");

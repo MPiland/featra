@@ -5,12 +5,21 @@
  * commit the scan read (merge-git's `commitCardOn`), so no checkout is touched and nothing committed meanwhile is lost.
  */
 import { readFile } from "node:fs/promises";
-import { FEATURE_END_MESSAGES, type Card, type ProjectConfig } from "@featra/work-format";
+import { FEATURE_END_MESSAGES, serializeCard, type Card, type ProjectConfig } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { commitFiles } from "./checkout-commit.ts";
+import { onDisk, putBack, whyRefused } from "./checkout-files.ts";
+import { CHECKOUT_MESSAGES, onBranchStill, readCheckout } from "./checkout-read.ts";
 import { locationKey } from "./collect.ts";
 import type { MergeGit } from "./merge-git.ts";
+import { sameCard } from "./same-card.ts";
 import type { Scan } from "./work-scan.ts";
+
+export const LOOK_MESSAGES = {
+  changed: "The card changed meanwhile. Try again.",
+  left: "Another program changed the card's file meanwhile, so it was left as it is.",
+} as const;
 
 export interface FeatureLook {
   scan: Scan;
@@ -81,18 +90,34 @@ export async function lookAtLanded(git: MergeGit, scan: Scan | null, id: string)
 /**
  * Writes `text` as the feature's card and commits it, with only that file in the commit, where its branch is checked
  * out too (ADR 0063). A record that must be on the feature's branch goes this way: its checks run on it, its merge has
- * it, the checkout has nothing in the way of switching to the base, and removing the checkout loses nothing. Throws,
- * with the card put back, when git refuses.
+ * it, the checkout has nothing in the way of switching to the base, and removing the checkout loses nothing. What is
+ * committed is `text` itself, never what the file holds by then (BUG-99, ADR 0075). Throws `CommitRefused`, with the
+ * card put back unless another program wrote it since, and the branch where it was, when it can't be.
  */
 export async function commitFeature(git: MergeGit, look: FeatureLook, text: string, message: string): Promise<void> {
   if (!look.root) return writeFeature(git, look, text, message);
-  const file = fileIn(look.root, look.path);
-  const before = await readFile(file, "utf8");
-  await writeAtomic(file, text);
-  const r = await git.move(look.root, ["commit", "-q", "-m", message, "--", look.path]);
-  if (r.code === 0) return;
-  await writeAtomic(file, before);
-  throw new CommitRefused(look.card.id, (r.stderr || r.stdout).trim());
+  const { root, path, branch, card } = look;
+  const file = fileIn(root, path);
+  let before = "";
+  let wrote = false;
+  try {
+    before = await readFile(file, "utf8");
+    if (!sameCard(before, serializeCard(card))) throw new ApiError(LOOK_MESSAGES.changed);
+    const at = await readCheckout(git.git, root, branch, [{ path, text, was: before }]);
+    // Reading the checkout took gits: it may have left the branch since, or the file may have changed.
+    if (!(await onBranchStill(git.git, at))) throw new ApiError(CHECKOUT_MESSAGES.notOn(branch));
+    const now = await onDisk(file);
+    if (now !== before) throw new ApiError(now === null ? CHECKOUT_MESSAGES.deleted(path) : LOOK_MESSAGES.changed);
+    wrote = true;
+    await writeAtomic(file, text);
+    const { stayed } = await commitFiles(git.git, at, message);
+    // The commit is on its branch, which the checkout has left: Featra's edit doesn't go with it to the other branch.
+    if (!stayed) await putBack(file, text, before);
+  } catch (err) {
+    const why = whyRefused(root, err);
+    const back = !wrote || (await putBack(file, text, before));
+    throw new CommitRefused(card.id, back ? why : `${why} ${LOOK_MESSAGES.left}`);
+  }
 }
 
 /** Git refused to commit a feature's card where its branch is checked out; `said` is git's reason, as it printed it. */

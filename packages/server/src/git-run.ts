@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join, resolve as resolvePath } from "node:path";
 import { isRecord } from "@featra/work-format";
@@ -45,8 +46,12 @@ export class GitFailure extends Error {
 
 export const failed = (what: string, r: Run) => new GitFailure(what, r);
 
-/** Why git couldn't start: not installed, or another error. */
-export const spawnError = (e: Error) => (isRecord(e) && e.code === "ENOENT" ? new Error(GIT_MISSING) : e);
+/** What the user is told when the folder git was to run in isn't there, as when its worktree was removed. */
+export const folderGone = (dir: string) => `${dir} is gone.`;
+
+/** Why git couldn't start in `dir`: the folder is gone, git isn't installed (the system says ENOENT for both), or another error. */
+export const spawnError = (e: Error, dir: string) =>
+  isRecord(e) && e.code === "ENOENT" ? new Error(existsSync(dir) ? GIT_MISSING : folderGone(dir)) : e;
 
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
@@ -54,7 +59,7 @@ export interface GitOptions {
   /** Variables added to the environment (a temporary `GIT_INDEX_FILE`, for plumbing that mustn't touch the real index). */
   env?: Record<string, string>;
   /** Text written to git's standard input. */
-  input?: string;
+  input?: string | Buffer;
   /** Ends git when it aborts; the run then rejects. */
   signal?: AbortSignal;
 }
@@ -240,8 +245,7 @@ export function runGit(command: string, dir: string, args: string[], options: Gi
         signal: options.signal,
       },
       (err, stdout, stderr) => {
-        if (err && isRecord(err) && err.code === "ENOENT") return reject(new Error(GIT_MISSING));
-        if (err && typeof err.code !== "number") return reject(err);
+        if (err && typeof err.code !== "number") return reject(spawnError(err, dir));
         resolve({ code: typeof err?.code === "number" ? err.code : 0, stdout, stderr });
       },
     );

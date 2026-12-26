@@ -76,6 +76,14 @@ interface Prepared {
 /** How many files' blobs are written at once, so a hand-in of many files doesn't start a git for each at the same time. */
 const HASH_AT_ONCE = 8;
 
+/** `work` on each of `files`, `HASH_AT_ONCE` at a time, in order. */
+export async function inBatches<T, R>(files: readonly T[], work: (file: T) => Promise<R>): Promise<R[]> {
+  const done: R[] = [];
+  for (let i = 0; i < files.length; i += HASH_AT_ONCE)
+    done.push(...(await Promise.all(files.slice(i, i + HASH_AT_ONCE).map(work))));
+  return done;
+}
+
 /**
  * Reads the git folder while writing the files' blobs, `HASH_AT_ONCE` at a time: each git is a new process, which a
  * busy Windows machine can take most of a second to start, so independent ones don't wait for each other (BUG-81).
@@ -85,13 +93,7 @@ async function prepare(must: Must, top: string, files: readonly CommitFile[]): P
     path: file.path,
     blob: (await must(top, ["hash-object", "-w", "--no-filters", "--stdin"], { input: file.text })).stdout.trim(),
   });
-  const hashAll = async () => {
-    const blobs: Prepared["blobs"] = [];
-    for (let i = 0; i < files.length; i += HASH_AT_ONCE)
-      blobs.push(...(await Promise.all(files.slice(i, i + HASH_AT_ONCE).map(hash))));
-    return blobs;
-  };
-  const [dir, blobs] = await Promise.all([must(top, ["rev-parse", "--absolute-git-dir"]), hashAll()]);
+  const [dir, blobs] = await Promise.all([must(top, ["rev-parse", "--absolute-git-dir"]), inBatches(files, hash)]);
   return { gitDir: dir.stdout.trim(), blobs };
 }
 
@@ -129,7 +131,7 @@ const removals = new Set<Promise<void>>();
  * (Start's branch, a story's card) is what the user waits for. An index Windows never lets go is left in the git folder,
  * where git ignores it; that never fails the commit.
  */
-function removeLater(index: string): void {
+export function removeLater(index: string): void {
   const removal: Promise<void> = rm(index, { force: true, ...BUSY_RETRY })
     .catch(() => undefined)
     .finally(() => removals.delete(removal));
