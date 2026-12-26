@@ -42,7 +42,9 @@ per rev, then a `cat-file --batch` per rev).
    branch without one is refused with "Check it out first."
 5. **Discard** restores the stale copy from HEAD, or deletes it when HEAD does not have the file. Git writes HEAD's
    version in a temporary folder and a rename puts it in place, so no scan finds the file missing (amended 2026-12-26,
-   BUG-95: `git restore --worktree` deletes the file before it writes it).
+   BUG-95: `git restore --worktree` deletes the file before it writes it). The card's index entry is put there anew, so
+   git reads the file rather than go by its size, which line endings change. The temporary folder is in the
+   repository's `info/exclude`, so one a crash leaves is never listed or committed.
 
 **Index.** `<git-common-dir>/featra/index.sqlite`, shared by every worktree of the repository, through `node:sqlite`.
 

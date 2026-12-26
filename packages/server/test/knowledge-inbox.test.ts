@@ -33,6 +33,7 @@ import { SETTLE_NOTES } from "../src/merge-settle.ts";
 import { bareRemote } from "./bare-remote.ts";
 import { cardPath } from "./card-repo.ts";
 import type { FakeRun } from "./fake-query.ts";
+import { missing } from "./missing-folder.ts";
 import { finish } from "./story-lead.ts";
 import type { SocketFrame } from "./ws-frames.ts";
 import { storyWorld, type Client, type StoryWorld } from "./story-fixture.ts";
@@ -231,8 +232,7 @@ describe("a merged story's knowledge in the Inbox", () => {
     const tree = join(w.repo.root, "feature-away");
     git(w.repo.main, "worktree", "add", "-q", tree, feature);
     await rm(tree, { recursive: true });
-    const error = `The folder ${tree} is missing. Bring it back, or run: git worktree remove "${tree}"`;
-    expect(await ask("knowledge.dismiss")).toMatchObject({ ok: false, error });
+    expect(await ask("knowledge.dismiss")).toMatchObject({ ok: false, error: missing(tree) });
     git(w.repo.main, "worktree", "remove", tree);
   });
 

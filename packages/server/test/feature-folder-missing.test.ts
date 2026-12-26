@@ -7,10 +7,11 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
+import { missing } from "./missing-folder.ts";
 
 const w = featureWorld();
 const held = () => join(w.repo.root, "held");
-const told = () => `The folder ${held()} is missing. Bring it back, or run: git worktree remove "${held()}"`;
+const told = () => missing(held());
 const git = (...args: string[]) => w.repo.git(w.repo.main, ...args);
 
 /** A worktree with `branch` checked out, whose folder is then deleted. */

@@ -1,21 +1,24 @@
 /**
  * A branch whose worktree folder isn't there (BUG-102), as when the user deleted it or its drive is away: git keeps the
- * worktree on its list and the branch taken. Merge, Accept and saving a card name the folder and say what to do, and
- * nothing forgets the worktree but the user. Real repositories, scanner, watches and git; starting a story is in
- * story-spawn-edge.test.ts.
+ * worktree on its list and the branch taken. Merge, Accept, Abandon, Hold, the Inbox and saving a card name the folder
+ * and say what to do, and nothing forgets the worktree but the user. Real repositories, scanner, watches and git;
+ * starting a story is in story-spawn-edge.test.ts, and what Featra does by itself in folder-missing-beside.test.ts.
  */
-import { cp, rm } from "node:fs/promises";
+import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCardActions } from "../src/card-actions.ts";
+import { createKnowledgeInbox } from "../src/knowledge-inbox.ts";
 import { createStoryAcceptance } from "../src/story-acceptance.ts";
-import { FEATURE_BRANCH, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
+import { createStoryHold } from "../src/story-hold.ts";
+import { missing as told, move } from "./missing-folder.ts";
+import { abandonWorld, FEATURE_BRANCH, STORY_BRANCH } from "./story-abandon-world.ts";
+import { storyCard } from "./story-prs-world.ts";
 
-const m = mergeWorld();
+const a = abandonWorld();
+const { m } = a;
 const { w } = m;
 
-const told = (folder: string) =>
-  `The folder ${folder} is missing. Bring it back, or run: git worktree remove "${folder}"`;
 const held = () => join(w.repo.root, "held");
 const away = () => join(w.repo.root, "away");
 const isListed = (folder: string) =>
@@ -24,12 +27,6 @@ const isListed = (folder: string) =>
     .split(/\r?\n/)
     .includes(`worktree ${folder.replaceAll("\\", "/")}`);
 const merge = () => m.merges.merge(w.repo.main, "STORY-1");
-
-/** Moves a folder, as a copy: Windows doesn't rename one the watches look into. */
-async function move(from: string, to: string) {
-  await cp(from, to, { recursive: true });
-  await rm(from, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-}
 
 /** STORY-1, Verified, with its feature's branch in a worktree whose folder is away. */
 async function featureAway() {
@@ -55,6 +52,14 @@ describe("the feature branch's folder is away", () => {
     w.repo.git(w.repo.main, "worktree", "remove", held());
     await expect(merge()).resolves.toEqual({ remains: [] });
   });
+
+  it("isn't called missing, with a command that forgets it, when it only can't be read", async () => {
+    await featureAway();
+    await symlink(held(), held(), "junction");
+    const err: unknown = await merge().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(String(err)).not.toContain("worktree remove");
+  });
 });
 
 it("is named in what a merge on GitHub leaves to do, with the PR merged", async () => {
@@ -69,7 +74,7 @@ it("is named in what a merge on GitHub leaves to do, with the PR merged", async 
 
 /** STORY-1, Verified, with its own folder away. */
 async function storyAway() {
-  await m.start({ noGh: true });
+  await a.start({ noGh: true });
   await m.verified("Acceptance");
   await move(w.tree, away());
 }
@@ -94,5 +99,53 @@ describe("the story's own folder is away", () => {
       ok: false,
       error: told(w.tree),
     });
+  });
+
+  it("names it when the story is abandoned or held", async () => {
+    await storyAway();
+    await expect(a.check()).rejects.toMatchObject({ message: told(w.tree) });
+    await expect(a.abandon(false, "")).rejects.toMatchObject({ message: told(w.tree) });
+    const holds = createStoryHold({ scan: w.watches.scan, now: w.clock.now });
+    await expect(holds.hold(w.repo.main, "STORY-1", true)).rejects.toMatchObject({ message: told(w.tree) });
+    expect(m.hasBranch(STORY_BRANCH)).toBe(true);
+  });
+
+  it("names it when the Inbox acts on the story's knowledge", async () => {
+    await storyAway();
+    const inbox = createKnowledgeInbox({
+      scan: w.watches.scan,
+      observe: w.watches.observe,
+      allowed: { dirs: () => [], has: () => false, onChange: () => () => {} },
+      now: w.clock.now,
+      log: () => {},
+    });
+    await expect(inbox.dismiss(w.repo.main, "STORY-1")).rejects.toMatchObject({ message: told(w.tree) });
+    inbox.close();
+  });
+
+  it("names it when its card is saved while main's copy shows", async () => {
+    await a.start({ noGh: true });
+    const planned = storyCard("Ready", { id: "STORY-2", title: "More", branch: null });
+    await w.repo.write(w.repo.main, planned);
+    w.repo.commit(w.repo.main, "plan STORY-2");
+    const tree = w.repo.worktree("featra/story-2-more", "story-2", FEATURE_BRANCH);
+    await w.repo.write(tree, { ...planned, branch: "featra/story-2-more" });
+    await w.settle();
+    await move(tree, away());
+    const cards = createCardActions({ scan: w.watches.scan, now: w.clock.now });
+    const edit = { field: "title", from: "More", to: "Even more" } as const;
+    expect(await cards.update(w.repo.main, "STORY-2", edit)).toMatchObject({
+      ok: false,
+      error: told(tree),
+      view: { id: "STORY-2" },
+    });
+  });
+
+  it("isn't called missing when it only can't be read", async () => {
+    await storyAway();
+    await symlink(w.tree, w.tree, "junction");
+    const err: unknown = await merge().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(String(err)).not.toContain("worktree remove");
   });
 });

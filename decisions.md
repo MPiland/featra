@@ -5787,11 +5787,25 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   of Windows' path limit.
 - **The owner is written after git is ready**, so a git that is refused changes neither file. An edit the user makes
   meanwhile is kept, and they are asked to try again.
-- **A missing folder is named, with what to do:** bring it back, or run `git worktree remove` for it. One message for
-  Merge, starting a story, Accept, saving a card, ending a feature, and the Inbox's knowledge. Featra never runs that
-  command itself: the folder may only be on a drive that isn't there.
+- **The card's index entry is put there anew.** `git restore --staged` keeps the entry's old size when nothing different is
+  staged. With `core.autocrlf` the file put back is longer, so git took it for changed for good. Not `git add`, which
+  could stage a newer edit.
+- **A copy that can't be put back once its edit is applied is said so,** and it stays on screen until Dismiss, as the row
+  goes: the owner has the same edit by then. A read-only card is made writable, as `git restore` replaced it too.
+- **The temporary folder is in `info/exclude`,** not cleared later: clearing would need to know that no other put-back is
+  using it.
+- **A missing folder is named, with what to do:** bring it back, or, if it's gone for good, run `git worktree remove` for
+  it. One message for Merge, starting a story, Accept, Abandon, Hold, saving a card, ending a feature, and the Inbox's
+  knowledge. Featra never runs that command itself: the folder may only be on a drive that isn't there, and the command
+  also drops what is staged or unfinished in that worktree.
+- **Only a folder that isn't there is missing.** One that can't be read is still there, so the command is never suggested
+  for it.
 - **A merge that finds the folder missing waits**, as one in the middle of a rebase does. It isn't refused for good,
   because the folder can come back without a new commit.
 - **A merge on GitHub isn't stopped by it.** The pull request merges, and the message says what is left on this computer.
+  When it was merged outside Featra, the story isn't settled until the folder is back or forgotten, and an Inbox item
+  says so.
+- **Auto-merge** tries a story whose own folder went missing as it last picked it, as for a rebase, so the Dev Lead is
+  told once.
 - **What stays:** a card whose owner's folder is missing still leaves the Work list, so the user sees the message only
   from a view that was already open, or from a session. Showing such a card would be a change of its own.

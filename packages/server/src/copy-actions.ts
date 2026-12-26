@@ -3,7 +3,8 @@
  * the card lane, rescan first and act only on a copy that is still stale. Apply works out the owner's new card before
  * writing anything, so a refusal leaves every file as it was; then it writes the owner atomically, puts the stale copy
  * back as git has it, and scans again so watchers hear the change. Git has the copy ready before the owner is written,
- * so the copy follows at once and is never missing (BUG-95). A copy edited since the scan is left, and said.
+ * so the copy follows at once and is never missing (BUG-95). A copy edited since the scan is left, and said; so is one
+ * that couldn't be put back once the owner had its edit.
  */
 import {
   applyCopyEdit,
@@ -47,6 +48,11 @@ function findStale(scan: Scan | null, key: string) {
 
 const GONE: CopyActionResult = { ok: false, error: "That copy has no changes now." };
 const UNREAD: CopyActionResult = { ok: false, error: "The owner's copy can't be read. Fix it first." };
+const NOT_BACK: CopyActionResult = {
+  ok: false,
+  applied: true,
+  error: "The edit was applied, but the old copy couldn't be put back.",
+};
 
 export function createCopyActions({ git, scan: scanDir, now, lane = createCardLane(), io }: CopyActionDeps) {
   /** Puts the stale copy back as git has it, after `first`, unless it was edited since the scan. */
@@ -86,11 +92,17 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
     }
     const result = applyCopyEdit(base, copy.card, ownerCopy?.card ?? null, "user", toIso(now()));
     if (!result.ok) return result;
+    let applied = false;
     try {
       const owner = fileIn(ownerRoot, ownerCopy?.path ?? stale.path);
-      await restore(found, () => writeAtomic(owner, serializeCard(result.card), io));
+      await restore(found, async () => {
+        await writeAtomic(owner, serializeCard(result.card), io);
+        applied = true;
+      });
     } catch (err) {
-      return { ok: false, error: `Can't apply the copy: ${errorMessage(err)}` };
+      if (!applied) return { ok: false, error: `Can't apply the copy: ${errorMessage(err)}` };
+      await scanDir(dir);
+      return NOT_BACK;
     }
     await scanDir(dir);
     return { ok: true };

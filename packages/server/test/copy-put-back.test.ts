@@ -3,81 +3,21 @@
  * smudge filter that waits, and the project is scanned then. A real repository, git and scanner.
  */
 import { existsSync } from "node:fs";
-import { appendFile, chmod, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { until } from "@featra/tooling/waits";
+import { chmod, readFile, stat, writeFile } from "node:fs/promises";
+import { beforeEach, describe, expect, it } from "vitest";
 import { parseCard, serializeCard } from "@featra/work-format";
-import { createCopyActions } from "../src/copy-actions.ts";
 import { runGit } from "../src/git-run.ts";
-import { createRepoGit } from "../src/repo-git.ts";
-import { createScanner } from "../src/work-scan.ts";
-import { card, cardPath, cardRepo, type CardRepo } from "./card-repo.ts";
+import { card, cardPath, type CardRepo } from "./card-repo.ts";
+import { base, CHANGED, edited, KEY, PATH, staleCopyWorld } from "./stale-copy-world.ts";
 
-/** `path` for a shell. */
-const sh = (path: string) => `'${path.replaceAll("\\", "/")}'`;
-const PATH = cardPath("STORY-1");
-const KEY = `main|${PATH}`;
-const CHANGED = "The card changed meanwhile. Try again.";
-const base = card("STORY-1", "story", "FEAT-1", "Ready");
-const edited = { ...base, title: "Edited in main" };
-
-let scanner: ReturnType<typeof createScanner>;
+const world = staleCopyWorld();
+const { file, status, staleKeys, whileGitWrites } = world;
+const actionsWith = (git = runGit) => world.actions({ git });
 let repo: CardRepo;
 let tree: string;
-let go: string;
-
-const actionsWith = (platform = runGit) =>
-  createCopyActions({
-    git: createRepoGit("git", platform),
-    scan: scanner.scan,
-    now: () => new Date("2026-11-05T12:00:00Z"),
-  });
-
-beforeEach(async () => {
-  scanner = createScanner(createRepoGit());
-  repo = await cardRepo();
-  go = join(repo.root, "go");
-  await repo.write(repo.main, card("FEAT-1", "feature", null, "active"));
-  await repo.write(repo.main, base);
-  repo.commit(repo.main, "plan");
-  repo.git(repo.main, "branch", "feature/1");
-  await repo.commitOn(
-    "feature/1",
-    (t) => repo.write(t, card("FEAT-1", "feature", null, "active", { notes: "started" })),
-    "start",
-  );
-  tree = repo.worktree("story-1", "story-1", "feature/1");
+beforeEach(() => {
+  ({ repo, tree } = world);
 });
-
-afterEach(async () => {
-  // Lets a git that a failed test left waiting end.
-  await writeFile(go, "");
-  await scanner.close();
-  await repo.dispose();
-});
-
-const file = () => repo.file(repo.main, "STORY-1");
-const status = () => repo.git(repo.main, "status", "--porcelain");
-const staleKeys = async () => (await scanner.list(repo.main)).stale.map((s) => s.key);
-
-/** Runs `act`, and `during` while git is writing the card's committed version. */
-async function whileGitWrites<T>(act: () => Promise<T>, during: () => Promise<void>): Promise<T> {
-  const writing = join(repo.root, "writing");
-  const smudge = `: > ${sh(writing)}; until [ -e ${sh(go)} ]; do sleep 0.02; done; cat`;
-  repo.git(repo.main, "config", "filter.hold.smudge", smudge);
-  await appendFile(join(repo.main, ".git", "info", "attributes"), "*.md filter=hold\n");
-  const acting = act();
-  try {
-    await until(() => existsSync(writing));
-    await during();
-  } finally {
-    // Git ends before anything here fails the test, so none is left waiting for a folder that is gone.
-    await writeFile(go, "");
-    await acting;
-  }
-  return acting;
-}
 
 describe.each(["apply", "discard"] as const)("%s, while git writes the copy", (action) => {
   it("leaves the copy in its folder and its flag on until it is back", async () => {

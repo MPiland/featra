@@ -49,5 +49,14 @@ open in another folder. Neither says how to get on.
   Accept, saving a card, ending a feature and the Inbox's knowledge. Accept and saving a card said only "is gone" too.
 - Proved on real git by `folder-missing.test.ts`, `feature-folder-missing.test.ts`, `story-spawn-edge.test.ts` and
   `knowledge-inbox.test.ts`; ADR 0034 amended.
-- Gaps: a card whose own folder is missing still leaves the Work list, so the message is seen only from a view that was
-  already open, or from a session. Abandon still says "That card is gone."
+- After the review of PR #190:
+  - Abandon and Hold name the folder too.
+  - The message says that the command is for a folder that is gone for good: it also drops what is staged or unfinished in
+    that worktree.
+  - A folder that only can't be read no longer counts as missing.
+  - With auto-merge on, the Dev Lead is told once when the story's own folder is missing, or its feature's.
+  - A story merged on GitHub while its feature's folder is missing waits in the Inbox, which says why
+    (`folder-missing-beside.test.ts`). Before, that was only in the log.
+- Gap: a card whose own folder is missing still leaves the Work list, so the message is seen only from a view that was
+  already open, or from a session. If it was merged on GitHub, nothing is said until the folder is back.
+- Two small things found on the way are BUG-107.

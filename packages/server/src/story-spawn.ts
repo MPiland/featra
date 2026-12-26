@@ -6,8 +6,8 @@
  * A story added to a started feature after it started is first committed onto the feature branch with the card-only
  * plumbing commit (ADR 0024), so the worktree can be cut from a branch that has it.
  */
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { mkdir, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   draftedBy,
   notSpawnableReason,
@@ -33,6 +33,7 @@ import type { StoryPrep } from "./chat-stories.ts";
 import { needFolder } from "./folder-missing.ts";
 import { checkoutOf } from "./git-checkout.ts";
 import { busyDetail, failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { excludeInGit } from "./info-exclude.ts";
 import { REMOVE_NOTES } from "./merge-git.ts";
 import { moveRefs, mustMove } from "./own-commits.ts";
 import type { Scan } from "./work-scan.ts";
@@ -106,19 +107,6 @@ export function createStorySpawn({
   const hasBranch = async (top: string, branch: string) =>
     (await git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).code === 0;
 
-  /** Adds the provider's worktree folder to the repository's `info/exclude`, once. */
-  async function exclude(top: string, pattern: string) {
-    // Absolute, whatever the checkout: in a linked worktree the path is the repository's own `info/exclude`.
-    const where = (
-      await must(top, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])
-    ).stdout.trim();
-    const file = resolve(top, where);
-    const have = await readFile(file, "utf8").catch(() => "");
-    if (have.split(/\r?\n/).some((line) => line.trim() === pattern)) return;
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, `${have}${have === "" || have.endsWith("\n") ? "" : "\n"}${pattern}\n`, "utf8");
-  }
-
   /**
    * Makes sure the feature branch has the story's card (note 3 of the card): a story added after the feature started is
    * only in main. A branch nobody has checked out gets a card-only commit; one that is checked out is left alone, and
@@ -169,7 +157,7 @@ export function createStorySpawn({
       if (await onFeatureBranch(top, featureBranch, owned.path, owned.card)) {
         remains.push(SPAWN_MESSAGES.cardAdded(featureBranch));
       }
-      if (spot.ignore) await exclude(top, spot.ignore);
+      if (spot.ignore) await excludeInGit(must, top, spot.ignore);
       // A branch left from an earlier start is reused when no worktree has it; otherwise it is cut from the feature's.
       const left = await hasBranch(top, branch);
       const held = left ? await checkoutOf(git, must, top, branch) : null;

@@ -77,5 +77,13 @@ Found when E2E (Ubuntu) failed on PR #180 (BUG-88), which doesn't change this co
   - When what is applied equals the copy, the flag goes as soon as the owner is written. The spec's texts differ. The two
     writes now follow each other at once, so only a scan already running could see that.
 - **Not proved:** what kept the file missing for about 11 ms on the runner, and whether it came back.
+- **After the review of PR #190** (`copy-put-back-edges.test.ts`, with real git; the disk is stood in for only where
+  another program holds the file):
+  - With `core.autocrlf` or `eol=crlf` and nothing staged, the card put back stayed modified for git, with no difference
+    to show. Its index entry is now put there anew.
+  - A read-only card on Windows is put back.
+  - When the copy can't be put back after the owner has the edit, the user is told just that. The row goes, so what was
+    said stays until Dismiss. That screen is proved by a component test only: a journey can't hold a file open to order.
+  - A crash halfway leaves a folder that git neither lists nor commits (`info/exclude`).
 - **Stays:** an edit made while git updates the index is kept, but a different version the user had staged is dropped by
-  then, as it was before.
+  then, as it was before. That is so too when a later step fails and the copy isn't put back.

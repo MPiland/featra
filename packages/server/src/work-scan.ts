@@ -2,7 +2,6 @@
  * One pass over a repository: collect every copy, resolve owners, build the Work list, and record the owners in the
  * index. Indexes stay open per repository (by git common dir) until the scanner closes.
  */
-import { existsSync } from "node:fs";
 import {
   buildWorkList,
   DEFAULT_CONFIG,
@@ -17,6 +16,7 @@ import {
 } from "@featra/work-format";
 import { indexFile, openCardIndex, type CardIndex } from "./card-index.ts";
 import { collect, locationKey, type Collected, type GitState } from "./collect.ts";
+import { isMissing } from "./folder-missing.ts";
 import type { RepoGit, RepoPaths } from "./repo-git.ts";
 
 export interface Scan {
@@ -86,7 +86,7 @@ export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOption
     if (!lost.length) return { resolution: first, away };
     for (const owned of lost) {
       const folder = collected.roots.get(locationKey(owned.owner));
-      if (folder !== undefined && !existsSync(folder)) away.set(owned.card.id, folder);
+      if (folder !== undefined && isMissing(folder)) away.set(owned.card.id, folder);
     }
     const seen = deletions.get(collected.git) ?? new Map<string, boolean>();
     deletions.set(collected.git, seen);

@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { missing } from "./missing-folder.ts";
 import { story, storyWorld, type StoryWorld } from "./story-fixture.ts";
 
 let w: StoryWorld;
@@ -81,11 +82,19 @@ describe("a branch left from an earlier start", () => {
     const [there, branch] = [join(w.repo.root, "unplugged"), "featra/story-9-spawn-9"];
     w.repo.git(w.repo.main, "worktree", "add", there, "-b", branch, FEATURE);
     await rename(there, join(w.repo.root, "unplugged-away"));
-    const told = `The folder ${there} is missing. Bring it back, or run: git worktree remove "${there}"`;
-    expect(await start("STORY-9")).toMatchObject({ ok: false, error: told });
+    expect(await start("STORY-9")).toMatchObject({ ok: false, error: missing(there) });
     expect(w.repo.git(w.repo.main, "worktree", "list", "--porcelain")).toContain(`worktree ${sh(there)}`);
     w.repo.git(w.repo.main, "worktree", "remove", sh(there));
     expect(await start("STORY-9")).toMatchObject({ ok: true });
+  });
+
+  it("names it too for a story that main shows, as it was added there later (BUG-102)", async () => {
+    await w.repo.write(w.repo.main, story("STORY-33", "Added later"));
+    w.repo.commit(w.repo.main, "one more story");
+    const [there, branch] = [join(w.repo.root, "unplugged-33"), "featra/story-33-added-later"];
+    w.repo.git(w.repo.main, "worktree", "add", there, "-b", branch, FEATURE);
+    await rename(there, join(w.repo.root, "unplugged-33-away"));
+    expect(await start("STORY-33")).toMatchObject({ ok: false, error: missing(there) });
   });
 });
 

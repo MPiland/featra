@@ -14,6 +14,9 @@ export interface AtomicIo {
   pause?: (ms: number) => Promise<unknown>;
 }
 
+/** The names `tempFor` gives, for git to leave out (`excludeInGit`). */
+export const TEMP_FILES = ".*.featra-tmp";
+
 /** The temporary file `writeAtomic` writes before it replaces `file`. */
 export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}.featra-tmp`);
 

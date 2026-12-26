@@ -4,8 +4,9 @@
  */
 import { resolve } from "node:path";
 import { CARDS_DIR } from "@featra/work-format";
+import type { AtomicIo } from "./atomic-write.ts";
 import { openBatch, treeEntries } from "./git-batch.ts";
-import { failed, failedRun, runGit, runPatiently } from "./git-run.ts";
+import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { restoreFile, type RestoreSteps } from "./restore-file.ts";
 
 export interface RepoPaths {
@@ -86,18 +87,16 @@ function parseWorktrees(text: string): WorktreeInfo[] {
   return out;
 }
 
-/** `platform` is how git is run: runGit, unless a test stands in for another git letting go of a lock. */
-export function createRepoGit(command = "git", platform = runGit): RepoGit {
-  const run = (dir: string, args: string[]) => platform(command, dir, args);
+/**
+ * `platform` is how git is run: runGit, unless a test stands in for another git letting go of a lock. `disk` is what
+ * `restore` puts a file in place with, unless a test holds that file.
+ */
+export function createRepoGit(command = "git", platform = runGit, disk?: AtomicIo): RepoGit {
+  const run = (dir: string, args: string[], options?: GitOptions) => platform(command, dir, args, options);
   const ok = async (dir: string, args: string[]) => {
     const r = await run(dir, args);
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r.stdout;
-  };
-  /** A git that writes the index: it waits while another git holds the index's lock (BUG-34). */
-  const write = async (dir: string, args: string[]) => {
-    const r = await runPatiently(run, dir, args);
-    if (r.code !== 0) throw failedRun(args, r);
   };
 
   return {
@@ -174,6 +173,6 @@ export function createRepoGit(command = "git", platform = runGit): RepoGit {
       const r = await run(top, ["log", "-1", "--format=%H", rev, "--", ...files]);
       return r.code === 0 && r.stdout.trim() !== "";
     },
-    restore: (root, path, inHead, steps) => restoreFile(write, root, path, inHead, steps),
+    restore: (root, path, inHead, steps) => restoreFile(run, root, path, inHead, steps, disk),
   };
 }
