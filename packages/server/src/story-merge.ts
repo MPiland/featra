@@ -16,7 +16,6 @@ import {
   isHeld,
   mergeCommitMessage,
   mergedStory,
-  mergeRefusal,
   MERGE_MESSAGES,
   MERGE_RETRYING,
   prCiOutcome,
@@ -40,6 +39,7 @@ import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-se
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { sendThenRecord } from "./send-then-record.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
+import { FolderWait, storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface StoryMergeDeps extends GithubPrDeps {
@@ -135,7 +135,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
     if (!scan || !config) throw new ApiError(MERGE_MESSAGES.gone);
-    const refusal = mergeRefusal(found?.owned, id, config, found?.root != null);
+    const refusal = await storyMergeRefusal(scan, id);
     if (refusal !== null || !found?.root) throw new ApiError(refusal ?? MERGE_MESSAGES.readOnly);
     const { card, path } = found.owned;
     // Held while auto-merge's try waited (in the lane, locally): read from this scan, so it never merges.
@@ -145,6 +145,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const tip = card.branch ? await git.commitOf(top, `refs/heads/${card.branch}`) : null;
     if (!into || !tip) throw new ApiError(MERGE_MESSAGES.noFeature(id));
     if (sessionBusy(chats, dir, id)) throw new ApiError(MERGE_MESSAGES.working(id));
+    // Before the changed files, which a merge that stopped has too: committing them isn't all there is to do.
+    const unfinished = await unfinishedRefusal(id, found.root);
+    if (unfinished !== null) throw new FolderWait(unfinished);
     const dirty = await git.uncommitted(found.root, path);
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
     return { card, config, top, path, into, tip };

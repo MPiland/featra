@@ -5,7 +5,6 @@
  * notice, so it never waits on the user.
  */
 import {
-  mergeRefusal,
   MERGE_MESSAGES,
   REQUEST_MERGE_MESSAGES,
   REQUEST_MERGE_TOOL,
@@ -18,6 +17,7 @@ import type { ChatManager } from "./chat-manager.ts";
 import { featureBranchOf } from "./merge-settle.ts";
 import { keyOf } from "./story-prs-seen.ts";
 import type { StoryMerge } from "./story-merge.ts";
+import { storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface MergeRequestDeps {
@@ -72,9 +72,9 @@ export function createMergeRequest({ scan: scanDir, chats, merge, log }: MergeRe
       const { story } = input;
       const scan = await scanDir(dir);
       const found = ownedIn(scan, story);
-      const config = scan?.collected.config;
-      if (!scan || !config) throw new ApiError(MERGE_MESSAGES.gone);
-      const refusal = mergeRefusal(found?.owned, story, config, found?.root != null);
+      if (!scan) throw new ApiError(MERGE_MESSAGES.gone);
+      const refusal =
+        (await storyMergeRefusal(scan, story)) ?? (found?.root ? await unfinishedRefusal(story, found.root) : null);
       if (refusal !== null) throw new ApiError(refusal);
       const session = chats.storySession(dir, story);
       const row = session === null ? undefined : chats.list(dir).find((c) => c.id === session);

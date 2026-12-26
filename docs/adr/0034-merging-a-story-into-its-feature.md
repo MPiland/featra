@@ -65,6 +65,11 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   again: with anything uncommitted besides the card, the worktree and its branch stay and the user is told. This also
   covers a PR merged on GitHub outside Featra, where nothing was checked before. `git worktree remove --force` only
   ever discards the card, which the feature branch has.
+- **An unfinished folder isn't merged.** (Amended 2026-12-26, BUG-98; the user's decision.) While the story's folder has
+  an unfinished rebase, merge, cherry-pick, revert, `git am` or bisect, every merge of it is refused with what to finish,
+  also when git lists the folder on no branch. If that can't be read, it is refused too. Auto-merge waits and tries
+  again on a timer, as nothing watched changes. The Dev Lead is told once for each reason and commit; it isn't a
+  `StoryRefusal`, so it isn't recorded on the card.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send
@@ -88,6 +93,9 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
     (`received.ts`). Featra looks right before the removal (`nested-work.ts`), for 10 seconds at most. If there is any, or
     git can't say, or a worktree there is locked, the folder stays whole with both branches, and each place is named. One
     with nothing of its own goes with the folder. Files it ignores and commits only a reflog has aren't counted.
+  - The same goes for the story's own rebase or merge that isn't finished, where git can have put changes aside, and for a
+    repository with a worktree outside the folder (BUG-98). Refs of a clone whose source is gone aren't believed, whatever
+    its remote's URL says now.
   - Anything that can't be removed is listed in one line, and so is how far the local feature branch is ahead of
     GitHub after a GitHub merge.
   - If the feature branch can't take the card commit, nothing changes: the worktree's card isn't written as merged, so

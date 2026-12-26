@@ -8,6 +8,9 @@
  * or owned by that branch, else written where its owner has it. Only then do the worktree and the branches go. A
  * failure before the card step leaves the story and its session as they were (its PR closed, if it got that far); one
  * after leaves notes of what stayed, and the card already says it was abandoned.
+ *
+ * In the middle of a rebase the story's folder is off its branch, and the feature's copy owns the card. The folder is
+ * found all the same, and what it has is warned of and goes as any other story's does (BUG-98).
  */
 import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -35,6 +38,7 @@ import { createMergeGit, REMOVE_NOTES } from "./merge-git.ts";
 import { aheadNote, featureBranchOf } from "./merge-settle.ts";
 import { nestedLabel, type NestedWork } from "./nested-work.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
+import { folderOffBranch } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface StoryAbandonDeps extends GithubPrDeps {
@@ -58,12 +62,16 @@ interface Look {
   scan: Scan;
   /** Where the owner copy is checked out; null for a feature branch that isn't. */
   root: string | null;
+  /** The story's own folder, which goes with it: its worktree, on its branch or off it for now; null when none. */
+  folder: string | null;
   /** The story's branch, when it has one: its worktree's, else the one its card names. */
   branch: string | null;
   tip: string | null;
   copies: RemoteCopy[];
   kept: string[];
   feature: string | null;
+  /** The commits in its folder on no branch, when git took the folder off the story's; null when it is on it. */
+  made: string[] | null;
   /** The unsaved work in repositories and worktrees inside its folder, which goes with it. */
   nested: NestedWork[];
 }
@@ -105,26 +113,33 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const inWorktree = owner.kind === "worktree";
     const feature = owner.kind === "feature" ? owner.branch : featureBranchOf(scan, card);
     if (inWorktree && !feature) throw new ApiError(ABANDON_MESSAGES.noFeature(id));
-    const branch = inWorktree ? owner.branch : card.branch;
+    const off = inWorktree ? null : await folderOffBranch(scan, id);
+    const folder = inWorktree ? found.root : (off?.path ?? null);
+    const branch = inWorktree ? owner.branch : (off?.branch ?? card.branch);
     const tip = branch ? await git.commitOf(top, `refs/heads/${branch}`) : null;
-    const files = inWorktree && found.root ? await git.uncommitted(found.root, path) : [];
-    const nested = inWorktree && found.root ? await git.nestedWork(found.root) : [];
-    const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature) : { shas: [], commits: [] };
+    // Its card's own changes are kept from its worktree, but not from a folder off its branch: there they are lost.
+    const files = folder ? await git.uncommitted(folder, off ? "" : path) : [];
+    const nested = folder ? await git.nestedWork(folder) : [];
+    const none = { shas: [], commits: [] };
+    const made = off ? await branches.offBranch(off.path) : none;
+    const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature) : none;
     const remote = branch ? await branches.remoteCopies(top, branch, tip) : { deletable: [], kept: [] };
     const pr = withPr ? await openPr(dir, id, card.pr) : null;
-    const shown = branch !== null && (tip !== null || remote.deletable.length > 0 || inWorktree) ? branch : null;
-    const local = digest([found.root, files, nested, lost.shas, tip, remote.deletable, remote.kept]);
+    const shown = branch !== null && (tip !== null || remote.deletable.length > 0 || folder) ? branch : null;
+    const local = digest([folder, files, nested, made.shas, lost.shas, tip, remote.deletable, remote.kept]);
     const warning: AbandonWarning = {
       files,
       nested: nested.map(nestedLabel),
-      unpushed: lost.commits,
+      unpushed: [...made.commits, ...lost.commits],
       pr,
       branch: shown,
       remotes: remote.deletable.map((c) => c.remote),
       token: digest([local, pr]),
     };
-    const copies = remote.deletable;
-    return { warning, local, scan, root: found.root, branch, tip, copies, kept: remote.kept, feature, nested };
+    const { deletable: copies, kept } = remote;
+    const { root } = found;
+    const offBranch = off && made.shas;
+    return { warning, local, scan, root, folder, branch, tip, copies, kept, feature, made: offBranch, nested };
   }
 
   /** The turn of story `id`'s session stopped, when one runs or waits; the session itself stays for now. */
@@ -161,14 +176,16 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   }
 
   /**
-   * The story's worktree, then its local and remote branches, removed; what stayed, as notes. While git still has the
+   * The story's folder, then its local and remote branches, removed; what stayed, as notes. While git still has the
    * worktree the branches stay too; a folder that is only still in use doesn't keep them (BUG-90).
    */
-  async function removeBranches(l: Look, inWorktree: boolean): Promise<string[]> {
-    const { branch } = l;
+  async function removeBranches(l: Look): Promise<string[]> {
+    const { branch, folder, made } = l;
     const top = l.scan.collected.paths.top;
     const remains: string[] = [];
-    const removal = inWorktree && l.root ? await git.removeFolder(top, l.root, { mayLose: l.nested }) : null;
+    // No branch has a commit made there since, so nothing else would keep it (BUG-98).
+    const stays = folder && made ? () => branches.madeSince(folder, made) : undefined;
+    const removal = folder ? await git.removeFolder(top, folder, { mayLose: l.nested, stays }) : null;
     if (removal?.note) remains.push(removal.note);
     if (!branch) return remains;
     if (removal && !removal.dropped) {
@@ -215,7 +232,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
           if (text === null) await rm(file, { force: true });
           else await write(file, text);
         }
-        remains.push(...(await removeBranches(l, kind === "worktree")));
+        remains.push(...(await removeBranches(l)));
         await scanDir(dir);
         return { remains };
       });

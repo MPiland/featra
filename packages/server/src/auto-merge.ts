@@ -18,8 +18,10 @@
  * with its commit (`not-merged`), and with the feature branch's tip for a conflict. Its card and session show it, and
  * the story isn't tried again while it stands, even after a restart: until its checks settle on another commit, or,
  * for a conflict, the feature branch moves. Any other refusal is a race or a passing failure: it is logged, nothing is
- * told or recorded, and the story is looked at again. One GitHub stopped (`GithubWait`) is tried again on a timer too,
- * as nothing here changes when GitHub answers (BUG-92). Anything else thrown is a bug, and is only logged.
+ * told or recorded, and the story is looked at again. One that waits (`MergeWait`), for GitHub (BUG-92) or for something
+ * unfinished in the story's folder (BUG-98), is tried again on a timer too, as nothing seen here changes when GitHub
+ * answers or a merge is cancelled. For the folder the Dev Lead is told once for each reason and commit, and nothing is
+ * recorded on the card, where it would stand. Anything else thrown is a bug, and is only logged.
  */
 import {
   autoMergedSummary,
@@ -35,15 +37,16 @@ import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { locationKey } from "./collect.ts";
-import { createGithubRetry } from "./github-retry.ts";
 import type { Timers } from "./inbox.ts";
 import { featureBranchOf } from "./merge-settle.ts";
 import { tellLead } from "./merge-request.ts";
-import { GithubWait } from "./merge-route.ts";
+import { createMergeRetry } from "./merge-retry.ts";
+import { MergeWait } from "./merge-route.ts";
 import type { TriedAt } from "./not-merged-record.ts";
 import { watchProjects } from "./project-watch.ts";
 import { sessionBusy, StoryRefusal, type StoryMerge } from "./story-merge.ts";
 import { keyOf } from "./story-prs-seen.ts";
+import { FolderWait } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -57,7 +60,7 @@ export interface AutoMergeDeps {
   /** Records on story id's card that it didn't merge on its own where it was tried, and why (`recordNotMerged`). */
   record: (dir: string, id: string, tried: TriedAt, reason: string) => Promise<void>;
   log: (message: string) => void;
-  /** The clock of the tries after GitHub stopped one. */
+  /** The clock of the tries after one waited. */
   timers: Timers;
 }
 
@@ -134,7 +137,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
   const lines = new Map<string, Promise<void>>();
   const watched = new Set<Watched>();
   const inFlight = new Set<Promise<unknown>>();
-  const github = createGithubRetry(timers, (dir) => recheck(dir));
+  const waits = createMergeRetry(timers, (dir) => recheck(dir));
   let closed = false;
 
   const track = (work: Promise<unknown>) => {
@@ -150,14 +153,21 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
 
   /**
    * A merge of `story` that failed. The story's own refusal is told to the Dev Lead `lead` and recorded on the card;
+   * one that waits for its folder is told only;
    * any other refusal forgets the try, so the story is looked at again; anything else thrown is a bug, only logged.
    */
   async function failed(dir: string, story: Candidate, lead: string | null, err: unknown, mine: Try) {
-    if (err instanceof GithubWait) {
-      // Said once while GitHub stops it for the same reason, and tried again later by Featra itself.
-      if (github.stopped(dir, story.id, err)) log(`${story.id} didn't merge on its own: ${err.retrying}`);
+    if (err instanceof MergeWait) {
+      // Said once while it waits for the same reason, and tried again later by Featra itself. One that waits for its
+      // folder may wait for good, as after a merge that conflicted, so the Dev Lead is told too (BUG-98).
+      const folder = err instanceof FolderWait;
+      if (waits.stopped(dir, story.id, err, folder ? (story.head ?? "") : "")) {
+        log(`${story.id} didn't merge on its own: ${err.retrying}`);
+        const summary = notMergedSummary(story.into, err.retrying);
+        if (folder && lead) tellLead(chats, log, lead, { story: story.id, outcome: "not merged", summary });
+      }
     } else {
-      github.answered(dir, story.id);
+      waits.answered(dir, story.id);
       log(`${story.id} didn't merge on its own: ${errorMessage(err)}`);
     }
     if (!(err instanceof StoryRefusal)) {
@@ -193,7 +203,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
       // race that `failed` only logs.
       const merged = await merge(dir, story.id, { auto: true }).catch((err: unknown) => ({ err }));
       if ("err" in merged) return await failed(dir, story, lead, merged.err, mine);
-      github.answered(dir, story.id);
+      waits.answered(dir, story.id);
       const summary = autoMergedSummary(story.into, merged.remains);
       if (lead) tellLead(chats, log, lead, { story: story.id, outcome: "merged", summary });
     } catch (err) {
@@ -267,7 +277,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     return () => {
       w.stopped = true;
       watched.delete(w);
-      github.stop(dir);
+      waits.stop(dir);
       stop();
       list.stop();
       for (const key of tried.keys()) if (key.startsWith(keyOf(dir, ""))) tried.delete(key);
@@ -286,7 +296,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     },
     close() {
       closed = true;
-      github.close();
+      waits.close();
       projects.close();
     },
   };

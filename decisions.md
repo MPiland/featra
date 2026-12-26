@@ -5642,3 +5642,68 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Fail-first:** on the old code 33 of the first 41 new server tests failed. The 8 for Merge to main and Approve first
   failed on their own setup, with the checks still running; once it let them settle, all 8 failed because the merge went
   through.
+
+## 2026-12-25 — BUG-98: the rare work in a story's folder that BUG-93 still let go (developer)
+
+- **The story's own rebase or merge that isn't finished** counts like a nested one: git can have put changed files aside in
+  it (`--autostash`), where `git status` shows none. `nestedWork` looks for it last and names it "the story itself", so
+  Merge keeps the folder, and Abandon lists it and asks again when it changed.
+- **Such a story can still be merged,** as before: its commits are all on its branch, and what was put aside stays with the
+  folder. A story in a rebase is refused as having "no folder of its own", since git lists that worktree on no branch.
+  Refusing both by name would be a product choice; it isn't made here.
+- **A repository with a worktree outside the folder stays,** bare or not: that worktree can't do without it. One whose
+  folder is gone doesn't count, unless somebody locked it, which is how git is told that it is only away.
+- **A changed URL was a gap in BUG-93:** settings say where a remote is now, not where its refs came from. The clone's log
+  does, so when that source doesn't stay, no ref under `refs/remotes/` is believed; the last fetch still is, by the URL
+  git wrote with it. A clone from the network, or of a folder that stays, goes as before.
+- **Refs that two remotes write:** when one of them doesn't stay, what it can write isn't believed for the other. Remotes
+  with git's own refspecs don't share any.
+- **Every ordinary bare clone keeps its folder,** mirrors too: it keeps the remote's branches as its own and no log, so
+  nothing says that they came from a remote. Only one set up to fetch into `refs/remotes/` can go.
+- **`GIT_CONFIG`** made `git config --list` read another file, so a nested repository's filters weren't seen and ran. No git
+  that Featra runs gets it now.
+- **In the product's words:** a nested place says "unfinished merge or update" and "needed by 1 folder elsewhere". BUG-93
+  said "unfinished rebase or merge", which the rule against git's words couldn't see, as it wasn't in a copy table.
+- **The time limit covers the walk too:** a `.git` file can name a drive that doesn't answer. What was found by then is
+  named, and the rest couldn't be checked.
+- **Gaps that stay:** a repository that wasn't cloned (`git init`, then a remote) or keeps no log, whose URL was changed
+  without a fetch since: nothing in it says where its refs came from. A repository elsewhere that borrows this one's
+  commits (`git clone --shared` of it): git doesn't tell this one.
+- **Fail-first:** with the old code the new tests failed: the story's own merge, both clones with a worktree outside, the
+  changed URL and the broad refspec all gave `{dropped: true, note: null}`; Abandon's old token was accepted; the filter's
+  settings went unread; and the walk that got no answer ran into the test's own limit. Then each guard was undone on its
+  own, those of BUG-93 that no test needed too, and a test failed each time.
+- ADR 0034 is amended; no new one.
+
+## 2026-12-26 — BUG-98: Merge is refused while a story's folder isn't finished (the user)
+
+- **The user decided:** while a story's folder has an unfinished rebase or merge, Merge is refused and says why. This
+  replaces "Such a story can still be merged" in the entry above, where one kind merged and another was refused as having
+  "no folder of its own".
+- **What counts** (developer): a rebase of either kind, a merge, a cherry-pick, a revert and `git am`, also when all the
+  files are committed or put aside. A bisect is refused as well, as "an unfinished search through its commits": its folder
+  is at another commit than the story's. It puts nothing aside, so it doesn't keep a folder from being removed.
+- **One check for every merge:** a click, the Dev Lead's `request_merge`, and auto-merge, locally and on GitHub.
+  `request_merge` is refused before the user is asked. Accept doesn't merge a story itself.
+- **A folder off its branch** is found by the branch git's own files name (`rebase-merge/head-name`, `BISECT_START`).
+  Only Merge and Abandon look for it; the scan still reads the card where it did (ADR 0016). A rebase begun in a bisect
+  names no branch, so the bisect's file is read then. A bisect begun off every branch names a commit, so that folder is
+  still nobody's.
+- **In doubt, Merge is refused:** "Couldn't check STORY-1's folder. Try again."
+- **Auto-merge waits** (developer; corrected in review): it tries again on a timer, because cancelling a merge changes
+  nothing that Featra watches. It isn't the story's own refusal, which would stand until another commit, so it isn't
+  recorded on the card. The Dev Lead is told once for each reason and commit, and again after a restart. It wasn't at
+  first, so a story that stopped on a merge with conflicts, which had been refused as uncommitted changes, told nobody.
+- **Removal still keeps the folder** for a merge, cherry-pick or revert with no file changed. Little would be lost, but a
+  removal only meets one that was begun while the merge ran, or before a PR was merged on GitHub outside Featra: somebody
+  is at work there, and a folder too many costs less than their place in it.
+- **From the review of the entry above:** a worktree elsewhere that can't be read, access denied say, was taken for gone,
+  and now keeps the folder. Six guards had no test, two of them of what the user confirms in Abandon; they have now.
+- **More gaps that stay:** a worktree elsewhere looks gone while its drive isn't there, or after it was moved by hand. A
+  clone's log expires (90 days by default), and its refs are then believed again after a URL change.
+- **Abandon in the middle of a rebase** treats the folder as any other: what would be lost is listed, the token covers
+  it, and the folder goes after the user confirms. Commits there are on no branch, so they are read again right before
+  the removal: a new one keeps the folder and the branches, and that is said.
+- **A feature's checkout** isn't checked: merging a feature removes no folder, and git won't move a branch over changed
+  files that are in the way.
+- The check right before a removal stays, for work begun while a merge runs. ADR 0034 and 0035 are amended.

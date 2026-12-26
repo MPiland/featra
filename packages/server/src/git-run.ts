@@ -14,7 +14,8 @@ export const GIT_MISSING = "Git isn't installed or isn't on the PATH. Install Gi
 
 /**
  * Variables git sets for hooks and that point it at another repository. Inherited (the pre-commit hook runs the
- * tests), they would make every folder look like that repository, so the server never passes them on.
+ * tests), they would make every folder look like that repository, so the server never passes them on. `GIT_CONFIG`
+ * makes `git config` read one other file, so a repository's own settings would go unseen (BUG-98).
  */
 const REPO_OVERRIDES = [
   "GIT_DIR",
@@ -24,6 +25,7 @@ const REPO_OVERRIDES = [
   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
   "GIT_COMMON_DIR",
   "GIT_PREFIX",
+  "GIT_CONFIG",
 ];
 
 export function gitEnv(): NodeJS.ProcessEnv {

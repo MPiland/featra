@@ -44,6 +44,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   return repo.dispose();
 });
 
@@ -127,6 +128,18 @@ describe("a nested repository that can't be checked keeps the folder", () => {
     expect(limits.length).toBeGreaterThan(0);
     expect(limits.every((limit) => limit instanceof AbortSignal)).toBe(true);
   });
+
+  it("of 10 seconds, after which what it didn't get to keeps the folder", async () => {
+    const stop = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(stop.signal);
+    const git: Git = (root, args, options) => {
+      if (!asks(args, "status")) return real(root, args, options);
+      stop.abort();
+      return new Promise(() => {});
+    };
+    await expect(remove(git)).resolves.toEqual(kept(".claude/nested (couldn't be checked)"));
+    expect(timeout.mock.calls).toEqual([[10_000]]);
+  });
 });
 
 /** The environment and settings each of its gits ran with, once it has some that a guard must stop. */
@@ -186,6 +199,36 @@ describe("asking a nested repository", () => {
       real(homedir(), ["--git-dir", join(partial, ".git"), "cat-file", "-p", file], { env: more });
     expect((await read({ ...env, ...LET_FILES })).code).not.toBe(0);
     expect((await read(LET_FILES)).code).toBe(0);
+  });
+
+  it("keeps the settings Featra was started with, and its own win over them", async () => {
+    await writeFile(join(dir, "wip.txt"), "mine\n");
+    vi.stubEnv("GIT_CONFIG_COUNT", "2");
+    for (const [i, key, value] of [
+      [0, "user.name", "From outside"],
+      [1, "core.fsmonitor", "true"],
+    ] as const) {
+      vi.stubEnv(`GIT_CONFIG_KEY_${i}`, key);
+      vi.stubEnv(`GIT_CONFIG_VALUE_${i}`, value);
+    }
+    const env = await askedWith();
+    expect((await inNested(env, "config", "user.name")).stdout).toBe("From outside\n");
+    expect((await inNested(env, "config", "core.fsmonitor")).stdout).toBe("false\n");
+  });
+
+  it("runs no filter when Featra was started with GIT_CONFIG naming another file (BUG-98)", async () => {
+    const ran = join(repo.root, "ran-unseen");
+    repo.git(dir, "config", "filter.p.clean", `sh -c 'touch "${ran.replaceAll("\\", "/")}"; cat'`);
+    await writeFile(join(dir, ".git", "info", "attributes"), "a.txt filter=p\n");
+    await utimes(join(dir, "a.txt"), 1, 1);
+    await writeFile(join(dir, "wip.txt"), "mine\n");
+    const other = join(repo.root, "other-config");
+    await writeFile(other, "[user]\n\tname = Other\n");
+    vi.stubEnv("GIT_CONFIG", other);
+    await expect(remove()).resolves.toEqual(kept(".claude/nested (1 file)"));
+    expect(existsSync(ran)).toBe(false);
+    await runGit("git", dir, ["status", "--porcelain"]);
+    expect(existsSync(ran)).toBe(true);
   });
 
   it("runs no filter that has no name", async () => {

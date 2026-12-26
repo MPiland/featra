@@ -44,7 +44,9 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Merging a story could delete another git worktree or repository inside its folder, with work that was saved nowhere else, and nothing said so. The story's folder now stays if anything in it has uncommitted files, stashes or commits that aren't anywhere else, and Featra says where they are. Abandoning a story lists them before you confirm.
 - In the Work list, a long message about why Merge or Accept was refused was cut off at the edge of the story's row. It now wraps so you can read all of it.
 - If Featra couldn't confirm that you were signed in to GitHub, a feature or story could merge on this computer even though its checks were failing on GitHub, and its pull request stayed open. Featra now merges nothing until it can check. It says when it couldn't reach GitHub and tries again, or tells you to sign in or install the GitHub CLI. Projects that don't use GitHub merge as before. A project on GitHub can't merge while GitHub can't be reached, even if its checks run on this computer. If your project is on GitHub with workflows and you never chose where its checks run, sign in or choose in Project settings before you merge.
-- In the Work list, a long reason why a story couldn't merge was cut off. It now wraps.
+- In rare cases, merging a story still deleted work with its folder: changes git had set aside during an unfinished rebase or merge, a repository that a worktree somewhere else depends on, or commits whose only other copy was in a folder since deleted. The folder now stays, and Featra says why. Abandoning the story lists them before you confirm.
+- Merging a story whose folder had an unfinished rebase or merge sometimes went ahead, and sometimes said that the story had no folder of its own. Merge is now refused and says what to finish first. With auto-merge on, the story merges once that is done.
+- Abandoning a story in the middle of a rebase left its folder behind without saying so. Featra now lists the work in it, and removes the folder once you confirm.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
