@@ -61,22 +61,11 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .story-meta .story-action {
   flex-wrap: nowrap;
-}
-
-/* Why an action was refused is a sentence the user has to read: it wraps on a line of its own, never cut off (BUG-92). */
-.story-meta > .story-action:has(> [role="alert"]) {
-  flex: 1 1 100%;
-  min-width: 0;
-}
-
-.story-meta > .story-action > [role="alert"] {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .story-meta > .story-agent,
@@ -93,8 +82,12 @@
 }
 
 /* Why an action was refused, and what a merge couldn't remove, are sentences, not marks: they take a line of their own
-   and wrap, so none of it is cut off (BUG-93). */
-.story-meta > .story-action:has(> :is([role="status"], [role="alert"])) {
+   and wrap, so none of it is cut off (BUG-92, BUG-93). So does why Start, Stop or Resume was refused, wherever the
+   story's agent shows: its row, its card pane and its session's header (BUG-96). */
+.story-meta > .story-action:has(> :is([role="status"], [role="alert"])),
+.story-meta > .story-agent:has([role="alert"]),
+:is(.story-agent, .chat-head) > .story-stop > [role="alert"],
+.story-meta > .story-agent > [role="alert"] {
   flex: 1 1 100%;
   min-width: 0;
   white-space: normal;
@@ -105,6 +98,17 @@
 .story-meta > .story-action > .button {
   flex: none;
   white-space: nowrap;
+}
+
+/* The agent's refusal goes under its name and buttons, which stay on one line: Stop and Resume's own box gives way, so
+   that the sentence is a part of the line around it. */
+:is(.story-agent, .chat-head):has(> .story-stop > [role="alert"]),
+.story-meta > .story-agent:has(> [role="alert"]) {
+  flex-wrap: wrap;
+}
+
+:is(.story-agent, .chat-head) > .story-stop:has(> [role="alert"]) {
+  display: contents;
 }
 
 .story-agent {

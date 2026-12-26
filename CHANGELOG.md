@@ -48,7 +48,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Merging a story whose folder had an unfinished rebase or merge sometimes went ahead, and sometimes said that the story had no folder of its own. Merge is now refused and says what to finish first. With auto-merge on, the story merges once that is done.
 - Abandoning a story in the middle of a rebase left its folder behind without saying so. Featra now lists the work in it, and removes the folder once you confirm.
 - Removing a git worktree at the moment Featra saved a card in it, such as a test result or your Accept, could delete that card from its branch. If another program changed the card at that moment, its text could be committed as Featra's. Approving a draft could do the same. Featra now commits only what it wrote itself. If the folder or file is gone, nothing is saved and Featra says so; if another program changed the card, that version stays as an uncommitted change. If your project has git hooks, saving a card where its branch is checked out now needs git 2.36 or later.
-- While a chat was still loading, a screen reader might not announce an error in it, such as why a message wasn't sent or a merge was refused. Only the message list counts as loading now, not its errors.
+- A long message about why Start, Stop or Resume was refused ran past the edge of the story's row, its card and its chat. It now wraps so you can read all of it.
+- While a chat was still loading, a screen reader might not announce an error in it, such as why a message wasn't sent or a merge was refused. Only the message list counts as loading now.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
