@@ -49,7 +49,7 @@ export function ownCommit(common: string | null, why?: string): void {
 
 /**
  * Runs `git <args>` in `dir` through `run`: a git that moves one of the repository's branches or worktrees (a commit,
- * an `update-ref`, a fast-forward, a branch or worktree made or removed, a `worktree prune`) or what the scan reads of
+ * an `update-ref`, a fast-forward, a branch or worktree made or removed) or what the scan reads of
  * the remote (a fetch). Once it succeeds, every watch of the repository hears it before this returns; when git can't
  * say which repository that is, every watch does. What it returns is git's own result, whatever the telling did.
  * It also turns off the housekeeping git starts after a fetch, commit or merge, so nobody waits for a gc (BUG-75), and

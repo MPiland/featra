@@ -50,6 +50,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Merging a story whose folder had an unfinished rebase or merge sometimes went ahead, and sometimes said that the story had no folder of its own. Merge is now refused and says what to finish first. With auto-merge on, the story merges once that is done.
 - Abandoning a story in the middle of a rebase left its folder behind without saying so. Featra now lists the work in it, and removes the folder once you confirm.
 - Removing a git worktree at the moment Featra saved a card in it, such as a test result or your Accept, could delete that card from its branch. If another program changed the card at that moment, its text could be committed as Featra's. Approving a draft could do the same. Featra now commits only what it wrote itself. If the folder or file is gone, nothing is saved and Featra says so; if another program changed the card, that version stays as an uncommitted change. If your project has git hooks, saving a card where its branch is checked out now needs git 2.36 or later.
+- Running a feature's or a bug's checks, or previewing a feature, could make git forget one of your worktrees if its folder wasn't there at the time, such as on an unplugged drive. Changes you had staged in it were lost. Git now keeps it, and it works again once the folder is back.
+- On Windows, merging a story while something was using its folder could rarely leave the folder and its branch behind, even once the folder was free. A likely cause is fixed: Featra's own check of the folder could look like new work in it.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

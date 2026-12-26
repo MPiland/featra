@@ -4,13 +4,12 @@
  * a bug's and a feature's, go when their project opens (ADR 0068).
  */
 import { ID_PREFIX, parseId, type CardChecks } from "@featra/work-format";
-import { BUG_CHECKS_PREFIX, createBugChecks, type BugChecksDeps } from "./bug-checks.ts";
+import { createBugChecks, type BugChecksDeps } from "./bug-checks.ts";
 import { createCommandRunner } from "./check-runner.ts";
 import { ownedIn } from "./card-actions.ts";
-import { FEATURE_CHECKS_PREFIX } from "./feature-checks.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { createStoryChecks, type StoryChecksDeps } from "./story-checks.ts";
-import { createCheckoutSweep } from "./temp-checkout.ts";
+import { BUG_CHECKS_PREFIX, createCheckoutSweep, FEATURE_CHECKS_PREFIX } from "./temp-checkout.ts";
 
 export type WorkChecksDeps = Omit<StoryChecksDeps, "runner"> & Omit<BugChecksDeps, "runner">;
 

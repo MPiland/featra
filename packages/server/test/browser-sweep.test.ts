@@ -9,11 +9,11 @@ import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createBrowserPreview, PREVIEW_PREFIX } from "../src/browser-preview.ts";
+import { createBrowserPreview } from "../src/browser-preview.ts";
 import { createDevServers } from "../src/dev-servers.ts";
 import { createMergeGit } from "../src/merge-git.ts";
 import { createProofSettings } from "../src/proof-settings.ts";
-import { checkoutAt, removeCheckout } from "../src/temp-checkout.ts";
+import { checkoutAt, PREVIEW_PREFIX, removeCheckout } from "../src/temp-checkout.ts";
 import { cardRepo, type CardRepo } from "./card-repo.ts";
 import { endOtherProcesses, leftoverCheckout, otherProcess } from "./leftover-checkout.ts";
 
