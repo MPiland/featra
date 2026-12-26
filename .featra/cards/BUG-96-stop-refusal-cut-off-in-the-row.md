@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-96-refusals-readable
-pr: "187"
+pr: "188"
 created: 2026-12-24T12:00:00Z
 history:
   - at: 2026-12-24T12:00:00Z
