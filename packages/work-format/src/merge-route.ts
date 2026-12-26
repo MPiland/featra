@@ -54,6 +54,16 @@ export const GITHUB_NEEDS: Record<GithubNeed, NeedCopy> = {
 /** Whether `need` may be gone the next time GitHub is asked, with nothing for the user to do. */
 export const needPasses = (need: GithubNeed) => need === "unchecked" || need === "visibility";
 
+/**
+ * What the card of a story Featra owes a PR says while GitHub isn't usable (BUG-97); null when it is, and for a project
+ * with no GitHub remote, which has no PRs.
+ */
+export function owedPrNote(use: GithubUse): string | null {
+  if (use.usable || use.missing === GITHUB_COPY.noRemote) return null;
+  const need = use.unknown ? "unchecked" : use.missing === GITHUB_COPY.noGh ? "install" : "signIn";
+  return `Its PR isn't open yet. ${GITHUB_NEEDS[need].waiting}`;
+}
+
 const none = (need: GithubNeed): MergeRoute => ({ via: "none", need });
 
 /** How an item whose PR is `pr` merges, in a project that chose `chosen` for its checks, by what GitHub answered. */

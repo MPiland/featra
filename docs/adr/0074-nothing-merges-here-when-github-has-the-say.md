@@ -40,6 +40,17 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
 - **Project settings show no default** while where checks run isn't known, so either place can be chosen.
 - **Unknown isn't local mode elsewhere either.** Abandon refuses while a story's PR can't be checked. A story that
   moves into review meanwhile gets its PR once GitHub answers.
+- **An owed PR is read from the card, not remembered (BUG-97).** A story is owed one when the project opens story PRs,
+  and the story is in review in its own worktree, neither held nor merged, with no PR on its card. Each poll opens the
+  ones owed, one after another. So a sign-in, a restart or a failed try needs no click, and a story in review before
+  Featra started gets its PR too. Its branch is pushed only when the remote doesn't have it at that commit. A closed or
+  merged PR from the same branch and commit is the user's answer: only Create PR opens another. Until then the card
+  says what GitHub needs.
+- **Opening a PR and ending the story don't run together (BUG-97).** Abandon stops an opening before its next step on
+  GitHub and waits for it to end, then looks again. Merge is refused as a wait while the PR opens, and an owed PR waits
+  for a merge under way.
+- **Abandoning signed out warns and goes on (BUG-97).** When GitHub is known not to be usable, Abandon names the card's PR
+  as one that may stay open, before and after. Only unknown refuses.
 
 ## Consequences
 
@@ -52,5 +63,6 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
 - A token GitHub refused reads as "Couldn't check GitHub", not as signed out. Project settings say the same.
 - **Limit:** signed out, with checks here and a PR on GitHub that the story's card doesn't have, the story merges here.
   Featra can't know about that PR.
-- An owed PR is forgotten when Featra restarts, and evidence outside a merge still takes unknown visibility for this
-  computer (BUG-97). Neither can merge anything wrongly.
+- Evidence outside a merge still takes unknown visibility for this computer (BUG-97). It can't merge anything wrongly.
+- Each poll of a project asks GitHub about every story owed a PR until it opens, so one that keeps failing costs a few
+  calls a poll. Turning the setting off, holding the story or moving it out of review stops them.

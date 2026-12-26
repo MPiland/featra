@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: high
 sessions: []
-branch: null
+branch: claude/bug-97-github-out-of-reach
 pr: null
 created: 2026-12-24T16:00:00Z
 history:
@@ -38,11 +38,15 @@ Found while fixing BUG-92 and in the review of PR #183.
 - [ ] An owed PR survives a restart of Featra
 - [ ] A PR that couldn't be opened because GitHub was away is opened once GitHub answers, without a click
 - [ ] The user is told when GitHub stays out of reach while a story's PR is owed
+- [ ] When a story's PR couldn't be opened, the note on its card says why in plain words, not in the system's
+- [ ] When a story's or a bug's checks couldn't run, the note on its card says why in plain words, not in the system's
 - [ ] A regression test fails before the fix for each
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [ ] Story PRs: the owed PR opens once GitHub answers, and Abandon says what it leaves open
+- [ ] Checks: a story's and a bug's wait while it isn't known where they run
+- [ ] The PR note and the checks note use BUG-103's plain words, once it is on main
 
 ## Notes
 

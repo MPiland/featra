@@ -109,7 +109,10 @@ const view = (pr) => ({
   state: pr.state,
   isDraft: pr.isDraft === true,
   statusCheckRollup: checksOf(pr),
-  headRefOid: reached(state.headlessFrom) ? undefined : (tipOf(pr.head) ?? undefined),
+  // A closed PR keeps the head it was closed at, whatever its branch is at since.
+  headRefOid: reached(state.headlessFrom)
+    ? undefined
+    : ((pr.state === "OPEN" ? null : pr.headSha) ?? tipOf(pr.head) ?? undefined),
   headRepository: { name: REPO },
   headRepositoryOwner: { login: pr.headOwner ?? OWNER },
 });
@@ -165,7 +168,11 @@ if (first === "--version") {
 } else if (first === "pr" && second === "list") {
   const head = flag("--head");
   const base = flag("--base");
-  const found = state.prs.filter((pr) => pr.head === head && pr.state === "OPEN" && (!base || pr.base === base));
+  // As gh has it: open ones unless `--state` says closed, which takes merged ones too, or all.
+  const asked = { closed: ["CLOSED", "MERGED"], merged: ["MERGED"], all: ["OPEN", "CLOSED", "MERGED"] };
+  const states = asked[flag("--state")] ?? ["OPEN"];
+  if (state.listFails) fail(state.listFails);
+  const found = state.prs.filter((pr) => pr.head === head && states.includes(pr.state) && (!base || pr.base === base));
   out(found.map(view));
 } else if (first === "pr" && second === "view") {
   if (state.viewDelayMs) sleep(state.viewDelayMs);

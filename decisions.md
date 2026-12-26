@@ -1618,7 +1618,8 @@ Reason for all of them: AC1 adds Settings › Project › Roles.
 - **The two settings live in `.featra/config.yaml`**: `openStoryPrs` (default true) and `prRefreshMinutes` (whole
   minutes, 1 to 60, default 2). They go through the Checks bridge (`checks.load` and `checks.set`), the same writer.
 - **A PR opens only on a move into review after Featra starts.** Stories already in review at startup are left alone and
-  offered Create PR. Why: opening PRs for every old story on first launch would surprise.
+  offered Create PR. Why: opening PRs for every old story on first launch would surprise. _Replaced on 2026-12-26
+  (BUG-97): they get their PR too._
 - **Base is the feature branch** (`features[parent].branch`), else the repo's base branch. The feature branch is pushed
   only when the remote lacks it. The story branch is pushed with `-u`; nothing is ever forced, and a rejected push shows
   git's reason on the card.
@@ -5778,3 +5779,14 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Gaps accepted by the Dev Lead:** after a restart in the middle of a rebase nothing is said until it ends. An item stays
   until Dismiss if the folder's parent was deleted too, or if it names a branch on GitHub. What auto-merge itself leaves is
   only in the log when the story has no Dev Lead.
+
+## 2026-12-26 — BUG-97: stories' PRs while GitHub is out of reach (user decisions)
+
+- **Abandoning a story whose PR Featra can't close, because GitHub is signed out: warn and allow.** The question links
+  the PR and says it may stay open; the result says so again. It says "may", since git's own sign-in can still delete
+  the branch on GitHub, which closes the PR. While Featra can't tell whether GitHub is usable, Abandon still refuses
+  (BUG-92).
+- **A story in review without its PR gets it by itself once GitHub answers, also one already in review when Featra
+  starts.** This replaces STORY-11's rule that only a move into review after the start opens a PR. Only with "open story
+  PRs" on. A story that is done, abandoned, on hold or merged gets none, nor does one whose PR was closed or merged on
+  GitHub at the same commit: Create PR still opens one.

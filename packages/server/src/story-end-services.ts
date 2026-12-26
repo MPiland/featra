@@ -10,7 +10,7 @@ import type { Timers } from "./inbox.ts";
 import { readAutoMerge } from "./mcp-enabled.ts";
 import { recordNotMerged } from "./not-merged-record.ts";
 import { createStoryAbandon, type StoryAbandonDeps } from "./story-abandon.ts";
-import { createStoryEnding } from "./story-ending.ts";
+import type { StoryEnding } from "./story-ending.ts";
 import { createStoryMerge, type StoryMergeDeps } from "./story-merge.ts";
 
 export interface StoryEndServicesDeps {
@@ -26,18 +26,19 @@ export interface StoryEndServicesDeps {
   chats: StoryMergeDeps["chats"] & StoryAbandonDeps["chats"] & AutoMergeDeps["chats"];
   checkedHead: StoryMergeDeps["checkedHead"];
   prComing: NonNullable<StoryMergeDeps["prComing"]>;
+  prOpening: NonNullable<StoryMergeDeps["prOpening"]>;
+  prSettled: NonNullable<StoryAbandonDeps["prSettled"]>;
   onGithubMerge: NonNullable<StoryMergeDeps["onGithubMerge"]>;
   outside: NonNullable<StoryMergeDeps["outside"] & StoryAbandonDeps["outside"]>;
   gh: GithubPrDeps;
   /** The clock of auto-merge's tries after GitHub stopped one. */
   timers: Timers;
-  /** Stops story `id`'s dev server as it starts to end. */
-  stopDevServer: (dir: string, id: string) => void;
+  /** The stories being merged or abandoned, which the PRs' openings share (BUG-97). */
+  ending: StoryEnding;
 }
 
 export function createStoryEndServices(deps: StoryEndServicesDeps) {
-  const { scan, now, lane, log, settings, chats, gh } = deps;
-  const ending = createStoryEnding(deps.stopDevServer);
+  const { scan, now, lane, log, settings, chats, gh, ending, prSettled } = deps;
   const merges = createStoryMerge({
     scan,
     now,
@@ -49,6 +50,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     ...gh,
     ending,
     prComing: deps.prComing,
+    prOpening: deps.prOpening,
     onGithubMerge: deps.onGithubMerge,
     outside: deps.outside,
   });
@@ -62,6 +64,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     log,
     timers: deps.timers,
   });
-  const abandons = createStoryAbandon({ scan, now, lane, settings, chats, ...gh, ending, outside: deps.outside });
+  const { outside } = deps;
+  const abandons = createStoryAbandon({ scan, now, lane, settings, chats, ...gh, ending, prSettled, outside });
   return { busy: ending.busy, merges, autoMerges, abandons };
 }

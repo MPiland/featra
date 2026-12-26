@@ -27,6 +27,7 @@ import { createStorySpawn } from "./story-spawn.ts";
 import { createStoryAcceptance } from "./story-acceptance.ts";
 import { createProofServices } from "./proof-services.ts";
 import { createStoryEndServices } from "./story-end-services.ts";
+import { createStoryEnding } from "./story-ending.ts";
 import { createBugFiling } from "./bug-filing.ts";
 import { createStoryStop } from "./story-stop.ts";
 import { createCopyActions } from "./copy-actions.ts";
@@ -111,7 +112,10 @@ export function createServices({
     gitCommand,
   };
   const checks = createWorkChecks({ ...watched, ...gh, timers: prTimers, timeoutMs: checkTimeoutMs, checkTimers });
-  const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, onMerged: (dir, id) => merges.merged(dir, id) });
+  // The stories being merged or abandoned: no PR of theirs opens meanwhile, and each one's dev server stops first.
+  const ending = createStoryEnding((dir, id) => proof.servers.stop(dir, id));
+  const onMerged = (dir: string, id: string) => merges.merged(dir, id);
+  const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, ending, onMerged });
   const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());
   // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
@@ -151,12 +155,14 @@ export function createServices({
     settings: checkSettings,
     chats,
     checkedHead: (dir, id, stored) => checks.settledHead(dir, id, stored),
-    prComing: (dir, id) => prs.prComing(dir, id),
+    prComing: prs.prComing,
+    prOpening: prs.prOpening,
+    prSettled: prs.prSettled,
     onGithubMerge: (dir) => prs.refresh(dir),
     outside,
     gh,
     timers: prTimers,
-    stopDevServer: (dir, id) => proof.servers.stop(dir, id),
+    ending,
   });
   const { busy, merges, autoMerges, abandons } = ends;
   const stops = createStoryStop({ ...at, chats, busy, ...(interruptMs ? { interruptMs } : {}) });

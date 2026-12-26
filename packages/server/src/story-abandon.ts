@@ -15,6 +15,7 @@
 import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
 import {
+  ABANDON_COPY,
   ABANDON_MESSAGES,
   abandonCommitMessage,
   abandonedStory,
@@ -52,6 +53,8 @@ export interface StoryAbandonDeps extends GithubPrDeps {
   ending?: StoryEnding;
   /** What the Inbox says of the story's merge on GitHub, which goes with it. */
   outside?: Pick<OutsideMerges, "drop">;
+  /** Resolves once no PR of story `id` is being opened (story-prs.ts), so Abandon closes one just opened (BUG-97). */
+  prSettled?: (dir: string, id: string) => Promise<void>;
   write?: (file: string, text: string) => Promise<void>;
   /** The platform's git, which a test may stand in for. */
   gitRun?: typeof runGit;
@@ -89,18 +92,19 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   const branches = createAbandonGit(git);
 
   /**
-   * The open PR Abandon closes: none in local mode; throws when it was merged meanwhile, or can't be read, as when
-   * Featra can't tell whether GitHub is usable (BUG-92): it would be left open behind a branch that is gone.
+   * The open PR Abandon closes, or the one it leaves as it is, since GitHub is known not to be usable: the user is told
+   * of that one (BUG-97). Throws when it was merged meanwhile, or can't be read, as when Featra can't tell whether
+   * GitHub is usable (BUG-92).
    */
-  async function openPr(dir: string, id: string, url: string | null): Promise<string | null> {
-    if (!url) return null;
+  async function prOf(dir: string, id: string, url: string | null): Promise<Pick<AbandonWarning, "pr" | "prLeft">> {
+    if (!url) return { pr: null, prLeft: null };
     const use = await settings.githubUse(dir);
     if (use.unknown) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    if (!use.usable) return null;
+    if (!use.usable) return { pr: null, prLeft: url };
     const pr = await readPrAt(dir, url, deps);
     if (!pr) throw new ApiError(ABANDON_MESSAGES.noPr(id));
     if (pr.status.state === "merged") throw new ApiError(ABANDON_MESSAGES.merged(id));
-    return pr.status.state === "open" ? pr.url : null;
+    return { pr: pr.status.state === "open" ? pr.url : null, prLeft: null };
   }
 
   /** Story `id` read fresh, with what abandoning it would lose; throws why it can't be abandoned. */
@@ -127,7 +131,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const made = off ? await branches.offBranch(off.path) : none;
     const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature) : none;
     const remote = branch ? await branches.remoteCopies(top, branch, tip) : { deletable: [], kept: [] };
-    const pr = withPr ? await openPr(dir, id, card.pr) : null;
+    const { pr, prLeft } = await prOf(dir, id, withPr ? card.pr : null);
     const shown = branch !== null && (tip !== null || remote.deletable.length > 0 || folder) ? branch : null;
     const local = digest([folder, files, nested, made.shas, lost.shas, tip, remote.deletable, remote.kept]);
     const warning: AbandonWarning = {
@@ -135,9 +139,10 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
       nested: nested.map(nestedLabel),
       unpushed: [...made.commits, ...lost.commits],
       pr,
+      prLeft,
       branch: shown,
       remotes: remote.deletable.map((c) => c.remote),
-      token: digest([local, pr]),
+      token: digest([local, pr, prLeft]),
     };
     const { deletable: copies, kept } = remote;
     const { root } = found;
@@ -206,6 +211,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   /** Abandons story `id`, as the user confirmed with the warning's `token`: its card kept as Cancelled, or deleted. */
   const abandon = (dir: string, id: string, { keep, token }: { keep: boolean; token: string }) =>
     ending.hold(dir, id, "abandon", async () => {
+      await deps.prSettled?.(dir, id);
       await look(dir, id);
       const session = await stopTurn(dir, id);
       const seen = await look(dir, id);
@@ -236,6 +242,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
           else await write(file, text);
         }
         remains.push(...(await removeBranches(l)));
+        if (seen.warning.prLeft !== null) remains.push(ABANDON_COPY.leftOpen(seen.warning.prLeft));
         await scanDir(dir);
         await deps.outside?.drop(dir, l.scan, id);
         return { remains };

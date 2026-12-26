@@ -54,7 +54,9 @@ describe("GitHub usable or local mode (AC1)", () => {
     await w.move("In Review");
     expect(w.remoteBranches()).toEqual([]);
     expect((await w.read()).pr).toBeNull();
-    expect(prOf()).toBeUndefined();
+    // Spec change (BUG-97): the card of a story owed a PR says what GitHub needs; it said nothing before.
+    const note = "Its PR isn't open yet. Sign in to GitHub first: run gh auth login.";
+    expect(prOf()).toEqual({ status: null, create: false, opening: false, note });
     expect(await w.callsOf("api")).toEqual([]);
     await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow(GITHUB_COPY.signedOut);
   });
@@ -240,12 +242,14 @@ describe("a story moving into review (AC2)", () => {
     expect(story.history.some((e) => e.field === "pr" && e.by === "system")).toBe(false);
   });
 
-  it("leaves the stories already in review when Featra starts alone", async () => {
+  // Spec change (BUG-97): the user decided that stories already in review when Featra starts get their PR too. They were
+  // left alone, with Create PR.
+  it("opens the PR of a story already in review when Featra starts", async () => {
     await w.start({ status: "In Review" });
-    expect(w.remoteBranches()).toEqual([]);
-    expect((await w.read()).pr).toBeNull();
-    // It can still be opened by hand.
-    expect(prOf()).toMatchObject({ create: true });
+    await w.settle();
+    expect(w.remoteBranches()).toEqual(expect.arrayContaining([FEATURE_BRANCH, STORY_BRANCH]));
+    expect((await w.read()).pr).toBe("https://github.com/acme/app/pull/1");
+    expect(await w.callsOf("api")).toHaveLength(1);
   });
 
   it("with the setting off pushes nothing and offers Create PR, which opens it", async () => {
