@@ -2,7 +2,7 @@
 id: BUG-98
 type: bug
 title: Rare work inside a story's folder is still deleted with it
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T14:45:19Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T14:45:19Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
