@@ -4,9 +4,9 @@
  * deleted anything, or can't answer.
  */
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runGit } from "../src/git-run.ts";
 import { createMergeGit, REMOVE_NOTES } from "../src/merge-git.ts";
 import { checkoutAt, removeCheckout } from "../src/temp-checkout.ts";
@@ -90,6 +90,29 @@ describe("a folder held for a moment (AC1)", () => {
     expect(existsSync(folder)).toBe(false);
     expect(listed()).toHaveLength(1);
     expect(hasBranch("story")).toBe(false);
+  });
+
+  // Regression (BUG-101): what Featra's own look wrote in the registration was taken for new work when the clock was
+  // behind the files'. Here it stands still from before the look until git's removal has run.
+  it("goes by a clock that is behind too", { skip: !WINDOWS }, async () => {
+    const folder = repo.worktree("story", "story");
+    const date = new Date("2026-01-02T03:04:05Z");
+    await utimes(join(folder, "notes.txt"), date, date);
+    const held = join(repo.main, ".git", "worktrees", "story", "a-held");
+    await writeFile(held, "");
+    const releases = [await holdFolder(folder), await holdFile(held)];
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    const { run, refusals } = releasedOnceRefused(async () => {
+      clock.mockRestore();
+      for (const release of releases) await release();
+    });
+    try {
+      await expect(removeStory(folder, run)).resolves.toEqual({ remains: [], removed: true });
+    } finally {
+      clock.mockRestore();
+    }
+    expect(refusals).toHaveLength(1);
+    expect(existsSync(folder)).toBe(false);
   });
 });
 

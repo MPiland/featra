@@ -37,7 +37,7 @@ import type { Timers } from "./inbox.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
 import { runChecksIn, trustedChecks } from "./story-checks.ts";
-import { checkoutAt, removeCheckout } from "./temp-checkout.ts";
+import { BUG_CHECKS_PREFIX, checkoutAt, removeCheckout } from "./temp-checkout.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -58,9 +58,6 @@ export const BUG_NOTES = {
   branchGone: "That bug's branch is gone.",
   done: "That bug is done, so its checks don't run again.",
 } as const;
-
-/** What the temporary checkouts of bug checks are named after (ADR 0068). */
-export const BUG_CHECKS_PREFIX = "featra-bug-checks-";
 
 /** What the bug checks' PR reads are named on their interval timers. */
 export const BUG_CHECKS_READS = "Bug checks";
