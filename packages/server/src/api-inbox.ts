@@ -1,15 +1,23 @@
 /**
  * The Inbox's watch (STORY-7), with what it tells beside the chats' requests: the features ready to test (STORY-93),
- * those whose Tester couldn't start (BUG-66) and the finished work's knowledge to review (STORY-99), for one project or
- * every open one. And the knowledge items' Approve and Dismiss, the user's clicks; without the knowledge inbox both are
+ * those whose Tester couldn't start (BUG-66), the finished work's knowledge to review (STORY-99) and what merges outside
+ * Featra left (BUG-94), for one project or every open one. And the knowledge items' Approve and Dismiss, the user's clicks; without the knowledge inbox both are
  * refused.
  */
-import { inboxParams, type Inbox, type KnowledgeItem, type ReadyItem, type StalledItem } from "@featra/work-format";
+import {
+  inboxParams,
+  type Inbox,
+  type KnowledgeItem,
+  type OutsideItem,
+  type ReadyItem,
+  type StalledItem,
+} from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import type { Connection } from "./api-types.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { KnowledgeInbox } from "./knowledge-inbox.ts";
+import type { OutsideMerges } from "./outside-merges.ts";
 import type { UatService } from "./uat-service.ts";
 
 export interface InboxWatchDeps {
@@ -18,6 +26,7 @@ export interface InboxWatchDeps {
   allow: (dir: string) => string;
   uat?: Pick<UatService, "watch" | "watchStalled">;
   knowledge?: Pick<KnowledgeInbox, "watch">;
+  outside?: Pick<OutsideMerges, "watch">;
 }
 
 /** A watch of items that each name their project: those the Inbox's watch shows, kept until `stop`. */
@@ -39,7 +48,7 @@ function follow<T extends { project: string }>(
 
 /** `inbox.watch`: the Inbox now, and an `inbox.list` push each time it changes until the watch `id` stops. */
 export async function watchInbox(
-  { chats, allowed, allow, uat, knowledge }: InboxWatchDeps,
+  { chats, allowed, allow, uat, knowledge, outside }: InboxWatchDeps,
   params: unknown,
   id: number,
   connection: Connection,
@@ -57,11 +66,13 @@ export async function watchInbox(
     const r = ready.kept();
     const s = stalled.kept();
     const k = known.kept();
+    const o = left.kept();
     return {
       ...open(held),
       ...(r.length ? { ready: r } : {}),
       ...(s.length ? { stalled: s } : {}),
       ...(k.length ? { knowledge: k } : {}),
+      ...(o.length ? { outside: o } : {}),
     };
   };
   const push = () => {
@@ -95,6 +106,15 @@ export async function watchInbox(
     mine,
     push,
   );
+  const left = follow<OutsideItem>(
+    outside &&
+      ((listener) => {
+        const w = outside.watch(listener);
+        return { now: w.items, stop: w.stop };
+      }),
+    mine,
+    push,
+  );
   const chatWatch = chats.watchInbox(dir, p.waitMs, (next) => {
     held = next;
     push();
@@ -105,6 +125,7 @@ export async function watchInbox(
     ready.stop();
     stalled.stop();
     known.stop();
+    left.stop();
   });
   return now();
 }

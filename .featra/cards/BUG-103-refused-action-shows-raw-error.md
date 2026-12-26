@@ -50,5 +50,12 @@ Found while fixing BUG-96, which made all of that text readable.
 - Windows says EPERM both for a file that another program has open and for a read-only one, so the message names both.
 - An action that failed may have done some of its work, so the message says "Couldn't finish", never that nothing
   changed.
+- With git in another language, a folder in the way of Start keeps git's own words after "Git couldn't do its part",
+  with no advice. Running that `git worktree add` in English would run the project's own `post-checkout` hook in that
+  language setting too, so it isn't done.
+- No message says to delete what is in the way: Featra hasn't looked inside, and it may be a story's old folder.
+- Found while testing Merge: when a merge conflicts and the card can't be written, Featra said the story "is back in In
+  Progress" though its card hadn't moved. It now says that it couldn't be moved back, and why.
+- The same raw text in drafts, copies and a merge after UAT is BUG-106.
 - **Not included:** a story's worktree folder that was deleted is BUG-102. The notes a card shows after a PR couldn't be
   opened or its checks couldn't run still show the system's text.

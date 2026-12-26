@@ -76,7 +76,8 @@ export function createMergeRequest({ scan: scanDir, chats, merge, log }: MergeRe
       const found = ownedIn(scan, story);
       if (!scan) throw new ApiError(MERGE_MESSAGES.gone);
       const refusal =
-        (await storyMergeRefusal(scan, story)) ?? (found?.root ? await unfinishedRefusal(story, found.root) : null);
+        (await storyMergeRefusal(scan, story))?.message ??
+        (found?.root ? await unfinishedRefusal(story, found.root) : null);
       if (refusal !== null) throw new ApiError(refusal);
       const session = chats.storySession(dir, story);
       const row = session === null ? undefined : chats.list(dir).find((c) => c.id === session);

@@ -33,9 +33,12 @@ import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
+import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
+import type { OutsideMerges } from "./outside-merges.ts";
+import { plainError } from "./plain-error.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { sendThenRecord } from "./send-then-record.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
@@ -63,6 +66,8 @@ export interface StoryMergeDeps extends GithubPrDeps {
   prComing?: (dir: string, id: string) => boolean;
   /** Featra merged story `id`'s PR on GitHub: its PR state is read again soon, not at the next poll (FEAT-8 review). */
   onGithubMerge?: (dir: string, id: string) => Promise<void>;
+  /** Where what a merge outside Featra left is said (BUG-94): the Inbox. */
+  outside?: Pick<OutsideMerges, "set">;
 }
 
 /** How a merge is asked for: `auto` is auto-merge's own try (STORY-59), which a held story refuses (STORY-61). */
@@ -124,7 +129,7 @@ interface Ready {
 }
 
 export function createStoryMerge(deps: StoryMergeDeps) {
-  const { scan: scanDir, now, log, settings, chats, checkedHead, write = writeAtomic } = deps;
+  const { scan: scanDir, now, log, settings, chats, checkedHead, outside, write = writeAtomic } = deps;
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const { settle } = createMergeSettle({ scan: scanDir, now, lane, chats, git, write, log });
@@ -136,7 +141,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const config = scan?.collected.config;
     if (!scan || !config) throw new ApiError(MERGE_MESSAGES.gone);
     const refusal = await storyMergeRefusal(scan, id);
-    if (refusal !== null || !found?.root) throw new ApiError(refusal ?? MERGE_MESSAGES.readOnly);
+    if (refusal !== null) throw refusal;
+    if (!found?.root) throw new ApiError(MERGE_MESSAGES.readOnly);
     const { card, path } = found.owned;
     // Held while auto-merge's try waited (in the lane, locally): read from this scan, so it never merges.
     if (auto && isHeld(card)) throw new HeldRefusal(MERGE_MESSAGES.held(id));
@@ -224,6 +230,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   /** The story back in its first active stage, by system, once its session has the files. Throws what the user is told. */
   async function conflicted(dir: string, id: string, into: string, files: string[]): Promise<never> {
     let stage = "";
+    /** Why the card, once the session was told, couldn't be written. */
+    let unwritten: unknown = null;
     const record = async () => {
       const scan = await scanDir(dir);
       const found = ownedIn(scan, id);
@@ -231,57 +239,55 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       if (!found?.root || !config) return false;
       const next = conflictedStory(found.owned.card, config, "system", toIso(now()));
       stage = next.status;
-      await write(fileIn(found.root, found.owned.path), serializeCard(next));
+      await write(fileIn(found.root, found.owned.path), serializeCard(next)).catch((err: unknown) => {
+        unwritten = err;
+        throw err;
+      });
       await scanDir(dir);
       return true;
     };
     const session = chats.storySession(dir, id);
     try {
       if (session === null) throw new Error("The story has no session.");
-      await sendThenRecord({
+      const { recorded } = await sendThenRecord({
         lane,
         open: () => chats.open(session),
         send: () => chats.send(session, conflictMessage(id, into, files)),
         record,
       });
+      if (recorded) unwritten = null;
     } catch (err) {
       log(`${id}'s session couldn't be told its merge conflicted: ${err instanceof Error ? err.message : String(err)}`);
       await lane.exclusive(record);
+      unwritten = null;
+    }
+    if (unwritten !== null) {
+      const why = plainError(unwritten);
+      log(`${id}'s card couldn't be moved back after its merge conflicted: ${why.detail ?? why.message}`);
+      throw new StoryRefusal(MERGE_MESSAGES.conflictNotMoved(id, files, why.message), "conflict");
     }
     throw new StoryRefusal(MERGE_MESSAGES.conflict(id, files, stage), "conflict");
   }
 
-  /** Runs `work` for story `id` unless a merge or an abandon of it already runs. */
-  const once = <T>(dir: string, id: string, work: () => Promise<T>): Promise<T> => ending.hold(dir, id, "merge", work);
-
-  /** Merges story `id` into its feature: on GitHub when it is usable here, else with git when it is a local one. */
+  /**
+   * Merges story `id` into its feature, unless a merge or an abandon of it already runs: on GitHub when it is usable
+   * here, else with git when it is a local one.
+   */
   const merge = (dir: string, id: string, options: MergeOptions = {}): Promise<MergeResult> =>
-    once(dir, id, async () => {
+    ending.hold(dir, id, "merge", async () => {
       const routes = await mergeRoutes(settings, dir);
       const attempt = await (routes.usable ? mergeOnGithub : mergeLocally)(dir, id, options, routes);
       if (attempt.kind === "conflict") return conflicted(dir, id, attempt.into, attempt.files);
-      const result = await settle(dir, id, attempt.into, attempt.remote);
+      const { remains } = await settle(dir, id, attempt.into, attempt.remote);
       if (attempt.remote)
         void deps
           .onGithubMerge?.(dir, id)
           .catch((err: unknown) => log(`${id}'s PR couldn't be read again: ${String(err)}`));
-      return result;
+      return { remains };
     });
 
   /** Story `id`'s PR was merged on GitHub outside Featra: it settles as a merge Featra made does. */
-  async function merged(dir: string, id: string): Promise<void> {
-    if (ending.endingOf(dir, id) !== null) return;
-    const scan = await scanDir(dir);
-    const into = featureBranchOf(scan, ownedIn(scan, id)?.owned.card);
-    const remote = await githubRemote(dir, deps.gitCommand);
-    if (!into || !remote) return;
-    try {
-      const { remains } = await once(dir, id, () => settle(dir, id, into, remote));
-      for (const note of remains) log(`${id} merged on GitHub: ${note}`);
-    } catch (err) {
-      log(`${id} merged on GitHub, but couldn't be settled: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
+  const merged = createMergedOutside({ scan: scanDir, settle, ending, outside, gitCommand: deps.gitCommand, log });
 
   /** Why story `id`'s session takes no message, Send back or Resume now: it is merging or being abandoned. */
   const busy = (dir: string, id: string) => ending.busy(dir, id);

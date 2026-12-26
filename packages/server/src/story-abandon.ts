@@ -37,6 +37,7 @@ import type { runGit } from "./git-run.ts";
 import { createMergeGit, REMOVE_NOTES } from "./merge-git.ts";
 import { aheadNote, featureBranchOf } from "./merge-settle.ts";
 import { nestedLabel, type NestedWork } from "./nested-work.ts";
+import type { OutsideMerges } from "./outside-merges.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
 import { folderOffBranch } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
@@ -49,6 +50,8 @@ export interface StoryAbandonDeps extends GithubPrDeps {
   chats: Pick<ChatManager, "storySession" | "list" | "stop" | "retire">;
   /** The stories being merged or abandoned, which the server shares with Merge. */
   ending?: StoryEnding;
+  /** What the Inbox says of the story's merge on GitHub, which goes with it. */
+  outside?: Pick<OutsideMerges, "drop">;
   write?: (file: string, text: string) => Promise<void>;
   /** The platform's git, which a test may stand in for. */
   gitRun?: typeof runGit;
@@ -234,6 +237,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
         }
         remains.push(...(await removeBranches(l)));
         await scanDir(dir);
+        await deps.outside?.drop(dir, l.scan, id);
         return { remains };
       });
     });

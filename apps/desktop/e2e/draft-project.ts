@@ -60,10 +60,10 @@ export const git = (cwd: string, ...args: string[]) => {
 
 /**
  * A project in git with one finished feature, so the draft's IDs are the next ones; with `firstFeature` false, a project
- * with no feature yet, whose draft is its first (STORY-25's proof question).
+ * with no feature yet, whose draft is its first (STORY-25's proof question). `folder` is added to its folder's name.
  */
-export async function project(config = "version: 1\n", { firstFeature = true } = {}) {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), "featra-draft-e2e-")));
+export async function project(config = "version: 1\n", { firstFeature = true, folder = "" } = {}) {
+  const dir = await realpath(await mkdtemp(`${join(tmpdir(), "featra-draft-e2e-")}${folder}`));
   await mkdir(join(dir, ".featra", "cards"), { recursive: true });
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "core.autocrlf", "false");

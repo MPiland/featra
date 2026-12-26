@@ -58,6 +58,9 @@ export const MERGE_MESSAGES = {
     files.length > 0
       ? `Nothing was merged: ${fileList(files)} conflict. ${id} is back in ${stage}, and its session has the files.`
       : `Nothing was merged: the merge conflicts. ${id} is back in ${stage}, and its session was told.`,
+  /** Its session was told, but its card couldn't be written, as `why` says (BUG-103). */
+  conflictNotMoved: (id: string, files: readonly string[], why: string) =>
+    `Nothing was merged: ${files.length > 0 ? `${fileList(files)} conflict` : "the merge conflicts"}. ${id}'s session was told, but its card couldn't be moved back. ${why}`,
 } as const;
 
 /** From review to Acceptance, or Done already: an accepted, Verified story can be Done before it merges. */

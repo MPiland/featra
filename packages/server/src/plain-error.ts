@@ -14,10 +14,15 @@ export const PLAIN = {
   held: (path: string) =>
     `${path} can't be opened or changed. Another program may have it open, or it may be read-only. Check both, then try again.`,
   denied: (path: string) => `Featra isn't allowed to open or change ${path}. Check its permissions, then try again.`,
-  exists: (path: string) => `${path} already exists. Move it away, or delete it if you don't need it, then try again.`,
+  /** Never says to delete it: Featra hasn't looked inside, and it may be the only copy of someone's work. */
+  exists: (path: string) => `${path} already exists. Move or rename it, then try again.`,
   full: (path: string) => `There's no space left to write ${path}. Free some space, then try again.`,
+  /** Node's failed writes don't say which file they were for. */
+  fullDisk: "There's no space left on the disk. Free some space, then try again.",
+  gone: (path: string) => `${path} isn't there any more.`,
   other: (path: string, said: string) => `Featra couldn't use ${path}. The system said: ${said}`,
   git: (said: string) => `Git couldn't do its part. It said: ${said}`,
+  unknown: (said: string) => `Something went wrong. The system said: ${said}`,
   /** `action` as its button says it. It may have done some of its work, so this never says that nothing changed. */
   unfinished: (action: string, id: string) => `Couldn't finish ${action} for ${id}.`,
 } as const;
@@ -40,11 +45,12 @@ function fileError(err: unknown, platform: NodeJS.Platform): string | null {
   // A program that couldn't be started has a path too: the program's.
   if (typeof err.syscall !== "string" || err.syscall.startsWith("spawn")) return null;
   const path = pathOf(err);
+  if (err.code === "ENOSPC") return path === null ? PLAIN.fullDisk : PLAIN.full(path);
   if (path === null) return null;
   if (err.code === "EBUSY" || (err.code === "EPERM" && platform === "win32")) return PLAIN.held(path);
   if (err.code === "EPERM" || err.code === "EACCES" || err.code === "EROFS") return PLAIN.denied(path);
   if (err.code === "EEXIST") return PLAIN.exists(path);
-  if (err.code === "ENOSPC") return PLAIN.full(path);
+  if (err.code === "ENOENT") return PLAIN.gone(path);
   return PLAIN.other(path, errorMessage(err));
 }
 
@@ -57,6 +63,10 @@ function gitError(err: GitFailure): string {
   return path === undefined ? PLAIN.git(said || `exit code ${err.run.code}`) : PLAIN.exists(path);
 }
 
+/** Whether `err` is the system's or JavaScript's, not one Featra worded, which is a plain `Error` with no code. */
+const isUnknown = (err: unknown) =>
+  !(err instanceof Error) || err.name !== "Error" || ("code" in err && typeof err.code === "string");
+
 /** `err` in plain words. A refusal Featra words itself is said as it is. */
 export function plainError(err: unknown, platform: NodeJS.Platform = process.platform): PlainError {
   if (err instanceof ApiError) return { message: err.message, detail: err.detail };
@@ -64,7 +74,8 @@ export function plainError(err: unknown, platform: NodeJS.Platform = process.pla
   const busy = busyDetail(err);
   if (busy !== undefined) return { message: raw, detail: busy };
   const message = err instanceof GitFailure ? gitError(err) : fileError(err, platform);
-  return message === null ? { message: raw } : { message, detail: raw };
+  if (message !== null) return { message, detail: raw };
+  return isUnknown(err) ? { message: PLAIN.unknown(raw), detail: raw } : { message: raw };
 }
 
 /** The story actions, as their buttons say them. Start words its own failure (`SPAWN_MESSAGES.failed`). */

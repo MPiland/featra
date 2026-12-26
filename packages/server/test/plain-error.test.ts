@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../src/api-error.ts";
+import { writeAtomic } from "../src/atomic-write.ts";
 import { failedRun, GIT_BUSY, runGit } from "../src/git-run.ts";
 import { failureOf, PLAIN, plainError } from "../src/plain-error.ts";
 import { tempFolder } from "./temp-folder.ts";
@@ -23,6 +24,7 @@ describe("a file that can't be used (BUG-103)", () => {
     expect(said("EROFS")).toBe(PLAIN.denied(FILE));
     expect(said("EEXIST")).toBe(PLAIN.exists(FILE));
     expect(said("ENOSPC")).toBe(PLAIN.full(FILE));
+    expect(said("ENOENT")).toBe(`${FILE} isn't there any more.`);
   });
 
   it("takes EPERM for a held or read-only file on Windows, and for a missing permission elsewhere", () => {
@@ -36,14 +38,46 @@ describe("a file that can't be used (BUG-103)", () => {
     expect(plainError(failure("EACCES", { path: temp }), "linux").message).toBe(PLAIN.denied(dirname(FILE)));
   });
 
+  it("says a full disk plainly when the write that failed names no file, as Node's don't", () => {
+    const full = Object.assign(new Error("ENOSPC: no space left on device, write"), {
+      errno: -28,
+      code: "ENOSPC",
+      syscall: "write",
+    });
+    expect(plainError(full)).toEqual({
+      message: "There's no space left on the disk. Free some space, then try again.",
+      detail: "ENOSPC: no space left on device, write",
+    });
+  });
+
+  it("says a folder is gone without naming Featra's temporary file", async () => {
+    const folder = await tempFolder();
+    try {
+      const gone = join(folder.dir, "cards");
+      const err = await writeAtomic(join(gone, "STORY-1-a.md"), "text").catch((e: unknown) => e);
+      expect(plainError(err).message).toBe(`${gone} isn't there any more.`);
+    } finally {
+      await folder.dispose();
+    }
+  });
+
+  it("never says to delete anything", () => {
+    const all = Object.values(PLAIN).map((words) => (typeof words === "string" ? words : words(FILE, "STORY-1")));
+    expect(all.join("\n")).not.toMatch(/delete|remove/i);
+  });
+
   it("keeps the system's words for an error it doesn't know, after a plain sentence", () => {
     expect(said("EIO")).toBe(`Featra couldn't use ${FILE}. The system said: EIO: as the system says it`);
   });
 
-  it("leaves a program that couldn't start, and an error without a file, as they are", () => {
+  it("says a plain sentence first for one without a file too, and leaves what Featra worded as it is", () => {
     expect(plainError(failure("EACCES", { path: "git" }, "spawn git"))).toEqual({
-      message: "EACCES: as the system says it",
+      message: "Something went wrong. The system said: EACCES: as the system says it",
+      detail: "EACCES: as the system says it",
     });
+    expect(plainError(new TypeError("x is undefined")).message).toBe(
+      "Something went wrong. The system said: x is undefined",
+    );
     expect(plainError(new Error("disk full"))).toEqual({ message: "disk full" });
   });
 });
@@ -61,7 +95,7 @@ describe("a git that failed (BUG-103)", () => {
       const run = await git(...args);
       expect(run.code).not.toBe(0);
       const { message, detail } = plainError(failedRun(args, run));
-      expect(message).toMatch(/a\.txt already exists\. Move it away, or delete it if you don't need it/);
+      expect(message).toMatch(/a\.txt already exists\. Move or rename it, then try again\.$/);
       expect(message).not.toMatch(/fatal|Preparing/);
       expect(detail).toContain(run.stderr.trim());
       expect(await readFile(inTheWay, "utf8")).toBe("a");

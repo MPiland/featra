@@ -2,7 +2,7 @@
  * Tries a project's merges again after one waited, for GitHub (BUG-92) or for something unfinished in a story's folder
  * (BUG-98): 15 seconds later, then twice as long each time, up to two minutes; every two minutes while the user has
  * something to do first, such as signing in.
- * What stops a story is logged when it changes, not at every try.
+ * What stops a story is said once for each reason at each commit, not at every try.
  */
 import type { Timers } from "./inbox.ts";
 import type { MergeWait } from "./merge-route.ts";
@@ -15,23 +15,29 @@ export function createMergeRetry(timers: Timers, again: (dir: string) => void) {
   const waiting = new Map<string, unknown>();
   /** How many tries in a row waited, by project. */
   const misses = new Map<string, number>();
-  /** What was last logged of each story that waits. */
-  const said = new Map<string, string>();
+  /** What was said of each story that waited, at the commit it was at. */
+  const said = new Map<string, { at: string | null; reasons: Set<string> }>();
+
+  /** Forgets what was said of `dir`'s stories, except those with a key in `kept`. */
+  const only = (dir: string, kept: ReadonlySet<string>) => {
+    for (const key of said.keys()) if (key.startsWith(keyOf(dir, "")) && !kept.has(key)) said.delete(key);
+  };
 
   const stop = (dir: string) => {
     if (waiting.has(dir)) timers.clear(waiting.get(dir));
     waiting.delete(dir);
     misses.delete(dir);
-    for (const key of said.keys()) if (key.startsWith(keyOf(dir, ""))) said.delete(key);
+    only(dir, new Set());
   };
 
   return {
-    /** Story `id`'s merge waits: it is tried again later. Whether why is news, or `at` which commit, when that counts. */
-    stopped(dir: string, id: string, why: MergeWait, at = ""): boolean {
+    /** Story `id`'s merge waits: it is tried again later. Whether `why` is news at commit `at`. */
+    stopped(dir: string, id: string, why: MergeWait, at: string | null): boolean {
       const key = keyOf(dir, id);
-      const now = `${at}|${why.retrying}`;
-      const news = said.get(key) !== now;
-      said.set(key, now);
+      const before = said.get(key);
+      const reasons = before?.at === at ? before.reasons : new Set<string>();
+      const news = !reasons.has(why.retrying);
+      said.set(key, { at, reasons: reasons.add(why.retrying) });
       if (!waiting.has(dir)) {
         const missed = misses.get(dir) ?? 0;
         misses.set(dir, missed + 1);
@@ -45,11 +51,13 @@ export function createMergeRetry(timers: Timers, again: (dir: string) => void) {
       return news;
     },
 
-    /** Story `id`'s merge didn't wait. */
-    answered(dir: string, id: string) {
-      said.delete(keyOf(dir, id));
+    /** A merge of `dir` didn't wait. */
+    answered(dir: string) {
       misses.delete(dir);
     },
+
+    /** Only the stories of `dir` with a key in `kept` can still merge there. */
+    only,
 
     /** The project is no longer watched. */
     stop,
