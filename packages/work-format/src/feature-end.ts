@@ -9,6 +9,7 @@ import { stageCategory } from "./config.ts";
 import { evidenceState } from "./evidence.ts";
 import { FEATURE_END_MESSAGES, type FeatureApproval, type FeatureMergeState } from "./feature-end-copy.ts";
 import { appendHistory, recordAcceptance, setPr, setStatus } from "./history.ts";
+import { GITHUB_NEEDS, type GithubNeed } from "./merge-route.ts";
 import { CANCELLED, type Card, type ProjectConfig } from "./types.ts";
 
 /** The stories and bugs under feature `id`. */
@@ -102,6 +103,8 @@ export interface FeatureMergeFacts {
   /** The base's checkout has local changes the merge would overwrite, so it can't take the merge. */
   baseBusy: boolean;
   checks: FeatureChecks;
+  /** What GitHub needs before the feature can merge at all (BUG-92): its PR and its checks on CI can't be read. */
+  github?: GithubNeed;
 }
 
 /** Why Merge to main waits, or null when it can go. */
@@ -112,6 +115,7 @@ export function featureMergeBlock(f: FeatureMergeFacts): string | null {
   if (f.pr === "merged") return m.prMergedBehind;
   if (f.conflicts) return m.conflicts(f.base);
   if (f.behind) return m.behind(f.base);
+  if (f.github) return GITHUB_NEEDS[f.github].waiting;
   if (f.pr === "none") return m.noPr;
   if (f.pr === "closed") return m.prClosed;
   if (f.remoteAhead) return m.remoteAhead(f.branch);

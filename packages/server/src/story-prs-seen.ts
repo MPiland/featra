@@ -40,3 +40,16 @@ export function seenOf(scan: Scan | null): ProjectSeen {
   );
   return { auto: config.openStoryPrs, minutes: config.prRefreshMinutes, stories };
 }
+
+/**
+ * Tells which stories of each look at a project moved into review since the last look that had them. A scan that caught
+ * a card mid-write leaves its story out; that isn't the story leaving, so its move is still told later (BUG-23).
+ */
+export function reviewMoves() {
+  const known = new Map<string, Followed>();
+  return (next: ProjectSeen): Followed[] => {
+    const moved = next.stories.filter((s) => s.inReview && known.get(s.id)?.inReview === false);
+    for (const story of next.stories) known.set(story.id, story);
+    return moved;
+  };
+}

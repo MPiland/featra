@@ -3,23 +3,22 @@
  * user approves it, or auto-merge when it is on (STORY-59, auto-merge.ts). Merge needs Verified for the commit the
  * story's branch is at, not Accept.
  *
- * With GitHub usable it merges the story's PR (`gh pr merge --merge --match-head-commit`); else it makes the merge
- * commit into the feature branch with git (merge-git.ts). Either way it is a merge commit: never squash, rebase or
+ * With GitHub usable it merges the story's PR (`gh pr merge --merge --match-head-commit`). Only when merge-route.ts says
+ * the merge is local does it make the merge commit into the feature branch with git (merge-git.ts). Either way it is a merge commit: never squash, rebase or
  * force. A conflict merges nothing: the story goes back to its first active stage and its session gets the files,
  * sent before the card records it (send-then-record.ts). A merge settles as merge-settle.ts says, and a PR merged on
  * GitHub outside Featra settles the same way (`merged`, which the PR poller calls).
  */
 import {
-  checksWhere,
   conflictedStory,
   conflictMessage,
   evidenceState,
-  GITHUB_COPY,
   isHeld,
   mergeCommitMessage,
   mergedStory,
   mergeRefusal,
   MERGE_MESSAGES,
+  MERGE_RETRYING,
   prCiOutcome,
   serializeCard,
   toIso,
@@ -36,6 +35,7 @@ import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
+import { githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { sendThenRecord } from "./send-then-record.ts";
@@ -59,6 +59,8 @@ export interface StoryMergeDeps extends GithubPrDeps {
   gitRun?: typeof runGit;
   /** The stories being merged or abandoned, which the server shares with Abandon (STORY-58). */
   ending?: StoryEnding;
+  /** Whether Featra is opening story `id`'s PR, or will once it has asked GitHub again (story-prs.ts). */
+  prComing?: (dir: string, id: string) => boolean;
   /** Featra merged story `id`'s PR on GitHub: its PR state is read again soon, not at the next poll (FEAT-8 review). */
   onGithubMerge?: (dir: string, id: string) => Promise<void>;
 }
@@ -99,6 +101,10 @@ export class StoryRefusal extends ApiError {
     this.reason = reason;
   }
 }
+
+/** Story `id`'s merge waits for `what`, said to a click and to a merge Featra tries again itself. */
+const waits = (what: keyof typeof MERGE_RETRYING, id: string) =>
+  new GithubWait(MERGE_MESSAGES[what](id), MERGE_RETRYING[what](id));
 
 /** Whether story `id`'s session is running or waiting to run a turn, which Merge refuses (`MERGE_MESSAGES.working`). */
 export function sessionBusy(chats: Pick<ChatManager, "storySession" | "list">, dir: string, id: string): boolean {
@@ -148,10 +154,15 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const checkedTip = (dir: string, id: string, r: Ready) =>
     checkedHead(dir, id, evidenceState(r.card).checkedHead) === r.tip;
 
-  /** The merge commit into the feature branch, made and published in the lane on the card as it is then. */
-  const mergeLocally = (dir: string, id: string, options: MergeOptions): Promise<Attempt> =>
+  /**
+   * The merge commit into the feature branch, made and published in the lane on the card as it is then: refused unless
+   * the story, with the PR and the setting it has then, merges on this computer (BUG-92).
+   */
+  const mergeLocally = (dir: string, id: string, options: MergeOptions, routes: MergeRoutes): Promise<Attempt> =>
     lane.exclusive(async () => {
       const r = await ready(dir, id, options);
+      const route = routes.of(r.config, r.card.pr);
+      if (route.via !== "local") throw githubNeeded(route.via === "none" ? route.need : "unchecked");
       if (!checkedTip(dir, id, r)) throw new ApiError(MERGE_MESSAGES.stale(id));
       const old = await git.commitOf(r.top, `refs/heads/${r.into}`);
       if (!old) throw new ApiError(MERGE_MESSAGES.noFeature(id));
@@ -171,23 +182,28 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   }
 
   /** The story's PR merged on GitHub, at the commit its branch is at and its CI checked. */
-  async function mergeOnGithub(dir: string, id: string, options: MergeOptions): Promise<Attempt> {
+  async function mergeOnGithub(dir: string, id: string, options: MergeOptions, routes: MergeRoutes): Promise<Attempt> {
     const r = await ready(dir, id, options);
-    if (!r.card.pr) throw new StoryRefusal(MERGE_MESSAGES.noPr(id), "noPr");
+    if (!r.card.pr) {
+      if (deps.prComing?.(dir, id)) throw waits("prComing", id);
+      throw new StoryRefusal(MERGE_MESSAGES.noPr(id), "noPr");
+    }
     const remote = await githubRemote(dir, deps.gitCommand);
-    if (!remote) throw new ApiError(GITHUB_COPY.noRemote);
+    if (!remote) throw githubNeeded("unchecked");
     const pr = await readPrAt(dir, r.card.pr, deps);
-    if (!pr) throw new ApiError(MERGE_MESSAGES.prUnread(id));
+    if (!pr) throw waits("prUnread", id);
     if (pr.status.state === "merged") return { kind: "merged", into: r.into, remote };
     if (pr.status.state === "closed") throw new StoryRefusal(MERGE_MESSAGES.prClosed(id), "prClosed");
-    if (pr.head === null) throw new ApiError(MERGE_MESSAGES.prUnread(id));
+    if (pr.head === null) throw waits("prUnread", id);
     if (pr.head !== r.tip) throw new ApiError(MERGE_MESSAGES.stale(id));
-    if (checksWhere(r.config, await settings.github(dir)) === "local") {
+    const route = routes.of(r.config, r.card.pr);
+    if (route.via !== "github") throw githubNeeded(route.via === "none" ? route.need : "unchecked");
+    if (route.checks === "local") {
       if (!checkedTip(dir, id, r)) throw new ApiError(MERGE_MESSAGES.stale(id));
     } else {
       // CI's checks, read now: the poller's last read may be for a commit pushed before this one.
       const read = await readChecks(dir, r.card, pr, undefined, deps);
-      if (checksUnread(read)) throw new ApiError(MERGE_MESSAGES.unread(id));
+      if (checksUnread(read)) throw waits("unread", id);
       if (prCiOutcome(read).passed !== true) throw new ApiError(MERGE_MESSAGES.stale(id));
     }
     const outcome =
@@ -235,11 +251,11 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   /** Runs `work` for story `id` unless a merge or an abandon of it already runs. */
   const once = <T>(dir: string, id: string, work: () => Promise<T>): Promise<T> => ending.hold(dir, id, "merge", work);
 
-  /** Merges story `id` into its feature: on GitHub when it is usable here, else with git. */
+  /** Merges story `id` into its feature: on GitHub when it is usable here, else with git when it is a local one. */
   const merge = (dir: string, id: string, options: MergeOptions = {}): Promise<MergeResult> =>
     once(dir, id, async () => {
-      const github = (await settings.githubUse(dir)).usable;
-      const attempt = github ? await mergeOnGithub(dir, id, options) : await mergeLocally(dir, id, options);
+      const routes = await mergeRoutes(settings, dir);
+      const attempt = await (routes.usable ? mergeOnGithub : mergeLocally)(dir, id, options, routes);
       if (attempt.kind === "conflict") return conflicted(dir, id, attempt.into, attempt.files);
       const result = await settle(dir, id, attempt.into, attempt.remote);
       if (attempt.remote)

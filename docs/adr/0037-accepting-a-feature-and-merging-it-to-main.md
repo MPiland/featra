@@ -41,7 +41,7 @@ on while the feature waits, and only an agent working on the feature branch shou
   to main then waits for passing checks on the new tip.
 - **A merge commit, never squash, rebase or force.** With GitHub usable the feature's PR is merged:
   `gh pr merge --merge --match-head-commit <tip>`, after reading the PR again (merged already, closed, a head that isn't
-  the tip, or conflicting each refuse or settle). In local mode Featra makes the merge commit itself with `merge-tree`
+  the tip, or conflicting each refuse or settle). In local mode (only with checks here and no PR, ADR 0074) Featra makes the merge commit itself with `merge-tree`
   and `commit-tree` (parents: main, then the feature branch), with the Done card in it, and publishes main with git's
   own `merge --ff-only` safety. Main's checkout blocks the merge only with an uncommitted change to a file the merge
   changes (or the feature's card); Featra's own uncommitted card edits elsewhere on main (ADR 0017) don't. That fact is

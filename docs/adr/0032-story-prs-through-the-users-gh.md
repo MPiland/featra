@@ -12,7 +12,8 @@ cost no agent tokens. Many projects have no GitHub at all.
 
 - **GitHub through the user's `gh`, never a token of Featra's.** A project is GitHub-usable when it has a GitHub remote,
   `gh` runs and `gh auth status --hostname github.com` exits 0. Otherwise it is in local mode: nothing is pushed, opened
-  or read, nothing errors, and Project settings say in one line what is missing.
+  or read, nothing errors, and Project settings say in one line what is missing. Amended by ADR 0074 (BUG-92): when
+  Featra can't tell, it isn't local mode; Featra asks again soon.
 - **Fixed argv, text on stdin.** `gh` gets fixed arguments plus checked values only (a branch name, a GitHub PR URL). A
   new PR's title and body go to `gh api repos/{owner}/{repo}/pulls` as JSON on stdin. On Windows `gh` may be a `.cmd`
   shim, so it runs through the shell: every argument with a character outside `[\w./:{}@+-]` is quoted (cmd.exe splits

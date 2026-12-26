@@ -9,6 +9,7 @@ import {
   checkedEvent,
   MAIN,
   MERGE_COPY,
+  MERGE_MESSAGES,
   mergedStory,
   normalizeCardView,
   normalizeWorkList,
@@ -23,6 +24,7 @@ import {
 import { at, config, feature, moves, story } from "./fixtures.ts";
 
 const HEAD = "abc123";
+const PR = "https://github.com/acme/app/pull/1";
 const WHY = "Couldn't merge the PR: the base branch policy prohibits the merge.";
 const inReview = (): Card => ({
   ...moves(story("STORY-1", "FEAT-1"), [1, "In Progress"], [2, "In Review"]),
@@ -57,6 +59,14 @@ describe("STORY-60: the not-merged record", () => {
   it("goes when its checks settle on another commit, or it merges", () => {
     expect(notMergedOf(recordEvidence(refused(), checkedEvent("def456"), "system", at(4)))).toBeNull();
     expect(notMergedOf(mergedStory(refused(), "feature/1-x", "user", at(4)))).toBeNull();
+  });
+
+  it("goes once a story refused for having no PR has one, and only that refusal does (BUG-92)", () => {
+    const noPr = refused(inReview(), HEAD, MERGE_MESSAGES.noPr("STORY-1"));
+    expect(notMergedOf(noPr)).not.toBeNull();
+    expect(notMergedOf({ ...noPr, pr: PR })).toBeNull();
+    expect(notMergedOf({ ...refused(), pr: PR })?.reason).toBe(WHY);
+    expect(notMergedOf({ ...refused(noPr), pr: PR })?.reason).toBe(WHY);
   });
 
   it("is the latest one when a story fails to merge on its own again", () => {

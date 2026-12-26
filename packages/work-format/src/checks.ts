@@ -20,6 +20,7 @@ import { recordEvidence } from "./history.ts";
 import { isRun } from "./card-view-types.ts";
 import { provenRuns, ranEvent } from "./proof-run.ts";
 import type { ChecksWhere, GithubDetection } from "./checks-types.ts";
+import { GITHUB_COPY } from "./prs-types.ts";
 import { isRecord } from "./utils/guards.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 
@@ -30,7 +31,7 @@ export const CHECKS_COPY = {
   noGithub: "Not on GitHub, so checks run on this computer.",
   noWorkflows: "No GitHub workflows, so checks run on this computer.",
   notPublic: "Private on GitHub, where CI minutes are limited, so checks run on this computer.",
-  unknown: "Couldn't tell if it's public on GitHub, so checks run on this computer.",
+  unknown: "Couldn't tell if it's public on GitHub. Choose where checks run.",
   notFeatra: "This folder isn't a Featra project.",
   noCommand: "No check command yet. Set one in Project settings.",
 } as const;
@@ -42,6 +43,17 @@ export function defaultChecksWhere(found: GithubDetection): { where: ChecksWhere
   if (found.public === null) return { where: "local", reason: CHECKS_COPY.unknown };
   if (!found.public) return { where: "local", reason: CHECKS_COPY.notPublic };
   return { where: "ci", reason: CHECKS_COPY.ci };
+}
+
+/** Whether `found` settles the default: visibility counts only for a GitHub repo with workflows (BUG-92). */
+export const whereKnown = (found: GithubDetection) =>
+  !found.unknown && !(found.remote && found.workflows && found.public === null);
+
+/** The default as Project settings show it, and why: neither place while it isn't known, so either can be chosen. */
+export function shownChecksWhere(found: GithubDetection | null): { where: ChecksWhere | null; reason: string } {
+  if (!found || found.unknown) return { where: null, reason: GITHUB_COPY.unchecked };
+  const { where, reason } = defaultChecksWhere(found);
+  return { where: whereKnown(found) ? where : null, reason };
 }
 
 /** Where the project's checks run: its own choice, else the default for what Featra found. */

@@ -7,7 +7,7 @@
 import { designReviewState } from "./design-review.ts";
 import { checkedEvent, provenAt } from "./evidence.ts";
 import { appendHistory } from "./history.ts";
-import { mergeRefusal } from "./merge.ts";
+import { MERGE_MESSAGES, mergeRefusal } from "./merge.ts";
 import type { OwnedCard } from "./owner-copies.ts";
 import { isHeld } from "./story-hold.ts";
 import type { Card, ProjectConfig } from "./types.ts";
@@ -72,10 +72,10 @@ function triedAt(from: string | null): Pick<NotMerged, "head" | "tip"> {
 
 /**
  * The latest automatic merge of `card` that didn't happen, until the story changes: its checks settle on another
- * commit (`checked:`), or it merges. A move between stages doesn't change it, as it doesn't change the commit tried.
+ * commit (`checked:`), it merges, or it was refused for having no PR and has one now (BUG-92). A move between stages doesn't change it, as it doesn't change the commit tried.
  * Whether a conflict still stands also depends on the feature branch's tip, which auto-merge compares.
  */
-export function notMergedOf(card: Pick<Card, "history">): NotMerged | null {
+export function notMergedOf(card: Pick<Card, "id" | "history" | "pr">): NotMerged | null {
   let standing: NotMerged | null = null;
   for (const e of card.history) {
     if (e.field === "not-merged") standing = { ...triedAt(e.from), reason: e.to ?? "" };
@@ -83,7 +83,7 @@ export function notMergedOf(card: Pick<Card, "history">): NotMerged | null {
     else if (standing && e.field === "evidence" && e.to?.startsWith(checkedEvent("")))
       standing = e.to === checkedEvent(standing.head ?? "") ? standing : null;
   }
-  return standing;
+  return card.pr !== null && standing?.reason === MERGE_MESSAGES.noPr(card.id) ? null : standing;
 }
 
 /** The summary of the Dev Lead's "not merged" notice for a story that didn't merge on its own into `into`. */

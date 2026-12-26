@@ -12,9 +12,10 @@ import { join } from "node:path";
 import {
   CHECKS_COPY,
   DEFAULT_CONFIG,
-  defaultChecksWhere,
   GITHUB_COPY,
   proposeCommands,
+  shownChecksWhere,
+  whereKnown,
   type CheckField,
   type CheckProposal,
   type ChecksPatch,
@@ -45,7 +46,10 @@ export interface CheckSettingsDeps extends GithubDeps {
 }
 
 const FILES_FOR_PROPOSALS = ["pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", "package-lock.json"];
+/** How long an answer that lets GitHub be used is kept. */
 const DETECT_TTL_MS = 60_000;
+/** Any other is kept only this long, so a try seconds later sees GitHub answer, or the user's sign-in (BUG-92). */
+const UNUSABLE_TTL_MS = 5_000;
 
 /** What the project's files propose: the `test` script and a test runner it depends on. */
 async function fromFiles(dir: string): Promise<CheckProposal[]> {
@@ -56,6 +60,10 @@ async function fromFiles(dir: string): Promise<CheckProposal[]> {
 
 /** What GitHub detection found for the section; null when it didn't answer in time or failed. */
 type Detected = { found: GithubDetection; use: GithubUse } | null;
+
+const isUsable = (use: GithubUse) => use.usable;
+/** Whether `found` has a GitHub remote and says where checks run by default. */
+const isSettled = (found: GithubDetection) => found.remote && whereKnown(found);
 
 /**
  * `work`'s answer, or null once `ms` pass (then `late` runs) or when it fails; 0 waits as long as it takes (ADR 0072).
@@ -85,27 +93,32 @@ export function createCheckSettings(deps: CheckSettingsDeps) {
   const proposed = commandStore(dataDir, "check-proposals.json");
   const confirmed = commandStore(dataDir, "check-confirmed.json");
   const confirm = (dir: string, field: CheckField, value: string | null) => confirmed.set(dir, field, value);
-  /** A detection per project, asked again after a minute. */
-  const cached = <T>(detect: (dir: string) => Promise<T>) => {
-    const detected = new Map<string, { at: number; found: Promise<T> }>();
+  /** A detection per project, asked again after a minute, or within seconds when it failed or isn't `lasting`. */
+  const cached = <T>(detect: (dir: string) => Promise<T>, lasting: (found: T) => boolean) => {
+    const detected = new Map<string, { until: number; found: Promise<T> }>();
     return (dir: string): Promise<T> => {
       const hit = detected.get(dir);
-      if (hit && now().getTime() - hit.at < DETECT_TTL_MS) return hit.found;
+      if (hit && now().getTime() < hit.until) return hit.found;
       const found = detect(dir);
-      detected.set(dir, { at: now().getTime(), found });
+      const kept = { until: now().getTime() + DETECT_TTL_MS, found };
+      detected.set(dir, kept);
+      const soon = () => void (kept.until = now().getTime() + UNUSABLE_TTL_MS);
+      void found.then((answer) => (lasting(answer) ? undefined : soon()), soon);
       return found;
     };
   };
   /** What Featra found about GitHub in `dir`: remote, workflows, visibility. */
-  const github = cached<GithubDetection>((dir) => detectGithub(dir, deps));
+  const github = cached<GithubDetection>((dir) => detectGithub(dir, deps), isSettled);
   /** Whether GitHub is usable in `dir` for story PRs (STORY-11), and what is missing when it is not. */
-  const githubUse = cached<GithubUse>((dir) => detectGithubUse(dir, deps));
+  const githubUse = cached<GithubUse>((dir) => detectGithubUse(dir, deps), isUsable);
   /** Both detections for the section, cached as they are; null when either fails. */
-  const both = cached<Detected>((dir) =>
-    Promise.all([github(dir), githubUse(dir)]).then(
-      ([found, use]) => ({ found, use }),
-      () => null,
-    ),
+  const both = cached<Detected>(
+    (dir) =>
+      Promise.all([github(dir), githubUse(dir)]).then(
+        ([found, use]) => ({ found, use }),
+        () => null,
+      ),
+    (answer) => answer !== null && isSettled(answer.found) && isUsable(answer.use),
   );
   /** Detections that passed the limit and haven't answered yet: no load or save waits on them again. */
   const late = new WeakSet<Promise<Detected>>();
@@ -142,7 +155,7 @@ export function createCheckSettings(deps: CheckSettingsDeps) {
     detected: Detected,
   ): Promise<ChecksView> {
     // Unchecked, no default is shown: the checks themselves still wait on detection, which may yet say CI.
-    const fallback = detected ? defaultChecksWhere(detected.found) : { where: null, reason: GITHUB_COPY.unchecked };
+    const fallback = shownChecksWhere(detected?.found ?? null);
     const use = detected?.use ?? { usable: false, missing: GITHUB_COPY.unchecked };
     const theirs = await proposed.get(dir);
     const dev = (["command", "testCommand"] as const).flatMap((field): CheckProposal[] =>

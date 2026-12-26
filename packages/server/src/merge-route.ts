@@ -1,0 +1,67 @@
+/**
+ * Asks GitHub once for a merge and decides by it (BUG-92, ADR 0074). Every merge goes through here: a story's Merge,
+ * request_merge and auto-merge, and a feature's Merge to main, Approve and merge after UAT. The rule is work-format's
+ * `mergeRoute`; this adds the project's detection, and the errors a merge that waits on GitHub throws.
+ */
+import {
+  GITHUB_COPY,
+  GITHUB_NEEDS,
+  mergeRoute,
+  needPasses,
+  type GithubDetection,
+  type GithubNeed,
+  type GithubUse,
+  type MergeRoute,
+  type ProjectConfig,
+} from "@featra/work-format";
+import { ApiError } from "./api-error.ts";
+import type { CheckSettings } from "./check-settings.ts";
+
+/** What GitHub answered for a project, once: whether it is usable, and how an item of the project merges by it. */
+export interface MergeRoutes {
+  usable: boolean;
+  /** Whether Featra couldn't tell if GitHub is usable. */
+  unknown: boolean;
+  of: (config: Pick<ProjectConfig, "checksWhere">, pr: string | null) => MergeRoute;
+}
+
+const UNKNOWN_USE: GithubUse = { usable: false, unknown: true, missing: GITHUB_COPY.unchecked };
+const UNKNOWN_FOUND: GithubDetection = { remote: false, workflows: false, public: null, unknown: true };
+
+export async function mergeRoutes(
+  settings: Pick<CheckSettings, "github" | "githubUse">,
+  dir: string,
+): Promise<MergeRoutes> {
+  const [use, found] = await Promise.all([
+    settings.githubUse(dir).catch(() => UNKNOWN_USE),
+    settings.github(dir).catch(() => UNKNOWN_FOUND),
+  ]);
+  return {
+    usable: use.usable,
+    unknown: use.unknown === true,
+    of: (config, pr) => mergeRoute({ use, found }, config.checksWhere, pr),
+  };
+}
+
+/**
+ * A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). Its message is for the
+ * user's click, which isn't tried again; `retrying` is for a merge Featra makes itself, which is.
+ */
+export class GithubWait extends ApiError {
+  readonly retrying: string;
+  /** Whether it may pass with nothing for the user to do, so it is tried again soon. */
+  readonly passes: boolean;
+  constructor(click: string, retrying = click, passes = true) {
+    super(click);
+    this.retrying = retrying;
+    this.passes = passes;
+  }
+}
+
+/** The merge waits on `need`. */
+export const githubNeeded = (need: GithubNeed) =>
+  new GithubWait(GITHUB_NEEDS[need].click, GITHUB_NEEDS[need].waiting, needPasses(need));
+
+/** Why a click that needs GitHub is refused where `use` says it isn't usable. */
+export const unusableRefusal = (use: GithubUse, otherwise: string) =>
+  use.unknown ? githubNeeded("unchecked") : new ApiError(use.missing ?? otherwise);

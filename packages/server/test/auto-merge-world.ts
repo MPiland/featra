@@ -37,6 +37,7 @@ export function autoMergeWorld() {
       record: (dir, id, tried, reason) =>
         recordNotMerged({ scan: w.watches.scan, lane, now: w.clock.now }, dir, id, tried, reason),
       log: (line) => m.logs.push(line),
+      timers: w.clock.timers,
     });
     autos.push(auto);
     return auto;
