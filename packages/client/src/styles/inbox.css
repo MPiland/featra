@@ -47,6 +47,11 @@
   color: var(--tx3);
 }
 
+/* What a merge on GitHub left (BUG-94): it names whole folder paths, which break anywhere. */
+.inbox-note {
+  overflow-wrap: anywhere;
+}
+
 /* A finished work's knowledge to review (STORY-99): the Accept view's review, then Approve and Dismiss. */
 .inbox-actions {
   display: flex;

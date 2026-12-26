@@ -110,4 +110,12 @@ describe("the protocol's reading", () => {
     expect(normalizeInbox({ items: [item, { nope: 1 }] })).toEqual({ items: [item] });
     expect(normalizeInbox(undefined)).toEqual({ items: [] });
   });
+
+  it("reads what a merge on GitHub left to say, and drops an item that says nothing (BUG-94)", () => {
+    const left = { project: "/p", story: "STORY-5", title: "Open", since: "2026-12-26T10:00:00Z", notes: ["One."] };
+    const bad = [{ ...left, notes: [] }, { ...left, notes: "One." }, { ...left, story: "" }, null];
+    expect(normalizeInbox({ outside: [left, ...bad] })).toEqual({ items: [], outside: [left] });
+    expect(normalizeInbox({ outside: [{ ...left, notes: ["One.", 2, ""] }] }).outside).toEqual([left]);
+    expect(normalizeInbox({ outside: bad })).toEqual({ items: [] });
+  });
 });

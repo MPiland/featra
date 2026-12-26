@@ -24,6 +24,8 @@ export interface JsonStore<T> {
 export interface JsonStoreIo {
   rename?: typeof rename;
   pause?: (ms: number) => Promise<unknown>;
+  /** Hears that `read` found a file it couldn't use, and where it was kept. */
+  bad?: (kept: string) => void;
 }
 
 /**
@@ -36,7 +38,7 @@ export function createJsonStore<T>(
   dir: string,
   name: string,
   normalize: (raw: unknown) => T,
-  { rename: move = rename, pause }: JsonStoreIo = {},
+  { rename: move = rename, pause, bad }: JsonStoreIo = {},
 ): JsonStore<T> {
   const file = join(dir, name);
   let queue: Promise<void> = Promise.resolve();
@@ -77,6 +79,7 @@ export function createJsonStore<T>(
         return normalize(JSON.parse(text));
       } catch {
         await retryBusy(() => move(file, `${file}.bad`), pause);
+        bad?.(`${file}.bad`);
         return normalize(undefined);
       }
     },

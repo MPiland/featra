@@ -60,6 +60,7 @@ export function createApi({
   images,
   image,
   files,
+  outside,
 }: ApiDeps): Api {
   const { allow, project, card } = apiGuards(allowed);
   const workApi = createWorkApi({ watches, allowed, copies, prs, features, allow, project });
@@ -91,6 +92,7 @@ export function createApi({
     needs,
     uat,
     knowledge,
+    outside,
     ...(busy ? { busy } : {}),
     ...(images ? { images } : {}),
     ...(image ? { image } : {}),
@@ -142,6 +144,10 @@ export function createApi({
       case "knowledge.approve":
       case "knowledge.dismiss":
         return knowledgeCall(knowledge, method, card(params), isRecord(params) ? params.review : undefined);
+      case "outside.dismiss": {
+        if (!outside) throw new ApiError("This isn't available.");
+        return outside.dismiss(...card(params));
+      }
       case "story.merge":
       case "story.hold":
       case "story.abandonCheck":
@@ -169,6 +175,7 @@ export function createApi({
         prs.focus();
         checks.focus();
         features?.focus();
+        outside?.focus();
         return null;
       case "proof.load":
       case "proof.set":

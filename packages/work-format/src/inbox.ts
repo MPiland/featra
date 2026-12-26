@@ -71,15 +71,28 @@ export interface KnowledgeItem {
 }
 
 /**
+ * A story whose PR was merged on GitHub outside Featra, with what the user has to know of it (BUG-94, BUG-100): what
+ * couldn't be removed, or what in its folder keeps it from showing as merged. `since` is when that was first found.
+ */
+export interface OutsideItem {
+  project: string;
+  story: string;
+  title: string;
+  since: string;
+  notes: string[];
+}
+
+/**
  * What `inbox.watch` answers and pushes: the requests past the wait, oldest first, the features ready to test, when
- * any is (STORY-93), the features whose Tester couldn't start (BUG-66), and the knowledge waiting for review, when any
- * does (STORY-99).
+ * any is (STORY-93), the features whose Tester couldn't start (BUG-66), the knowledge waiting for review, when any
+ * does (STORY-99), and the stories merged on GitHub that left something to say (BUG-94).
  */
 export interface Inbox {
   items: InboxItem[];
   ready?: ReadyItem[];
   stalled?: StalledItem[];
   knowledge?: KnowledgeItem[];
+  outside?: OutsideItem[];
 }
 
 export const EMPTY_INBOX: Inbox = { items: [] };
@@ -192,6 +205,16 @@ export function normalizeKnowledgeItem(raw: unknown): KnowledgeItem | null {
     : null;
 }
 
+/** A story merged outside Featra read from the socket, or null when it isn't one or says nothing. */
+export function normalizeOutsideItem(raw: unknown): OutsideItem | null {
+  if (!isRecord(raw)) return null;
+  const { project, story, title, since } = raw;
+  const notes = Array.isArray(raw.notes) ? raw.notes.filter(filled) : [];
+  return filled(project) && filled(story) && typeof title === "string" && filled(since) && notes.length
+    ? { project, story, title, since, notes }
+    : null;
+}
+
 const listOf = <T>(raw: unknown, key: string, read: (item: unknown) => T | null): T[] =>
   (isRecord(raw) && Array.isArray(raw[key]) ? (raw[key] as unknown[]) : []).map(read).filter((i): i is T => i !== null);
 
@@ -200,10 +223,12 @@ export function normalizeInbox(raw: unknown): Inbox {
   const ready = listOf(raw, "ready", normalizeReadyItem);
   const stalled = listOf(raw, "stalled", normalizeStalledItem);
   const knowledge = listOf(raw, "knowledge", normalizeKnowledgeItem);
+  const outside = listOf(raw, "outside", normalizeOutsideItem);
   return {
     items: listOf(raw, "items", normalizeInboxItem),
     ...(ready.length ? { ready } : {}),
     ...(stalled.length ? { stalled } : {}),
     ...(knowledge.length ? { knowledge } : {}),
+    ...(outside.length ? { outside } : {}),
   };
 }

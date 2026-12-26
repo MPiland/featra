@@ -1,9 +1,12 @@
 import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test, type ElectronApplication } from "./fixtures.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
+import { boxOf, LONG_FOLDER, nameCell, refusalFits } from "./refusals.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { openView } from "./nav.ts";
@@ -11,11 +14,12 @@ import { openView } from "./nav.ts";
 /**
  * STORY-9: the user starts a story of a started feature from its row in Work. The real app, its real local server, the
  * real MCP process and real git; only the platform and the agent are faked (agent.ts), as in start-feature.spec.ts.
+ * A Start that git refuses says why in the row, all of it readable (BUG-96); then it works once the cause is gone.
  * The session appears nested in the sidebar, in its own worktree, and the row shows its agent and model.
  */
 test("Start on a story row makes its worktree, nests the session in the sidebar, and the row shows its agent and model", async () => {
   const userData = await tempUserData();
-  const repo = await project();
+  const repo = await project(undefined, { folder: LONG_FOLDER });
   const bin = await standInClaude();
   let running: ElectronApplication | undefined;
   try {
@@ -38,6 +42,19 @@ test("Start on a story row makes its worktree, nests the session in the sidebar,
     const row = page.getByRole("row", { name: /Draft a feature/ });
     const start = row.getByRole("button", { name: /^Start STORY-\d+$/ });
     await expect(start).toBeVisible();
+
+    // BUG-96: a folder where the worktree goes is in the way. The reason names it, and wraps inside the row.
+    const story = (await start.getAttribute("aria-label"))!.replace("Start ", "");
+    const inTheWay = join(repo.dir, ".claude", "worktrees", `${story}-draft-a-feature`);
+    await mkdir(inTheWay, { recursive: true });
+    await writeFile(join(inTheWay, "notes.txt"), "not Featra's\n");
+    const before = await boxOf(start);
+    await start.click();
+    await expect(row.getByRole("alert")).toContainText("already exists", { timeout: 30_000 });
+    await refusalFits({ app, page }, nameCell(row), start, before);
+    await uxShot(page, "bug-96-start-refused", row.getByRole("alert"));
+    await rm(inTheWay, { recursive: true });
+
     await start.click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
 

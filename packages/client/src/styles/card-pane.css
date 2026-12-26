@@ -181,6 +181,8 @@
   margin: 0;
   color: var(--bad);
   font-size: var(--text-sm);
+  /* A refusal can name a path longer than the pane is wide. */
+  overflow-wrap: anywhere;
 }
 
 .inline-refusal {

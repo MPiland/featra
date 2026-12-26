@@ -1,4 +1,4 @@
-/** The local server's Inbox knowledge methods (part of `ServerMethods`, protocol.ts; STORY-99). */
+/** The local server's Inbox methods beside the watch (part of `ServerMethods`, protocol.ts; STORY-99, BUG-94). */
 import type { ReviewedChange } from "./knowledge-review-types.ts";
 
 /** The review Accept (protocol.ts) and the Inbox's Approve take. */
@@ -23,4 +23,6 @@ export interface KnowledgeInboxMethods {
   };
   /** The Inbox's Dismiss of a merged story's knowledge: every waiting change dropped. */
   "knowledge.dismiss": { params: { dir: string; id: string }; result: null };
+  /** The Inbox's Dismiss of what a merge of story `id` outside Featra left to say. */
+  "outside.dismiss": { params: { dir: string; id: string }; result: null };
 }

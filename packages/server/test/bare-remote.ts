@@ -21,3 +21,21 @@ export function bareRemote(path: string): string {
   noHousekeeping(remote);
   return remote;
 }
+
+/**
+ * The branch `head` merged into `base` in the bare repository `remote`, with a merge commit as GitHub makes it, by
+ * someone else than Featra; that commit. `git` runs git in a folder, with an identity.
+ */
+export function mergeOn(
+  git: (cwd: string, ...args: string[]) => string,
+  remote: string,
+  base: string,
+  head: string,
+): string {
+  const run = (...args: string[]) => git(remote, ...args).trim();
+  const [into, from] = [run("rev-parse", base), run("rev-parse", head)];
+  const tree = run("merge-tree", "--write-tree", into, from).split("\n")[0]!;
+  const merge = run("commit-tree", tree, "-p", into, "-p", from, "-m", "Merge pull request #1");
+  run("update-ref", `refs/heads/${base}`, merge, into);
+  return merge;
+}

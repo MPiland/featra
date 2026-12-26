@@ -22,8 +22,9 @@ export function useInboxApp(
   const ready = inbox.ready ?? [];
   const stalled = inbox.stalled ?? [];
   const knowledge = inbox.knowledge ?? [];
-  // What the Inbox view lists, and acts on (STORY-99: finished work's knowledge; BUG-66: a Tester's Try again), and
-  // how many that is.
+  const outside = inbox.outside ?? [];
+  // What the Inbox view lists, and acts on (STORY-99: finished work's knowledge; BUG-66: a Tester's Try again;
+  // BUG-94: what a merge on GitHub left), and how many that is.
   const view = {
     items: inbox.items,
     ready,
@@ -31,7 +32,9 @@ export function useInboxApp(
     onTryStart: bridge.work.writeScenarios,
     knowledge,
     knowledgeActions: bridge.inbox,
+    outside,
+    onDismissOutside: bridge.inbox.dismissOutside,
   };
-  const count = inbox.items.length + ready.length + stalled.length + knowledge.length;
+  const count = inbox.items.length + ready.length + stalled.length + knowledge.length + outside.length;
   return { view, count, openChatIn, needs };
 }

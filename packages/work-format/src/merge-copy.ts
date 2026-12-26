@@ -22,6 +22,16 @@ export const MERGE_RETRYING = {
   prComing: (id: string) => `${id}'s PR isn't open yet. Trying again.`,
 } as const;
 
+/** The Inbox item of a story whose PR was merged on GitHub outside Featra (BUG-94, BUG-100). */
+export const OUTSIDE_COPY = {
+  kind: (id: string) => `${id} was merged on GitHub`,
+  /** After what is unfinished in the story's folder. */
+  notYet: "Until then, it isn't shown as merged here.",
+  dismiss: "Dismiss",
+  notDismissed: "Couldn't dismiss this. Try again.",
+  dismissLabel: (id: string) => `Dismiss ${id}'s merge on GitHub`,
+} as const;
+
 /** The approval the Dev Lead's `request_merge` puts in its chat: the tool row's name. */
 export const REQUEST_MERGE_TOOL = "request_merge";
 

@@ -17,7 +17,6 @@ import {
   stageCategory,
   type CardPr,
   withPrStatus,
-  type PrStatus,
   type WorkList,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
@@ -37,6 +36,7 @@ import { watchProjects } from "./project-watch.ts";
 import { openStoryPr, PR_REFUSALS } from "./story-pr-open.ts";
 import { createPrPush } from "./story-pr-push.ts";
 import { recordPr } from "./story-pr-record.ts";
+import { mergedOffBranch, type ReadPr } from "./story-prs-off-branch.ts";
 import { createPrsGithub } from "./story-prs-github.ts";
 import { keyOf, reviewMoves, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
 import type { Scan } from "./work-scan.ts";
@@ -61,7 +61,7 @@ export { PR_REFUSALS };
 export function createStoryPrs(deps: StoryPrsDeps) {
   const { scan: scanDir, observe, allowed, settings, now, timers, log, lane = createCardLane() } = deps;
   /** The PR last read for each story: the URL it was read from (a changed `pr` field makes it stale), and its head. */
-  const read = new Map<string, { url: string; status: PrStatus; head: string | null }>();
+  const read = new Map<string, ReadPr>();
   const notes = new Map<string, string>();
   const opening = new Set<string>();
   const inFlight = new Set<Promise<unknown>>();
@@ -176,6 +176,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       if (need === "push" && checksApply(card, config) && evidenceState(card).accepted) void pushOnce(dir, card.id);
       changed = behind(dir, card.id, need === "behind") || changed;
     }
+    for (const id of await mergedOffBranch(dir, scan, read, deps)) await deps.onMerged?.(dir, id);
     if (changed) await push(dir);
   }
 

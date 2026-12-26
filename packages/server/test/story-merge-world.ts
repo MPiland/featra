@@ -16,6 +16,7 @@ import { createCardLane, type CardLane } from "../src/card-lane.ts";
 import { runGit } from "../src/git-run.ts";
 import { createMergeRequest, type MergeRequest } from "../src/merge-request.ts";
 import { createStoryChecks } from "../src/story-checks.ts";
+import { createOutsideMerges, type OutsideMerges } from "../src/outside-merges.ts";
 import { createStoryMerge, type StoryMerge } from "../src/story-merge.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
 import {
@@ -83,6 +84,8 @@ export interface MergeWorld {
    * `release` to let it run.
    */
   hold: () => { reached: Promise<void>; release: () => void };
+  /** What merges outside Featra left to say. */
+  outside: OutsideMerges;
   start: (options?: PrStartOptions) => Promise<void>;
   /**
    * STORY-1 with committed work in its worktree, in `status` and Verified for that commit, as a passing run records
@@ -161,6 +164,8 @@ export function mergeWorld(): MergeWorld {
   // Registered after the PR world's teardown, so it runs before it: the merges end before the repository goes.
   afterEach(async () => {
     await m.merging();
+    await m.outside.idle();
+    m.outside.close();
     timingClock?.mockRestore();
   });
 
@@ -227,7 +232,14 @@ export function mergeWorld(): MergeWorld {
       log: () => {},
     });
     m.lane = createCardLane();
+    m.outside = createOutsideMerges({
+      observe: w.watches.observe,
+      allowed: { dirs: () => [w.repo.main], has: () => true, onChange: () => () => {} },
+      now: w.clock.now,
+      log: (line) => m.logs.push(line),
+    });
     m.merges = createStoryMerge({
+      outside: m.outside,
       scan: w.watches.scan,
       now: w.clock.now,
       lane: m.lane,

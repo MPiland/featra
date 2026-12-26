@@ -4,10 +4,12 @@
  * git; the chat manager and the clock are faked.
  */
 import { describe, expect, it } from "vitest";
-import { isMerged, notMergedOf } from "@featra/work-format";
+import { isMerged, notMergedOf, parseCard } from "@featra/work-format";
+import type { AutoMerge } from "../src/auto-merge.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { FEATURE_BRANCH, LEAD, STORY_BRANCH } from "./story-merge-world.ts";
 import { SEARCHING, stops, UNFINISHED } from "./unfinished-states.ts";
+import { until } from "./until.ts";
 
 /** What the Dev Lead is told of a story that waits. */
 const told = (why: string) => ({
@@ -118,6 +120,123 @@ describe("a story that merges on its own while its folder isn't finished", () =>
     w.repo.git(w.tree, "rebase", "--abort");
     await settled(auto);
     expect(isMerged(onFeature())).toBe(true);
+    stopAll();
+  });
+
+  /** Auto-merge with STORY-1 proven, its session still at work, so it isn't tried yet. */
+  async function working(merge?: typeof m.merges.merge) {
+    await m.start({ remote: false });
+    m.running = true;
+    await proven();
+    const auto = autoMerge(merge);
+    await settled(auto);
+    return auto;
+  }
+  /** The session ends its turn. */
+  async function idle(auto: AutoMerge) {
+    m.running = false;
+    m.chatsChanged();
+    await settled(auto);
+  }
+
+  it("tells the Dev Lead once that a rebase that took its folder off the branch holds it up (BUG-100)", async () => {
+    const auto = await working();
+    stops(m, "rebase", "-q", "--autostash", "--force-rebase", "-x", "false", "HEAD~1");
+    await settled(auto);
+    await idle(auto);
+    // A scan sees the rebase once the repository's watch has heard it.
+    await until(() => m.notices.length > 0);
+    expect(m.notices).toEqual([told(UNFINISHED)]);
+    for (let i = 0; i < 3; i++) {
+      w.clock.advance(120_000);
+      await settled(auto);
+    }
+    expect(m.notices).toEqual([told(UNFINISHED)]);
+    expect(m.logs).toEqual([`STORY-1 didn't merge on its own: ${UNFINISHED}`]);
+    expect(m.treeExists()).toBe(true);
+    expect(isMerged(onFeature())).toBe(false);
+    w.repo.git(w.tree, "rebase", "--abort");
+    await until(() => m.notices.length > 1);
+    expect(isMerged(onFeature())).toBe(true);
+    expect(reasons()).toEqual(["not merged", "merged"]);
+    stopAll();
+  });
+
+  it("tells the Dev Lead each reason once while they take turns at one commit (BUG-100)", async () => {
+    const auto = await stopped();
+    for (let i = 0; i < 2; i++) {
+      w.repo.git(w.tree, "merge", "--abort");
+      w.repo.git(w.tree, "bisect", "start");
+      w.clock.advance(120_000);
+      await settled(auto);
+      w.repo.git(w.tree, "bisect", "reset");
+      beginMerge();
+      w.clock.advance(120_000);
+      await settled(auto);
+    }
+    expect(m.notices).toEqual([told(UNFINISHED), told(SEARCHING)]);
+    stopAll();
+  });
+  it("tells the Dev Lead again when the story was moved back to work and is ready again at the same commit", async () => {
+    const auto = await stopped();
+    await w.moveOn("In Progress");
+    await settled(auto);
+    await w.moveOn("In Review");
+    w.clock.advance(120_000);
+    await settled(auto);
+    expect(m.notices).toEqual([told(UNFINISHED), told(UNFINISHED)]);
+    stopAll();
+  });
+
+  it("neither tries the story nor forgets what it told while git has the card's changes aside (BUG-100)", async () => {
+    const auto = await stopped();
+    const ready = await w.read();
+    const committed = parseCard(w.repo.show(w.repo.main, STORY_BRANCH, "STORY-1"));
+    const put = async (card: typeof ready) => {
+      await w.repo.write(w.tree, card);
+      await settled(auto);
+    };
+    await put(committed);
+    await put(ready);
+    w.clock.advance(120_000);
+    await settled(auto);
+    expect(m.notices).toEqual([told(UNFINISHED)]);
+
+    await put(committed);
+    w.repo.git(w.tree, "merge", "--abort");
+    auto.recheck();
+    await settled(auto);
+    expect(m.logs).toHaveLength(1);
+    expect(m.notices).toHaveLength(1);
+    await put(ready);
+    expect(isMerged(onFeature())).toBe(true);
+    stopAll();
+  });
+
+  it("says nothing of a rebase cancelled as its merge begins, and merges once the session is idle (BUG-100)", async () => {
+    let cancelled = false;
+    const auto = await working(async (dir, id) => {
+      if (!cancelled) {
+        cancelled = true;
+        w.repo.git(w.tree, "rebase", "--abort");
+        m.running = true;
+      }
+      return m.merges.merge(dir, id);
+    });
+    stops(m, "rebase", "-q", "--autostash", "--force-rebase", "-x", "false", "HEAD~1");
+    await settled(auto);
+    await idle(auto);
+    await until(() => cancelled);
+    await settled(auto);
+    expect(m.logs).toEqual([]);
+    expect(m.notices).toEqual([]);
+    // Its folder is on its branch again, as the merge will find it.
+    await until(async () =>
+      (await w.watches.scan(w.repo.main))!.resolution.cards.some((c) => c.owner.kind === "worktree"),
+    );
+    await idle(auto);
+    await until(() => m.notices.length > 0);
+    expect(reasons()).toEqual(["merged"]);
     stopAll();
   });
 });

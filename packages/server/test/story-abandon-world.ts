@@ -73,6 +73,7 @@ export function abandonWorld(): AbandonWorld {
         },
       },
       ending: a.ending,
+      outside: m.outside,
       ghCommand: options.noGh ? "gh-that-is-not-installed" : w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
       gitRun: (...args) => (m.gitRun ?? runGit)(...args),

@@ -55,6 +55,7 @@ export const SERVER_METHODS: readonly ServerMethod[] = [
   "story.accept",
   "knowledge.approve",
   "knowledge.dismiss",
+  "outside.dismiss",
   "story.merge",
   "story.hold",
   "story.abandonCheck",
