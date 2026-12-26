@@ -9,7 +9,7 @@
  * idle), and when the app's settings are saved (`recheck`). A story whose session is running or waiting is passed over
  * until it is idle, as Merge would refuse it. Stories of one feature merge one at a time, in a line of their own, never
  * inside the card lane (the merge takes it itself). A story is tried once for each commit, checked commit and feature
- * tip it is at. A held story is never picked, and one held while its try waits is refused inside the merge
+ * tip it is at, and again once it has a PR. A held story is never picked, and one held while its try waits is refused inside the merge
  * (STORY-61, `HeldRefusal`): a race, not a `StoryRefusal`, so it is only logged.
  *
  * A merge that fails (STORY-60) does what Merge does: on a conflict nothing merges, the story goes back to its first
@@ -71,6 +71,8 @@ interface Candidate {
   checked: string | null;
   /** The tip of the feature branch it merges into, as the scan read it. */
   tip: string | null;
+  /** Whether its card has a PR: a story refused for having none is tried again once it does (BUG-92). */
+  hasPr: boolean;
   /** What its card says of the automatic merge that didn't happen, while that stands (STORY-60). */
   refusal: NotMerged | null;
 }
@@ -103,7 +105,9 @@ export function readyOf(scan: Scan | null): Ready {
     if (!mergesOnItsOwn(found.owned, config, found.root !== null, true, { head, feature })) return [];
     const tip = scan.collected.git.branches.find((b) => b.name === into)?.head ?? null;
     const refusal = notMergedOf(card);
-    return [{ id: card.id, into, head, checked: evidenceState(card).checkedHead, tip, refusal }];
+    return [
+      { id: card.id, into, head, checked: evidenceState(card).checkedHead, tip, hasPr: card.pr !== null, refusal },
+    ];
   });
   return { own: config.autoMerge, stories };
 }
@@ -226,7 +230,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     if (!on || w.stopped || look !== w.looks) return;
     for (const story of ready.stories) {
       const key = keyOf(dir, story.id);
-      const at = `${story.head ?? ""}|${story.checked ?? ""}|${story.tip ?? ""}`;
+      const at = `${story.head ?? ""}|${story.checked ?? ""}|${story.tip ?? ""}|${story.hasPr}`;
       // Tried at these commits already, here or (before a restart) as its card records it.
       if (tried.get(key)?.at === at || refusedHere(story)) continue;
       // Merge refuses a story whose session is working: it is looked at again when the session is idle.

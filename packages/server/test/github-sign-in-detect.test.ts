@@ -75,6 +75,14 @@ describe("whether GitHub is usable (BUG-92)", () => {
     expect(await use()).toEqual({ usable: true, missing: null });
   });
 
+  it("sees a GitHub remote within seconds of finding none", async () => {
+    await w.start({ remote: false });
+    expect(await w.settings.github(w.repo.main)).toMatchObject({ remote: false });
+    w.repo.git(w.repo.main, "remote", "add", "origin", w.remote);
+    w.clock.advance(5_000);
+    expect(await w.settings.github(w.repo.main)).toMatchObject({ remote: true });
+  });
+
   it("can't tell when gh doesn't answer in time, and logs it", async () => {
     await startWith({ visibility: "PRIVATE" });
     await goWrong("hanging", w.gh, w.detection);

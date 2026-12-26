@@ -7,7 +7,7 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isMerged, MERGE_MESSAGES, notMergedOf, type Card } from "@featra/work-format";
+import { isMerged, notMergedOf, type Card } from "@featra/work-format";
 import type { MergeResult } from "../src/merge-settle.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { FEATURE_BRANCH, STORY_BRANCH } from "./story-merge-world.ts";
@@ -52,7 +52,8 @@ describe("STORY-60 review 1: a refusal that isn't the story's own is neither rec
     expect(notMergedEvents(await w.read())).toEqual([]);
     expect(m.logs).toEqual([
       "gh pr view exited 1",
-      `STORY-1 didn't merge on its own: ${MERGE_MESSAGES.prUnread("STORY-1")}`,
+      // Spec change (BUG-92): Featra tries it again by itself.
+      "STORY-1 didn't merge on its own: Couldn't read STORY-1's PR. Trying again.",
     ]);
     expect(m.treeExists()).toBe(true);
 

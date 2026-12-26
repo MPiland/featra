@@ -247,7 +247,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
 
     /** The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. */
     async createPr(dir: string, id: string): Promise<null> {
-      const use = await github.look(dir);
+      const use = await github.ask(dir);
       if (!use.usable) throw unusableRefusal(use, PR_REFUSALS.notReady);
       const scan = await scanDir(dir);
       const found = ownedIn(scan, id);

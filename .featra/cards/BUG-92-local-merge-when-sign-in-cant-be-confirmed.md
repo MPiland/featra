@@ -88,6 +88,7 @@ Found in the review of BUG-88.
 - **From the review of PR #183:** nothing could still merge wrongly, but items could get stuck. Fixed: a stale second
   account in `gh` blocked every merge; a refused token had no way out; auto-merge gave up on a story whose PR Featra was
   about to open; Project settings showed "This computer" as chosen when it wasn't, so choosing it did nothing; and a new
-  sign-in took up to a minute to count.
+  sign-in took up to a minute to count. The second review found that auto-merge still gave up after "has no PR" once
+  Create PR had opened one, and that Create PR went away after a click that said to try again. Both are fixed.
 - **Not changed (BUG-97):** abandoning a story while clearly signed out still leaves its PR open, and a story moved into review
   then gets no PR until Create PR.

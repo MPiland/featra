@@ -12,6 +12,7 @@ import { autoMergeWorld } from "./auto-merge-world.ts";
 import { checkRun } from "./fake-gh.ts";
 import { comeBack, goWrong, OFFLINE, type Trouble } from "./sign-in-trouble.ts";
 import { FEATURE_BRANCH } from "./story-merge-world.ts";
+import { runGit } from "../src/git-run.ts";
 
 const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld();
 const merge = () => m.merges.merge(w.repo.main, "STORY-1");
@@ -100,6 +101,18 @@ describe("a story's Merge while GitHub can't be used (BUG-92)", () => {
 });
 
 describe("a story's Merge just after GitHub can be used again (BUG-92)", () => {
+  it.each([
+    ["the project opens no PRs by itself", "openStoryPrs: false\n", "In Review"],
+    ["the story has left review", "", "Done"],
+  ])("asks for the PR when none is coming, as %s", async (_, yaml, status) => {
+    await m.start({ yaml: `checksWhere: local\n${yaml}`, gh: { authFails: OFFLINE } });
+    await m.verified();
+    if (status !== "In Review") await w.moveOn(status);
+    await comeBack(w.gh, w.detection);
+    w.clock.advance(5_000);
+    await expect(merge()).rejects.toThrow(MERGE_MESSAGES.noPr("STORY-1"));
+  });
+
   it("says its PR isn't open yet while Featra is about to open it", async () => {
     await m.start({ yaml: "checksWhere: local\n", gh: { authFails: OFFLINE } });
     await m.verified();
@@ -155,6 +168,41 @@ describe("a story's Merge when it isn't known whether its checks run on CI (BUG-
   });
 });
 
+describe("auto-merge of a story refused for having no PR (BUG-92)", () => {
+  it("merges it once Create PR opens the one that couldn't be opened", async () => {
+    await m.start({ yaml: "checksWhere: local\n", gh: { createFails: "error connecting to api.github.com" } });
+    await proven();
+    const auto = autoMerge();
+    await settled(auto);
+    expect(m.notices.map((n) => n.notice.outcome)).toEqual(["not merged"]);
+    await w.gh.change((s) => void delete s.createFails);
+    await w.prs.createPr(w.repo.main, "STORY-1");
+    await settled(auto);
+    expect(isMerged(onFeature())).toBe(true);
+    expect(m.notices.map((n) => n.notice.outcome)).toEqual(["not merged", "merged"]);
+    stopAll();
+  });
+
+  it("merges it when the PR was recorded just after the try read the card", async () => {
+    await m.start({ yaml: "checksWhere: local\nopenStoryPrs: false\n" });
+    await proven();
+    let opened = false;
+    m.gitRun = async (...args) => {
+      if (!opened && args[2].includes("status")) {
+        opened = true;
+        await w.prs.createPr(w.repo.main, "STORY-1");
+      }
+      return runGit(...args);
+    };
+    const auto = autoMerge();
+    await settled(auto);
+    await settled(auto);
+    expect(opened).toBe(true);
+    expect(isMerged(onFeature())).toBe(true);
+    stopAll();
+  });
+});
+
 describe("auto-merge while GitHub can't be used (BUG-92)", () => {
   it.each(TROUBLES)("merges nothing with gh %s, tells no one, and carries on once it can", async (trouble, why) => {
     await m.start({ yaml: "checksWhere: ci\n" });
@@ -197,6 +245,8 @@ describe("auto-merge while GitHub can't be used (BUG-92)", () => {
     expect(m.notices.map((n) => n.notice.outcome)).toEqual(["merged"]);
     expect(isMerged(onFeature())).toBe(true);
     expect((await w.gh.load()).prs.map((pr) => pr.state)).toEqual(["MERGED"]);
+    // Featra tries again by itself, so its log asks no one to.
+    expect(m.logs.join("\n")).not.toContain("Try again.");
     stopAll();
   });
 

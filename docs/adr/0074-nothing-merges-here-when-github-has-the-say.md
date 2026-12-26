@@ -35,8 +35,8 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
 - **A way out.** Waiting never ends a refused token, or an Enterprise-only sign-in on an older `gh`, and neither can be
   told from no connection. So "Couldn't check GitHub" also says to run `gh auth login` if it goes on.
 - **A PR Featra owes is a wait.** While a story's PR is opening, or waits for GitHub to be asked again, its merge says the
-  PR isn't open yet and auto-merge tries again. "Open its PR first", which auto-merge records for good, is for a story
-  Featra won't open one for.
+  PR isn't open yet and auto-merge tries again. "Open its PR first" is for a story Featra won't open one for. Auto-merge
+  records that refusal, and tries the story again once its card has a PR.
 - **Project settings show no default** while where checks run isn't known, so either place can be chosen.
 - **Unknown isn't local mode elsewhere either.** Abandon refuses while a story's PR can't be checked. A story that
   moves into review meanwhile gets its PR once GitHub answers.

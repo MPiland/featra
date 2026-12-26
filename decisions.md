@@ -5633,6 +5633,10 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   - Usable with no GitHub remote found counts as couldn't tell: the two answers are from different moments.
   - `story-prs.ts` gave up what it knows of GitHub (`story-prs-github.ts`) and which stories moved into review;
     `services.ts` its closing (`services-close.ts`).
+  - A recorded "has no PR" lapses once the card has a PR (`notMergedOf`), so auto-merge, the card and the Work row agree.
+    It is told by its words, as the record has no kind; every other refusal stands as before. Auto-merge also tries again
+    when a PR appears at the same commits, which covers a PR recorded while a try was reading the card.
+  - Create PR keeps only a usable answer, so a click that says "Try again." leaves the button there.
   - Fail-first: a stale second account read as unknown; auto-merge said "not merged" at 0, 5 and 14 s; a sign-in made 5 s
     earlier still read as signed out; Settings had "This computer" checked.
 - **Fail-first:** on the old code 33 of the first 41 new server tests failed. The 8 for Merge to main and Approve first

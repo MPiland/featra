@@ -45,6 +45,19 @@ describe("a story's PR while Featra can't tell whether GitHub is usable (BUG-92)
     );
   });
 
+  it("keeps Create PR on the card after a click that says to try again", async () => {
+    await a.start({ yaml: "openStoryPrs: false\n" });
+    await w.move("In Review");
+    await goWrong("erroring", w.gh, w.detection);
+    w.clock.advance(61_000);
+    await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow("Couldn't check GitHub. Try again.");
+    expect(w.prs.prState(w.repo.main, "STORY-1")).toMatchObject({ create: true });
+    await comeBack(w.gh, w.detection);
+    w.clock.advance(5_000);
+    await w.prs.createPr(w.repo.main, "STORY-1");
+    expect((await w.read()).pr).toBe(PR);
+  });
+
   it("isn't left open by Abandon, which changes nothing until GitHub answers", async () => {
     await a.start();
     await m.verified();

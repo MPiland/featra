@@ -18,6 +18,12 @@ export function createPrsGithub(settings: Pick<CheckSettings, "githubUse">) {
       last.set(dir, use);
       return use;
     },
+    /** Asks for a click, and keeps the answer only when GitHub is usable, so the card still offers what it did. */
+    async ask(dir: string): Promise<GithubUse> {
+      const use = await settings.githubUse(dir);
+      if (use.usable) last.set(dir, use);
+      return use;
+    },
     /** Whether GitHub was usable at the last look. */
     usable: (dir: string) => last.get(dir)?.usable === true,
     /** Whether the last look couldn't tell. */

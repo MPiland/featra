@@ -18,6 +18,7 @@ import {
   mergedStory,
   mergeRefusal,
   MERGE_MESSAGES,
+  MERGE_RETRYING,
   prCiOutcome,
   serializeCard,
   toIso,
@@ -101,6 +102,10 @@ export class StoryRefusal extends ApiError {
   }
 }
 
+/** Story `id`'s merge waits for `what`, said to a click and to a merge Featra tries again itself. */
+const waits = (what: keyof typeof MERGE_RETRYING, id: string) =>
+  new GithubWait(MERGE_MESSAGES[what](id), MERGE_RETRYING[what](id));
+
 /** Whether story `id`'s session is running or waiting to run a turn, which Merge refuses (`MERGE_MESSAGES.working`). */
 export function sessionBusy(chats: Pick<ChatManager, "storySession" | "list">, dir: string, id: string): boolean {
   const session = chats.storySession(dir, id);
@@ -180,16 +185,16 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   async function mergeOnGithub(dir: string, id: string, options: MergeOptions, routes: MergeRoutes): Promise<Attempt> {
     const r = await ready(dir, id, options);
     if (!r.card.pr) {
-      if (deps.prComing?.(dir, id)) throw new GithubWait(MERGE_MESSAGES.prComing(id));
+      if (deps.prComing?.(dir, id)) throw waits("prComing", id);
       throw new StoryRefusal(MERGE_MESSAGES.noPr(id), "noPr");
     }
     const remote = await githubRemote(dir, deps.gitCommand);
     if (!remote) throw githubNeeded("unchecked");
     const pr = await readPrAt(dir, r.card.pr, deps);
-    if (!pr) throw new GithubWait(MERGE_MESSAGES.prUnread(id));
+    if (!pr) throw waits("prUnread", id);
     if (pr.status.state === "merged") return { kind: "merged", into: r.into, remote };
     if (pr.status.state === "closed") throw new StoryRefusal(MERGE_MESSAGES.prClosed(id), "prClosed");
-    if (pr.head === null) throw new GithubWait(MERGE_MESSAGES.prUnread(id));
+    if (pr.head === null) throw waits("prUnread", id);
     if (pr.head !== r.tip) throw new ApiError(MERGE_MESSAGES.stale(id));
     const route = routes.of(r.config, r.card.pr);
     if (route.via !== "github") throw githubNeeded(route.via === "none" ? route.need : "unchecked");
@@ -198,7 +203,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     } else {
       // CI's checks, read now: the poller's last read may be for a commit pushed before this one.
       const read = await readChecks(dir, r.card, pr, undefined, deps);
-      if (checksUnread(read)) throw new GithubWait(MERGE_MESSAGES.unread(id));
+      if (checksUnread(read)) throw waits("unread", id);
       if (prCiOutcome(read).passed !== true) throw new ApiError(MERGE_MESSAGES.stale(id));
     }
     const outcome =
