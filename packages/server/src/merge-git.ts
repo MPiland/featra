@@ -12,7 +12,8 @@ import { commitWithCard, type CardWriteGuard, type CommitFile, type Must } from 
 import { checkoutOf as checkoutIn } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions } from "./git-run.ts";
 import { moveRefs } from "./own-commits.ts";
-import { FOLDER_NOTES, removeWorktree } from "./worktree-remove.ts";
+import { nestedWork } from "./nested-work.ts";
+import { FOLDER_NOTES, removeWorktree, type RemovalOptions } from "./worktree-remove.ts";
 
 /** A merge's tree, or the files that conflict. */
 export type MergeTree = { tree: string } | { conflicts: string[] };
@@ -164,13 +165,15 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   }
 
   /** Removes the worktree at `folder`, waiting briefly while Windows still holds something in it (BUG-90). */
-  const removeFolder = (top: string, folder: string) => removeWorktree(git, top, folder);
+  const removeFolder = (top: string, folder: string, options?: RemovalOptions) =>
+    removeWorktree(git, top, folder, options);
 
   /**
    * Removes a merged story's worktree and its local branch, which must be in `into`'s history. What can't go stays,
    * and is said. A worktree with uncommitted changes besides its card (`card`) stays whole, branch too, so `--force`
-   * only ever discards the card, which the feature branch has. Only what git ignores is left to lose. The branch
-   * doesn't wait for a folder that is still in use once git let the worktree go (BUG-90).
+   * only ever discards the card, which the feature branch has. So does one with
+   * unsaved work in a repository or worktree inside it (BUG-93): only the other files git ignores are left to lose.
+   * The branch doesn't wait for a folder that is still in use once git let the worktree go (BUG-90).
    */
   async function removeStory(
     top: string,
@@ -180,11 +183,11 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     into: string,
   ): Promise<RemovedStory> {
     const remains: string[] = [];
-    if ((await uncommitted(folder, card)).length > 0) {
-      remains.push(REMOVE_NOTES.kept(folder), REMOVE_NOTES.branch(branch));
-      return { remains, removed: false };
-    }
-    const { dropped, note } = await removeFolder(top, folder);
+    const changed = async () => ((await uncommitted(folder, card)).length > 0 ? REMOVE_NOTES.kept(folder) : null);
+    const before = await changed();
+    // Asked again after the look inside the folder, which can take seconds.
+    const { dropped, note } =
+      before === null ? await removeFolder(top, folder, { stays: changed }) : { dropped: false, note: before };
     if (note !== null) remains.push(note);
     if (!dropped) return { remains: [...remains, REMOVE_NOTES.branch(branch)], removed: false };
     const tip = await commitOf(top, `refs/heads/${branch}`);
@@ -281,6 +284,8 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     commitCardOn,
     removeFolder,
     removeStory,
+    /** The unsaved work in repositories and worktrees inside `folder`, which removing it would lose (BUG-93). */
+    nestedWork: (folder: string) => nestedWork(git, folder),
     remoteTip,
     deleteRemote,
     mergedInto,

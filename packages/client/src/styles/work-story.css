@@ -92,6 +92,21 @@
   white-space: nowrap;
 }
 
+/* Why an action was refused, and what a merge couldn't remove, are sentences, not marks: they take a line of their own
+   and wrap, so none of it is cut off (BUG-93). */
+.story-meta > .story-action:has(> :is([role="status"], [role="alert"])) {
+  flex: 1 1 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The buttons beside it keep their size. */
+.story-meta > .story-action > .button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .story-agent {
   margin-left: var(--space-2);
 }

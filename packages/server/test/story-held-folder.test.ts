@@ -8,13 +8,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CANCELLED, isMerged, parseCard } from "@featra/work-format";
-import type { StoryPrep } from "../src/chat-stories.ts";
 import { REMOVE_NOTES } from "../src/merge-git.ts";
 import { SETTLE_NOTES } from "../src/merge-settle.ts";
-import { createStorySpawn, type Prepared } from "../src/story-spawn.ts";
 import { card } from "./card-repo.ts";
 import { CAN_HOLD, heldNote, holdFolder, releaseAll, releasedOnceRefused } from "./held-folder.ts";
 import { abandonWorld, FEATURE_BRANCH, STORY_BRANCH } from "./story-abandon-world.ts";
+import { startStory2 } from "./story-start.ts";
 
 const a = abandonWorld();
 const { m } = a;
@@ -111,47 +110,23 @@ describe("abandoning a story whose folder is held", () => {
   });
 });
 
-/** Starts STORY-2 through the real story start, in a folder inside the repository as Featra does; what it prepared. */
-async function startStory2(): Promise<Prepared> {
-  let made: Prepared | undefined;
-  const prep = {
-    chat: "story-chat",
-    role: { id: "developer", provider: "claude" },
-    settings: { model: "test-model", effort: "medium" },
-    spot: { folder: (top: string, name: string) => join(top, ".claude", "worktrees", name), ignore: ".claude/" },
-  } as unknown as StoryPrep;
-  const spawns = createStorySpawn({
-    scan: w.watches.scan,
-    now: w.clock.now,
-    chats: {
-      queuedStory: () => false,
-      startStory: async (opts) => {
-        made = (await opts.prepare(prep)) as Prepared;
-        return { chat: "story-chat", queued: false };
-      },
-    },
-  });
-  await spawns.start(w.repo.main, "STORY-2");
-  return made!;
-}
-
 describe("a story whose start is taken back while its folder is held", () => {
   it("says the folder stays, and starts again in it, held or not", { skip: !CAN_HOLD }, async () => {
     await a.start({ remote: false });
     await w.repo.write(w.repo.main, card("STORY-2", "story", "FEAT-1", "Ready"));
     await w.settle();
-    const first = await startStory2();
+    const first = await startStory2(w);
     const release = await holdFolder(first.cwd);
     await expect(first.undo()).resolves.toEqual([heldNote(first.cwd)]);
     expect(w.repo.git(w.repo.main, "branch", "--list", "featra/story-2*").trim()).toBe("");
 
-    const again = await startStory2();
+    const again = await startStory2(w);
     expect(again.cwd).toBe(first.cwd);
     expect(w.repo.git(again.cwd, "rev-parse", "--abbrev-ref", "HEAD").trim()).toMatch(/^featra\/story-2/);
     expect(existsSync(join(again.cwd, ".featra", "cards", "STORY-2-card.md"))).toBe(true);
     await release();
     await expect(again.undo()).resolves.toEqual([]);
     expect(existsSync(again.cwd)).toBe(false);
-    await expect(startStory2()).resolves.toMatchObject({ cwd: first.cwd });
+    await expect(startStory2(w)).resolves.toMatchObject({ cwd: first.cwd });
   });
 });

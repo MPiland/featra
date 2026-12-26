@@ -28,6 +28,7 @@ const FOLDER_LEFT =
 
 const RISKY: AbandonWarning = {
   files: ["notes.txt"],
+  nested: [".claude/side (1 file)"],
   unpushed: ["abc1234 Add a"],
   pr: "https://github.com/o/r/pull/12",
   branch: "featra/story-5-x",
@@ -81,6 +82,7 @@ describe("the warning (AC1)", () => {
       .map((li) => li.textContent);
     expect(risks).toEqual([
       "1 file with changes not committed: notes.txt",
+      "Work in its folder that may not be saved anywhere else: .claude/side (1 file)",
       "1 commit only on this branch: abc1234 Add a",
       "PR #12 closes",
     ]);

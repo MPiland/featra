@@ -8,12 +8,21 @@
  * folder as a worktree or lists it only because the registration was held too (its `.git` is gone): git was then
  * already deleting all of it. Anything put there since stays, and stops it (`leftovers.ts`, with the gaps that remain).
  * After any other refusal, or when git can't say, everything stays as it is.
+ *
+ * Nothing is deleted while a repository or worktree inside the folder has work that exists nowhere else (BUG-93,
+ * `nested-work.ts`), unless the caller says it may go. That is looked at right before the removal, so what is made
+ * there between that look and git's deletion still goes.
+ *
+ * Git can also say that all went well and leave the folder: on Windows it doesn't go into a junction with something in
+ * it, or delete it. What is still there is always said.
  */
-import { lstat, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
-import { isRecord } from "@featra/work-format";
-import { BUSY_RETRY, FAILED_TO_DELETE, type GitOptions, type Run } from "./git-run.ts";
+import { lstat, realpath } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { fileList, isRecord } from "@featra/work-format";
+import type { Git } from "./foreign-git.ts";
+import { BUSY_RETRY, FAILED_TO_DELETE } from "./git-run.ts";
 import { anySince, deleteListed, entryAt, listing, onlyFrom, same, type Listing } from "./leftovers.ts";
+import { nestedLabel, nestedWork, registrationOf, type NestedWork } from "./nested-work.ts";
 import { moveRefs } from "./own-commits.ts";
 import { samePath } from "./same-path.ts";
 
@@ -21,6 +30,8 @@ export const FOLDER_NOTES = {
   folder: (path: string) => `The story's folder ${path} is still there.`,
   inUse: (path: string) =>
     `The story's folder ${path} is in use, so it's still there. Close what's using it, then delete it.`,
+  nested: (path: string, work: readonly NestedWork[]) =>
+    `The story's folder ${path} is still there. It has work that may not be saved anywhere else: ${fileList(work.map(nestedLabel))}.`,
 } as const;
 
 export interface FolderRemoval {
@@ -30,7 +41,18 @@ export interface FolderRemoval {
   note: string | null;
 }
 
-type Git = (root: string, args: string[], options?: GitOptions) => Promise<Run>;
+/**
+ * The unsaved work inside the folder that may go with it: what the user confirmed, as it was then, or "any" in a
+ * checkout Featra made for itself, where nobody works.
+ */
+export type MayLose = readonly NestedWork[] | "any";
+
+/** What the caller asks of a removal, besides that it is done. */
+export interface RemovalOptions {
+  mayLose?: MayLose;
+  /** Asked last, right before the removal, since the look inside can take seconds: why the folder stays, or null. */
+  stays?: () => Promise<string | null>;
+}
 
 /**
  * How long tries of what git left are begun, counted from git's refusal. One begun by then is finished, however long it
@@ -57,21 +79,18 @@ const isThere = (file: string) =>
 /** Whether `path` is a repository's or a worktree's `.git`. */
 const isGit = (path: string) => basename(path).toLowerCase() === ".git";
 
-/** The folder in the repository's own `worktrees/` that registers the worktree at `at`; null when it can't be told. */
-async function registrationOf(at: string): Promise<string | null> {
-  const pointer = await readFile(join(at, ".git"), "utf8").catch(() => "");
-  const named = /^gitdir: (.+?)\r?\n?$/.exec(pointer)?.[1];
-  const folder = named ? resolve(at, named) : null;
-  return folder && basename(dirname(folder)) === "worktrees" ? folder : null;
-}
-
 /**
  * `git worktree remove --force` of `folder`, a worktree of the repository at `top`, then of what a removal git gave up
  * halfway left, tried at once and again for `TRY_MS`. Git's own removal is never run again after that, since it would
  * take whatever is at that path by then. Only this worktree's registration goes: a `worktree prune` would also drop
  * those of the user's worktrees whose folder is only away, as on an unplugged drive.
  */
-export async function removeWorktree(git: Git, top: string, folder: string): Promise<FolderRemoval> {
+export async function removeWorktree(
+  git: Git,
+  top: string,
+  folder: string,
+  { mayLose = [], stays }: RemovalOptions = {},
+): Promise<FolderRemoval> {
   // By its real path, as git lists it.
   const at = await realpath(folder).catch(() => folder);
   const dotGit = join(at, ".git");
@@ -88,6 +107,13 @@ export async function removeWorktree(git: Git, top: string, folder: string): Pro
   const known = await registered();
   const ownGit = await entryAt(dotGit);
   const registration = await registrationOf(at);
+  if (mayLose !== "any") {
+    const work = await nestedWork(git, at);
+    const kept = work.filter((w) => !mayLose.some((m) => m.path === w.path && m.key === w.key));
+    if (kept.length > 0) return { dropped: false, note: FOLDER_NOTES.nested(folder, kept) };
+  }
+  const why = (await stays?.()) ?? null;
+  if (why !== null) return { dropped: false, note: why };
   const since = Date.now();
   const removal = await moveRefs((dir, args) => git(dir, args, ENGLISH), top, [
     "worktree",
@@ -95,7 +121,7 @@ export async function removeWorktree(git: Git, top: string, folder: string): Pro
     "--force",
     folder,
   ]);
-  if (removal.code === 0) return { dropped: true, note: null };
+  if (removal.code === 0) return ended(true);
   // Not known to git by this path before, so git not listing it now would say nothing.
   if (!FAILED_TO_DELETE.test(removal.stderr) || known !== true) return ended(false);
 

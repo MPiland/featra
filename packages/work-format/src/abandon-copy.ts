@@ -9,6 +9,8 @@ import { isRecord } from "./utils/guards.ts";
 export interface AbandonWarning {
   /** Uncommitted and untracked files in the story's worktree, its own card left out. */
   files: string[];
+  /** Repositories and worktrees inside the story's folder with work saved nowhere else, each with what is there. */
+  nested: string[];
   /**
    * Commits on the story's branch that go with it: on no other remote branch and not in its feature branch, as
    * `<short commit> <subject>`. A copy on the story's own remote branch is deleted with it, so it doesn't count.
@@ -25,7 +27,8 @@ export interface AbandonWarning {
 }
 
 /** Whether the warning names anything that would be lost or closed, so it needs more than a plain question. */
-export const atRisk = (w: AbandonWarning): boolean => w.files.length > 0 || w.unpushed.length > 0 || w.pr !== null;
+export const atRisk = (w: AbandonWarning): boolean =>
+  w.files.length > 0 || w.nested.length > 0 || w.unpushed.length > 0 || w.pr !== null;
 
 /** `#12` for a PR's URL, else the URL. */
 const prLabel = (url: string) => {
@@ -45,6 +48,7 @@ export const ABANDON_COPY = {
   loses: "This can't be undone:",
   files: (files: readonly string[]) =>
     `${plural(files.length, "file with changes not committed", "files with changes not committed")}: ${fileList(files)}`,
+  nested: (places: readonly string[]) => `Work in its folder that may not be saved anywhere else: ${fileList(places)}`,
   unpushed: (commits: readonly string[]) =>
     `${plural(commits.length, "commit", "commits")} only on this branch: ${fileList(commits)}`,
   pr: (url: string) => `PR ${prLabel(url)} closes`,
@@ -64,6 +68,7 @@ export const ABANDON_COPY = {
 export function warningLines(w: AbandonWarning): { risks: string[]; removes: string } {
   const risks = [
     ...(w.files.length > 0 ? [ABANDON_COPY.files(w.files)] : []),
+    ...(w.nested.length > 0 ? [ABANDON_COPY.nested(w.nested)] : []),
     ...(w.unpushed.length > 0 ? [ABANDON_COPY.unpushed(w.unpushed)] : []),
     ...(w.pr !== null ? [ABANDON_COPY.pr(w.pr)] : []),
   ];
@@ -77,12 +82,13 @@ const texts = (raw: unknown): string[] | null =>
 export function normalizeAbandonWarning(raw: unknown): AbandonWarning | null {
   if (!isRecord(raw)) return null;
   const files = texts(raw.files);
+  const nested = texts(raw.nested);
   const unpushed = texts(raw.unpushed);
   const remotes = texts(raw.remotes);
   const pr = typeof raw.pr === "string" ? raw.pr : null;
   const branch = typeof raw.branch === "string" ? raw.branch : null;
-  if (!files || !unpushed || !remotes || typeof raw.token !== "string") return null;
-  return { files, unpushed, pr, branch, remotes, token: raw.token };
+  if (!files || !nested || !unpushed || !remotes || typeof raw.token !== "string") return null;
+  return { files, nested, unpushed, pr, branch, remotes, token: raw.token };
 }
 
 /** `story.abandon`'s params: the story, whether its card is kept as Cancelled, and the warning's token. */
