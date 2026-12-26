@@ -21,7 +21,8 @@ export type { Inbox, InboxItem, KnowledgeItem };
 export type KnowledgeApproved =
   | { ok: true; written: number; unfit: number; note?: string }
   | { ok: false; error: string };
-export type KnowledgeDismissed = { ok: true } | { ok: false; error: string };
+/** What Dismiss of an Inbox item did, or why it was refused. */
+export type Dismissed = { ok: true } | { ok: false; error: string };
 
 /** What an Inbox watch hears: the requests past the wait, and why the list is out of date when it is. */
 export interface InboxUpdate {
@@ -37,7 +38,9 @@ export interface InboxBridge {
   /** Writes the finished work's knowledge changes `review` keeps, as reworded (STORY-99). */
   approveKnowledge: (dir: string, id: string, review: ReviewedChange[]) => Promise<KnowledgeApproved>;
   /** Drops every knowledge change waiting on the finished work (STORY-99). */
-  dismissKnowledge: (dir: string, id: string) => Promise<KnowledgeDismissed>;
+  dismissKnowledge: (dir: string, id: string) => Promise<Dismissed>;
+  /** Drops what a merge of story `id` on GitHub left to say (BUG-94). */
+  dismissOutside: (dir: string, id: string) => Promise<Dismissed>;
 }
 
 /** What the page tells the host about the requests that arrive and what the host tells the page back. */
@@ -63,6 +66,11 @@ export const INBOX_COPY = {
 
 /** The bridge's Inbox methods over the server client. */
 export function serverInbox(server: ServerClient): InboxBridge {
+  const dismiss = (method: "knowledge.dismiss" | "outside.dismiss") => (dir: string, id: string) =>
+    server.call(method, { dir, id }).then(
+      (): Dismissed => ({ ok: true }),
+      (err: unknown): Dismissed => ({ ok: false, error: errorMessage(err) }),
+    );
   return {
     watch(dir, waitMs, listener) {
       let inbox = EMPTY_INBOX;
@@ -82,11 +90,8 @@ export function serverInbox(server: ServerClient): InboxBridge {
         },
         (err: unknown): KnowledgeApproved => ({ ok: false, error: errorMessage(err) }),
       ),
-    dismissKnowledge: (dir, id) =>
-      server.call("knowledge.dismiss", { dir, id }).then(
-        (): KnowledgeDismissed => ({ ok: true }),
-        (err: unknown): KnowledgeDismissed => ({ ok: false, error: errorMessage(err) }),
-      ),
+    dismissKnowledge: dismiss("knowledge.dismiss"),
+    dismissOutside: dismiss("outside.dismiss"),
     asked(dir, listener) {
       return server.watch("inbox.asked", dir === null ? {} : { dir }, {
         // The answer to the watch is null; each push is one request.
@@ -110,6 +115,8 @@ export function noInbox(): InboxBridge {
     asked: () => () => {},
     approveKnowledge: () => Promise.resolve({ ok: false, error: NO_FOLDERS }),
     dismissKnowledge: () => Promise.resolve({ ok: false, error: NO_FOLDERS }),
+    // Nothing is ever listed here, so there is nothing to dismiss.
+    dismissOutside: () => Promise.resolve({ ok: true }),
   };
 }
 

@@ -16,6 +16,7 @@ import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
+import type { OutsideLeft } from "./outside-merges.ts";
 import { logIfSlow, timed } from "./slow-log.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -33,6 +34,11 @@ export interface MergeSettleDeps {
 /** What a merge left behind, as the user is told it; empty when it all went. */
 export interface MergeResult {
   remains: string[];
+}
+
+/** How a story settled: `left` is what couldn't be removed of it, apart from what else `remains` says; null when nothing was tried. */
+export interface Settled extends MergeResult {
+  left: OutsideLeft | null;
 }
 
 export const SETTLE_NOTES = {
@@ -111,7 +117,7 @@ export function createMergeSettle(deps: MergeSettleDeps) {
    * the card already. Does nothing for a story whose worktree is gone. Each step that is slow is logged by name, so a
    * merge that answers late says where it waited (BUG-62).
    */
-  async function settle(dir: string, id: string, into: string, remote: GithubRemote | null): Promise<MergeResult> {
+  async function settle(dir: string, id: string, into: string, remote: GithubRemote | null): Promise<Settled> {
     const step = <T>(what: string, work: () => Promise<T>) => timed(log, `Settling ${id}: ${what}`, work, clock);
     const session = chats.storySession(dir, id);
     if (session !== null) await step("ending its session", () => chats.retire(session));
@@ -120,40 +126,40 @@ export function createMergeSettle(deps: MergeSettleDeps) {
       logIfSlow(log, `Settling ${id}: waiting for the card lane`, clock() - queued);
       const scan = await step("reading the cards", () => scanDir(dir));
       const found = ownedIn(scan, id);
-      if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return { remains: [] };
+      if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return { remains: [], left: null };
       const { root } = found;
       const { card, path, owner } = found.owned;
       const text = serializeCard(mergedStory(card, into, "system", toIso(now())));
       const top = scan.collected.paths.top;
-      const remains: string[] = [];
+      const ahead: string[] = [];
       if (remote) {
         // The card is written only once the feature branch has it: until then the story reads as not merged yet.
         const merged = { path, text, id };
         const made = await step("committing its card", () => cardOnBranch(git, top, remote.name, into, merged));
-        if (typeof made === "string") return { remains: [made] };
-        if (made.ahead !== null) remains.push(SETTLE_NOTES.ahead(into, made.ahead));
+        if (typeof made === "string") return { remains: [made], left: null };
+        if (made.ahead !== null) ahead.push(SETTLE_NOTES.ahead(into, made.ahead));
       }
       await step("writing its card", () => write(fileIn(root, path), text));
       const removed = await step("removing its worktree and branch", () =>
         git.removeStory(top, root, path, owner.branch, into),
       );
-      remains.push(...removed.remains);
+      const notes = [...removed.remains];
       if (!removed.removed) {
         const branch = owner.branch;
-        remains.push(...(await step("looking for its remote branch", () => git.stillOnRemotes(top, branch))));
+        notes.push(...(await step("looking for its remote branch", () => git.stillOnRemotes(top, branch))));
       } else if (remote) {
         const safe = git.mergedInto(top, owner.branch, into);
         const note = await step("deleting its remote branch", () =>
           git.deleteRemote(top, remote.name, owner.branch, safe),
         );
-        if (note !== null) remains.push(note);
+        if (note !== null) notes.push(note);
       } else {
-        remains.push(
+        notes.push(
           ...(await step("deleting its remote branches", () => git.deleteFromRemotes(top, owner.branch, into))),
         );
       }
       await step("reading the cards again", () => scanDir(dir));
-      return { remains };
+      return { remains: [...ahead, ...notes], left: { folder: root, branch: owner.branch, notes } };
     });
   }
 

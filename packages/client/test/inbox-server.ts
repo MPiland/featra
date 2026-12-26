@@ -7,6 +7,7 @@ import {
   type Ask,
   type ChatEvent,
   type InboxItem,
+  type OutsideItem,
   type PendingAsk,
   type ReadyItem,
   type StalledItem,
@@ -52,16 +53,24 @@ export function fakeInboxServer() {
    */
   let ready: ReadyItem[] = [];
   let stalled: StalledItem[] = [];
+  /** What merges on GitHub outside Featra left to say (BUG-94), and why the server refuses to drop one, if it does. */
+  let outside: OutsideItem[] = [];
+  let dismissRefused: string | null = null;
   const send = (w: Watcher) => {
     const items = itemsOf(w);
     const mine = <T extends { project: string }>(list: T[]) =>
       list.filter((r) => w.dir === null || r.project === w.dir);
-    const [r, s] = [mine(ready), mine(stalled)];
-    const ids = JSON.stringify([items.map((i) => keyOf(i.chat, i.request.id)), r, s]);
+    const [r, s, o] = [mine(ready), mine(stalled), mine(outside)];
+    const ids = JSON.stringify([items.map((i) => keyOf(i.chat, i.request.id)), r, s, o]);
     if (ids === w.sent) return;
     w.sent = ids;
     w.listener({
-      inbox: { items, ...(r.length ? { ready: r } : {}), ...(s.length ? { stalled: s } : {}) },
+      inbox: {
+        items,
+        ...(r.length ? { ready: r } : {}),
+        ...(s.length ? { stalled: s } : {}),
+        ...(o.length ? { outside: o } : {}),
+      },
       error: null,
     });
   };
@@ -71,6 +80,12 @@ export function fakeInboxServer() {
     });
   const bridge: InboxBridge = {
     ...noInbox(),
+    async dismissOutside(dir, id) {
+      if (dismissRefused !== null) return { ok: false, error: dismissRefused };
+      outside = outside.filter((o) => o.project !== dir || o.story !== id);
+      tellAll();
+      return { ok: true };
+    },
     watch(dir, wait, listener) {
       watches.push({ dir, wait });
       const w: Watcher = { dir, wait, listener, sent: null };
@@ -120,6 +135,12 @@ export function fakeInboxServer() {
     /** Git refused to record a Tester's start, or a start was recorded since: the server tells the Inbox (BUG-66). */
     stalled: (items: StalledItem[]) => {
       stalled = items;
+      tellAll();
+    },
+    /** The server tells the Inbox what merges on GitHub left to say; its Dismiss fails with `refused`, if given. */
+    outside: (items: OutsideItem[], refused: string | null = null) => {
+      outside = items;
+      dismissRefused = refused;
       tellAll();
     },
     watching: () => watchers.size,
