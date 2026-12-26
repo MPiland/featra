@@ -1,8 +1,8 @@
 ---
 id: BUG-92
 type: bug
-title: "A feature or story can merge locally with its CI failing when GitHub sign-in can't be confirmed"
-status: New
+title: A feature or story can merge locally with its CI failing when GitHub sign-in can't be confirmed
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T06:09:59Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T06:09:59Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
