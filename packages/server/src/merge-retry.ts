@@ -26,11 +26,12 @@ export function createMergeRetry(timers: Timers, again: (dir: string) => void) {
   };
 
   return {
-    /** Story `id`'s merge waits: it is tried again later. Whether why is news. */
-    stopped(dir: string, id: string, why: MergeWait): boolean {
+    /** Story `id`'s merge waits: it is tried again later. Whether why is news, or `at` which commit, when that counts. */
+    stopped(dir: string, id: string, why: MergeWait, at = ""): boolean {
       const key = keyOf(dir, id);
-      const news = said.get(key) !== why.retrying;
-      said.set(key, why.retrying);
+      const now = `${at}|${why.retrying}`;
+      const news = said.get(key) !== now;
+      said.set(key, now);
       if (!waiting.has(dir)) {
         const missed = misses.get(dir) ?? 0;
         misses.set(dir, missed + 1);

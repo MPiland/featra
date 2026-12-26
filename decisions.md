@@ -5686,11 +5686,14 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **One check for every merge:** a click, the Dev Lead's `request_merge`, and auto-merge, locally and on GitHub.
   `request_merge` is refused before the user is asked. Accept doesn't merge a story itself.
 - **A folder off its branch** is found by the branch git's own files name (`rebase-merge/head-name`, `BISECT_START`).
-  Only Merge and Abandon look for it; the scan still reads the card where it did (ADR 0016).
+  Only Merge and Abandon look for it; the scan still reads the card where it did (ADR 0016). A rebase begun in a bisect
+  names no branch, so the bisect's file is read then. A bisect begun off every branch names a commit, so that folder is
+  still nobody's.
 - **In doubt, Merge is refused:** "Couldn't check STORY-1's folder. Try again."
-- **Auto-merge waits** (developer): it logs why once and tries again on a timer, because cancelling a merge changes nothing
-  that Featra watches. It isn't the story's own refusal, which would stand until another commit, so it isn't recorded on
-  the card or told to the Dev Lead. Merge says it to whoever asks.
+- **Auto-merge waits** (developer; corrected in review): it tries again on a timer, because cancelling a merge changes
+  nothing that Featra watches. It isn't the story's own refusal, which would stand until another commit, so it isn't
+  recorded on the card. The Dev Lead is told once for each reason and commit, and again after a restart. It wasn't at
+  first, so a story that stopped on a merge with conflicts, which had been refused as uncommitted changes, told nobody.
 - **Removal still keeps the folder** for a merge, cherry-pick or revert with no file changed. Little would be lost, but a
   removal only meets one that was begun while the merge ran, or before a PR was merged on GitHub outside Featra: somebody
   is at work there, and a folder too many costs less than their place in it.
@@ -5699,7 +5702,8 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **More gaps that stay:** a worktree elsewhere looks gone while its drive isn't there, or after it was moved by hand. A
   clone's log expires (90 days by default), and its refs are then believed again after a URL change.
 - **Abandon in the middle of a rebase** treats the folder as any other: what would be lost is listed, the token covers
-  it, and the folder goes after the user confirms.
+  it, and the folder goes after the user confirms. Commits there are on no branch, so they are read again right before
+  the removal: a new one keeps the folder and the branches, and that is said.
 - **A feature's checkout** isn't checked: merging a feature removes no folder, and git won't move a branch over changed
   files that are in the way.
 - The check right before a removal stays, for work begun while a merge runs. ADR 0034 and 0035 are amended.

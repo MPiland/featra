@@ -15,10 +15,11 @@
  * remote lost since the last fetch isn't known. A commit that only a reflog has isn't counted.
  */
 import { createHash } from "node:crypto";
-import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { realpath } from "node:fs/promises";
+import { isAbsolute, join, relative } from "node:path";
 import { openForeign, type Ask, type Git } from "./foreign-git.ts";
-import { findRepos, isGone, stopped } from "./nested-repos.ts";
+import { commonOf, gitDirOf, isThere, registrationOf, worktreesElsewhere } from "./git-dirs.ts";
+import { findRepos, stopped } from "./nested-repos.ts";
 import { received, type Received } from "./received.ts";
 import { unfinishedIn } from "./unfinished.ts";
 
@@ -52,44 +53,9 @@ const LOOK_MS = 10_000;
 const AT_ONCE = 2;
 
 const lines = (out: string) => out.split(/\r?\n/).filter(Boolean);
-const isThere = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
-const real = (path: string) => realpath(path).catch(() => null);
 const isIn = (path: string, folder: string) => {
   const from = relative(folder, path);
   return !/^\.\.(?:[\\/]|$)/.test(from) && !isAbsolute(from);
-};
-
-/** The path that `file` names after `prefix`, from the folder `from`; null when it names none that is there. */
-async function pointed(file: string, prefix: string, from: string): Promise<string | null> {
-  const text = await readFile(file, "utf8").catch(() => "");
-  const to = text.startsWith(prefix) ? text.slice(prefix.length).trim() : "";
-  return to === "" ? null : real(resolve(from, to));
-}
-
-/** The repository's own folder that the `.git` in `checkout` is or names. */
-export async function gitDirOf(checkout: string): Promise<string | null> {
-  const dotGit = join(checkout, ".git");
-  const isDir = await stat(dotGit).then(
-    (s) => s.isDirectory(),
-    () => false,
-  );
-  return isDir ? real(dotGit) : pointed(dotGit, "gitdir:", checkout);
-}
-
-/** The folder in the repository's own `worktrees/` that registers the worktree at `at`; null when it can't be told. */
-export async function registrationOf(at: string): Promise<string | null> {
-  const folder = await gitDirOf(at);
-  return folder && basename(dirname(folder)) === "worktrees" ? folder : null;
-}
-
-/** The repository that a worktree's `gitDir` belongs to: itself, unless it is a registration. Null when unknown. */
-const commonOf = async (gitDir: string): Promise<string | null> => {
-  const file = join(gitDir, "commondir");
-  return (await isThere(file)) ? pointed(file, "", gitDir) : gitDir;
 };
 
 /** The commits of a repository that goes, but those it `got` from a remote. Its stash is among them when `stash`. */
@@ -143,35 +109,6 @@ export const NESTED_COPY = {
   unfinished: "unfinished merge or update",
   elsewhere: (n: number) => `needed by ${n} ${n === 1 ? "folder" : "folders"} elsewhere`,
 } as const;
-
-/** Null for what is gone; any other error is thrown on, as it doesn't say that. */
-const nullIfGone = (err: unknown): null => {
-  if (isGone(err)) return null;
-  throw err;
-};
-
-/** Where the worktree is that `registration` is for; null when it is gone. Throws when that can't be told. */
-async function worktreeOf(registration: string): Promise<string | null> {
-  const to = await readFile(join(registration, "gitdir"), "utf8").catch(nullIfGone);
-  return to === null ? null : realpath(resolve(registration, to.trim())).catch(nullIfGone);
-}
-
-/**
- * The worktrees of the repository at `gitDir` that don't go with it: those that are there, or can't be read, so nobody
- * knows that they are gone, or that somebody locked. Null when it can't be told which it has.
- */
-async function worktreesElsewhere(gitDir: string, goes: (path: string) => boolean): Promise<string[] | null> {
-  const names = await readdir(join(gitDir, "worktrees")).catch((err: unknown) => (isGone(err) ? [] : null));
-  if (names === null) return null;
-  const elsewhere: string[] = [];
-  for (const name of names) {
-    const registration = join(gitDir, "worktrees", name);
-    const at = await worktreeOf(registration).catch(() => undefined);
-    const stays = at === null ? await isThere(join(registration, "locked")) : at === undefined || !goes(at);
-    if (stays) elsewhere.push(name);
-  }
-  return elsewhere;
-}
 
 /** The work in `place` that would be lost; null when there is none. `goes` says whether a folder goes. */
 async function workIn(git: Git, place: Place, goes: (path: string) => boolean): Promise<NestedWork | null> {

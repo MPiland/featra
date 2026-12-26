@@ -26,6 +26,9 @@ still have the copy the story was planned with.
   token (BUG-93, ADR 0034); what appears there after the last read keeps the folder, and is named.
   A folder that a rebase or bisect took off the story's branch is found by the branch git's files name. What it has, with
   the commits made there on no branch, is listed and in the token, and it goes like any other (BUG-98).
+  Those commits are read again right before the removal: a new one, or not being able to tell, keeps the folder and the
+  branches, and is said. What stays open is the moment between that read and git's deletion, and, in any story's folder,
+  files changed after the read in the card lane: the turn is stopped by then, so only the user or another program can.
 - **One ending at a time.** Merge and Abandon share one gate per story. While either runs, the session takes no
   message, Send back or Resume, and the other ending is refused.
 - **In order.** Stop the story's turn; read it again and compare tokens; close its open PR with `gh pr close <url>`;

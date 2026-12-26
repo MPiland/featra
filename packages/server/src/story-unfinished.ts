@@ -7,8 +7,8 @@
 import { branchStateOf, mergeRefusal, MERGE_MESSAGES } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import { cardBranchesOf } from "./collect.ts";
+import { gitDirOf } from "./git-dirs.ts";
 import { MergeWait } from "./merge-route.ts";
-import { gitDirOf } from "./nested-work.ts";
 import { branchIn, REBASED, SEARCHED, searchingIn, unfinishedIn } from "./unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 

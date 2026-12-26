@@ -53,11 +53,15 @@ export async function unfinishedIn(gitDir: string): Promise<string | null> {
 /** Whether a search through the commits isn't finished in the checkout of `gitDir`. */
 export const searchingIn = (gitDir: string): Promise<boolean> => isThere(join(gitDir, SEARCHED));
 
-/** The branch the checkout of `gitDir` is off, as the first of `files` that is there names it; null when none is. */
+/**
+ * The branch the checkout of `gitDir` is off, as the first of `files` that names one has it; null when none does. A
+ * rebase names none (`detached HEAD`) when it was begun in a search, which had taken the checkout off its branch before.
+ */
 export async function branchIn(gitDir: string, files: readonly string[]): Promise<string | null> {
   for (const file of files) {
     const text = await readFile(join(gitDir, file), "utf8").catch(() => null);
-    if (text !== null) return text.trim().replace(/^refs\/heads\//, "");
+    const branch = text?.trim().replace(/^refs\/heads\//, "");
+    if (branch && branch !== "detached HEAD") return branch;
   }
   return null;
 }

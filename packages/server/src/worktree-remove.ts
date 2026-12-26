@@ -20,9 +20,10 @@ import { lstat, realpath } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileList, isRecord } from "@featra/work-format";
 import type { Git } from "./foreign-git.ts";
+import { registrationOf } from "./git-dirs.ts";
 import { BUSY_RETRY, FAILED_TO_DELETE } from "./git-run.ts";
 import { anySince, deleteListed, entryAt, listing, onlyFrom, same, type Listing } from "./leftovers.ts";
-import { nestedLabel, nestedWork, registrationOf, type NestedWork } from "./nested-work.ts";
+import { nestedLabel, nestedWork, type NestedWork } from "./nested-work.ts";
 import { moveRefs } from "./own-commits.ts";
 import { samePath } from "./same-path.ts";
 

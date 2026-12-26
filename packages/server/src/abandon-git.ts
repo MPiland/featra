@@ -22,6 +22,7 @@ export interface RemoteCopies {
 
 export const ABANDON_NOTES = {
   ahead: (branch: string) => `The remote branch ${branch} has commits that aren't here, so it's still there.`,
+  made: (path: string) => `The story's folder ${path} has new commits, so it's still there.`,
 } as const;
 
 export function createAbandonGit(git: MergeGit) {
@@ -45,6 +46,13 @@ export function createAbandonGit(git: MergeGit) {
 
   /** The commits made in `folder` since git took it off its branch, which no branch or tag has (BUG-98). */
   const offBranch = (folder: string) => log(folder, ["HEAD", "--not", "--branches", "--tags", "--remotes"]);
+
+  /** Why `folder` stays: commits were made there on no branch since those in `seen` were, or that can't be read. */
+  async function madeSince(folder: string, seen: readonly string[]): Promise<string | null> {
+    const now = await offBranch(folder).catch(() => null);
+    if (now === null) return REMOVE_NOTES.folder(folder);
+    return now.shas.every((sha) => seen.includes(sha)) ? null : ABANDON_NOTES.made(folder);
+  }
 
   /**
    * The remotes that have `branch`: a copy whose commits are all in `tip` goes with the branch; one with commits that
@@ -90,7 +98,7 @@ export function createAbandonGit(git: MergeGit) {
     return [...remains];
   }
 
-  return { unpushed, offBranch, remoteCopies, deleteBranch, deleteCopies };
+  return { unpushed, offBranch, madeSince, remoteCopies, deleteBranch, deleteCopies };
 }
 
 export type AbandonGit = ReturnType<typeof createAbandonGit>;

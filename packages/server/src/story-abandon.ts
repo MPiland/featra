@@ -70,6 +70,8 @@ interface Look {
   copies: RemoteCopy[];
   kept: string[];
   feature: string | null;
+  /** The commits in its folder on no branch, when git took the folder off the story's; null when it is on it. */
+  made: string[] | null;
   /** The unsaved work in repositories and worktrees inside its folder, which goes with it. */
   nested: NestedWork[];
 }
@@ -134,9 +136,10 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
       remotes: remote.deletable.map((c) => c.remote),
       token: digest([local, pr]),
     };
-    const copies = remote.deletable;
+    const { deletable: copies, kept } = remote;
     const { root } = found;
-    return { warning, local, scan, root, folder, branch, tip, copies, kept: remote.kept, feature, nested };
+    const offBranch = off && made.shas;
+    return { warning, local, scan, root, folder, branch, tip, copies, kept, feature, made: offBranch, nested };
   }
 
   /** The turn of story `id`'s session stopped, when one runs or waits; the session itself stays for now. */
@@ -177,10 +180,12 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
    * worktree the branches stay too; a folder that is only still in use doesn't keep them (BUG-90).
    */
   async function removeBranches(l: Look): Promise<string[]> {
-    const { branch } = l;
+    const { branch, folder, made } = l;
     const top = l.scan.collected.paths.top;
     const remains: string[] = [];
-    const removal = l.folder ? await git.removeFolder(top, l.folder, { mayLose: l.nested }) : null;
+    // No branch has a commit made there since, so nothing else would keep it (BUG-98).
+    const stays = folder && made ? () => branches.madeSince(folder, made) : undefined;
+    const removal = folder ? await git.removeFolder(top, folder, { mayLose: l.nested, stays }) : null;
     if (removal?.note) remains.push(removal.note);
     if (!branch) return remains;
     if (removal && !removal.dropped) {

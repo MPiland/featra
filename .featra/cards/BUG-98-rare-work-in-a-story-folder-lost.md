@@ -60,8 +60,8 @@ PR #182 found them with real git.
   "STORY-1 has an unfinished merge or update. Finish it first." That is a rebase, merge, cherry-pick, revert or `git am`
   in the story's own folder. A bisect is refused too, in its own words. "STORY-1 has no folder of its own to merge." stays
   for a story that really has none.
-- **Auto-merge** waits: it logs why once and tries again on a timer and when a session goes idle, since cancelling a merge
-  changes no file that Featra watches. Nothing is recorded on the card or told to the Dev Lead.
+- **Auto-merge** waits: it tries again on a timer and when a session goes idle, since cancelling a merge changes no file
+  that Featra watches. The Dev Lead is told why once for each reason and commit. Nothing is recorded on the card.
 - **Removal keeps the folder for all of these but a bisect,** also a merge, cherry-pick or revert with no file changed.
   Little would be lost there, but Merge refuses them, so a removal only meets one that somebody has just begun.
 - **The check before the removal stays:** a turn can begin a merge after Merge looked.
@@ -74,7 +74,10 @@ PR #182 found them with real git.
   without a fetch since. A repository elsewhere that borrows a nested one's commits (`git clone --shared` of it), or a
   checkout elsewhere whose `--separate-git-dir` is in the folder.
 - **Abandoning in the middle of a rebase** deleted the branch and left the folder, unsaid. Its files, its unfinished work
-  and the commits made there are now in the warning, and the folder goes once that is confirmed.
+  and the commits made there are now in the warning, and the folder goes once that is confirmed. A commit made there after
+  that keeps the folder.
+- **A rebase begun in a bisect** names no branch; the bisect does. A bisect begun off every branch doesn't either, so that
+  folder is still nobody's: a gap that stays.
 - **A feature's own checkout** isn't checked: merging a feature doesn't remove it, and git refuses to move a branch over
   files that are in the way.
 - **Seen, not changed here:** a junction in the folder to somewhere outside makes git leave the folder behind on Windows.

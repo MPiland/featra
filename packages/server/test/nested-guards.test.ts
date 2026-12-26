@@ -86,21 +86,40 @@ describe("work the user let go keeps the folder once other work is in its place,
   });
 });
 
+/** Runs `work` while nobody can read the folder `shut`. */
+async function whileShut(shut: string, work: () => Promise<unknown>) {
+  const user = process.env.USERNAME ?? "";
+  if (WINDOWS) execFileSync("icacls", [shut, "/deny", `${user}:(OI)(CI)(RX)`]);
+  else await chmod(shut, 0o000);
+  try {
+    await work();
+  } finally {
+    if (WINDOWS) execFileSync("icacls", [shut, "/remove:d", user]);
+    else await chmod(shut, 0o700);
+  }
+}
+
 describe("a worktree elsewhere", () => {
   it("counts when its folder can't be read, so nobody knows that it is gone", async () => {
     await clone(site);
     const shut = join(repo.root, "shut");
     await mkdir(shut);
     repo.git(site.dir, "worktree", "add", "-q", "--detach", join(shut, "away"));
-    const user = process.env.USERNAME ?? "";
-    if (WINDOWS) execFileSync("icacls", [shut, "/deny", `${user}:(OI)(CI)(RX)`]);
-    else await chmod(shut, 0o000);
-    try {
-      await expect(look()).resolves.toMatchObject([{ path: ".claude/nested", what: "needed by 1 folder elsewhere" }]);
-    } finally {
-      if (WINDOWS) execFileSync("icacls", [shut, "/remove:d", user]);
-      else await chmod(shut, 0o700);
-    }
+    await whileShut(shut, () =>
+      expect(look()).resolves.toMatchObject([{ path: ".claude/nested", what: "needed by 1 folder elsewhere" }]),
+    );
+  });
+
+  it("can't be ruled out when the list of them can't be read", async () => {
+    await clone(site);
+    const list = join(site.dir, ".git", "worktrees");
+    await mkdir(list);
+    await whileShut(list, () =>
+      expect(look()).resolves.toMatchObject([
+        { path: ".claude/nested", what: null },
+        { path: ".claude/nested/.git/worktrees", what: null },
+      ]),
+    );
   });
 
   it("is found when git names it from its own folder (worktree.useRelativePaths)", async () => {
@@ -121,6 +140,11 @@ it("a worktree that names its repository from its own folder is looked in (workt
   await writeFile(file, `gitdir: ${relative(site.dir, to).replaceAll("\\", "/")}\n`);
   await text(site.dir);
   await expect(look()).resolves.toMatchObject([{ path: ".claude/nested", what: "1 file" }]);
+});
+
+it("the story's own merge or rebase that can't be read counts as one", async () => {
+  await rm(join(repo.main, ".git", "worktrees", "story", "HEAD"));
+  await expect(look()).resolves.toMatchObject([{ path: "the story itself", what: null }]);
 });
 
 const believed = async (...config: Config) => (await received(join(site.folder, "none"), config, () => false)).globs;
