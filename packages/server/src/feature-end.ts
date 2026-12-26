@@ -34,6 +34,7 @@ import { seenOf, unfinished } from "./feature-seen.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { createMergeGit } from "./merge-git.ts";
+import { mergeRoutes, unusableRefusal } from "./merge-route.ts";
 import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { Scan } from "./work-scan.ts";
@@ -91,8 +92,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     ...deps,
     git,
     prs,
-    github: async (dir) => (await settings.githubUse(dir)).usable,
-    check: async (dir, look) => read.factsOf(dir, look, (await settings.githubUse(dir)).usable),
+    check: async (dir, look) => read.factsOf(dir, look, await mergeRoutes(settings, dir)),
   });
   const accepts = createFeatureAccept({
     ...deps,
@@ -178,7 +178,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     /** Create PR for a finished feature; refused in local mode, before it is finished, or when it has one. */
     async createPr(dir: string, id: string): Promise<null> {
       const use = await settings.githubUse(dir);
-      if (!use.usable) throw new ApiError(use.missing ?? GITHUB_COPY.noRemote);
+      if (!use.usable) throw unusableRefusal(use, GITHUB_COPY.noRemote);
       usable.set(dir, true);
       const look = await featureOf(dir, id);
       const why = unfinished(look);

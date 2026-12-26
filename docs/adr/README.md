@@ -105,3 +105,4 @@ What becomes easier or harder, and what we must now do.
 | [0071](0071-git-writes-wait-for-a-held-lock.md)                    | Every git write waits briefly for a held lock, and says "Git is busy" if it stays                        | proposed |
 | [0072](0072-workflow-settings-wait-for-github-only-so-long.md)     | Workflow settings wait for GitHub only as long as one gh call, and load once                             | proposed |
 | [0073](0073-a-new-session-may-ask-for-the-proxy-script-once.md)    | A session may start fetching the proxy script as it is made; nothing waits on it                         | proposed |
+| [0074](0074-nothing-merges-here-when-github-has-the-say.md)        | Nothing merges on this computer when GitHub has the say, or when Featra can't tell                       | proposed |

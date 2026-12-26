@@ -83,9 +83,15 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const branches = createAbandonGit(git);
 
-  /** The open PR Abandon closes: none in local mode; throws when it was merged meanwhile, or can't be read. */
+  /**
+   * The open PR Abandon closes: none in local mode; throws when it was merged meanwhile, or can't be read, as when
+   * Featra can't tell whether GitHub is usable (BUG-92): it would be left open behind a branch that is gone.
+   */
   async function openPr(dir: string, id: string, url: string | null): Promise<string | null> {
-    if (!url || !(await settings.githubUse(dir)).usable) return null;
+    if (!url) return null;
+    const use = await settings.githubUse(dir);
+    if (use.unknown) throw new ApiError(ABANDON_MESSAGES.noPr(id));
+    if (!use.usable) return null;
     const pr = await readPrAt(dir, url, deps);
     if (!pr) throw new ApiError(ABANDON_MESSAGES.noPr(id));
     if (pr.status.state === "merged") throw new ApiError(ABANDON_MESSAGES.merged(id));

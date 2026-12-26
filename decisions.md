@@ -5603,6 +5603,46 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   with no name.
 - ADRs 0034 and 0035 are amended; no new one.
 
+## 2026-12-24 — BUG-92: nothing merges on this computer when CI has the say (developer)
+
+- **Three answers for GitHub:** usable, clearly not, or couldn't tell (ADR 0074). Only no GitHub remote, no `gh` file on
+  the PATH, or `gh`'s own "not logged in" is a clear no. `gh auth status` prints the same "token is invalid" for a
+  refused token and with no network, so that counts as couldn't tell.
+- **One rule for every merge:** `mergeRoute` in work-format. A merge is made here only when the checks run here, there is
+  no PR, and GitHub is clearly not usable. Only two places make a local merge, `story-merge.ts` and `feature-merge.ts`,
+  and both ask it.
+- **No choice of where checks run:** when only the repo's visibility decides and GitHub hasn't said, nothing merges. This
+  stops merges here for a project with workflows and no signed-in `gh`; the message says to sign in or choose.
+- **`checksWhere: local`, a GitHub remote, no PR:** kept as it was. Signed in, Merge asks for the PR. Clearly signed out,
+  it merges here.
+- **An unknown answer is kept for 5 s**, so BUG-88's reads after 15 s ask again. Auto-merge has the same retry, up to
+  2 minutes apart, since nothing else would wake it.
+- **Abandon and opening PRs:** both took couldn't-tell for local mode. Abandon now refuses, and a story moved into review
+  gets its PR once GitHub answers.
+- **Left as they are:** where a story's or bug's checks run while the repo's visibility is unknown still falls back to
+  this computer. That evidence can't merge anything, since the merge asks again. Abandoning while clearly signed out
+  still leaves the PR open.
+- **Work row:** a refusal wraps there now. BUG-93 does the same for what a merge couldn't remove.
+- **After the review of PR #183:**
+  - `gh auth status` asks with `--active`, so another stored account can't fail it. Only "unknown flag" falls back.
+  - The way out in the message is `gh auth login`, not `gh auth status`: it helps with a refused token, and with an
+    Enterprise-only sign-in on an old `gh`, where `gh auth status` alone would look healthy. Newer `gh`'s `--json hosts`
+    isn't used to tell a refused token apart; the message covers both.
+  - A story whose PR is opening or owed makes a merge wait. Otherwise auto-merge records "has no PR" and never retries.
+  - Only "usable" is kept for a minute; every other answer for 5 s.
+  - Usable with no GitHub remote found counts as couldn't tell: the two answers are from different moments.
+  - `story-prs.ts` gave up what it knows of GitHub (`story-prs-github.ts`) and which stories moved into review;
+    `services.ts` its closing (`services-close.ts`).
+  - A recorded "has no PR" lapses once the card has a PR (`notMergedOf`), so auto-merge, the card and the Work row agree.
+    It is told by its words, as the record has no kind; every other refusal stands as before. Auto-merge also tries again
+    when a PR appears at the same commits, which covers a PR recorded while a try was reading the card.
+  - Create PR keeps only a usable answer, so a click that says "Try again." leaves the button there.
+  - Fail-first: a stale second account read as unknown; auto-merge said "not merged" at 0, 5 and 14 s; a sign-in made 5 s
+    earlier still read as signed out; Settings had "This computer" checked.
+- **Fail-first:** on the old code 33 of the first 41 new server tests failed. The 8 for Merge to main and Approve first
+  failed on their own setup, with the checks still running; once it let them settle, all 8 failed because the merge went
+  through.
+
 ## 2026-12-25 — BUG-98: the rare work in a story's folder that BUG-93 still let go (developer)
 
 - **The story's own rebase or merge that isn't finished** counts like a nested one: git can have put changed files aside in

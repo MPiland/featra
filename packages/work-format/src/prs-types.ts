@@ -46,9 +46,13 @@ export interface CiProof {
   note: string | null;
 }
 
-/** Whether Featra can use GitHub for a project: a GitHub remote and a signed-in `gh`. Local mode otherwise. */
+/**
+ * Whether Featra can use GitHub for a project: a GitHub remote and a signed-in `gh`. Local mode otherwise, unless
+ * `unknown`: then it couldn't tell, which is never taken for local mode (BUG-92).
+ */
 export interface GithubUse {
   usable: boolean;
+  unknown?: true;
   /** One line on what is missing, for Project settings; null when usable. */
   missing: string | null;
 }
@@ -57,7 +61,7 @@ export const GITHUB_COPY = {
   noRemote: "Local mode: no GitHub remote, so Featra opens no PRs.",
   noGh: "Local mode: the GitHub CLI (gh) isn't installed, so Featra opens no PRs.",
   signedOut: "Local mode: gh isn't signed in to GitHub, so Featra opens no PRs. Run gh auth login.",
-  /** GitHub detection didn't answer within gh's time limit, or failed (BUG-29). */
+  /** GitHub detection gave no clear answer: none within gh's time limit, or a failure (BUG-29, BUG-92). */
   unchecked: "Couldn't check GitHub. Open this page again to retry.",
 } as const;
 

@@ -12,7 +12,8 @@ import { REMOVE_NOTES } from "../src/merge-git.ts";
 import { card } from "./card-repo.ts";
 import { isRemoval } from "./held-folder.ts";
 import { mergePuttingAside } from "./nested-site.ts";
-import { abandonWorld, FEATURE_BRANCH, STORY_BRANCH } from "./story-abandon-world.ts";
+import { comeBack, goWrong } from "./sign-in-trouble.ts";
+import { abandonWorld, FEATURE_BRANCH, PR, STORY_BRANCH } from "./story-abandon-world.ts";
 import { startStory2 } from "./story-start.ts";
 
 const a = abandonWorld();
@@ -193,6 +194,57 @@ describe("abandoning a story with other work inside its folder", () => {
     });
     expect({ made, removals }).toEqual({ made: true, removals: 0 });
     expect(await readFile(join(nested("own"), "notes.txt"), "utf8")).toBe("mine\n");
+  });
+});
+
+/** STORY-1 with its PR open and unsaved work inside its folder. */
+async function withPr() {
+  await a.start();
+  await appendFile(join(w.repo.main, ".git", "info", "exclude"), ".claude/\n");
+  await m.verified();
+  await repository(nested("own"));
+}
+/** `gh` fails, for a reason Featra can't tell. */
+async function untilUnknown() {
+  await goWrong("erroring", w.gh, w.detection);
+  w.clock.advance(61_000);
+}
+async function untilKnown() {
+  await comeBack(w.gh, w.detection);
+  w.clock.advance(15_000);
+  await w.settle();
+}
+const mine = () => readFile(join(nested("own"), "notes.txt"), "utf8");
+
+describe("a story with other work inside its folder while GitHub can't be checked (BUG-92)", () => {
+  it("merges and removes nothing, then merges the PR and keeps the folder", async () => {
+    await withPr();
+    await untilUnknown();
+    const base = m.tip(FEATURE_BRANCH);
+    const merge = () => m.merges.merge(w.repo.main, "STORY-1");
+    await expect(merge()).rejects.toThrow("Couldn't check GitHub. Try again.");
+    expect(m.tip(FEATURE_BRANCH)).toBe(base);
+    expect(await mine()).toBe("mine\n");
+    await untilKnown();
+    const { remains } = await merge();
+    expect(remains).toContain(kept(w.tree, ".claude/own (1 file)"));
+    expect(await w.callsOf("pr merge")).toHaveLength(1);
+    expect(await mine()).toBe("mine\n");
+    expect(m.hasBranch(STORY_BRANCH)).toBe(true);
+  });
+
+  it("isn't abandoned, then lists the work and closes the PR once confirmed", async () => {
+    await withPr();
+    const before = await a.check();
+    expect(before).toMatchObject({ nested: [".claude/own (1 file)"], pr: PR });
+    await untilUnknown();
+    await expect(a.abandon(true, before.token)).rejects.toThrow(ABANDON_MESSAGES.noPr("STORY-1"));
+    expect(await mine()).toBe("mine\n");
+    expect((await w.gh.load()).prs[0]?.state).toBe("OPEN");
+    await untilKnown();
+    await a.abandon(true, (await a.check()).token);
+    expect((await w.gh.load()).prs[0]?.state).toBe("CLOSED");
+    expect(a.treeExists()).toBe(false);
   });
 });
 

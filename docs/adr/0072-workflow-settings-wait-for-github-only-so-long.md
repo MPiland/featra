@@ -27,7 +27,8 @@ Dev Lead decisions, BUG-29:
 - **Detection is not cancelled.** It goes on and stays cached for its minute (`DETECT_TTL_MS`), so opening the page
   again shows its answer once it has one. Until it answers, later loads and every save don't wait on it again: they
   answer at once as unchecked. Only the settings view is bounded: story PRs, merges and checks still ask
-  `githubUse` and `github` as before, each `gh` call under its own limit.
+  `githubUse` and `github` as before, each `gh` call under its own limit. Amended by ADR 0074 (BUG-92): an answer
+  that doesn't let GitHub be used is kept for 5 s, not a minute.
 - **The page loads once.** The client's checks bridge shares one `checks.load` per folder while it runs, so the
   sections that show the checks wait on one answer.
 - **No split of the answer.** A fast part (the config) before a slow one (GitHub) would need a second call or a

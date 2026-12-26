@@ -77,6 +77,20 @@ export interface FakeGhState {
   remote?: string;
   /** A file written while the PR opens, as a user editing the card meanwhile would. */
   whileCreating?: { file: string; text: string };
+  /** How long `gh auth status` takes to answer, as when GitHub is slow to confirm the sign-in (BUG-92). */
+  authDelayMs?: number;
+  /** When set, `gh auth status` fails with this message, whatever `signedIn` says (BUG-92). */
+  authFails?: string;
+  /** Another account is stored beside the active one, and GitHub refuses it: without `--active` that fails (BUG-92). */
+  staleAccount?: boolean;
+  /** An older `gh`, which has no `--active` (BUG-92). */
+  noActiveFlag?: boolean;
+  /** How long `gh --version` takes to answer (BUG-92). */
+  versionDelayMs?: number;
+  /** When set, `gh --version` fails with this message (BUG-92). */
+  versionFails?: string;
+  /** What `gh repo view` says of the repo; unset, it can't say (BUG-92). */
+  visibility?: "PUBLIC" | "PRIVATE";
   /** How long `gh pr view` takes to answer. */
   viewDelayMs?: number;
   /** When set, `gh pr view` fails with this message, as when GitHub can't be reached (STORY-60). */

@@ -46,6 +46,8 @@ export const MERGE_MESSAGES = {
   /** GitHub couldn't be read, so whether they passed isn't known (BUG-88). */
   unread: (id: string) => `Couldn't read ${id}'s checks. Try again.`,
   prUnread,
+  /** Featra is opening its PR, or will once it has asked GitHub again (BUG-92). */
+  prComing: (id: string) => `${id}'s PR isn't open yet. Try again.`,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */

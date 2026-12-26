@@ -22,6 +22,7 @@ import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/wo
 import { card, cardPath, cardRepo, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh, type FakeGhState } from "./fake-gh.ts";
 import { manualClock, MINUTE } from "./manual-clock.ts";
+import { detectingWith, newDetection, type Detection } from "./sign-in-trouble.ts";
 import { TEST_PROCESS_LIMIT_MS } from "./until.ts";
 import { bareRemote } from "./bare-remote.ts";
 
@@ -63,6 +64,8 @@ export interface FeatureWorld {
   clock: ReturnType<typeof manualClock>;
   watches: WorkWatches;
   settings: CheckSettings;
+  /** What the settings' detection of GitHub runs and logs (BUG-92). */
+  detection: Detection;
   allowed: AllowedProjects;
   features: FeatureEnd;
   notices: { chat: string; notice: Notice }[];
@@ -210,12 +213,9 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     // The feature has work of its own, so its branch is active (one with no commits reads as merged).
     await w.commitOn(FEATURE_BRANCH, "feature.txt", "feature\n");
     w.gh = await fakeGh({ remote: w.remote, ...gh });
-    w.settings = createCheckSettings({
-      scan: w.watches.scan,
-      now: w.clock.now,
-      ghCommand: w.gh.command,
-      ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
-    });
+    w.settings = createCheckSettings(
+      detectingWith(w.detection, w.gh.command, { scan: w.watches.scan, now: w.clock.now }),
+    );
     await w.settings.set(repo.main, { confirm: ["command"] });
     w.allowed.set([repo.main]);
     checkTimeoutMs = options.checkTimeoutMs ?? TEST_PROCESS_LIMIT_MS;
@@ -234,6 +234,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
   beforeEach(async () => {
     w.notices = [];
     w.logs = [];
+    w.detection = newDetection();
     w.notifyFails = 0;
     w.beforeLane = null;
     w.repo = await cardRepo();

@@ -9,15 +9,23 @@
  * its checks fail, its facts say why. A try that fails is kept as its note, and so is a merge that leaves its branch
  * checked out, its card there still In Progress, so the Work list and the card say what stays to do.
  */
-import { checksUnknown, errorMessage, mergeStateOf, uatMerges, type FeatureMergeFacts } from "@featra/work-format";
+import {
+  checksUnknown,
+  errorMessage,
+  mergeStateOf,
+  needPasses,
+  uatMerges,
+  type FeatureMergeFacts,
+} from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
-import { GithubUnread, MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
+import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { mergedFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
+import { GithubWait, mergeRoutes } from "./merge-route.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
@@ -36,7 +44,7 @@ export type UatNote = { merged: string } | { error: string };
 export interface FeatureRefreshDeps {
   scan: (dir: string) => Promise<Scan | null>;
   git: MergeGit;
-  settings: Pick<CheckSettings, "githubUse">;
+  settings: Pick<CheckSettings, "github" | "githubUse">;
   log: (message: string) => void;
   merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
   prs: Pick<FeaturePrs, "open" | "record" | "readNow" | "noteOf">;
@@ -130,18 +138,21 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       setNote(key, remains.length ? { merged: remains.join(" ") } : null);
       return "merged";
     } catch (err) {
-      const why = err instanceof GithubUnread ? err.retrying : errorMessage(err);
+      const waits = err instanceof GithubWait ? err : null;
+      const why = waits ? waits.retrying : errorMessage(err);
       if (setNote(key, { error: why })) log(`${id} didn't merge after UAT: ${why}`);
-      return err instanceof GithubUnread ? "unread" : "failed";
+      return waits?.passes ? "unread" : "failed";
     }
   }
 
   /**
    * Reads `dir`'s finished features again; a PR merged outside Featra settles once the user accepted or approved it.
-   * `unread` when a feature waits on a PR or checks that couldn't be read: they are read again soon (BUG-88).
+   * `unread` when a feature waits on a PR or checks that couldn't be read (BUG-88), or on GitHub, which gave no clear
+   * answer (BUG-92): they are read again soon.
    */
   return async function refresh(dir: string): Promise<void | "unread"> {
-    const use = (await settings.githubUse(dir)).usable;
+    const routes = await mergeRoutes(settings, dir);
+    const use = routes.usable;
     usable.set(dir, use);
     const scan = await scanDir(dir);
     if (!scan || closed()) return;
@@ -171,7 +182,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       const look = use ? await openPr(dir, found) : found;
       if (closed()) return;
       if (use) await read.pushBehind(dir, look);
-      const next = (await read.factsOf(dir, look, use)).facts;
+      const next = (await read.factsOf(dir, look, routes)).facts;
       if (closed()) return;
       const tried = uatMerges(look.card) && mergeStateOf(next).mergeable;
       const before = JSON.stringify(notes.get(key) ?? null);
@@ -185,7 +196,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       if (!tried) setNote(key, null);
       const note = notes.get(key);
       // The merge reads GitHub again itself, so it can fail to there too.
-      unread ||= checksUnknown(next.checks) || outcome === "unread";
+      const waits = next.github !== undefined && needPasses(next.github);
+      unread ||= checksUnknown(next.checks) || waits || outcome === "unread";
       changed = keep(key, next) || JSON.stringify(note ?? null) !== before || changed;
     }
     if (changed) await push(dir);

@@ -46,6 +46,8 @@ describe("a story's Merge that can't tell where its checks stand (BUG-88)", () =
     async (what, where, _, github) => {
       await verifiedThen((s) => void Object.assign(s, github), where);
       await expect(merge()).rejects.toThrow(`Couldn't read STORY-1's ${what}. Try again.`);
+      // What auto-merge logs, which tries it again itself.
+      await expect(merge()).rejects.toMatchObject({ retrying: `Couldn't read STORY-1's ${what}. Trying again.` });
       expect(await w.callsOf("pr merge")).toEqual([]);
       await w.gh.change((s) => {
         delete s.checksFail;

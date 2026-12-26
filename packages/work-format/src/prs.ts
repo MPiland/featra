@@ -139,18 +139,24 @@ export function prCiOutcome({ stale, moved, verdict }: PrRead): CheckOutcome {
   return outcome.passed === null && moved ? { passed: false, acs: [] } : outcome;
 }
 
-/** What Featra found: a GitHub remote, a `gh` that runs, and whether it is signed in. */
+/** What Featra found: a GitHub remote, a `gh` that runs, and whether it is signed in; null where it couldn't tell. */
 export interface GithubFacts {
-  remote: boolean;
-  gh: boolean;
-  signedIn: boolean;
+  remote: boolean | null;
+  gh: boolean | null;
+  signedIn: boolean | null;
 }
 
-/** Whether GitHub is usable, and the one line that says what is missing when it isn't. */
+/** Whether GitHub is usable, and the one line that says what is missing when it isn't: the first of the three. */
 export function githubUse({ remote, gh, signedIn }: GithubFacts): GithubUse {
-  if (!remote) return { usable: false, missing: GITHUB_COPY.noRemote };
-  if (!gh) return { usable: false, missing: GITHUB_COPY.noGh };
-  if (!signedIn) return { usable: false, missing: GITHUB_COPY.signedOut };
+  const parts = [
+    [remote, GITHUB_COPY.noRemote],
+    [gh, GITHUB_COPY.noGh],
+    [signedIn, GITHUB_COPY.signedOut],
+  ] as const;
+  for (const [found, missing] of parts) {
+    if (found === null) return { usable: false, unknown: true, missing: GITHUB_COPY.unchecked };
+    if (!found) return { usable: false, missing };
+  }
   return { usable: true, missing: null };
 }
 

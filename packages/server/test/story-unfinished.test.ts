@@ -15,6 +15,7 @@ import { unfinishedIn } from "../src/unfinished.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { card } from "./card-repo.ts";
 import { mergePuttingAside } from "./nested-site.ts";
+import { goWrong, type Trouble } from "./sign-in-trouble.ts";
 import { abandonWorld, FEATURE_BRANCH, STORY_BRANCH } from "./story-abandon-world.ts";
 import { LEAD } from "./story-merge-world.ts";
 import { storyCard } from "./story-prs-world.ts";
@@ -137,6 +138,16 @@ describe("merging a story whose folder isn't finished", () => {
     expect(m.treeExists()).toBe(true);
   });
 
+  it.each<[Trouble, string]>([
+    ["erroring", "can't confirm the sign-in"],
+    ["signed out", "says it is signed out"],
+  ])("says what to finish before anything GitHub needs: %s, where it %s", async (trouble) => {
+    await ready({});
+    mergePuttingAside(w.repo, w.tree);
+    await goWrong(trouble, w.gh, w.detection);
+    await expect(m.merges.merge(w.repo.main, "STORY-1")).rejects.toThrow(UNFINISHED);
+    expect(m.treeExists()).toBe(true);
+  });
   it("knows the folder off its branch when the feature's card names no branch, as a started story's", async () => {
     await ready({ remote: false });
     const unstarted = storyCard("Ready", { branch: null });
@@ -189,7 +200,7 @@ describe("a story that merges on its own while its folder isn't finished", () =>
   it("waits, logs why once, and merges without a click after the merge is cancelled", async () => {
     const auto = await stopped();
     for (let i = 0; i < 3; i++) {
-      w.clock.advance(30_000);
+      w.clock.advance(120_000);
       await settled(auto);
     }
     // A wait, not the story's own refusal, which would stand until another commit.
@@ -197,7 +208,7 @@ describe("a story that merges on its own while its folder isn't finished", () =>
     expect(notMergedOf(await w.read())).toBeNull();
     expect(m.logs).toEqual([`STORY-1 didn't merge on its own: ${UNFINISHED}`]);
     w.repo.git(w.tree, "merge", "--abort");
-    w.clock.advance(30_000);
+    w.clock.advance(120_000);
     await settled(auto);
     expect(isMerged(onFeature())).toBe(true);
     expect(reasons()).toEqual(["merged"]);

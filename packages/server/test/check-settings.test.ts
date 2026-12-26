@@ -157,11 +157,11 @@ describe("Project settings' Checks section (AC1, AC2)", () => {
     });
   });
 
-  it("says it couldn't tell when gh fails or is missing, and runs on this computer", async () => {
+  it("says it couldn't tell when gh fails or is missing, shows neither place as chosen, and keeps a choice", async () => {
     await onGithub();
     await fakeGh("not signed in", 1);
     expect(await settings.load(repo.main)).toMatchObject({
-      where: "local",
+      where: null,
       chosen: false,
       reason: CHECKS_COPY.unknown,
     });
@@ -171,8 +171,9 @@ describe("Project settings' Checks section (AC1, AC2)", () => {
       ghCommand: "gh-that-is-not-installed",
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
     });
-    expect(await none.load(repo.main)).toMatchObject({ where: "local", reason: CHECKS_COPY.unknown });
-    expect(CHECKS_COPY.unknown).toBe("Couldn't tell if it's public on GitHub, so checks run on this computer.");
+    expect(await none.load(repo.main)).toMatchObject({ where: null, reason: CHECKS_COPY.unknown });
+    expect(CHECKS_COPY.unknown).toBe("Couldn't tell if it's public on GitHub. Choose where checks run.");
+    expect(await none.set(repo.main, { where: "local" })).toMatchObject({ where: "local", chosen: true, reason: "" });
   });
 
   it("defaults to this computer without GitHub", async () => {

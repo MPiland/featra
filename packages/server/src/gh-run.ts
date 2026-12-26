@@ -44,17 +44,20 @@ const nameOf = ([first = "", second = ""]: readonly string[]) =>
 /** What each `log` was last told is wrong with a command, by where it ran and what it asked, while it is. */
 const troubles = new WeakMap<NonNullable<GhOptions["log"]>, Map<string, string>>();
 
-/** Logs what is wrong with `gh <args>` in `dir`, or null once nothing is: when that changes, not at every read. */
-function note(dir: string, args: readonly string[], log: GhOptions["log"], trouble: string | null) {
+/** Logs what is wrong with command `name`, asked as `key`, or null once nothing is: when that changes, not each time. */
+export function noteTrouble(log: GhOptions["log"], key: string, name: string, trouble: string | null) {
   if (!log) return;
   const known = troubles.get(log) ?? new Map<string, string>();
   troubles.set(log, known);
-  const key = [dir, ...args].join("\0");
   if ((known.get(key) ?? null) === trouble) return;
   if (trouble === null) known.delete(key);
   else known.set(key, trouble);
-  log(`${nameOf(args)} ${trouble ?? "answered again"}`);
+  log(`${name} ${trouble ?? "answered again"}`);
 }
+
+/** The same for `gh <args>` in `dir`. */
+const note = (dir: string, args: readonly string[], log: GhOptions["log"], trouble: string | null) =>
+  noteTrouble(log, [dir, ...args].join("\0"), nameOf(args), trouble);
 
 /** Runs `gh <args>` in `dir`: what it answered, or in fixed words why there is no answer. */
 function ask(dir: string, args: string[], { gh = "gh", timeoutMs = GH_TIMEOUT_MS, input }: GhOptions) {

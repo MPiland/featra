@@ -15,6 +15,8 @@ export interface GithubDetection {
   workflows: boolean;
   /** Null when it couldn't be told: `gh` missing, signed out, or failing. Checks then run on this computer. */
   public: boolean | null;
+  /** The remotes couldn't be read, so none of the above is known (BUG-92). */
+  unknown?: true;
 }
 
 /** The two commands a project sets; each is null until the user confirms one. */

@@ -15,6 +15,13 @@ export function fileList(files: readonly string[]): string {
 /** Story `id`'s PR couldn't be read from GitHub. Shared by the merge's and the abandon's wording. */
 export const prUnread = (id: string) => `Couldn't read ${id}'s PR. Try again.`;
 
+/** What stops a merge for now, for a merge Featra makes itself, which it tries again (BUG-92): not for a click. */
+export const MERGE_RETRYING = {
+  unread: (id: string) => `Couldn't read ${id}'s checks. Trying again.`,
+  prUnread: (id: string) => `Couldn't read ${id}'s PR. Trying again.`,
+  prComing: (id: string) => `${id}'s PR isn't open yet. Trying again.`,
+} as const;
+
 /** The approval the Dev Lead's `request_merge` puts in its chat: the tool row's name. */
 export const REQUEST_MERGE_TOOL = "request_merge";
 
