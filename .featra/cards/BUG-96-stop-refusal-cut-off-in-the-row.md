@@ -1,8 +1,8 @@
 ---
 id: BUG-96
 type: bug
-title: "A long refusal of Stop, Resume or Start is cut off in the story's row"
-status: New
+title: A long refusal of Stop, Resume or Start is cut off in the story's row
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-26T22:22:51Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-26T22:22:51Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
