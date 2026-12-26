@@ -6,7 +6,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
-import { boxOf, refusalFits } from "./refusals.ts";
+import { boxOf, LONG_FOLDER, nameCell, refusalFits } from "./refusals.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
 import { openView } from "./nav.ts";
@@ -19,7 +19,7 @@ import { openView } from "./nav.ts";
  */
 test("Start on a story row makes its worktree, nests the session in the sidebar, and the row shows its agent and model", async () => {
   const userData = await tempUserData();
-  const repo = await project();
+  const repo = await project(undefined, { folder: LONG_FOLDER });
   const bin = await standInClaude();
   let running: ElectronApplication | undefined;
   try {
@@ -51,7 +51,7 @@ test("Start on a story row makes its worktree, nests the session in the sidebar,
     const before = await boxOf(start);
     await start.click();
     await expect(row.getByRole("alert")).toContainText("already exists", { timeout: 30_000 });
-    await refusalFits({ app, page }, row, start, before);
+    await refusalFits({ app, page }, nameCell(row), start, before);
     await uxShot(page, "bug-96-start-refused", row.getByRole("alert"));
     await rm(inTheWay, { recursive: true });
 

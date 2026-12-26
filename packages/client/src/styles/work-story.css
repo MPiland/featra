@@ -83,9 +83,11 @@
 
 /* Why an action was refused, and what a merge couldn't remove, are sentences, not marks: they take a line of their own
    and wrap, so none of it is cut off (BUG-92, BUG-93). So does why Start, Stop or Resume was refused, wherever the
-   story's agent shows: its row, its card pane and its session's header (BUG-96). */
+   story's agent shows: its row, its card pane and its session's header (BUG-96). In a row, the box around the sentence
+   takes the whole line too. */
 .story-meta > .story-action:has(> :is([role="status"], [role="alert"])),
 .story-meta > .story-agent:has([role="alert"]),
+.story-meta > .story-action > :is([role="alert"], .meta[role="status"]),
 :is(.story-agent, .chat-head) > .story-stop > [role="alert"],
 .story-meta > .story-agent > [role="alert"] {
   flex: 1 1 100%;
@@ -100,8 +102,14 @@
   white-space: nowrap;
 }
 
-/* The agent's refusal goes under its name and buttons, which stay on one line: Stop and Resume's own box gives way, so
-   that the sentence is a part of the line around it. */
+/* The sentence goes under the name and buttons, which stay on one line: it comes last, also where a button follows it in
+   the page (Send back after Accept). Stop and Resume's own box gives way, so that it is a part of the line around it. */
+.story-meta > .story-action > :is([role="alert"], .meta[role="status"]),
+:is(.story-agent, .chat-head) > .story-stop > [role="alert"] {
+  order: 1;
+}
+
+.story-meta > .story-action:has(> :is([role="alert"], .meta[role="status"])),
 :is(.story-agent, .chat-head):has(> .story-stop > [role="alert"]),
 .story-meta > .story-agent:has(> [role="alert"]) {
   flex-wrap: wrap;

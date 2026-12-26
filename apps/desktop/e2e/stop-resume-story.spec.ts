@@ -6,7 +6,7 @@ import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat } from "./draft-chat.ts";
 import { git, project } from "./draft-project.ts";
-import { boxOf, refusalFits } from "./refusals.ts";
+import { boxOf, LONG_FOLDER, nameCell, refusalFits } from "./refusals.ts";
 import { awaitStoryWorktree } from "./story-worktree.ts";
 import { openView } from "./nav.ts";
 import { atReviewSize, uxShot } from "./ux-shot.ts";
@@ -19,7 +19,7 @@ import { atReviewSize, uxShot } from "./ux-shot.ts";
  */
 test("Watch a story session, Stop it and Resume it: read-only, Stopped with the stage kept, then on in the same session", async () => {
   const userData = await tempUserData();
-  const repo = await project();
+  const repo = await project(undefined, { folder: LONG_FOLDER });
   const bin = await standInClaude();
   let running: ElectronApplication | undefined;
   try {
@@ -85,8 +85,20 @@ test("Watch a story session, Stop it and Resume it: read-only, Stopped with the 
     try {
       await resume.click();
       await expect(row.getByRole("alert")).toContainText(id, { timeout: 30_000 });
-      await refusalFits({ app, page }, row, resume, before);
+      await refusalFits({ app, page }, nameCell(row), resume, before);
       await uxShot(page, "bug-96-resume-refused", row.getByRole("alert"));
+
+      // The same in its session's header.
+      await row.getByRole("button", { name: `Open the session of ${id}` }).click();
+      const head = session.locator(".chat-head");
+      const resumeHere = head.getByRole("button", { name: `Resume ${id}` });
+      const beforeHere = await boxOf(resumeHere);
+      await resumeHere.click();
+      await expect(head.getByRole("alert")).toContainText(id, { timeout: 30_000 });
+      await refusalFits({ app, page }, head, resumeHere, beforeHere);
+      await uxShot(page, "bug-96-resume-refused-session", head.getByRole("alert"));
+      await openView(page, "Work");
+      await page.getByRole("button", { name: "Shaping", exact: true }).click();
     } finally {
       await chmod(dirname(readOnly), 0o755);
       await chmod(readOnly, 0o644);
