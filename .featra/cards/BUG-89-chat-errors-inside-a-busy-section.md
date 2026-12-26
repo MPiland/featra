@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
-pr: null
+branch: claude/bug-96-refusals-readable
+pr: "187"
 created: 2026-12-23T03:00:00Z
 history:
   - at: 2026-12-23T03:00:00Z
@@ -31,14 +31,23 @@ message or file (`Composer.tsx:122`, `:145`), and Accept, Merge and Stop on a st
 
 ## Acceptance criteria
 
-- [ ] No error shown in a chat is inside a busy section, whichever part of the chat shows it
-- [ ] Tests still wait for a chat's first update before looking inside it
+- [x] No error shown in a chat is inside a busy section, whichever part of the chat shows it
+- [x] Tests still wait for a chat's first update before looking inside it
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [x] Make only the transcript busy, not the whole chat
+- [x] Move the tests' `findChat` to wait on the transcript
+- [x] Test an error from each part of a chat that is still loading
 
 ## Notes
 
 - Found in PR #178's re-review by reading the code, not with a screen reader. Making only the transcript busy would cover
   every case; the tests' `findChat` would then have to wait on it instead.
+- **Fixed that way.** The transcript is empty while it is busy, so no error can be in it then.
+- `chat-errors-loading.test.tsx` shows a refused message, file, Accept, Merge and Resume in a chat still loading; all
+  five were in a busy section before. Stop is the same component as Resume: a chat still loading offers it only for a
+  queued story, which isn't tested.
+- `findChat` waits once, as before, for the transcript instead of the chat. The two tests that read the chat's own busy
+  state read the transcript's now, and check that the error is in no busy section.
+- Not tried with a screen reader.
