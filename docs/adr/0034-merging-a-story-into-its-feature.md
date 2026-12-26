@@ -65,6 +65,10 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   again: with anything uncommitted besides the card, the worktree and its branch stay and the user is told. This also
   covers a PR merged on GitHub outside Featra, where nothing was checked before. `git worktree remove --force` only
   ever discards the card, which the feature branch has.
+- **An unfinished folder isn't merged.** (Amended 2026-12-26, BUG-98; the user's decision.) While the story's folder has
+  an unfinished rebase, merge, cherry-pick, revert, `git am` or bisect, every merge of it is refused with what to finish,
+  also when git lists the folder on no branch. If that can't be read, it is refused too. Auto-merge waits and tries
+  again on a timer, as nothing watched changes; it isn't a `StoryRefusal`, so it isn't told or recorded.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send

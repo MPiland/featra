@@ -35,6 +35,11 @@ PR #182 found them with real git.
 - [x] A remote that stays doesn't vouch for what a remote that is gone wrote under the same refs
 - [x] `GIT_CONFIG` in Featra's environment doesn't let a nested repository's filter run
 - [x] Ordinary clones, submodules and worktrees with nothing of their own still go with the folder
+- [x] Merge is refused while the story's folder has an unfinished merge or update, and says so: by hand, by the Dev Lead's tool and on its own, locally and through GitHub
+- [x] Nothing is merged, pushed or removed by that refusal, and the story merges on its own once the work is finished or cancelled
+- [x] When Featra can't read whether something is unfinished, Merge is refused and says so
+- [x] Abandoning a story in the middle of a rebase lists what its folder has, and removes the folder once confirmed
+- [x] A worktree elsewhere that can't be read, so nobody knows that it is gone, keeps the folder with its repository
 - [x] A regression test with real git fails before the fix for each
 
 ## Tasks
@@ -43,24 +48,39 @@ PR #182 found them with real git.
 - [x] Add a test for each guard of BUG-93 that nothing failed without
 - [x] Bring the walk through the folders under the look's time limit
 - [x] Split `nested-places.ts`, which is over 300 lines
+- [x] Refuse Merge while the story's folder isn't finished, and let auto-merge look again
+- [x] Add the tests that the review found missing for six guards
+- [x] Find the folder a rebase took off its branch, for Merge and Abandon
 
 ## Notes
 
 - **The story's own unfinished rebase or merge** is looked for like a nested one, right before every removal. Merge keeps
   the folder and both branches and names "the story itself". Abandon lists it, and asks again when it changed.
-- **Can a story in the middle of one be merged?** As before. After `git merge --autostash --no-commit`, or a rebase left
-  unfinished by `git checkout <branch>`, the story is on its branch with nothing uncommitted, so its commits merge. In the
-  middle of a rebase git lists the worktree on no branch, and Merge is refused with "STORY-1 has no folder of its own to
-  merge." Refusing both by name would be a product choice.
+- **Can a story in the middle of one be merged?** No: the user decided on 2026-12-26 that Merge is refused and says why,
+  "STORY-1 has an unfinished merge or update. Finish it first." That is a rebase, merge, cherry-pick, revert or `git am`
+  in the story's own folder. A bisect is refused too, in its own words. "STORY-1 has no folder of its own to merge." stays
+  for a story that really has none.
+- **Auto-merge** waits: it logs why once and tries again on a timer and when a session goes idle, since cancelling a merge
+  changes no file that Featra watches. Nothing is recorded on the card or told to the Dev Lead.
+- **Removal keeps the folder for all of these but a bisect,** also a merge, cherry-pick or revert with no file changed.
+  Little would be lost there, but Merge refuses them, so a removal only meets one that somebody has just begun.
+- **The check before the removal stays:** a turn can begin a merge after Merge looked.
 - **A worktree somewhere else** counts when its folder is there, or when it is gone but locked, as on a drive that isn't
-  plugged in. One that is simply gone doesn't.
+  plugged in. One that is simply gone doesn't. One that can't be read counts, since
+  that doesn't say it is gone.
 - **What is believed of a clone** now also needs the folder or URL in the clone's own log to stay. A clone from the network
   goes as before, also when its URL was changed.
 - **Gaps that stay:** a repository made with `git init` and a remote, or one that keeps no log, whose URL was changed
   without a fetch since. A repository elsewhere that borrows a nested one's commits (`git clone --shared` of it), or a
   checkout elsewhere whose `--separate-git-dir` is in the folder.
-- **Seen, not changed here:** abandoning a story in the middle of a rebase deletes its branch, but leaves its folder and
-  doesn't say so. The files in it aren't lost.
+- **Abandoning in the middle of a rebase** deleted the branch and left the folder, unsaid. Its files, its unfinished work
+  and the commits made there are now in the warning, and the folder goes once that is confirmed.
+- **A feature's own checkout** isn't checked: merging a feature doesn't remove it, and git refuses to move a branch over
+  files that are in the way.
 - **Seen, not changed here:** a junction in the folder to somewhere outside makes git leave the folder behind on Windows.
   The note says that it is still there. What the junction points to isn't touched.
-- **Every guard was undone on its own** (19 changes to the code), and a test failed each time.
+- **Guards undone on their own:** 19 at first, and a test failed each time. That wasn't every guard: the review found six
+  that no test needed. Each has one now, and so does what the review's first finding changed.
+- **More gaps that stay:** a worktree elsewhere looks gone while its drive isn't there, or after it was moved by hand, so
+  its repository can go. A clone's log expires, after 90 days by default; after that, nothing says where it came from, and
+  its refs are believed again when its URL was changed.

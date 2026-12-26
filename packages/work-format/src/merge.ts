@@ -38,6 +38,10 @@ export const MERGE_MESSAGES = {
   working: (id: string) => `${id} is working. Stop it or wait for its turn to end.`,
   dirty: (id: string, files: readonly string[]) =>
     `${id} has changes not committed yet: ${fileList(files)}. Commit them first.`,
+  /** Something git hasn't finished in the story's folder (BUG-98): changed files can be put aside in it. */
+  unfinished: (id: string) => `${id} has an unfinished merge or update. Finish it first.`,
+  searching: (id: string) => `${id} has an unfinished search through its commits. Finish it first.`,
+  folderUnread: (id: string) => `Couldn't check ${id}'s folder. Try again.`,
   stale: (id: string) => `${id}'s checks haven't passed on its latest commit yet.`,
   /** GitHub couldn't be read, so whether they passed isn't known (BUG-88). */
   unread: (id: string) => `Couldn't read ${id}'s checks. Try again.`,

@@ -143,6 +143,15 @@ async function readGit(paths: RepoPaths, baseBranch: string, { git, index }: Col
   return { paths, baseBranch, detected: false, trees, branches, sources };
 }
 
+/** The branches that the copies of each card name, by card ID. */
+export function cardBranchesOf(copies: readonly CardCopy[]): Map<string, string[]> {
+  const branches = new Map<string, string[]>();
+  for (const { card } of copies) {
+    if (card?.branch) branches.set(card.id, [...(branches.get(card.id) ?? []), card.branch]);
+  }
+  return branches;
+}
+
 /**
  * Every copy in the repository `dir` is in, or null when `dir` isn't a Featra project in git. With `reuse`, git's
  * part comes from that earlier scan, so only the files are read again.
@@ -214,16 +223,11 @@ export async function collect(dir: string, deps: CollectDeps, reuse?: GitState):
   const copies = read.flat();
   const heads = new Map(git.sources.map((s) => [locationKey(s.location), s.rev]));
 
-  const cardBranches = new Map<string, string[]>();
-  for (const c of copies) {
-    if (!c.card?.branch) continue;
-    cardBranches.set(c.card.id, [...(cardBranches.get(c.card.id) ?? []), c.card.branch]);
-  }
   const state = branchStateOf({
     baseBranch: config.baseBranch,
     worktrees: git.trees.map((t) => ({ path: t.path, branch: t.branch })),
     branches: git.branches,
-    cardBranches,
+    cardBranches: cardBranchesOf(copies),
   });
   return { paths, config, copies, state, roots, heads, headTexts, problems, git };
 }

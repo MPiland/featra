@@ -52,17 +52,28 @@ async function putAside() {
 const OWN = "the story itself (unfinished merge or update)";
 
 describe("a story whose own merge put its changes aside (BUG-98)", () => {
-  it.each([
-    ["before it was merged", false],
-    ["by a turn that ran while it was merged", true],
-  ])("merges, and keeps the whole folder and both branches, %s", async (_, meanwhile) => {
+  // Changed on purpose: it merged and kept the folder, until the user decided that Merge is refused (2026-12-26).
+  it("isn't merged when that was before", async () => {
     await start();
     await m.verified();
     w.repo.commit(w.tree, "its card");
     push();
     m.checked = m.tip(STORY_BRANCH);
-    if (meanwhile) m.onRetire = putAside;
-    else await putAside();
+    await putAside();
+    await expect(m.merges.merge(w.repo.main, "STORY-1")).rejects.toThrow(
+      "STORY-1 has an unfinished merge or update. Finish it first.",
+    );
+    expect(isMerged(parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1")))).toBe(false);
+    expect(w.repo.git(w.tree, "show", "MERGE_AUTOSTASH:work.txt")).toBe("changed");
+  });
+
+  it("keeps the whole folder and both branches when a turn did that while it was merged", async () => {
+    await start();
+    await m.verified();
+    w.repo.commit(w.tree, "its card");
+    push();
+    m.checked = m.tip(STORY_BRANCH);
+    m.onRetire = putAside;
     await expect(m.merges.merge(w.repo.main, "STORY-1")).resolves.toEqual({
       remains: [kept(w.tree, OWN), ...branchesStay],
     });

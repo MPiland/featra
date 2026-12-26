@@ -25,20 +25,26 @@ export const ABANDON_NOTES = {
 } as const;
 
 export function createAbandonGit(git: MergeGit) {
-  /**
-   * The commits on the story's branch at `tip` that go with it, newest first, as `<short commit> <subject>`, with the
-   * full commits in `shas`: those in no `feature` branch and on no remote-tracking branch but the story's own, which is
-   * deleted with it (review fix).
-   */
-  async function unpushed(top: string, tip: string, branch: string, feature: string | null) {
-    const not = ["--not", `--exclude=*/${branch}`, "--remotes", ...(feature ? [`refs/heads/${feature}`] : [])];
-    const out = (await git.must(top, ["log", "--format=%H %h %s", tip, ...not, "--"])).stdout;
-    const lines = out.split(/\r?\n/).filter(Boolean);
+  /** The commits `git log <args>` lists, newest first, as `<short commit> <subject>`, with the full ones in `shas`. */
+  async function log(root: string, args: string[]) {
+    const lines = (await git.must(root, ["log", "--format=%H %h %s", ...args, "--"])).stdout
+      .split(/\r?\n/)
+      .filter(Boolean);
     return {
       shas: lines.map((l) => l.split(" ")[0] ?? ""),
       commits: lines.map((l) => l.slice(l.indexOf(" ") + 1)),
     };
   }
+
+  /**
+   * The commits on the story's branch at `tip` that go with it: those in no `feature` branch and on no remote-tracking
+   * branch but the story's own, which is deleted with it (review fix).
+   */
+  const unpushed = (top: string, tip: string, branch: string, feature: string | null) =>
+    log(top, [tip, "--not", `--exclude=*/${branch}`, "--remotes", ...(feature ? [`refs/heads/${feature}`] : [])]);
+
+  /** The commits made in `folder` since git took it off its branch, which no branch or tag has (BUG-98). */
+  const offBranch = (folder: string) => log(folder, ["HEAD", "--not", "--branches", "--tags", "--remotes"]);
 
   /**
    * The remotes that have `branch`: a copy whose commits are all in `tip` goes with the branch; one with commits that
@@ -84,7 +90,7 @@ export function createAbandonGit(git: MergeGit) {
     return [...remains];
   }
 
-  return { unpushed, remoteCopies, deleteBranch, deleteCopies };
+  return { unpushed, offBranch, remoteCopies, deleteBranch, deleteCopies };
 }
 
 export type AbandonGit = ReturnType<typeof createAbandonGit>;

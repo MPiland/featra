@@ -25,7 +25,7 @@ const AT_ONCE = 8;
 /** What git needs to take a folder for a repository's own. */
 const GIT_DIR = ["head", "objects", "refs"] as const;
 
-const isGone = (err: unknown) => isRecord(err) && (err.code === "ENOENT" || err.code === "ENOTDIR");
+export const isGone = (err: unknown) => isRecord(err) && (err.code === "ENOENT" || err.code === "ENOTDIR");
 
 /** Once `signal` stops: what a file system that doesn't answer is waited for no longer than. */
 export const stopped = (signal: AbortSignal): Promise<void> =>

@@ -7,17 +7,23 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { runGit } from "../src/git-run.ts";
+import { findRepos } from "../src/nested-repos.ts";
 import { nestedWork } from "../src/nested-work.ts";
 import { cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 
 const drive = vi.hoisted(() => {
-  const state = { stop: new AbortController() };
+  const state = { stop: new AbortController(), answer: async () => {} };
   /** `ask`, but never answering for a path on the drive; the time is up as it is asked. */
   const waits = <T extends (...args: never[]) => unknown>(ask: T) =>
     ((...args: Parameters<T>) => {
       if (!String(args[0]).includes("no-answer")) return ask(...args);
       state.stop.abort();
-      return new Promise(() => {});
+      return new Promise((answer) => {
+        state.answer = async () => {
+          const got = await ask(...args);
+          answer(got);
+        };
+      });
     }) as T;
   return { state, waits };
 });
@@ -57,4 +63,18 @@ it("isn't waited for when a worktree in the folder names a repository there", as
     { path: "the rest of it", what: null, key: "unread" },
     { path: "tree", what: null, key: "unknown" },
   ]);
+});
+
+it("changes nothing in what was found by then when it answers after all", async () => {
+  const late = join(folder, "no-answer");
+  await mkdir(late);
+  repo.git(late, "init", "-q", "--bare");
+  const found = await findRepos(folder, drive.state.stop.signal);
+  const by = structuredClone(found);
+  await drive.state.answer();
+  // Whatever waited for that answer has run by the next turn of the event loop.
+  await new Promise((next) => {
+    setImmediate(next);
+  });
+  expect(found).toEqual(by);
 });
