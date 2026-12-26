@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-98-rare-lost-work
-pr: null
+pr: "184"
 created: 2026-12-26T04:04:11Z
 history:
   - at: 2026-12-26T04:04:11Z
