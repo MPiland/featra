@@ -4,6 +4,7 @@
  * real poller, settings, git and its hooks; only `gh`, the remote and the clock are stood in for.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { heldStory } from "@featra/work-format";
 import { pushHook, moreStories } from "./push-hook.ts";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
 import { comeBack, goWrong } from "./sign-in-trouble.ts";
@@ -55,8 +56,10 @@ describe("a push that hangs (BUG-97)", () => {
     w.clock.advance(120_000);
     await until(() => hook.count() === 1);
     const looks = (await w.callsOf("pr list")).length;
-    // Time enough for a second story's to look for its PR.
     for (let i = 0; i < 3; i++) await w.prs.refresh(w.repo.main);
+    // A second round would have read the project before these scans, and marked STORY-2 as opening before it looked.
+    for (let i = 0; i < 2; i++) await w.watches.scan(w.repo.main);
+    expect(prOf("STORY-2")?.opening).toBe(false);
     expect((await w.callsOf("pr list")).length).toBe(looks);
     expect(hook.count()).toBe(1);
     hook.release();
@@ -70,6 +73,14 @@ describe("a push that hangs (BUG-97)", () => {
     await w.move("In Review");
     expect(prOf()?.note).toBe("Couldn't send the story's branch to GitHub: it took more than 50 ms.");
     expect(w.remoteBranches()).not.toContain(STORY_BRANCH);
+  });
+
+  it("is ended at its limit after the user's click too, so the story can be merged", async () => {
+    await w.start({ yaml: "openStoryPrs: false\n", limits: { askMs: TEST_PROCESS_LIMIT_MS, pushMs: 50 } });
+    pushHook(w, { hold: true });
+    await w.move("In Review");
+    await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow("it took more than 50 ms.");
+    expect(w.prs.prOpening(w.repo.main, "STORY-1")).toBe(false);
   });
 });
 
@@ -140,6 +151,32 @@ describe("a push that fails again and again (BUG-97)", () => {
     expect(hook.count()).toBe(before);
     await w.move("In Review");
     expect(hook.count()).toBe(before + 1);
+  });
+
+  it("is tried at the next poll once the story is off hold", async () => {
+    const hook = await refused();
+    const at = w.clock.now().toISOString();
+    await w.repo.write(w.tree, heldStory(await w.read(), true, "user", at));
+    await nextPoll();
+    expect(hook.count()).toBe(4);
+    expect(prOf()?.note ?? null).toBeNull();
+    await w.repo.write(w.tree, heldStory(await w.read(), false, "user", at));
+    await w.settle();
+    await nextPoll();
+    expect(hook.count()).toBe(5);
+  });
+
+  it("goes on saying why while Featra tries again", async () => {
+    const hook = await refused();
+    w.repo.commit(w.tree, "Fixed");
+    hook.hold();
+    w.clock.advance(120_000);
+    await until(() => hook.count() === 5);
+    expect(prOf()?.opening).toBe(false);
+    expect(prOf()?.note).toMatch(/^Couldn't send the story's branch to GitHub/);
+    hook.release();
+    await w.settle();
+    expect((await w.read()).pr).toBe(PR);
   });
 
   it("starts afresh after Create PR", async () => {

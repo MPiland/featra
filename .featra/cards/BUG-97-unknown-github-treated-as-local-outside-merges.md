@@ -32,20 +32,20 @@ Found while fixing BUG-92 and in the review of PR #183.
 
 ## Acceptance criteria
 
-- [ ] While Featra can't tell if a repo is public, a story's and a bug's checks don't run here as if the project chose this computer
-- [ ] Abandoning a story with an open PR while signed out doesn't silently leave the PR open
-- [ ] A story moved into review while signed out gets its PR, or its card says that it needs one, once the user signs in
-- [ ] An owed PR survives a restart of Featra
-- [ ] A PR that couldn't be opened because GitHub was away is opened once GitHub answers, without a click
-- [ ] The user is told when GitHub stays out of reach while a story's PR is owed
+- [x] While Featra can't tell if a repo is public, a story's and a bug's checks don't run here as if the project chose this computer
+- [x] Abandoning a story with an open PR while signed out doesn't silently leave the PR open
+- [x] A story moved into review while signed out gets its PR, or its card says that it needs one, once the user signs in
+- [x] An owed PR survives a restart of Featra
+- [x] A PR that couldn't be opened because GitHub was away is opened once GitHub answers, without a click
+- [x] The user is told when GitHub stays out of reach while a story's PR is owed
 - [ ] When a story's PR couldn't be opened, the note on its card says why in plain words, not in the system's
-- [ ] When a story's or a bug's checks couldn't run, the note on its card says why in plain words, not in the system's
+- [x] When a story's or a bug's checks couldn't run, the note on its card says why in plain words, not in the system's
 - [ ] A regression test fails before the fix for each
 
 ## Tasks
 
-- [ ] Story PRs: the owed PR opens once GitHub answers, and Abandon says what it leaves open
-- [ ] Checks: a story's and a bug's wait while it isn't known where they run
+- [x] Story PRs: the owed PR opens once GitHub answers, and Abandon says what it leaves open
+- [x] Checks: a story's and a bug's wait while it isn't known where they run
 - [ ] The PR note and the checks note use BUG-103's plain words, once it is on main
 
 ## Notes
@@ -61,3 +61,9 @@ Found while fixing BUG-92 and in the review of PR #183.
   auto-merge tells the Dev Lead that the story has no PR. Once Create PR opens it, the story merges by itself.
 - **An owed PR while GitHub stays away:** only a line in the log says so.
 - `story-pr-open.ts` and `feature-pr.ts` say the project has no GitHub remote when git couldn't read the remotes.
+- **A push whose hook leaves a program running:** git doesn't end until that program does, so a push that reached GitHub can
+  count as timed out after 30 minutes. The PR then comes with the next try, which finds the commit there and pushes
+  nothing.
+- **Plain words for a PR note, what is left:** when git or `gh` itself refuses, the note still quotes the first line of what
+  it said, such as "HTTP 403: Resource not accessible". Only a file or a program in the way is said in plain words.
+- 2026-12-26: the user merged PR #191, the first part, with this card kept open for the second.

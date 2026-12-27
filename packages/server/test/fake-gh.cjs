@@ -236,7 +236,7 @@ if (first === "--version") {
   state.prs.push(pr);
   write(state);
   const head = { sha: tipOf(body.head) ?? undefined, repo: { full_name: `${OWNER}/${REPO}` } };
-  out({ number, html_url: pr.url, state: "open", draft: false, merged_at: null, head, base: { ref: pr.base } });
+  out({ number, html_url: pr.url, state: "open", draft: false, merged_at: null, head });
 } else if (first === "run" && second === "list") {
   const commit = flag("--commit");
   const limit = Number(flag("--limit") ?? 20);

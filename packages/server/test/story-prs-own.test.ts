@@ -6,10 +6,10 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { heldStory, mergedStory, serializeCard, type Card } from "@featra/work-format";
+import { heldStory, mergedStory, parseCard, serializeCard, type Card } from "@featra/work-format";
 import { PR_NOTES } from "../src/github-prs.ts";
 import { PR_REFUSALS } from "../src/story-pr-open.ts";
-import { moreStories, pushHook } from "./push-hook.ts";
+import { MORE, moreStories, pushHook } from "./push-hook.ts";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
 import { comeBack } from "./sign-in-trouble.ts";
 import { FEATURE_BRANCH, prWorld, STORY_BRANCH, storyCard } from "./story-prs-world.ts";
@@ -117,7 +117,7 @@ describe("a PR the user opened from the story's branch (BUG-97)", () => {
   });
 });
 
-const held = () => heldStory(storyCard("In Review"), true, "user", AT);
+const held = (extra: Partial<Card> = {}) => heldStory(storyCard("In Review", extra), true, "user", AT);
 
 describe("a story that stops being owed a PR as it opens (BUG-97)", () => {
   const changes: Record<string, () => { file: string; text: string }> = {
@@ -148,6 +148,24 @@ describe("a story that stops being owed a PR as it opens (BUG-97)", () => {
     await nextPoll();
     expect(hook.count()).toBe(1);
     expect(await opened()).toEqual([]);
+  });
+
+  it("gets none, and no note, when that was while another story's was being sent", async () => {
+    await w.start({ status: "In Review", gh: { signedIn: false } });
+    const trees = await moreStories(w);
+    await w.settle();
+    const hook = pushHook(w, { hold: true });
+    await comeBack(w.gh, w.detection);
+    w.clock.advance(120_000);
+    await until(() => hook.count() === 1);
+    await w.gh.change((s) => void s.prs.push({ ...theirs(FEATURE_BRANCH), head: MORE["STORY-2"] }));
+    await w.repo.write(trees["STORY-2"], held({ id: "STORY-2", branch: MORE["STORY-2"] }));
+    await w.repo.write(trees["STORY-3"], storyCard("In Progress", { id: "STORY-3", branch: MORE["STORY-3"] }));
+    hook.release();
+    await w.settle();
+    expect(hook.count()).toBe(1);
+    expect(parseCard(await w.repo.read(trees["STORY-2"], "STORY-2")).pr).toBeNull();
+    expect(prOf("STORY-3")?.note ?? null).toBeNull();
   });
 
   it("isn't given the PR on its card when it was merged as GitHub opened it", async () => {
