@@ -15,7 +15,16 @@ import {
   type PrStatus,
 } from "@featra/work-format";
 import { readGithubRemote } from "./github-detect.ts";
-import { createPr, openPrFor, pushStory, readPrAt, PR_NOTES, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
+import {
+  createPr,
+  openPrFor,
+  pushStory,
+  readPrAt,
+  thrownNote,
+  PR_NOTES,
+  type FoundPr,
+  type GithubPrDeps,
+} from "./github-prs.ts";
 import type { CardLane } from "./card-lane.ts";
 import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -69,7 +78,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     try {
       pr = await openFor(dir, look);
     } catch (err) {
-      pr = `${PR_NOTES.open}: ${err instanceof Error ? err.message : String(err)}`;
+      pr = thrownNote(PR_NOTES.open, err, look.card.id, deps.log);
     }
     opening.delete(key);
     if (typeof pr === "string") notes.set(key, pr);

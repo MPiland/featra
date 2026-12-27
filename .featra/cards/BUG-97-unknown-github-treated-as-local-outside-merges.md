@@ -12,7 +12,7 @@ model: null
 reasoning: high
 sessions: []
 branch: claude/bug-97-github-out-of-reach
-pr: null
+pr: https://github.com/MPiland/featra/pull/191
 created: 2026-12-24T16:00:00Z
 history:
   - at: 2026-12-24T16:00:00Z

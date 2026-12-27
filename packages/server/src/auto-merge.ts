@@ -33,12 +33,11 @@ import type { ChatManager } from "./chat-manager.ts";
 import type { Timers } from "./inbox.ts";
 import { tellLead } from "./merge-request.ts";
 import { createMergeRetry } from "./merge-retry.ts";
-import { MergeWait } from "./merge-route.ts";
+import { FolderWait, MergeWait } from "./merge-route.ts";
 import type { TriedAt } from "./not-merged-record.ts";
 import { watchProjects } from "./project-watch.ts";
 import { sessionBusy, StoryRefusal, type StoryMerge } from "./story-merge.ts";
 import { keyOf } from "./story-prs-seen.ts";
-import { FolderWait } from "./story-unfinished.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
 export interface AutoMergeDeps {

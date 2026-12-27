@@ -11,6 +11,7 @@ import { parseCard, setStatus, type Card } from "@featra/work-format";
 import { createAllowedProjects, type AllowedProjects } from "../src/allowed-projects.ts";
 import type { CardLane } from "../src/card-lane.ts";
 import { createCheckSettings, type CheckSettings } from "../src/check-settings.ts";
+import type { RemoteLimits } from "../src/git-remote.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createStoryEnding, type StoryEnding } from "../src/story-ending.ts";
 import { createStoryPrs, type StoryPrs } from "../src/story-prs.ts";
@@ -40,6 +41,8 @@ export interface PrStartOptions {
   remoteName?: string;
   /** How long `gh` may take; none by default (`FAKE_GH_TIMEOUT_MS`). */
   ghTimeoutMs?: number;
+  /** The time limits of what Featra sends by itself; the server's own by default. */
+  limits?: RemoteLimits;
 }
 
 export interface PrWorld {
@@ -61,6 +64,8 @@ export interface PrWorld {
   /** What the settings' detection of GitHub runs and logs (BUG-92). */
   detection: Detection;
   allowed: AllowedProjects;
+  /** What the PRs logged. */
+  logs: string[];
   start: (options?: PrStartOptions) => Promise<void>;
   /** The story's status changes in its worktree, as a session's report would write it, and everything settles. */
   move: (status: string, extra?: Partial<Card>) => Promise<void>;
@@ -129,6 +134,7 @@ export function prWorld(): PrWorld {
     status = "In Progress",
     remoteName = "origin",
     ghTimeoutMs = FAKE_GH_TIMEOUT_MS,
+    limits,
   }: PrStartOptions = {}) => {
     const { repo } = w;
     await writeFile(join(repo.main, ".featra", "config.yaml"), `version: 1\n${yaml}`);
@@ -155,8 +161,9 @@ export function prWorld(): PrWorld {
         settings: w.settings,
         now: w.clock.now,
         timers: w.clock.timers,
-        log: () => {},
+        log: (message) => void w.logs.push(message),
         ending: w.ending,
+        limits,
         lane: w.prLane,
         onMerged: async (dir, id) => w.onMerged?.(dir, id),
         ...deps,
@@ -180,6 +187,7 @@ export function prWorld(): PrWorld {
     await w.repo.write(w.repo.main, card("FEAT-1", "feature", null, "active"));
     await w.repo.write(w.repo.main, storyCard("Ready"));
     w.repo.commit(w.repo.main, "plan");
+    w.logs = [];
     w.allowed = createAllowedProjects();
     w.detection = newDetection();
     w.clock = manualClock(Date.parse("2026-11-12T10:00:00Z"));

@@ -1,15 +1,17 @@
 /**
- * Opening a story's PR (STORY-11): its branch pushed (never forced) and its PR opened against the feature branch, or an
- * open PR from the branch adopted instead. Recording it on the card is the caller's, in the card lane.
+ * Opening a story's PR (STORY-11): an open PR from its branch adopted, else the branch pushed (never forced) and a PR
+ * opened against the feature branch. Recording it on the card is the caller's, in the card lane.
  */
 import { checksApply, GITHUB_COPY, prContent } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
+import { runGit, type Run } from "./git-run.ts";
 import { readGithubRemote } from "./github-detect.ts";
 import {
   branchTip,
   closedPrAt,
   createPr,
   openPrFor,
+  openPrsFrom,
   pushStory,
   PR_NOTES,
   type FoundPr,
@@ -28,20 +30,22 @@ export const STOPPED = Symbol("stopped");
 
 export interface OpenOptions {
   /**
-   * Featra opens it by itself, not the user's click (BUG-97): only while the story is owed one, and not when GitHub has
-   * a closed or merged PR for the same commits, or can't say.
+   * Featra opens it by itself, not the user's click (BUG-97): only while the story is owed one, and not when its branch
+   * has an open PR into another branch, or a closed or merged one for the same commits, or GitHub can't say.
    */
   own: boolean;
   /** Whether to stop before the next step that changes GitHub. */
   stopped: () => boolean;
+  /** How git reaches the remote; as any other git by default. */
+  run?: (dir: string, args: string[]) => Promise<Run>;
 }
 
-/** Pushes and opens (or adopts) story `id`'s PR: the PR, null when it has one already, else why not. */
+/** Opens (or adopts) story `id`'s PR: the PR, null when it has one already, else why not. */
 export async function openStoryPr(
   scanDir: (dir: string) => Promise<Scan | null>,
   dir: string,
   id: string,
-  { own, stopped }: OpenOptions,
+  { own, stopped, run = (cwd, args) => runGit(deps.gitCommand ?? "git", cwd, args) }: OpenOptions,
   deps: GithubPrDeps,
 ): Promise<FoundPr | string | null | typeof STOPPED> {
   const scan = await scanDir(dir);
@@ -56,19 +60,45 @@ export async function openStoryPr(
   const remote = await readGithubRemote(dir, deps.gitCommand);
   if (remote === undefined) return PR_NOTES.remotes;
   if (!remote) return GITHUB_COPY.noRemote;
-  const from = { head: card.branch, base, repo: remote.repo };
+  const from = { head: card.branch, repo: remote.repo };
+
+  /** The PR the story has on GitHub already, or why Featra opens none by itself beside one; null when it may. */
+  async function there(): Promise<FoundPr | string | null> {
+    if (!own) return (await openPrFor(dir, { ...from, base }, deps)) ?? null;
+    const open = await openPrsFrom(dir, from, deps);
+    const right = open?.find((pr) => pr.base === base);
+    if (right) return right;
+    const other = open?.[0];
+    if (other?.base) return PR_NOTES.elsewhere(other.number, other.base);
+    return open === undefined || other ? PR_NOTES.unread : null;
+  }
+  /** Whether it is still to be opened: for Featra's own, on the card and the settings as they are now. */
+  const over = async () => {
+    if (stopped()) return true;
+    if (!own) return false;
+    const now = await scanDir(dir);
+    return stopped() || !now || !followedOf(now, id)?.owed;
+  };
+
+  // Looked for before the push, which GitHub refuses when a PR's branch is ahead of the story's.
+  const had = await there();
+  if (had !== null) return had;
   if (own) {
-    const open = await openPrFor(dir, from, deps);
     const tip = await branchTip(dir, card.branch, deps);
-    const closed = open === null && tip ? await closedPrAt(dir, { ...from, tip }, deps) : false;
-    if (open === undefined || closed === undefined) return PR_NOTES.unread;
+    const closed = tip ? await closedPrAt(dir, { ...from, tip }, deps) : false;
+    if (closed === undefined) return PR_NOTES.unread;
     if (closed) return PR_NOTES.closed;
   }
-  if (stopped()) return STOPPED;
-  const pushed = await pushStory(found.root, remote, base, card.branch, deps);
+  let gone = false;
+  const send = async (cwd: string, args: string[]): Promise<Run> => {
+    if (args[0] === "push" && (await over())) gone = true;
+    return gone ? { code: 1, stdout: "", stderr: "" } : run(cwd, args);
+  };
+  const pushed = await pushStory(found.root, remote, base, card.branch, deps, send);
+  if (gone || stopped()) return STOPPED;
   if (pushed !== null) return pushed;
-  const open = await openPrFor(dir, from, deps);
-  if (open) return open;
-  if (stopped()) return STOPPED;
+  const since = await there();
+  if (since !== null) return since;
+  if (await over()) return STOPPED;
   return createPr(dir, { base, head: card.branch, ...prContent(card) }, deps);
 }

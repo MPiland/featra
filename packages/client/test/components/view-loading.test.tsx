@@ -1,4 +1,7 @@
-/** BUG-85: a card's pane, a feature's review and a chat are busy until their first update, and show its content with it. */
+/**
+ * BUG-85: a card's pane, a feature's review and a chat's transcript are busy until their first update, and show its
+ * content with it.
+ */
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CARD_COPY } from "../../src/card-pane.ts";
@@ -18,6 +21,12 @@ const cards = {
 };
 /** Clicks without waiting, so the view is seen before its first update. */
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+/** The open chat, its transcript still busy. */
+const loadingChat = () => {
+  const chat = screen.getByRole("region", { name: "Developer" });
+  expect(within(chat).getByRole("log", { name: CHAT_COPY.transcript, busy: true })).toBeTruthy();
+  return chat;
+};
 
 describe("a view while its first update is on its way (BUG-85)", () => {
   it("shows a card's pane busy, saying Loading, until the card lands", async () => {
@@ -45,12 +54,12 @@ describe("a view while its first update is on its way (BUG-85)", () => {
     expect(review.textContent).toContain("Delegation");
   });
 
-  it("shows a chat busy until its log lands", async () => {
+  it("shows a chat's transcript busy until its log lands", async () => {
     const app = renderApp();
     await startChat(app, "Fix the login");
     await app.user.click(within(sidebar()).getByRole("button", { name: "Work" }));
     fireEvent.click(document.querySelector<HTMLElement>('.chat-row[data-chat="chat-1"]')!);
-    const loading = screen.getByRole("region", { name: "Developer", busy: true });
+    const loading = loadingChat();
     expect(within(loading).queryByText("Fix the login")).toBeNull();
     const chat = await findChat("Developer");
     expect(chat).toBe(loading);
@@ -64,9 +73,11 @@ describe("a view while its first update is on its way (BUG-85)", () => {
     // The server hasn't sent the chat yet.
     app.chats.bridge.watch = () => () => {};
     await app.user.click(document.querySelector<HTMLElement>('.chat-row[data-chat="chat-1"]')!);
-    const chat = screen.getByRole("region", { name: "Developer", busy: true });
+    const chat = loadingChat();
     await app.user.click(await within(chat).findByRole("button", { name: CHAT_COPY.browserTools }));
-    expect((await within(chat).findByRole("alert")).textContent).toBe("The chat has ended.");
-    expect(chat.getAttribute("aria-busy")).toBe("false");
+    const alert = await within(chat).findByRole("alert");
+    expect(alert.textContent).toBe("The chat has ended.");
+    expect(alert.closest('[aria-busy="true"]')).toBeNull();
+    expect(loadingChat()).toBe(chat);
   });
 });

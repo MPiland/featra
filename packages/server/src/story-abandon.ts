@@ -27,7 +27,7 @@ import {
 } from "@featra/work-format";
 import { createAbandonGit, type RemoteCopy } from "./abandon-git.ts";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
 import type { ChatManager } from "./chat-manager.ts";
@@ -53,8 +53,8 @@ export interface StoryAbandonDeps extends GithubPrDeps {
   ending?: StoryEnding;
   /** What the Inbox says of the story's merge on GitHub, which goes with it. */
   outside?: Pick<OutsideMerges, "drop">;
-  /** Resolves once no PR of story `id` is being opened (story-prs.ts), so Abandon closes one just opened (BUG-97). */
-  prSettled?: (dir: string, id: string) => Promise<void>;
+  /** Stops the opening of story `id`'s PR; once it is over, Abandon sees one just opened (story-prs.ts, BUG-97). */
+  stopOpening?: (dir: string, id: string) => Promise<void>;
   write?: (file: string, text: string) => Promise<void>;
   /** The platform's git, which a test may stand in for. */
   gitRun?: typeof runGit;
@@ -113,7 +113,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
     if (!scan || !config) throw new ApiError(ABANDON_MESSAGES.gone);
-    const refusal = abandonRefusal(found?.owned, id, config, found?.root != null);
+    const refusal = awayFor(scan, id) ?? abandonRefusal(found?.owned, id, config, found?.root != null);
     if (refusal !== null || !found) throw new ApiError(refusal ?? ABANDON_MESSAGES.gone);
     const { card, owner, path } = found.owned;
     const top = scan.collected.paths.top;
@@ -211,7 +211,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   /** Abandons story `id`, as the user confirmed with the warning's `token`: its card kept as Cancelled, or deleted. */
   const abandon = (dir: string, id: string, { keep, token }: { keep: boolean; token: string }) =>
     ending.hold(dir, id, "abandon", async () => {
-      await deps.prSettled?.(dir, id);
+      await deps.stopOpening?.(dir, id);
       await look(dir, id);
       const session = await stopTurn(dir, id);
       const seen = await look(dir, id);

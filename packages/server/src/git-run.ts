@@ -29,6 +29,18 @@ const REPO_OVERRIDES = [
   "GIT_CONFIG",
 ];
 
+/**
+ * What keeps a git that Featra runs by itself from asking anyone anything: no prompt, no sign-in window (Git Credential
+ * Manager's, or an askpass program's). It then fails, and says why.
+ */
+export const NO_PROMPTS = {
+  GIT_TERMINAL_PROMPT: "0",
+  GCM_INTERACTIVE: "never",
+  // Set and empty, it also keeps git from the programs `core.askPass` and `SSH_ASKPASS` name.
+  GIT_ASKPASS: "",
+  SSH_ASKPASS_REQUIRE: "never",
+} as const;
+
 export function gitEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   for (const key of REPO_OVERRIDES) delete env[key];

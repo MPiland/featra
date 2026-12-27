@@ -6,7 +6,7 @@
  * programs there first, and can't start one in a folder whose path is longer than 260 characters.
  */
 import { homedir } from "node:os";
-import type { GitOptions, Run } from "./git-run.ts";
+import { NO_PROMPTS, type GitOptions, type Run } from "./git-run.ts";
 import type { Config } from "./received.ts";
 
 export type Git = (root: string, args: string[], options?: GitOptions) => Promise<Run>;
@@ -46,7 +46,7 @@ const QUIET = {
   // Settings given with `git -c` to a git that started Featra: they would win over those here.
   GIT_CONFIG_PARAMETERS: "",
   GIT_OPTIONAL_LOCKS: "0",
-  GIT_TERMINAL_PROMPT: "0",
+  ...NO_PROMPTS,
   // A partial clone would fetch what it lacks.
   GIT_NO_LAZY_FETCH: "1",
   GIT_ALLOW_PROTOCOL: "none",

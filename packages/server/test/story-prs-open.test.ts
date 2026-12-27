@@ -204,7 +204,9 @@ describe("a story moving into review (AC2)", () => {
   it("doesn't adopt a fork's branch of the same name, or a PR into another branch", async () => {
     const fork = { number: 14, url: "https://github.com/acme/app/pull/14", head: STORY_BRANCH, base: FEATURE_BRANCH };
     const elsewhere = { number: 15, url: "https://github.com/acme/app/pull/15", head: STORY_BRANCH, base: "main" };
+    // By a click: Featra opens no second PR by itself (story-prs-own.test.ts, BUG-97).
     await w.start({
+      yaml: "openStoryPrs: false\n",
       gh: {
         prs: [
           { ...fork, headOwner: "someone", state: "OPEN" },
@@ -214,6 +216,7 @@ describe("a story moving into review (AC2)", () => {
       },
     });
     await w.move("In Review");
+    await w.prs.createPr(w.repo.main, "STORY-1");
     expect(await w.callsOf("pr list")).toContainEqual(
       expect.arrayContaining(["--head", STORY_BRANCH, "--base", FEATURE_BRANCH]),
     );

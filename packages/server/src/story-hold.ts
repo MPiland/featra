@@ -6,7 +6,7 @@
  */
 import { heldStory, HOLD_MESSAGES, holdRefusal, serializeCard, toIso } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -25,7 +25,9 @@ export function createStoryHold({ scan: scanDir, now, lane = createCardLane() }:
         const scan = await scanDir(dir);
         const found = ownedIn(scan, id);
         const root = found?.root ?? null;
-        const refusal = scan ? holdRefusal(found?.owned, id, scan.collected.config, root !== null) : HOLD_MESSAGES.gone;
+        const refusal =
+          awayFor(scan, id) ??
+          (scan ? holdRefusal(found?.owned, id, scan.collected.config, root !== null) : HOLD_MESSAGES.gone);
         if (refusal !== null) throw new ApiError(refusal);
         if (!found || root === null) throw new ApiError(HOLD_MESSAGES.readOnly);
         const card = found.owned.card;

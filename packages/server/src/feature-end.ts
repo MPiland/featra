@@ -26,7 +26,7 @@ import { createFeatureAccept } from "./feature-accept.ts";
 import { createFeatureApprovals } from "./feature-approvals.ts";
 import { createFeatureChecks } from "./feature-checks.ts";
 import { createFeatureFacts } from "./feature-facts.ts";
-import { lookAt, type FeatureLook } from "./feature-look.ts";
+import { needLook, type FeatureLook } from "./feature-look.ts";
 import { createFeatureMerge } from "./feature-merge.ts";
 import { createFeaturePrs } from "./feature-pr.ts";
 import { createFeatureRefresh, keyOf, waitingIn, type UatNote } from "./feature-refresh.ts";
@@ -152,11 +152,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
   const projects = watchProjects(allowed, watchProject, log, "Features");
 
   /** Feature `id` in progress with its branch, read fresh; throws why not. */
-  async function featureOf(dir: string, id: string): Promise<FeatureLook> {
-    const look = await lookAt(git, await scanDir(dir), id);
-    if (!look) throw new ApiError(FEATURE_END_MESSAGES.noBranch(id));
-    return look;
-  }
+  const featureOf = async (dir: string, id: string): Promise<FeatureLook> => needLook(git, await scanDir(dir), id);
 
   return {
     /**

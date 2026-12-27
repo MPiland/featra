@@ -8,6 +8,7 @@ import { CANCELLED, heldStory, mergedStory } from "@featra/work-format";
 import { PR_NOTES } from "../src/github-prs.ts";
 import { openStoryPr } from "../src/story-pr-open.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
+import { MORE, moreStories } from "./push-hook.ts";
 import { comeBack, goWrong, OFFLINE } from "./sign-in-trouble.ts";
 import { FEATURE_BRANCH, prWorld, STORY_BRANCH, storyCard } from "./story-prs-world.ts";
 
@@ -191,19 +192,14 @@ describe("a story owed no PR (BUG-97)", () => {
 describe("several stories owed a PR at the first read (BUG-97)", () => {
   it("get theirs one after another, and one that fails holds up none", async () => {
     // STORY-2's remote branch has a commit its own lacks, so its push is refused.
-    const branches = { "STORY-2": "featra/story-2-more", "STORY-3": "featra/story-3-last" };
     await w.start({ status: "In Review", gh: { signedIn: false } });
-    const trees = Object.entries(branches).map(([id, branch]) => {
-      const tree = w.repo.worktree(branch, id.toLowerCase(), FEATURE_BRANCH);
-      return { id, branch, tree };
-    });
-    for (const { id, branch, tree } of trees) await w.repo.write(tree, storyCard("In Review", { id, branch }));
+    await moreStories(w);
     await w.repo.commitOn(FEATURE_BRANCH, async () => {}, "elsewhere");
-    w.repo.git(w.repo.main, "push", "-q", "origin", `${FEATURE_BRANCH}:${branches["STORY-2"]}`);
+    w.repo.git(w.repo.main, "push", "-q", "origin", `${FEATURE_BRANCH}:${MORE["STORY-2"]}`);
     await comeBack(w.gh, w.detection);
     await nextPoll();
     const { prs } = await w.gh.load();
-    expect(prs.map((p) => p.head).toSorted()).toEqual([STORY_BRANCH, branches["STORY-3"]].toSorted());
+    expect(prs.map((p) => p.head).toSorted()).toEqual([STORY_BRANCH, MORE["STORY-3"]].toSorted());
     expect(prOf("STORY-2")?.note).toMatch(/^Couldn't send the story's branch to GitHub/);
   });
 });

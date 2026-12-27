@@ -74,6 +74,12 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   refused with the reason. After a restart in the middle of a rebase there is no such pick, and the Dev Lead isn't told
   until it ends. What was told is forgotten when the story stops being ready, so if it is ready again at the same commit,
   the Dev Lead is told the same reason again.
+- **A missing folder is named.** (Amended 2026-12-26, BUG-102.) Git keeps a worktree whose folder was deleted, or whose
+  drive is away, and its branch stays taken. The merge waits and says which folder is missing and what to do: bring it
+  back, or, if it is gone for good, run `git worktree remove` for it, which also drops what is staged or unfinished there.
+  Featra never does that itself. Only a folder that isn't there counts, not one that can't be read. With auto-merge on
+  the Dev Lead is told once, for the feature's folder and the story's own. A story merged on GitHub while the feature's
+  folder is missing isn't settled yet, and an Inbox item says why.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send

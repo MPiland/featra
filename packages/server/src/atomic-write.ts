@@ -14,8 +14,14 @@ export interface AtomicIo {
   pause?: (ms: number) => Promise<unknown>;
 }
 
+/** How the names `tempFor` gives end. */
+export const TEMP_SUFFIX = ".featra-tmp";
+
+/** The names `tempFor` gives, for git to leave out (`excludeInGit`). */
+export const TEMP_FILES = `.*${TEMP_SUFFIX}`;
+
 /** The temporary file `writeAtomic` writes before it replaces `file`. */
-export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}.featra-tmp`);
+export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}${TEMP_SUFFIX}`);
 
 /**
  * Writes `text` (as UTF-8) to `file` through a temporary file in the same folder. A rename that Windows refuses because a scan

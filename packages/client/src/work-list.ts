@@ -68,6 +68,8 @@ export const WORK_COPY = {
   staleDetail: (where: string, owner: string) => `Changed in ${where}. The card is owned by ${owner}.`,
   apply: "Apply to owner",
   discard: "Discard",
+  dismiss: "Dismiss",
+  dismissOf: (id: string) => `Dismiss ${id}'s message`,
   problems: "Some cards can't be shown",
   bugs: (n: number) => (n === 1 ? "1 open bug" : `${n} open bugs`),
   addedLater: "added",

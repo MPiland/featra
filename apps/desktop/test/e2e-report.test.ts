@@ -100,7 +100,7 @@ describe("each platform's e2e report proves criteria with the others (STORY-63)"
         return true;
       },
     });
-    const pr = { number: 1, url: "https://github.com/o/r/pull/1", head: HEAD, repo: "o/r" };
+    const pr = { number: 1, url: "https://github.com/o/r/pull/1", head: HEAD, repo: "o/r", base: "main" };
     await proven.read(gh.bin, card, config, { ...pr, status: { state: "open", checks: "failing" } });
 
     // Each proven criterion keeps the run that proved it (STORY-69); the one that failed on macOS has none.

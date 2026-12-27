@@ -7,6 +7,7 @@
  * the write is refused as if that checkout had been found first.
  */
 import { ApiError } from "./api-error.ts";
+import { needFolder } from "./folder-missing.ts";
 import { failed, failedRun, GIT_BUSY, lockHeld, saysBusy, type Run } from "./git-run.ts";
 
 /** What `place` runs: the platform's git, a git that moves something (ADR 0066), and the reads it needs. */
@@ -53,7 +54,8 @@ const isAncestor = async (g: PlaceGit, top: string, a: string, b: string) =>
  * changed, when git refuses (local changes in the way) or the branch moved meanwhile. When `bare`, a checkout that has
  * the branch is "checkedOut" and left alone. A checkout of the branch made while it moved, whose files aren't
  * `commit`'s, has the branch moved back and the write refused the same way (BUG-77); when the branch can't be moved
- * back, and hasn't moved on from `commit` since, it throws. Once moved, the Work list's watches are told before it
+ * back, and hasn't moved on from `commit` since, it throws, as it does when the checkout's folder is missing (BUG-102).
+ * Once moved, the Work list's watches are told before it
  * returns (ADR 0066).
  */
 export async function place(
@@ -83,6 +85,7 @@ export async function place(
     throw failed(`git update-ref (moving ${branch} back from under a checkout at ${late})`, back);
   }
   if (bare) return "checkedOut";
+  needFolder(checkout);
   if ((await g.commitOf(checkout, "HEAD")) !== old) return "busy";
   const ff = ["merge", "--ff-only", "--no-stat", "--quiet", commit];
   const forwarded = await g.move(checkout, ff);

@@ -7,6 +7,7 @@ import {
   bucketsVerdict,
   CHECK_FIELDS,
   githubPrUrl,
+  isRecord,
   PR_FIELDS,
   readPr,
   safeBranch,
@@ -15,7 +16,8 @@ import {
 } from "@featra/work-format";
 import { ghJson, ghRead, runGh, type GhOptions } from "./gh-run.ts";
 import type { GithubRemote } from "./github-detect.ts";
-import { runGit } from "./git-run.ts";
+import { runGit, type Run } from "./git-run.ts";
+import { plainError } from "./plain-error.ts";
 
 export interface GithubPrDeps {
   gitCommand?: string;
@@ -32,10 +34,15 @@ export const PR_NOTES = {
   branch: "The story's branch name isn't safe to send to GitHub.",
   push: "Couldn't send the story's branch to GitHub",
   open: "Couldn't open the PR",
+  /** GitHub has it, but the story's card file couldn't be written: the next try finds it there. */
+  unrecorded: "The PR is open on GitHub, but it couldn't be put on the story's card",
   remotes: "Couldn't read the project's git remotes. Try again.",
   /** Featra opens none by itself while it can't tell whether there is one (BUG-97). */
   unread: "Couldn't read the story's PRs on GitHub. Trying again.",
   closed: "Its PR was closed or merged on GitHub, so Featra didn't open another.",
+  /** Its branch has an open PR the user opened into another branch: whether to open a second is theirs to say. */
+  elsewhere: (number: number, base: string) =>
+    `Its branch has PR #${number} into ${base}, so Featra didn't open another.`,
   behind: "The PR has commits the story's branch doesn't. Bring them into the branch to send it again.",
 } as const;
 
@@ -48,6 +55,12 @@ function why(text: string): string {
   return lines.find((l) => /^(error|fatal):/.test(l)) ?? lines[0] ?? "";
 }
 export const because = (what: string, said: string) => (why(said) ? `${what}: ${why(said)}` : `${what}.`);
+/** `what` for the card and why `err` was thrown, in plain words. The system's own words go to the log, with `id`. */
+export function thrownNote(what: string, err: unknown, id: string, log?: (message: string) => void): string {
+  const { message, detail = message } = plainError(err);
+  log?.(`${id}: ${what}: ${detail}`);
+  return `${what}. ${message}`;
+}
 export const ghOptions = (deps: GithubPrDeps): GhOptions => ({
   gh: deps.ghCommand,
   timeoutMs: deps.ghTimeoutMs,
@@ -57,7 +70,7 @@ export const ghOptions = (deps: GithubPrDeps): GhOptions => ({
 /**
  * Pushes the story's branch from its worktree to the project's GitHub remote, and first the feature branch when the
  * remote doesn't have it yet (the PR needs its base there). Never forced, and nothing is sent when the remote has the
- * branch at the same commit already. Null once it is there, else why not.
+ * branch at the same commit already. Null once it is there, else why not. `remotely` is how git reaches the remote.
  */
 export async function pushStory(
   worktree: string,
@@ -65,21 +78,22 @@ export async function pushStory(
   base: string,
   branch: string,
   { gitCommand = "git" }: GithubPrDeps = {},
+  remotely: (dir: string, args: string[]) => Promise<Run> = (dir, args) => runGit(gitCommand, dir, args),
 ): Promise<string | null> {
   if (!safeBranch(base) || !safeBranch(branch)) return PR_NOTES.branch;
   const [baseRef, ref] = [`refs/heads/${base}`, `refs/heads/${branch}`];
-  const listed = await runGit(gitCommand, worktree, ["ls-remote", remote.name, baseRef, ref]);
+  const listed = await remotely(worktree, ["ls-remote", remote.name, baseRef, ref]);
   if (listed.code !== 0) return because(PR_NOTES.push, listed.stderr);
   // Each line is a commit, a tab and the ref at it.
   const there = new Map<string | undefined, string | undefined>();
   for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
   if (!there.has(baseRef)) {
-    const pushed = await runGit(gitCommand, worktree, ["push", remote.name, `${baseRef}:${baseRef}`]);
+    const pushed = await remotely(worktree, ["push", remote.name, `${baseRef}:${baseRef}`]);
     if (pushed.code !== 0) return because(PR_NOTES.push, pushed.stderr);
   }
   const tip = await branchTip(worktree, branch, { gitCommand });
   if (tip !== null && there.get(ref) === tip) return null;
-  const pushed = await runGit(gitCommand, worktree, ["push", "-u", remote.name, branch]);
+  const pushed = await remotely(worktree, ["push", "-u", remote.name, branch]);
   return pushed.code === 0 ? null : because(PR_NOTES.push, pushed.stderr);
 }
 
@@ -107,6 +121,23 @@ export async function openPrFor(
   const answer = await ghJson(dir, args, ghOptions(deps), listOf);
   if (answer === null) return undefined;
   return answer.map(readPr).find((found) => found?.repo === pr.repo) ?? null;
+}
+
+/** The open PRs from `head` in the project's own repository, each with the branch it goes into (null when not given); undefined when `gh` couldn't tell. */
+export async function openPrsFrom(
+  dir: string,
+  { head, repo }: { head: string; repo: string },
+  deps: GithubPrDeps = {},
+): Promise<(FoundPr & { base: string | null })[] | undefined> {
+  if (!safeBranch(head)) return undefined;
+  const args = ["pr", "list", "--head", head, "--state", "open", "--json", `${PR_FIELDS},baseRefName`];
+  const answer = await ghJson(dir, args, ghOptions(deps), listOf);
+  return answer?.flatMap((raw) => {
+    const found = readPr(raw);
+    if (found?.repo !== repo) return [];
+    const base = isRecord(raw) ? raw.baseRefName : null;
+    return [{ ...found, base: typeof base === "string" && base !== "" ? base : null }];
+  });
 }
 
 /**

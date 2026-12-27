@@ -58,6 +58,13 @@ export class MergeWait extends ApiError {
   }
 }
 
+/**
+ * A merge that waits for a folder: the story's own, in the middle of something (BUG-98), or one that is missing
+ * (BUG-102). It isn't the story's own refusal (`StoryRefusal`): one would stand until another commit, and a merge that
+ * is cancelled, or a folder that comes back, makes none.
+ */
+export class FolderWait extends MergeWait {}
+
 /** A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). */
 export class GithubWait extends MergeWait {}
 

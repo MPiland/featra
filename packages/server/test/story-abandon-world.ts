@@ -74,7 +74,7 @@ export function abandonWorld(): AbandonWorld {
       },
       ending: a.ending,
       outside: m.outside,
-      prSettled: (dir, id) => w.prs.prSettled(dir, id),
+      stopOpening: (dir, id) => w.prs.stopOpening(dir, id),
       ghCommand: options.noGh ? "gh-that-is-not-installed" : w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
       gitRun: (...args) => (m.gitRun ?? runGit)(...args),

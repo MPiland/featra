@@ -79,6 +79,8 @@ export interface FakeGhState {
   remote?: string;
   /** A file written while the PR opens, as a user editing the card meanwhile would. */
   whileCreating?: { file: string; text: string };
+  /** What the user writes while `gh pr list` runs. */
+  whileListing?: { file: string; text: string };
   /** How long `gh auth status` takes to answer, as when GitHub is slow to confirm the sign-in (BUG-92). */
   authDelayMs?: number;
   /** When set, `gh auth status` fails with this message, whatever `signedIn` says (BUG-92). */

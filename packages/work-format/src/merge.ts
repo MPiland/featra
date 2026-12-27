@@ -17,6 +17,9 @@ import type { Card, ProjectConfig } from "./types.ts";
 import { isRecord } from "./utils/guards.ts";
 import { fileList, prUnread } from "./merge-copy.ts";
 
+const conflicts = (files: readonly string[]) =>
+  `Nothing was merged: ${files.length > 0 ? `${fileList(files)} conflict` : "the merge conflicts"}.`;
+
 export const MERGE_MESSAGES = {
   gone: "That card is gone.",
   notStory: (id: string) => `${id} isn't a story.`,
@@ -48,16 +51,26 @@ export const MERGE_MESSAGES = {
   prUnread,
   /** Featra is opening its PR, or will once it has asked GitHub again (BUG-92). */
   prComing: (id: string) => `${id}'s PR isn't open yet. Try again.`,
+  /** Featra is opening its PR right now, which can take as long as its push (BUG-97). */
+  prOpening: (id: string) => `Featra is still opening ${id}'s PR. Merge once it's open.`,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */
   held: (id: string) => `${id} is held.`,
   targetBusy: (branch: string) => `${branch} has local changes in the way. Commit or stash them, then merge again.`,
   failed: "Couldn't merge",
-  conflict: (id: string, files: readonly string[], stage: string) =>
-    files.length > 0
-      ? `Nothing was merged: ${fileList(files)} conflict. ${id} is back in ${stage}, and its session has the files.`
-      : `Nothing was merged: the merge conflicts. ${id} is back in ${stage}, and its session was told.`,
+  /** `told`: whether its session got the message. Resume may not be offered on it, so the user is to write to it. */
+  conflict: (id: string, files: readonly string[], stage: string, told = true) => {
+    const session = told
+      ? `and its session ${files.length > 0 ? "has the files" : "was told"}.`
+      : "but its session couldn't be told. Send it a message about the conflict.";
+    return `${conflicts(files)} ${id} is back in ${stage}, ${session}`;
+  },
+  /** Its card couldn't be written (BUG-103). Why isn't here: it can name a path, which a card's history mustn't. */
+  conflictNotMoved: (id: string, files: readonly string[], told: boolean) =>
+    `${conflicts(files)} ${id}'s session ${told ? "was told, but" : "couldn't be told and"} its card couldn't be moved back.`,
+  /** Why it couldn't be moved back, when there is no card to write. */
+  cardGone: "The card or its folder isn't there any more.",
 } as const;
 
 /** From review to Acceptance, or Done already: an accepted, Verified story can be Done before it merges. */

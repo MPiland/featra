@@ -12,6 +12,7 @@
 import {
   checksApply,
   checksWhere,
+  errorMessage,
   evidenceState,
   isMerged,
   prIsOpen,
@@ -28,6 +29,7 @@ import { createCiProven } from "./ci-proven.ts";
 import type { CiReportDeps } from "./ci-report.ts";
 import { recordEvidence } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
+import type { RemoteLimits } from "./git-remote.ts";
 import { readPrAt } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { unusableRefusal } from "./merge-route.ts";
@@ -54,6 +56,8 @@ export interface StoryPrsDeps extends CiReportDeps {
   lane?: CardLane;
   log: (message: string) => void;
   focusMs?: number;
+  /** The time limits of what Featra sends by itself (git-remote.ts). */
+  limits?: RemoteLimits;
   /** The stories being merged or abandoned, whose PRs don't open meanwhile (BUG-97). */
   ending?: Pick<StoryEnding, "endingOf" | "over" | "busy">;
   /** A story's PR was read as merged while its worktree still has it: the merge settles (STORY-12, story-merge.ts). */
@@ -69,7 +73,6 @@ export function createStoryPrs(deps: StoryPrsDeps) {
   const notes = new Map<string, string>();
   const inFlight = new Set<Promise<unknown>>();
   const seen = new Map<string, ProjectSeen>();
-  const github = createPrsGithub(settings);
   let closed = false;
 
   const evidenceDeps = { scan: scanDir, lane, now, gitCommand: deps.gitCommand };
@@ -103,22 +106,39 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     now,
     git: deps,
     ending: deps.ending,
+    limits: deps.limits,
     notes,
     shown: push,
     track,
     opened: (dir, id, pr) => void read.set(keyOf(dir, id), { url: pr.url, status: pr.status, head: pr.head }),
+    pushAgain,
     readSoon,
   });
+  const github = createPrsGithub(settings, opening.afresh);
 
   /** Story `story` moved into review: its PR gets its commits, or is opened when it is owed one. */
   function reviewed(dir: string, story: Followed) {
     if (story.pr) void track(pushAgain(dir, story.id));
-    else if (story.owed) void opening.own(dir, story.id);
+    else if (story.owed) void opening.own(dir, story.id, story.head);
   }
 
-  /** Opens the PRs still owed one after another, so one that fails doesn't hold up the others. */
-  async function openOwed(dir: string) {
-    for (const { id, owed } of seenOf(await scanDir(dir)).stories) if (owed && !closed) await opening.own(dir, id);
+  /** The projects whose owed PRs are being opened. */
+  const paying = new Set<string>();
+  /**
+   * Opens the PRs still owed one after another, so one that fails doesn't hold up the others. Nothing waits for it, as a
+   * push can take long: the project's PRs are read meanwhile.
+   */
+  function openOwed(dir: string) {
+    if (paying.has(dir)) return;
+    paying.add(dir);
+    const all = async () => {
+      for (const { id, owed, head } of seenOf(await scanDir(dir)).stories) {
+        if (closed || !seen.has(dir)) return;
+        if (owed) await opening.own(dir, id, head);
+      }
+    };
+    const failed = (err: unknown) => log(`PRs of ${dir} couldn't be opened: ${errorMessage(err)}`);
+    void track(all().catch(failed)).finally(() => paying.delete(dir));
   }
 
   /**
@@ -133,7 +153,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     for (const story of seen.get(dir)?.stories ?? [])
       if (github.settlePush(dir, story.id) && story.inReview && story.pr) reviewed(dir, story);
     await readPrs(dir);
-    if (!closed) await openOwed(dir);
+    if (!closed) openOwed(dir);
   }
 
   /**
@@ -196,8 +216,12 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       seen.set(dir, next);
       if (before && before.minutes !== next.minutes) poller.reschedule(dir);
       for (const story of next.stories) {
+        // Someone gave it a PR: why Featra opened none is no longer so.
+        const gotOne = story.pr && before?.stories.some((s) => s.id === story.id && !s.pr);
+        if (gotOne && !opening.has(dir, story.id)) notes.delete(keyOf(dir, story.id));
         if (story.inReview) continue;
         notes.delete(keyOf(dir, story.id));
+        opening.afresh(dir, story.id);
         github.settlePush(dir, story.id);
       }
       // A move into review opens a PR, or pushes again, at once. Any other story owed a PR gets it at the next read.
@@ -213,6 +237,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       stop();
       stopPolling();
       seen.delete(dir);
+      opening.drop(dir);
       github.forget(dir);
       proven.forget(dir);
       for (const kept of [read, notes])
@@ -266,9 +291,9 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       opening.shows(dir, id) ||
       (seen.get(dir)?.stories.find((s) => s.id === id)?.owed === true && !notes.has(keyOf(dir, id))),
     /** Whether story `id`'s PR is being opened now. */
-    prOpening: (dir: string, id: string): boolean => opening.has(dir, id),
-    /** Resolves once no PR of story `id` is being opened. */
-    prSettled: (dir: string, id: string): Promise<void> => opening.settled(dir, id),
+    prOpening: (dir: string, id: string): boolean => opening.opens(dir, id),
+    /** Stops the opening of story `id`'s PR, if any, and resolves once it is over. */
+    stopOpening: (dir: string, id: string): Promise<void> => opening.stop(dir, id),
 
     /** The head commit story `id`'s PR at `url` had when last read; null when unknown. */
     headOf: (dir: string, id: string, url: string): string | null => {
@@ -285,8 +310,10 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     /** Waits for PR opens and reads in flight. */
     async idle() {
       await projects.ready();
-      while (inFlight.size) await Promise.all(inFlight);
-      await poller.idle();
+      do {
+        while (inFlight.size) await Promise.all(inFlight);
+        await poller.idle();
+      } while (inFlight.size);
     },
 
     close() {

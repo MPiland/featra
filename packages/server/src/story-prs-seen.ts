@@ -4,6 +4,7 @@
  * copy (BUG-23, BUG-24).
  */
 import { checksApply, isHeld, isMerged, type Card } from "@featra/work-format";
+import { locationKey } from "./collect.ts";
 import type { Scan } from "./work-scan.ts";
 
 /** A story as story PRs follow it. */
@@ -18,6 +19,8 @@ export interface Followed {
    * card, neither held nor merged. Read from the card and the settings each time, so a restart changes nothing.
    */
   owed: boolean;
+  /** The commit its branch is at, when the scan knows it. */
+  head: string | null;
 }
 
 export interface ProjectSeen {
@@ -46,7 +49,8 @@ export function seenOf(scan: Scan | null): ProjectSeen {
     const inReview = checksApply(card, config);
     const worktree = owner.kind === "worktree";
     const owed = config.openStoryPrs && inReview && worktree && !pr && !isHeld(card) && !isMerged(card);
-    return [{ id, inReview, pr, worktree, owed }];
+    const head = scan.collected.heads.get(locationKey(owner)) ?? null;
+    return [{ id, inReview, pr, worktree, owed, head }];
   });
   return { minutes: config.prRefreshMinutes, stories };
 }

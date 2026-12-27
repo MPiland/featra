@@ -6,8 +6,8 @@
  * A story added to a started feature after it started is first committed onto the feature branch with the card-only
  * plumbing commit (ADR 0024), so the worktree can be cut from a branch that has it.
  */
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { mkdir, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   draftedBy,
   notSpawnableReason,
@@ -27,12 +27,16 @@ import {
 import { ApiError } from "./api-error.ts";
 import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { fileIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, writeAtomic } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { StoryPrep } from "./chat-stories.ts";
-import { busyDetail, failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { needFolder } from "./folder-missing.ts";
+import { checkoutOf } from "./git-checkout.ts";
+import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { excludeInGit } from "./info-exclude.ts";
 import { REMOVE_NOTES } from "./merge-git.ts";
 import { moveRefs, mustMove } from "./own-commits.ts";
+import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 import { removeWorktree } from "./worktree-remove.ts";
 
@@ -77,12 +81,12 @@ function situation(scan: Scan | null, id: string) {
   const owned = scan?.resolution.cards.find((c) => c.card.id === id);
   const feature = scan?.resolution.cards.find((c) => c.card.id === owned?.card.parent)?.card;
   const featureBranch = feature ? (scan?.collected.state.features[feature.id]?.branch ?? null) : null;
-  return { top, owned, feature, featureBranch };
+  return { top, owned, feature, featureBranch, away: owned ? null : awayFor(scan, id) };
 }
 
 /** Why the story can't start: a stale copy shown while the owner's can't be read never makes it look startable (BUG-24). */
-const refusalOf = ({ owned, feature, featureBranch }: ReturnType<typeof situation>, id: string) =>
-  owned?.ownerUnread ? ownerUnreadReason(id) : notSpawnableReason(owned?.card, feature, featureBranch, id);
+const refusalOf = ({ owned, feature, featureBranch, away }: ReturnType<typeof situation>, id: string) =>
+  away ?? (owned?.ownerUnread ? ownerUnreadReason(id) : notSpawnableReason(owned?.card, feature, featureBranch, id));
 
 export function createStorySpawn({
   scan: scanDir,
@@ -104,30 +108,6 @@ export function createStorySpawn({
   const hasBranch = async (top: string, branch: string) =>
     (await git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).code === 0;
 
-  /** Adds the provider's worktree folder to the repository's `info/exclude`, once. */
-  async function exclude(top: string, pattern: string) {
-    // Absolute, whatever the checkout: in a linked worktree the path is the repository's own `info/exclude`.
-    const where = (
-      await must(top, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])
-    ).stdout.trim();
-    const file = resolve(top, where);
-    const have = await readFile(file, "utf8").catch(() => "");
-    if (have.split(/\r?\n/).some((line) => line.trim() === pattern)) return;
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, `${have}${have === "" || have.endsWith("\n") ? "" : "\n"}${pattern}\n`, "utf8");
-  }
-
-  /** The branches checked out in some worktree of the repository. */
-  async function checkedOut(top: string): Promise<Set<string>> {
-    const trees = (await must(top, ["worktree", "list", "--porcelain"])).stdout;
-    return new Set(
-      trees
-        .split(/\r?\n/)
-        .filter((l) => l.startsWith("branch refs/heads/"))
-        .map((l) => l.slice("branch refs/heads/".length)),
-    );
-  }
-
   /**
    * Makes sure the feature branch has the story's card (note 3 of the card): a story added after the feature started is
    * only in main. A branch nobody has checked out gets a card-only commit; one that is checked out is left alone, and
@@ -135,7 +115,7 @@ export function createStorySpawn({
    */
   async function onFeatureBranch(top: string, branch: string, path: string, card: Card): Promise<boolean> {
     const has = await git(top, ["cat-file", "-e", `refs/heads/${branch}:${path}`]);
-    if (has.code === 0 || (await checkedOut(top)).has(branch)) return false;
+    if (has.code === 0 || (await checkoutOf(git, must, top, branch)) !== null) return false;
     const { commit, parent } = await commitCard(
       must,
       top,
@@ -178,10 +158,14 @@ export function createStorySpawn({
       if (await onFeatureBranch(top, featureBranch, owned.path, owned.card)) {
         remains.push(SPAWN_MESSAGES.cardAdded(featureBranch));
       }
-      if (spot.ignore) await exclude(top, spot.ignore);
+      if (spot.ignore) await excludeInGit(must, top, spot.ignore);
       // A branch left from an earlier start is reused when no worktree has it; otherwise it is cut from the feature's.
       const left = await hasBranch(top, branch);
-      if (left && (await checkedOut(top)).has(branch)) throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));
+      const held = left ? await checkoutOf(git, must, top, branch) : null;
+      if (held !== null) {
+        needFolder(held);
+        throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));
+      }
       created = !left;
       // A worktree git made before it failed (its post-checkout hook refused) is this start's to take back.
       const worktreeMade = () =>
@@ -227,8 +211,8 @@ export function createStorySpawn({
     } catch (err) {
       remains.push(...(await rollback()));
       if (err instanceof ApiError) throw err;
-      const why = err instanceof Error ? err.message : String(err);
-      throw new ApiError(SPAWN_MESSAGES.failed(input.story, why, remains), busyDetail(err));
+      const why = plainError(err);
+      throw new ApiError(SPAWN_MESSAGES.failed(input.story, why.message, remains), why.detail);
     }
   }
 

@@ -7,8 +7,13 @@ import { owedPrNote, type GithubUse } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import { keyOf } from "./story-prs-seen.ts";
 
-export function createPrsGithub(settings: Pick<CheckSettings, "githubUse">) {
+/** `back` hears of each project for which GitHub became usable. */
+export function createPrsGithub(settings: Pick<CheckSettings, "githubUse">, back: (dir: string) => void) {
   const last = new Map<string, GithubUse>();
+  const keep = (dir: string, use: GithubUse) => {
+    if (use.usable && last.get(dir)?.usable !== true) back(dir);
+    last.set(dir, use);
+  };
   /** The stories with a PR moved into review while GitHub wasn't usable, by `keyOf(dir, id)`. */
   const owed = new Set<string>();
   const lineOf = (dir: string) => {
@@ -21,13 +26,13 @@ export function createPrsGithub(settings: Pick<CheckSettings, "githubUse">) {
     async look(dir: string): Promise<{ use: GithubUse; changed: boolean }> {
       const before = lineOf(dir);
       const use = await settings.githubUse(dir);
-      last.set(dir, use);
+      keep(dir, use);
       return { use, changed: lineOf(dir) !== before };
     },
     /** Asks for a click, and keeps the answer only when GitHub is usable, so the card still offers what it did. */
     async ask(dir: string): Promise<GithubUse> {
       const use = await settings.githubUse(dir);
-      if (use.usable) last.set(dir, use);
+      if (use.usable) keep(dir, use);
       return use;
     },
     /** Whether GitHub was usable at the last look. */
