@@ -94,6 +94,7 @@ export function createServices({
   const cards = createCardActions({
     scan: watches.scan,
     now,
+    log,
     lane,
     checks: (dir, id) => checks.checksFor(dir, id) ?? features.checksFor(dir, id),
     prState: (dir, id) => prs.prState(dir, id) ?? features.prState(dir, id),

@@ -15,6 +15,7 @@ import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { featureBranchOf } from "./merge-settle.ts";
+import { plainError } from "./plain-error.ts";
 import { keyOf } from "./story-prs-seen.ts";
 import type { StoryMerge } from "./story-merge.ts";
 import { storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
@@ -58,8 +59,9 @@ export function createMergeRequest({ scan: scanDir, chats, merge, log }: MergeRe
         notice = { story, outcome: "merged", summary: [`${into}.`, ...remains].join(" ") };
       }
     } catch (err) {
-      const why = err instanceof Error ? err.message : String(err);
-      notice = { story, outcome: "not merged", summary: why };
+      const { message, detail } = plainError(err);
+      if (detail) log(`${story} didn't merge: ${detail}`);
+      notice = { story, outcome: "not merged", summary: message };
     } finally {
       waiting.delete(keyOf(dir, story));
     }

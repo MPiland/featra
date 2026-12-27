@@ -57,6 +57,21 @@ describe("request_merge (AC3)", () => {
     ]);
   });
 
+  it("tells the Dev Lead in plain words what stopped it, with the system's words in the log (BUG-103)", async () => {
+    await m.start({ remote: false });
+    await m.verified();
+    await ask();
+    const said = "EBUSY: resource busy or locked, open '/repo/.git/HEAD'";
+    m.gitRun = () =>
+      Promise.reject(Object.assign(new Error(said), { code: "EBUSY", syscall: "open", path: "/repo/.git/HEAD" }));
+    m.answer(true);
+    const summary = expect.stringMatching(
+      /^\/repo\/\.git\/HEAD can't be opened or changed\. Another program may have it open/,
+    );
+    expect(await m.noticed(1)).toEqual([{ chat: LEAD, notice: { story: "STORY-1", outcome: "not merged", summary } }]);
+    expect(m.logs).toContain(`STORY-1 didn't merge: ${said}`);
+  });
+
   it("refuses a chat that didn't start the story, a story that can't merge, and a second ask while one waits", async () => {
     await m.start({ remote: false });
     await expect(ask()).rejects.toThrow(MERGE_MESSAGES.notReady("STORY-1", "In Progress"));
