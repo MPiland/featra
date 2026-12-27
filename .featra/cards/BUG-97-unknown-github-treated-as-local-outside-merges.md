@@ -1,8 +1,8 @@
 ---
 id: BUG-97
 type: bug
-title: "Outside merges, Featra still takes an unknown or signed-out GitHub for a local project"
-status: New
+title: Outside merges, Featra still takes an unknown or signed-out GitHub for a local project
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T19:58:04Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T19:58:04Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
