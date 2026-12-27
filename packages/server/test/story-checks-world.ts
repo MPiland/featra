@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { parseCard, type Card, type CardChecks } from "@featra/work-format";
 import { createAllowedProjects, type AllowedProjects } from "../src/allowed-projects.ts";
-import { createCheckSettings, type CheckSettings } from "../src/check-settings.ts";
+import { createCheckSettings, type CheckSettings, type CheckSettingsDeps } from "../src/check-settings.ts";
+import type { Timers } from "../src/inbox.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createStoryChecks, type StoryChecks } from "../src/story-checks.ts";
 import { createScanner } from "../src/work-scan.ts";
@@ -55,6 +56,12 @@ const NO_REPORT = `require("fs").appendFileSync("args.log", "noreport\\n");`;
 export const TEST_COMMAND = "node run-test.cjs {file} {namePattern} {report}";
 
 export interface StartOptions {
+  /** Where the project's checks run, as its config says; this computer by default, and null leaves it out. */
+  where?: "local" | null;
+  /** The timers GitHub is asked again on. */
+  timers?: Timers;
+  /** The settings' deps, given their own. */
+  settings?: (deps: Pick<CheckSettingsDeps, "scan" | "now">) => CheckSettingsDeps;
   /** More lines of the project's config. */
   yaml?: string;
   /** The linked test command; `null` leaves it out of the config. */
@@ -67,6 +74,8 @@ export interface StartOptions {
 
 export interface World {
   repo: CardRepo;
+  /** The projects open in Featra. */
+  allowed: AllowedProjects;
   tree: string;
   checks: StoryChecks;
   watches: WorkWatches;
@@ -99,7 +108,6 @@ export const linked = (...tests: (string | null)[]): Partial<Card> => ({
 
 /** Registers the hooks of one test file and returns its world, filled in as the tests run. */
 export function checksWorld(): World {
-  let allowed: AllowedProjects;
   let scanner: ReturnType<typeof createScanner>;
   let make: () => StoryChecks;
   const w = {} as World;
@@ -114,12 +122,14 @@ export function checksWorld(): World {
     await w.checks.idle();
   };
 
-  w.start = async ({ yaml = "", template = TEST_COMMAND, confirm = true, scan }: StartOptions = {}) => {
+  w.start = async (options: StartOptions = {}) => {
+    const { yaml = "", template = TEST_COMMAND, confirm = true, scan, where = "local", timers } = options;
     const { repo } = w;
+    const whereLine = where === null ? "" : `checksWhere: ${where}\n`;
     const linkedLine = template === null ? "" : `linkedTestCommand: ${template}\n`;
     await writeFile(
       join(repo.main, ".featra", "config.yaml"),
-      `version: 1\nchecksWhere: local\ncheckCommand: node check.cjs\n${linkedLine}${yaml}`,
+      `version: 1\n${whereLine}checkCommand: node check.cjs\n${linkedLine}${yaml}`,
     );
     await writeFile(join(repo.main, "check.cjs"), CHECK);
     await writeFile(join(repo.main, "run-test.cjs"), RUN_TEST);
@@ -139,15 +149,17 @@ export function checksWorld(): World {
     repo.commit(repo.main, "project");
     repo.git(repo.main, "branch", "feature/1");
     w.tree = repo.worktree("story-1", "story-1", "feature/1");
-    allowed.set([repo.main]);
-    w.settings = createCheckSettings({ scan: w.watches.scan, now: () => clock });
+    w.allowed.set([repo.main]);
+    const settingsDeps = { scan: w.watches.scan, now: () => clock };
+    w.settings = createCheckSettings(options.settings?.(settingsDeps) ?? settingsDeps);
     if (confirm) await w.settings.set(repo.main, { confirm: ["command", "testCommand"] });
     make = () =>
       createStoryChecks({
         scan: scan ? scan(w.watches.scan) : w.watches.scan,
         observe: w.watches.observe,
-        allowed,
+        allowed: w.allowed,
         settings: w.settings,
+        timers,
         now: () => clock,
         log: () => {},
         timeoutMs: TEST_PROCESS_LIMIT_MS,
@@ -169,7 +181,7 @@ export function checksWorld(): World {
     await w.repo.write(w.repo.main, card("FEAT-1", "feature", null, "active"));
     await w.repo.write(w.repo.main, storyCard("In Progress"));
     w.repo.commit(w.repo.main, "plan");
-    allowed = createAllowedProjects();
+    w.allowed = createAllowedProjects();
     scanner = createScanner(createRepoGit());
     w.staged = stagedScanner(scanner);
     w.watches = createWorkWatches(w.staged.scanner, () => {});

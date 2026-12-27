@@ -38,6 +38,8 @@ export interface Plan {
   later?: boolean;
   /** The feature's PR merged on GitHub: nothing can wait on the bug any more, so nothing is read for it. */
   landed?: boolean;
+  /** It isn't known where the project's checks run, so nothing runs or is read yet (BUG-97). */
+  held?: boolean;
 }
 
 export interface PlanDeps extends GithubPrDeps {
@@ -69,7 +71,8 @@ export async function planFor(
   own: string,
   feature?: string,
 ): Promise<Plan> {
-  if (checksWhere(config, await deps.settings.github(dir)) === "local") return { where: null, ci: null };
+  const place = checksWhere(config, await deps.settings.github(dir));
+  if (place !== "ci") return { where: null, ci: null, held: place === null };
   const remote = await githubRemote(dir, deps.gitCommand);
   if (!remote) return local(BUG_CHECKS_COPY.noRemote);
   const prs = await prsWith(dir, remote.repo, own, deps);

@@ -6,6 +6,7 @@
  * review when Featra starts are left as they are.
  */
 import type { CardChecks } from "@featra/work-format";
+import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -39,7 +40,14 @@ export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 export const blankChecks = (): CardChecks => ({ running: false, idle: null, last: null, failedAcs: [], note: null });
 
 /** What a card says before why its checks couldn't run. */
-export const CHECKS_FAILED = "Checks couldn't run: ";
+const CHECKS_FAILED = "Checks couldn't run: ";
+
+/** What the card says when `what` couldn't run because of `err`: why, in plain words. The system's own go to the log. */
+export function checksFailed(what: string, err: unknown, log: (message: string) => void): string {
+  const { message, detail = message } = plainError(err);
+  log(`${what} failed: ${detail}`);
+  return `${CHECKS_FAILED}${message}`;
+}
 const NONE: Execute = async () => null;
 /** Why a run didn't run, or null when it did. */
 type Refusal = string | null;
@@ -123,14 +131,13 @@ export function createCheckRequests(
             supersededWhen,
           });
         } catch (err) {
-          const why = err instanceof Error ? err.message : String(err);
-          log(`${what} for ${id} failed: ${why}`);
+          const note = checksFailed(`${what} for ${id}`, err, log);
           // A run that threw must not leave the card saying it is still running.
           states.set(key, {
             ...(states.get(key) ?? blankChecks()),
             running: false,
             idle: null,
-            note: `${CHECKS_FAILED}${why}`,
+            note,
           });
           await scan(dir).catch(() => null);
           refusal = null;
