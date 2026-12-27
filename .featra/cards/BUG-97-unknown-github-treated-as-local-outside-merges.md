@@ -66,4 +66,7 @@ Found while fixing BUG-92 and in the review of PR #183.
   nothing.
 - **Plain words for a PR note, what is left:** when git or `gh` itself refuses, the note still quotes the first line of what
   it said, such as "HTTP 403: Resource not accessible". Only a file or a program in the way is said in plain words.
+- **Auto-merge that gave up (found by CI on PR #193, older than this bug's work):** a refusal that passes, such as git not
+  answering just then, was never tried again unless something else in the project changed. It now has the same timer as a
+  merge that waits. CI's run 52070230535 hung with that symptom; what stopped that merge isn't known.
 - 2026-12-26: the user merged PR #191, the first part, with this card kept open for the second.
