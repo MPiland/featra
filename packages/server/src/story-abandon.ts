@@ -93,17 +93,24 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
 
   /**
    * The open PR Abandon closes, or the one it leaves as it is, since GitHub is known not to be usable: the user is told
-   * of that one (BUG-97). Throws when it was merged meanwhile, or can't be read, as when Featra can't tell whether
+   * of that one (BUG-97). One merged into another branch than `feature` is over: that branch is left alone (BUG-104).
+   * Throws when it was merged into the feature meanwhile, or can't be read, as when Featra can't tell whether
    * GitHub is usable (BUG-92).
    */
-  async function prOf(dir: string, id: string, url: string | null): Promise<Pick<AbandonWarning, "pr" | "prLeft">> {
+  async function prOf(
+    dir: string,
+    id: string,
+    url: string | null,
+    feature: string | null,
+  ): Promise<Pick<AbandonWarning, "pr" | "prLeft">> {
     if (!url) return { pr: null, prLeft: null };
     const use = await settings.githubUse(dir);
     if (use.unknown) throw new ApiError(ABANDON_MESSAGES.noPr(id));
     if (!use.usable) return { pr: null, prLeft: url };
     const pr = await readPrAt(dir, url, deps);
     if (!pr) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    if (pr.status.state === "merged") throw new ApiError(ABANDON_MESSAGES.merged(id));
+    const elsewhere = pr.base !== undefined && pr.base !== feature;
+    if (pr.status.state === "merged" && !elsewhere) throw new ApiError(ABANDON_MESSAGES.merged(id));
     return { pr: pr.status.state === "open" ? pr.url : null, prLeft: null };
   }
 
@@ -131,7 +138,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const made = off ? await branches.offBranch(off.path) : none;
     const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature) : none;
     const remote = branch ? await branches.remoteCopies(top, branch, tip) : { deletable: [], kept: [] };
-    const { pr, prLeft } = await prOf(dir, id, withPr ? card.pr : null);
+    const { pr, prLeft } = await prOf(dir, id, withPr ? card.pr : null, feature);
     const shown = branch !== null && (tip !== null || remote.deletable.length > 0 || folder) ? branch : null;
     const local = digest([folder, files, nested, made.shas, lost.shas, tip, remote.deletable, remote.kept]);
     const warning: AbandonWarning = {
@@ -241,10 +248,11 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
           if (text === null) await rm(file, { force: true });
           else await write(file, text);
         }
+        // Before what may still fail, as a deleted card can't be abandoned again (BUG-105).
+        await deps.outside?.drop(dir, l.scan, id);
         remains.push(...(await removeBranches(l)));
         if (seen.warning.prLeft !== null) remains.push(ABANDON_COPY.leftOpen(seen.warning.prLeft));
         await scanDir(dir);
-        await deps.outside?.drop(dir, l.scan, id);
         return { remains };
       });
     });

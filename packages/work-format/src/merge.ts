@@ -55,6 +55,9 @@ export const MERGE_MESSAGES = {
   prOpening: (id: string) => `Featra is still opening ${id}'s PR. Merge once it's open.`,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,
+  /** Its PR went into another branch than its feature's (BUG-104). */
+  prElsewhere: (id: string, branch: string) =>
+    `${id}'s PR was merged into ${branch}, so its feature doesn't have the work. Create a PR into the feature first.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */
   held: (id: string) => `${id} is held.`,
   targetBusy: (branch: string) => `${branch} has local changes in the way. Commit or stash them, then merge again.`,

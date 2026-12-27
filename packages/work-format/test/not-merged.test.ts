@@ -17,6 +17,7 @@ import {
   notMergedStory,
   notMergedSummary,
   recordEvidence,
+  setPr,
   setStatus,
   type Card,
   type OwnedCard,
@@ -67,6 +68,16 @@ describe("STORY-60: the not-merged record", () => {
     expect(notMergedOf({ ...noPr, pr: PR })).toBeNull();
     expect(notMergedOf({ ...refused(), pr: PR })?.reason).toBe(WHY);
     expect(notMergedOf({ ...refused(noPr), pr: PR })?.reason).toBe(WHY);
+  });
+
+  it("goes once the story's PR gave way to another, unless it was a conflict (BUG-104)", () => {
+    const withPr = setPr(inReview(), PR, "system", at(3));
+    const other = "https://github.com/acme/app/pull/2";
+    const elsewhere = refused(withPr, HEAD, MERGE_MESSAGES.prElsewhere("STORY-1", "release/1"));
+    expect(notMergedOf(elsewhere)).not.toBeNull();
+    expect(notMergedOf(setPr(elsewhere, other, "system", at(4)))).toBeNull();
+    const conflict = notMergedStory(withPr, HEAD, WHY, "system", at(3), "fe1234");
+    expect(notMergedOf(setPr(conflict, other, "system", at(4)))?.reason).toBe(WHY);
   });
 
   it("is the latest one when a story fails to merge on its own again", () => {

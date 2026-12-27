@@ -8,6 +8,7 @@ import { Button } from "../controls/Button.tsx";
  * usable and the story is in review in its worktree, "Opening PR…" while Featra pushes and opens it, and why the last
  * try failed; and what CI's test report didn't prove for the PR's head (STORY-57). `action` is Create PR's state when the
  * card shares it with a gap (STORY-79); while the gap offers it (`offer` false), the button and its refusal show there.
+ * A PR that went into another branch than the feature's stays shown, beside what a story without one gets (BUG-104).
  */
 export function StoryPr({
   view,
@@ -23,29 +24,28 @@ export function StoryPr({
   const own = useAction();
   const { busy, error, run } = action ?? own;
   const pr = view.prState;
+  const lacksPr = !view.pr || pr?.elsewhere !== undefined;
   const opening = busy || pr?.opening === true;
   return (
     <section className="card-sec" aria-label={CARD_COPY.pr}>
       <h3 className="sh">
         <span>{CARD_COPY.pr}</span>
-        {!view.pr && pr?.create && offer && (
+        {lacksPr && pr?.create && offer && (
           <Button size="sm" disabled={opening} onClick={() => void run(onCreate)}>
             {PR_COPY.create}
           </Button>
         )}
       </h3>
-      {view.pr ? (
+      {view.pr && (
         <p>
           <PrChip url={view.pr} status={pr?.status} />
         </p>
-      ) : opening ? (
-        <p role="status">{PR_COPY.opening}</p>
-      ) : (
-        <p className="meta">{CARD_COPY.none}</p>
       )}
+      {lacksPr && opening && <p role="status">{PR_COPY.opening}</p>}
+      {!view.pr && !opening && <p className="meta">{CARD_COPY.none}</p>}
       {/* Why the PR's state and the story's stage differ, so they never contradict each other (STORY-79). */}
       {view.pr && pr?.stageNote && <p className="meta">{pr.stageNote}</p>}
-      {!view.pr && pr?.note && <p className="meta">{pr.note}</p>}
+      {lacksPr && pr?.note && <p className="meta">{pr.note}</p>}
       {view.pr && pr?.report && (pr.report.note || pr.report.reasons.length > 0) && (
         <div role="group" aria-label={PR_COPY.report}>
           {pr.report.note && <p className="meta">{pr.report.note}</p>}

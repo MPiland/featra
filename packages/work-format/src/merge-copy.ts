@@ -28,6 +28,8 @@ export const OUTSIDE_COPY = {
   kind: (id: string) => `${id} was merged on GitHub`,
   /** After what is unfinished in the story's folder. */
   notYet: "Until then, it isn't shown as merged here.",
+  /** After its PR went into another branch than its feature's (BUG-104). */
+  elsewhereNext: "On its card, create a PR into the feature, or abandon it.",
   dismiss: "Dismiss",
   notDismissed: "Couldn't dismiss this. Try again.",
   dismissLabel: (id: string) => `Dismiss ${id}'s merge on GitHub`,

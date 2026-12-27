@@ -29,6 +29,13 @@ describe("prBesideStage", () => {
     expect(prBesideStage(pr(state), stage)).toEqual({ status: { state: shown, checks: "passing" }, note });
   });
 
+  it("names the branch a PR was merged into in place of the feature's, until the story is merged (BUG-104)", () => {
+    const note = "The PR was merged into release/1, so its feature doesn't have the work.";
+    expect(prBesideStage(pr("merged"), live, "release/1")).toEqual({ status: pr("merged"), note });
+    expect(prBesideStage(pr("merged"), merged, "release/1").note).toBeNull();
+    expect(prBesideStage(pr("merged"), cancelled, "release/1").note).toBeNull();
+  });
+
   it("leaves a PR not read yet alone", () => {
     expect(prBesideStage(null, merged)).toEqual({ status: null, note: null });
   });

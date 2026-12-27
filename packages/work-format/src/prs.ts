@@ -11,7 +11,8 @@ import type { WorkList } from "./work-list-types.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** The `--json` fields Featra asks `gh pr view` and `gh pr list` for. */
-export const PR_FIELDS = "number,url,state,isDraft,statusCheckRollup,headRefOid,headRepository,headRepositoryOwner";
+export const PR_FIELDS =
+  "number,url,state,isDraft,statusCheckRollup,headRefOid,headRepository,headRepositoryOwner,baseRefName";
 
 /** The `--json` fields Featra asks `gh pr checks` for. */
 export const CHECK_FIELDS = "bucket,name";
@@ -86,6 +87,14 @@ export interface ReadPr {
   head: string | null;
   /** `owner/name` of the repository the PR's head branch is in, when `gh` said. */
   repo: string | null;
+  /** The branch it goes into, or went into, when `gh` said. */
+  base?: string;
+}
+
+/** The branch a PR goes into, as `gh` (or the REST answer) gives it. */
+function baseOf(raw: Record<string, unknown>): { base?: string } {
+  const base = raw.baseRefName ?? (isRecord(raw.base) ? raw.base.ref : undefined);
+  return typeof base === "string" && base !== "" ? { base } : {};
 }
 
 /** A PR as `gh pr view --json`, `gh pr list --json` or `gh api …/pulls` answers it; null when it isn't one. */
@@ -103,7 +112,7 @@ export function readPr(raw: unknown): ReadPr | null {
   else if (state === "OPEN") prState = draft ? "draft" : "open";
   else return null;
   const status: PrStatus = { state: prState, checks: checksVerdict(raw.statusCheckRollup) };
-  return { number, url, status, head: headOidOf(raw), repo: headRepoOf(raw) };
+  return { number, url, status, head: headOidOf(raw), repo: headRepoOf(raw), ...baseOf(raw) };
 }
 
 /** A PR that may still change: open or draft. Merged and closed PRs are not read again. */

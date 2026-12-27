@@ -31,6 +31,7 @@ import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeConflict } from "./merge-conflict.ts";
+import { featureHas } from "./merged-elsewhere.ts";
 import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { FolderWait, githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
@@ -87,7 +88,14 @@ type Attempt =
   | { kind: "conflict"; into: string; files: string[] };
 
 /** What about the story, at the commit it is at, refused its merge (STORY-60). */
-export type StoryRefusalKind = "conflict" | "conflictUnknown" | "dirty" | "github" | "prClosed" | "noPr";
+export type StoryRefusalKind =
+  | "conflict"
+  | "conflictUnknown"
+  | "dirty"
+  | "github"
+  | "prClosed"
+  | "prElsewhere"
+  | "noPr";
 
 /**
  * A merge refused for the story's own reason at its commit: a conflict, work left uncommitted, or its PR (none, closed,
@@ -200,7 +208,13 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (!remote) throw githubNeeded("unchecked");
     const pr = await readPrAt(dir, r.card.pr, deps);
     if (!pr) throw waits("prUnread", id);
-    if (pr.status.state === "merged") return { kind: "merged", into: r.into, remote };
+    if (pr.status.state === "merged") {
+      if (pr.base === undefined) throw waits("prUnread", id);
+      const has = pr.base === r.into || (await featureHas(git, r.top, remote.name, r.into, r.tip));
+      if (has === null) throw waits("prUnread", id);
+      if (!has) throw new StoryRefusal(MERGE_MESSAGES.prElsewhere(id, pr.base), "prElsewhere");
+      return { kind: "merged", into: r.into, remote };
+    }
     if (pr.status.state === "closed") throw new StoryRefusal(MERGE_MESSAGES.prClosed(id), "prClosed");
     if (pr.head === null) throw waits("prUnread", id);
     if (pr.head !== r.tip) throw new ApiError(MERGE_MESSAGES.stale(id));
@@ -248,7 +262,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     });
 
   /** Story `id`'s PR was merged on GitHub outside Featra: it settles as a merge Featra made does. */
-  const merged = createMergedOutside({ scan: scanDir, settle, ending, outside, gitCommand: deps.gitCommand, log });
+  const merged = createMergedOutside({ scan: scanDir, settle, ending, git, outside, gitCommand: deps.gitCommand, log });
 
   /** Why story `id`'s session takes no message, Send back or Resume now: it is merging or being abandoned. */
   const busy = (dir: string, id: string) => ending.busy(dir, id);

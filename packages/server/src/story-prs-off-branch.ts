@@ -14,6 +14,10 @@ export interface ReadPr {
   url: string;
   status: PrStatus;
   head: string | null;
+  /** The branch it went into, as GitHub gives it. */
+  base?: string;
+  /** That branch, once it was merged there and the feature was seen to lack the work: it isn't read again (BUG-104). */
+  elsewhere?: string;
 }
 
 /** Of those stories of `dir`, not merged or abandoned here, the ones whose PR is merged on GitHub now; `read` is each story's PR as last read. */
@@ -28,11 +32,11 @@ export async function mergedOffBranch(
     const key = keyOf(dir, id);
     const last = read.get(key);
     const story = scan.resolution.cards.find((c) => c.card.id === id);
-    if (!last || !story || story.owner.kind === "worktree" || isMerged(story.card)) continue;
+    if (!last || last.elsewhere || !story || story.owner.kind === "worktree" || isMerged(story.card)) continue;
     if (stageCategory(story.card.status, scan.collected.config) === null) continue;
     const pr = last.status.state === "merged" ? last : await readPrAt(dir, last.url, gh);
     if (pr?.status.state !== "merged") continue;
-    read.set(key, { url: last.url, status: pr.status, head: pr.head });
+    read.set(key, { url: last.url, status: pr.status, head: pr.head, base: pr.base });
     merged.push(id);
   }
   return merged;

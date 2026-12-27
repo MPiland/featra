@@ -139,6 +139,35 @@ describe("AC2: Create PR", () => {
   });
 });
 
+describe("a PR merged into another branch than the feature's (BUG-104)", () => {
+  const gone: CardPr = {
+    status: { state: "merged", checks: "passing" },
+    create: true,
+    opening: false,
+    note: null,
+    elsewhere: "release/1",
+  };
+
+  it("stays shown, with where it went, and Create PR is offered once, in the missing evidence", async () => {
+    const { pane, section, user, calls } = await openCard(URL, gone);
+    expect(within(section).getByRole("link", { name: "#14" })).toBeTruthy();
+    expect(section.textContent).toContain("The PR was merged into release/1, so its feature doesn't have the work.");
+    expect(within(section).queryByRole("button", { name: "Create PR" })).toBeNull();
+    expect(missing(pane).textContent).toContain("Not verified: the PR was merged into another branch.");
+    await user.click(within(missing(pane)).getByRole("button", { name: "Create PR" }));
+    await waitFor(() => expect(calls).toContain(`createPr:${PROJECT.dir}:${STORY}`));
+  });
+
+  it("says that the new one is opening, and why it couldn't open", async () => {
+    const opening = await openCard(URL, { ...gone, create: false, opening: true });
+    expect(within(opening.section).getByRole("status").textContent).toBe("Opening PR…");
+    expect(within(opening.section).getByRole("link", { name: "#14" })).toBeTruthy();
+    cleanup();
+    const failed = await openCard(URL, { ...gone, note: "Couldn't open the PR: HTTP 403" });
+    expect(within(failed.section).getByText("Couldn't open the PR: HTTP 403")).toBeTruthy();
+  });
+});
+
 describe("AC4: reading PRs when the window regains focus", () => {
   it("asks the server for a read each time the window is focused", async () => {
     const { calls } = await workRow(URL, OPEN_FAILING);

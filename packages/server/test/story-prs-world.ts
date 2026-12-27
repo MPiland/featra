@@ -14,7 +14,7 @@ import { createCheckSettings, type CheckSettings } from "../src/check-settings.t
 import type { RemoteLimits } from "../src/git-remote.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createStoryEnding, type StoryEnding } from "../src/story-ending.ts";
-import { createStoryPrs, type StoryPrs } from "../src/story-prs.ts";
+import { createStoryPrs, type StoryPrs, type StoryPrsDeps } from "../src/story-prs.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, moved, type CardRepo } from "./card-repo.ts";
@@ -81,7 +81,7 @@ export interface PrWorld {
   /** The `gh` calls of one kind (`pr view`, `pr list`, `api`). */
   callsOf: (kind: string) => Promise<string[][]>;
   /** What the poller calls when it reads a story's PR merged on GitHub (STORY-12); nothing until a test sets it. */
-  onMerged?: (dir: string, id: string) => Promise<void>;
+  onMerged?: StoryPrsDeps["onMerged"];
 }
 
 export const storyCard = (status: string, extra: Partial<Card> = {}): Card => ({
@@ -165,7 +165,7 @@ export function prWorld(): PrWorld {
         ending: w.ending,
         limits,
         lane: w.prLane,
-        onMerged: async (dir, id) => w.onMerged?.(dir, id),
+        onMerged: async (dir, id, pr) => w.onMerged?.(dir, id, pr),
         ...deps,
       });
     w.prs = watchPrs();

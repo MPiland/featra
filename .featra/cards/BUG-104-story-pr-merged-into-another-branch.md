@@ -28,13 +28,25 @@ base. Featra then records the story as merged into its feature, which doesn't ha
 
 ## Acceptance criteria
 
-- [ ] A story whose PR was merged into another branch isn't recorded as merged into its feature
-- [ ] The user is told what happened to it
-- [ ] Its folder and branches stay
-- [ ] A test with real git fails before the fix
+- [x] A story whose PR was merged into another branch isn't recorded as merged into its feature
+- [x] The user is told what happened to it
+- [x] Its folder and branches stay
+- [x] A test with real git fails before the fix
+- [x] Create PR on the card, on the user's click, opens a PR into the feature, which replaces the old one
+- [x] Abandon works, says which commits only the story has, and leaves the branch the PR was merged into alone
+- [x] Merge refuses and names that branch until the feature has the work
+- [x] Featra never opens the second PR by itself
 
 ## Notes
 
 - Found by the review of PR #187 (BUG-94, BUG-100) and reproduced; it was so before that PR. With the PR's base changed to
   `main`, the card recorded a merge into `feature/1-prs`. The branches stayed, as their commits weren't merged there.
 - `merged` in `packages/server/src/merged-outside.ts` settles into the feature's branch and doesn't check the PR's base.
+- The user chose what the card offers next (decisions.md, 2026-12-26). The last four criteria are that decision.
+- `merged` now asks `merged-elsewhere.ts` whether the feature's branch, here or on GitHub, has the PR's commit. When it
+  hasn't, the story stays as it is, and one Inbox item and the card name the branch. Dismiss holds after a restart too.
+- Proved on real git by `merged-elsewhere.test.ts` (the PR reads, Merge, Create PR, Abandon, a rebase under way, GitHub's
+  branch out of reach), and on the card by `story-pr.test.tsx` and the journey in `card-evidence.spec.ts`.
+- Limits: a squashed merge into the other branch that reaches the feature later isn't recognised. Once the card says where
+  the PR went, work that reaches the feature another way is noticed by Merge, or after a restart. Abandon refuses a story
+  that is already done, as before. A feature's own PR merged into another base isn't covered.

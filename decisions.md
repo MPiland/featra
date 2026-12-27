@@ -5821,3 +5821,12 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   starts.** This replaces STORY-11's rule that only a move into review after the start opens a PR. Only with "open story
   PRs" on. A story that is done, abandoned, on hold or merged gets none, nor does one whose PR was closed or merged on
   GitHub at the same commit: Create PR still opens one.
+
+## 2026-12-26 — BUG-104: a story's PR merged into another branch (user decision)
+
+- **The card offers Create PR again, or the user abandons the story.** The click opens a PR into the feature, which takes
+  the old one's place on the card. Abandon works with its usual warnings and never touches the branch the PR was merged
+  into. Merge refuses, naming that branch, until the feature has the work. Featra never opens the second PR by itself.
+- **What counts as having the work:** the feature's branch, here or on GitHub, has the PR's commit. A squashed merge into
+  the other branch, brought into the feature later, doesn't count: Featra can't tell it from other work.
+- **An accepted story** can get the new PR too, but Abandon still refuses a done one, as before.

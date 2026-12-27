@@ -95,6 +95,7 @@ export * from "./check-commands.ts";
 export * from "./junit.ts";
 export * from "./prs-types.ts";
 export * from "./prs.ts";
+export { PR_STAGE_COPY } from "./pr-stage.ts";
 export * from "./feature-end.ts";
 export * from "./feature-end-copy.ts";
 export * from "./feature-summary.ts";

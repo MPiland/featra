@@ -14,15 +14,21 @@ export interface StageFacts {
 
 export const PR_STAGE_COPY = {
   mergedOutside: "The PR was merged outside Featra; the story isn't merged here yet.",
+  /** Someone changed its base on GitHub (BUG-104). */
+  mergedElsewhere: (branch: string) => `The PR was merged into ${branch}, so its feature doesn't have the work.`,
   closedUnmerged: "The PR was closed without merging.",
   closedMerged: "The PR was closed; the story was merged in Featra.",
   openCancelled: "The story is cancelled, but its PR is still open.",
 } as const;
 
-/** The PR status to show beside the stage, and a note when the two differ for a reason the user should know. */
+/**
+ * The PR status to show beside the stage, and a note when the two differ for a reason the user should know. `elsewhere`
+ * is the branch the PR was merged into in place of the feature's.
+ */
 export function prBesideStage(
   status: PrStatus | null,
   stage: StageFacts,
+  elsewhere?: string,
 ): { status: PrStatus | null; note: string | null } {
   if (!status) return { status, note: null };
   const open = status.state === "open" || status.state === "draft";
@@ -30,7 +36,7 @@ export function prBesideStage(
   if (stage.merged && status.state === "closed") return { status, note: PR_STAGE_COPY.closedMerged };
   if (stage.cancelled && open) return { status, note: PR_STAGE_COPY.openCancelled };
   if (!stage.merged && !stage.cancelled && status.state === "merged")
-    return { status, note: PR_STAGE_COPY.mergedOutside };
+    return { status, note: elsewhere ? PR_STAGE_COPY.mergedElsewhere(elsewhere) : PR_STAGE_COPY.mergedOutside };
   if (!stage.merged && !stage.cancelled && status.state === "closed")
     return { status, note: PR_STAGE_COPY.closedUnmerged };
   return { status, note: null };

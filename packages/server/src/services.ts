@@ -115,7 +115,7 @@ export function createServices({
   const checks = createWorkChecks({ ...watched, ...gh, timers: prTimers, timeoutMs: checkTimeoutMs, checkTimers });
   // The stories being merged or abandoned: no PR of theirs opens meanwhile, and each one's dev server stops first.
   const ending = createStoryEnding((dir, id) => proof.servers.stop(dir, id));
-  const onMerged = (dir: string, id: string) => merges.merged(dir, id);
+  const onMerged = (...pr: Parameters<typeof merges.merged>) => merges.merged(...pr);
   const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, ending, onMerged });
   const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());

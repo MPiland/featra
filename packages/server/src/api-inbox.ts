@@ -109,7 +109,7 @@ export async function watchInbox(
   const left = follow<OutsideItem>(
     outside &&
       ((listener) => {
-        const w = outside.watch(listener);
+        const w = outside.watch(listener, dir);
         return { now: w.items, stop: w.stop };
       }),
     mine,

@@ -8,107 +8,26 @@
  * restart and nothing is committed. Its folders are looked at only while there is an item. A folder that can't be read,
  * or whose drive is away, isn't gone.
  */
-import { stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import {
-  errorMessage,
-  isRecord,
-  MERGE_MESSAGES,
-  normalizeOutsideItem,
-  OUTSIDE_COPY,
-  toIso,
-  type OutsideItem,
-} from "@featra/work-format";
+import { join } from "node:path";
+import { errorMessage, OUTSIDE_COPY, toIso, type OutsideItem } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
-import { folderMissing, isMissing } from "./folder-missing.ts";
 import { createJsonStore } from "./json-store.ts";
-import { REMOVE_NOTES } from "./merge-git.ts";
-import { isGone } from "./nested-repos.ts";
+import { createMergeGit } from "./merge-git.ts";
+import { itemsOf, seenOf, stillSo, type Kept, type OutsideLeft } from "./outside-item.ts";
 import { watchProjects } from "./project-watch.ts";
-import { unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
-/** What a merge outside Featra left to say of a story, whose folder and branch are these. */
-export interface OutsideLeft {
-  folder: string;
-  branch: string;
-  notes: string[];
-  /** It isn't settled yet: it waits for what is unfinished in its folder, or for the feature's, which is missing. */
-  waits?: true;
-}
-
-interface Kept extends Omit<OutsideItem, "project">, OutsideLeft {
-  /** Dismissed while it waits: the PR poller finds it again at each read, and it isn't shown again. */
-  hidden?: true;
-}
+export { waitingNotes, type OutsideLeft } from "./outside-item.ts";
 
 /** The items of a repository. */
 interface Items {
   list: Kept[];
   /** What its file has, as text; null while the file couldn't be read, so `list` is only what was added since. */
   file: string | null;
-}
-
-/** What `notes` says of a story that waits because of `why`. */
-export const waitingNotes = (why: string) => [why, OUTSIDE_COPY.notYet];
-
-function keptOf(raw: unknown): Kept[] {
-  if (!isRecord(raw)) return [];
-  const { folder, branch, waits, hidden } = raw;
-  const item = normalizeOutsideItem({ ...raw, project: folder });
-  if (!item || typeof branch !== "string") return [];
-  const { project, ...said } = item;
-  const flags = {
-    ...(waits === true ? { waits: true as const } : {}),
-    ...(hidden === true ? { hidden: true as const } : {}),
-  };
-  return [{ ...said, folder: project, branch, ...flags }];
-}
-
-/** The items in the file: none when there is no file. One that isn't a list is a bad file, as one that isn't JSON is. */
-function itemsOf(raw: unknown): Kept[] {
-  if (raw === undefined) return [];
-  if (!Array.isArray(raw)) throw new Error("It isn't a list.");
-  return raw.flatMap(keptOf);
-}
-
-/** Whether `folder` is gone: it isn't there, and the folder it was in is. */
-async function folderGone(folder: string): Promise<boolean> {
-  const missing = await stat(folder).then(() => false, isGone);
-  return (
-    missing &&
-    (await stat(dirname(folder)).then(
-      () => true,
-      () => false,
-    ))
-  );
-}
-
-/** `item` with what is still so of it, in a repository that has `branches` and `trees`; null when nothing is. */
-async function stillSo(item: Kept, { branches, trees }: NonNullable<ReturnType<typeof seenOf>>): Promise<Kept | null> {
-  if (item.waits && item.notes.includes(folderMissing(item.folder)))
-    return isMissing(item.folder) && trees.some((t) => t.path === item.folder) ? item : null;
-  const gone = await folderGone(item.folder);
-  if (item.waits) {
-    const why = gone ? null : await unfinishedRefusal(item.story, item.folder);
-    if (why === MERGE_MESSAGES.folderUnread(item.story)) return item;
-    return why === null ? null : { ...item, notes: waitingNotes(why) };
-  }
-  const notes = item.notes.filter(
-    (note) =>
-      !(gone && note.includes(item.folder)) &&
-      (note !== REMOVE_NOTES.branch(item.branch) || branches.includes(item.branch)),
-  );
-  return notes.length ? { ...item, notes } : null;
-}
-
-/** What the items of a scanned project depend on: a change to it looks at them again. */
-function seenOf(scan: Scan | null) {
-  if (!scan) return null;
-  const { paths, trees, branches } = scan.collected.git;
-  return { common: paths.common, trees, branches: branches.map((b) => b.name) };
+  /** The stories changed while it couldn't be read: what it says of them is over, whatever `list` has (BUG-105). */
+  over?: ReadonlySet<string>;
 }
 
 export interface OutsideMergesDeps {
@@ -116,28 +35,40 @@ export interface OutsideMergesDeps {
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
   now: () => Date;
   log: (message: string) => void;
+  gitCommand?: string;
 }
 
-export function createOutsideMerges({ observe, allowed, now, log }: OutsideMergesDeps) {
+export function createOutsideMerges({ observe, allowed, now, log, gitCommand }: OutsideMergesDeps) {
+  const git = createMergeGit(gitCommand);
   /** The items by git directory, as shown, and the git directory of each project. */
   const known = new Map<string, Items>();
   const commons = new Map<string, string>();
   /** What the last scan of each watched project says: how its folders are looked at again on focus. */
   const looks = new Map<string, () => Promise<void>>();
-  const listeners = new Set<(items: OutsideItem[]) => void>();
+  /** Who is told, each with the project it asked for; null for every open one. */
+  const listeners = new Map<(items: OutsideItem[]) => void, string | null>();
   let queue = Promise.resolve();
 
-  const all = (): OutsideItem[] =>
-    [...commons]
-      .flatMap(([project, common]) =>
+  /**
+   * The items of project `dir`, or of every open one: once for each repository then, under the first of its folders
+   * in the order they are open (BUG-105).
+   */
+  function itemsFor(dir: string | null): OutsideItem[] {
+    const first = new Map<string, string>();
+    for (const project of dir === null ? [...allowed.dirs(), ...commons.keys()] : [dir]) {
+      const common = commons.get(project);
+      if (common !== undefined && !first.has(common)) first.set(common, project);
+    }
+    return [...first]
+      .flatMap(([common, project]) =>
         (known.get(common)?.list ?? [])
           .filter((k) => !k.hidden)
           .map(({ story, title, since, notes }) => ({ project, story, title, since, notes })),
       )
       .toSorted((a, b) => a.since.localeCompare(b.since) || a.story.localeCompare(b.story));
+  }
   const tell = () => {
-    const current = all();
-    for (const listener of listeners) listener(current);
+    for (const [listener, dir] of listeners) listener(itemsFor(dir));
   };
 
   const failed = (err: unknown) => log(`What merges on GitHub left couldn't be read or saved: ${errorMessage(err)}`);
@@ -146,8 +77,14 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
   /**
    * Changes the items of project `dir`, whose git directory is `common`, after the changes before it. What the file
    * couldn't take is shown, and saved with the next change; with `orNot` nothing changes then. Rejects either way.
+   * `about` is the story it is about, whose item in a file that can't be read is over with it.
    */
-  function change(dir: string, common: string, edit: (items: Kept[]) => Kept[] | Promise<Kept[]>, orNot = false) {
+  function change(
+    dir: string,
+    common: string,
+    edit: (items: Kept[]) => Kept[] | Promise<Kept[]>,
+    { orNot = false, about }: { orNot?: boolean; about?: string } = {},
+  ) {
     const store = createJsonStore(join(common, "featra"), "outside-merges.json", itemsOf, { bad });
     const show = (items: Items) => {
       known.set(common, items);
@@ -155,12 +92,13 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
       tell();
     };
     const work = queue.then(async () => {
-      let { list, file } = known.get(common) ?? { list: [], file: null };
+      const { over = new Set<string>(), ...was } = known.get(common) ?? { list: [], file: null };
+      let { list, file } = was;
       try {
         if (file === null) {
           const read = await store.read();
-          const added = new Set(list.map((i) => i.story));
-          list = [...read.filter((i) => !added.has(i.story)), ...list];
+          const changed = new Set([...over, ...list.map((i) => i.story)]);
+          list = [...read.filter((i) => !changed.has(i.story)), ...list];
           file = JSON.stringify(read);
         }
         const next = await edit(list);
@@ -170,7 +108,10 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
         known.set(common, { list: next, file: text });
         if (orNot) tell();
       } catch (err) {
-        if (file === null && !orNot) show({ list: await edit(list), file });
+        if (file === null && !orNot) {
+          const changed = [...over, ...list.map((i) => i.story), ...(about === undefined ? [] : [about])];
+          show({ list: await edit(list), file, over: new Set(changed) });
+        }
         throw err;
       }
     });
@@ -185,7 +126,7 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
       if (!seen) return;
       const again = () =>
         logged(dir, seen.common, async (items) =>
-          (await Promise.all(items.map((i) => stillSo(i, seen)))).filter((i) => i !== null),
+          (await Promise.all(items.map((i) => stillSo(i, seen, git)))).filter((i) => i !== null),
         );
       looks.set(dir, again);
       void again();
@@ -205,17 +146,25 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
   return {
     /** What there is to say of story `card`, merged outside Featra, in place of what was; nothing when it says nothing. */
     set: (dir: string, scan: Scan, card: { id: string; title: string }, left: OutsideLeft): Promise<void> =>
-      logged(dir, scan.collected.git.paths.common, (items) => {
-        const was = items.find((i) => i.story === card.id);
-        const rest = items.filter((i) => i !== was);
-        if (left.notes.length === 0) return rest;
-        const hidden = was?.hidden && left.waits ? { hidden: was.hidden } : {};
-        return [...rest, { story: card.id, title: card.title, since: was?.since ?? toIso(now()), ...left, ...hidden }];
-      }),
+      logged(
+        dir,
+        scan.collected.git.paths.common,
+        (items) => {
+          const was = items.find((i) => i.story === card.id);
+          const rest = items.filter((i) => i !== was);
+          if (left.notes.length === 0) return rest;
+          const hidden = was?.hidden && left.waits && was.pr === left.pr ? { hidden: was.hidden } : {};
+          return [
+            ...rest,
+            { story: card.id, title: card.title, since: was?.since ?? toIso(now()), ...left, ...hidden },
+          ];
+        },
+        { about: card.id },
+      ),
 
     /** Story `id` was abandoned: there is nothing more to say of it. */
     drop: (dir: string, scan: Scan, id: string): Promise<void> =>
-      logged(dir, scan.collected.git.paths.common, (items) => items.filter((i) => i.story !== id)),
+      logged(dir, scan.collected.git.paths.common, (items) => items.filter((i) => i.story !== id), { about: id }),
 
     /**
      * The user's Dismiss of story `id`'s item; throws when it couldn't be saved, and the item stays. One that waits
@@ -226,7 +175,7 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
       if (common === undefined) return null;
       const without = (items: Kept[]) =>
         items.flatMap((i) => (i.story !== id ? [i] : i.waits ? [{ ...i, hidden: true as const }] : []));
-      await change(dir, common, without, true).catch((err: unknown) => {
+      await change(dir, common, without, { orNot: true, about: id }).catch((err: unknown) => {
         failed(err);
         throw new ApiError(OUTSIDE_COPY.notDismissed);
       });
@@ -238,10 +187,13 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
       for (const again of looks.values()) void again();
     },
 
-    /** The items across the open projects now, and each change to `listener` until `stop`. */
-    watch(listener: (items: OutsideItem[]) => void): { items: OutsideItem[]; stop: () => void } {
-      listeners.add(listener);
-      return { items: all(), stop: () => listeners.delete(listener) };
+    /** The items of project `dir`, or across the open ones, now, and each change to `listener` until `stop`. */
+    watch(
+      listener: (items: OutsideItem[]) => void,
+      dir: string | null = null,
+    ): { items: OutsideItem[]; stop: () => void } {
+      listeners.set(listener, dir);
+      return { items: itemsFor(dir), stop: () => listeners.delete(listener) };
     },
 
     /** Waits for the watches still starting, and the changes asked for. */

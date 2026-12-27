@@ -34,6 +34,7 @@ import { readPrAt } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { unusableRefusal } from "./merge-route.ts";
 import { ciRead, pushNeed, type UNVERIFY } from "./pr-ci.ts";
+import type { MergedPr } from "./merged-elsewhere.ts";
 import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { StoryEnding } from "./story-ending.ts";
@@ -42,7 +43,7 @@ import { createPrPush } from "./story-pr-push.ts";
 import { mergedOffBranch, type ReadPr } from "./story-prs-off-branch.ts";
 import { createPrsGithub } from "./story-prs-github.ts";
 import { createPrOpening } from "./story-prs-opening.ts";
-import { keyOf, reviewMoves, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
+import { followedOf, keyOf, reviewMoves, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -60,8 +61,11 @@ export interface StoryPrsDeps extends CiReportDeps {
   limits?: RemoteLimits;
   /** The stories being merged or abandoned, whose PRs don't open meanwhile (BUG-97). */
   ending?: Pick<StoryEnding, "endingOf" | "over" | "busy">;
-  /** A story's PR was read as merged while its worktree still has it: the merge settles (STORY-12, story-merge.ts). */
-  onMerged?: (dir: string, id: string) => Promise<void>;
+  /**
+   * A story's PR was read as merged while its worktree still has it: the merge settles (STORY-12, story-merge.ts), or
+   * this answers which other branch the PR went into (BUG-104).
+   */
+  onMerged?: (dir: string, id: string, pr: MergedPr) => Promise<string | undefined>;
 }
 
 export { PR_REFUSALS };
@@ -110,7 +114,8 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     notes,
     shown: push,
     track,
-    opened: (dir, id, pr) => void read.set(keyOf(dir, id), { url: pr.url, status: pr.status, head: pr.head }),
+    opened: (dir, id, pr) =>
+      void read.set(keyOf(dir, id), { url: pr.url, status: pr.status, head: pr.head, base: pr.base }),
     pushAgain,
     readSoon,
   });
@@ -156,6 +161,18 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     if (!closed) openOwed(dir);
   }
 
+  /** Where story `id`'s PR `url` went in place of its feature's branch, as last read; undefined when it didn't. */
+  const elsewhere = (dir: string, id: string, url: string | null) => {
+    const last = read.get(keyOf(dir, id));
+    return last && last.url === url ? last.elsewhere : undefined;
+  };
+  /** Story `id`'s PR was read as merged: it settles, or this keeps where the PR went, and answers whether it did. */
+  async function merged(dir: string, id: string): Promise<boolean> {
+    const last = read.get(keyOf(dir, id));
+    if (last) last.elsewhere = (await deps.onMerged?.(dir, id, last)) ?? undefined;
+    return last?.elsewhere !== undefined;
+  }
+
   /**
    * Reads `dir`'s open PRs of stories not yet done; their checks are the evidence when checks run in CI. A PR merged
    * while its story still has its worktree (a Done story too) settles that merge.
@@ -172,13 +189,18 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       if (card.type !== "story" || !card.pr || category === null || (category === "done" && !unsettled)) continue;
       const key = keyOf(dir, card.id);
       const last = read.get(key);
-      if (last?.url === card.pr && !prIsOpen(last.status) && !(unsettled && last.status.state === "merged")) continue;
+      if (
+        last?.url === card.pr &&
+        !prIsOpen(last.status) &&
+        !(unsettled && last.status.state === "merged" && !last.elsewhere)
+      )
+        continue;
       const pr = await readPrAt(dir, card.pr, deps);
       if (!pr || closed || !seen.has(dir)) continue;
       changed ||= JSON.stringify(last?.status) !== JSON.stringify(pr.status) || last?.url !== card.pr;
-      read.set(key, { url: card.pr, status: pr.status, head: pr.head });
+      read.set(key, { url: card.pr, status: pr.status, head: pr.head, base: pr.base });
       if (pr.status.state === "merged" && unsettled) {
-        if (deps.onMerged) await deps.onMerged(dir, card.id);
+        changed = (await merged(dir, card.id)) || changed;
         continue;
       }
       if (ci && checksApply(card, config)) {
@@ -195,7 +217,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       if (need === "push" && checksApply(card, config) && evidenceState(card).accepted) void pushOnce(dir, card.id);
       changed = behind(dir, card.id, need === "behind") || changed;
     }
-    for (const id of await mergedOffBranch(dir, scan, read, deps)) await deps.onMerged?.(dir, id);
+    for (const id of await mergedOffBranch(dir, scan, read, deps)) changed = (await merged(dir, id)) || changed;
     if (changed) await push(dir);
   }
 
@@ -256,11 +278,20 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       const last = read.get(key);
       const status = story.pr && last?.url === story.pr ? last.status : null;
       const isOpening = opening.shows(dir, id);
-      const create = github.usable(dir) && story.inReview && !story.pr && story.worktree && !isOpening;
+      const went = elsewhere(dir, id, story.pr);
+      const lacksPr = story.pr ? went !== undefined && (story.inReview || story.done) : story.inReview;
+      const create = github.usable(dir) && lacksPr && story.worktree && !isOpening;
       const note = (story.owed ? github.lineOf(dir) : null) ?? notes.get(key) ?? null;
       const report = proven.proofOf(dir, id);
       if (!status && !create && !isOpening && !note) return undefined;
-      return { status, create, opening: isOpening, note, ...(report ? { report } : {}) };
+      return {
+        status,
+        create,
+        opening: isOpening,
+        note,
+        ...(went ? { elsewhere: went } : {}),
+        ...(report ? { report } : {}),
+      };
     },
 
     /** The Work list with each story's PR state as last read. */
@@ -270,16 +301,22 @@ export function createStoryPrs(deps: StoryPrsDeps) {
         return last?.url === pr ? last.status : undefined;
       }),
 
-    /** The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. */
+    /**
+     * The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. A PR
+     * that went into another branch gives way to the new one, also once the story is accepted (BUG-104).
+     */
     async createPr(dir: string, id: string): Promise<null> {
       const use = await github.ask(dir);
       if (!use.usable) throw unusableRefusal(use, PR_REFUSALS.notReady);
       const scan = await scanDir(dir);
       const found = ownedIn(scan, id);
-      if (found?.owned.card.pr) throw new ApiError(PR_REFUSALS.hasPr);
+      const old = found?.owned.card.pr ?? undefined;
+      const again = old !== undefined && elsewhere(dir, id, old) !== undefined;
+      if (old && !again) throw new ApiError(PR_REFUSALS.hasPr);
       if (!scan || !found?.root || found.owned.owner.kind !== "worktree") throw new ApiError(PR_REFUSALS.notReady);
-      if (!checksApply(found.owned.card, scan.collected.config)) throw new ApiError(PR_REFUSALS.notReady);
-      await opening.click(dir, id);
+      const story = followedOf(scan, id);
+      if (!story?.inReview && !(again && story?.done)) throw new ApiError(PR_REFUSALS.notReady);
+      await opening.click(dir, id, old);
       return null;
     },
 

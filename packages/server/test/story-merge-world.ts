@@ -269,7 +269,7 @@ export function mergeWorld(): MergeWorld {
       },
       log: (line) => m.logs.push(line),
     });
-    w.onMerged = (dir, id) => m.merges.merged(dir, id);
+    w.onMerged = (dir, id, pr) => m.merges.merged(dir, id, pr);
   };
 
   m.verified = async (status = "In Review", file = "work.txt") => {

@@ -32,11 +32,11 @@ removes it.
 
 ## Acceptance criteria
 
-- [ ] With two open projects of one repository, an item is shown once
-- [ ] An item stops saying that the folder has changes not committed yet once it has none
-- [ ] An abandoned story leaves no waiting item, also when Abandon fails after its card is Cancelled
-- [ ] An item Featra removed while its file couldn't be read stays gone once the file can be read
-- [ ] A test with real git fails before the fix
+- [x] With two open projects of one repository, an item is shown once
+- [x] An item stops saying that the folder has changes not committed yet once it has none
+- [x] An abandoned story leaves no waiting item, also when Abandon fails after its card is Cancelled
+- [x] An item Featra removed while its file couldn't be read stays gone once the file can be read
+- [x] A test with real git fails before the fix
 
 ## Notes
 
@@ -48,3 +48,8 @@ removes it.
   so a failure after the card is Cancelled leaves it, and a second Abandon only says that the story is already cancelled.
   Drop it right after the card is recorded. And if the file has been unreadable since Featra started, a removal is only in
   memory, so the old item is back at the next good read (`outside-merges.ts`).
+- Fixed: the all-projects Inbox shows an item under the first open project of its repository. The note about changes gives
+  way to one that says the folder couldn't be removed once git finds nothing to commit but the story's card; while git
+  can't tell, it stays. Abandon drops the item right after the card is recorded, and a cancelled story's waiting item goes
+  at the next scan. What changed while the file couldn't be read wins over what the file has.
+- Proved on real git by `outside-merges-over.test.ts` and `outside-merges-inbox.test.ts`.
