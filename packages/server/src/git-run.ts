@@ -176,6 +176,13 @@ export function halfRegistered(args: readonly string[], r: Run): boolean {
 }
 
 /**
+ * Whether `err` is a git that failed on a registration that was still half there after Featra waited for it, as after a
+ * crash: running it again at once only waits as long once more (BUG-111).
+ */
+export const brokenRegistration = (err: unknown): boolean =>
+  err instanceof GitFailure && REGISTRATION_UNREAD.test(err.run.stderr);
+
+/**
  * Whether `git <args>`, failed as `r` after Featra waited, is said as `GIT_BUSY`: another process held what it needed
  * (`lockHeld`), and git wasn't refused a file, which may be no one's to write (an ACL), so git's own words say that.
  */

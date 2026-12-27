@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-111-broken-registration
 pr: null
 created: 2026-12-27T08:45:00Z
 history:
@@ -30,9 +30,9 @@ answer doesn't say what is wrong.
 
 ## Acceptance criteria
 
-- [ ] Start and Merge are refused with the scan's own error when the project can't be read, not as a card that is gone
-- [ ] A scan that already waited for a half-made registration isn't run again at once
-- [ ] A regression test fails before the fix
+- [x] Start and Merge are refused with the scan's own error when the project can't be read, not as a card that is gone
+- [x] A scan that already waited for a half-made registration isn't run again at once
+- [x] A regression test fails before the fix
 
 ## Notes
 
@@ -41,3 +41,11 @@ answer doesn't say what is wrong.
   card. It also runs a failed scan a second time, and each run waits about 2 seconds (`LOCK_WAITS`, `git-run.ts`).
 - Only the Work list keeps its last good scan. In a watched project whose scan had worked, Start answered "That card is
   gone." after 22 to 30 seconds and Merge after 11 (found by the review of PR #193, which raised the priority to medium).
+- Reproduced on real git with an empty `commondir`: Start answered after 20 seconds, Merge after 6.5. Starting a feature
+  said "This folder isn't a Featra project in git.", and the Dev Lead's start and `request_merge` said the card is gone.
+- Fixed: those five now decide on `WorkWatches.read` (`work-watch.ts`), which is refused with the scan's own error where
+  `scan` gives null. They say "Can't read the project's cards." and then git's words, which name the registration. Featra
+  gives no advice to delete it: it may be the only record of staged work. Auto-merge still tries again later.
+- A scan that failed on a broken registration isn't tried a second time after 50 ms; any other failed scan still is.
+- `broken-registration.test.ts` proves both, over the real sockets.
+- Every other action still takes a failed scan for a missing card: BUG-115.

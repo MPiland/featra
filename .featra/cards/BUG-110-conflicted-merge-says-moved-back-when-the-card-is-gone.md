@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-111-broken-registration
 pr: null
 created: 2026-12-27T01:23:37Z
 history:
@@ -32,19 +32,24 @@ conflict. Nobody has reported it from real use.
 
 ## Acceptance criteria
 
-- [ ] When a story's card file is gone from its worktree, a conflicted merge says that the card couldn't be moved back
-- [ ] No other copy of the card is changed instead
-- [ ] A regression test fails before the fix
+- [x] When a story's card file is gone from its worktree, a conflicted merge says that the card couldn't be moved back
+- [x] No other copy of the card is changed instead
+- [x] A regression test fails before the fix
 
 ## Tasks
 
-- [ ] Reproduce it, and find which copy of the card was written
-- [ ] Tests against the real code
+- [x] Reproduce it, and find which copy of the card was written
+- [x] Tests against the real code
 
 ## Notes
 
-- **The cause is a guess, not checked:** without the worktree's copy, Featra may take the main checkout's copy of the
-  card as the story's own and move that one.
+- **The cause, reproduced on real git:** a story's worktree is found by its card's `branch`, or by the story's id in the
+  branch's name. On a branch without the id, such as one the story adopted, only the worktree's own copy may name it. With
+  that copy gone, the story's owner is its feature's branch. If that branch is checked out, in the project's folder or
+  another worktree, Featra moved the copy there and said the story was back. On a branch Featra named itself, the message
+  was right already.
+- Fixed: the card is moved only in the folder the merge read it in (`merge-conflict.ts`). The test is in
+  `story-merge-conflict-untold.test.ts`.
 - **Where to start:** the write in `packages/server/src/merge-conflict.ts`, and how a scan picks the copy that owns a
   story. The BUG-103 test, `packages/server/test/story-merge-conflict-untold.test.ts`, deletes the card from the
   worktree and the main checkout, so it doesn't cover this.

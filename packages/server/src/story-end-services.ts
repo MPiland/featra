@@ -15,6 +15,7 @@ import { createStoryMerge, type StoryMergeDeps } from "./story-merge.ts";
 
 export interface StoryEndServicesDeps {
   scan: StoryMergeDeps["scan"];
+  read: StoryMergeDeps["read"];
   observe: AutoMergeDeps["observe"];
   allowed: AutoMergeDeps["allowed"];
   now: () => Date;
@@ -41,6 +42,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
   const { scan, now, lane, log, settings, chats, gh, ending, stopOpening } = deps;
   const merges = createStoryMerge({
     scan,
+    read: deps.read,
     now,
     lane,
     log,

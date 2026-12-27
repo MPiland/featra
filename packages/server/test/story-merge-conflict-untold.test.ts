@@ -12,7 +12,7 @@ import { MERGE_MESSAGES, notMergedOf, notMergedSummary } from "@featra/work-form
 import { StoryRefusal } from "../src/story-merge.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { cardPath } from "./card-repo.ts";
-import { FEATURE_BRANCH, LEAD, SESSION } from "./story-merge-world.ts";
+import { FEATURE_BRANCH, LEAD, SESSION, STORY_BRANCH } from "./story-merge-world.ts";
 
 const disk = vi.hoisted(() => ({ held: false, failsOnce: false }));
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -145,5 +145,21 @@ describe("a conflicted merge whose story is gone by the time its card is written
     const { message } = await refusal();
     expect(message).toBe(`${TOLD} The card or its folder isn't there any more.`);
     expect(m.sent.map((s) => s.chat)).toEqual([SESSION]);
+  });
+
+  it("changes no other copy when only the story's own names its branch (BUG-110)", async () => {
+    await conflicting();
+    // Work on a branch whose name says nothing of the story: once its own copy is gone, the feature's is the story's.
+    w.repo.git(w.tree, "branch", "-m", STORY_BRANCH, "adopted");
+    await w.repo.write(w.tree, { ...(await w.read()), branch: "adopted" });
+    w.repo.git(w.repo.main, "switch", "-q", FEATURE_BRANCH);
+    await w.settle();
+    const others = await w.repo.read(w.repo.main, ID);
+    const sending = vi.spyOn(m.chats, "send").mockImplementation(async () => rm(join(w.tree, cardPath(ID))));
+    onTestFinished(() => sending.mockRestore());
+    const { message } = await refusal();
+    expect(message).toBe(`${TOLD} The card or its folder isn't there any more.`);
+    expect(await w.repo.read(w.repo.main, ID)).toBe(others);
+    expect(w.repo.git(w.repo.main, "status", "--porcelain")).toBe("");
   });
 });
