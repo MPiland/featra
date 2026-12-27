@@ -1,8 +1,8 @@
 ---
 id: BUG-104
 type: bug
-title: "A story's PR merged into another branch counts as merged into its feature"
-status: New
+title: A story's PR merged into another branch counts as merged into its feature
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,7 +20,18 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T21:42:56Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T21:42:56Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
+
 ## Description
 
 A story's pull request can be merged on GitHub into a branch other than its feature's, when someone changed the PR's
@@ -37,6 +48,8 @@ base. Featra then records the story as merged into its feature, which doesn't ha
 - [x] Merge refuses and names that branch until the feature has the work
 - [x] Featra never opens the second PR by itself
 - [x] Merge and auto-merge don't merge an open PR that goes into another branch, and say to change its base back
+
+## Tasks
 
 ## Notes
 

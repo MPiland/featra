@@ -1,8 +1,8 @@
 ---
 id: BUG-105
 type: bug
-title: "The Inbox can repeat, or keep too long, what a merge on GitHub left"
-status: New
+title: The Inbox can repeat, or keep too long, what a merge on GitHub left
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,7 +20,18 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T21:42:56Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T21:42:56Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
+
 ## Description
 
 The Inbox says what stayed after a story's pull request was merged on GitHub. Low severity: it says too much, and Dismiss
@@ -37,6 +48,8 @@ removes it.
 - [x] An abandoned story leaves no waiting item, also when Abandon fails after its card is Cancelled
 - [x] An item Featra removed while its file couldn't be read stays gone once the file can be read
 - [x] A test with real git fails before the fix
+
+## Tasks
 
 ## Notes
 
