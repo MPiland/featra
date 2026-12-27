@@ -3,7 +3,8 @@
  * accepted with commits its PR lacks. Never forced. When the PR has commits the branch lacks (GitHub's Update branch,
  * say), a push can't take them: the card says so once, and nothing is pushed or withdrawn until the user brings them in.
  */
-import { checksWhere } from "@featra/work-format";
+import { existsSync } from "node:fs";
+import { checksWhere, isMerged } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { CiProven } from "./ci-proven.ts";
@@ -55,6 +56,13 @@ export function createPrPush({
     return true;
   }
 
+  /** Whether story `id` was merged, or its worktree at `root` is gone: then a push that failed is no news. */
+  async function over(dir: string, id: string, root: string): Promise<boolean> {
+    if (!existsSync(root)) return true;
+    const card = ownedIn(await scanDir(dir), id)?.owned.card;
+    return card !== undefined && isMerged(card);
+  }
+
   /** Pushes story `id`'s branch to its PR; Verified given for an older commit goes first, when checks run in CI. */
   async function pushAgain(dir: string, id: string, reach?: PushReach) {
     const scan = await scanDir(dir);
@@ -73,8 +81,16 @@ export function createPrPush({
       await evidence(dir, id, UNVERIFY);
       await headMoved(dir, card, scan.collected.config);
     }
-    const note = await pushStory(found.root, remote, baseOf(scan, card), card.branch, git, reach?.run);
+    const { root } = found;
+    const base = baseOf(scan, card);
+    const sent = await pushStory(root, remote, base, card.branch, git, reach?.run).then(
+      (note) => ({ note }),
+      (err: unknown) => ({ err }),
+    );
     if (reach?.stopped()) return;
+    if (("err" in sent || sent.note !== null) && (await over(dir, id, root))) return;
+    if ("err" in sent) throw sent.err;
+    const { note } = sent;
     if (note === null) notes.delete(keyOf(dir, id));
     else notes.set(keyOf(dir, id), note);
     await shown(dir);

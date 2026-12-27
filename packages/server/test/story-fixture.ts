@@ -74,6 +74,8 @@ export interface WorldOptions {
   handIns?: ServiceOptions["handIns"];
   /** The `gh` the services run and the timers their PR reads wait on (STORY-100). */
   github?: Pick<ServiceOptions, "ghCommand" | "ghTimeoutMs" | "prTimers">;
+  /** The clock the services read; it stands still at `clockNow` by default. */
+  now?: ServiceOptions["now"];
   /** The timers a check command's run limit waits on (BUG-78). */
   checkTimers?: ServiceOptions["checkTimers"];
 }
@@ -89,6 +91,7 @@ export async function storyWorld({
   handIns,
   github = {},
   checkTimers,
+  now = () => clockNow,
 }: WorldOptions = {}) {
   const allowed = createAllowedProjects();
   /** What the server and its services wrote to the host's log. */
@@ -97,7 +100,7 @@ export async function storyWorld({
   const services = createServices({
     allowed,
     log,
-    now: () => clockNow,
+    now,
     claude: claude.deps,
     mcpEntry: fileURLToPath(import.meta.url),
     ...(interruptMs ? { interruptMs } : {}),

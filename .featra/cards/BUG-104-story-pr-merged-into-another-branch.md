@@ -53,6 +53,8 @@ base. Featra then records the story as merged into its feature, which doesn't ha
 - An open PR pointed at another branch was merged there by Merge and by auto-merge, and recorded as merged into the
   feature (review of PR #195). Both read the base first now, and the PR again after the merge
   (`merge-retargeted.test.ts`). Auto-merge waits, tells the Dev Lead once, and merges once the base is back.
+- When Create PR fails for such a story, the click and the card say why, as for a story with no PR. The old PR on the card
+  isn't taken for a new one (`merged-elsewhere.test.ts`).
 - Abandon counts the other branch only as GitHub has it now, so commits only a deleted branch had are listed as lost.
 - Limits: a squash merge into the feature, whose branch is renamed on GitHub before Featra reads the PR, is taken as merged
   into another branch. A squashed merge into the other branch that reaches the feature later isn't recognised. Once the card says where

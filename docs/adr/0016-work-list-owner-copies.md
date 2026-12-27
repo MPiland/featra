@@ -178,6 +178,8 @@ percentage (ADR 0005).
 
 - The list reads the files every time, and git after each git change. The index is only a cache, so a corrupt or
   deleted index costs one slower scan.
+- While Featra removes a worktree, a scan reads the cards that are no longer on disk as they were when the removal began
+  (`kept-cards.ts`, BUG-112). Without that, it would take the story's card as deleted.
 - **Limit.** A committed edit to a copy that is not the owner's is not flagged. Git surfaces it as a conflict or a
   change when the branches merge.
 - **Limit.** A feature branch that has no worktree can't be the target of Apply; the user checks it out first.

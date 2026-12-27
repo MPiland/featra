@@ -7,6 +7,7 @@ import {
   bucketsVerdict,
   CHECK_FIELDS,
   githubPrUrl,
+  isRecord,
   PR_FIELDS,
   readPr,
   safeBranch,
@@ -17,6 +18,7 @@ import { ghJson, ghRead, runGh, type GhOptions } from "./gh-run.ts";
 import type { GithubRemote } from "./github-detect.ts";
 import { runGit, type Run } from "./git-run.ts";
 import { plainError } from "./plain-error.ts";
+import { refusedNote, REFUSED_COPY, why } from "./remote-refusal.ts";
 
 export interface GithubPrDeps {
   gitCommand?: string;
@@ -28,7 +30,7 @@ export interface GithubPrDeps {
 
 export type FoundPr = ReadPr;
 
-/** What the card says when a step fails. Short, and the first line of what git or `gh` said, when it said one. */
+/** What the card says when a step fails. Why git or `gh` refused follows in plain words (remote-refusal.ts). */
 export const PR_NOTES = {
   branch: "The story's branch name isn't safe to send to GitHub.",
   push: "Couldn't send the story's branch to GitHub",
@@ -45,14 +47,7 @@ export const PR_NOTES = {
   behind: "The PR has commits the story's branch doesn't. Bring them into the branch to send it again.",
 } as const;
 
-/** The line that says why: git's `error:` or `fatal:` line when there is one, else the first. */
-function why(text: string): string {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  return lines.find((l) => /^(error|fatal):/.test(l)) ?? lines[0] ?? "";
-}
+/** `what` and the tool's own line, for what isn't a PR's note (closing one). */
 export const because = (what: string, said: string) => (why(said) ? `${what}: ${why(said)}` : `${what}.`);
 /** `what` for the card and why `err` was thrown, in plain words. The system's own words go to the log, with `id`. */
 export function thrownNote(what: string, err: unknown, id: string, log?: (message: string) => void): string {
@@ -76,24 +71,24 @@ export async function pushStory(
   remote: GithubRemote,
   base: string,
   branch: string,
-  { gitCommand = "git" }: GithubPrDeps = {},
+  { gitCommand = "git", log }: GithubPrDeps = {},
   remotely: (dir: string, args: string[]) => Promise<Run> = (dir, args) => runGit(gitCommand, dir, args),
 ): Promise<string | null> {
   if (!safeBranch(base) || !safeBranch(branch)) return PR_NOTES.branch;
   const [baseRef, ref] = [`refs/heads/${base}`, `refs/heads/${branch}`];
   const listed = await remotely(worktree, ["ls-remote", remote.name, baseRef, ref]);
-  if (listed.code !== 0) return because(PR_NOTES.push, listed.stderr);
+  if (listed.code !== 0) return refusedNote(PR_NOTES.push, listed.stderr, branch, log);
   // Each line is a commit, a tab and the ref at it.
   const there = new Map<string | undefined, string | undefined>();
   for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
   if (!there.has(baseRef)) {
     const pushed = await remotely(worktree, ["push", remote.name, `${baseRef}:${baseRef}`]);
-    if (pushed.code !== 0) return because(PR_NOTES.push, pushed.stderr);
+    if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, base, log, pushed.stdout);
   }
   const tip = await branchTip(worktree, branch, { gitCommand });
   if (tip !== null && there.get(ref) === tip) return null;
   const pushed = await remotely(worktree, ["push", "-u", remote.name, branch]);
-  return pushed.code === 0 ? null : because(PR_NOTES.push, pushed.stderr);
+  return pushed.code === 0 ? null : refusedNote(PR_NOTES.push, pushed.stderr, branch, log, pushed.stdout);
 }
 
 /** The commit `branch` is at in the repository at `dir`; null when there is no such branch. */
@@ -179,6 +174,18 @@ export async function requiredChecks(
   });
 }
 
+/** What GitHub's answer `body` says is wrong, a line for each of its `errors`: `gh` itself prints only its message. */
+function errorsIn(body: string): string {
+  try {
+    const answer: unknown = JSON.parse(body);
+    const errors = (isRecord(answer) && listOf(answer.errors)) || [];
+    const texts = errors.map((e) => (isRecord(e) ? (e.message ?? [e.field, e.code].filter(Boolean).join(" ")) : e));
+    return texts.filter((text) => typeof text === "string").join("\n");
+  } catch {
+    return "";
+  }
+}
+
 /** Opens a PR from `head` into `base`; the PR, or why it couldn't. */
 export async function createPr(
   dir: string,
@@ -187,8 +194,8 @@ export async function createPr(
 ): Promise<FoundPr | string> {
   const args = ["api", "repos/{owner}/{repo}/pulls", "--method", "POST", "--input", "-"];
   const r = await runGh(dir, args, { ...ghOptions(deps), input: JSON.stringify(pr) });
-  if (!r) return `${PR_NOTES.open}.`;
-  if (r.code !== 0) return because(PR_NOTES.open, r.stderr || r.stdout);
+  if (!r) return `${PR_NOTES.open}. ${REFUSED_COPY.noAnswer}`;
+  if (r.code !== 0) return refusedNote(PR_NOTES.open, r.stderr || r.stdout, pr.head, deps.log, errorsIn(r.stdout));
   try {
     return readPr(JSON.parse(r.stdout)) ?? `${PR_NOTES.open}.`;
   } catch {

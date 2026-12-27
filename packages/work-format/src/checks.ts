@@ -32,6 +32,8 @@ export const CHECKS_COPY = {
   noWorkflows: "No GitHub workflows, so checks run on this computer.",
   notPublic: "Private on GitHub, where CI minutes are limited, so checks run on this computer.",
   unknown: "Couldn't tell if it's public on GitHub. Choose where checks run.",
+  /** On a card whose checks wait for GitHub's answer (BUG-97). */
+  whereUnknown: "Couldn't tell if the checks run on CI. Trying again. Or choose in Project settings.",
   notFeatra: "This folder isn't a Featra project.",
   noCommand: "No check command yet. Set one in Project settings.",
 } as const;
@@ -56,9 +58,12 @@ export function shownChecksWhere(found: GithubDetection | null): { where: Checks
   return { where: whereKnown(found) ? where : null, reason };
 }
 
-/** Where the project's checks run: its own choice, else the default for what Featra found. */
-export function checksWhere(config: ProjectConfig, found: GithubDetection): ChecksWhere {
-  return config.checksWhere ?? defaultChecksWhere(found).where;
+/**
+ * Where the project's checks run: its own choice, else the default for what Featra found; null while that isn't known,
+ * which is neither place (BUG-97).
+ */
+export function checksWhere(config: ProjectConfig, found: GithubDetection): ChecksWhere | null {
+  return config.checksWhere ?? (whereKnown(found) ? defaultChecksWhere(found).where : null);
 }
 
 /** What a finished run found: whether the check command passed, and each linked criterion's result. */

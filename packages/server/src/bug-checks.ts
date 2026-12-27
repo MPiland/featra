@@ -10,6 +10,7 @@
 import {
   BUG_CHECKS_COPY,
   bugChecksApply,
+  CHECKS_COPY,
   evidenceState,
   isDoneBug,
   toIso,
@@ -29,15 +30,16 @@ import { ownedIn } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { ownCommitOf, ownMovedWhen, recordBugEvidence } from "./check-evidence.ts";
 import { branchOf } from "./knowledge-branch.ts";
-import { blankChecks, CHECKS_FAILED, createCheckRequests, keyOf, type Execute } from "./check-requests.ts";
+import { blankChecks, checksFailed, createCheckRequests, keyOf, type Execute } from "./check-requests.ts";
 import { cardRuns, type CommandRunner } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
+import { createHeldChecks } from "./checks-held.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { watchProjects } from "./project-watch.ts";
 import { runChecksIn, trustedChecks } from "./story-checks.ts";
-import { BUG_CHECKS_PREFIX, checkoutAt, removeCheckout } from "./temp-checkout.ts";
+import { BUG_CHECKS_PREFIX, makeCheckout, removeCheckout, type TempCheckout } from "./temp-checkout.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -76,6 +78,7 @@ export function createBugChecks(deps: BugChecksDeps) {
   const scanDir = (dir: string) => (requests.isClosed() ? Promise.resolve(null) : deps.scan(dir));
   const requests = createCheckRequests(scanDir, log, BUG_CHECKS_READS);
   const { states, show, request } = requests;
+  const held = createHeldChecks({ settings, timers, log, request });
   const writes = { scan: scanDir, lane, now, git };
   const record = (dir: string, id: string, outcome: CheckOutcome, readAt?: string, done = false) =>
     recordBugEvidence(writes, dir, id, outcome, readAt, done);
@@ -109,20 +112,25 @@ export function createBugChecks(deps: BugChecksDeps) {
     const trusted = await trustedChecks(settings, dir, config);
     if (trusted.command === null) return show(dir, id, placed({ ...blankChecks(), idle: trusted.idle }));
     await show(dir, id, placed({ ...(states.get(key) ?? blankChecks()), running: true, idle: null }));
-    const made = await checkoutAt(git, scan.collected.paths.top, own, BUG_CHECKS_PREFIX);
-    if (!made.ok) return show(dir, id, placed({ ...blankChecks(), note: `${CHECKS_FAILED}${made.error}` }));
+    let checkout: TempCheckout;
+    try {
+      checkout = await makeCheckout(git, scan.collected.paths.top, own, BUG_CHECKS_PREFIX);
+    } catch (err) {
+      const note = checksFailed(`${BUG_CHECKS_READS} for ${id}`, err, log);
+      return show(dir, id, placed({ ...blankChecks(), note }));
+    }
     const command = { command: trusted.command, testCommand: trusted.testCommand };
     try {
       const stopped = () => requests.isClosed() || run.signal.aborted;
       const runs = cardRuns(runner, key, config, run.signal);
-      const ran = await runChecksIn(runs, made.checkout.folder, card, config, command, stopped);
+      const ran = await runChecksIn(runs, checkout.folder, card, config, command, stopped);
       if (requests.isClosed()) return;
       const outcome: CheckOutcome = { passed: ran.passed, acs: ran.acs, head: own, source: "local" };
       // A stopped run records nothing, as a run for a commit no longer the bug's own would be refused.
       if (run.signal.aborted || !(await record(dir, id, outcome))) states.delete(key);
       else await show(dir, id, placed(ran.shown(toIso(now()))));
     } finally {
-      await removeCheckout(git, made.checkout);
+      await removeCheckout(git, checkout);
     }
   }
 
@@ -203,6 +211,7 @@ export function createBugChecks(deps: BugChecksDeps) {
   const execute: Execute = async (dir, id, run) => {
     const { asked } = run;
     if (requests.isClosed()) return null;
+    held.started(dir, id);
     const key = keyOf(dir, id);
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
@@ -223,6 +232,10 @@ export function createBugChecks(deps: BugChecksDeps) {
     const recorded = before.checkedHead === own;
     if (!asked && recorded && !(await unsettled(dir, key, found.owned.card, config, own))) return null;
     const planned = await plan(dir, at, config, own);
+    if (planned.held && (asked || !recorded)) {
+      if (held.hold(dir, id, asked)) await show(dir, id, { ...blankChecks(), idle: CHECKS_COPY.whereUnknown });
+      return null;
+    }
     if (!asked && recorded && planned.later) await settle(dir, found.owned.card, own);
     // This computer's verdict stands until CI can speak for the commit: it isn't run again unless asked.
     if (!asked && recorded && !planned.ci) return null;
@@ -244,8 +257,10 @@ export function createBugChecks(deps: BugChecksDeps) {
   async function watchProject(dir: string) {
     // Where checks run, as resolved, before the first scan: which Done bugs are read depends on it.
     await learn(dir);
+    held.serve(dir);
     const stop = await requests.watch(dir, observe, (scan) => {
       const bugs = reviewedBugs(scan, !!scan && knownInCi(dir, scan.collected.config));
+      held.saw(dir, scan);
       if (scan) polling.saw(dir, { config: scan.collected.config, bugs });
       return bugs;
     });
@@ -253,6 +268,7 @@ export function createBugChecks(deps: BugChecksDeps) {
       stop();
       // What was found about the project's GitHub goes with it: it is read again when the project opens again.
       forget(dir);
+      held.forget(dir);
       polling.saw(dir);
     };
   }
@@ -275,12 +291,14 @@ export function createBugChecks(deps: BugChecksDeps) {
     /** Waits for the checks in flight. */
     async idle() {
       await polling.idle();
+      await held.idle();
       await requests.idle();
     },
 
     close() {
       requests.close();
       polling.close();
+      held.close();
       projects.close();
     },
   };

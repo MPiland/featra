@@ -2,19 +2,20 @@
  * STORY-58 (the user's side): Abandon in a story's card pane. The real App over a fake host whose card server applies
  * work-format's abandon rules to the cards; the session, the PR and git are proved by the server's tests.
  */
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ABANDON_COPY, ABANDON_MESSAGES, CANCELLED, type AbandonWarning } from "@featra/work-format";
+import { ABANDON_COPY, ABANDON_MESSAGES, abandonedStory, CANCELLED, type AbandonWarning } from "@featra/work-format";
 import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
 import { variantOf } from "./action-groups.ts";
 import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
-import { CARD_COPY } from "../../src/card-pane.ts";
+import { CARD_COPY, type CardBridge } from "../../src/card-pane.ts";
 
 afterEach(cleanup);
 
 type Host = Parameters<typeof renderApp>[0];
 type App = ReturnType<typeof renderApp>;
+type AbandonStory = CardBridge["abandonStory"];
 
 const cards = (status = "In Progress") => ({
   [PROJECT.dir]: [
@@ -58,6 +59,20 @@ async function ask(host: Host = {}) {
   await opened.app.user.click(await abandonItem(opened.app, opened.pane));
   const dialog = await screen.findByRole("alertdialog", { name: ABANDON_COPY.abandon });
   return { ...opened, dialog };
+}
+
+/** Abandon kept as Cancelled, answered only once the card has gone from the pane and, when `back`, come back. */
+async function goneMeanwhile(answer: Awaited<ReturnType<AbandonStory>>, back: boolean) {
+  const card = cards()[PROJECT.dir]!.find((c) => c.id === "STORY-5")!;
+  let settle: ((a: typeof answer) => void) | undefined;
+  const abandonStory: AbandonStory = () => new Promise((done) => (settle = done));
+  const { app, dialog, pane } = await ask({ review: { abandonStory } });
+  await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.keep }));
+  app.pushGone(PROJECT.dir, "STORY-5");
+  expect(within(pane).getByText(CARD_COPY.gone)).toBeTruthy();
+  if (back) app.pushCard(PROJECT.dir, abandonedStory(card, "user", "2026-11-12T11:00:00Z"));
+  await act(async () => settle?.(answer));
+  return pane;
 }
 
 describe("STORY-78 AC2: Abandon and Discard card are danger", () => {
@@ -182,6 +197,24 @@ describe("the choice (AC2)", () => {
     const { dialog, pane, app } = await ask({ review: { abandonStory: async () => ({ ok: true, remains: [note] }) } });
     await app.user.click(within(dialog).getByRole("button", { name: ABANDON_COPY.keep }));
     expect((await within(pane).findByRole("status")).textContent).toBe(note);
+  });
+
+  it("shows what stayed when the card went from the pane for a moment meanwhile (BUG-112)", async () => {
+    const pane = await goneMeanwhile({ ok: true, remains: [FOLDER_LEFT] }, true);
+    expect(within(pane).getByRole("status").textContent).toBe(FOLDER_LEFT);
+  });
+
+  it("shows a refusal when the card went from the pane for a moment meanwhile (BUG-112)", async () => {
+    const why = ABANDON_MESSAGES.changed("STORY-5");
+    const pane = await goneMeanwhile({ ok: false, error: why }, true);
+    expect(within(pane).getByRole("alert").textContent).toBe(why);
+  });
+
+  it("offers nothing on a card that is gone for good (BUG-112)", async () => {
+    const pane = await goneMeanwhile({ ok: true, remains: [] }, false);
+    expect(within(pane).getByText(CARD_COPY.gone)).toBeTruthy();
+    expect(moreButton(pane)).toBeNull();
+    expect(within(pane).queryByRole("alertdialog")).toBeNull();
   });
 
   it("says why it was refused, and puts focus back on More", async () => {

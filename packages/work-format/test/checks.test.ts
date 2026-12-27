@@ -56,6 +56,15 @@ describe("where checks run by default (AC1)", () => {
     expect(checksWhere({ ...config, checksWhere: "ci" }, github({ remote: false }))).toBe("ci");
     expect(checksWhere(config, github())).toBe("ci");
   });
+
+  it("is neither place while GitHub doesn't say and the project hasn't chosen (BUG-97)", () => {
+    const silent = github({ public: null });
+    expect(checksWhere(config, silent)).toBeNull();
+    expect(checksWhere(config, github({ remote: false, public: null, unknown: true }))).toBeNull();
+    expect(checksWhere({ ...config, checksWhere: "local" }, silent)).toBe("local");
+    expect(checksWhere(config, github({ remote: false, public: null }))).toBe("local");
+    expect(checksWhere(config, github({ workflows: false, public: null }))).toBe("local");
+  });
 });
 
 const yaml = (key: string, value: string) => `${key}: ${JSON.stringify(value)}\n`;

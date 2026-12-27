@@ -3,9 +3,10 @@
  * Lead's `request_merge` card. The real App over a fake host: the card server applies work-format's merge rules to the
  * cards (the merge commit, the PR, the conflict and the clean-up are proved by the server's tests).
  */
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { isMerged, MERGE_COPY, mergedStory, recordEvidence, setStatus, type Card } from "@featra/work-format";
+import type { MergeResult } from "../../src/card-pane.ts";
 import { CHAT_COPY } from "../../src/chats.ts";
 import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf } from "../work-fixtures.ts";
@@ -135,6 +136,21 @@ describe("Merging (AC2, AC5)", () => {
     await within(pane).findByText(MERGE_COPY.mergedInto("feature/2-delegation"));
     expect((await within(pane).findByRole("status")).textContent).toBe(remains[0]);
     expect(merge(pane)).toBeNull();
+  });
+
+  it("says it in the card pane when the card went for a moment meanwhile (BUG-112)", async () => {
+    const remains = ["The story's folder /wt/story-5 is still there."];
+    let settle: ((r: MergeResult) => void) | undefined;
+    const mergeStory = () => new Promise<MergeResult>((done) => (settle = done));
+    const app = await reviewed({ review: { mergeStory } });
+    const pane = await openPane(app);
+    await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
+    const merged = mergedStory(story(app), "feature/2-delegation", "system", "2026-11-12T11:00:00Z");
+    app.pushGone(PROJECT.dir, "STORY-5");
+    expect(merge(pane)).toBeNull();
+    app.pushCard(PROJECT.dir, merged);
+    await act(async () => settle?.({ ok: true, remains }));
+    expect(within(pane).getByRole("status").textContent).toBe(remains[0]);
   });
 
   it("shows a refusal or conflict in one sentence and keeps the button (AC4)", async () => {

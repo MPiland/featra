@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { CARDS_DIR } from "@featra/work-format";
 import type { AtomicIo } from "./atomic-write.ts";
 import { openBatch, treeEntries } from "./git-batch.ts";
-import { failed, runGit, type GitOptions } from "./git-run.ts";
+import { failed, mustListWorktrees, runGit, type GitOptions } from "./git-run.ts";
 import { restoreFile, type RestoreSteps } from "./restore-file.ts";
 
 export interface RepoPaths {
@@ -110,7 +110,7 @@ export function createRepoGit(command = "git", platform = runGit, disk?: AtomicI
       return top && common ? { top: resolve(top), common: resolve(common) } : null;
     },
     async worktrees(top) {
-      return parseWorktrees(await ok(top, ["worktree", "list", "--porcelain"]));
+      return parseWorktrees(await mustListWorktrees(run, top));
     },
     async branches(top, base) {
       // Side by side: each git start adds to every scan, about 200 ms apiece on Windows under load (BUG-5).

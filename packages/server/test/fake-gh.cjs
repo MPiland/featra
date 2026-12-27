@@ -226,6 +226,7 @@ if (first === "--version") {
   if (checks.length === 0) fail(`no ${all.length > 0 ? "required " : ""}checks reported on the '${pr.head}' branch`);
   out(checks.map((c) => ({ bucket: bucketOf(c), name: c.name })));
 } else if (first === "api" && second === "repos/{owner}/{repo}/pulls" && flag("--method") === "POST") {
+  if (state.createAnswer) fs.writeSync(1, JSON.stringify(state.createAnswer));
   if (state.createFails) fail(state.createFails);
   // The user changes the card while GitHub opens the PR.
   if (state.whileCreating) fs.writeFileSync(state.whileCreating.file, state.whileCreating.text);
@@ -239,7 +240,7 @@ if (first === "--version") {
   state.prs.push(pr);
   write(state);
   const head = { sha: tipOf(body.head) ?? undefined, repo: { full_name: `${OWNER}/${REPO}` } };
-  out({ number, html_url: pr.url, state: "open", draft: false, merged_at: null, head, base: { ref: pr.base } });
+  out({ number, html_url: pr.url, state: "open", draft: false, merged_at: null, head });
 } else if (first === "run" && second === "list") {
   const commit = flag("--commit");
   const limit = Number(flag("--limit") ?? 20);

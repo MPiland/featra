@@ -9,6 +9,7 @@ import { lstat, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { errorMessage } from "@featra/work-format";
+import { failed, listWorktrees } from "./git-run.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { isGone } from "./nested-repos.ts";
 import { samePath } from "./same-path.ts";
@@ -60,30 +61,59 @@ export interface TempCheckout {
   folder: string;
 }
 
-/** A detached worktree of `top` at `tip`, in a new folder named `prefix…`; why not when git refused. */
+/** Why a checkout couldn't be made: `error` as git or the system said it, and its `cause`. */
+interface NoCheckout {
+  ok: false;
+  error: string;
+  cause: unknown;
+}
+
+async function tryCheckout(
+  git: MergeGit,
+  top: string,
+  tip: string,
+  prefix: string,
+): Promise<{ ok: true; checkout: TempCheckout } | NoCheckout> {
+  await forgetGone(git, top);
+  // By its real path, as git lists worktrees: a temp folder reached through a link (macOS's /var is /private/var)
+  // would otherwise not be known as this process's own by a sweep, which would remove it in use.
+  const folder = await realpath(await mkdtemp(join(tmpdir(), prefix)));
+  live.add(folder);
+  const unowned = await writeFile(ownerFileOf(folder), `${process.pid}\n`).then(
+    () => null,
+    (cause: unknown): NoCheckout => ({ ok: false, error: errorMessage(cause), cause }),
+  );
+  const add = async (): Promise<NoCheckout | null> => {
+    const added = await git.move(top, ["worktree", "add", "--detach", "--quiet", folder, tip]);
+    return added.code === 0
+      ? null
+      : { ok: false, error: added.stderr.trim(), cause: failed("git worktree add", added) };
+  };
+  const refused = unowned ?? (await add());
+  if (!refused) return { ok: true, checkout: { top, folder } };
+  live.delete(folder);
+  await rm(folder, { recursive: true, force: true }).catch(() => {});
+  await rm(ownerFileOf(folder), { force: true }).catch(() => {});
+  return refused;
+}
+
+/** A detached worktree of `top` at `tip`, in a new folder named `prefix…`; throws why git or the system refused. */
+export async function makeCheckout(git: MergeGit, top: string, tip: string, prefix: string): Promise<TempCheckout> {
+  const made = await tryCheckout(git, top, tip, prefix);
+  if (!made.ok) throw made.cause;
+  return made.checkout;
+}
+
+/** As `makeCheckout`, but answers why not, in git's or the system's own words. */
 export async function checkoutAt(
   git: MergeGit,
   top: string,
   tip: string,
   prefix: string,
 ): Promise<{ ok: true; checkout: TempCheckout } | { ok: false; error: string }> {
-  await forgetGone(git, top);
-  // By its real path, as git lists worktrees: a temp folder reached through a link (macOS's /var is /private/var)
-  // would otherwise not be known as this process's own by a sweep, which would remove it in use.
-  const folder = await realpath(await mkdtemp(join(tmpdir(), prefix)));
-  live.add(folder);
-  const owned = await writeFile(ownerFileOf(folder), `${process.pid}\n`).then(
-    () => null,
-    (err: unknown) => errorMessage(err),
-  );
-  const added = owned === null ? await git.move(top, ["worktree", "add", "--detach", "--quiet", folder, tip]) : null;
-  if (added?.code === 0) return { ok: true, checkout: { top, folder } };
-  live.delete(folder);
-  await rm(folder, { recursive: true, force: true }).catch(() => {});
-  await rm(ownerFileOf(folder), { force: true }).catch(() => {});
-  return { ok: false, error: owned ?? added?.stderr.trim() ?? "" };
+  const made = await tryCheckout(git, top, tip, prefix);
+  return made.ok ? made : { ok: false, error: made.error };
 }
-
 /** Removes the owner files named `prefix…` in the temp folder whose checkout is gone (removed by hand, or by the OS). */
 async function sweepOwnerFiles(prefix: string): Promise<void> {
   const names = await readdir(tmpdir()).catch(() => []);
@@ -107,7 +137,7 @@ export async function removeCheckout(git: MergeGit, checkout: TempCheckout | nul
 
 /** The folders of `dir`'s repository's worktrees named after one of `prefixes`, as `git worktree list` gives them. */
 async function checkoutsNamed(git: MergeGit, dir: string, prefixes: readonly string[]): Promise<string[]> {
-  const listed = await git.git(dir, ["worktree", "list", "--porcelain"]);
+  const listed = await listWorktrees(git.git, dir);
   if (listed.code !== 0) return [];
   return worktreeFolders(listed.stdout).filter((folder) => prefixes.some((p) => basename(folder).startsWith(p)));
 }

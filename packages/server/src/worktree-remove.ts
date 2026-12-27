@@ -21,9 +21,10 @@ import { basename, join } from "node:path";
 import { fileList, isRecord } from "@featra/work-format";
 import type { Git } from "./foreign-git.ts";
 import { registrationOf } from "./git-dirs.ts";
-import { BUSY_RETRY, FAILED_TO_DELETE } from "./git-run.ts";
+import { BUSY_RETRY, FAILED_TO_DELETE, listWorktrees } from "./git-run.ts";
 import { anySince, deleteListed, entryAt, listing, onlyFrom, same, type Listing } from "./leftovers.ts";
 import { nestedLabel, nestedWork, type NestedWork } from "./nested-work.ts";
+import { keepingCards } from "./kept-cards.ts";
 import { moveRefs } from "./own-commits.ts";
 import { samePath } from "./same-path.ts";
 
@@ -85,19 +86,30 @@ const isGit = (path: string) => basename(path).toLowerCase() === ".git";
  * halfway left, tried at once and again for `TRY_MS`. Git's own removal is never run again after that, since it would
  * take whatever is at that path by then. Only this worktree's registration goes: a `worktree prune` would also drop
  * those of the user's worktrees whose folder is only away, as on an unplugged drive.
+ * A scan that runs meanwhile still finds the folder's cards (BUG-112).
  */
 export async function removeWorktree(
   git: Git,
   top: string,
   folder: string,
-  { mayLose = [], stays }: RemovalOptions = {},
+  options: RemovalOptions = {},
 ): Promise<FolderRemoval> {
   // By its real path, as git lists it.
   const at = await realpath(folder).catch(() => folder);
+  return keepingCards(at, () => remove(git, top, folder, at, options));
+}
+
+async function remove(
+  git: Git,
+  top: string,
+  folder: string,
+  at: string,
+  { mayLose = [], stays }: RemovalOptions,
+): Promise<FolderRemoval> {
   const dotGit = join(at, ".git");
   /** Whether git has the folder as a worktree; null when it can't say. */
   const registered = async (): Promise<boolean | null> => {
-    const r = await git(top, ["worktree", "list", "--porcelain"]);
+    const r = await listWorktrees(git, top);
     return r.code === 0 ? worktreeFolders(r.stdout).some((f) => samePath(f, at)) : null;
   };
   const ended = async (dropped: boolean, busy = false): Promise<FolderRemoval> => {
@@ -162,6 +174,6 @@ export async function removeWorktree(
   if (has !== null) has = await registered();
   const dropped = has === false;
   // The registration went in a run that failed, which `moveRefs` doesn't tell the Work list's watches: this does.
-  if (dropped) await moveRefs(git, top, ["worktree", "list", "--porcelain"], []);
+  if (dropped) await moveRefs(git, top, ["worktree", "list", "--porcelain"]);
   return ended(dropped, busy);
 }

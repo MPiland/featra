@@ -8,7 +8,7 @@ import { FEATURE_BRANCH, storyCard, type PrWorld } from "./story-prs-world.ts";
 
 const sh = (path: string) => path.replaceAll("\\", "/");
 
-/** Sets the hook. `body` is the shell it runs for a story's branch; `hold` keeps each push waiting until `release`. */
+/** Sets the hook. `body` is the shell it runs for a story's branch; `hold` first keeps each push waiting until `release`. */
 export function pushHook(w: PrWorld, { body = "", hold = false } = {}) {
   const dir = join(w.repo.root, "push-hooks");
   const [log, env, held] = ["pushes.log", "env.log", "held"].map((name) => join(dir, name)) as [string, string, string];
@@ -21,17 +21,17 @@ export function pushHook(w: PrWorld, { body = "", hold = false } = {}) {
     );
   // It ends by itself once the folder is gone.
   const waits = `while [ -e "${sh(held)}" ]; do sleep 0.1; done`;
-  const holdNext = () => {
+  const holdNext = (then = "") => {
     writeFileSync(held, "");
-    set(waits);
+    set(then ? `${waits}; ${then}` : waits);
   };
-  if (hold) holdNext();
+  if (hold) holdNext(body);
   else set(body);
   w.repo.git(w.repo.main, "config", "core.hooksPath", sh(dir));
   const lines = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").slice(0, -1) : []);
   return {
     set,
-    hold: holdNext,
+    hold: () => holdNext(),
     release: () => rmSync(held, { force: true }),
     /** How many pushes of a story's branch git began. */
     count: () => lines().filter((l) => l.includes("featra/story-")).length,
@@ -44,10 +44,13 @@ export function pushHook(w: PrWorld, { body = "", hold = false } = {}) {
 
 export const MORE = { "STORY-2": "featra/story-2-more", "STORY-3": "featra/story-3-last" } as const;
 
-/** STORY-2 and STORY-3 beside STORY-1, each in its own worktree and in review. */
+/** STORY-2 and STORY-3 beside STORY-1, each in review in its own worktree, which it gives. */
 export async function moreStories(w: PrWorld, extra: Parameters<typeof storyCard>[1] = {}) {
-  for (const [id, branch] of Object.entries(MORE)) {
-    const tree = w.repo.worktree(branch, id.toLowerCase(), FEATURE_BRANCH);
-    await w.repo.write(tree, storyCard("In Review", { id, branch, ...extra }));
+  const trees = { "STORY-2": "", "STORY-3": "" };
+  for (const id of ["STORY-2", "STORY-3"] as const) {
+    const branch = MORE[id];
+    trees[id] = w.repo.worktree(branch, id.toLowerCase(), FEATURE_BRANCH);
+    await w.repo.write(trees[id], storyCard("In Review", { id, branch, ...extra }));
   }
+  return trees;
 }

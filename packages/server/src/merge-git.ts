@@ -79,7 +79,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   }
 
   /** The working tree that has `branch` checked out, or is rebasing it; null when none has. */
-  const checkoutOf = (top: string, branch: string) => checkoutIn(git, must, top, branch);
+  const checkoutOf = (top: string, branch: string) => checkoutIn(git, top, branch);
 
   /** Whether `a` is in `b`'s history (or is `b`). */
   async function isAncestor(top: string, a: string, b: string): Promise<boolean> {

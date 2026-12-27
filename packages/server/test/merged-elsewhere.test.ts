@@ -15,6 +15,8 @@ import {
   serializeCard,
   setPr,
 } from "@featra/work-format";
+import { PR_NOTES } from "../src/github-prs.ts";
+import { REFUSED_COPY } from "../src/remote-refusal.ts";
 import { mergeOn } from "./bare-remote.ts";
 import { MINUTE } from "./manual-clock.ts";
 import { mergeOutside } from "./merge-outside.ts";
@@ -132,6 +134,22 @@ it("isn't offered a PR outside review, and Create PR refuses it there", async ()
   expect(prState()).toMatchObject({ elsewhere: RELEASE, create: false });
   await expect(w.prs.createPr(dir(), "STORY-1")).rejects.toThrow("Only a story in review");
   expect((await w.gh.load()).prs).toHaveLength(1);
+});
+
+it("says why Create PR failed, on the click and on the card, until the story has another PR", async () => {
+  await mergedElsewhere();
+  await w.gh.change((s) => void (s.createFails = "HTTP 502: Bad Gateway"));
+  const failed = `${PR_NOTES.open}. ${REFUSED_COPY.offline}`;
+  await expect(w.prs.createPr(dir(), "STORY-1")).rejects.toThrow(failed);
+  expect(prState()).toMatchObject({ elsewhere: RELEASE, create: true, note: failed });
+  await poll();
+  expect(prState()).toMatchObject({ elsewhere: RELEASE, create: true, note: failed });
+  expect((await w.read()).pr).toBe(PR);
+  // The user opens one on GitHub themselves, and puts it on the card in place of the old one.
+  await w.repo.write(w.tree, setPr(await w.read(), NEW_PR, "user", w.clock.now().toISOString()));
+  await w.settle();
+  // Nothing to say of the new one until it is read.
+  expect(prState()).toBeUndefined();
 });
 
 it("keeps the PR someone put on the card while Create PR opened one", async () => {
