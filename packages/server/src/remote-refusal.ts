@@ -43,7 +43,7 @@ const CASES: readonly (readonly [RegExp, keyof typeof REFUSED_COPY])[] = [
     /HTTP 401|returned error: 401|bad credentials|authentication failed|could not read (?:username|password)|invalid username or (?:token|password)|permission denied \(publickey|not logged in|gh auth login/i,
     "signIn",
   ],
-  [/repository not found|repository '.+' not found|HTTP 404|could not resolve to a repository/i, "notFound"],
+  [/repository not found|repository '[^']+' not found|HTTP 404|could not resolve to a repository/i, "notFound"],
   [/HTTP 403|returned error: 403|permission to \S+ denied|correct permissions/i, "permission"],
   [
     /could not resolve host|error connecting to|failed to connect|couldn't connect|connection (?:was )?(?:timed out|refused|reset|closed)|forcibly closed by the remote host|operation timed out|TLS handshake timeout|context deadline exceeded|network is unreachable|no such host|i\/o timeout|dial tcp|(?:HTTP|returned error:) 50[234]/i,

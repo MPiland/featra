@@ -78,4 +78,7 @@ Found while fixing BUG-92 and in the review of PR #183.
   - Checks that wait for GitHub don't start by themselves after a restart of Featra: Run checks starts them.
   - A feature's checks still show git's own words when their checkout can't be made. That is git on this computer, not
     GitHub, so the words for a refused PR don't fit.
+  - When the user puts a PR on the card while a push fails, the commits that push didn't send stay unsent, without a
+    word, until the story comes back to review or is accepted.
+  - A password with an unencoded `/` in an address isn't hidden in the log.
 - 2026-12-26: the user merged PR #191, the first part, with this card kept open for the second.
