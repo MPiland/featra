@@ -1,8 +1,8 @@
 ---
 id: BUG-95
 type: bug
-title: "A stale copy is missing for a moment while Featra puts it back, so its flag can go too early"
-status: New
+title: A stale copy is missing for a moment while Featra puts it back, so its flag can go too early
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T02:34:11Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T02:34:11Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

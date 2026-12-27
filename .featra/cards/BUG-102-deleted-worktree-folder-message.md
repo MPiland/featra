@@ -1,8 +1,8 @@
 ---
 id: BUG-102
 type: bug
-title: "A branch held by a deleted worktree folder gets a message that doesn't say what to do"
-status: New
+title: A branch held by a deleted worktree folder gets a message that doesn't say what to do
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T02:34:11Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T02:34:11Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -30,11 +40,12 @@ open in another folder. Neither says how to get on.
 
 ## Acceptance criteria
 
-- [x] When the folder that has a branch isn't there, Merge says which folder is missing and what to do: bring it back, or
-      remove the worktree
+- [x] When the folder that has a branch isn't there, Merge says which folder is missing and what to do: bring it back, or remove the worktree
 - [x] Starting a story on such a branch says the same, not that it is open in another folder
 - [x] A worktree whose folder is only away is never forgotten by Featra on its own
 - [x] A regression test with real git fails before the fix
+
+## Tasks
 
 ## Notes
 
