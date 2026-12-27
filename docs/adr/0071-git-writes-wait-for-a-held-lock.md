@@ -24,6 +24,12 @@ Developer decisions, BUG-34, and its review:
   a bad file name, which no wait mends. A word in a path or a file list doesn't count; a ref that moved ("but
   expected", "reference already exists") never does. A command that reaches a remote doesn't count "Permission
   denied".
+- **A worktree half made is waited for too** (BUG-108). While a git makes or removes a worktree, one file of its
+  registration in `.git/worktrees` can be empty (`commondir`) or go away (`locked`) as another git reads it. That git
+  then fails as a whole: `git worktree list`, and each write that looks for a branch's checkout. `runPatiently` runs it
+  again on the same schedule (`halfRegistered`: git names that file, in any language), and every list Featra reads goes
+  through `listWorktrees`. One that stays half made is broken, not busy, so it is said in git's own words, not as
+  `GIT_BUSY`. A command whose hook's own git may have said it isn't run again.
 - **No second run of a hook that ran before the write.** A command that runs a hook before it writes (`commit`, `am`,
   `rebase`, `cherry-pick`, `revert`, a merge that isn't `--ff-only`) keeps BUG-31's `lockedOut`: exit 128 with the lock
   on the first line. A `worktree add` isn't run again once its worktree is there (its `.git` written), since its

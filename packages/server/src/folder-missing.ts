@@ -8,10 +8,24 @@ import { resolve } from "node:path";
 import { FolderWait } from "./merge-route.ts";
 import { isGone } from "./nested-repos.ts";
 
+/** Characters a shell changes inside double quotes: PowerShell, whose quotes may be curly too, and a POSIX shell. */
+const CHANGED_BY_POWERSHELL = /[$`"“”„]/;
+const CHANGED_BY_SH = /[$`"\\!]/;
+
+/**
+ * `path` quoted for the shell of a terminal here, which then reads it unchanged (BUG-107): in double quotes, or in
+ * single ones when it has a character that means something in double ones (`cmd.exe` has no single quotes).
+ */
+export function shellPath(path: string, platform = process.platform): string {
+  const windows = platform === "win32";
+  if (!(windows ? CHANGED_BY_POWERSHELL : CHANGED_BY_SH).test(path)) return `"${path}"`;
+  return `'${windows ? path.replace(/['‘’‚‛]/g, "$&$&") : path.replaceAll("'", String.raw`'\''`)}'`;
+}
+
 /** What the user is told, whatever they asked for. */
 export const folderMissing = (folder: string) => {
   const path = resolve(folder);
-  return `The folder ${path} is missing. Bring it back, or if it's gone for good, run: git worktree remove "${path}"`;
+  return `The folder ${path} is missing. Bring it back, or if it's gone for good, run: git worktree remove ${shellPath(path)}`;
 };
 
 /** Whether `folder` isn't there. One that only can't be read is: the message's command would have git forget it. */

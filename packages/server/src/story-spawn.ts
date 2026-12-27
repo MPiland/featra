@@ -115,7 +115,7 @@ export function createStorySpawn({
    */
   async function onFeatureBranch(top: string, branch: string, path: string, card: Card): Promise<boolean> {
     const has = await git(top, ["cat-file", "-e", `refs/heads/${branch}:${path}`]);
-    if (has.code === 0 || (await checkoutOf(git, must, top, branch)) !== null) return false;
+    if (has.code === 0 || (await checkoutOf(git, top, branch)) !== null) return false;
     const { commit, parent } = await commitCard(
       must,
       top,
@@ -161,7 +161,7 @@ export function createStorySpawn({
       if (spot.ignore) await excludeInGit(must, top, spot.ignore);
       // A branch left from an earlier start is reused when no worktree has it; otherwise it is cut from the feature's.
       const left = await hasBranch(top, branch);
-      const held = left ? await checkoutOf(git, must, top, branch) : null;
+      const held = left ? await checkoutOf(git, top, branch) : null;
       if (held !== null) {
         needFolder(held);
         throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));

@@ -33,6 +33,8 @@ export const REPORT_MESSAGES = {
   gone: "That card is gone.",
   /** The agent's words: the user's own "Check out ..." is for the card pane, which an agent can't act on. */
   noCopy: (id: string) => `${id} has no working copy yet. Start it with spawn_session.`,
+  /** Not the command that has git forget the worktree, as the user is given: that is theirs to decide (BUG-102). */
+  folderMissing: (id: string, folder: string) => `${id}'s folder ${folder} is missing. Ask the user to bring it back.`,
   worktreeGone: (id: string) => `${id}'s worktree is gone, so this session can no longer update it.`,
   missing: (path: string) => `${path} isn't there: write the file in your worktree first.`,
   notFile: (path: string) => `${path} isn't a plain file.`,
@@ -73,6 +75,9 @@ export async function reportCard(
   const id = card ?? who.story;
   if (id === null) throw new ApiError(REPORT_MESSAGES.noOwn);
   const scan = await scanDir(dir);
+  // Before who may report is asked: that needs the card, which mostly isn't shown while its own copy is away (BUG-107).
+  const away = scan?.away.get(id);
+  if (away !== undefined) throw new ApiError(REPORT_MESSAGES.folderMissing(id, away));
   const found = ownedIn(scan, id);
   if (!scan || !found) throw new ApiError(REPORT_MESSAGES.gone);
   const denied = reportAuthError(

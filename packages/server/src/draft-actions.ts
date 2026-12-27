@@ -14,7 +14,7 @@ import {
   toIso,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { sendThenRecord, type SendBackResult } from "./send-then-record.ts";
@@ -48,6 +48,9 @@ export function createDraftActions({
   /** The chat that drafted feature `id` in a fresh scan, or why Send back can't be used. */
   async function draftChat(dir: string, id: string): Promise<string> {
     const scan = await scanDir(dir);
+    // Before all else: a card whose own copy is away may show from an older copy, or not at all (BUG-107).
+    const away = awayFor(scan, id);
+    if (away !== null) throw new ApiError(away);
     const found = ownedIn(scan, id);
     if (!scan || !found) throw new ApiError(SEND_BACK_MESSAGES.gone);
     const { card } = found.owned;

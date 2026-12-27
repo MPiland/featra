@@ -29,9 +29,9 @@ good.
 
 ## Acceptance criteria
 
-- [ ] The command works as shown for a folder with `$` in its name
-- [ ] Sending back a draft whose card's folder is missing names the folder
-- [ ] A session that reports on a card whose folder is missing is told which folder
+- [x] The command works as shown for a folder with `$` in its name
+- [x] Sending back a draft whose card's folder is missing names the folder
+- [x] A session that reports on a card whose folder is missing is told which folder
 
 ## Notes
 
@@ -41,3 +41,11 @@ good.
   inside them, so the command would name another folder.
 - `awayFor` (`card-actions.ts`) gives the message for a card. Sending back a draft and a session's card reports don't ask
   it, and say only that the card is gone.
+- Fixed: the path is in single quotes when it has a character that PowerShell, or a POSIX shell, changes inside double
+  quotes (`$`, a backtick and a few more). Every other path is written as before. `folder-missing-command.test.ts` runs
+  the command from the message in the real shell.
+- Limit: `cmd.exe` has no single quotes, so there the command for such a folder doesn't work as shown.
+- Sending back a draft gives the same message as saving its card (`draft-send-back.test.ts`).
+- An agent's report or knowledge hand-in is told which folder is missing and to ask the user to bring it back
+  (`folder-missing-agents.test.ts`). It isn't given the command: it also drops what is staged there, which is the user's
+  to decide. This is said before Featra looks at who may report, since the card mostly isn't there to look at.
