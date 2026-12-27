@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
 import { CARD_COPY, type CardBridge, type CardEdit } from "../../card-pane.ts";
 import { Dropdown } from "../controls/Dropdown.tsx";
@@ -9,7 +9,9 @@ import { StartFeature } from "./StartFeature.tsx";
 import { StoryChecks } from "./StoryChecks.tsx";
 import { StoryPr } from "./StoryPr.tsx";
 import { NotMerged } from "./NotMerged.tsx";
+import { useAbandon } from "./AbandonStory.tsx";
 import { CardStageActions } from "./CardStageActions.tsx";
+import { useMergeRun } from "./MergeStory.tsx";
 import { StoriesSection } from "./StoriesSection.tsx";
 import { useAction } from "./useAction.ts";
 import { useCard } from "./useCard.ts";
@@ -112,6 +114,20 @@ export function CardPane({
     if (remains.length === 0) onClose();
     else setLeft(remains);
   };
+  // Held here, not with the buttons: the card can go for a moment while they run, and what they answer is still said
+  // (BUG-112).
+  const moreRef = useRef<HTMLSpanElement>(null);
+  const focusMore = useCallback(() => moreRef.current?.querySelector("button")?.focus(), []);
+  const merge = useMergeRun();
+  const abandon = useAbandon({
+    id,
+    actions: {
+      check: (story) => work.abandonCheck(dir, story),
+      abandon: (story, keep, token) => work.abandonStory(dir, story, keep, token),
+    },
+    onDiscarded: discarded,
+    focusBack: focusMore,
+  });
   let body;
   if (left.length > 0) body = <p className="meta">{CARD_COPY.gone}</p>;
   else if (!view) body = <p className="meta">{card.loading ? CARD_COPY.loading : CARD_COPY.gone}</p>;
@@ -181,7 +197,16 @@ export function CardPane({
           {/* Where the feature stands at UAT, and its run (STORY-93). */}
           {view.uat && <CardUat id={id} uat={view.uat} />}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>
-          <CardStageActions work={work} dir={dir} id={id} view={view} readOnly={readOnly} onDiscarded={discarded}>
+          <CardStageActions
+            work={work}
+            dir={dir}
+            id={id}
+            view={view}
+            readOnly={readOnly}
+            abandon={abandon}
+            merge={merge}
+            moreRef={moreRef}
+          >
             {view.draftChat && !readOnly && (
               <>
                 <DraftReview

@@ -4,6 +4,7 @@
  * waits for a merge under way, and a merge is refused until the PR is on the card. An abandon stops it, its push
  * included, and waits until it is over, so no PR is left behind. So does the end of the project's watch.
  */
+import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import { ApiError } from "./api-error.ts";
 import { OPENING_LIMITS, runRemote, type RemoteLimits } from "./git-remote.ts";
@@ -77,6 +78,9 @@ export function createPrOpening(deps: PrOpeningDeps) {
     return null;
   }
 
+  const hasPr = async (dir: string, id: string) =>
+    Boolean(ownedIn(await scan(dir).catch(() => null), id)?.owned.card.pr);
+
   async function run(dir: string, id: string, own: boolean, entry: Opening): Promise<Outcome> {
     const { quiet } = entry;
     const key = keyOf(dir, id);
@@ -93,6 +97,8 @@ export function createPrOpening(deps: PrOpeningDeps) {
     } catch (err) {
       outcome = thrownNote(entry.onCard ? PR_NOTES.push : PR_NOTES.open, err, id, git.log);
     }
+    // Someone put a PR on the card meanwhile: why this one didn't open is no news.
+    if (typeof outcome === "string" && !entry.onCard && (await hasPr(dir, id))) outcome = null;
     running.delete(key);
     if (typeof outcome === "string") notes.set(key, outcome);
     if (!quiet || notes.get(key) !== before) await shown(dir);

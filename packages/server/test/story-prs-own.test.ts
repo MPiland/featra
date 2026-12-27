@@ -129,6 +129,21 @@ describe("a PR the user opened from the story's branch (BUG-97)", () => {
   });
 });
 
+describe("a push that fails after the user put a PR on the card (BUG-97)", () => {
+  it("leaves no note that the branch couldn't be sent", async () => {
+    await w.start();
+    const hook = pushHook(w, { hold: true, body: "exit 1" });
+    await w.repo.write(w.tree, storyCard("In Review"));
+    await until(() => hook.count() === 1);
+    await w.repo.write(w.tree, storyCard("In Review", { pr: theirs("main").url }));
+    hook.release();
+    await w.settle();
+    await w.settle();
+    expect((await w.read()).pr).toBe(theirs("main").url);
+    expect(prOf()?.note ?? null).toBeNull();
+  });
+});
+
 const held = (extra: Partial<Card> = {}) => heldStory(storyCard("In Review", extra), true, "user", AT);
 
 describe("a story that stops being owed a PR as it opens (BUG-97)", () => {

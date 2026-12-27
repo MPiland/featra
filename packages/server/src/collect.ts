@@ -24,6 +24,7 @@ import {
   type ProjectConfig,
 } from "@featra/work-format";
 import type { CardIndex } from "./card-index.ts";
+import { besideRemovals, type KeptCards } from "./kept-cards.ts";
 import type { BranchInfo, RepoGit, RepoPaths, WorktreeInfo } from "./repo-git.ts";
 
 export interface Collected {
@@ -156,7 +157,15 @@ export function cardBranchesOf(copies: readonly CardCopy[]): Map<string, string[
  * Every copy in the repository `dir` is in, or null when `dir` isn't a Featra project in git. With `reuse`, git's
  * part comes from that earlier scan, so only the files are read again.
  */
-export async function collect(dir: string, deps: CollectDeps, reuse?: GitState): Promise<Collected | null> {
+export const collect = (dir: string, deps: CollectDeps, reuse?: GitState): Promise<Collected | null> =>
+  besideRemovals((kept) => collectBeside(kept, dir, deps, reuse));
+
+async function collectBeside(
+  kept: KeptCards,
+  dir: string,
+  deps: CollectDeps,
+  reuse?: GitState,
+): Promise<Collected | null> {
   const paths = reuse?.paths ?? (await deps.git.paths(dir));
   if (!paths || !(await isDir(join(paths.top, FEATRA_DIR)))) return null;
   deps.onPaths?.(paths);
@@ -177,6 +186,12 @@ export async function collect(dir: string, deps: CollectDeps, reuse?: GitState):
 
   const fromDisk = async (location: OwnerLocation, tree: WorktreeInfo, inHead: Map<string, string>) => {
     roots.set(locationKey(location), tree.path);
+    const fromTree = (path: string, text: string) => {
+      const committed = inHead.get(path);
+      headTexts.set(copyKey(location, path), committed ?? null);
+      const edited = committed === undefined || normalized(committed) !== normalized(text);
+      return parsed(location, path, text, true, edited);
+    };
     const out: CardCopy[] = [];
     let names: string[] = [];
     try {
@@ -205,10 +220,12 @@ export async function collect(dir: string, deps: CollectDeps, reuse?: GitState):
         }
         continue;
       }
-      const committed = inHead.get(path);
-      headTexts.set(copyKey(location, path), committed ?? null);
-      const edited = committed === undefined || normalized(committed) !== normalized(text);
-      out.push(parsed(location, path, text, true, edited));
+      out.push(fromTree(path, text));
+    }
+    // Featra is removing this worktree: what went since is read as it was (BUG-112).
+    for (const [name, text] of kept(tree.path)) {
+      const path = `${CARDS_DIR}/${name}`;
+      if (!out.some((c) => c.path === path)) out.push(fromTree(path, text));
     }
     return out;
   };

@@ -83,12 +83,12 @@ export async function pushStory(
   for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
   if (!there.has(baseRef)) {
     const pushed = await remotely(worktree, ["push", remote.name, `${baseRef}:${baseRef}`]);
-    if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, base, log);
+    if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, base, log, pushed.stdout);
   }
   const tip = await branchTip(worktree, branch, { gitCommand });
   if (tip !== null && there.get(ref) === tip) return null;
   const pushed = await remotely(worktree, ["push", "-u", remote.name, branch]);
-  return pushed.code === 0 ? null : refusedNote(PR_NOTES.push, pushed.stderr, branch, log);
+  return pushed.code === 0 ? null : refusedNote(PR_NOTES.push, pushed.stderr, branch, log, pushed.stdout);
 }
 
 /** The commit `branch` is at in the repository at `dir`; null when there is no such branch. */
@@ -176,6 +176,18 @@ export async function requiredChecks(
   });
 }
 
+/** What GitHub's answer `body` says is wrong, a line for each of its `errors`: `gh` itself prints only its message. */
+function errorsIn(body: string): string {
+  try {
+    const answer: unknown = JSON.parse(body);
+    const errors = (isRecord(answer) && listOf(answer.errors)) || [];
+    const texts = errors.map((e) => (isRecord(e) ? (e.message ?? [e.field, e.code].filter(Boolean).join(" ")) : e));
+    return texts.filter((text) => typeof text === "string").join("\n");
+  } catch {
+    return "";
+  }
+}
+
 /** Opens a PR from `head` into `base`; the PR, or why it couldn't. */
 export async function createPr(
   dir: string,
@@ -185,7 +197,7 @@ export async function createPr(
   const args = ["api", "repos/{owner}/{repo}/pulls", "--method", "POST", "--input", "-"];
   const r = await runGh(dir, args, { ...ghOptions(deps), input: JSON.stringify(pr) });
   if (!r) return `${PR_NOTES.open}. ${REFUSED_COPY.noAnswer}`;
-  if (r.code !== 0) return refusedNote(PR_NOTES.open, r.stderr || r.stdout, pr.head, deps.log);
+  if (r.code !== 0) return refusedNote(PR_NOTES.open, r.stderr || r.stdout, pr.head, deps.log, errorsIn(r.stdout));
   try {
     return readPr(JSON.parse(r.stdout)) ?? `${PR_NOTES.open}.`;
   } catch {

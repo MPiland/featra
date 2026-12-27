@@ -65,8 +65,8 @@ Found while fixing BUG-92 and in the review of PR #183.
   count as timed out after 30 minutes. The PR then comes with the next try, which finds the commit there and pushes
   nothing.
 - **Plain words for a PR note:** when git or `gh` itself refuses, the note says what is wrong and what to do for the cases a
-  user meets (`remote-refusal.ts`). Anything else gets one general sentence that points to Show Logs, where the tool's own
-  line is.
+  user meets (`remote-refusal.ts`). Anything else gets one general sentence that points to Show Logs, where all
+  that the tool printed is, without sign-ins.
 - **Auto-merge that gave up (found by CI on PR #193, older than this bug's work):** a refusal that passes, such as git not
   answering just then, was never tried again unless something else in the project changed. It now has the same timer as a
   merge that waits. CI's run 52070230535 hung with that symptom; what stopped that merge isn't known.

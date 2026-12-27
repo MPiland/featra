@@ -215,10 +215,13 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     });
   /** A card changes outside the pane (an agent, an editor): the server pushes the change. */
   const pushCard = (dir: string, card: Card) => act(() => cards.changed(dir, card));
+  /** The server no longer finds a card: it pushes that. */
+  const pushGone = (dir: string, id: string) => act(() => cards.removed(dir, [id]));
   return {
     bridge,
     pushWork,
     pushCard,
+    pushGone,
     chats,
     roles,
     needs,

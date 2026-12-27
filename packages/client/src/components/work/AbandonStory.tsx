@@ -138,3 +138,5 @@ export function useAbandon({ id, actions, onDiscarded, focusBack }: AbandonOptio
     ) : null;
   return { busy: busy !== null, ask: () => void ask(), panel };
 }
+
+export type Abandon = ReturnType<typeof useAbandon>;
