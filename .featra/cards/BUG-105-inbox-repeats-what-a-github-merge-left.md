@@ -52,4 +52,6 @@ removes it.
   way to one that says the folder couldn't be removed once git finds nothing to commit but the story's card; while git
   can't tell, it stays. Abandon drops the item right after the card is recorded, and a cancelled story's waiting item goes
   at the next scan. What changed while the file couldn't be read wins over what the file has.
+- With Discard card, a failure while Featra looked how far the feature branch is ahead of GitHub still left the item: that
+  look now comes after the drop (review of PR #195).
 - Proved on real git by `outside-merges-over.test.ts` and `outside-merges-inbox.test.ts`.

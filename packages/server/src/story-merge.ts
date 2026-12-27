@@ -28,13 +28,13 @@ import type { ChatManager } from "./chat-manager.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
-import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
+import { readPrAt, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeConflict } from "./merge-conflict.ts";
 import { featureHas } from "./merged-elsewhere.ts";
 import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
-import { FolderWait, githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
+import { BaseWait, FolderWait, githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
@@ -114,7 +114,7 @@ export class StoryRefusal extends ApiError {
 }
 
 /** Story `id`'s merge waits for `what`, said to a click and to a merge Featra tries again itself. */
-const waits = (what: keyof typeof MERGE_RETRYING, id: string) =>
+const waits = (what: Exclude<keyof typeof MERGE_RETRYING, "prBase">, id: string) =>
   new GithubWait(MERGE_MESSAGES[what](id), MERGE_RETRYING[what](id));
 
 /** Whether story `id`'s session is running or waiting to run a turn, which Merge refuses (`MERGE_MESSAGES.working`). */
@@ -166,6 +166,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     return { card, config, top, path, into, tip };
   }
 
+  /** Has the PR state of story `id` read again soon. */
+  const readAgain = async (dir: string, id: string) =>
+    deps.onGithubMerge?.(dir, id).catch((err: unknown) => log(`${id}'s PR couldn't be read again: ${String(err)}`));
+
   /** Whether the local checks settled on `r`'s tip, here or (before a restart) as its card recorded. */
   const checkedTip = (dir: string, id: string, r: Ready) =>
     checkedHead(dir, id, evidenceState(r.card).checkedHead) === r.tip;
@@ -197,7 +201,18 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     return tree && "conflicts" in tree ? tree.conflicts : [];
   }
 
-  /** The story's PR merged on GitHub, at the commit its branch is at and its CI checked. */
+  /**
+   * The story of `pr`, which is merged, as merged into its feature. Throws unless the feature has the work: the PR may
+   * have gone into another branch (BUG-104). `pr` is null when it couldn't be read.
+   */
+  async function landed(r: Ready, id: string, pr: FoundPr | null, remote: GithubRemote): Promise<Attempt> {
+    const has = pr?.base === r.into || (await featureHas(git, r.top, remote.name, r.into, r.tip));
+    if (has) return { kind: "merged", into: r.into, remote };
+    if (has === null || pr?.base === undefined) throw waits("prUnread", id);
+    throw new StoryRefusal(MERGE_MESSAGES.prElsewhere(id, pr.base), "prElsewhere");
+  }
+
+  /** The story's PR merged on GitHub, at the commit its branch is at and its CI checked, into its feature only. */
   async function mergeOnGithub(dir: string, id: string, options: MergeOptions, routes: MergeRoutes): Promise<Attempt> {
     const r = await ready(dir, id, options);
     if (!r.card.pr) {
@@ -208,15 +223,11 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (!remote) throw githubNeeded("unchecked");
     const pr = await readPrAt(dir, r.card.pr, deps);
     if (!pr) throw waits("prUnread", id);
-    if (pr.status.state === "merged") {
-      if (pr.base === undefined) throw waits("prUnread", id);
-      const has = pr.base === r.into || (await featureHas(git, r.top, remote.name, r.into, r.tip));
-      if (has === null) throw waits("prUnread", id);
-      if (!has) throw new StoryRefusal(MERGE_MESSAGES.prElsewhere(id, pr.base), "prElsewhere");
-      return { kind: "merged", into: r.into, remote };
-    }
+    if (pr.status.state === "merged") return landed(r, id, pr, remote);
     if (pr.status.state === "closed") throw new StoryRefusal(MERGE_MESSAGES.prClosed(id), "prClosed");
-    if (pr.head === null) throw waits("prUnread", id);
+    if (pr.head === null || pr.base === undefined) throw waits("prUnread", id);
+    if (pr.base !== r.into)
+      throw new BaseWait(MERGE_MESSAGES.prBase(id, pr.base, r.into), MERGE_RETRYING.prBase(id, pr.base, r.into), false);
     if (pr.head !== r.tip) throw new ApiError(MERGE_MESSAGES.stale(id));
     const route = routes.of(r.config, r.card.pr);
     if (route.via !== "github") throw githubNeeded(route.via === "none" ? route.need : "unchecked");
@@ -232,7 +243,14 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       (await prMergeable(dir, pr.url, deps)) === "CONFLICTING"
         ? { conflict: true as const }
         : await mergePr(dir, pr.url, r.tip, deps);
-    if (outcome === null) return { kind: "merged", into: r.into, remote };
+    if (outcome === null) {
+      // Read again, as its base may have been changed since. Where it went is then shown soon, not at the next poll.
+      const after = await readPrAt(dir, pr.url, deps);
+      return landed(r, id, after, remote).catch((err: unknown) => {
+        void ending.over(dir, id).then(() => readAgain(dir, id));
+        throw err;
+      });
+    }
     if ("error" in outcome)
       throw outcome.refused ? new StoryRefusal(outcome.error, "github", outcome.reason) : new ApiError(outcome.error);
     const files = await conflictsOnGithub(r.top, remote.name, r.into, r.tip);
@@ -254,10 +272,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
         throw new StoryRefusal(message, "conflict", reason);
       }
       const { remains } = await settle(dir, id, attempt.into, attempt.remote);
-      if (attempt.remote)
-        void deps
-          .onGithubMerge?.(dir, id)
-          .catch((err: unknown) => log(`${id}'s PR couldn't be read again: ${String(err)}`));
+      if (attempt.remote) void readAgain(dir, id);
       return { remains };
     });
 

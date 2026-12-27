@@ -26,6 +26,8 @@ export const ABANDON_NOTES = {
 } as const;
 
 export function createAbandonGit(git: MergeGit) {
+  const remotesOf = async (top: string) => (await git.git(top, ["remote"])).stdout.split(/\r?\n/).filter(Boolean);
+
   /** The commits `git log <args>` lists, newest first, as `<short commit> <subject>`, with the full ones in `shas`. */
   async function log(root: string, args: string[]) {
     const lines = (await git.must(root, ["log", "--format=%H %h %s", ...args, "--"])).stdout
@@ -39,10 +41,21 @@ export function createAbandonGit(git: MergeGit) {
 
   /**
    * The commits on the story's branch at `tip` that go with it: those in no `feature` branch and on no remote-tracking
-   * branch but the story's own, which is deleted with it (review fix).
+   * branch but the story's own, which is deleted with it (review fix). `base`, the other branch its PR goes into, may be
+   * gone from GitHub since it was fetched: it counts only as each remote has it now, and not when that can't be asked
+   * (BUG-104).
    */
-  const unpushed = (top: string, tip: string, branch: string, feature: string | null) =>
-    log(top, [tip, "--not", `--exclude=*/${branch}`, "--remotes", ...(feature ? [`refs/heads/${feature}`] : [])]);
+  async function unpushed(top: string, tip: string, branch: string, feature: string | null, base: string | null) {
+    const not = [`--exclude=*/${branch}`];
+    const kept = feature ? [`refs/heads/${feature}`] : [];
+    if (base !== null)
+      for (const remote of await remotesOf(top)) {
+        not.push(`--exclude=${remote}/${base}`);
+        const there = await git.fetchTip(top, remote, base);
+        if (there) kept.push(there);
+      }
+    return log(top, [tip, "--not", ...not, "--remotes", ...kept]);
+  }
 
   /** The commits made in `folder` since git took it off its branch, which no branch or tag has (BUG-98). */
   const offBranch = (folder: string) => log(folder, ["HEAD", "--not", "--branches", "--tags", "--remotes"]);
@@ -61,8 +74,7 @@ export function createAbandonGit(git: MergeGit) {
   async function remoteCopies(top: string, branch: string, tip: string | null): Promise<RemoteCopies> {
     const deletable: RemoteCopy[] = [];
     const kept = new Set<string>();
-    const remotes = (await git.git(top, ["remote"])).stdout.split(/\r?\n/).filter(Boolean);
-    for (const remote of remotes) {
+    for (const remote of await remotesOf(top)) {
       const there = await git.remoteTip(top, remote, branch);
       if (there === undefined) {
         if (await git.commitOf(top, `refs/remotes/${remote}/${branch}`)) kept.add(REMOVE_NOTES.remote(branch));

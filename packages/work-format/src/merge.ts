@@ -55,6 +55,9 @@ export const MERGE_MESSAGES = {
   prOpening: (id: string) => `Featra is still opening ${id}'s PR. Merge once it's open.`,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,
+  /** Its open PR goes into another branch than its feature's, as someone changed its base on GitHub (BUG-104). */
+  prBase: (id: string, branch: string, into: string) =>
+    `${id}'s PR now goes into ${branch}. On GitHub, change its base back to ${into}, then merge again.`,
   /** Its PR went into another branch than its feature's (BUG-104). */
   prElsewhere: (id: string, branch: string) =>
     `${id}'s PR was merged into ${branch}, so its feature doesn't have the work. Create a PR into the feature first.`,

@@ -107,6 +107,10 @@ export interface FakeGhState {
   failFrom?: Record<string, number>;
   /** The call of `gh pr view`, counted from 1, from which its answer has no head commit (BUG-88). */
   headlessFrom?: number;
+  /** `gh pr view` answers without the PR's base branch (BUG-104). */
+  baseless?: boolean;
+  /** What changes as `gh pr merge` runs, before GitHub merges: the PR's base, or `viewFails` from then on (BUG-104). */
+  atMerge?: { base?: string; viewFails?: string };
   /** How long `gh pr view` takes to start, before the call is recorded (BUG-21). */
   viewStartDelayMs?: number;
   /** How long each `gh api` call takes to answer, as on a loaded CI runner (PR #140). */

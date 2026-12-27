@@ -36,6 +36,7 @@ base. Featra then records the story as merged into its feature, which doesn't ha
 - [x] Abandon works, says which commits only the story has, and leaves the branch the PR was merged into alone
 - [x] Merge refuses and names that branch until the feature has the work
 - [x] Featra never opens the second PR by itself
+- [x] Merge and auto-merge don't merge an open PR that goes into another branch, and say to change its base back
 
 ## Notes
 
@@ -49,6 +50,11 @@ base. Featra then records the story as merged into its feature, which doesn't ha
   branch out of reach), and on the card by `story-pr.test.tsx` and the journey in `card-evidence.spec.ts`.
 - The Work row, the board, the feature's page and the card's PR line say "Merged into" and the branch, as a warning with no
   tick, until the story is merged (`story-pr.test.tsx`, `pr-stage.test.ts`).
-- Limits: a squashed merge into the other branch that reaches the feature later isn't recognised. Once the card says where
+- An open PR pointed at another branch was merged there by Merge and by auto-merge, and recorded as merged into the
+  feature (review of PR #195). Both read the base first now, and the PR again after the merge
+  (`merge-retargeted.test.ts`). Auto-merge waits, tells the Dev Lead once, and merges once the base is back.
+- Abandon counts the other branch only as GitHub has it now, so commits only a deleted branch had are listed as lost.
+- Limits: a squash merge into the feature, whose branch is renamed on GitHub before Featra reads the PR, is taken as merged
+  into another branch. A squashed merge into the other branch that reaches the feature later isn't recognised. Once the card says where
   the PR went, work that reaches the feature another way is noticed by Merge, or after a restart. Abandon refuses a story
-  that is already done, as before. A feature's own PR merged into another base isn't covered.
+  that is already done, as before. A feature's own PR into another branch isn't covered: BUG-113.

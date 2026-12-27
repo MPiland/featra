@@ -129,6 +129,11 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
     refused, naming the branch, until the feature has the work. Abandon works with its usual warnings and leaves that
     branch alone. Featra opens no second PR by itself. While git can't tell whether the feature has the work, nothing is
     said or settled, and the next read looks again.
+  - **A PR open into another branch isn't merged** (BUG-104). Merge and auto-merge read the PR's base first. When it isn't
+    the feature's branch they merge nothing and say to change it back on GitHub; when GitHub doesn't give it they wait.
+    Auto-merge treats it as a wait, not as the story's own refusal: the Dev Lead is told once, the card records nothing,
+    and it merges once the base is back. GitHub can't be told to merge into one branch only, so the PR is read again after
+    the merge. One whose base changed in between ends as merged into another branch, as above.
   - **While something unfinished has the folder off its branch, nothing is settled** (BUG-100). Git may hold the card
     there, not committed, and settling would lose it. The same Inbox item says what to finish, and the story settles once
     that is done. An abandoned story has no item.

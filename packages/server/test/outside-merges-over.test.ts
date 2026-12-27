@@ -87,7 +87,10 @@ it("goes on saying it while git can't tell what the folder has", async () => {
   expect(notes()?.[0]).toBe(REMOVE_NOTES.folder(w.tree));
 });
 
-it("no longer waits for a story abandoned here, also when what follows its card fails", async () => {
+it.each([
+  ["kept as Cancelled", true],
+  ["discarded", false],
+])("no longer waits for a story abandoned here, its card %s, also when what follows that fails", async (_, keep) => {
   await mergedAfter(() => {
     w.repo.git(w.tree, "add", "-A");
     w.repo.git(w.tree, "commit", "-q", "-m", "its card");
@@ -96,13 +99,17 @@ it("no longer waits for a story abandoned here, also when what follows its card 
   });
   expect(notes()).toEqual(waitingNotes(UNFINISHED));
   const { token } = await a.check();
+  const status = () => a.cardOn(FEATURE_BRANCH)?.status;
+  const after = keep ? CANCELLED : undefined;
+  expect(status()).toBeDefined();
   m.gitRun = async (...args) => {
-    if (a.cardOn(FEATURE_BRANCH)?.status === CANCELLED) throw new Error("git isn't there");
+    // The fetch is the first git after the card is deleted; Cancelled, the scan says so by itself.
+    if (status() === after && (keep || args[2].includes("fetch"))) throw new Error("git isn't there");
     return runGit(...args);
   };
-  await expect(a.abandon(true, token)).rejects.toThrow("git isn't there");
+  await expect(a.abandon(keep, token)).rejects.toThrow("git isn't there");
   m.gitRun = undefined;
-  expect(a.cardOn(FEATURE_BRANCH)?.status).toBe(CANCELLED);
+  expect(status()).toBe(after);
   await w.settle();
   await focus();
   expect(shown()).toEqual([]);

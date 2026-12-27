@@ -230,6 +230,23 @@ it("can be abandoned, which names the commits only it has and leaves the other b
   expect(items()).toEqual([]);
 });
 
+it("warns of the commits the other branch had once that is gone from GitHub, or can't be asked for", async () => {
+  await mergedElsewhere();
+  w.repo.git(dir(), "fetch", "-q", "origin");
+  // The other branch has them, here as it was fetched and on GitHub.
+  expect((await a.check()).unpushed).toEqual([]);
+  const url = w.repo.git(dir(), "remote", "get-url", "origin").trim();
+  w.repo.git(dir(), "remote", "set-url", "origin", `${url}-away`);
+  expect((await a.check()).unpushed.some((line) => line.endsWith(" work"))).toBe(true);
+  w.repo.git(dir(), "remote", "set-url", "origin", url);
+  w.repo.git(w.remote, "branch", "-D", RELEASE);
+  const warning = await a.check();
+  expect(warning.unpushed.some((line) => line.endsWith(" work"))).toBe(true);
+  // Confirmed with that warning, it goes all the same.
+  await a.abandon(true, warning.token);
+  expect(a.treeExists()).toBe(false);
+});
+
 it("still can't be abandoned once its PR was merged into its feature", async () => {
   await reviewed();
   mergeOutside(w.repo, w.remote);
