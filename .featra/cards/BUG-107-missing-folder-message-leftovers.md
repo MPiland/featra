@@ -66,4 +66,5 @@ good.
   Featra can't tell whose card it is, as the card isn't shown while its folder is missing, is any lead told.
 - The Dev Lead is told the same way, without the command, when Merge waits for the folder, when auto-merge does, and when
   it asks to start or merge the story (`folder-missing-agents.test.ts`, `folder-missing-beside.test.ts`,
-  `merge-request.test.ts`).
+  `merge-request.test.ts`). A queued story whose start then fails tells it so too since PR #195
+  (`story-notices-manager.test.ts`); the story's own chat still has the command, for the user.

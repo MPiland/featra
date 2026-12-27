@@ -20,10 +20,10 @@
  * for a conflict, the feature branch moves. Any other refusal is a race or a passing failure: it is logged, nothing is
  * told or recorded, and the story is tried again on a timer too, as nothing seen here changes when GitHub answers
  * (BUG-92), a merge in the story's folder is cancelled (BUG-98) or git can read the project again (BUG-97). For the
- * folder the Dev Lead is told once for each reason and commit, and nothing is recorded on the card, where it would
- * stand. When what is unfinished took the folder off the story's branch, so that its card can't be read, the story is
- * tried as it was last picked here (BUG-100): not after a restart in the middle of it. Anything else thrown is a bug,
- * and is only logged.
+ * folder, or a PR whose base was changed on GitHub (BUG-104), the Dev Lead is told once for each reason and commit, and
+ * nothing is recorded on the card, where it would stand. When what is unfinished took the folder off the story's
+ * branch, so that its card can't be read, the story is tried as it was last picked here (BUG-100): not after a restart
+ * in the middle of it. Anything else thrown is a bug, and is only logged.
  */
 import { autoMergedSummary, errorMessage, notMergedSummary } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
@@ -33,7 +33,7 @@ import type { ChatManager } from "./chat-manager.ts";
 import type { Timers } from "./inbox.ts";
 import { tellLead } from "./merge-request.ts";
 import { createMergeRetry } from "./merge-retry.ts";
-import { FolderWait, MergeWait } from "./merge-route.ts";
+import { BaseWait, FolderWait, MergeWait } from "./merge-route.ts";
 import type { TriedAt } from "./not-merged-record.ts";
 import { watchProjects } from "./project-watch.ts";
 import { sessionBusy, StoryRefusal, type StoryMerge } from "./story-merge.ts";
@@ -94,8 +94,8 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
 
   /**
    * A merge of `story` that failed. The story's own refusal is told to the Dev Lead `lead` and recorded on the card. Any
-   * other refusal forgets the try, and the story is tried again later; one that waits for its folder is told too.
-   * Anything else thrown is a bug, only logged.
+   * other refusal forgets the try, and the story is tried again later; one that waits for its folder, or its PR's base,
+   * is told too. Anything else thrown is a bug, only logged.
    */
   async function failed(dir: string, story: Candidate, lead: string | null, err: unknown, mine: Try) {
     if (err instanceof ApiError && !(err instanceof StoryRefusal)) {
@@ -105,14 +105,15 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
       if (closed || !allowed.has(dir)) return;
       // Said once for each reason, and tried again later by Featra itself: no scan may follow once what stopped it has
       // passed (BUG-97). One that waits for its folder may wait for good, as after a merge that conflicted, so the Dev
-      // Lead is told too (BUG-98).
+      // Lead is told too (BUG-98), and so may one whose PR someone pointed at another branch (BUG-104).
       const why = err instanceof MergeWait ? err : { retrying: err.message, passes: true };
       // It has no folder at all, or its folder is back: nothing to say, and the next try or scan tells which.
       const quiet = story.off && !(err instanceof MergeWait);
       if (waits.stopped(dir, story.id, why, story.head) && !quiet) {
         log(`${story.id} didn't merge on its own: ${why.retrying}`);
-        if (err instanceof FolderWait && lead) {
-          const summary = notMergedSummary(story.into, err.forAgent);
+        const told = err instanceof FolderWait ? err.forAgent : err instanceof BaseWait ? err.retrying : null;
+        if (told !== null && lead) {
+          const summary = notMergedSummary(story.into, told);
           tellLead(chats, log, lead, { story: story.id, outcome: "not merged", summary });
         }
       }

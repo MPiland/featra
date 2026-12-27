@@ -23,6 +23,7 @@ import { rebase, UNFINISHED } from "./unfinished-states.ts";
 import { until } from "./until.ts";
 
 const PR = "https://github.com/acme/app/pull/1";
+const said = (items: Inbox["outside"]) => items?.map((i) => [i.project, i.story]);
 let repo: CardRepo;
 let gh: FakeGh;
 let remote: string;
@@ -43,9 +44,9 @@ function featra() {
     ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
     prTimers: clock.timers,
   });
-  const pushed: { event: string; data: unknown }[] = [];
+  const pushed: { event: string; watch: number; data: unknown }[] = [];
   const connection: Connection = {
-    push: (event, _watch, data) => void pushed.push({ event, data }),
+    push: (event, watch, data) => void pushed.push({ event, watch, data }),
     keep: () => {},
     unwatch: () => false,
   };
@@ -60,6 +61,13 @@ function featra() {
   return {
     ask,
     close: () => services.close(),
+    allowed,
+    /** What the Inbox of project `dir` alone says of merges made outside Featra, now and later. */
+    async inboxOf(dir: string) {
+      const watch = asked + 1;
+      const first = (await ask("inbox.watch", { dir, waitMs: 0 })) as Inbox;
+      return () => ((pushed.findLast((p) => p.watch === watch)?.data as Inbox | undefined) ?? first).outside;
+    },
     /** What the Inbox was last told of merges made outside Featra. */
     told: () => (latest("inbox.list") as Inbox | undefined)?.outside,
     async open() {
@@ -67,8 +75,8 @@ function featra() {
       await ask("work.watch", { dir: repo.main });
       return inbox;
     },
-    /** STORY-1's PR was read as open, and the next reads wait on the clock: the stories' and the features'. */
-    read: () => until(() => story()?.prStatus?.state === "open" && clock.timersSet() === 2),
+    /** STORY-1's PR was read as open, and each project's next reads wait on the clock: the stories' and the features'. */
+    read: () => until(() => story()?.prStatus?.state === "open" && clock.timersSet() === 2 * allowed.dirs().length),
   };
 }
 
@@ -156,5 +164,28 @@ it("says in the Inbox what a story merged on GitHub waits for, then settles it o
   await until(() => clock.timersSet() === 2);
   expect(isMerged(onFeature())).toBe(true);
   expect(repo.git(repo.main, "branch", "--list", STORY_BRANCH).trim()).toBe("");
+  expect(app.told()).toBeUndefined();
+});
+
+it("says it once with two folders of the repository open, and in the Inbox of each (BUG-105)", async () => {
+  const other = repo.worktree("other", "other", "HEAD");
+  app.allowed.set([repo.main, other]);
+  await app.open();
+  await app.read();
+  await writeFile(join(tree, "draft.txt"), "unsaved\n");
+  await mergedOnGithub();
+  await until(() => app.told() !== undefined);
+  const inMain = await app.inboxOf(repo.main);
+  const inOther = await app.inboxOf(other);
+  await until(() => inMain() !== undefined && inOther() !== undefined);
+  expect(said(inMain())).toEqual([[repo.main, "STORY-1"]]);
+  expect(said(inOther())).toEqual([[other, "STORY-1"]]);
+  expect(said((await app.open()).outside)).toEqual([[repo.main, "STORY-1"]]);
+
+  // The other folder still has it once the first is closed, and its Dismiss is for both.
+  app.allowed.set([other]);
+  await until(() => said(app.told())?.[0]?.[0] === other);
+  expect(said(app.told())).toEqual([[other, "STORY-1"]]);
+  await app.ask("outside.dismiss", { dir: other, id: "STORY-1" });
   expect(app.told()).toBeUndefined();
 });

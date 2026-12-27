@@ -72,7 +72,8 @@ function triedAt(from: string | null): Pick<NotMerged, "head" | "tip"> {
 
 /**
  * The latest automatic merge of `card` that didn't happen, until the story changes: its checks settle on another
- * commit (`checked:`), it merges, or it was refused for having no PR and has one now (BUG-92). A move between stages doesn't change it, as it doesn't change the commit tried.
+ * commit (`checked:`), it merges, it was refused for having no PR and has one now (BUG-92), or, unless for a conflict,
+ * its PR gave way to another (BUG-104). A move between stages doesn't change it, as it doesn't change the commit tried.
  * Whether a conflict still stands also depends on the feature branch's tip, which auto-merge compares.
  */
 export function notMergedOf(card: Pick<Card, "id" | "history" | "pr">): NotMerged | null {
@@ -80,6 +81,7 @@ export function notMergedOf(card: Pick<Card, "id" | "history" | "pr">): NotMerge
   for (const e of card.history) {
     if (e.field === "not-merged") standing = { ...triedAt(e.from), reason: e.to ?? "" };
     else if (e.field === "merged") standing = null;
+    else if (e.field === "pr" && e.from !== null && e.to !== null && standing?.tip === undefined) standing = null;
     else if (standing && e.field === "evidence" && e.to?.startsWith(checkedEvent("")))
       standing = e.to === checkedEvent(standing.head ?? "") ? standing : null;
   }

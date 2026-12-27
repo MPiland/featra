@@ -65,6 +65,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - While GitHub couldn't say whether your repository is public, a story's or a bug's checks ran on your computer, even if they belong on CI. They now wait, the card says so, and they start by themselves once GitHub answers or you choose where they run in Project settings. If you close Featra meanwhile, use Run checks.
 - With auto-merge on, a story could stay unmerged, with nothing said, if git didn't answer at the moment Featra tried to merge it, for example just after you brought its missing folder back. Featra now tries again within seconds, and keeps trying.
 - When git or GitHub refused to take a story's or a feature's pull request, its card quoted their own error text. It now says in plain words what is wrong and what to do, for example to sign in or to ask for write access. The error text is in the log.
+- When a story's pull request was merged into a branch other than its feature's, because someone changed where it goes on GitHub, Featra showed the story as merged although the feature didn't have the work. The story now stays where it is, and its card and the Inbox say which branch the work went to. From the card, create a new pull request into the feature, or abandon the story. While such a pull request is still open, Merge and auto-merge no longer merge it into the other branch, and say to change it back on GitHub.
+- The Inbox could list what a merge on GitHub left behind twice, if you had two folders of the same repository open. It also went on saying a story's folder had uncommitted changes after you'd committed them, and could bring back an item that no longer applied.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

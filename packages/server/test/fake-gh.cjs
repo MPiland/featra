@@ -115,7 +115,7 @@ const view = (pr) => ({
     : ((pr.state === "OPEN" ? null : pr.headSha) ?? tipOf(pr.head) ?? undefined),
   headRepository: { name: REPO },
   headRepositoryOwner: { login: pr.headOwner ?? OWNER },
-  baseRefName: pr.base,
+  baseRefName: state.baseless ? undefined : pr.base,
 });
 
 /** GitHub's bucket for a check run or a commit status. */
@@ -192,6 +192,9 @@ if (first === "--version") {
   if (!args.includes("--merge")) fail("fake gh: only merge commits");
   if (state.mergeFails) fail(state.mergeFails);
   if (pr.state !== "OPEN") fail(`Pull request #${pr.number} is not open`);
+  // Someone changes its base, or GitHub stops answering, once Featra asked for the merge (BUG-104).
+  if (state.atMerge?.base) pr.base = state.atMerge.base;
+  if (state.atMerge?.viewFails) state.viewFails = state.atMerge.viewFails;
   const head = tipOf(pr.head);
   if (flag("--match-head-commit") !== head) fail("GraphQL: Head branch was modified. Review and try the merge again.");
   const tree = mergedTree(pr);

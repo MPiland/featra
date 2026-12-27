@@ -116,11 +116,25 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
 - **Outside merges count.** The PR poller keeps reading a story's PR while it has a worktree and isn't merged, Done
   stories included. A PR merged on GitHub outside Featra settles exactly as a merge Featra made. (Amended 2026-12-26.)
   - **What stayed is an Inbox item** (BUG-94), as there was no click to answer: one for each story, changed in place,
-    until the user dismisses it or nothing it says is still so. The items are in the repository's git directory
-    (`featra/outside-merges.json`), so they outlive a restart and nothing is committed. Folders are looked at only while
-    there is an item. A folder that can't be read, or whose drive is away, isn't gone. A file that isn't a list of items
-    means no items, and is kept as `outside-merges.json.bad`. When the file can't be read or saved, what is new is shown
-    and saved with the next change. A Dismiss that can't be saved is refused, and the item stays.
+    until the user dismisses it or nothing it says is still so. Two open projects of one repository show it once, under
+    the first of them, and a folder whose changes were committed is no longer said to have some (BUG-105). The items are
+    in the repository's git directory (`featra/outside-merges.json`), so they outlive a restart and nothing is committed.
+    Folders are looked at only while there is an item. A folder that can't be read, or whose drive is away, isn't gone. A
+    file that isn't a list of items means no items, and is kept as `outside-merges.json.bad`. When the file can't be read
+    or saved, what is new is shown and saved with the next change, and what Featra took away meanwhile stays away. A
+    Dismiss that can't be saved is refused, and the item stays.
+  - **A PR merged into another branch isn't a merge into the feature** (BUG-104). Someone can change a PR's base on
+    GitHub. Unless the feature's branch has the PR's commit all the same, the story stays in its stage with its folder
+    and branches, and the Inbox and the card say which branch has the work. GitHub isn't asked for that PR again until a
+    restart. The card offers Create PR, in review or once accepted; the PR it opens takes the old one's place. Merge is
+    refused, naming the branch, until the feature has the work. Abandon works with its usual warnings and leaves that
+    branch alone. Featra opens no second PR by itself. While git can't tell whether the feature has the work, nothing is
+    said or settled, and the next read looks again.
+  - **A PR open into another branch isn't merged** (BUG-104). Merge and auto-merge read the PR's base first. When it isn't
+    the feature's branch they merge nothing and say to change it back on GitHub; when GitHub doesn't give it they wait.
+    Auto-merge treats it as a wait, not as the story's own refusal: the Dev Lead is told once, the card records nothing,
+    and it merges once the base is back. GitHub can't be told to merge into one branch only, so the PR is read again after
+    the merge. One whose base changed in between ends as merged into another branch, as above.
   - **While something unfinished has the folder off its branch, nothing is settled** (BUG-100). Git may hold the card
     there, not committed, and settling would lose it. The same Inbox item says what to finish, and the story settles once
     that is done. An abandoned story has no item.

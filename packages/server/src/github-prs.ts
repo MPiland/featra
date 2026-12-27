@@ -117,20 +117,18 @@ export async function openPrFor(
   return answer.map(readPr).find((found) => found?.repo === pr.repo) ?? null;
 }
 
-/** The open PRs from `head` in the project's own repository, each with the branch it goes into (null when not given); undefined when `gh` couldn't tell. */
+/** The open PRs from `head` in the project's own repository; undefined when `gh` couldn't tell. */
 export async function openPrsFrom(
   dir: string,
   { head, repo }: { head: string; repo: string },
   deps: GithubPrDeps = {},
-): Promise<(FoundPr & { base: string | null })[] | undefined> {
+): Promise<FoundPr[] | undefined> {
   if (!safeBranch(head)) return undefined;
-  const args = ["pr", "list", "--head", head, "--state", "open", "--json", `${PR_FIELDS},baseRefName`];
+  const args = ["pr", "list", "--head", head, "--state", "open", "--json", PR_FIELDS];
   const answer = await ghJson(dir, args, ghOptions(deps), listOf);
   return answer?.flatMap((raw) => {
     const found = readPr(raw);
-    if (found?.repo !== repo) return [];
-    const base = isRecord(raw) ? raw.baseRefName : null;
-    return [{ ...found, base: typeof base === "string" && base !== "" ? base : null }];
+    return found?.repo === repo ? [found] : [];
   });
 }
 

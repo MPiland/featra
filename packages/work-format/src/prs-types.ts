@@ -16,18 +16,25 @@ export const PR_CHECKS: readonly PrChecks[] = ["passing", "failing", "pending", 
 export interface PrStatus {
   state: PrState;
   checks: PrChecks;
+  /** The branch it was merged into in place of the feature's, as the card and the rows show it (BUG-104). */
+  elsewhere?: string | undefined;
 }
 
 /** What the card pane shows about a story's PR besides its link, which is the card's own `pr` field. */
 export interface CardPr {
   /** The PR's state and checks as last read; null before the first read. */
   status: PrStatus | null;
-  /** Create PR is offered: GitHub is usable and the story is in review with no PR, and none is being opened. */
+  /**
+   * Create PR is offered: GitHub is usable, the story is in review with no PR, or its PR went `elsewhere`, and none is
+   * being opened.
+   */
   create: boolean;
   /** Featra is pushing the branch and opening the PR. */
   opening: boolean;
   /** Why the last try to open it failed, else null. */
   note: string | null;
+  /** The branch the PR was merged into in place of the feature's, which doesn't have the work (BUG-104). */
+  elsewhere?: string;
   /** What CI's test report proved for the PR's head (STORY-57), once read; absent until then. */
   report?: CiProof;
   /** Why the PR's state and the story's stage differ (STORY-79, pr-stage.ts); absent when they agree. */
@@ -126,7 +133,11 @@ export const prLabel = (url: string): string => {
 
 export function normalizePrStatus(raw: unknown): PrStatus | null {
   if (!isRecord(raw) || !isOneOf(PR_STATES, raw.state)) return null;
-  return { state: raw.state, checks: isOneOf(PR_CHECKS, raw.checks) ? raw.checks : "none" };
+  return {
+    state: raw.state,
+    checks: isOneOf(PR_CHECKS, raw.checks) ? raw.checks : "none",
+    ...(typeof raw.elsewhere === "string" && raw.elsewhere ? { elsewhere: raw.elsewhere } : {}),
+  };
 }
 
 const numbers = (v: unknown) =>
@@ -152,6 +163,7 @@ export function normalizeCardPr(raw: unknown): CardPr | undefined {
     create: raw.create === true,
     opening: raw.opening === true,
     note: typeof raw.note === "string" && raw.note ? raw.note : null,
+    ...(typeof raw.elsewhere === "string" && raw.elsewhere ? { elsewhere: raw.elsewhere } : {}),
     ...(report ? { report } : {}),
     ...(typeof raw.stageNote === "string" && raw.stageNote ? { stageNote: raw.stageNote } : {}),
   };

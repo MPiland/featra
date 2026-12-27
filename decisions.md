@@ -5829,3 +5829,21 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   rate limit, a rule, a hook, a branch that moved on. Anything else is one general sentence. What the tool printed goes to
   the log only, its last 4,000 characters at most, without passwords and tokens. Git's messages are matched in English: in
   another language the general sentence shows.
+
+## 2026-12-26 — BUG-104: a story's PR merged into another branch (user decision)
+
+- **The card offers Create PR again, or the user abandons the story.** The click opens a PR into the feature, which takes
+  the old one's place on the card. Abandon works with its usual warnings and never touches the branch the PR was merged
+  into. Merge refuses, naming that branch, until the feature has the work. Featra never opens the second PR by itself.
+- **What counts as having the work:** the feature's branch, here or on GitHub, has the PR's commit. A squashed merge into
+  the other branch, brought into the feature later, doesn't count: Featra can't tell it from other work.
+- **An accepted story** can get the new PR too, but Abandon still refuses a done one, as before.
+
+## 2026-12-27 — BUG-113: a feature's PR into another branch (user decision)
+
+- **While the PR is open, Featra refuses to merge it** and says to change its base back on GitHub.
+- **Once it was merged into another branch, the card offers a new PR to main.** The feature stays not Done, and its card
+  and the Inbox say where the PR went. The user's click on Create PR opens one into main, which replaces the old one.
+  Featra never opens it by itself.
+- **An Accept already given stays.** The feature becomes Done only when main has the work, also when it gets there some
+  other way.

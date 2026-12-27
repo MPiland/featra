@@ -3,7 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseCard, serializeCard } from "@featra/work-format";
 import { PR_STAGE_COPY } from "@featra/work-format/pr-stage";
-import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
+import { expect, test, type ElectronApplication, type Locator, type Page } from "./fixtures.ts";
+import { mergeOn } from "../../../packages/server/test/bare-remote.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
 import { draftInNewChat, pane } from "./draft-chat.ts";
@@ -18,7 +19,8 @@ import { openView } from "./nav.ts";
  * the platform, the agent (agent.ts) and, for the PR, GitHub are faked. A started story whose session ticked a
  * criterion with no test shows it Reported; the ladder leads the card's header and the story's Work row; in review,
  * the card says its checks failed and offers Run checks, which Verifies it; the bar's More menu works by keyboard; and
- * a PR merged on GitHub, once Featra settles the merge, reads merged beside a merged stage on the card and its row.
+ * a PR merged on GitHub, once Featra settles the merge, reads merged beside a merged stage on the card and its row. One
+ * merged into another branch doesn't (BUG-104): the card and the Inbox say where it went, and Create PR opens another.
  */
 const CHECK =
   "node -e \"if(require('fs').existsSync('ok.txt'))process.exit(0);console.log('missing ok.txt');process.exit(1)\"";
@@ -28,7 +30,7 @@ const ACS = [
 ];
 
 /** A screen of the card, for the design review: uxShot takes it in both themes (STORY-80). */
-const shots = (page: Page, state: string) => uxShot(page, `feat21-card-evidence-${state}`);
+const shots = (page: Page, state: string, show?: Locator) => uxShot(page, `feat21-card-evidence-${state}`, show);
 
 test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap offers its action, More works by keyboard", async () => {
   const userData = await tempUserData();
@@ -178,6 +180,32 @@ test("STORY-79 AC6: a PR merged on GitHub shows as merged beside a story Featra 
       timeout: 30_000,
     });
     const section = card.getByRole("region", { name: "PR" });
+    await expect(section).toContainText("Open");
+
+    // BUG-104: someone changes the PR's base on GitHub and merges it there. The card and the Inbox say where it went,
+    // and Create PR opens another into the feature, only on the click.
+    const { remote, prs } = await gh.load();
+    git(remote!, "branch", "release/1", prs[0]!.base!);
+    mergeOn(git, remote!, "release/1", prs[0]!.head);
+    await gh.change((s) => void Object.assign(s.prs[0]!, { base: "release/1", state: "MERGED" }));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const went = PR_STAGE_COPY.mergedElsewhere("release/1");
+    await expect(section).toContainText(went, { timeout: 30_000 });
+    const create = section.getByRole("button", { name: "Create PR" });
+    await expect(create).toBeVisible();
+    await expect(row).toContainText("Merged into release/1");
+    await shots(page, "pr-merged-elsewhere", section.getByText(went));
+    await openView(page, "Inbox");
+    await expect(page.getByText(went)).toBeVisible();
+    await shots(page, "inbox-merged-elsewhere");
+    await openView(page, "Work");
+    if ((await row.count()) === 0) await page.getByRole("button", { name: "Shaping", exact: true }).click();
+    if ((await section.count()) === 0) await row.getByRole("button", { name: "Draft a feature" }).click();
+    expect((await gh.load()).prs).toHaveLength(1);
+    await create.click();
+    await expect(section.getByRole("link", { name: "#2", exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(section).not.toContainText(went);
+    expect((await gh.load()).prs[1]).toMatchObject({ base: prs[0]!.base, head: prs[0]!.head, state: "OPEN" });
     await expect(section).toContainText("Open");
 
     await gh.change((s) => {

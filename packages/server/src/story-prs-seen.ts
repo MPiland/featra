@@ -3,7 +3,7 @@
  * project's PR settings. A move into review is judged against the last scan that had the story and could read its owner's
  * copy (BUG-23, BUG-24).
  */
-import { checksApply, isHeld, isMerged, type Card } from "@featra/work-format";
+import { checksApply, isHeld, isMerged, stageCategory, type Card } from "@featra/work-format";
 import { locationKey } from "./collect.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -11,6 +11,8 @@ import type { Scan } from "./work-scan.ts";
 export interface Followed {
   id: string;
   inReview: boolean;
+  /** Accepted, but not merged. */
+  done: boolean;
   pr: string | null;
   /** Its owner copy is its own worktree, where the branch is pushed from. */
   worktree: boolean;
@@ -47,10 +49,11 @@ export function seenOf(scan: Scan | null): ProjectSeen {
     if (card.type !== "story" || ownerUnread) return [];
     const { id, pr } = card;
     const inReview = checksApply(card, config);
+    const done = stageCategory(card.status, config) === "done" && !isMerged(card);
     const worktree = owner.kind === "worktree";
     const owed = config.openStoryPrs && inReview && worktree && !pr && !isHeld(card) && !isMerged(card);
     const head = scan.collected.heads.get(locationKey(owner)) ?? null;
-    return [{ id, inReview, pr, worktree, owed, head }];
+    return [{ id, inReview, done, pr, worktree, owed, head }];
   });
   return { minutes: config.prRefreshMinutes, stories };
 }

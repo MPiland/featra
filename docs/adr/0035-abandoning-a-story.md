@@ -29,6 +29,8 @@ still have the copy the story was planned with.
   Those commits are read again right before the removal: a new one, or not being able to tell, keeps the folder and the
   branches, and is said. What stays open is the moment between that read and git's deletion, and, in any story's folder,
   files changed after the read in the card lane: the turn is stopped by then, so only the user or another program can.
+  A PR into another branch than the feature's can have been merged there (BUG-104), and that branch deleted since. So it
+  counts only as each remote has it when asked; when it's gone or can't be asked for, its commits are listed as lost.
 - **One ending at a time.** Merge and Abandon share one gate per story. While either runs, the session takes no
   message, Send back or Resume, and the other ending is refused.
 - **In order.** Stop the story's turn; read it again and compare tokens; close its open PR with `gh pr close <url>`;

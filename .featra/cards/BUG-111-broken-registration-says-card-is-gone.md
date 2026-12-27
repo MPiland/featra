@@ -24,7 +24,7 @@ history:
 
 ## Description
 
-**Low priority.** When a worktree's registration under `.git/worktrees` stays half made, as after a crash, no scan of the
+**Medium priority.** When a worktree's registration under `.git/worktrees` stays half made, as after a crash, no scan of the
 project can read git. Start and Merge then answer "That card is gone." after many seconds. The card isn't gone, and the
 answer doesn't say what is wrong.
 
@@ -39,4 +39,5 @@ answer doesn't say what is wrong.
 - Found by the review of PR #192 (BUG-108).
 - `work-watch.ts` answers a failed scan with the last good one, or null when there is none. The callers read null as no
   card. It also runs a failed scan a second time, and each run waits about 2 seconds (`LOCK_WAITS`, `git-run.ts`).
-- A project whose scan worked before keeps its last good scan, so there the wait shows more than the wrong message.
+- Only the Work list keeps its last good scan. In a watched project whose scan had worked, Start answered "That card is
+  gone." after 22 to 30 seconds and Merge after 11 (found by the review of PR #193, which raised the priority to medium).

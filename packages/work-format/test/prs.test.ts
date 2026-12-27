@@ -136,6 +136,13 @@ describe("a PR as gh answers it", () => {
     expect(readPr({ ...raw, headRefOid: "not a commit" })?.head).toBeNull();
   });
 
+  it("reads the branch it goes into, from gh and from the REST answer, when they say (BUG-104)", () => {
+    const raw = { number: 14, url, state: "MERGED" };
+    expect(readPr({ ...raw, baseRefName: "release/1" })?.base).toBe("release/1");
+    expect(readPr({ ...raw, base: { ref: "release/1" } })?.base).toBe("release/1");
+    expect(readPr({ ...raw, baseRefName: "" })).not.toHaveProperty("base");
+  });
+
   it("is null for anything else", () => {
     expect(readPr(null)).toBeNull();
     expect(readPr({ number: 1, url: "http://github.com/a/b/pull/1", state: "OPEN" })).toBeNull();

@@ -13,7 +13,7 @@ import { createOutsideMerges, waitingNotes } from "../src/outside-merges.ts";
 import { cardPath } from "./card-repo.ts";
 import { MINUTE } from "./manual-clock.ts";
 import { mergeOutside } from "./merge-outside.ts";
-import { abandonWorld, FEATURE_BRANCH, STORY_BRANCH } from "./story-abandon-world.ts";
+import { abandonWorld, FEATURE_BRANCH, PR, STORY_BRANCH } from "./story-abandon-world.ts";
 import { rebase, UNFINISHED } from "./unfinished-states.ts";
 
 const a = abandonWorld();
@@ -123,7 +123,7 @@ describe("a merge made in Featra while GitHub is being read", () => {
     const { reached, release } = m.hold();
     const merge = m.merges.merge(w.repo.main, "STORY-1");
     await reached;
-    await m.merges.merged(w.repo.main, "STORY-1");
+    await m.merges.merged(w.repo.main, "STORY-1", { url: PR, head: m.tip(STORY_BRANCH), base: FEATURE_BRANCH });
     expect(m.logs).toEqual([]);
     release();
     await merge;

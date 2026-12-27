@@ -21,6 +21,8 @@ export const MERGE_RETRYING = {
   prUnread: (id: string) => `Couldn't read ${id}'s PR. Trying again.`,
   prComing: (id: string) => `${id}'s PR isn't open yet. Trying again.`,
   prOpening: (id: string) => `Waiting for ${id}'s PR to open.`,
+  prBase: (id: string, branch: string, into: string) =>
+    `${id}'s PR now goes into ${branch}. It merges once its base on GitHub is ${into} again.`,
 } as const;
 
 /** The Inbox item of a story whose PR was merged on GitHub outside Featra (BUG-94, BUG-100). */
@@ -28,6 +30,11 @@ export const OUTSIDE_COPY = {
   kind: (id: string) => `${id} was merged on GitHub`,
   /** After what is unfinished in the story's folder. */
   notYet: "Until then, it isn't shown as merged here.",
+  /**
+   * After its PR went into another branch than its feature's (BUG-104). Create PR and Abandon are each offered in some
+   * stages only, and the story can move while the item stays, so it names neither.
+   */
+  elsewhereNext: "Open its card to see what you can do next.",
   dismiss: "Dismiss",
   notDismissed: "Couldn't dismiss this. Try again.",
   dismissLabel: (id: string) => `Dismiss ${id}'s merge on GitHub`,

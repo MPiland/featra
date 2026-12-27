@@ -123,7 +123,10 @@ export function fakeCardServer(
     if (!cards) return null;
     const canEdit = (o: OwnedCard) => !away(dir, o.card.id);
     const list = buildWorkList({ cards: cards.map(ownedIn(dir)), stale: [], problems: [] }, configOf(dir), canEdit);
-    const withPrs = withPrStatus(list, (id) => prOf(dir, id)?.status ?? undefined);
+    const withPrs = withPrStatus(list, (id) => {
+      const pr = prOf(dir, id);
+      return pr?.status ? { ...pr.status, elsewhere: pr.elsewhere } : undefined;
+    });
     return withUatChecks(withPrs, (id) => uat.readOf?.(dir, id));
   };
   /** The server pushes the folder's new list and each watched card (null when it is gone). */

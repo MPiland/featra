@@ -71,6 +71,12 @@ export class FolderWait extends MergeWait {
   }
 }
 
+/**
+ * A merge that waits for the story's open PR to go into its feature again, whose base someone changed on GitHub
+ * (BUG-104). Like a folder's, it isn't the story's own refusal: changing the base back makes no commit.
+ */
+export class BaseWait extends MergeWait {}
+
 /** A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). */
 export class GithubWait extends MergeWait {}
 

@@ -2,12 +2,16 @@
  * STORY-54 (review), through the real session manager and Claude adapter (only the Agent SDK is faked): a queued story
  * that fails to start tells its Dev Lead, and a message to a story session and Resume never put two messages in one turn.
  */
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CHAT_MESSAGES, noticeMessage, RESUME_MESSAGE, type ChatEvent } from "@featra/work-format";
 import { createChatManager, type ChatManager } from "../src/chat-manager.ts";
 import { createClaudeProvider } from "../src/claude-provider.ts";
+import { needFolder } from "../src/folder-missing.ts";
 import { createRoleRegistry } from "../src/role-registry.ts";
 import { fakeClaude, sdk } from "./fake-query.ts";
+import { missing, missingForAgent } from "./missing-folder.ts";
 import { until } from "./until.ts";
 
 const DIR = "/home/me/demo";
@@ -36,29 +40,54 @@ function app(limit: () => Promise<number> = async () => 1) {
 
 const prepared = (first: string) => async () => ({ cwd: DIR, first, undo: async () => {} });
 
+/** STORY-6 waits in the queue, then `prepare` fails its start: what its Dev Lead's chat and its own show. */
+async function failsToStart(prepare: () => Promise<never>) {
+  const a = app();
+  const lead = await a.manager.start(DIR, "developer");
+  const seen: ChatEvent[] = [];
+  a.manager.watch(lead, (e) => seen.push(e));
+
+  const first = await a.story("STORY-5", null, prepared("Do 5."));
+  await until(() => (a.runs[0]?.heard.length ?? 0) === 1);
+  const queued = await a.story("STORY-6", lead, prepare);
+  const own: ChatEvent[] = [];
+  a.manager.watch(queued.chat, (e) => own.push(e));
+  expect(a.manager.list(DIR).find((c) => c.story?.id === "STORY-6")).toMatchObject({ queued: true });
+
+  // The first story's turn ends, its slot goes to the queued one, which can't start.
+  a.runs[0]!.say(sdk.init(), sdk.success("Done."));
+  await until(() => seen.some((e) => e.type === "user"));
+  expect(first.chat).toBeDefined();
+  return { seen, own };
+}
+
 describe("a queued story that fails to start", () => {
   it("tells its Dev Lead it failed, with why", async () => {
-    const a = app();
-    const lead = await a.manager.start(DIR, "developer");
-    const seen: ChatEvent[] = [];
-    a.manager.watch(lead, (e) => seen.push(e));
-
-    const first = await a.story("STORY-5", null, prepared("Do 5."));
-    await until(() => (a.runs[0]?.heard.length ?? 0) === 1);
-    await a.story("STORY-6", lead, async () => {
+    const { seen } = await failsToStart(async () => {
       throw new Error("No room for a worktree.");
     });
-    expect(a.manager.list(DIR).find((c) => c.story?.id === "STORY-6")).toMatchObject({ queued: true });
-
-    // The first story's turn ends, its slot goes to the queued one, which can't start.
-    a.runs[0]!.say(sdk.init(), sdk.success("Done."));
-    await until(() => seen.some((e) => e.type === "user"));
-    expect(first.chat).toBeDefined();
     expect(seen.filter((e) => e.type === "user")).toEqual([
       {
         type: "user",
         text: noticeMessage([{ story: "STORY-6", outcome: "failed", summary: "No room for a worktree." }]),
       },
+    ]);
+  });
+
+  it("gives the Dev Lead no command meant for the user, whose own chat has it", async () => {
+    const gone = join(tmpdir(), "featra-no-such-folder");
+    const { seen, own } = await failsToStart(async () => {
+      needFolder(gone);
+      throw new Error("The folder is there.");
+    });
+    expect(seen.filter((e) => e.type === "user")).toEqual([
+      {
+        type: "user",
+        text: noticeMessage([{ story: "STORY-6", outcome: "failed", summary: missingForAgent(gone) }]),
+      },
+    ]);
+    expect(own.filter((e) => e.type === "problem")).toEqual([
+      { type: "problem", problem: { type: "failed", message: missing(gone) } },
     ]);
   });
 });

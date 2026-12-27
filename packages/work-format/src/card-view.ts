@@ -64,7 +64,8 @@ const storiesOf = (card: Card, cards: readonly Card[]) =>
 function prBeside(card: Card, prState: CardPr | undefined): CardPr | undefined {
   if (!prState || card.type !== "story") return prState;
   const stage = { merged: isMerged(card), cancelled: card.status === CANCELLED };
-  const { status, note } = prBesideStage(prState.status, stage);
+  const read = prState.status && { ...prState.status, elsewhere: prState.elsewhere };
+  const { status, note } = prBesideStage(read, stage, prState.elsewhere);
   return { ...prState, status, ...(note ? { stageNote: note } : {}) };
 }
 

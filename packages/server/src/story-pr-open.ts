@@ -34,6 +34,8 @@ export interface OpenOptions {
    * has an open PR into another branch, or a closed or merged one for the same commits, or GitHub can't say.
    */
   own: boolean;
+  /** The PR on its card that this one takes the place of, as that one went into another branch (BUG-104). */
+  replaces?: string;
   /** Whether to stop before the next step that changes GitHub. */
   stopped: () => boolean;
   /** How git reaches the remote; as any other git by default. */
@@ -45,7 +47,7 @@ export async function openStoryPr(
   scanDir: (dir: string) => Promise<Scan | null>,
   dir: string,
   id: string,
-  { own, stopped, run = (cwd, args) => runGit(deps.gitCommand ?? "git", cwd, args) }: OpenOptions,
+  { own, replaces, stopped, run = (cwd, args) => runGit(deps.gitCommand ?? "git", cwd, args) }: OpenOptions,
   deps: GithubPrDeps,
 ): Promise<FoundPr | string | null | typeof STOPPED> {
   const scan = await scanDir(dir);
@@ -53,8 +55,9 @@ export async function openStoryPr(
   if (own && scan && !followedOf(scan, id)?.owed) return found?.owned.card.pr ? null : STOPPED;
   if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return PR_REFUSALS.notReady;
   const { card } = found.owned;
-  if (!checksApply(card, scan.collected.config)) return PR_REFUSALS.notReady;
-  if (card.pr) return null;
+  const again = replaces !== undefined && card.pr === replaces;
+  if (!again && !checksApply(card, scan.collected.config)) return PR_REFUSALS.notReady;
+  if (card.pr && !again) return null;
   const base = baseOf(scan, card);
   if (!card.branch) return PR_NOTES.branch;
   const remote = await readGithubRemote(dir, deps.gitCommand);

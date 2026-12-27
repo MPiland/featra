@@ -20,6 +20,7 @@ import type { ApprovalDesk } from "./approval-desk.ts";
 import { fits, offered, restoredState, startingState, withinCeiling } from "./chat-configure.ts";
 import { ChatError } from "./chat-error.ts";
 import { restored, type Chat } from "./chat-state.ts";
+import { agentWords } from "./folder-missing.ts";
 import type { ProviderAdapter, ProviderSession, WorktreeSpot } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 
@@ -248,7 +249,7 @@ export function createStoryRunner(host: StoryHost): StoryRunner {
               c.slot = false;
               host.setSummary(c, unqueued(c.summary));
               host.record(c, { type: "problem", problem: { type: "failed", message: reason(err) } });
-              host.failedStart(c, reason(err));
+              host.failedStart(c, agentWords(err) ?? reason(err));
               host.listChanged(c.dir);
               pump(c.dir);
             }),

@@ -76,6 +76,8 @@ interface Look {
   copies: RemoteCopy[];
   kept: string[];
   feature: string | null;
+  /** The branch its PR goes or went into, when that isn't the feature's (BUG-104). */
+  base: string | null;
   /** The commits in its folder on no branch, when git took the folder off the story's; null when it is on it. */
   made: string[] | null;
   /** The unsaved work in repositories and worktrees inside its folder, which goes with it. */
@@ -93,22 +95,32 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
 
   /**
    * The open PR Abandon closes, or the one it leaves as it is, since GitHub is known not to be usable: the user is told
-   * of that one (BUG-97). Throws when it was merged meanwhile, or can't be read, as when Featra can't tell whether
+   * of that one (BUG-97). One merged into another branch than `feature` is over: that branch is left alone (BUG-104).
+   * Throws when it was merged into the feature meanwhile, or can't be read, as when Featra can't tell whether
    * GitHub is usable (BUG-92).
    */
-  async function prOf(dir: string, id: string, url: string | null): Promise<Pick<AbandonWarning, "pr" | "prLeft">> {
-    if (!url) return { pr: null, prLeft: null };
+  async function prOf(
+    dir: string,
+    id: string,
+    url: string | null,
+    feature: string | null,
+  ): Promise<Pick<AbandonWarning, "pr" | "prLeft"> & Pick<Look, "base">> {
+    if (!url) return { pr: null, prLeft: null, base: null };
     const use = await settings.githubUse(dir);
     if (use.unknown) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    if (!use.usable) return { pr: null, prLeft: url };
+    if (!use.usable) return { pr: null, prLeft: url, base: null };
     const pr = await readPrAt(dir, url, deps);
     if (!pr) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    if (pr.status.state === "merged") throw new ApiError(ABANDON_MESSAGES.merged(id));
-    return { pr: pr.status.state === "open" ? pr.url : null, prLeft: null };
+    const base = pr.base === undefined || pr.base === feature ? null : pr.base;
+    if (pr.status.state === "merged" && base === null) throw new ApiError(ABANDON_MESSAGES.merged(id));
+    return { pr: pr.status.state === "open" ? pr.url : null, prLeft: null, base };
   }
 
-  /** Story `id` read fresh, with what abandoning it would lose; throws why it can't be abandoned. */
-  async function look(dir: string, id: string, withPr = true): Promise<Look> {
+  /**
+   * Story `id` read fresh, with what abandoning it would lose; throws why it can't be abandoned. Its PR isn't read again
+   * after `before`, which read it.
+   */
+  async function look(dir: string, id: string, before?: Look): Promise<Look> {
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
@@ -129,9 +141,11 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const nested = folder ? await git.nestedWork(folder) : [];
     const none = { shas: [], commits: [] };
     const made = off ? await branches.offBranch(off.path) : none;
-    const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature) : none;
+    const { pr, prLeft, base } = before
+      ? { pr: null, prLeft: null, base: before.base }
+      : await prOf(dir, id, card.pr, feature);
+    const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature, base) : none;
     const remote = branch ? await branches.remoteCopies(top, branch, tip) : { deletable: [], kept: [] };
-    const { pr, prLeft } = await prOf(dir, id, withPr ? card.pr : null);
     const shown = branch !== null && (tip !== null || remote.deletable.length > 0 || folder) ? branch : null;
     const local = digest([folder, files, nested, made.shas, lost.shas, tip, remote.deletable, remote.kept]);
     const warning: AbandonWarning = {
@@ -147,7 +161,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const { deletable: copies, kept } = remote;
     const { root } = found;
     const offBranch = off && made.shas;
-    return { warning, local, scan, root, folder, branch, tip, copies, kept, feature, made: offBranch, nested };
+    return { warning, local, scan, root, folder, branch, tip, copies, kept, feature, base, made: offBranch, nested };
   }
 
   /** The turn of story `id`'s session stopped, when one runs or waits; the session itself stays for now. */
@@ -161,9 +175,9 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   /**
    * Keeps the card as Cancelled, or deletes it, on the feature branch, so a story in its own worktree leaves its card
    * there; nothing when the branch has it so already (an abandon tried again). Throws, with nothing changed, when the
-   * branch can't take it. Says how far that leaves the branch ahead of GitHub.
+   * branch can't take it.
    */
-  async function onFeature(dir: string, l: Look, id: string, text: string | null, keep: boolean) {
+  async function onFeature(l: Look, id: string, text: string | null, keep: boolean) {
     const { scan } = l;
     const feature = l.feature ?? "";
     const top = scan.collected.paths.top;
@@ -180,7 +194,6 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     if (done === "missing") throw new ApiError(ABANDON_MESSAGES.noFeature(id));
     if (done === "busy") throw new ApiError(ABANDON_MESSAGES.featureBusy(feature));
     if (done === "moved") throw new ApiError(ABANDON_MESSAGES.featureMoved(feature));
-    return aheadNote(git, dir, top, feature, deps.gitCommand);
   }
 
   /**
@@ -222,7 +235,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
       }
       return lane.exclusive(async () => {
         // Read again in the lane, past the PR: its turn is stopped and no new one starts, so nothing new should be here.
-        const l = await look(dir, id, false);
+        const l = await look(dir, id, seen);
         if (l.local !== seen.local) throw new ApiError(ABANDON_MESSAGES.changed(id));
         const owned = ownedIn(l.scan, id)?.owned;
         if (!owned) throw new ApiError(ABANDON_MESSAGES.gone);
@@ -230,10 +243,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
         const kind = owned.owner.kind;
         const text = keep ? serializeCard(abandonedStory(owned.card, "user", toIso(now()))) : null;
         const remains: string[] = [];
-        if (kind !== "main") {
-          const ahead = await onFeature(dir, l, id, text, keep);
-          if (ahead !== null) remains.push(ahead);
-        }
+        if (kind !== "main") await onFeature(l, id, text, keep);
         // The owner's copy says it too where it is checked out, so a worktree that stays reads as abandoned. A feature
         // branch's copy is the commit just made.
         if (kind !== "feature" && l.root) {
@@ -241,10 +251,16 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
           if (text === null) await rm(file, { force: true });
           else await write(file, text);
         }
+        // Before what may still fail, as a deleted card can't be abandoned again (BUG-105).
+        await deps.outside?.drop(dir, l.scan, id);
+        const ahead =
+          kind === "main"
+            ? null
+            : await aheadNote(git, dir, l.scan.collected.paths.top, l.feature ?? "", deps.gitCommand);
+        if (ahead !== null) remains.push(ahead);
         remains.push(...(await removeBranches(l)));
         if (seen.warning.prLeft !== null) remains.push(ABANDON_COPY.leftOpen(seen.warning.prLeft));
         await scanDir(dir);
-        await deps.outside?.drop(dir, l.scan, id);
         return { remains };
       });
     });

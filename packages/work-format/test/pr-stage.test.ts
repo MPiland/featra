@@ -29,6 +29,13 @@ describe("prBesideStage", () => {
     expect(prBesideStage(pr(state), stage)).toEqual({ status: { state: shown, checks: "passing" }, note });
   });
 
+  it("names the branch a PR was merged into in place of the feature's, until the story is merged (BUG-104)", () => {
+    const note = "The PR was merged into release/1, so its feature doesn't have the work.";
+    expect(prBesideStage(pr("merged"), live, "release/1")).toEqual({ status: pr("merged"), note });
+    expect(prBesideStage(pr("merged"), merged, "release/1").note).toBeNull();
+    expect(prBesideStage(pr("merged"), cancelled, "release/1").note).toBeNull();
+  });
+
   it("leaves a PR not read yet alone", () => {
     expect(prBesideStage(null, merged)).toEqual({ status: null, note: null });
   });
@@ -60,6 +67,28 @@ describe("a story's card never contradicts its PR (STORY-79)", () => {
 
   it("leaves a story and PR that agree as they are", () => {
     expect(viewOf(base, "open").prState).toEqual(cardPr("open"));
+  });
+
+  it("forgets where its PR went once the story is merged, on the card and its Work row (BUG-104)", () => {
+    const went = { ...cardPr("merged"), elsewhere: "release/1" };
+    const seen = (card: Card) =>
+      buildCardView(
+        { card, owner: worktree, shownFrom: worktree, path: "x.md" },
+        true,
+        { config, cards: [feature("FEAT-2"), card] },
+        undefined,
+        went,
+      ).prState?.status?.elsewhere;
+    expect(seen(base)).toBe("release/1");
+    expect(seen(mergedStory(base, "feature/x", "user", at(3)))).toBeUndefined();
+    const rowOf = (isMerged: boolean) => {
+      const row = { id: "STORY-4", pr: base.pr, merged: isMerged, tone: "review" };
+      const list = { epics: [{ features: [{ stories: [row] }] }], stale: [], problems: [] } as unknown as WorkList;
+      const out = withPrStatus(list, () => ({ ...pr("merged"), elsewhere: "release/1" }));
+      return out.epics[0]?.features[0]?.stories[0]?.prStatus?.elsewhere;
+    };
+    expect(rowOf(false)).toBe("release/1");
+    expect(rowOf(true)).toBeUndefined();
   });
 
   it("shows a merged story's stale open PR as merged in its Work row too", () => {

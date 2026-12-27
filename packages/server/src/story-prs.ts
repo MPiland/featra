@@ -9,18 +9,7 @@
  * read opens the PRs still owed (BUG-97): after a sign-in, a restart or a try that failed, with no click. Only `gh` and
  * `git` run, so none of this costs tokens.
  */
-import {
-  checksApply,
-  checksWhere,
-  errorMessage,
-  evidenceState,
-  isMerged,
-  prIsOpen,
-  stageCategory,
-  type CardPr,
-  withPrStatus,
-  type WorkList,
-} from "@featra/work-format";
+import { errorMessage, type CardPr, withPrStatus, type WorkList } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
@@ -30,19 +19,18 @@ import type { CiReportDeps } from "./ci-report.ts";
 import { recordEvidence } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { RemoteLimits } from "./git-remote.ts";
-import { readPrAt } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { unusableRefusal } from "./merge-route.ts";
-import { ciRead, pushNeed, type UNVERIFY } from "./pr-ci.ts";
+import type { UNVERIFY } from "./pr-ci.ts";
 import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { StoryEnding } from "./story-ending.ts";
 import { PR_REFUSALS } from "./story-pr-open.ts";
 import { createPrPush } from "./story-pr-push.ts";
-import { mergedOffBranch, type ReadPr } from "./story-prs-off-branch.ts";
 import { createPrsGithub } from "./story-prs-github.ts";
 import { createPrOpening } from "./story-prs-opening.ts";
-import { keyOf, reviewMoves, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
+import { createPrReads, type PrReadsDeps } from "./story-prs-read.ts";
+import { followedOf, keyOf, reviewMoves, seenOf, type Followed, type ProjectSeen } from "./story-prs-seen.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -60,22 +48,20 @@ export interface StoryPrsDeps extends CiReportDeps {
   limits?: RemoteLimits;
   /** The stories being merged or abandoned, whose PRs don't open meanwhile (BUG-97). */
   ending?: Pick<StoryEnding, "endingOf" | "over" | "busy">;
-  /** A story's PR was read as merged while its worktree still has it: the merge settles (STORY-12, story-merge.ts). */
-  onMerged?: (dir: string, id: string) => Promise<void>;
+  onMerged?: PrReadsDeps["onMerged"];
 }
 
 export { PR_REFUSALS };
 
 export function createStoryPrs(deps: StoryPrsDeps) {
   const { scan: scanDir, observe, allowed, settings, now, timers, log, lane = createCardLane() } = deps;
-  /** The PR last read for each story: the URL it was read from (a changed `pr` field makes it stale), and its head. */
-  const read = new Map<string, ReadPr>();
   const notes = new Map<string, string>();
   const inFlight = new Set<Promise<unknown>>();
   const seen = new Map<string, ProjectSeen>();
   let closed = false;
 
   const evidenceDeps = { scan: scanDir, lane, now, gitCommand: deps.gitCommand };
+  const watching = (dir: string) => !closed && seen.has(dir);
   const push = (dir: string) => (closed ? Promise.resolve(null) : scanDir(dir).catch(() => null));
   const track = <T>(work: Promise<T>) => {
     inFlight.add(work);
@@ -84,7 +70,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
   };
   /** Evidence is recorded only for a project still watched, and dropped when read for a commit the branch left. */
   const evidence = (dir: string, id: string, outcome: typeof UNVERIFY, readAt?: string) =>
-    closed || !seen.has(dir) ? false : recordEvidence(evidenceDeps, dir, id, outcome, readAt);
+    watching(dir) ? recordEvidence(evidenceDeps, dir, id, outcome, readAt) : false;
   const readSoon = (dir: string) => {
     if (!closed) void poller.now(dir);
   };
@@ -100,6 +86,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     headMoved: proven.headMoved,
     readSoon,
   });
+  const reads = createPrReads({ ...deps, proven, evidence, pushOnce, behind, watching, shown: push });
   const opening = createPrOpening({
     scan: scanDir,
     lane,
@@ -110,7 +97,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     notes,
     shown: push,
     track,
-    opened: (dir, id, pr) => void read.set(keyOf(dir, id), { url: pr.url, status: pr.status, head: pr.head }),
+    opened: reads.opened,
     pushAgain,
     readSoon,
   });
@@ -133,7 +120,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     paying.add(dir);
     const all = async () => {
       for (const { id, owed, head } of seenOf(await scanDir(dir)).stories) {
-        if (closed || !seen.has(dir)) return;
+        if (!watching(dir)) return;
         if (owed) await opening.own(dir, id, head);
       }
     };
@@ -152,51 +139,8 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     if (!use.usable || closed) return;
     for (const story of seen.get(dir)?.stories ?? [])
       if (github.settlePush(dir, story.id) && story.inReview && story.pr) reviewed(dir, story);
-    await readPrs(dir);
+    await reads.readPrs(dir);
     if (!closed) openOwed(dir);
-  }
-
-  /**
-   * Reads `dir`'s open PRs of stories not yet done; their checks are the evidence when checks run in CI. A PR merged
-   * while its story still has its worktree (a Done story too) settles that merge.
-   */
-  async function readPrs(dir: string): Promise<void> {
-    const scan = await scanDir(dir);
-    if (!scan || closed) return;
-    const { config } = scan.collected;
-    const ci = checksWhere(config, await settings.github(dir)) === "ci";
-    let changed = false;
-    for (const { card, owner } of scan.resolution.cards) {
-      const category = stageCategory(card.status, config);
-      const unsettled = owner.kind === "worktree" && !isMerged(card);
-      if (card.type !== "story" || !card.pr || category === null || (category === "done" && !unsettled)) continue;
-      const key = keyOf(dir, card.id);
-      const last = read.get(key);
-      if (last?.url === card.pr && !prIsOpen(last.status) && !(unsettled && last.status.state === "merged")) continue;
-      const pr = await readPrAt(dir, card.pr, deps);
-      if (!pr || closed || !seen.has(dir)) continue;
-      changed ||= JSON.stringify(last?.status) !== JSON.stringify(pr.status) || last?.url !== card.pr;
-      read.set(key, { url: card.pr, status: pr.status, head: pr.head });
-      if (pr.status.state === "merged" && unsettled) {
-        if (deps.onMerged) await deps.onMerged(dir, card.id);
-        continue;
-      }
-      if (ci && checksApply(card, config)) {
-        const outcome = await ciRead(dir, card, pr, last?.url === card.pr ? last.head : undefined, deps);
-        // A pass counts only for the commit it was read for, checked again in the lane (STORY-98).
-        await evidence(dir, card.id, outcome, outcome.passed === true ? (pr.head ?? undefined) : undefined);
-        changed = (await proven.read(dir, card, config, pr)) || changed;
-      }
-      // An accepted story whose branch has commits its PR lacks (its accepted knowledge, STORY-98) is pushed again,
-      // until a push takes: the one after Accept may have failed. One whose PR has commits it lacks is told once, and
-      // the note goes once they're brought in, accepted or not (a push after Accept may have set it).
-      if (category === "done") continue;
-      const need = await pushNeed(dir, card, pr, deps);
-      if (need === "push" && checksApply(card, config) && evidenceState(card).accepted) void pushOnce(dir, card.id);
-      changed = behind(dir, card.id, need === "behind") || changed;
-    }
-    for (const id of await mergedOffBranch(dir, scan, read, deps)) await deps.onMerged?.(dir, id);
-    if (changed) await push(dir);
   }
 
   const poller = createPrPoller({
@@ -216,9 +160,9 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       seen.set(dir, next);
       if (before && before.minutes !== next.minutes) poller.reschedule(dir);
       for (const story of next.stories) {
-        // Someone gave it a PR: why Featra opened none is no longer so.
+        // Someone gave it a PR, or another one: why Featra opened none is no longer so.
         const was = before?.stories.find((s) => s.id === story.id);
-        if (story.pr && was && !was.pr) notes.delete(keyOf(dir, story.id));
+        if (story.pr && was && was.pr !== story.pr) notes.delete(keyOf(dir, story.id));
         // One that is owed none now, such as one put on hold, starts afresh when it is owed one again.
         const owedNone = !story.pr && was?.owed === true && !story.owed;
         if (story.inReview && !owedNone) continue;
@@ -242,8 +186,8 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       opening.drop(dir);
       github.forget(dir);
       proven.forget(dir);
-      for (const kept of [read, notes])
-        for (const key of kept.keys()) if (key.startsWith(keyOf(dir, ""))) kept.delete(key);
+      reads.forget(dir);
+      for (const key of notes.keys()) if (key.startsWith(keyOf(dir, ""))) notes.delete(key);
     };
   }
 
@@ -255,33 +199,48 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       const story = seen.get(dir)?.stories.find((s) => s.id === id);
       if (!story) return undefined;
       const key = keyOf(dir, id);
-      const last = read.get(key);
-      const status = story.pr && last?.url === story.pr ? last.status : null;
+      const last = reads.lastOf(dir, id, story.pr);
+      const status = last?.status ?? null;
       const isOpening = opening.shows(dir, id);
-      const create = github.usable(dir) && story.inReview && !story.pr && story.worktree && !isOpening;
+      const went = last?.elsewhere;
+      const lacksPr = story.pr ? went !== undefined && (story.inReview || story.done) : story.inReview;
+      const create = github.usable(dir) && lacksPr && story.worktree && !isOpening;
       const note = (story.owed ? github.lineOf(dir) : null) ?? notes.get(key) ?? null;
       const report = proven.proofOf(dir, id);
       if (!status && !create && !isOpening && !note) return undefined;
-      return { status, create, opening: isOpening, note, ...(report ? { report } : {}) };
+      return {
+        status,
+        create,
+        opening: isOpening,
+        note,
+        ...(went ? { elsewhere: went } : {}),
+        ...(report ? { report } : {}),
+      };
     },
 
     /** The Work list with each story's PR state as last read. */
     decorate: (dir: string, list: WorkList): WorkList =>
       withPrStatus(list, (id, pr) => {
-        const last = read.get(keyOf(dir, id));
-        return last?.url === pr ? last.status : undefined;
+        const last = reads.lastOf(dir, id, pr);
+        return last && { ...last.status, elsewhere: last.elsewhere };
       }),
 
-    /** The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. */
+    /**
+     * The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. A PR
+     * that went into another branch gives way to the new one, also once the story is accepted (BUG-104).
+     */
     async createPr(dir: string, id: string): Promise<null> {
       const use = await github.ask(dir);
       if (!use.usable) throw unusableRefusal(use, PR_REFUSALS.notReady);
       const scan = await scanDir(dir);
       const found = ownedIn(scan, id);
-      if (found?.owned.card.pr) throw new ApiError(PR_REFUSALS.hasPr);
+      const old = found?.owned.card.pr ?? undefined;
+      const again = old !== undefined && reads.lastOf(dir, id, old)?.elsewhere !== undefined;
+      if (old && !again) throw new ApiError(PR_REFUSALS.hasPr);
       if (!scan || !found?.root || found.owned.owner.kind !== "worktree") throw new ApiError(PR_REFUSALS.notReady);
-      if (!checksApply(found.owned.card, scan.collected.config)) throw new ApiError(PR_REFUSALS.notReady);
-      await opening.click(dir, id);
+      const story = followedOf(scan, id);
+      if (!story?.inReview && !(again && story?.done)) throw new ApiError(PR_REFUSALS.notReady);
+      await opening.click(dir, id, old);
       return null;
     },
 
@@ -298,10 +257,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     stopOpening: (dir: string, id: string): Promise<void> => opening.stop(dir, id),
 
     /** The head commit story `id`'s PR at `url` had when last read; null when unknown. */
-    headOf: (dir: string, id: string, url: string): string | null => {
-      const last = read.get(keyOf(dir, id));
-      return last?.url === url ? last.head : null;
-    },
+    headOf: (dir: string, id: string, url: string): string | null => reads.lastOf(dir, id, url)?.head ?? null,
 
     /** The window regained focus: read every project's open PRs soon. */
     focus: () => poller.focus(),

@@ -149,6 +149,13 @@ describe("evidenceGaps", () => {
       });
     });
 
+    it("says that the PR went into another branch, and offers Create PR (BUG-104)", () => {
+      expect(verifiedGap({ prState: { ...pr, create: true, elsewhere: "release/1" } })).toMatchObject({
+        text: GAP_COPY.prElsewhere,
+        action: "create-pr",
+      });
+    });
+
     it("says the PR is opening", () => {
       expect(verifiedGap({ prState: { ...pr, opening: true } })).toMatchObject({
         text: GAP_COPY.prOpening,
