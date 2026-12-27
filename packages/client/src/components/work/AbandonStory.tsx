@@ -3,6 +3,7 @@ import { ABANDON_COPY, atRisk, warningLines, type AbandonWarning } from "@featra
 import type { AbandonCheck, MergeResult } from "../../card-pane.ts";
 import { ConfirmAsk } from "./ConfirmAsk.tsx";
 import { Button } from "../controls/Button.tsx";
+import { PrChip } from "./PrChip.tsx";
 
 /** What Abandon calls: the warning for story `id`, then the abandon the user confirmed with its token. */
 export interface AbandonActions {
@@ -112,6 +113,11 @@ export function useAbandon({ id, actions, onDiscarded, focusBack }: AbandonOptio
                   {lines.risks.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
+                  {warning.prLeft !== null && (
+                    <li>
+                      PR <PrChip url={warning.prLeft} /> {ABANDON_COPY.mayStay}
+                    </li>
+                  )}
                 </ul>
               </>
             )}

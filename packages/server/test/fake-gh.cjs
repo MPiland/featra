@@ -109,9 +109,13 @@ const view = (pr) => ({
   state: pr.state,
   isDraft: pr.isDraft === true,
   statusCheckRollup: checksOf(pr),
-  headRefOid: reached(state.headlessFrom) ? undefined : (tipOf(pr.head) ?? undefined),
+  // A closed PR keeps the head it was closed at, whatever its branch is at since.
+  headRefOid: reached(state.headlessFrom)
+    ? undefined
+    : ((pr.state === "OPEN" ? null : pr.headSha) ?? tipOf(pr.head) ?? undefined),
   headRepository: { name: REPO },
   headRepositoryOwner: { login: pr.headOwner ?? OWNER },
+  baseRefName: pr.base,
 });
 
 /** GitHub's bucket for a check run or a commit status. */
@@ -165,7 +169,13 @@ if (first === "--version") {
 } else if (first === "pr" && second === "list") {
   const head = flag("--head");
   const base = flag("--base");
-  const found = state.prs.filter((pr) => pr.head === head && pr.state === "OPEN" && (!base || pr.base === base));
+  // As gh has it: open ones unless `--state` says closed, which takes merged ones too, or all.
+  const asked = { closed: ["CLOSED", "MERGED"], merged: ["MERGED"], all: ["OPEN", "CLOSED", "MERGED"] };
+  const states = asked[flag("--state")] ?? ["OPEN"];
+  if (state.listFails) fail(state.listFails);
+  // The user changes the card or the settings while Featra looks for a PR.
+  if (state.whileListing) fs.writeFileSync(state.whileListing.file, state.whileListing.text);
+  const found = state.prs.filter((pr) => pr.head === head && states.includes(pr.state) && (!base || pr.base === base));
   out(found.map(view));
 } else if (first === "pr" && second === "view") {
   if (state.viewDelayMs) sleep(state.viewDelayMs);
@@ -226,7 +236,7 @@ if (first === "--version") {
   state.prs.push(pr);
   write(state);
   const head = { sha: tipOf(body.head) ?? undefined, repo: { full_name: `${OWNER}/${REPO}` } };
-  out({ number, html_url: pr.url, state: "open", draft: false, merged_at: null, head });
+  out({ number, html_url: pr.url, state: "open", draft: false, merged_at: null, head, base: { ref: pr.base } });
 } else if (first === "run" && second === "list") {
   const commit = flag("--commit");
   const limit = Number(flag("--limit") ?? 20);

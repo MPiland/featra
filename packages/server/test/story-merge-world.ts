@@ -250,7 +250,9 @@ export function mergeWorld(): MergeWorld {
       ghCommand: options.noGh ? "gh-that-is-not-installed" : w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
       gitRun: (...args) => (m.gitRun ?? runGit)(...args),
+      ending: w.ending,
       prComing: (dir, id) => w.prs.prComing(dir, id),
+      prOpening: (dir, id) => w.prs.prOpening(dir, id),
       onGithubMerge: (dir) => w.prs.refresh(dir),
     });
     m.requests = createMergeRequest({

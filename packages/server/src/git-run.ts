@@ -29,6 +29,18 @@ const REPO_OVERRIDES = [
   "GIT_CONFIG",
 ];
 
+/**
+ * What keeps a git that Featra runs by itself from asking anyone anything: no prompt, no sign-in window (Git Credential
+ * Manager's, or an askpass program's). It then fails, and says why.
+ */
+export const NO_PROMPTS = {
+  GIT_TERMINAL_PROMPT: "0",
+  GCM_INTERACTIVE: "never",
+  // Set and empty, it also keeps git from the programs `core.askPass` and `SSH_ASKPASS` name.
+  GIT_ASKPASS: "",
+  SSH_ASKPASS_REQUIRE: "never",
+} as const;
+
 export function gitEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   for (const key of REPO_OVERRIDES) delete env[key];
@@ -108,8 +120,11 @@ const DENIED = /: Permission denied[ \t\r]*$/m;
 /** What git says when a ref isn't at the commit it was to move from: that is final. */
 const MOVED = /but expected|reference already exists/i;
 
-/** A file of a worktree's registration that git couldn't read, as it names it in every language: its path, a reason. */
-const REGISTRATION_UNREAD = /worktrees[/\\][^/\\\n]+[/\\](?:commondir|locked)['’"”»]?\s?: /;
+/**
+ * A file of a worktree's registration that git couldn't read, as it names it in every language: its path, then the
+ * system's reason after a colon. Some put words of their own between the two, as Turkish and Japanese do.
+ */
+const REGISTRATION_UNREAD = /worktrees[/\\][^/\\\n]+[/\\](?:commondir|locked)(?![\w./\\-])[^\n]*: /;
 
 /** Where the git command in `args` is, after any `-c <key=value>` and `-C <dir>`. */
 function commandAt(args: readonly string[]): number {

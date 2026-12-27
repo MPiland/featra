@@ -141,6 +141,14 @@ describe("which failures mean a registration is half there", () => {
     expect(halfRegistered(LIST, says(LOCKED))).toBe(true);
     const german = "Schwerwiegend: Fehler beim Lesen von '/repo/.git/worktrees/w3/locked': Datei nicht gefunden\n";
     expect(halfRegistered(LIST, says(german))).toBe(true);
+    // Some languages put words between the path and the system's reason.
+    for (const said of [
+      "commondir okunamadı",
+      "commondir을(를) 읽는데 실패했습니다",
+      "commondir の読み込みに失敗しました",
+      "locked」失敗",
+    ])
+      expect(halfRegistered(LIST, says(`fatal: .git/worktrees/w3/${said}: No such file or directory\n`))).toBe(true);
     expect(halfRegistered(["fetch", "origin"], says(COMMONDIR, 1))).toBe(true);
   });
 
@@ -149,6 +157,8 @@ describe("which failures mean a registration is half there", () => {
     expect(halfRegistered(LIST, says(COMMONDIR, 0))).toBe(false);
     const listed = "error: Your local changes would be overwritten by merge:\n\tworktrees/w3/commondir\n";
     expect(halfRegistered(["merge", "--ff-only", "abc"], says(listed))).toBe(false);
+    const other = "fatal: cannot open .git/worktrees/w3/locked.txt: No such file or directory\n";
+    expect(halfRegistered(LIST, says(other))).toBe(false);
   });
 
   it("isn't one a hook's own git met, which would run the hook again", () => {

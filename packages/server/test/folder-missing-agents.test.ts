@@ -5,7 +5,7 @@
  */
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { move } from "./missing-folder.ts";
+import { missingForAgent, move } from "./missing-folder.ts";
 import { storyWorld, type Client, type StoryWorld } from "./story-fixture.ts";
 
 let w: StoryWorld;
@@ -38,6 +38,13 @@ it("tells a story's session and its Dev Lead which folder is missing, and takes 
   expect(await ask(session, "knowledge.handIn", knowledge)).toMatchObject(told("STORY-5", folder));
   expect(await ask(lead, "card.update", { card: "STORY-5", ...report })).toMatchObject(told("STORY-5", folder));
 
+  // Another story's session is refused by whose card it is, and isn't told to ask for the folder.
+  const other = await w.agentOf((await w.spawnAs({ agent: lead }, "STORY-6")).chat);
+  expect(await ask(other, "card.update", { card: "STORY-5", ...report })).toMatchObject({
+    ok: false,
+    error: "A story session can update only its own card, STORY-6.",
+  });
+
   await move(away(), folder);
   expect(await ask(session, "card.update", report)).toMatchObject({ ok: true });
 });
@@ -49,4 +56,15 @@ it("tells the Dev Lead which folder is missing while main's copy of the card sti
   await w.repo.write(folder, later);
   await move(folder, away());
   expect(await ask(lead, "card.update", { card: "STORY-20", ...report })).toMatchObject(told("STORY-20", folder));
+  expect(await ask(lead, "story.spawn", { story: "STORY-20" })).toMatchObject({
+    ok: false,
+    error: missingForAgent(folder),
+  });
+
+  // The card shows, so whose it is is known: a chat that may not report on it isn't told to ask for the folder.
+  const { agent: other } = await w.devLead();
+  expect(await ask(other, "card.update", { card: "STORY-20", ...report })).toMatchObject({
+    ok: false,
+    error: "STORY-20 isn't yours to update: only its own story session and its feature's Dev Lead can.",
+  });
 });

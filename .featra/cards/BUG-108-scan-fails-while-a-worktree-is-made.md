@@ -54,3 +54,11 @@ checks make or remove their temporary checkout.
   goes through it. It gives up after the same 20 waits, about 2 seconds, and says git's own words
   (`half-registered.test.ts`; ADR 0071 amended).
 - The same race run again with the fix: of 7,718 lists none failed, and git was run again 26 times.
+- Starting a story failed all the same, found in the review of PR #192: `git worktree add -b` makes the branch, then fails
+  on the half registration, and its second run says the branch exists. The branch is now made first, on its own
+  (`story-start-half-registered.test.ts`). No other command Featra runs changes something before it reads the
+  registrations.
+- That also mends taking back a failed start: it could delete a branch another program made in the same moment.
+- Git puts words between the file and the system's reason in some languages (Turkish, Italian, Korean, Japanese,
+  Bulgarian; traditional Chinese for `locked`). Those count too.
+- What a registration that stays broken does to Start and Merge is BUG-111.

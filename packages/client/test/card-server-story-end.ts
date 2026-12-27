@@ -56,7 +56,7 @@ export function storyEndFakes({
       if (why !== null) return { ok: false, error: why };
       return {
         ok: true,
-        warning: { files: [], nested: [], unpushed: [], pr: null, branch: null, remotes: [], token: "t" },
+        warning: { files: [], nested: [], unpushed: [], pr: null, prLeft: null, branch: null, remotes: [], token: "t" },
       };
     },
     abandonStory: async (dir, id, keep, token) => {

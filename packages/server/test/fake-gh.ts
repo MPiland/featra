@@ -41,7 +41,7 @@ export interface FakePr {
   number: number;
   url: string;
   head: string;
-  /** Its head commit, where no `remote` has its branch (STORY-100). */
+  /** Its head commit, where no `remote` has its branch (STORY-100), or the one it was closed at (BUG-97). */
   headSha?: string;
   base?: string;
   title?: string;
@@ -71,12 +71,16 @@ export interface FakeGhState {
   mergeLost?: string;
   /** When set, closing a PR fails with this message (STORY-58). */
   closeFails?: string;
+  /** When set, listing PRs fails with this message, as when GitHub can't be reached (BUG-97). */
+  listFails?: string;
   /** When set, opening a PR fails with this message. */
   createFails?: string;
   /** The bare repository that stands in for GitHub's copy: a PR's head commit is its branch's tip there. */
   remote?: string;
   /** A file written while the PR opens, as a user editing the card meanwhile would. */
   whileCreating?: { file: string; text: string };
+  /** What the user writes while `gh pr list` runs. */
+  whileListing?: { file: string; text: string };
   /** How long `gh auth status` takes to answer, as when GitHub is slow to confirm the sign-in (BUG-92). */
   authDelayMs?: number;
   /** When set, `gh auth status` fails with this message, whatever `signedIn` says (BUG-92). */

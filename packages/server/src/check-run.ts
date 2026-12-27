@@ -35,7 +35,8 @@ const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
 
 export const tail = (text: string, max = OUTPUT_TAIL) => (text.length > max ? `...${text.slice(-max)}` : text);
 
-function kill(pid: number | undefined) {
+/** Kills process `pid` with its children: on Windows its tree, elsewhere the group it leads. */
+export function killTree(pid: number | undefined) {
   if (pid === undefined) return;
   if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
   else {
@@ -107,7 +108,7 @@ export function runCommand(
     if (ended) return;
     killed = true;
     // On Windows an exited process's id may be another's now, and its tree can't be found anyway.
-    if (exited === undefined || process.platform !== "win32") kill(child.pid);
+    if (exited === undefined || process.platform !== "win32") killTree(child.pid);
     if (exited !== undefined) endSoon(exited);
   };
   if (timeoutMs !== null) {

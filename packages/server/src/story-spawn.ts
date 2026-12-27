@@ -27,10 +27,10 @@ import {
 import { ApiError } from "./api-error.ts";
 import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { awayFor, fileIn, writeAtomic } from "./card-actions.ts";
+import { fileIn, writeAtomic } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { StoryPrep } from "./chat-stories.ts";
-import { needFolder } from "./folder-missing.ts";
+import { FolderMissing, inAgentWords, needFolder } from "./folder-missing.ts";
 import { checkoutOf } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
 import { excludeInGit } from "./info-exclude.ts";
@@ -56,8 +56,9 @@ export interface StorySpawnDeps {
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
   chats: Pick<ChatManager, "startStory" | "queuedStory">;
-  /** The git command (default `git`). */
+  /** The git command (default `git`), and how it is run (tests give their own). */
   gitCommand?: string;
+  gitRun?: typeof runGit;
   /** The project's knowledge setting, which says what the first message tells the story about its hand-in. */
   knowledge?: (dir: string) => Promise<KnowledgePermission>;
 }
@@ -81,12 +82,17 @@ function situation(scan: Scan | null, id: string) {
   const owned = scan?.resolution.cards.find((c) => c.card.id === id);
   const feature = scan?.resolution.cards.find((c) => c.card.id === owned?.card.parent)?.card;
   const featureBranch = feature ? (scan?.collected.state.features[feature.id]?.branch ?? null) : null;
-  return { top, owned, feature, featureBranch, away: owned ? null : awayFor(scan, id) };
+  return { top, owned, feature, featureBranch, away: owned ? undefined : scan?.away.get(id) };
 }
 
-/** Why the story can't start: a stale copy shown while the owner's can't be read never makes it look startable (BUG-24). */
-const refusalOf = ({ owned, feature, featureBranch, away }: ReturnType<typeof situation>, id: string) =>
-  away ?? (owned?.ownerUnread ? ownerUnreadReason(id) : notSpawnableReason(owned?.card, feature, featureBranch, id));
+/**
+ * Why the story can't start: a stale copy shown while the owner's can't be read never makes it look startable (BUG-24).
+ * Throws `FolderMissing` when its own copy's folder isn't there.
+ */
+function refusalOf({ owned, feature, featureBranch, away }: ReturnType<typeof situation>, id: string): string | null {
+  if (away !== undefined) throw new FolderMissing(away);
+  return owned?.ownerUnread ? ownerUnreadReason(id) : notSpawnableReason(owned?.card, feature, featureBranch, id);
+}
 
 export function createStorySpawn({
   scan: scanDir,
@@ -94,9 +100,10 @@ export function createStorySpawn({
   lane = createCardLane(),
   chats,
   gitCommand = "git",
+  gitRun = runGit,
   knowledge = async () => "propose",
 }: StorySpawnDeps) {
-  const git = (root: string, args: string[], options?: GitOptions) => runGit(gitCommand, root, args, options);
+  const git = (root: string, args: string[], options?: GitOptions) => gitRun(gitCommand, root, args, options);
   const must = async (root: string, args: string[], options?: GitOptions): Promise<Run> => {
     const r = await git(root, args, options);
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
@@ -166,7 +173,12 @@ export function createStorySpawn({
         needFolder(held);
         throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));
       }
-      created = !left;
+      // Made on its own, before the worktree: a `worktree add -b` that failed after making it, as on a registration that
+      // is half there, couldn't run again (BUG-108).
+      if (!left) {
+        await mustMove(git, top, ["branch", branch, featureBranch]);
+        created = true;
+      }
       // A worktree git made before it failed (its post-checkout hook refused) is this start's to take back.
       const worktreeMade = () =>
         stat(join(folder, ".git")).then(
@@ -174,11 +186,7 @@ export function createStorySpawn({
           () => false,
         );
       const there = await worktreeMade();
-      await mustMove(
-        git,
-        top,
-        left ? ["worktree", "add", folder, branch] : ["worktree", "add", "-b", branch, folder, featureBranch],
-      ).catch(async (err: unknown) => {
+      await mustMove(git, top, ["worktree", "add", folder, branch]).catch(async (err: unknown) => {
         made = !there && (await worktreeMade());
         throw err;
       });
@@ -244,7 +252,7 @@ export function createStorySpawn({
   return {
     /** Starts the story for the Dev Lead chat `chat` (the MCP's caller). */
     spawn: (dir: string, input: SpawnInput, chat: string): Promise<SpawnResult> =>
-      spawn(dir, input, chat, spawner(chat)),
+      spawn(dir, input, chat, spawner(chat)).catch(inAgentWords),
     /** The Start button: the feature's own chat is the Dev Lead, when it is still open. */
     async start(dir: string, id: string, role?: string): Promise<SpawnResult> {
       const scan = await scanDir(dir);

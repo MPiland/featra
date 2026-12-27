@@ -59,6 +59,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - While a chat was still loading, a screen reader might not announce an error in it, such as why a message wasn't sent or a merge was refused. Only the message list counts as loading now.
 - When a file or folder in the way stopped you from starting, stopping, resuming, holding, accepting, merging or abandoning a story, the reason was the system's own error text. Featra now says which file or folder it is and what to do about it. An error it doesn't recognise still shows the original words.
 - When a merge conflicted but the story's session couldn't be told, or its card couldn't be moved back, Featra said that both had happened, or showed the system's own error text. It now says which of them didn't, and what to do.
+- A story that went to review while you were signed out of GitHub, or while GitHub couldn't be reached, never got its pull request. Its card now says what's needed, in plain words, and Featra opens the pull request by itself once GitHub answers, also after a restart. This includes stories that were already in review without one, if Featra opens story pull requests in this project. Featra doesn't replace a pull request you closed, or open a second one beside one you opened into another branch; Create PR still can.
+- Abandoning a story while you were signed out of GitHub could leave its pull request open without a word. Featra now warns you before you confirm, with a link, and reminds you afterwards to close it.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

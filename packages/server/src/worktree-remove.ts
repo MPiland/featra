@@ -162,6 +162,6 @@ export async function removeWorktree(
   if (has !== null) has = await registered();
   const dropped = has === false;
   // The registration went in a run that failed, which `moveRefs` doesn't tell the Work list's watches: this does.
-  if (dropped) await moveRefs(git, top, ["worktree", "list", "--porcelain"], []);
+  if (dropped) await moveRefs(git, top, ["worktree", "list", "--porcelain"]);
   return ended(dropped, busy);
 }

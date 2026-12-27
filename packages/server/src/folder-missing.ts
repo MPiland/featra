@@ -5,6 +5,7 @@
  */
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
+import { ApiError } from "./api-error.ts";
 import { FolderWait } from "./merge-route.ts";
 import { isGone } from "./nested-repos.ts";
 
@@ -28,6 +29,10 @@ export const folderMissing = (folder: string) => {
   return `The folder ${path} is missing. Bring it back, or if it's gone for good, run: git worktree remove ${shellPath(path)}`;
 };
 
+/** What an agent is told: not the command that has git forget the worktree, which is the user's to decide (BUG-102). */
+const folderMissingAgent = (folder: string) =>
+  `The folder ${resolve(folder)} is missing. Ask the user to bring it back.`;
+
 /** Whether `folder` isn't there. One that only can't be read is: the message's command would have git forget it. */
 export function isMissing(folder: string): boolean {
   try {
@@ -41,8 +46,17 @@ export function isMissing(folder: string): boolean {
 /** A write or merge that needs that folder: it waits for it. */
 export class FolderMissing extends FolderWait {
   constructor(folder: string) {
-    super(folderMissing(folder));
+    super(folderMissing(folder), folderMissingAgent(folder));
   }
+}
+
+/** What an agent is told of `err`, else null when it is told the same as the user. */
+export const agentWords = (err: unknown): string | null => (err instanceof FolderWait ? err.forAgent : null);
+
+/** Throws `err`, in the agent's words. */
+export function inAgentWords(err: unknown): never {
+  const words = agentWords(err);
+  throw words === null ? err : new ApiError(words);
 }
 
 /** Throws `FolderMissing` when `folder`, a worktree git lists, isn't there. */

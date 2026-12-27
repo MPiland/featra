@@ -51,6 +51,8 @@ export const MERGE_MESSAGES = {
   prUnread,
   /** Featra is opening its PR, or will once it has asked GitHub again (BUG-92). */
   prComing: (id: string) => `${id}'s PR isn't open yet. Try again.`,
+  /** Featra is opening its PR right now, which can take as long as its push (BUG-97). */
+  prOpening: (id: string) => `Featra is still opening ${id}'s PR. Merge once it's open.`,
   noPr: (id: string) => `${id} has no PR. Open its PR first.`,
   prClosed: (id: string) => `${id}'s PR is closed.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */
