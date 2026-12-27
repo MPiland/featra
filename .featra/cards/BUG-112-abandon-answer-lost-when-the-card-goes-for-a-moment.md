@@ -1,8 +1,8 @@
 ---
 id: BUG-112
 type: bug
-title: "What Abandon or Merge answers is lost when the card goes from its pane for a moment"
-status: New
+title: What Abandon or Merge answers is lost when the card goes from its pane for a moment
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T17:59:39Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T17:59:39Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -36,10 +46,11 @@ Its trace has the empty card 150 ms before the answer. The bug was already on ma
 
 - [x] A scan that runs while Featra removes a story's folder still finds the story's card
 - [x] A scan that asked git before the removal and reads the files after it still finds the card
-- [x] What Abandon and Merge answer, and why they were refused, shows in the card pane even if the card went from it for
-      a moment
+- [x] What Abandon and Merge answer, and why they were refused, shows in the card pane even if the card went from it for a moment
 - [x] A card that is really deleted goes from its pane, with its actions, and isn't brought back
 - [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 
