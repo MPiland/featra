@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { KNOWLEDGE_INBOX_COPY } from "@featra/work-format";
 import { MERGE_COPY } from "@featra/work-format/merge-copy";
 import { CARD_COPY, type CardBridge, type CardView } from "../../card-pane.ts";
@@ -12,8 +12,8 @@ import { DesignReview } from "./DesignReview.tsx";
 import { KnowledgeChanges } from "./KnowledgeChanges.tsx";
 import { useKnowledgeReview } from "./KnowledgeReview.tsx";
 import { PreviewStory } from "./PreviewStory.tsx";
-import { MergeStory } from "./MergeStory.tsx";
-import { useAbandon } from "./AbandonStory.tsx";
+import { MergeStory, type MergeRun } from "./MergeStory.tsx";
+import type { Abandon } from "./AbandonStory.tsx";
 import { ReviewButton } from "./ReviewButton.tsx";
 import { SendBack } from "./SendBack.tsx";
 import { StoryAgent } from "./story-agents.tsx";
@@ -25,8 +25,11 @@ export interface CardStageActionsProps {
   id: string;
   view: CardView;
   readOnly: boolean;
-  /** The card went away (a story abandoned and discarded), with what couldn't be removed. */
-  onDiscarded: (remains: string[]) => void;
+  /** Abandon and Merge, held by the pane: what they answer is said even if the card goes for a moment (BUG-112). */
+  abandon: Abandon;
+  merge: MergeRun;
+  /** Around the More button, which Abandon gives focus back to. */
+  moreRef: RefObject<HTMLSpanElement | null>;
   /** A draft's review and a feature's Start, which keep their own groups inside the bar, after its main action. */
   children?: ReactNode;
 }
@@ -38,24 +41,14 @@ export interface CardStageActionsProps {
  * a refusal show under the bar, and focus comes back to More. A story's design review (STORY-73) stays a block of its
  * own below.
  */
-export function CardStageActions({ work, dir, id, view, readOnly, onDiscarded, children }: CardStageActionsProps) {
+export function CardStageActions(props: CardStageActionsProps) {
+  const { work, dir, id, view, readOnly, abandon, merge, moreRef, children } = props;
   const isStory = view.type === "story";
   // Accept where the card can be edited, and on a bug whose feature's branch has no checkout, which it commits onto.
   const accepting = view.awaiting === true && (!readOnly || view.acceptOnBranch === true);
   // The hand-in's waiting knowledge changes, ticked and reworded here, go with Accept (STORY-98).
   const knowledge = useKnowledgeReview(id, accepting ? view.review : undefined);
-  const moreRef = useRef<HTMLSpanElement>(null);
   const hold = useAction();
-  const focusMore = useCallback(() => moreRef.current?.querySelector("button")?.focus(), []);
-  const abandon = useAbandon({
-    id,
-    actions: {
-      check: (story) => work.abandonCheck(dir, story),
-      abandon: (story, keep, token) => work.abandonStory(dir, story, keep, token),
-    },
-    onDiscarded,
-    focusBack: focusMore,
-  });
   const ends = isStory && (!readOnly || view.abandonable === true);
   const more: MenuNode[] = [];
   if (ends && view.held !== undefined) {
@@ -116,6 +109,7 @@ export function CardStageActions({ work, dir, id, view, readOnly, onDiscarded, c
             merged={view.mergedInto !== undefined}
             besideAccept={accepting}
             merge={(story) => work.mergeStory(dir, story)}
+            run={merge}
           />
         )}
         {children}
