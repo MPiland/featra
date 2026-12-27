@@ -54,4 +54,6 @@ removes it.
   at the next scan. What changed while the file couldn't be read wins over what the file has.
 - With Discard card, a failure while Featra looked how far the feature branch is ahead of GitHub still left the item: that
   look now comes after the drop (review of PR #195).
+- A narrow gap stays: if git stops working right after the feature branch has the discarded card's removal, Abandon
+  fails before the drop, and the item stays until the user dismisses it.
 - Proved on real git by `outside-merges-over.test.ts` and `outside-merges-inbox.test.ts`.

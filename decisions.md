@@ -5830,3 +5830,12 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **What counts as having the work:** the feature's branch, here or on GitHub, has the PR's commit. A squashed merge into
   the other branch, brought into the feature later, doesn't count: Featra can't tell it from other work.
 - **An accepted story** can get the new PR too, but Abandon still refuses a done one, as before.
+
+## 2026-12-27 — BUG-113: a feature's PR into another branch (user decision)
+
+- **While the PR is open, Featra refuses to merge it** and says to change its base back on GitHub.
+- **Once it was merged into another branch, the card offers a new PR to main.** The feature stays not Done, and its card
+  and the Inbox say where the PR went. The user's click on Create PR opens one into main, which replaces the old one.
+  Featra never opens it by itself.
+- **An Accept already given stays.** The feature becomes Done only when main has the work, also when it gets there some
+  other way.
