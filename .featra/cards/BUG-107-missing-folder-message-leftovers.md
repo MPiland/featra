@@ -1,8 +1,8 @@
 ---
 id: BUG-107
 type: bug
-title: "A missing folder's message can have a command that a shell changes, and two places still say only gone"
-status: New
+title: A missing folder's message can have a command that a shell changes, and two places still say only gone
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T15:26:16Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T15:26:16Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -32,6 +42,8 @@ good.
 - [x] The command works as shown for a folder with `$` in its name
 - [x] Sending back a draft whose card's folder is missing names the folder
 - [x] A session that reports on a card whose folder is missing is told which folder
+
+## Tasks
 
 ## Notes
 

@@ -1,8 +1,8 @@
 ---
 id: BUG-108
 type: bug
-title: "Reading the project fails for a moment while a worktree is being made or removed"
-status: New
+title: Reading the project fails for a moment while a worktree is being made or removed
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-27T15:26:16Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-27T15:26:16Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,6 +43,8 @@ checks make or remove their temporary checkout.
 
 - [x] An action that reads the project while a worktree's registration is half there works once it is whole, or gone
 - [x] A registration that stays half there, as after a crash, is still reported, not waited for without end
+
+## Tasks
 
 ## Notes
 
