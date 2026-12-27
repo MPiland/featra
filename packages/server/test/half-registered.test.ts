@@ -91,8 +91,9 @@ describe("the other lists of worktrees", () => {
   });
 
   it("finishes a held worktree's removal once the registration is whole", { skip: !CAN_HOLD }, async () => {
-    const release = await holdFolder(tree);
+    // First: elsewhere than on Windows, the hold keeps anything new out of the folder both are in.
     half = await halfRegister(repo);
+    const release = await holdFolder(tree);
     const { run, refused } = afterFirstFailure(half.finish);
     const git: Git = async (dir, args, options) => {
       const r = await run("git", dir, args, options);
