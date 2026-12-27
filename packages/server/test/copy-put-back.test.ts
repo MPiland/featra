@@ -100,7 +100,7 @@ it("changes neither file when git can't write the copy", async () => {
   );
   expect(await failing.apply(repo.main, KEY)).toEqual({
     ok: false,
-    error: "Can't apply the copy: git restore failed: fatal: no",
+    error: "Can't apply the copy: Git couldn't do its part. It said: fatal: no",
   });
   expect(parseCard(await repo.read(tree, "STORY-1"))).toEqual(base);
   expect(await repo.read(repo.main, "STORY-1")).toBe(serializeCard(edited));

@@ -11,7 +11,6 @@ import {
   DESIGN_REVIEW_ERRORS,
   designReviewOn,
   draftAuthor,
-  errorMessage,
   reportAuthError,
   serializeCard,
   stageCeiling,
@@ -23,6 +22,7 @@ import { ApiError } from "./api-error.ts";
 import { cardViewIn, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { evidenceOnDisk } from "./evidence-disk.ts";
+import { plainError } from "./plain-error.ts";
 import { samePath } from "./same-path.ts";
 import type { DesignReviews } from "./design-reviews.ts";
 import type { ProofCapture } from "./proof-capture.ts";
@@ -153,7 +153,8 @@ export function createCardReport({
     try {
       await writeAtomic(fileIn(root, found.owned.path), serializeCard(result.card));
     } catch (err) {
-      throw new ApiError(REPORT_MESSAGES.saveFailed(errorMessage(err)));
+      const why = plainError(err);
+      throw new ApiError(REPORT_MESSAGES.saveFailed(why.message), why.detail);
     }
     // Scans again, so every watcher sees the change at once.
     await scanDir(dir);

@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { parseCard, serializeCard } from "@featra/work-format";
 import type { AtomicIo } from "../src/atomic-write.ts";
 import { runGit } from "../src/git-run.ts";
+import { PLAIN } from "../src/plain-error.ts";
 import { card, cardPath } from "./card-repo.ts";
 import { base, CHANGED, edited, KEY, PATH, staleCopyWorld } from "./stale-copy-world.ts";
 
@@ -27,10 +28,14 @@ function holding(times: number, act: () => Promise<void> = pause): AtomicIo {
     rename: async (...args: Parameters<typeof rename>): Promise<void> => {
       if (left-- <= 0) return rename(...args);
       await act();
-      throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+      const [path, dest] = args.map(String);
+      throw Object.assign(new Error(EPERM), { code: "EPERM", syscall: "rename", path, dest });
     },
   };
 }
+const EPERM = "EPERM: operation not permitted, rename";
+/** What the user is told of a `file` that `holding` holds. */
+const heldWords = (file: string) => (process.platform === "win32" ? PLAIN.held(file) : PLAIN.denied(file));
 /** Git, which can't say where its list of what to ignore is. */
 const noExclude: typeof runGit = async (command, dir, args, options) =>
   args.includes("info/exclude") ? { code: 1, stdout: "", stderr: "fatal: no" } : runGit(command, dir, args, options);
@@ -100,6 +105,26 @@ describe("a card that can't be replaced at once", () => {
     expect(await s.actions({ copy: holding(99) }).apply(s.repo.main, KEY)).toEqual(NOT_BACK);
     expect((await stat(s.file())).mode & 0o200).toBe(0);
     expect(await main()).toBe(serializeCard(edited));
+  });
+
+  it.each([
+    ["discard", "copy"],
+    ["apply", "owner"],
+  ] as const)(
+    "names the file in plain words when %s can't change the %s's, and logs the system's",
+    async (action, whose) => {
+      await s.repo.write(s.repo.main, edited);
+      const file = whose === "copy" ? s.file() : s.repo.file(s.tree, "STORY-1");
+      const error = `Can't ${action} the copy: ${heldWords(file)}`;
+      expect(await s.actions({ [whose]: holding(99) })[action](s.repo.main, KEY)).toEqual({ ok: false, error });
+      expect(s.logs).toEqual([`Can't ${action} the copy of STORY-1: ${EPERM}`]);
+    },
+  );
+
+  it("has the reason in the log when only its edit was applied", async () => {
+    await s.repo.write(s.repo.main, edited);
+    expect(await s.actions({ copy: holding(99) }).apply(s.repo.main, KEY)).toEqual(NOT_BACK);
+    expect(s.logs).toEqual([`Can't put back the copy of STORY-1: ${EPERM}`]);
   });
 
   it("stays with its edit not applied when it is the owner's file that is held", async () => {

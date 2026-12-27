@@ -12,7 +12,6 @@ import { randomBytes } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import {
   appliedIds,
-  errorMessage,
   handedIn,
   handInOf,
   nextHandIn,
@@ -37,6 +36,7 @@ import { diskCopy, readKnowledge, treeCopy } from "./knowledge-copy.ts";
 import { writeAllOrNone, type PlannedWrite } from "./knowledge-write.ts";
 import { nodeLogFs, type LogFs } from "./log-writer.ts";
 import { createMergeGit } from "./merge-git.ts";
+import { plainError } from "./plain-error.ts";
 import { samePath } from "./same-path.ts";
 
 export const HAND_IN_ERRORS = {
@@ -197,7 +197,8 @@ export function createKnowledgeHandIn({
       await writeCard(fileIn(root, cardPath), text);
     } catch (err) {
       await undo().catch(() => undefined);
-      throw new ApiError(REPORT_MESSAGES.saveFailed(errorMessage(err)));
+      const why = plainError(err);
+      throw new ApiError(REPORT_MESSAGES.saveFailed(why.message), why.detail);
     }
   }
 

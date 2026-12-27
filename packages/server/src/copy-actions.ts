@@ -9,7 +9,6 @@
 import {
   applyCopyEdit,
   copyKey,
-  errorMessage,
   locationLabel,
   parseCard,
   sameLocation,
@@ -24,6 +23,7 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { onDisk } from "./checkout-files.ts";
 import { locationKey } from "./collect.ts";
 import { LOOK_MESSAGES } from "./feature-look.ts";
+import { plainError } from "./plain-error.ts";
 import type { RepoGit } from "./repo-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -34,6 +34,8 @@ export interface CopyActionDeps {
   now: () => Date;
   /** The lane every card write goes through; the server shares one (BUG-24). */
   lane?: CardLane;
+  /** The host's log: the system's own words behind a copy that couldn't be changed. */
+  log?: (message: string) => void;
   /** The disk under the owner's atomic write, for tests to watch it. */
   io?: AtomicIo;
 }
@@ -54,7 +56,14 @@ const NOT_BACK: CopyActionResult = {
   error: "The edit was applied, but the old copy couldn't be put back.",
 };
 
-export function createCopyActions({ git, scan: scanDir, now, lane = createCardLane(), io }: CopyActionDeps) {
+export function createCopyActions({ git, scan: scanDir, now, lane = createCardLane(), log, io }: CopyActionDeps) {
+  /** Why `what` failed for the copy of `id`, for the user; the system's own words go to the log. */
+  function why(what: string, id: string, err: unknown): string {
+    const { message, detail } = plainError(err);
+    if (detail) log?.(`${what} the copy of ${id}: ${detail}`);
+    return message;
+  }
+
   /** Puts the stale copy back as git has it, after `first`, unless it was edited since the scan. */
   const restore = (
     { scan, root, stale, copy }: NonNullable<ReturnType<typeof findStale>>,
@@ -100,7 +109,8 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
         applied = true;
       });
     } catch (err) {
-      if (!applied) return { ok: false, error: `Can't apply the copy: ${errorMessage(err)}` };
+      if (!applied) return { ok: false, error: `Can't apply the copy: ${why("Can't apply", stale.cardId, err)}` };
+      why("Can't put back", stale.cardId, err);
       await scanDir(dir);
       return NOT_BACK;
     }
@@ -114,7 +124,7 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
     try {
       await restore(found);
     } catch (err) {
-      return { ok: false, error: `Can't discard the copy: ${errorMessage(err)}` };
+      return { ok: false, error: `Can't discard the copy: ${why("Can't discard", found.stale.cardId, err)}` };
     }
     await scanDir(dir);
     return { ok: true };

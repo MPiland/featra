@@ -90,10 +90,11 @@ export function createServices({
   const gh = { gitCommand, ghCommand, ghTimeoutMs };
   // What most card services take: the project's scan, the clock and the card lane.
   const at = { scan: watches.scan, now, lane };
-  const copies = createCopyActions({ git: repoGit, scan: watches.scan, now, lane });
+  const copies = createCopyActions({ git: repoGit, scan: watches.scan, now, lane, log });
   const cards = createCardActions({
     scan: watches.scan,
     now,
+    log,
     lane,
     checks: (dir, id) => checks.checksFor(dir, id) ?? features.checksFor(dir, id),
     prState: (dir, id) => prs.prState(dir, id) ?? features.prState(dir, id),

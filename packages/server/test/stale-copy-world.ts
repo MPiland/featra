@@ -34,6 +34,8 @@ export function staleCopyWorld() {
   let scanner: ReturnType<typeof createScanner>;
   let go: string;
   const s = {
+    /** The host's log. */
+    logs: [] as string[],
     repo: {} as CardRepo,
     tree: "",
     actions: ({ git = runGit, owner, copy }: Platform = {}) =>
@@ -42,6 +44,7 @@ export function staleCopyWorld() {
         scan: scanner.scan,
         now: () => new Date("2026-11-05T12:00:00Z"),
         io: owner,
+        log: (line) => s.logs.push(line),
       }),
     file: () => s.repo.file(s.repo.main, "STORY-1"),
     status: () => s.repo.git(s.repo.main, "status", "--porcelain"),
@@ -66,6 +69,7 @@ export function staleCopyWorld() {
   };
 
   beforeEach(async () => {
+    s.logs = [];
     scanner = createScanner(createRepoGit());
     const repo = await cardRepo();
     s.repo = repo;

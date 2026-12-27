@@ -5,13 +5,10 @@
  *
  * With GitHub usable it merges the story's PR (`gh pr merge --merge --match-head-commit`). Only when merge-route.ts says
  * the merge is local does it make the merge commit into the feature branch with git (merge-git.ts). Either way it is a merge commit: never squash, rebase or
- * force. A conflict merges nothing: the story goes back to its first active stage and its session gets the files,
- * sent before the card records it (send-then-record.ts). A merge settles as merge-settle.ts says, and a PR merged on
+ * force. A conflict merges nothing, and the story goes back to its session (merge-conflict.ts). A merge settles as merge-settle.ts says, and a PR merged on
  * GitHub outside Featra settles the same way (`merged`, which the PR poller calls).
  */
 import {
-  conflictedStory,
-  conflictMessage,
   evidenceState,
   isHeld,
   mergeCommitMessage,
@@ -25,7 +22,7 @@ import {
   type ProjectConfig,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CheckSettings } from "./check-settings.ts";
@@ -33,13 +30,13 @@ import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
+import { createMergeConflict } from "./merge-conflict.ts";
 import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { FolderWait, githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
-import { sendThenRecord } from "./send-then-record.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
 import { storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
@@ -131,6 +128,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const { scan: scanDir, now, log, settings, chats, checkedHead, outside, write = writeAtomic } = deps;
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
+  const conflicted = createMergeConflict({ scan: scanDir, now, lane, log, chats, write });
   const { settle } = createMergeSettle({ scan: scanDir, now, lane, chats, git, write, log });
   const ending = deps.ending ?? createStoryEnding();
 
@@ -226,36 +224,6 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     return { kind: "conflict", into: r.into, files };
   }
 
-  /** The story back in its first active stage, by system, once its session has the files. Throws what the user is told. */
-  async function conflicted(dir: string, id: string, into: string, files: string[]): Promise<never> {
-    let stage = "";
-    const record = async () => {
-      const scan = await scanDir(dir);
-      const found = ownedIn(scan, id);
-      const config = scan?.collected.config;
-      if (!found?.root || !config) return false;
-      const next = conflictedStory(found.owned.card, config, "system", toIso(now()));
-      stage = next.status;
-      await write(fileIn(found.root, found.owned.path), serializeCard(next));
-      await scanDir(dir);
-      return true;
-    };
-    const session = chats.storySession(dir, id);
-    try {
-      if (session === null) throw new Error("The story has no session.");
-      await sendThenRecord({
-        lane,
-        open: () => chats.open(session),
-        send: () => chats.send(session, conflictMessage(id, into, files)),
-        record,
-      });
-    } catch (err) {
-      log(`${id}'s session couldn't be told its merge conflicted: ${err instanceof Error ? err.message : String(err)}`);
-      await lane.exclusive(record);
-    }
-    throw new StoryRefusal(MERGE_MESSAGES.conflict(id, files, stage), "conflict");
-  }
-
   /**
    * Merges story `id` into its feature, unless a merge or an abandon of it already runs: on GitHub when it is usable
    * here, else with git when it is a local one.
@@ -264,7 +232,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     ending.hold(dir, id, "merge", async () => {
       const routes = await mergeRoutes(settings, dir);
       const attempt = await (routes.usable ? mergeOnGithub : mergeLocally)(dir, id, options, routes);
-      if (attempt.kind === "conflict") return conflicted(dir, id, attempt.into, attempt.files);
+      if (attempt.kind === "conflict") {
+        const { message, reason } = await conflicted(dir, id, attempt.into, attempt.files);
+        throw new StoryRefusal(message, "conflict", reason);
+      }
       const { remains } = await settle(dir, id, attempt.into, attempt.remote);
       if (attempt.remote)
         void deps
