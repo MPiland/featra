@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseCard, serializeCard } from "@featra/work-format";
 import { PR_STAGE_COPY } from "@featra/work-format/pr-stage";
-import { expect, test, type ElectronApplication, type Page } from "./fixtures.ts";
+import { expect, test, type ElectronApplication, type Locator, type Page } from "./fixtures.ts";
 import { mergeOn } from "../../../packages/server/test/bare-remote.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { launch, tempUserData } from "./app.ts";
@@ -30,7 +30,7 @@ const ACS = [
 ];
 
 /** A screen of the card, for the design review: uxShot takes it in both themes (STORY-80). */
-const shots = (page: Page, state: string) => uxShot(page, `feat21-card-evidence-${state}`);
+const shots = (page: Page, state: string, show?: Locator) => uxShot(page, `feat21-card-evidence-${state}`, show);
 
 test("STORY-79: the ladder leads the card, a ticked criterion is Reported, a gap offers its action, More works by keyboard", async () => {
   const userData = await tempUserData();
@@ -193,7 +193,7 @@ test("STORY-79 AC6: a PR merged on GitHub shows as merged beside a story Featra 
     await expect(section).toContainText(went, { timeout: 30_000 });
     const create = section.getByRole("button", { name: "Create PR" });
     await expect(create).toBeVisible();
-    await shots(page, "pr-merged-elsewhere");
+    await shots(page, "pr-merged-elsewhere", section.getByText(went));
     await openView(page, "Inbox");
     await expect(page.getByText(went)).toBeVisible();
     await shots(page, "inbox-merged-elsewhere");
