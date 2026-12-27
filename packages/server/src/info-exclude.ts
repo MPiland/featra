@@ -1,5 +1,5 @@
 /** What git leaves out of its status and `add -A` in every checkout of a repository, with nothing to commit for it. */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { Must } from "./card-commit.ts";
 import { failed } from "./git-run.ts";
@@ -18,5 +18,6 @@ export async function excludeInGit(git: Must, top: string, pattern: string): Pro
   });
   if (have.split(/\r?\n/).some((line) => line.trim() === pattern)) return;
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, `${have}${have === "" || have.endsWith("\n") ? "" : "\n"}${pattern}\n`, "utf8");
+  // Only added to, so another writer's line, or one that isn't UTF-8, stays as it is.
+  await appendFile(file, `${have === "" || have.endsWith("\n") ? "" : "\n"}${pattern}\n`);
 }

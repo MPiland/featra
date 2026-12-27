@@ -24,15 +24,18 @@ export interface RestoreSteps {
 
 const nothing = async () => undefined;
 
-/** Lets `file` be written when it is read-only, for which Windows refuses to replace it; false when it isn't. */
-async function madeWritable(file: string): Promise<boolean> {
+/**
+ * Lets `file` be written when it is read-only, for which Windows refuses to replace it: answers with how to make it
+ * read-only again, or null when it wasn't.
+ */
+async function madeWritable(file: string): Promise<(() => Promise<void>) | null> {
   try {
     const { mode } = await stat(file);
-    if (mode & 0o200) return false;
+    if (mode & 0o200) return null;
     await chmod(file, mode | 0o200);
-    return true;
+    return () => chmod(file, mode).catch(() => undefined);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -80,8 +83,12 @@ export async function restoreFile(
     await retryBusy(async () => {
       await look();
       await move(back, file).catch(async (err: unknown) => {
-        if (!isBusy(err) || !(await madeWritable(file))) throw err;
-        await move(back, file);
+        const undo = isBusy(err) ? await madeWritable(file) : null;
+        if (!undo) throw err;
+        await move(back, file).catch(async (again: unknown) => {
+          await undo();
+          throw again;
+        });
       });
     }, pause);
   } finally {

@@ -3,7 +3,7 @@
  * edit at the last moment, and a crash halfway. Real git and scanner; the disk is stood in for only where another
  * program holds a file.
  */
-import { chmod, readdir, rename, writeFile } from "node:fs/promises";
+import { chmod, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseCard, serializeCard } from "@featra/work-format";
@@ -14,6 +14,8 @@ import { base, CHANGED, edited, KEY, PATH, staleCopyWorld } from "./stale-copy-w
 
 const s = staleCopyWorld();
 const main = (id = "STORY-1") => s.repo.read(s.repo.main, id);
+/** The temporary folders in the checkout, which git doesn't list. */
+const leftovers = async () => (await readdir(s.repo.main)).filter((name) => name.endsWith(".featra-tmp"));
 const owner = async () => parseCard(await s.repo.read(s.tree, "STORY-1"));
 
 const pause = async () => undefined;
@@ -89,6 +91,15 @@ describe("a card that can't be replaced at once", () => {
     expect(await s.actions({ copy: holding(99) }).apply(s.repo.main, KEY)).toEqual(NOT_BACK);
     expect((await owner()).title).toBe(edited.title);
     expect(await main()).toBe(serializeCard(edited));
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("stays read-only when it can't be put back", async () => {
+    await s.repo.write(s.repo.main, edited);
+    await chmod(s.file(), 0o444);
+    expect(await s.actions({ copy: holding(99) }).apply(s.repo.main, KEY)).toEqual(NOT_BACK);
+    expect((await stat(s.file())).mode & 0o200).toBe(0);
+    expect(await main()).toBe(serializeCard(edited));
   });
 
   it("stays with its edit not applied when it is the owner's file that is held", async () => {
@@ -125,8 +136,7 @@ it("leaves nothing for git to list when Featra ends halfway", async () => {
   // As the owner is written, git's copy waits in the temporary folder.
   const disk: AtomicIo = {
     rename: async (...args) => {
-      const left = (await readdir(s.repo.main)).filter((name) => name.endsWith(".featra-tmp"));
-      seen.push(`${left.length} left`, s.status());
+      seen.push(`${(await leftovers()).length} left`, s.status());
       await rename(...args);
     },
   };

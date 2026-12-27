@@ -40,6 +40,8 @@ checks make or remove their temporary checkout.
   2026-12-26, in the branch of PR #190 with main merged in. Alone the file passes. Filing the bug was refused with
   "git worktree failed: fatal: failed to read .git/worktrees/featra-feature-checks-1FyKaI/commondir: No such file or
   directory".
+- Not reproduced on its own yet: the reviewer of PR #190 tried once, by deleting `commondir` from a finished
+  registration, and `git worktree list` didn't fail.
 - The scan's list is `worktrees()` in `repo-git.ts`. `git-checkout.ts`, `temp-checkout.ts` and `worktree-remove.ts` ask
   git for the same list.
 - `runPatiently` (`git-run.ts`) waits for a lock another git holds, but doesn't know this failure.

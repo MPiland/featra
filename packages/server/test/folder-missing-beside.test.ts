@@ -73,6 +73,7 @@ describe("a story merged on GitHub while its feature's folder is missing", () =>
     await mergedOnGithub();
     expect(shown()).toMatchObject([item()]);
     await look();
+    expect(shown()).toMatchObject([item()]);
     await poll();
     expect(shown()).toMatchObject([item()]);
     expect(m.treeExists()).toBe(true);
@@ -91,6 +92,9 @@ describe("a story merged on GitHub while its feature's folder is missing", () =>
     await mergedOnGithub();
     expect(shown()).toMatchObject([item()]);
     w.repo.git(w.repo.main, "worktree", "remove", held());
+    // By the change to the worktrees alone: the clock stands still, so GitHub isn't read and nothing is settled yet.
+    await until(() => shown().length === 0);
+    expect(isMerged(onFeature())).toBe(false);
     await poll();
     expect(isMerged(onFeature())).toBe(true);
     expect(shown()).toEqual([]);

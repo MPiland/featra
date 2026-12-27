@@ -35,7 +35,8 @@ good.
 
 ## Notes
 
-- Found in the review of PR #190, by reading only.
+- Found in the review of PR #190. The reviewer reproduced the `$` fault in PowerShell; the other two were found by
+  reading.
 - `folderMissing` (`folder-missing.ts`) puts the path in double quotes. PowerShell and POSIX shells replace `$name`
   inside them, so the command would name another folder.
 - `awayFor` (`card-actions.ts`) gives the message for a card. Sending back a draft and a session's card reports don't ask
