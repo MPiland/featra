@@ -32,17 +32,17 @@ Found while fixing BUG-96, which made all of that text readable.
 
 ## Acceptance criteria
 
-- [ ] A refused Start names the folder in the way and says what to do about it
-- [ ] When a card's file can't be written, Stop, Resume, Hold, Accept, Merge and Abandon say which action didn't finish, which file it was and what to do
-- [ ] The system's or git's own text goes to the log, not the screen, when Featra words the error itself
-- [ ] An error that Featra doesn't recognise keeps the system's or git's words, after a plain first sentence
-- [ ] A regression test fails before the fix
+- [x] A refused Start names the folder in the way and says what to do about it
+- [x] When a card's file can't be written, Stop, Resume, Hold, Accept, Merge and Abandon say which action didn't finish, which file it was and what to do
+- [x] The system's or git's own text goes to the log, not the screen, when Featra words the error itself
+- [x] An error that Featra doesn't recognise keeps the system's or git's words, after a plain first sentence
+- [x] A regression test fails before the fix
 
 ## Tasks
 
-- [ ] One shared place that words file and git errors
-- [ ] Use it where the server answers a request, and in Start
-- [ ] Tests over the real socket, and a journey in the app
+- [x] One shared place that words file and git errors
+- [x] Use it where the server answers a request, and in Start
+- [x] Tests over the real socket, and a journey in the app
 
 ## Notes
 
@@ -55,7 +55,9 @@ Found while fixing BUG-96, which made all of that text readable.
   language setting too, so it isn't done.
 - No message says to delete what is in the way: Featra hasn't looked inside, and it may be a story's old folder.
 - Found while testing Merge: when a merge conflicts and the card can't be written, Featra said the story "is back in In
-  Progress" though its card hadn't moved. It now says that it couldn't be moved back, and why.
+  Progress" though its card hadn't moved. It now says that it couldn't be moved back, and why. When the session couldn't
+  be told, it says that too, and to write to it: Resume may not be offered on such a story, and wouldn't mention the
+  conflict. With auto-merge on, the card's history says what happened but never names a path on this computer.
 - The same raw text in drafts, copies and a merge after UAT is BUG-106.
 - **Not included:** a story's worktree folder that was deleted is BUG-102. The notes a card shows after a PR couldn't be
   opened or its checks couldn't run still show the system's text.

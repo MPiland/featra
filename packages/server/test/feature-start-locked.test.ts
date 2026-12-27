@@ -58,6 +58,8 @@ describe("starting a feature while another git holds its new branch's lock (BUG-
     );
     releaseLock();
     expect(failure?.message).toBe(START_MESSAGES.failed(feature, GIT_BUSY));
+    // What the server logs behind it: git's own words, which name the lock (BUG-103).
+    expect(failure).toHaveProperty("detail", expect.stringContaining(`${BRANCH}.lock`));
     await nothingChanged(before);
   });
 });
