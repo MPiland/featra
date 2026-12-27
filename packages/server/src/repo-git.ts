@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { CARDS_DIR } from "@featra/work-format";
 import type { AtomicIo } from "./atomic-write.ts";
 import { openBatch, treeEntries } from "./git-batch.ts";
-import { failed, mustListWorktrees, runGit, type GitOptions } from "./git-run.ts";
+import { failed, mustListWorktrees, runGit, runPatiently, type GitOptions } from "./git-run.ts";
 import { restoreFile, type RestoreSteps } from "./restore-file.ts";
 
 export interface RepoPaths {
@@ -101,7 +101,9 @@ export function createRepoGit(command = "git", platform = runGit, disk?: AtomicI
 
   return {
     async paths(dir) {
-      const r = await run(dir, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]);
+      // In a worktree git is still registering, this fails too (BUG-111).
+      const where = ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"];
+      const r = await runPatiently(run, dir, where);
       if (r.code !== 0) {
         if (/not a git repository/i.test(r.stderr)) return null;
         throw failed("git rev-parse", r);

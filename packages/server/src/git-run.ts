@@ -172,15 +172,18 @@ export function lockHeld(args: readonly string[], r: Run): boolean {
  */
 export function halfRegistered(args: readonly string[], r: Run): boolean {
   if (r.code === 0 || beganDeleting(args, r) || hookFirst(args) || commandOf(args) === "push") return false;
-  return REGISTRATION_UNREAD.test(r.stderr);
+  return namesRegistration(r.stderr);
 }
+
+/** Whether `text` has git's words on a registration it couldn't read, which name it. */
+export const namesRegistration = (text: string): boolean => REGISTRATION_UNREAD.test(text);
 
 /**
  * Whether `err` is a git that failed on a registration that was still half there after Featra waited for it, as after a
  * crash: running it again at once only waits as long once more (BUG-111).
  */
 export const brokenRegistration = (err: unknown): boolean =>
-  err instanceof GitFailure && REGISTRATION_UNREAD.test(err.run.stderr);
+  err instanceof GitFailure && namesRegistration(err.run.stderr);
 
 /**
  * Whether `git <args>`, failed as `r` after Featra waited, is said as `GIT_BUSY`: another process held what it needed

@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-111-broken-registration
-pr: null
+pr: https://github.com/MPiland/featra/pull/196
 created: 2026-12-27T01:23:37Z
 history:
   - at: 2026-12-27T01:23:37Z

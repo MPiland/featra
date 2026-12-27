@@ -5,6 +5,7 @@
  * watched project whose first scan worked; only the Agent SDK and the clock are faked. The watch's own test has a git
  * that says what a half-made registration makes it say.
  */
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApiError } from "../src/api-error.ts";
 import { failed } from "../src/git-run.ts";
@@ -12,7 +13,7 @@ import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner, type Scanner } from "../src/work-scan.ts";
 import { createWorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo } from "./card-repo.ts";
-import { HALF_THERE, halfRegister } from "./half-registered.ts";
+import { afterFirstFailure, HALF_THERE, halfRegister } from "./half-registered.ts";
 import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 import { until } from "./until.ts";
 import { silentWatch } from "./watch-spy.ts";
@@ -31,20 +32,41 @@ describe("with a registration that stays half made (BUG-111)", () => {
 
   const window = (method: string, id: string) => () => w.window.ask(method, { dir: w.dir, id });
   it.each([
-    ["Start of a story", window("story.start", "STORY-6")],
-    ["Start of a feature", window("feature.start", "FEAT-3")],
-    ["Merge", window("story.merge", "STORY-6")],
-    ["the Dev Lead's start of a story", () => lead.agent.ask("story.spawn", { story: "STORY-6" })],
-    ["the Dev Lead's request to merge", () => lead.agent.ask("story.requestMerge", { story: "STORY-6" })],
-  ])("%s is refused in git's own words", async (_, ask) => {
+    ["Start of a story", window("story.start", "STORY-6"), false],
+    ["Start of a feature", window("feature.start", "FEAT-3"), false],
+    ["Merge", window("story.merge", "STORY-6"), false],
+    ["the Dev Lead's start of a story", () => lead.agent.ask("story.spawn", { story: "STORY-6" }), true],
+    ["the Dev Lead's request to merge", () => lead.agent.ask("story.requestMerge", { story: "STORY-6" }), true],
+  ])("%s is refused in git's own words, and only an agent is told to leave it", async (_, ask, byAgent) => {
     const answer = await ask();
     expect(answer.ok).toBe(false);
     expect(String(answer.error)).toMatch(/^Can't read the project's cards\. Git couldn't do its part\. It said: /);
     expect(String(answer.error)).toMatch(HALF_THERE);
+    // The registration may be the only record of staged work, and an agent has a shell.
+    const told = String(answer.error).endsWith(". Don't delete or repair it. Tell the user.");
+    expect(told).toBe(byAgent);
   });
 
   it("has git's own failure in the log", () => {
     expect(w.logged.join("\n")).toMatch(/story\.merge refused: [^]*\(git worktree failed: fatal: /);
+  });
+});
+
+/** A project opened in the very worktree whose registration is half made: finding its repository fails first. */
+describe("a project that is itself the worktree being registered (BUG-111)", () => {
+  it("is waited for, like any other registration", async () => {
+    const repo = await cardRepo();
+    try {
+      await repo.write(repo.main, card("FEAT-1", "feature", null, "draft"));
+      repo.commit(repo.main, "plan");
+      const half = await halfRegister(repo);
+      const { run, refused } = afterFirstFailure(half.finish);
+      const paths = await createRepoGit("git", run).paths(join(repo.root, "half"));
+      expect(refused).toHaveLength(1);
+      expect(paths?.common).toBe(join(repo.main, ".git"));
+    } finally {
+      await repo.dispose();
+    }
   });
 });
 

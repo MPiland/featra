@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-111-broken-registration
-pr: null
+pr: https://github.com/MPiland/featra/pull/196
 created: 2026-12-27T08:45:00Z
 history:
   - at: 2026-12-27T08:45:00Z
@@ -45,7 +45,10 @@ answer doesn't say what is wrong.
   said "This folder isn't a Featra project in git.", and the Dev Lead's start and `request_merge` said the card is gone.
 - Fixed: those five now decide on `WorkWatches.read` (`work-watch.ts`), which is refused with the scan's own error where
   `scan` gives null. They say "Can't read the project's cards." and then git's words, which name the registration. Featra
-  gives no advice to delete it: it may be the only record of staged work. Auto-merge still tries again later.
+  gives no advice to delete it: it may be the only record of staged work. The Dev Lead, which has a shell, is told not to
+  delete or repair it, and to tell the user (`agentWords`). Auto-merge still tries again later.
+- A project opened in the broken worktree itself failed before that wait, while Featra looked for its repository. That
+  look waits too now (`repo-git.ts`).
 - A scan that failed on a broken registration isn't tried a second time after 50 ms; any other failed scan still is.
 - `broken-registration.test.ts` proves both, over the real sockets.
 - Every other action still takes a failed scan for a missing card: BUG-115.

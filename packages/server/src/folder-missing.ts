@@ -6,8 +6,10 @@
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { ApiError } from "./api-error.ts";
+import { namesRegistration } from "./git-run.ts";
 import { FolderWait } from "./merge-route.ts";
 import { isGone } from "./nested-repos.ts";
+import { plainError } from "./plain-error.ts";
 
 /** Characters a shell changes inside double quotes: PowerShell, whose quotes may be curly too, and a POSIX shell. */
 const CHANGED_BY_POWERSHELL = /[$`"“”„]/;
@@ -50,13 +52,23 @@ export class FolderMissing extends FolderWait {
   }
 }
 
+/**
+ * What an agent is told after git's words name a broken registration (BUG-111): it has a shell, and that registration may
+ * be the only record of a worktree's staged work.
+ */
+const LEAVE_REGISTRATION = "Don't delete or repair it. Tell the user.";
+
 /** What an agent is told of `err`, else null when it is told the same as the user. */
-export const agentWords = (err: unknown): string | null => (err instanceof FolderWait ? err.forAgent : null);
+export function agentWords(err: unknown): string | null {
+  if (err instanceof FolderWait) return err.forAgent;
+  const said = plainError(err).message;
+  return namesRegistration(said) ? `${said.replace(/[.!?]?\s*$/, ".")} ${LEAVE_REGISTRATION}` : null;
+}
 
 /** Throws `err`, in the agent's words. */
 export function inAgentWords(err: unknown): never {
   const words = agentWords(err);
-  throw words === null ? err : new ApiError(words);
+  throw words === null ? err : new ApiError(words, plainError(err).detail);
 }
 
 /** Throws `FolderMissing` when `folder`, a worktree git lists, isn't there. */
