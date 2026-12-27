@@ -218,7 +218,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       for (const story of next.stories) {
         // Someone gave it a PR: why Featra opened none is no longer so.
         const was = before?.stories.find((s) => s.id === story.id);
-        if (story.pr && was && !was.pr && !opening.has(dir, story.id)) notes.delete(keyOf(dir, story.id));
+        if (story.pr && was && !was.pr) notes.delete(keyOf(dir, story.id));
         // One that is owed none now, such as one put on hold, starts afresh when it is owed one again.
         const owedNone = !story.pr && was?.owed === true && !story.owed;
         if (story.inReview && !owedNone) continue;

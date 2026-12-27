@@ -55,15 +55,19 @@ export function reportStageError(card: Card, to: string, config: ProjectConfig):
   return names.indexOf(target) < from ? `${card.id} is ${card.status}: a report only moves a story forward.` : null;
 }
 
+/** Why, when the card isn't there. */
+export const REPORT_CARD_GONE = "That card is gone.";
+
 /**
  * Why `who` may not update card `id`, or null when it may: the story's own latest session, or a Dev Lead of its feature
  * (the chat that drafted it, or the one the story's session nests under, which spawned it).
  */
 export function reportAuthError(who: Reporter, id: string, cards: readonly Card[]): string | null {
+  // First, as it needs no card: one whose folder is missing may not be shown (BUG-107).
+  if (who.story !== null && id !== who.story) return `A story session can update only its own card, ${who.story}.`;
   const card = cards.find((c) => c.id === id);
-  if (!card) return "That card is gone.";
+  if (!card) return REPORT_CARD_GONE;
   if (who.story !== null) {
-    if (id !== who.story) return `A story session can update only its own card, ${who.story}.`;
     const latest = card.sessions.at(-1);
     return latest === undefined || latest === who.chat
       ? null

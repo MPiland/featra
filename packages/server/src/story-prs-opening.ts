@@ -142,8 +142,6 @@ export function createPrOpening(deps: PrOpeningDeps) {
     afresh: (dir: string, id?: string) => tries.afresh(dir, id),
     /** Whether story `id` waits for its PR to open: not once it is on the card, as nothing opens after that. */
     opens: (dir: string, id: string): boolean => running.get(keyOf(dir, id))?.onCard === false,
-    /** Whether an opening of story `id`'s PR runs, what it sends afterwards included. */
-    has: (dir: string, id: string): boolean => running.has(keyOf(dir, id)),
     /** Whether its card says so: not for a new try by Featra itself. */
     shows: (dir: string, id: string): boolean => running.get(keyOf(dir, id))?.quiet === false,
     /** Stops the opening of story `id`'s PR, if any, and resolves once it is over: a PR it made is on the card then. */

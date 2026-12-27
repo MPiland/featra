@@ -138,6 +138,15 @@ describe("checks while it isn't known where they run (BUG-97)", () => {
     expect(await runs()).toBe(0);
   });
 
+  it("don't start, and GitHub is asked no more, in a project removed while they wait", async () => {
+    await start();
+    await w.toReview();
+    await until(() => clock.timersSet() > 0);
+    w.allowed.set([]);
+    expect(clock.timersSet()).toBe(0);
+    expect(await runs()).toBe(0);
+  });
+
   it("run at once in a project with no GitHub remote", async () => {
     await start({ remote: false });
     await w.toReview();

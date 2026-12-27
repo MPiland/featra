@@ -25,6 +25,9 @@ export interface RemoteOptions {
   prompts: boolean;
 }
 
+/** How what git says begins when it was killed for taking too long: Featra's own words, not git's. */
+export const TOOK_TOO_LONG = "it took more than ";
+
 const said = (ms: number) => (ms < 60_000 ? `${ms} ms` : ms === 60_000 ? "a minute" : `${ms / 60_000} minutes`);
 
 /** Runs `git <args>` in `dir`. A stopped one, or one past its time, resolves as failed; one that can't start rejects. */
@@ -65,7 +68,7 @@ export function runRemote(command: string, dir: string, args: string[], options:
     const stop = () => end(stopped);
     signal.addEventListener("abort", stop, { once: true });
     const ms = args[0] === "push" ? limits.pushMs : limits.askMs;
-    timer = setTimeout(() => end({ ...stopped, stderr: `it took more than ${said(ms)}.` }), ms);
+    timer = setTimeout(() => end({ ...stopped, stderr: `${TOOK_TOO_LONG}${said(ms)}.` }), ms);
     child.on("error", (err) => settle(() => reject(spawnError(err, dir))));
     child.on("exit", () => {
       exited = true;

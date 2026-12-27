@@ -4,6 +4,7 @@
  * Featra never writes a branch under either.
  */
 import type { Must } from "./card-commit.ts";
+import { mustListWorktrees } from "./git-run.ts";
 import { branchIn, REBASED } from "./unfinished.ts";
 
 /**
@@ -18,12 +19,12 @@ async function rebasing(git: Must, path: string): Promise<string | null> {
 
 /**
  * The working tree that has `branch` checked out, or is rebasing it; null when none has. `git` runs a git that may
- * fail; `must` one that may not.
+ * fail; a list of the worktrees that fails is thrown.
  */
-export async function checkoutOf(git: Must, must: Must, top: string, branch: string): Promise<string | null> {
+export async function checkoutOf(git: Must, top: string, branch: string): Promise<string | null> {
   const ref = `refs/heads/${branch}`;
   const detached: string[] = [];
-  for (const block of (await must(top, ["worktree", "list", "--porcelain"])).stdout.split(/\r?\n\r?\n/)) {
+  for (const block of (await mustListWorktrees(git, top)).split(/\r?\n\r?\n/)) {
     const lines = block.split(/\r?\n/);
     const path = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
     if (path === undefined) continue;

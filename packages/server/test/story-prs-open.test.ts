@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { GITHUB_COPY, recordAcceptance, serializeCard } from "@featra/work-format";
 import { detectGithubUse } from "../src/github-detect.ts";
 import { PR_NOTES } from "../src/github-prs.ts";
+import { REFUSED_COPY } from "../src/remote-refusal.ts";
 import { PR_REFUSALS } from "../src/story-prs.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
 import { FEATURE_BRANCH, prWorld, STORY_BRANCH, storyCard } from "./story-prs-world.ts";
@@ -283,7 +284,8 @@ describe("a story moving into review (AC2)", () => {
       status: null,
       create: true,
       opening: false,
-      note: "Couldn't open the PR: HTTP 403: Resource not accessible",
+      // Spec change (BUG-97): in plain words, no longer the line gh printed.
+      note: `Couldn't open the PR. ${REFUSED_COPY.permission}`,
     });
     await w.gh.change((s) => delete s.createFails);
     await w.prs.createPr(w.repo.main, "STORY-1");

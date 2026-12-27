@@ -1,6 +1,6 @@
 /**
  * BUG-34: starting a story while another git holds, and never lets go of, the lock on a branch the start writes: the
- * story's new branch (`worktree add -b`), or the feature branch a story added late is committed onto (`update-ref`).
+ * story's new branch (`git branch`), or the feature branch a story added late is committed onto (`update-ref`).
  * The start waits for it as every git write does (git-locks.test.ts), then says so in one line and leaves nothing
  * behind. Real services, sockets, git and lock files; only the Agent SDK and the clock are faked.
  */

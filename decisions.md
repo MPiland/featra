@@ -5824,3 +5824,7 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Checks held back (with the Dev Lead).** While Featra can't tell whether checks run in CI, a story's and a bug's wait
   instead of running here, and start once when GitHub answers or the user chooses a place. What is held isn't stored:
   after a restart Run checks starts it, as for any story already in review.
+- **What git or GitHub refused, on a PR's note (with the Dev Lead).** The note gives the reason and the way out in plain
+  words for the cases a user meets: sign-in, access, repository not found, no connection, rate limit, a rule, a hook, a
+  branch that moved on. Anything else is one general sentence. The tool's own line goes to the log only, without a
+  sign-in from the remote's address. Git's messages are matched in English: in another language the general sentence shows.

@@ -11,8 +11,8 @@ agent: null
 model: null
 reasoning: high
 sessions: []
-branch: claude/bug-97-github-out-of-reach
-pr: https://github.com/MPiland/featra/pull/191
+branch: claude/bug-97-held-checks
+pr: https://github.com/MPiland/featra/pull/193
 created: 2026-12-24T16:00:00Z
 history:
   - at: 2026-12-24T16:00:00Z
@@ -38,15 +38,15 @@ Found while fixing BUG-92 and in the review of PR #183.
 - [x] An owed PR survives a restart of Featra
 - [x] A PR that couldn't be opened because GitHub was away is opened once GitHub answers, without a click
 - [x] The user is told when GitHub stays out of reach while a story's PR is owed
-- [ ] When a story's PR couldn't be opened, the note on its card says why in plain words, not in the system's
+- [x] When a story's PR couldn't be opened, the note on its card says why in plain words, not in the system's
 - [x] When a story's or a bug's checks couldn't run, the note on its card says why in plain words, not in the system's
-- [ ] A regression test fails before the fix for each
+- [x] A regression test fails before the fix for each
 
 ## Tasks
 
 - [x] Story PRs: the owed PR opens once GitHub answers, and Abandon says what it leaves open
 - [x] Checks: a story's and a bug's wait while it isn't known where they run
-- [ ] The PR note and the checks note use BUG-103's plain words, once it is on main
+- [x] The PR note and the checks note use BUG-103's plain words, once it is on main
 
 ## Notes
 
@@ -64,9 +64,18 @@ Found while fixing BUG-92 and in the review of PR #183.
 - **A push whose hook leaves a program running:** git doesn't end until that program does, so a push that reached GitHub can
   count as timed out after 30 minutes. The PR then comes with the next try, which finds the commit there and pushes
   nothing.
-- **Plain words for a PR note, what is left:** when git or `gh` itself refuses, the note still quotes the first line of what
-  it said, such as "HTTP 403: Resource not accessible". Only a file or a program in the way is said in plain words.
+- **Plain words for a PR note:** when git or `gh` itself refuses, the note says what is wrong and what to do for the cases a
+  user meets (`remote-refusal.ts`). Anything else gets one general sentence that points to Show Logs, where the tool's own
+  line is.
 - **Auto-merge that gave up (found by CI on PR #193, older than this bug's work):** a refusal that passes, such as git not
   answering just then, was never tried again unless something else in the project changed. It now has the same timer as a
   merge that waits. CI's run 52070230535 hung with that symptom; what stopped that merge isn't known.
+- **A note that stayed too long:** when the user put a PR on the card while Featra was trying again to open one, the card
+  went on saying that it couldn't be opened. It now goes.
+- **Left as it is:**
+  - Abandon still quotes GitHub when it can't close a PR: that isn't a PR note.
+  - Later pushes to a PR the story has already have no time limit; only those made while opening it do.
+  - Checks that wait for GitHub don't start by themselves after a restart of Featra: Run checks starts them.
+  - A feature's checks still show git's own words when their checkout can't be made. That is git on this computer, not
+    GitHub, so the words for a refused PR don't fit.
 - 2026-12-26: the user merged PR #191, the first part, with this card kept open for the second.

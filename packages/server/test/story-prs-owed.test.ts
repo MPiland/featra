@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { CANCELLED, heldStory, mergedStory } from "@featra/work-format";
 import { PR_NOTES } from "../src/github-prs.ts";
+import { REFUSED_COPY } from "../src/remote-refusal.ts";
 import { openStoryPr } from "../src/story-pr-open.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
 import { MORE, moreStories } from "./push-hook.ts";
@@ -91,7 +92,8 @@ describe("a PR that couldn't be opened (BUG-97)", () => {
     await w.start({ gh: { createFails: "HTTP 502: Bad Gateway" } });
     await w.move("In Review");
     const pushedOnce = w.repo.git(w.remote, "reflog", "show", STORY_BRANCH).trim();
-    const failed = "Couldn't open the PR: HTTP 502: Bad Gateway";
+    // Spec change (BUG-97): in plain words, no longer the line gh printed.
+    const failed = `Couldn't open the PR. ${REFUSED_COPY.other}`;
     expect(prOf()).toEqual({ status: null, create: true, opening: false, note: failed });
     const tries = (await opened()).length;
     await nextPoll();

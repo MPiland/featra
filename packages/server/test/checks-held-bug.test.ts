@@ -92,6 +92,13 @@ describe("a bug's checks while it isn't known where they run (BUG-97)", () => {
     expect(interval.armed()).toBe(false);
   });
 
+  it("don't start, and GitHub is asked no more, in a project removed while they wait", async () => {
+    await w.until(() => interval.armed());
+    w.allowed.set([]);
+    expect(interval.armed()).toBe(false);
+    expect(await runs()).toBe(0);
+  });
+
   it("run here once, when the user runs them by hand as GitHub answers", async () => {
     await gh.change((s) => {
       s.visibility = "PRIVATE";

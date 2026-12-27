@@ -21,7 +21,7 @@ import { basename, join } from "node:path";
 import { fileList, isRecord } from "@featra/work-format";
 import type { Git } from "./foreign-git.ts";
 import { registrationOf } from "./git-dirs.ts";
-import { BUSY_RETRY, FAILED_TO_DELETE } from "./git-run.ts";
+import { BUSY_RETRY, FAILED_TO_DELETE, listWorktrees } from "./git-run.ts";
 import { anySince, deleteListed, entryAt, listing, onlyFrom, same, type Listing } from "./leftovers.ts";
 import { nestedLabel, nestedWork, type NestedWork } from "./nested-work.ts";
 import { moveRefs } from "./own-commits.ts";
@@ -97,7 +97,7 @@ export async function removeWorktree(
   const dotGit = join(at, ".git");
   /** Whether git has the folder as a worktree; null when it can't say. */
   const registered = async (): Promise<boolean | null> => {
-    const r = await git(top, ["worktree", "list", "--porcelain"]);
+    const r = await listWorktrees(git, top);
     return r.code === 0 ? worktreeFolders(r.stdout).some((f) => samePath(f, at)) : null;
   };
   const ended = async (dropped: boolean, busy = false): Promise<FolderRemoval> => {
@@ -162,6 +162,6 @@ export async function removeWorktree(
   if (has !== null) has = await registered();
   const dropped = has === false;
   // The registration went in a run that failed, which `moveRefs` doesn't tell the Work list's watches: this does.
-  if (dropped) await moveRefs(git, top, ["worktree", "list", "--porcelain"], []);
+  if (dropped) await moveRefs(git, top, ["worktree", "list", "--porcelain"]);
   return ended(dropped, busy);
 }

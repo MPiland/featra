@@ -115,6 +115,18 @@ describe("a PR the user opened from the story's branch (BUG-97)", () => {
     await w.move("In Review", { pr: theirs("main").url });
     expect(prOf()?.note ?? null).toBeNull();
   });
+
+  it("clears why Featra opened none, also when it is put on the card as Featra tries again", async () => {
+    await w.start({ gh: { createFails: "HTTP 502: Bad Gateway" } });
+    await w.move("In Review");
+    expect(prOf()?.note).toMatch(/^Couldn't open the PR/);
+    const text = serializeCard(storyCard("In Review", { pr: theirs("main").url }));
+    await w.gh.change((s) => void (s.whileListing = { file: cardFile(), text }));
+    await nextPoll();
+    expect((await w.read()).pr).toBe(theirs("main").url);
+    expect(await opened()).toHaveLength(1);
+    expect(prOf()?.note ?? null).toBeNull();
+  });
 });
 
 const held = (extra: Partial<Card> = {}) => heldStory(storyCard("In Review", extra), true, "user", AT);

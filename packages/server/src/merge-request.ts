@@ -14,6 +14,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { agentWords, inAgentWords } from "./folder-missing.ts";
 import { featureBranchOf } from "./merge-settle.ts";
 import { plainError } from "./plain-error.ts";
 import { keyOf } from "./story-prs-seen.ts";
@@ -61,7 +62,7 @@ export function createMergeRequest({ scan: scanDir, chats, merge, log }: MergeRe
     } catch (err) {
       const { message, detail } = plainError(err);
       if (detail) log(`${story} didn't merge: ${detail}`);
-      notice = { story, outcome: "not merged", summary: message };
+      notice = { story, outcome: "not merged", summary: agentWords(err) ?? message };
     } finally {
       waiting.delete(keyOf(dir, story));
     }
@@ -75,10 +76,10 @@ export function createMergeRequest({ scan: scanDir, chats, merge, log }: MergeRe
       const scan = await scanDir(dir);
       const found = ownedIn(scan, story);
       if (!scan) throw new ApiError(MERGE_MESSAGES.gone);
-      const refusal =
-        (await storyMergeRefusal(scan, story))?.message ??
-        (found?.root ? await unfinishedRefusal(story, found.root) : null);
-      if (refusal !== null) throw new ApiError(refusal);
+      const refusal = await storyMergeRefusal(scan, story);
+      if (refusal !== null) inAgentWords(refusal);
+      const unfinished = found?.root ? await unfinishedRefusal(story, found.root) : null;
+      if (unfinished !== null) throw new ApiError(unfinished);
       const session = chats.storySession(dir, story);
       const row = session === null ? undefined : chats.list(dir).find((c) => c.id === session);
       if (!row || row.story?.parent !== lead) throw new ApiError(REQUEST_MERGE_MESSAGES.notLead(story));
