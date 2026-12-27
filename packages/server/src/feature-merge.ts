@@ -36,10 +36,12 @@ import type { Judged } from "./feature-facts.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
+import type { Landing } from "./feature-landing.ts";
 import { lookAtLanded, needLook, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
-import { githubNeeded, GithubWait } from "./merge-route.ts";
+import { whereWent } from "./merged-elsewhere.ts";
+import { BaseWait, githubNeeded, GithubWait, QueuedWait } from "./merge-route.ts";
 import { cardOnBranch, SETTLE_NOTES } from "./merge-settle.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -48,7 +50,7 @@ export interface FeatureMergeDeps extends GithubPrDeps {
   git: MergeGit;
   lane: CardLane;
   now: () => Date;
-  prs: Pick<FeaturePrs, "readNow">;
+  prs: Pick<FeaturePrs, "readNow" | "landing">;
   /** What the merge waits on, read fresh, the commits it was judged at, and how it merges. */
   check: (dir: string, look: FeatureLook) => Promise<Judged>;
 }
@@ -72,6 +74,13 @@ export class ChecksStillRunning extends ApiError {
 const githubUnread = (checksOnly = false) => {
   const m = FEATURE_END_MESSAGES;
   return checksOnly ? new GithubWait(m.unreadClick, m.unread) : new GithubWait(m.prUnreadClick, m.prUnread);
+};
+
+/** A merge refused because the feature's PR isn't for `base` (BUG-113): it goes into another branch, or went there. */
+const notForBase = (at: { pr: "retargeted" | "elsewhere"; into: string }, base: string) => {
+  const m = FEATURE_END_MESSAGES;
+  if (at.pr === "elsewhere") return new ApiError(m.prElsewhere(at.into, base));
+  return new BaseWait(m.prBase(at.into, base));
 };
 
 /** Whether only the checks stop the merge `facts` are of: as passed, nothing else would. */
@@ -158,15 +167,22 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
 
   /**
    * The Done card committed onto the base as GitHub has it, after its PR merged there; what stays to do. Only for a
-   * feature the user accepted, or is approving (`approve`).
+   * feature the user accepted, or is approving (`approve`). `also` as in `cardOnBranch`.
    */
-  async function settleNow(dir: string, id: string, remote: GithubRemote, pr: string | null, approve: boolean) {
+  async function settleNow(
+    dir: string,
+    id: string,
+    remote: GithubRemote,
+    pr: string | null,
+    approve: boolean,
+    also?: string,
+  ) {
     const look = await lookAtLanded(git, await scanDir(dir), id);
     if (!look || !(approve || evidenceState(look.card).accepted) || (await settledAlready(look)))
       return { remains: [] };
     const card = { path: look.path, text: done(look, pr, approve), id };
     const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
-    const made = await cardOnBranch(git, look.top, remote.name, look.base, card);
+    const made = await cardOnBranch(git, look.top, remote.name, look.base, card, also);
     if (typeof made === "string") {
       // The base couldn't take the card now: Featra settles it on a later read (feature-end.ts), with the Accept.
       const busy = local !== null && (await baseInTheWay(git, look, local, [look.tip])).length > 0;
@@ -178,10 +194,13 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
     return { remains: [...ahead, ...leftover(look)] };
   }
 
-  /** Whether the PR at `url` merged on GitHub at commit `tip`, read now. */
-  async function mergedAt(dir: string, id: string, url: string, tip: string): Promise<boolean> {
-    const pr = await deps.prs.readNow(dir, id, url);
-    return pr?.status.state === "merged" && pr.head === tip;
+  /** Where feature `look`'s PR at `url` stands once Featra asked GitHub to merge it, read again: its base may have changed. */
+  async function landingAfter(dir: string, look: FeatureLook, remote: string, url: string): Promise<Landing> {
+    const pr = await deps.prs.readNow(dir, look.card.id, url);
+    const at = pr ? await deps.prs.landing(dir, look, remote, pr) : null;
+    if (at && at.pr !== "open") return at;
+    const went = await whereWent(git, look.top, remote, look.base, null, look.tip);
+    return { pr: went === "arrived" ? "landed" : (at?.pr ?? "unread") };
   }
 
   /** The feature's PR merged on GitHub, at the commit its checks passed on, in the lane; what stays to do. */
@@ -193,10 +212,12 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       if (!remote) throw githubNeeded("unchecked");
       const pr = await deps.prs.readNow(dir, id, look.card.pr);
       if (!pr) throw githubUnread();
-      if (pr.status.state === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
-      if (pr.head === null) throw githubUnread();
+      const at = await deps.prs.landing(dir, look, remote.name, pr);
+      if (at.pr === "landed") return settleNow(dir, id, remote, pr.url, approve, at.also);
+      if (at.pr === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
+      if ("into" in at) throw notForBase(at, look.base);
+      if (at.pr === "unread" || pr.head === null) throw githubUnread();
       if (pr.head !== judged.tip) throw new ApiError(FEATURE_END_MESSAGES.moved(look.branch));
-      if (pr.status.state === "merged") return settleNow(dir, id, remote, pr.url, approve);
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
       if (!local) throw new ApiError(MERGE_NOTES.failed);
       await baseReady(look, local, [judged.tip, ...(judged.baseTip ? [judged.baseTip] : [])]);
@@ -205,9 +226,16 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       }
       const outcome = await mergePr(dir, pr.url, judged.tip, deps);
       // `gh` can fail after GitHub merged (a timeout, a dropped connection): GitHub's own word decides, read again.
-      if (outcome !== null && !(await mergedAt(dir, id, pr.url, judged.tip))) {
+      const after = await landingAfter(dir, look, remote.name, pr.url);
+      if (after.pr === "elsewhere" || (after.pr === "retargeted" && outcome === null))
+        throw notForBase(after, look.base);
+      if (outcome !== null && after.pr !== "landed") {
         throw new ApiError("error" in outcome ? outcome.error : FEATURE_END_MESSAGES.conflicts(look.base));
       }
+      if (after.pr === "unread") throw githubUnread();
+      if (after.pr === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
+      if (after.pr === "open")
+        throw new QueuedWait(FEATURE_END_MESSAGES.prQueuedClick(look.base), FEATURE_END_MESSAGES.prQueued);
       return settleNow(dir, id, remote, pr.url, approve);
     });
 
@@ -246,14 +274,15 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       }),
 
     /**
-     * Feature `id`'s PR was merged on GitHub outside Featra, at the commit its branch is at: it settles as Featra's,
-     * with the user's Accept when it is one they approved (`approve`) whose settling failed.
+     * Feature `id`'s PR was merged on GitHub outside Featra, at the commit its branch is at, or the base has its work
+     * otherwise: it settles as Featra's, with the user's Accept when it is one they approved (`approve`) whose settling
+     * failed. `also` as in `cardOnBranch`.
      */
-    async merged(dir: string, id: string, url: string, approve = false): Promise<string[]> {
+    async merged(dir: string, id: string, url: string, approve = false, also?: string): Promise<string[]> {
       if (merging.has(keyOf(dir, id))) return [];
       const remote = await githubRemote(dir, deps.gitCommand);
       if (!remote) return [];
-      return (await once(dir, id, () => lane.exclusive(() => settleNow(dir, id, remote, url, approve)))).remains;
+      return (await once(dir, id, () => lane.exclusive(() => settleNow(dir, id, remote, url, approve, also)))).remains;
     },
 
     /** Whether feature `id` is merging now. */

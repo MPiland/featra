@@ -9,7 +9,7 @@ import type * as FsPromises from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MERGE_MESSAGES, notMergedOf, notMergedSummary } from "@featra/work-format";
-import { StoryRefusal } from "../src/story-merge.ts";
+import { StoryRefusal } from "../src/story-refusal.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { cardPath } from "./card-repo.ts";
 import { FEATURE_BRANCH, LEAD, SESSION } from "./story-merge-world.ts";

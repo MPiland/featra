@@ -64,7 +64,7 @@ export class MergeWait extends ApiError {
  * is cancelled, or a folder that comes back, makes none. `forAgent` says it to an agent.
  */
 export class FolderWait extends MergeWait {
-  readonly forAgent: string;
+  override readonly forAgent: string;
   constructor(why: string, forAgent = why) {
     super(why);
     this.forAgent = forAgent;
@@ -73,12 +73,26 @@ export class FolderWait extends MergeWait {
 
 /**
  * A merge that waits for the story's open PR to go into its feature again, whose base someone changed on GitHub
- * (BUG-104). Like a folder's, it isn't the story's own refusal: changing the base back makes no commit.
+ * (BUG-104). Like a folder's, it isn't the story's own refusal: changing the base back makes no commit. `forAgent` is
+ * for the Dev Lead whose request_merge it stopped.
  */
-export class BaseWait extends MergeWait {}
+export class BaseWait extends MergeWait {
+  override readonly forAgent: string | null;
+  constructor(click: string, retrying = click, forAgent: string | null = null) {
+    super(click, retrying, false);
+    this.forAgent = forAgent;
+  }
+}
 
 /** A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). */
 export class GithubWait extends MergeWait {}
+
+/** GitHub took the merge but hasn't made it, as behind a merge queue (BUG-113): looked at again at the next poll. */
+export class QueuedWait extends GithubWait {
+  constructor(click: string, retrying: string) {
+    super(click, retrying, false);
+  }
+}
 
 /** The merge waits on `need`. */
 export const githubNeeded = (need: GithubNeed) =>

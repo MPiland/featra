@@ -31,6 +31,9 @@ still have the copy the story was planned with.
   files changed after the read in the card lane: the turn is stopped by then, so only the user or another program can.
   A PR into another branch than the feature's can have been merged there (BUG-104), and that branch deleted since. So it
   counts only as each remote has it when asked; when it's gone or can't be asked for, its commits are listed as lost.
+  Signed out of GitHub, or without the GitHub CLI, that branch isn't known (BUG-114). Then every branch of a remote counts
+  only so: Featra fetches the remote and asks which branches it still has. When it can't, none of its branches counts, and
+  the warning can list commits that are safe there, never the reverse.
 - **One ending at a time.** Merge and Abandon share one gate per story. While either runs, the session takes no
   message, Send back or Resume, and the other ending is refused.
 - **In order.** Stop the story's turn; read it again and compare tokens; close its open PR with `gh pr close <url>`;

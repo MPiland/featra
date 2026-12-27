@@ -76,8 +76,8 @@ interface Look {
   copies: RemoteCopy[];
   kept: string[];
   feature: string | null;
-  /** The branch its PR goes or went into, when that isn't the feature's (BUG-104). */
-  base: string | null;
+  /** The branch its PR goes or went into, when that isn't the feature's (BUG-104); undefined when not known (BUG-114). */
+  base: string | null | undefined;
   /** The commits in its folder on no branch, when git took the folder off the story's; null when it is on it. */
   made: string[] | null;
   /** The unsaved work in repositories and worktrees inside its folder, which goes with it. */
@@ -108,11 +108,11 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     if (!url) return { pr: null, prLeft: null, base: null };
     const use = await settings.githubUse(dir);
     if (use.unknown) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    if (!use.usable) return { pr: null, prLeft: url, base: null };
+    if (!use.usable) return { pr: null, prLeft: url, base: undefined };
     const pr = await readPrAt(dir, url, deps);
     if (!pr) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    const base = pr.base === undefined || pr.base === feature ? null : pr.base;
-    if (pr.status.state === "merged" && base === null) throw new ApiError(ABANDON_MESSAGES.merged(id));
+    const base = pr.base === feature ? null : pr.base;
+    if (pr.status.state === "merged" && !base) throw new ApiError(ABANDON_MESSAGES.merged(id));
     return { pr: pr.status.state === "open" ? pr.url : null, prLeft: null, base };
   }
 

@@ -197,6 +197,11 @@ if (first === "--version") {
   if (state.atMerge?.viewFails) state.viewFails = state.atMerge.viewFails;
   const head = tipOf(pr.head);
   if (flag("--match-head-commit") !== head) fail("GraphQL: Head branch was modified. Review and try the merge again.");
+  // Behind a merge queue, or with GitHub's own auto-merge, gh succeeds though nothing is merged yet (BUG-113).
+  if (state.atMerge?.queued) {
+    write(state);
+    process.exit(0);
+  }
   const tree = mergedTree(pr);
   if (!tree) fail(`X Pull request #${pr.number} is not mergeable: the merge commit cannot be cleanly created.`);
   const base = tipOf(pr.base);
@@ -291,6 +296,7 @@ if (first === "--version") {
       state: p.state === "OPEN" ? "open" : "closed",
       merged_at: p.state === "MERGED" ? "2026-11-10T12:00:00Z" : null,
       head: { ref: p.head, sha: p.headSha ?? tipOf(p.head) },
+      base: { ref: p.base },
     });
     out(state.prs.filter((p) => numbers.includes(p.number)).map(listed));
     process.exit(0);

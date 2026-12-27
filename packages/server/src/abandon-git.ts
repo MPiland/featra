@@ -20,6 +20,9 @@ export interface RemoteCopies {
   kept: string[];
 }
 
+/** The most branches one git command names: Windows takes about 32,000 characters. */
+const MOST_NAMED = 100;
+
 export const ABANDON_NOTES = {
   ahead: (branch: string) => `The remote branch ${branch} has commits that aren't here, so it's still there.`,
   made: (path: string) => `The story's folder ${path} has new commits, so it's still there.`,
@@ -40,15 +43,39 @@ export function createAbandonGit(git: MergeGit) {
   }
 
   /**
+   * The `--exclude` of each copy of a branch of `remote` here that it doesn't have any more, after a fetch of the rest;
+   * of every copy when that can't be asked, or when they are more than a command line takes.
+   */
+  async function outdated(top: string, remote: string): Promise<string[]> {
+    const all = [`--exclude=${remote}/*`];
+    const fetched = await git.move(top, ["fetch", "--quiet", "--no-tags", remote]);
+    if (fetched.code !== 0) return all;
+    const heads = await git.git(top, ["ls-remote", "--heads", remote]);
+    if (heads.code !== 0) return all;
+    const there = new Set(heads.stdout.split(/\r?\n/).map((l) => l.split("\trefs/heads/")[1]));
+    const refs = await git.must(top, ["for-each-ref", "--format=%(refname:lstrip=2)", `refs/remotes/${remote}/`]);
+    const copies = refs.stdout.split(/\r?\n/).filter(Boolean);
+    const gone = copies.filter((ref) => !there.has(ref.slice(remote.length + 1)));
+    return gone.length > MOST_NAMED ? all : gone.map((ref) => `--exclude=${ref}`);
+  }
+
+  /**
    * The commits on the story's branch at `tip` that go with it: those in no `feature` branch and on no remote-tracking
    * branch but the story's own, which is deleted with it (review fix). `base`, the other branch its PR goes into, may be
    * gone from GitHub since it was fetched: it counts only as each remote has it now, and not when that can't be asked
-   * (BUG-104).
+   * (BUG-104). Undefined, it isn't known, and could be any: then every remote's branch counts only so (BUG-114).
    */
-  async function unpushed(top: string, tip: string, branch: string, feature: string | null, base: string | null) {
+  async function unpushed(
+    top: string,
+    tip: string,
+    branch: string,
+    feature: string | null,
+    base: string | null | undefined,
+  ) {
     const not = [`--exclude=*/${branch}`];
     const kept = feature ? [`refs/heads/${feature}`] : [];
-    if (base !== null)
+    if (base === undefined) for (const remote of await remotesOf(top)) not.push(...(await outdated(top, remote)));
+    else if (base !== null)
       for (const remote of await remotesOf(top)) {
         not.push(`--exclude=${remote}/${base}`);
         const there = await git.fetchTip(top, remote, base);

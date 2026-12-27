@@ -111,8 +111,11 @@ export interface FakeGhState {
   headlessFrom?: number;
   /** `gh pr view` answers without the PR's base branch (BUG-104). */
   baseless?: boolean;
-  /** What changes as `gh pr merge` runs, before GitHub merges: the PR's base, or `viewFails` from then on (BUG-104). */
-  atMerge?: { base?: string; viewFails?: string };
+  /**
+   * What changes as `gh pr merge` runs, before GitHub merges: the PR's base, or `viewFails` from then on (BUG-104). When
+   * `queued`, the PR only joins the merge queue: nothing merges yet, though `gh` succeeds (BUG-113).
+   */
+  atMerge?: { base?: string; viewFails?: string; queued?: boolean };
   /** How long `gh pr view` takes to start, before the call is recorded (BUG-21). */
   viewStartDelayMs?: number;
   /** How long each `gh api` call takes to answer, as on a loaded CI runner (PR #140). */

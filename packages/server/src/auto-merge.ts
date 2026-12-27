@@ -36,7 +36,8 @@ import { createMergeRetry } from "./merge-retry.ts";
 import { BaseWait, FolderWait, MergeWait } from "./merge-route.ts";
 import type { TriedAt } from "./not-merged-record.ts";
 import { watchProjects } from "./project-watch.ts";
-import { sessionBusy, StoryRefusal, type StoryMerge } from "./story-merge.ts";
+import { sessionBusy, type StoryMerge } from "./story-merge.ts";
+import { StoryRefusal } from "./story-refusal.ts";
 import { keyOf } from "./story-prs-seen.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -125,7 +126,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     log(`${story.id} didn't merge on its own: ${errorMessage(err)}`);
     if (!(err instanceof StoryRefusal)) return;
     const reason = err.reason;
-    const summary = notMergedSummary(story.into, reason);
+    const summary = notMergedSummary(story.into, err.forAgent ?? reason);
     if (lead) tellLead(chats, log, lead, { story: story.id, outcome: "not merged", summary });
     if (story.head === null) return;
     const conflict = err.kind === "conflict" || err.kind === "conflictUnknown";

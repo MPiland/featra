@@ -14,7 +14,7 @@ import { folderMissing, isMissing } from "./folder-missing.ts";
 import { githubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { featureBranchOf, type MergeSettle } from "./merge-settle.ts";
-import { featureHas, type MergedPr } from "./merged-elsewhere.ts";
+import { whereWent, type MergedPr } from "./merged-elsewhere.ts";
 import { waitingNotes, type OutsideMerges } from "./outside-merges.ts";
 import type { StoryEnding } from "./story-ending.ts";
 import { folderOffBranch, unfinishedRefusal } from "./story-unfinished.ts";
@@ -33,13 +33,6 @@ export interface MergedOutsideDeps {
 export function createMergedOutside(deps: MergedOutsideDeps) {
   const { scan: scanDir, settle, ending, git, outside, gitCommand, log } = deps;
 
-  /** Whether `pr`'s work is in the feature's branch `into`; false once it is known not to be, null while it isn't known. */
-  async function arrived(scan: Scan, pr: MergedPr, into: string, remote: string): Promise<boolean | null> {
-    if (pr.base === into) return true;
-    if (pr.base === undefined || pr.head === null) return null;
-    return featureHas(git, scan.collected.paths.top, remote, into, pr.head);
-  }
-
   /** Settles story `id`, whose PR is `pr`; the branch that was merged into when it isn't the feature's, else nothing. */
   return async function merged(dir: string, id: string, pr: MergedPr): Promise<string | undefined> {
     if (ending.endingOf(dir, id) !== null) return undefined;
@@ -54,14 +47,16 @@ export function createMergedOutside(deps: MergedOutsideDeps) {
       outside?.set(dir, scan, owned.card, { folder, branch, notes: waitingNotes(why), waits: true });
     const { owner } = owned;
     const off = owner.kind === "worktree" ? null : await folderOffBranch(scan, id);
-    const has = await arrived(scan, pr, into, remote.name);
-    if (has === null) {
+    // Not judged by a PR whose base GitHub didn't give.
+    const commit = pr.base === undefined ? null : pr.head;
+    const went = await whereWent(git, scan.collected.paths.top, remote.name, into, pr, commit);
+    if (went === "unknown") {
       log(`${id}'s PR was merged on GitHub, but whether ${into} has its work couldn't be read. Trying again.`);
       return undefined;
     }
     const own = owner.kind === "worktree" ? owner : off;
-    if (!has && pr.base !== undefined && own) {
-      const notes = [PR_STAGE_COPY.mergedElsewhere(pr.base), OUTSIDE_COPY.elsewhereNext];
+    if (went !== "arrived" && own) {
+      const notes = [PR_STAGE_COPY.mergedElsewhere(went.elsewhere), OUTSIDE_COPY.elsewhereNext];
       await outside?.set(dir, scan, owned.card, {
         folder: own.path,
         branch: own.branch,
@@ -69,7 +64,7 @@ export function createMergedOutside(deps: MergedOutsideDeps) {
         waits: true,
         pr: pr.url,
       });
-      return pr.base;
+      return went.elsewhere;
     }
     if (owner.kind !== "worktree") {
       const why = off && (await unfinishedRefusal(id, off.path));

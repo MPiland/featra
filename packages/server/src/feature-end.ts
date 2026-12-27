@@ -34,6 +34,7 @@ import { seenOf, unfinished } from "./feature-seen.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { createMergeGit } from "./merge-git.ts";
+import type { OutsideMerges } from "./outside-merges.ts";
 import { mergeRoutes, unusableRefusal } from "./merge-route.ts";
 import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
@@ -51,6 +52,8 @@ export interface FeatureEndDeps extends GithubPrDeps {
   timers: Timers;
   lane: CardLane;
   log: (message: string) => void;
+  /** The Inbox's items of what merged on GitHub: a feature's PR that went into another branch is one (BUG-113). */
+  outside?: Pick<OutsideMerges, "set" | "drop">;
   focusMs?: number;
   checkTimeoutMs?: number;
   /** The clock of the check run limit; the system's by default. */
@@ -171,7 +174,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       }
     },
 
-    /** Create PR for a finished feature; refused in local mode, before it is finished, or when it has one. */
+    /** Create PR for a finished feature; refused in local mode, before it is finished, or when it has one for the base. */
     async createPr(dir: string, id: string): Promise<null> {
       const use = await settings.githubUse(dir);
       if (!use.usable) throw unusableRefusal(use, GITHUB_COPY.noRemote);
@@ -179,11 +182,12 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       const look = await featureOf(dir, id);
       const why = unfinished(look);
       if (why !== null) throw new ApiError(why);
-      if (look.card.pr) throw new ApiError(FEATURE_PR_REFUSALS.hasPr);
+      const old = look.card.pr;
+      if (old && prs.elsewhereOf(dir, id, old) === undefined) throw new ApiError(FEATURE_PR_REFUSALS.hasPr);
       const url = await prs.open(dir, look);
       await push(dir);
       if (url === null) throw new ApiError(prs.noteOf(dir, id) ?? FEATURE_END_MESSAGES.noPr);
-      const recorded = await prs.record(dir, id, url);
+      const recorded = await prs.record(dir, id, url, old);
       await push(dir);
       // The PR opened, but the feature's branch couldn't be read to record it: a later read adopts it.
       if (!recorded) throw new ApiError(FEATURE_END_MESSAGES.noBranch(id));

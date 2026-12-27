@@ -21,7 +21,7 @@ import { REMOVE_NOTES, type MergeGit } from "./merge-git.ts";
 import { isGone } from "./nested-repos.ts";
 import { unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
-/** What a merge outside Featra left to say of a story, whose folder and branch are these. */
+/** What a merge outside Featra left to say of a story, or a feature (BUG-113), whose folder and branch are these. */
 export interface OutsideLeft {
   folder: string;
   branch: string;
@@ -31,7 +31,7 @@ export interface OutsideLeft {
    * `pr`, for its feature to have the work.
    */
   waits?: true;
-  /** The PR that was merged into another branch than the feature's, as the card has it (BUG-104). */
+  /** The PR that was merged into another branch than the one it was for, as the card has it (BUG-104, BUG-113). */
   pr?: string;
 }
 
@@ -119,7 +119,7 @@ export function seenOf(scan: Scan | null) {
   const { paths, trees, branches } = scan.collected.git;
   const stories: Record<string, { pr: string | null; merged: boolean; cancelled: boolean } | undefined> = {};
   for (const { card, ownerUnread } of scan.resolution.cards)
-    if (card.type === "story" && !ownerUnread)
+    if ((card.type === "story" || card.type === "feature") && !ownerUnread)
       stories[card.id] = { pr: card.pr, merged: isMerged(card), cancelled: card.status === CANCELLED };
   return { common: paths.common, trees, branches: branches.map((b) => b.name), stories };
 }

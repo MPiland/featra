@@ -13,6 +13,7 @@ import {
   isHeld,
   mergeCommitMessage,
   mergedStory,
+  MERGE_FOR_AGENT,
   MERGE_MESSAGES,
   MERGE_RETRYING,
   prCiOutcome,
@@ -31,14 +32,15 @@ import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeConflict } from "./merge-conflict.ts";
-import { featureHas } from "./merged-elsewhere.ts";
+import { whereWent } from "./merged-elsewhere.ts";
 import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
-import { BaseWait, FolderWait, githubNeeded, GithubWait, mergeRoutes, type MergeRoutes } from "./merge-route.ts";
+import { FolderWait, githubNeeded, mergeRoutes, QueuedWait, type MergeRoutes } from "./merge-route.ts";
 import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
+import { HeldRefusal, prStops, StoryRefusal, waits } from "./story-refusal.ts";
 import { storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -74,48 +76,10 @@ export interface MergeOptions {
   auto?: boolean;
 }
 
-/**
- * Auto-merge's try of a story held since it was picked (STORY-61): a race, not the story's own failure, so it is
- * neither recorded on the card nor told to the Dev Lead. Its `kind` says so to whoever sorts merge errors.
- */
-export class HeldRefusal extends ApiError {
-  readonly kind = "held";
-}
-
 /** How an attempt ended: merged into `into` (through `remote` on GitHub), or stopped on the conflicting `files`. */
 type Attempt =
   | { kind: "merged"; into: string; remote: GithubRemote | null }
   | { kind: "conflict"; into: string; files: string[] };
-
-/** What about the story, at the commit it is at, refused its merge (STORY-60). */
-export type StoryRefusalKind =
-  | "conflict"
-  | "conflictUnknown"
-  | "dirty"
-  | "github"
-  | "prClosed"
-  | "prElsewhere"
-  | "noPr";
-
-/**
- * A merge refused for the story's own reason at its commit: a conflict, work left uncommitted, or its PR (none, closed,
- * or GitHub refusing it). Auto-merge records these and tells the Dev Lead; any other refusal is a race or a passing
- * failure, which it looks at again later.
- */
-export class StoryRefusal extends ApiError {
-  readonly kind: StoryRefusalKind;
-  /** Why, as the story's card records it: the message, or for GitHub only its own reason (`githubReason`). */
-  readonly reason: string;
-  constructor(message: string, kind: StoryRefusalKind, reason: string = message) {
-    super(message);
-    this.kind = kind;
-    this.reason = reason;
-  }
-}
-
-/** Story `id`'s merge waits for `what`, said to a click and to a merge Featra tries again itself. */
-const waits = (what: Exclude<keyof typeof MERGE_RETRYING, "prBase">, id: string) =>
-  new GithubWait(MERGE_MESSAGES[what](id), MERGE_RETRYING[what](id));
 
 /** Whether story `id`'s session is running or waiting to run a turn, which Merge refuses (`MERGE_MESSAGES.working`). */
 export function sessionBusy(chats: Pick<ChatManager, "storySession" | "list">, dir: string, id: string): boolean {
@@ -202,14 +166,19 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   }
 
   /**
-   * The story of `pr`, which is merged, as merged into its feature. Throws unless the feature has the work: the PR may
-   * have gone into another branch (BUG-104). `pr` is null when it couldn't be read.
+   * The story of `pr`, which GitHub merged or was just asked to, as merged into its feature. Throws unless the feature
+   * has the work: the PR may have gone into another branch (BUG-104), or only wait in a merge queue (BUG-113). `pr` is
+   * null when it couldn't be read.
    */
   async function landed(r: Ready, id: string, pr: FoundPr | null, remote: GithubRemote): Promise<Attempt> {
-    const has = pr?.base === r.into || (await featureHas(git, r.top, remote.name, r.into, r.tip));
-    if (has) return { kind: "merged", into: r.into, remote };
-    if (has === null || pr?.base === undefined) throw waits("prUnread", id);
-    throw new StoryRefusal(MERGE_MESSAGES.prElsewhere(id, pr.base), "prElsewhere");
+    const merged = pr?.status.state === "merged";
+    const went = await whereWent(git, r.top, remote.name, r.into, merged ? pr : null, r.tip);
+    if (went === "arrived") return { kind: "merged", into: r.into, remote };
+    if (pr && !merged)
+      throw prStops(id, pr, r.into) ?? new QueuedWait(MERGE_MESSAGES.prQueued(id), MERGE_RETRYING.prQueued(id));
+    if (went === "unknown") throw waits("prUnread", id);
+    const why = MERGE_MESSAGES.prElsewhere(id, went.elsewhere);
+    throw new StoryRefusal(why, "prElsewhere", why, MERGE_FOR_AGENT.prElsewhere(id, went.elsewhere));
   }
 
   /** The story's PR merged on GitHub, at the commit its branch is at and its CI checked, into its feature only. */
@@ -224,10 +193,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const pr = await readPrAt(dir, r.card.pr, deps);
     if (!pr) throw waits("prUnread", id);
     if (pr.status.state === "merged") return landed(r, id, pr, remote);
-    if (pr.status.state === "closed") throw new StoryRefusal(MERGE_MESSAGES.prClosed(id), "prClosed");
-    if (pr.head === null || pr.base === undefined) throw waits("prUnread", id);
-    if (pr.base !== r.into)
-      throw new BaseWait(MERGE_MESSAGES.prBase(id, pr.base, r.into), MERGE_RETRYING.prBase(id, pr.base, r.into), false);
+    const stops = prStops(id, pr, r.into);
+    if (stops) throw stops;
+    if (pr.head === null) throw waits("prUnread", id);
     if (pr.head !== r.tip) throw new ApiError(MERGE_MESSAGES.stale(id));
     const route = routes.of(r.config, r.card.pr);
     if (route.via !== "github") throw githubNeeded(route.via === "none" ? route.need : "unchecked");

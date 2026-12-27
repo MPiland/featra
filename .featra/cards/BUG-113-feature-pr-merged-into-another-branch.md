@@ -30,18 +30,18 @@ feature's merge, and record the feature as accepted and Done though main doesn't
 
 ## Acceptance criteria
 
-- [ ] Merge, Approve and the merge after UAT don't merge a feature's PR that goes into another branch, and say to change
+- [x] Merge, Approve and the merge after UAT don't merge a feature's PR that goes into another branch, and say to change
       its base back
-- [ ] A feature whose PR was merged into another branch stays not Done, and its card and the Inbox say where it went
-- [ ] Its card offers Create PR then; the click opens a new one into main that replaces the old one, and Featra never
+- [x] A feature whose PR was merged into another branch stays not Done, and its card and the Inbox say where it went
+- [x] Its card offers Create PR then; the click opens a new one into main that replaces the old one, and Featra never
       opens it by itself
-- [ ] An Accept already given stays, and the feature becomes Done once main has the work, however it got there
-- [ ] A regression test with real git fails before the fix
+- [x] An Accept already given stays, and the feature becomes Done once main has the work, however it got there
+- [x] A regression test with real git fails before the fix
 
 ## Tasks
 
 - [x] Reproduce it, for an open PR and for a merged one
-- [ ] Tests against the real code
+- [x] Tests against the real code
 
 ## Notes
 
@@ -60,3 +60,27 @@ feature's merge, and record the feature as accepted and Done though main doesn't
 - **The user chose** a new PR to main once the PR was merged elsewhere (decisions.md, 2026-12-27).
 - Fix it in its own PR after #195, sharing the base checks made there for stories. The reproduction becomes the
   regression tests, with one for a feature accepted at UAT.
+
+**Fixed:**
+
+- Every read of a feature's PR is judged against the project's main branch (`feature-landing.ts`), with the check BUG-104
+  made for stories (`whereWent` in `merged-elsewhere.ts`). The rules are in ADR 0037.
+- Before the fix, 16 of the first 18 tests in `feature-pr-elsewhere.test.ts` failed; the other two are controls. They cover
+  an open and a merged PR, UAT, a restart, and a base changed while Featra merges.
+- The journey with the card and the Inbox is in `approve-feature.spec.ts`. Only CI runs it.
+- A Done bug's checks also took a feature's PR merged into any branch as merged. They now look at the branch
+  (`bug-plan.ts`). Nothing else that uses "merged" for a feature went by the PR alone.
+- Found in review of PR #195 and fixed here, for stories and features: with a GitHub merge queue, `gh pr merge` succeeds
+  once the PR is queued, and Featra took it as merged. It now needs GitHub to say merged, or the work in the branch
+  (`story-merge-queue.test.ts`, `feature-merge-queue.test.ts`). The queue is faked in the tests; it hasn't been tried on GitHub.
+- Also from that review: the Dev Lead was given the user's next step for a story's PR in the wrong branch. It is now told to
+  ask the user (`merge-agent-words.test.ts`). A feature's own messages don't reach the Dev Lead.
+
+**Limits:**
+
+- Commits are compared, so a squash of the other branch into main isn't seen as the feature's work.
+- If a PR leaves GitHub's merge queue without being merged, Featra doesn't say so. Merge to main or Approve can be
+  clicked again, and auto-merge asks again by itself.
+- For stories (BUG-104): emptying `pr` on a card by hand can let Featra open a second PR after a new commit. When the base
+  changed while auto-merge merged it, and the user then opens a new PR at the same commit, auto-merge doesn't go on by
+  itself; the user clicks Merge. "Told once" means once each time Featra runs.

@@ -79,7 +79,8 @@ export const cardMessage = (id: string, into: string) => `${id}: merged into ${i
 /**
  * Commits a merged card onto the local branch `into`, on top of `into` as GitHub has it now (which has the PR's merge
  * commit): a story's card on its feature branch (STORY-12), a feature's on main (STORY-14). How far ahead of GitHub that
- * leaves it (null when git couldn't count), else why not; nothing changes then.
+ * leaves it (null when git couldn't count), else why not; nothing changes then. `also` is a commit of the feature's
+ * branch to merge in with it, its card's last, when `into` has all of its work but that (BUG-113).
  */
 export async function cardOnBranch(
   git: MergeGit,
@@ -87,6 +88,7 @@ export async function cardOnBranch(
   remote: string,
   into: string,
   card: { path: string; text: string; id: string },
+  also?: string,
 ): Promise<string | { ahead: number | null }> {
   const remoteTip = await git.fetchTip(top, remote, into);
   const local = await git.commitOf(top, `refs/heads/${into}`);
@@ -96,6 +98,11 @@ export async function cardOnBranch(
     : (await git.isAncestor(top, remoteTip, local))
       ? [local]
       : [local, remoteTip];
+  if (also !== undefined) {
+    // Two parents are all a merge takes: it waits until the user has brought the two bases together.
+    if (parents.length > 1) return SETTLE_NOTES.feature(into);
+    parents.push(also);
+  }
   const message = cardMessage(card.id, into);
   const made = await git.mergeCommit(top, { parents, path: card.path, text: card.text, message });
   if ("conflicts" in made) return SETTLE_NOTES.feature(into);

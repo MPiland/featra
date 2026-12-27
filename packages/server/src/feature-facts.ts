@@ -20,8 +20,9 @@ import type { ChatManager } from "./chat-manager.ts";
 import { baseInTheWay } from "./feature-base.ts";
 import { leadOf } from "./feature-lead.ts";
 import type { FeatureChecksRunner } from "./feature-checks.ts";
+import type { Landing } from "./feature-landing.ts";
 import type { FeatureLook } from "./feature-look.ts";
-import { mergedFacts } from "./feature-seen.ts";
+import { landingFacts } from "./feature-seen.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { githubRemote } from "./github-detect.ts";
 import type { FoundPr, GithubPrDeps } from "./github-prs.ts";
@@ -33,7 +34,7 @@ export interface FeatureFactsDeps extends GithubPrDeps {
   git: MergeGit;
   chats: Pick<ChatManager, "notify" | "list">;
   checks: Pick<FeatureChecksRunner, "verdict" | "request">;
-  prs: Pick<FeaturePrs, "readNow">;
+  prs: Pick<FeaturePrs, "readNow" | "landing">;
   log: (message: string) => void;
 }
 
@@ -48,13 +49,6 @@ export interface Judged {
 }
 
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
-
-/** The PR fact: closed, merged at the commit the branch is at here (landed) or without it (merged), else open. */
-function prState(pr: FoundPr | null, tip: string): "open" | "closed" | "merged" | "landed" {
-  if (pr?.status.state === "closed") return "closed";
-  if (pr?.status.state === "merged") return pr.head === tip ? "landed" : "merged";
-  return "open";
-}
 
 export function createFeatureFacts(deps: FeatureFactsDeps) {
   const { git, chats, checks, prs, log } = deps;
@@ -128,18 +122,30 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     return checks.verdict(dir, look.card.id, look.tip, look.config.checkCommand);
   }
 
+  /** Where feature `look`'s PR, just read as `pr`, stands for its base; not known while the remote isn't either. */
+  async function landing(dir: string, look: FeatureLook, pr: FoundPr): Promise<Landing> {
+    const remote = await githubRemote(dir, deps.gitCommand);
+    return remote ? prs.landing(dir, look, remote.name, pr) : { pr: "unread" };
+  }
+
   return {
+    landing,
+
     /** What Merge to main waits on, read fresh, with GitHub when `routes` says it is usable. Pushes nothing. */
     async factsOf(dir: string, look: FeatureLook, routes: MergeRoutes): Promise<Judged> {
       const remote = routes.usable ? await githubRemote(dir, deps.gitCommand) : null;
       // Usable, yet its remote can't be read now: not known, never local.
       const lost: MergeRoute | null = routes.usable && !remote ? { via: "none", need: "unchecked" } : null;
       const route = lost ?? routes.of(look.config, look.card.pr);
-      const pr = remote && look.card.pr ? await prs.readNow(dir, look.card.id, look.card.pr) : null;
-      const prFact = !remote ? null : !look.card.pr ? "none" : prState(pr, look.tip);
+      const found = remote && look.card.pr ? await prs.readNow(dir, look.card.id, look.card.pr) : null;
+      const at: Landing = remote && found ? await prs.landing(dir, look, remote.name, found) : { pr: "unread" };
+      // One GitHub said too little of is as one it didn't give: its checks say so.
+      const pr = at.pr === "unread" ? null : found;
+      const prFact = !remote ? null : !look.card.pr ? "none" : at.pr === "unread" ? "open" : at.pr;
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
-      // Merged on GitHub at the branch's commit: the base has it, and nothing else counts (no notice to merge it in).
-      if (prFact === "landed") return { facts: mergedFacts(look, true), tip: look.tip, baseTip: local, route };
+      // The base has it already, or its PR isn't for the base: nothing else counts (no notice to merge the base in).
+      if (at.pr === "landed" || at.pr === "elsewhere" || at.pr === "retargeted")
+        return { facts: landingFacts(look, at), tip: look.tip, baseTip: local, route };
       const baseTip = (remote ? await git.fetchTip(look.top, remote.name, look.base) : null) ?? local;
       const behind = baseTip !== null && !(await git.isAncestor(look.top, baseTip, look.tip));
       const tree = behind && baseTip ? await git.mergeTree(look.top, baseTip, look.tip) : { tree: "" };

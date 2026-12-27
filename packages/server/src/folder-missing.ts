@@ -51,7 +51,7 @@ export class FolderMissing extends FolderWait {
 }
 
 /** What an agent is told of `err`, else null when it is told the same as the user. */
-export const agentWords = (err: unknown): string | null => (err instanceof FolderWait ? err.forAgent : null);
+export const agentWords = (err: unknown): string | null => (err instanceof ApiError ? err.forAgent : null);
 
 /** Throws `err`, in the agent's words. */
 export function inAgentWords(err: unknown): never {
