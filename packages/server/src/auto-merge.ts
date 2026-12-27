@@ -105,9 +105,10 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
       // folder may wait for good, as after a merge that conflicted, so the Dev Lead is told too (BUG-98).
       if (waits.stopped(dir, story.id, err, story.head)) {
         log(`${story.id} didn't merge on its own: ${err.retrying}`);
-        const summary = notMergedSummary(story.into, err.retrying);
-        if (err instanceof FolderWait && lead)
+        if (err instanceof FolderWait && lead) {
+          const summary = notMergedSummary(story.into, err.forAgent);
           tellLead(chats, log, lead, { story: story.id, outcome: "not merged", summary });
+        }
       }
     } else {
       waits.answered(dir);

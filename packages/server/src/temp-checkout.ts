@@ -9,6 +9,7 @@ import { lstat, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { errorMessage } from "@featra/work-format";
+import { listWorktrees } from "./git-run.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { isGone } from "./nested-repos.ts";
 import { samePath } from "./same-path.ts";
@@ -107,7 +108,7 @@ export async function removeCheckout(git: MergeGit, checkout: TempCheckout | nul
 
 /** The folders of `dir`'s repository's worktrees named after one of `prefixes`, as `git worktree list` gives them. */
 async function checkoutsNamed(git: MergeGit, dir: string, prefixes: readonly string[]): Promise<string[]> {
-  const listed = await git.git(dir, ["worktree", "list", "--porcelain"]);
+  const listed = await listWorktrees(git.git, dir);
   if (listed.code !== 0) return [];
   return worktreeFolders(listed.stdout).filter((folder) => prefixes.some((p) => basename(folder).startsWith(p)));
 }

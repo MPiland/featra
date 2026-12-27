@@ -9,6 +9,7 @@ import {
   applyReport,
   checksApply,
   DESIGN_REVIEW_ERRORS,
+  REPORT_CARD_GONE,
   designReviewOn,
   draftAuthor,
   reportAuthError,
@@ -30,9 +31,11 @@ import type { Scan } from "./work-scan.ts";
 
 export const REPORT_MESSAGES = {
   noOwn: "Say which card to update, as `card`.",
-  gone: "That card is gone.",
+  gone: REPORT_CARD_GONE,
   /** The agent's words: the user's own "Check out ..." is for the card pane, which an agent can't act on. */
   noCopy: (id: string) => `${id} has no working copy yet. Start it with spawn_session.`,
+  /** Not the command that has git forget the worktree, as the user is given: that is theirs to decide (BUG-102). */
+  folderMissing: (id: string, folder: string) => `${id}'s folder ${folder} is missing. Ask the user to bring it back.`,
   worktreeGone: (id: string) => `${id}'s worktree is gone, so this session can no longer update it.`,
   missing: (path: string) => `${path} isn't there: write the file in your worktree first.`,
   notFile: (path: string) => `${path} isn't a plain file.`,
@@ -73,14 +76,18 @@ export async function reportCard(
   const id = card ?? who.story;
   if (id === null) throw new ApiError(REPORT_MESSAGES.noOwn);
   const scan = await scanDir(dir);
-  const found = ownedIn(scan, id);
-  if (!scan || !found) throw new ApiError(REPORT_MESSAGES.gone);
   const denied = reportAuthError(
     { ...who, leads: (story) => leads?.(dir, story) ?? [] },
     id,
-    scan.resolution.cards.map((c) => c.card),
+    scan?.resolution.cards.map((c) => c.card) ?? [],
   );
+  // The card mostly isn't shown while its own copy is away, so whose it is can't be told: this is said then too (BUG-107).
+  const away = scan?.away.get(id);
+  if (away !== undefined && (denied === null || denied === REPORT_MESSAGES.gone))
+    throw new ApiError(REPORT_MESSAGES.folderMissing(id, away));
   if (denied !== null) throw new ApiError(denied);
+  const found = ownedIn(scan, id);
+  if (!scan || !found) throw new ApiError(REPORT_MESSAGES.gone);
   const view = cardViewIn(scan, id);
   // A story session writes through its own worktree: once that is gone (the card is owned elsewhere), it is refused.
   if (who.story !== null && (!found.root || cwd === undefined || !samePath(found.root, cwd))) {
