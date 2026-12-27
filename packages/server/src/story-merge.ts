@@ -60,6 +60,8 @@ export interface StoryMergeDeps extends GithubPrDeps {
   ending?: StoryEnding;
   /** Whether Featra is opening story `id`'s PR, or will once it has asked GitHub again (story-prs.ts). */
   prComing?: (dir: string, id: string) => boolean;
+  /** Whether story `id`'s PR is being opened now: no merge of it starts meanwhile, on GitHub or here (BUG-97). */
+  prOpening?: (dir: string, id: string) => boolean;
   /** Featra merged story `id`'s PR on GitHub: its PR state is read again soon, not at the next poll (FEAT-8 review). */
   onGithubMerge?: (dir: string, id: string) => Promise<void>;
   /** Where what a merge outside Featra left is said (BUG-94): the Inbox. */
@@ -230,6 +232,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
    */
   const merge = (dir: string, id: string, options: MergeOptions = {}): Promise<MergeResult> =>
     ending.hold(dir, id, "merge", async () => {
+      if (deps.prOpening?.(dir, id)) throw waits("prOpening", id);
       const routes = await mergeRoutes(settings, dir);
       const attempt = await (routes.usable ? mergeOnGithub : mergeLocally)(dir, id, options, routes);
       if (attempt.kind === "conflict") {

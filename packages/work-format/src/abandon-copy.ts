@@ -3,6 +3,7 @@
  * reads them without them. Short, sentence case.
  */
 import { fileList } from "./merge-copy.ts";
+import { httpsLink, prLabel } from "./prs-types.ts";
 import { isRecord } from "./utils/guards.ts";
 
 /** What Abandon would lose or change, as the user is warned before confirming it. */
@@ -18,6 +19,8 @@ export interface AbandonWarning {
   unpushed: string[];
   /** The open PR that Abandon closes, as its URL; null when there is none. */
   pr: string | null;
+  /** The card's PR when Featra can't close it, as when `gh` is signed out, so it may stay open; else null (BUG-97). */
+  prLeft: string | null;
   /** The story's branch, removed here and from `remotes`; null when it has none. */
   branch: string | null;
   /** The remotes whose copy of the branch is deleted. */
@@ -28,13 +31,7 @@ export interface AbandonWarning {
 
 /** Whether the warning names anything that would be lost or closed, so it needs more than a plain question. */
 export const atRisk = (w: AbandonWarning): boolean =>
-  w.files.length > 0 || w.nested.length > 0 || w.unpushed.length > 0 || w.pr !== null;
-
-/** `#12` for a PR's URL, else the URL. */
-const prLabel = (url: string) => {
-  const n = /\/pull\/(\d+)$/.exec(url)?.[1];
-  return n ? `#${n}` : url;
-};
+  w.files.length > 0 || w.nested.length > 0 || w.unpushed.length > 0 || w.pr !== null || w.prLeft !== null;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -52,6 +49,11 @@ export const ABANDON_COPY = {
   unpushed: (commits: readonly string[]) =>
     `${plural(commits.length, "commit", "commits")} only on this branch: ${fileList(commits)}`,
   pr: (url: string) => `PR ${prLabel(url)} closes`,
+  /** What follows the PR's link in the warning. True too when GitHub closes it because its branch was deleted. */
+  mayStay: "may stay open on GitHub, as Featra can't close it now.",
+  /** Said again once the story is abandoned. */
+  leftOpen: (url: string) =>
+    `PR ${prLabel(url)} may still be open on GitHub. Close it there${httpsLink(url) ? `: ${url}` : "."}`,
   /** What always goes: the story's folder (its worktree) and the branch, here and on the remotes that have it. */
   removes: (branch: string, remotes: readonly string[]) =>
     remotes.length > 0
@@ -64,7 +66,7 @@ export const ABANDON_COPY = {
   cancel: "Cancel",
 } as const;
 
-/** The lines of the warning, in order: what would be lost, then what always goes. */
+/** The lines of the warning, in order: what would be lost, then what always goes. `prLeft` is shown apart, as a link. */
 export function warningLines(w: AbandonWarning): { risks: string[]; removes: string } {
   const risks = [
     ...(w.files.length > 0 ? [ABANDON_COPY.files(w.files)] : []),
@@ -86,9 +88,10 @@ export function normalizeAbandonWarning(raw: unknown): AbandonWarning | null {
   const unpushed = texts(raw.unpushed);
   const remotes = texts(raw.remotes);
   const pr = typeof raw.pr === "string" ? raw.pr : null;
+  const prLeft = typeof raw.prLeft === "string" ? raw.prLeft : null;
   const branch = typeof raw.branch === "string" ? raw.branch : null;
   if (!files || !nested || !unpushed || !remotes || typeof raw.token !== "string") return null;
-  return { files, nested, unpushed, pr, branch, remotes, token: raw.token };
+  return { files, nested, unpushed, pr, prLeft, branch, remotes, token: raw.token };
 }
 
 /** `story.abandon`'s params: the story, whether its card is kept as Cancelled, and the warning's token. */

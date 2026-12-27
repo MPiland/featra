@@ -14,8 +14,17 @@ import {
   type CardPr,
   type PrStatus,
 } from "@featra/work-format";
-import { githubRemote } from "./github-detect.ts";
-import { createPr, openPrFor, pushStory, readPrAt, PR_NOTES, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
+import { readGithubRemote } from "./github-detect.ts";
+import {
+  createPr,
+  openPrFor,
+  pushStory,
+  readPrAt,
+  thrownNote,
+  PR_NOTES,
+  type FoundPr,
+  type GithubPrDeps,
+} from "./github-prs.ts";
 import type { CardLane } from "./card-lane.ts";
 import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -48,7 +57,8 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
 
   /** Pushes the feature's branch, never forced, and adopts or opens its PR into the base; the PR, or why not. */
   async function openFor(dir: string, look: FeatureLook): Promise<FoundPr | string> {
-    const remote = await githubRemote(dir, deps.gitCommand);
+    const remote = await readGithubRemote(dir, deps.gitCommand);
+    if (remote === undefined) return PR_NOTES.remotes;
     if (!remote) return GITHUB_COPY.noRemote;
     const pushed = await pushStory(look.top, remote, look.base, look.branch, deps);
     if (pushed !== null) return pushed;
@@ -68,7 +78,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     try {
       pr = await openFor(dir, look);
     } catch (err) {
-      pr = `${PR_NOTES.open}: ${err instanceof Error ? err.message : String(err)}`;
+      pr = thrownNote(PR_NOTES.open, err, look.card.id, deps.log);
     }
     opening.delete(key);
     if (typeof pr === "string") notes.set(key, pr);

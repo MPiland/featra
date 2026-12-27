@@ -7,6 +7,7 @@ import { checksWhere } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { CiProven } from "./ci-proven.ts";
+import type { Run } from "./git-run.ts";
 import { githubRemote } from "./github-detect.ts";
 import { pushStory, readPrAt, PR_NOTES, type GithubPrDeps } from "./github-prs.ts";
 import { pushNeed, UNVERIFY } from "./pr-ci.ts";
@@ -26,6 +27,12 @@ export interface PrPushDeps {
   headMoved: CiProven["headMoved"];
   /** Reads `dir`'s PRs again soon. */
   readSoon: (dir: string) => void;
+}
+
+/** How a push reaches the remote while the story's PR is opened: it can be stopped then, and says nothing once it was. */
+export interface PushReach {
+  run: (dir: string, args: string[]) => Promise<Run>;
+  stopped: () => boolean;
 }
 
 export function createPrPush({
@@ -49,7 +56,7 @@ export function createPrPush({
   }
 
   /** Pushes story `id`'s branch to its PR; Verified given for an older commit goes first, when checks run in CI. */
-  async function pushAgain(dir: string, id: string) {
+  async function pushAgain(dir: string, id: string, reach?: PushReach) {
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return;
@@ -66,7 +73,8 @@ export function createPrPush({
       await evidence(dir, id, UNVERIFY);
       await headMoved(dir, card, scan.collected.config);
     }
-    const note = await pushStory(found.root, remote, baseOf(scan, card), card.branch, git);
+    const note = await pushStory(found.root, remote, baseOf(scan, card), card.branch, git, reach?.run);
+    if (reach?.stopped()) return;
     if (note === null) notes.delete(keyOf(dir, id));
     else notes.set(keyOf(dir, id), note);
     await shown(dir);

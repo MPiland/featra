@@ -20,6 +20,7 @@ export const MERGE_RETRYING = {
   unread: (id: string) => `Couldn't read ${id}'s checks. Trying again.`,
   prUnread: (id: string) => `Couldn't read ${id}'s PR. Trying again.`,
   prComing: (id: string) => `${id}'s PR isn't open yet. Trying again.`,
+  prOpening: (id: string) => `Waiting for ${id}'s PR to open.`,
 } as const;
 
 /** The Inbox item of a story whose PR was merged on GitHub outside Featra (BUG-94, BUG-100). */
