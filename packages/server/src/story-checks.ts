@@ -25,11 +25,12 @@ import { ownedIn } from "./card-actions.ts";
 import { recordEvidence } from "./check-evidence.ts";
 import { locationKey } from "./collect.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
+import { createHeldChecks } from "./checks-held.ts";
 import { blankChecks as blank, createCheckRequests, keyOf, type Execute, type Reviewed } from "./check-requests.ts";
 import type { RunResult } from "./check-run.ts";
 import { cardRuns, createCommandRunner, type CommandRunner } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
-import type { Timers } from "./inbox.ts";
+import { systemTimers, type Timers } from "./inbox.ts";
 import { LINKED_NOTES, runLinkedTests } from "./linked-tests.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { Scan } from "./work-scan.ts";
@@ -49,6 +50,8 @@ export interface StoryChecksDeps {
   timeoutMs?: number;
   /** The timers a command's run limit waits on; the real ones by default. */
   checkTimers?: Timers;
+  /** The timers GitHub is asked again on while it isn't known where checks run; the real ones by default. */
+  timers?: Timers;
   gitCommand?: string;
   /** The commands' runner, shared with a bug's checks so `limit` holds across both; one of its own by default. */
   runner?: CommandRunner;
@@ -134,11 +137,13 @@ export function createStoryChecks({
   limit = 2,
   timeoutMs,
   checkTimers,
+  timers = systemTimers(),
   gitCommand,
   runner = createCommandRunner(limit, timeoutMs, checkTimers),
 }: StoryChecksDeps) {
   const requests = createCheckRequests(scanDir, log, "Checks");
   const { states, slots, show, request } = requests;
+  const held = createHeldChecks({ settings, timers, log, request });
   /** The commit each story's last recorded run checked: what its evidence is for (STORY-12). */
   const checked = new Map<string, string>();
 
@@ -147,15 +152,28 @@ export function createStoryChecks({
     recordEvidence({ scan: scanDir, lane, now, gitCommand }, dir, id, outcome);
 
   /** One run: null when it ran, else why not. The result is written only if nothing newer was asked for meanwhile. */
-  const execute: Execute = async (dir, id, { stale, signal, supersededWhen }) => {
+  const execute: Execute = async (dir, id, { stale, asked, signal, supersededWhen }) => {
     // A newer run of the story makes this one's result worthless: its commands stop at once (BUG-78).
     supersededWhen(() => true);
+    held.started(dir, id);
     const scan = await scanDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
     if (!scan || !config || !found?.root || found.owned.owner.kind !== "worktree") return CHECK_NOTES.gone;
     if (!checksApply(found.owned.card, config)) return CHECK_NOTES.gone;
-    if (checksWhere(config, await settings.github(dir)) !== "local") return CHECK_NOTES.ci;
+    const where = checksWhere(config, await settings.github(dir));
+    if (where === "ci") {
+      // Its card no longer waits for an answer, and CI is what checks it.
+      if (states.get(keyOf(dir, id))?.idle === CHECKS_COPY.whereUnknown) {
+        states.delete(keyOf(dir, id));
+        await scanDir(dir);
+      }
+      return CHECK_NOTES.ci;
+    }
+    if (where === null) {
+      if (held.hold(dir, id, asked)) await show(dir, id, { ...blank(), idle: CHECKS_COPY.whereUnknown });
+      return null;
+    }
     const trusted = await trustedChecks(settings, dir, config);
     if (trusted.command === null) {
       await show(dir, id, { ...blank(), idle: trusted.idle });
@@ -179,7 +197,18 @@ export function createStoryChecks({
 
   requests.runs(execute);
 
-  const projects = watchProjects(allowed, (dir) => requests.watch(dir, observe, reviewed), log, "Checks");
+  async function watchProject(dir: string) {
+    held.serve(dir);
+    const stop = await requests.watch(dir, observe, (scan) => {
+      held.saw(dir, scan);
+      return reviewed(scan);
+    });
+    return () => {
+      stop();
+      held.forget(dir);
+    };
+  }
+  const projects = watchProjects(allowed, watchProject, log, "Checks");
   return {
     /** What the card pane shows of story `id`'s checks, or undefined before any run or idle note. */
     checksFor: (dir: string, id: string): CardChecks | undefined => states.get(keyOf(dir, id)),
@@ -203,10 +232,14 @@ export function createStoryChecks({
     },
 
     /** Waits for the runs in flight. */
-    idle: requests.idle,
+    async idle() {
+      await held.idle();
+      await requests.idle();
+    },
 
     close() {
       requests.close();
+      held.close();
       projects.close();
       runner.cancel();
     },

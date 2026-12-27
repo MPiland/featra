@@ -41,7 +41,7 @@ export interface PrStartOptions {
   remoteName?: string;
   /** How long `gh` may take; none by default (`FAKE_GH_TIMEOUT_MS`). */
   ghTimeoutMs?: number;
-  /** The time limits of what Featra sends by itself; the server's own by default. */
+  /** The time limits of what opening a PR sends; the server's own by default. */
   limits?: RemoteLimits;
 }
 

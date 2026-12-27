@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { evidenceState, FEATURE_END_MESSAGES, GITHUB_COPY } from "@featra/work-format";
 import { SETTLE_NOTES } from "../src/merge-settle.ts";
+import { REFUSED_COPY } from "../src/remote-refusal.ts";
 import { card, cardPath } from "./card-repo.ts";
 import { checkRun } from "./fake-gh.ts";
 import { FEATURE_BRANCH, featureWorld, LEAD, PR } from "./feature-end-world.ts";
@@ -163,7 +164,8 @@ describe("what a failure leaves (review Should-fix 5)", () => {
     // STORY-70 opens a finished feature's PR on its own; Create PR is the retry once that failed. So it fails once here,
     // and then, while GitHub opens the PR, the feature branch can't be read: Create PR's card write fails.
     await w.start({ ...ci, gh: { ...ci.gh, createFails: "GitHub is down" } });
-    expect(w.features.prState(dir(), ID)?.note).toMatch(/GitHub is down/);
+    // Spec change (BUG-97): in plain words, no longer the line gh printed.
+    expect(w.features.prState(dir(), ID)?.note).toBe(`Couldn't open the PR. ${REFUSED_COPY.other}`);
     await w.gh.change((s) => {
       s.createFails = undefined;
       s.whileCreating = { file: ref(), text: `${"0".repeat(40)}\n` };

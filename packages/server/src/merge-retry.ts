@@ -1,7 +1,7 @@
 /**
  * Tries a project's merges again after one waited, for GitHub (BUG-92) or for something unfinished in a story's folder
- * (BUG-98): 15 seconds later, then twice as long each time, up to two minutes; every two minutes while the user has
- * something to do first, such as signing in.
+ * (BUG-98), or was refused for something that passes (BUG-97): 15 seconds later, then twice as long each time, up to
+ * two minutes; every two minutes while the user has something to do first, such as signing in.
  * What stops a story is said once for each reason at each commit, not at every try.
  */
 import type { Timers } from "./inbox.ts";
@@ -32,7 +32,7 @@ export function createMergeRetry(timers: Timers, again: (dir: string) => void) {
 
   return {
     /** Story `id`'s merge waits: it is tried again later. Whether `why` is news at commit `at`. */
-    stopped(dir: string, id: string, why: MergeWait, at: string | null): boolean {
+    stopped(dir: string, id: string, why: Pick<MergeWait, "retrying" | "passes">, at: string | null): boolean {
       const key = keyOf(dir, id);
       const before = said.get(key);
       const reasons = before?.at === at ? before.reasons : new Set<string>();

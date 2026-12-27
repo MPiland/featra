@@ -7,7 +7,7 @@
  * still finishes, and counts for nothing. Checkouts a run left behind go when their project opens.
  */
 import { CHECKS_COPY, toIso, type CardChecks, type FeatureChecks, type ProjectConfig } from "@featra/work-format";
-import { CHECKS_FAILED } from "./check-requests.ts";
+import { checksFailed } from "./check-requests.ts";
 import { RUN_TIMEOUT_MS, type RunControl } from "./check-run.ts";
 import { limitedRun, runLimitMs } from "./check-runner.ts";
 import type { CheckSettings } from "./check-settings.ts";
@@ -101,11 +101,10 @@ export function createFeatureChecks(deps: FeatureChecksDeps) {
     if (config.checkCommand !== null) start(dir, id, tip, config.checkCommand);
     const run = execute(dir, id, top, tip, config)
       .catch((err: unknown) => {
-        const why = err instanceof Error ? err.message : String(err);
-        log(`Checks for ${id} failed: ${why}`);
+        const note = checksFailed(`Checks for ${id}`, err, log);
         // A run that threw must not leave the card saying it is still running.
         const last = kept.get(key)?.checks.last ?? null;
-        const checks = { running: false, idle: null, last, failedAcs: [], note: `${CHECKS_FAILED}${why}` };
+        const checks = { running: false, idle: null, last, failedAcs: [], note };
         kept.set(key, { tip: "", command: null, checks, noCommand: false });
         changed(dir, id);
       })

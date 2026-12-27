@@ -75,6 +75,8 @@ export interface FakeGhState {
   listFails?: string;
   /** When set, opening a PR fails with this message. */
   createFails?: string;
+  /** GitHub's answer to the PR that `createFails`, which `gh api` prints on standard output. */
+  createAnswer?: unknown;
   /** The bare repository that stands in for GitHub's copy: a PR's head commit is its branch's tip there. */
   remote?: string;
   /** A file written while the PR opens, as a user editing the card meanwhile would. */

@@ -49,17 +49,21 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
 - **What Featra sends by itself is checked late, limited and silent (BUG-97).** Whether the story is still owed its PR is
   read from the card and the settings again just before each push and before the PR is opened, and an open PR into the
   right branch goes on the card before any push. `git ls-remote` may take 1 minute and a push 30, as the project's own
-  pre-push hook runs in it. Git may show no prompt and no sign-in window. A push the user clicks for has neither
-  restriction. The project's PRs are read meanwhile, and removing the project ends its pushes.
+  pre-push hook runs in it. Git may show no prompt and no sign-in window. After Create PR's click it may, so both may
+  take 30 minutes then. The project's PRs are read meanwhile, and removing the project ends its pushes.
 - **A failure waits longer each time (BUG-97).** After a try that opened no PR, the next for the same commit waits 1
-  minute, then 2, 4 and so on up to 30, in memory only. A new commit, Create PR, the story leaving review, or GitHub
-  becoming usable again starts afresh.
+  minute, then 2, 4 and so on up to 30, in memory only. A new commit, Create PR, the story leaving review or being
+  put on hold, or GitHub becoming usable again starts afresh.
 - **Opening a PR and ending the story don't run together (BUG-97).** Abandon stops an opening, its push with
   the processes it started included, and looks again once it has ended. A PR being created at that moment is let finish,
   so that Abandon sees it. Merge is refused as a wait until the PR is on the card, and says so, and an owed PR waits
   for a merge under way.
 - **Abandoning signed out warns and goes on (BUG-97).** When GitHub is known not to be usable, Abandon names the card's PR
   as one that may stay open, before and after. Only unknown refuses.
+- **Checks wait while it isn't known where they run (BUG-97).** Neither a story's nor a bug's checks run here on a guess.
+  GitHub is asked again after 15 s, then less often, up to 2 minutes. Each card held starts once when it answers or the
+  user chooses a place, whatever else asked for it meanwhile. A project with no GitHub remote or no workflows is known
+  to check here, so it never waits.
 
 ## Consequences
 
@@ -72,7 +76,8 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
 - A token GitHub refused reads as "Couldn't check GitHub", not as signed out. Project settings say the same.
 - **Limit:** signed out, with checks here and a PR on GitHub that the story's card doesn't have, the story merges here.
   Featra can't know about that PR.
-- Evidence outside a merge still takes unknown visibility for this computer (BUG-97). It can't merge anything wrongly.
 - An owed PR that keeps failing costs a few calls and a push at most every 30 minutes in the end. Turning the setting
   off, holding the story or moving it out of review stops them.
 - A story can't be merged while its push hangs, for up to 30 minutes. Abandoning it ends the push at once.
+- **Limit:** checks held when Featra closes don't start by themselves after a restart, as no check does. Run checks
+  starts them.

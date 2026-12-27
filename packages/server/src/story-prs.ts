@@ -217,12 +217,14 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       if (before && before.minutes !== next.minutes) poller.reschedule(dir);
       for (const story of next.stories) {
         // Someone gave it a PR: why Featra opened none is no longer so.
-        const gotOne = story.pr && before?.stories.some((s) => s.id === story.id && !s.pr);
-        if (gotOne && !opening.has(dir, story.id)) notes.delete(keyOf(dir, story.id));
-        if (story.inReview) continue;
+        const was = before?.stories.find((s) => s.id === story.id);
+        if (story.pr && was && !was.pr) notes.delete(keyOf(dir, story.id));
+        // One that is owed none now, such as one put on hold, starts afresh when it is owed one again.
+        const owedNone = !story.pr && was?.owed === true && !story.owed;
+        if (story.inReview && !owedNone) continue;
         notes.delete(keyOf(dir, story.id));
         opening.afresh(dir, story.id);
-        github.settlePush(dir, story.id);
+        if (!story.inReview) github.settlePush(dir, story.id);
       }
       // A move into review opens a PR, or pushes again, at once. Any other story owed a PR gets it at the next read.
       for (const story of movedToReview(next)) {

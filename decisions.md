@@ -5821,3 +5821,11 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   starts.** This replaces STORY-11's rule that only a move into review after the start opens a PR. Only with "open story
   PRs" on. A story that is done, abandoned, on hold or merged gets none, nor does one whose PR was closed or merged on
   GitHub at the same commit: Create PR still opens one.
+- **Checks held back (with the Dev Lead).** While Featra can't tell whether checks run in CI, a story's and a bug's wait
+  instead of running here, and start once when GitHub answers or the user chooses a place. What is held isn't stored:
+  after a restart Run checks starts it, as for any story already in review.
+- **What git or GitHub refused, on a PR's note (with the Dev Lead).** The note gives the reason and the way out in plain
+  words for the cases a user meets: sign-in, single sign-on, access, repository not found or archived, no connection,
+  rate limit, a rule, a hook, a branch that moved on. Anything else is one general sentence. What the tool printed goes to
+  the log only, its last 4,000 characters at most, without passwords and tokens. Git's messages are matched in English: in
+  another language the general sentence shows.

@@ -14,26 +14,31 @@ export interface RemoteLimits {
   pushMs: number;
 }
 
-/** The limits of what Featra sends by itself: a pre-push hook may run the project's whole test suite. */
-export const OWN_LIMITS: RemoteLimits = { askMs: 60_000, pushMs: 30 * 60_000 };
+/** The limits of what opens a PR: a pre-push hook may run the project's whole test suite. */
+export const OPENING_LIMITS: RemoteLimits = { askMs: 60_000, pushMs: 30 * 60_000 };
 
 export interface RemoteOptions {
   /** Kills git when it aborts. */
   signal: AbortSignal;
-  /** For what Featra runs by itself: its time limits. Such a git asks nobody anything (`NO_PROMPTS`). */
-  own?: RemoteLimits;
+  limits: RemoteLimits;
+  /** Whether git may ask the user something, such as to sign in: not in what Featra sends by itself (`NO_PROMPTS`). */
+  prompts: boolean;
 }
+
+/** How what git says begins when it was killed for taking too long: Featra's own words, not git's. */
+export const TOOK_TOO_LONG = "it took more than ";
 
 const said = (ms: number) => (ms < 60_000 ? `${ms} ms` : ms === 60_000 ? "a minute" : `${ms / 60_000} minutes`);
 
 /** Runs `git <args>` in `dir`. A stopped one, or one past its time, resolves as failed; one that can't start rejects. */
-export function runRemote(command: string, dir: string, args: string[], { signal, own }: RemoteOptions): Promise<Run> {
+export function runRemote(command: string, dir: string, args: string[], options: RemoteOptions): Promise<Run> {
+  const { signal, limits, prompts } = options;
   return new Promise<Run>((resolve, reject) => {
     const stopped: Run = { code: 1, stdout: "", stderr: "" };
     if (signal.aborted) return resolve(stopped);
     const child = spawn(command, args, {
       cwd: dir,
-      env: { ...gitEnv(), ...(own ? NO_PROMPTS : {}) },
+      env: { ...gitEnv(), ...(prompts ? {} : NO_PROMPTS) },
       windowsHide: true,
       // The leader of its own group, so its children are killed with it (`killTree`).
       detached: process.platform !== "win32",
@@ -62,10 +67,8 @@ export function runRemote(command: string, dir: string, args: string[], { signal
     };
     const stop = () => end(stopped);
     signal.addEventListener("abort", stop, { once: true });
-    if (own) {
-      const ms = args[0] === "push" ? own.pushMs : own.askMs;
-      timer = setTimeout(() => end({ ...stopped, stderr: `it took more than ${said(ms)}.` }), ms);
-    }
+    const ms = args[0] === "push" ? limits.pushMs : limits.askMs;
+    timer = setTimeout(() => end({ ...stopped, stderr: `${TOOK_TOO_LONG}${said(ms)}.` }), ms);
     child.on("error", (err) => settle(() => reject(spawnError(err, dir))));
     child.on("exit", () => {
       exited = true;
