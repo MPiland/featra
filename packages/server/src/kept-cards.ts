@@ -48,14 +48,15 @@ export async function keepingCards<T>(folder: string, remove: () => Promise<T>):
 /** The cards, by file name, that a folder had when its removal began; none for a folder no removal touched. */
 export type KeptCards = (folder: string) => ReadonlyMap<string, string>;
 
-const NONE: ReadonlyMap<string, string> = new Map();
-
 /** Runs `scan` with the cards of each worktree removed at any time while it runs. */
 export async function besideRemovals<T>(scan: (kept: KeptCards) => Promise<T>): Promise<T> {
   const seen = new Set(running);
   scans.add(seen);
   try {
-    return await scan((folder) => [...seen].findLast((r) => samePath(r.folder, folder))?.cards ?? NONE);
+    // Of every removal of the folder: one that began beside another may have found the cards gone. The latest text wins.
+    return await scan(
+      (folder) => new Map([...seen].filter((r) => samePath(r.folder, folder)).flatMap((r) => Array.from(r.cards))),
+    );
   } finally {
     scans.delete(seen);
   }

@@ -292,6 +292,11 @@ describe("who may update which card", () => {
 
   it("refuses a card that isn't there", () => {
     expect(reportAuthError({ chat: "lead", story: null }, "STORY-99", cards)).toBe("That card is gone.");
+    expect(reportAuthError({ chat: "s10", story: "STORY-10" }, "STORY-10", [])).toBe("That card is gone.");
+    // Another session's card is refused without the card.
+    expect(reportAuthError({ chat: "s10", story: "STORY-10" }, "STORY-99", cards)).toBe(
+      "A story session can update only its own card, STORY-10.",
+    );
   });
 
   it("refuses the Dev Lead while its feature is a draft awaiting review", () => {

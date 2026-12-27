@@ -4,7 +4,7 @@
  * are fakes, and the fake keeps the real manager's refusals.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CHAT_MESSAGES, parseCard, serializeCard, type Card, type DraftInput } from "@featra/work-format";
@@ -17,6 +17,7 @@ import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { until } from "./until.ts";
 import { card, cardRepo, type CardRepo } from "./card-repo.ts";
+import { missing, move } from "./missing-folder.ts";
 
 let scanner: ReturnType<typeof createScanner>;
 let writer: DraftWriter;
@@ -131,6 +132,22 @@ describe("sending a draft back", () => {
     await expect(sendBack.sendBack(repo.main, feature, "x")).rejects.toThrow(SEND_BACK_MESSAGES.notDraft(feature));
     await expect(sendBack.sendBack(repo.main, "FEAT-99", "x")).rejects.toThrow(SEND_BACK_MESSAGES.gone);
     expect(sent).toEqual([]);
+  });
+
+  it.each([
+    { copy: "main's copy still shows", committed: false },
+    { copy: "no copy of it shows", committed: true },
+  ])("names the folder when the draft's worktree is missing and $copy (BUG-107)", async ({ committed }) => {
+    const feature = await draftFeature();
+    const tree = repo.worktree(`feature/${feature.slice("FEAT-".length)}-shaping`, "shaping");
+    const name = (await readdir(dir())).find((f) => f.startsWith(`${feature}-`)) ?? "";
+    await writeFile(join(tree, ".featra", "cards", name), await readFile(join(dir(), name)));
+    if (committed) repo.commit(tree, "take the draft");
+    await move(tree, join(repo.root, "away"));
+    await expect(sendBack.sendBack(repo.main, feature, "Too big.")).rejects.toMatchObject({ message: missing(tree) });
+    expect(sent).toEqual([]);
+    await move(join(repo.root, "away"), tree);
+    await expect(sendBack.sendBack(repo.main, feature, "Too big.")).resolves.toEqual({ recorded: true });
   });
 
   it("does not block the agent's next revision (the user-edit guard ignores a send-back)", async () => {

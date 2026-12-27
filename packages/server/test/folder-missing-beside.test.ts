@@ -9,7 +9,7 @@ import { isMerged, notMergedOf, OUTSIDE_COPY } from "@featra/work-format";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { MINUTE } from "./manual-clock.ts";
 import { mergeOutside } from "./merge-outside.ts";
-import { missing, move } from "./missing-folder.ts";
+import { missing, missingForAgent, move } from "./missing-folder.ts";
 import { FEATURE_BRANCH, LEAD } from "./story-merge-world.ts";
 import { until } from "./until.ts";
 
@@ -51,7 +51,7 @@ describe("auto-merge of a story whose own folder is missing", () => {
     m.running = false;
     m.chatsChanged();
     await until(() => m.notices.length > 0);
-    const summary = `${FEATURE_BRANCH}, on its own. ${missing(w.tree)}`;
+    const summary = `${FEATURE_BRANCH}, on its own. ${missingForAgent(w.tree)}`;
     const told = { chat: LEAD, notice: { story: "STORY-1", outcome: "not merged", summary } };
     for (let i = 0; i < 3; i++) {
       w.clock.advance(2 * MINUTE);

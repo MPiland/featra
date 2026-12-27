@@ -120,6 +120,12 @@ const DENIED = /: Permission denied[ \t\r]*$/m;
 /** What git says when a ref isn't at the commit it was to move from: that is final. */
 const MOVED = /but expected|reference already exists/i;
 
+/**
+ * A file of a worktree's registration that git couldn't read, as it names it in every language: its path, then the
+ * system's reason after a colon. Some put words of their own between the two, as Turkish and Japanese do.
+ */
+const REGISTRATION_UNREAD = /worktrees[/\\][^/\\\n]+[/\\](?:commondir|locked)(?![\w./\\-])[^\n]*: /;
+
 /** Where the git command in `args` is, after any `-c <key=value>` and `-C <dir>`. */
 function commandAt(args: readonly string[]): number {
   let at = 0;
@@ -133,6 +139,14 @@ const commandOf = (args: readonly string[]): string => args[commandAt(args)] ?? 
 /** Git's own words, in English, once a `worktree remove` has begun deleting and met something it can't delete. */
 export const FAILED_TO_DELETE = /^error: failed to delete /m;
 
+/** Whether `git <args>`, failed as `r`, is a `worktree remove` that had begun deleting. */
+const beganDeleting = (args: readonly string[], r: Run) =>
+  commandOf(args) === "worktree" && FAILED_TO_DELETE.test(r.stderr);
+
+/** Whether `git <args>` runs a hook before it writes. */
+const hookFirst = (args: readonly string[]) =>
+  HOOKED.has(commandOf(args)) || (commandOf(args) === "merge" && !args.includes("--ff-only"));
+
 /**
  * Whether `git <args>` failed only because another process holds something it needs, having changed nothing, so it can
  * run again (BUG-34). It counts a held lock in git's own words on any line (a ref's delete exits 1, and `worktree add`
@@ -144,10 +158,21 @@ export const FAILED_TO_DELETE = /^error: failed to delete /m;
  */
 export function lockHeld(args: readonly string[], r: Run): boolean {
   if (r.code === 0 || MOVED.test(r.stderr)) return false;
-  const command = commandOf(args);
-  if (command === "worktree" && FAILED_TO_DELETE.test(r.stderr)) return false;
-  if (HOOKED.has(command) || (command === "merge" && !args.includes("--ff-only"))) return lockedOut(r);
-  return LOCK_TAKEN.test(r.stderr) || (!REMOTE.has(command) && FILE_HELD.test(r.stderr));
+  if (beganDeleting(args, r)) return false;
+  if (hookFirst(args)) return lockedOut(r);
+  return LOCK_TAKEN.test(r.stderr) || (!REMOTE.has(commandOf(args)) && FILE_HELD.test(r.stderr));
+}
+
+/**
+ * Whether `git <args>` failed on a worktree's registration that is only half there (BUG-108). Every git that lists the
+ * worktrees reads each registration, and fails as a whole when it catches another git making or removing one: it makes
+ * `commondir` and then writes it, and takes `locked` away at the end. A moment later the registration is whole or gone,
+ * so it can run again, but never a command whose hook's own git may have said it. It isn't `lockHeld`: one that stays
+ * half there, as after a crash, is broken, not busy, and git's own words name it.
+ */
+export function halfRegistered(args: readonly string[], r: Run): boolean {
+  if (r.code === 0 || beganDeleting(args, r) || hookFirst(args) || commandOf(args) === "push") return false;
+  return REGISTRATION_UNREAD.test(r.stderr);
 }
 
 /**
@@ -173,11 +198,11 @@ function worktreeAdded(dir: string, args: readonly string[]): string | null {
 }
 
 /**
- * Whether `git <args>` may run again after failing as a held lock: not a `worktree add` whose worktree is there (its
- * `.git` written), since its post-checkout hook has run and a lock in the hook's output isn't git's.
+ * Whether `git <args>` may run again after failing as a held lock or on a half-made registration: not a `worktree add`
+ * whose worktree is there (its `.git` written), since its post-checkout hook has run and may have said it, not git.
  */
 export async function mayRunAgain(dir: string, args: readonly string[], r: Run): Promise<boolean> {
-  if (!lockHeld(args, r)) return false;
+  if (!lockHeld(args, r) && !halfRegistered(args, r)) return false;
   const folder = worktreeAdded(dir, args);
   return (
     folder === null ||
@@ -190,9 +215,10 @@ export async function mayRunAgain(dir: string, args: readonly string[], r: Run):
 
 /**
  * Runs `git <args>` in `dir` through `run`, and while it fails because another process holds a lock or file it needs
- * (`lockHeld`), tries again after each of `waits`. Any git that refreshes the index, `git status` in an editor or a
- * terminal included, holds `index.lock` for a moment, every ref write holds its ref's lock, and git refuses at once
- * rather than wait (BUG-31, BUG-34). Every git Featra runs that writes the index or a ref goes through here.
+ * (`lockHeld`), or a worktree's registration is half there (`halfRegistered`), tries again after each of `waits`. Any
+ * git that refreshes the index, `git status` in an editor or a terminal included, holds `index.lock` for a moment,
+ * every ref write holds its ref's lock, and git refuses at once rather than wait (BUG-31, BUG-34). Every git Featra runs
+ * that writes the index or a ref, or lists the worktrees, goes through here.
  */
 export async function runPatiently(
   run: (dir: string, args: string[]) => Promise<Run>,
@@ -207,6 +233,17 @@ export async function runPatiently(
     r = await run(dir, args);
   }
   return r;
+}
+
+/** `git worktree list --porcelain` in `dir`, which waits for a registration that is half there (BUG-108). */
+export const listWorktrees = (run: (dir: string, args: string[]) => Promise<Run>, dir: string): Promise<Run> =>
+  runPatiently(run, dir, ["worktree", "list", "--porcelain"]);
+
+/** What `listWorktrees` prints; throws when git fails. */
+export async function mustListWorktrees(...of: Parameters<typeof listWorktrees>): Promise<string> {
+  const r = await listWorktrees(...of);
+  if (r.code !== 0) throw failed("git worktree", r);
+  return r.stdout;
 }
 
 /** `runPatiently` with the platform's git, `command`; `run` is how git is run (tests give a fake git). */

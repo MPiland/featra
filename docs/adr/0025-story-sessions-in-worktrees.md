@@ -18,7 +18,8 @@ its approvals are Featra's to manage and nothing in the flow is provider-specifi
   Claude's is `<repo>/.claude/worktrees/STORY-N-slug`, excluded through `.git/info/exclude` (`.claude/worktrees/`, added
   once; never `.gitignore`). A provider without it has no runner: spawning refuses with "This role's agent can't run
   story sessions yet." A role whose provider isn't installed refuses with the existing "isn't available".
-- **The worktree and its branch.** `git worktree add -b featra/story-N-slug <folder> <feature branch>`: cut from the
+- **The worktree and its branch.** `git branch featra/story-N-slug <feature branch>`, then `git worktree add <folder>
+  featra/story-N-slug` (two steps since BUG-108: ADR 0071). The branch is cut from the
   feature's branch, and the branch name maps back to the story (`itemIdOfBranch`), so ownership moves to the worktree by
   the existing rules (ADR 0002), with no UI special case. A feature that isn't active, or has no branch, refuses in one
   sentence ("FEAT-N isn't started yet. Start it first."), as does a story that isn't New or Ready, or isn't a story.

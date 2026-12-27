@@ -10,6 +10,7 @@ import { createLogWriter } from "../src/log-writer.ts";
 import { createMergeRequest } from "../src/merge-request.ts";
 import { chat, closeChats } from "./chat-fixture.ts";
 import { until } from "./until.ts";
+import { missingForAgent, move } from "./missing-folder.ts";
 import { FEATURE_BRANCH, LEAD, MERGED, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
 
 const m = mergeWorld();
@@ -55,6 +56,21 @@ describe("request_merge (AC3)", () => {
     expect(await m.noticed(1)).toEqual([
       { chat: LEAD, notice: { story: "STORY-1", outcome: "not merged", summary: MERGE_MESSAGES.stale("STORY-1") } },
     ]);
+  });
+
+  it("names a folder that is missing, but not the command that has git forget it (BUG-107)", async () => {
+    await m.start({ remote: false });
+    await m.verified();
+    await ask();
+    const away = `${w.tree}-away`;
+    await move(w.tree, away);
+    await w.settle();
+    m.answer(true);
+    expect(await m.noticed(1)).toEqual([
+      { chat: LEAD, notice: { story: "STORY-1", outcome: "not merged", summary: missingForAgent(w.tree) } },
+    ]);
+    await expect(ask()).rejects.toMatchObject({ message: missingForAgent(w.tree) });
+    await move(away, w.tree);
   });
 
   it("tells the Dev Lead in plain words what stopped it, with the system's words in the log (BUG-103)", async () => {
