@@ -193,6 +193,7 @@ test("STORY-79 AC6: a PR merged on GitHub shows as merged beside a story Featra 
     await expect(section).toContainText(went, { timeout: 30_000 });
     const create = section.getByRole("button", { name: "Create PR" });
     await expect(create).toBeVisible();
+    await expect(row).toContainText("Merged into release/1");
     await shots(page, "pr-merged-elsewhere", section.getByText(went));
     await openView(page, "Inbox");
     await expect(page.getByText(went)).toBeVisible();

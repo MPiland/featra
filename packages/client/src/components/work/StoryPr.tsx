@@ -24,7 +24,7 @@ export function StoryPr({
   const own = useAction();
   const { busy, error, run } = action ?? own;
   const pr = view.prState;
-  const lacksPr = !view.pr || pr?.elsewhere !== undefined;
+  const lacksPr = !view.pr || pr?.status?.elsewhere !== undefined;
   const opening = busy || pr?.opening === true;
   return (
     <section className="card-sec" aria-label={CARD_COPY.pr}>

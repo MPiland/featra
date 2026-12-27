@@ -192,4 +192,10 @@
   text-decoration: underline;
 }
 
+/* It can name a branch, however long (BUG-104). */
+.pr-chip .pr-state {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* A PR's state and checks take their colours from their tones (tones.css, STORY-79). */

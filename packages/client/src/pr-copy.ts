@@ -6,6 +6,8 @@ export const PR_COPY = {
   create: "Create PR",
   opening: "Opening PR…",
   state: { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" } satisfies Record<PrState, string>,
+  /** Merged into another branch than its feature's (BUG-104). */
+  elsewhere: (branch: string) => `Merged into ${branch}`,
   checks: {
     passing: "Checks passing",
     failing: "Checks failing",

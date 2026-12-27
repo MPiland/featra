@@ -47,6 +47,8 @@ base. Featra then records the story as merged into its feature, which doesn't ha
   hasn't, the story stays as it is, and one Inbox item and the card name the branch. Dismiss holds after a restart too.
 - Proved on real git by `merged-elsewhere.test.ts` (the PR reads, Merge, Create PR, Abandon, a rebase under way, GitHub's
   branch out of reach), and on the card by `story-pr.test.tsx` and the journey in `card-evidence.spec.ts`.
+- The Work row, the board, the feature's page and the card's PR line say "Merged into" and the branch, as a warning with no
+  tick, until the story is merged (`story-pr.test.tsx`, `pr-stage.test.ts`).
 - Limits: a squashed merge into the other branch that reaches the feature later isn't recognised. Once the card says where
   the PR went, work that reaches the feature another way is noticed by Merge, or after a restart. Abandon refuses a story
   that is already done, as before. A feature's own PR merged into another base isn't covered.

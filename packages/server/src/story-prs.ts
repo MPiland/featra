@@ -298,7 +298,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     decorate: (dir: string, list: WorkList): WorkList =>
       withPrStatus(list, (id, pr) => {
         const last = read.get(keyOf(dir, id));
-        return last?.url === pr ? last.status : undefined;
+        return last?.url === pr ? { ...last.status, elsewhere: last.elsewhere } : undefined;
       }),
 
     /**

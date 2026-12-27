@@ -69,6 +69,28 @@ describe("a story's card never contradicts its PR (STORY-79)", () => {
     expect(viewOf(base, "open").prState).toEqual(cardPr("open"));
   });
 
+  it("forgets where its PR went once the story is merged, on the card and its Work row (BUG-104)", () => {
+    const went = { ...cardPr("merged"), elsewhere: "release/1" };
+    const seen = (card: Card) =>
+      buildCardView(
+        { card, owner: worktree, shownFrom: worktree, path: "x.md" },
+        true,
+        { config, cards: [feature("FEAT-2"), card] },
+        undefined,
+        went,
+      ).prState?.status?.elsewhere;
+    expect(seen(base)).toBe("release/1");
+    expect(seen(mergedStory(base, "feature/x", "user", at(3)))).toBeUndefined();
+    const rowOf = (isMerged: boolean) => {
+      const row = { id: "STORY-4", pr: base.pr, merged: isMerged, tone: "review" };
+      const list = { epics: [{ features: [{ stories: [row] }] }], stale: [], problems: [] } as unknown as WorkList;
+      const out = withPrStatus(list, () => ({ ...pr("merged"), elsewhere: "release/1" }));
+      return out.epics[0]?.features[0]?.stories[0]?.prStatus?.elsewhere;
+    };
+    expect(rowOf(false)).toBe("release/1");
+    expect(rowOf(true)).toBeUndefined();
+  });
+
   it("shows a merged story's stale open PR as merged in its Work row too", () => {
     const row = { id: "STORY-4", pr: base.pr, merged: true, tone: "done" };
     const list = { epics: [{ features: [{ stories: [row] }] }], stale: [], problems: [] } as unknown as WorkList;

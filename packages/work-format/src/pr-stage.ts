@@ -32,7 +32,8 @@ export function prBesideStage(
 ): { status: PrStatus | null; note: string | null } {
   if (!status) return { status, note: null };
   const open = status.state === "open" || status.state === "draft";
-  if (stage.merged && open) return { status: { ...status, state: "merged" }, note: null };
+  if (stage.merged && (open || status.elsewhere))
+    return { status: { state: "merged", checks: status.checks }, note: null };
   if (stage.merged && status.state === "closed") return { status, note: PR_STAGE_COPY.closedMerged };
   if (stage.cancelled && open) return { status, note: PR_STAGE_COPY.openCancelled };
   if (!stage.merged && !stage.cancelled && status.state === "merged")

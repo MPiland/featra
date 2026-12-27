@@ -16,6 +16,8 @@ export const PR_CHECKS: readonly PrChecks[] = ["passing", "failing", "pending", 
 export interface PrStatus {
   state: PrState;
   checks: PrChecks;
+  /** The branch it was merged into in place of the feature's, as the card and the rows show it (BUG-104). */
+  elsewhere?: string | undefined;
 }
 
 /** What the card pane shows about a story's PR besides its link, which is the card's own `pr` field. */
@@ -131,7 +133,11 @@ export const prLabel = (url: string): string => {
 
 export function normalizePrStatus(raw: unknown): PrStatus | null {
   if (!isRecord(raw) || !isOneOf(PR_STATES, raw.state)) return null;
-  return { state: raw.state, checks: isOneOf(PR_CHECKS, raw.checks) ? raw.checks : "none" };
+  return {
+    state: raw.state,
+    checks: isOneOf(PR_CHECKS, raw.checks) ? raw.checks : "none",
+    ...(typeof raw.elsewhere === "string" && raw.elsewhere ? { elsewhere: raw.elsewhere } : {}),
+  };
 }
 
 const numbers = (v: unknown) =>

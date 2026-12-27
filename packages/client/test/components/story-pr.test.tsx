@@ -158,6 +158,16 @@ describe("a PR merged into another branch than the feature's (BUG-104)", () => {
     await waitFor(() => expect(calls).toContain(`createPr:${PROJECT.dir}:${STORY}`));
   });
 
+  it("never reads as merged well: its row and its card name the branch as a warning, with no tick", async () => {
+    const { row, section } = await openCard(URL, gone);
+    for (const place of [row, section]) {
+      expect(within(place).getByText("Merged into release/1").className).toContain("tone-attention");
+      expect(within(place).queryByText("Merged")).toBeNull();
+      expect(within(place).queryByRole("img", { name: "Checks passing" })).toBeNull();
+      expect(within(place).queryByText("Checks passing")).toBeNull();
+    }
+  });
+
   it("says that the new one is opening, and why it couldn't open", async () => {
     const opening = await openCard(URL, { ...gone, create: false, opening: true });
     expect(within(opening.section).getByRole("status").textContent).toBe("Opening PR…");

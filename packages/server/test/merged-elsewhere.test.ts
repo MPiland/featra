@@ -10,6 +10,7 @@ import {
   CANCELLED,
   isMerged,
   MERGE_MESSAGES,
+  normalizeWorkList,
   OUTSIDE_COPY,
   serializeCard,
   setPr,
@@ -33,6 +34,14 @@ const told = {
   notes: [`The PR was merged into ${RELEASE}, so its feature doesn't have the work.`, OUTSIDE_COPY.elsewhereNext],
 };
 const prState = () => w.prs.prState(dir(), "STORY-1");
+/** STORY-1's PR as its Work row gets it, off the socket. */
+const rowPr = async () => {
+  const list = w.prs.decorate(dir(), (await w.watches.scan(dir()))!.list);
+  const rows = normalizeWorkList(JSON.parse(JSON.stringify(list))).epics.flatMap((e) =>
+    e.features.flatMap((f) => f.stories),
+  );
+  return rows.find((s) => s.id === "STORY-1")?.prStatus;
+};
 const onGithub = (branch: string) => w.repo.git(w.remote, "rev-parse", `refs/heads/${branch}`).trim();
 const views = async () => (await w.callsOf("pr view")).length;
 const merge = () => m.merges.merge(dir(), "STORY-1");
@@ -76,6 +85,7 @@ it("isn't recorded as merged: its folder, branches and stage stay, and the user 
   expect(w.remoteBranches()).toContain(STORY_BRANCH);
   expect(items()).toMatchObject([told]);
   expect(prState()).toMatchObject({ elsewhere: RELEASE, create: true, status: { state: "merged" } });
+  expect(await rowPr()).toEqual({ state: "merged", checks: "none", elsewhere: RELEASE });
   expect(m.logs).toEqual([]);
 });
 
