@@ -38,5 +38,8 @@ describe("the work methods and pushes (ADR 0016)", () => {
     expect(normalizeCopyActionResult({ ok: true, x: 1 })).toEqual({ ok: true });
     expect(normalizeCopyActionResult({ ok: false, error: "No." })).toEqual({ ok: false, error: "No." });
     expect(normalizeCopyActionResult(null)).toEqual({ ok: false, error: "Something went wrong." });
+    const applied = { ok: false, error: "Half done.", applied: true };
+    expect(normalizeCopyActionResult(applied)).toEqual(applied);
+    expect(normalizeCopyActionResult({ ...applied, applied: "yes" })).toEqual({ ok: false, error: "Half done." });
   });
 });

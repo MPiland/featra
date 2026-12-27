@@ -7,7 +7,7 @@
 import { readFile } from "node:fs/promises";
 import { FEATURE_END_MESSAGES, serializeCard, type Card, type ProjectConfig } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { commitFiles } from "./checkout-commit.ts";
 import { onDisk, putBack, whyRefused } from "./checkout-files.ts";
 import { CHECKOUT_MESSAGES, onBranchStill, readCheckout } from "./checkout-read.ts";
@@ -55,6 +55,13 @@ export async function lookAt(git: MergeGit, scan: Scan | null, id: string): Prom
     top,
     tip,
   };
+}
+
+/** Feature `id` in `scan` as `lookAt` has it; throws why there is none: its folder is missing, or it has no branch. */
+export async function needLook(git: MergeGit, scan: Scan | null, id: string): Promise<FeatureLook> {
+  const look = await lookAt(git, scan, id);
+  if (!look) throw new ApiError(awayFor(scan, id) ?? FEATURE_END_MESSAGES.noBranch(id));
+  return look;
 }
 
 /**

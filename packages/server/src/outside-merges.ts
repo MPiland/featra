@@ -21,6 +21,7 @@ import {
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
+import { folderMissing, isMissing } from "./folder-missing.ts";
 import { createJsonStore } from "./json-store.ts";
 import { REMOVE_NOTES } from "./merge-git.ts";
 import { isGone } from "./nested-repos.ts";
@@ -34,7 +35,7 @@ export interface OutsideLeft {
   folder: string;
   branch: string;
   notes: string[];
-  /** It isn't settled yet: it waits for what is unfinished in its folder. */
+  /** It isn't settled yet: it waits for what is unfinished in its folder, or for the feature's, which is missing. */
   waits?: true;
 }
 
@@ -85,8 +86,10 @@ async function folderGone(folder: string): Promise<boolean> {
   );
 }
 
-/** `item` with what is still so of it, in a repository that has `branches`; null when nothing is. */
-async function stillSo(item: Kept, branches: readonly string[]): Promise<Kept | null> {
+/** `item` with what is still so of it, in a repository that has `branches` and `trees`; null when nothing is. */
+async function stillSo(item: Kept, { branches, trees }: NonNullable<ReturnType<typeof seenOf>>): Promise<Kept | null> {
+  if (item.waits && item.notes.includes(folderMissing(item.folder)))
+    return isMissing(item.folder) && trees.some((t) => t.path === item.folder) ? item : null;
   const gone = await folderGone(item.folder);
   if (item.waits) {
     const why = gone ? null : await unfinishedRefusal(item.story, item.folder);
@@ -182,7 +185,7 @@ export function createOutsideMerges({ observe, allowed, now, log }: OutsideMerge
       if (!seen) return;
       const again = () =>
         logged(dir, seen.common, async (items) =>
-          (await Promise.all(items.map((i) => stillSo(i, seen.branches)))).filter((i) => i !== null),
+          (await Promise.all(items.map((i) => stillSo(i, seen)))).filter((i) => i !== null),
         );
       looks.set(dir, again);
       void again();

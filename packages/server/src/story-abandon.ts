@@ -26,7 +26,7 @@ import {
 } from "@featra/work-format";
 import { createAbandonGit, type RemoteCopy } from "./abandon-git.ts";
 import { ApiError } from "./api-error.ts";
-import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
 import type { ChatManager } from "./chat-manager.ts";
@@ -109,7 +109,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
     if (!scan || !config) throw new ApiError(ABANDON_MESSAGES.gone);
-    const refusal = abandonRefusal(found?.owned, id, config, found?.root != null);
+    const refusal = awayFor(scan, id) ?? abandonRefusal(found?.owned, id, config, found?.root != null);
     if (refusal !== null || !found) throw new ApiError(refusal ?? ABANDON_MESSAGES.gone);
     const { card, owner, path } = found.owned;
     const top = scan.collected.paths.top;

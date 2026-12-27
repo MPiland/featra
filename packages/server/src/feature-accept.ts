@@ -15,9 +15,9 @@ import {
   withFeatureAccepted,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { ownedIn } from "./card-actions.ts";
+import { awayFor, ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
-import { commitFeature, lookAt } from "./feature-look.ts";
+import { commitFeature, needLook } from "./feature-look.ts";
 import { ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
@@ -38,6 +38,8 @@ export interface FeatureAcceptDeps {
 /** Why feature `id`, in `scan`, can't be accepted; null when it can. */
 export function acceptRefusal(scan: Scan | null, id: string): string | null {
   if (!scan) return FEATURE_END_MESSAGES.gone;
+  const away = awayFor(scan, id);
+  if (away !== null) return away;
   const cards = scan.resolution.cards.map((c) => c.card);
   return featureAcceptRefusal(ownedIn(scan, id)?.owned.card, id, cards, scan.collected.config);
 }
@@ -48,9 +50,9 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
   /** Records the user's Accept on the feature branch, read fresh in the lane. */
   const record = (dir: string, id: string) =>
     lane.exclusive(async () => {
-      const fresh = await lookAt(git, await scanDir(dir), id);
-      const why = acceptRefusal(fresh?.scan ?? null, id);
-      if (why !== null || !fresh) throw new ApiError(why ?? FEATURE_END_MESSAGES.noBranch(id));
+      const fresh = await needLook(git, await scanDir(dir), id);
+      const why = acceptRefusal(fresh.scan, id);
+      if (why !== null) throw new ApiError(why);
       const accepted = withFeatureAccepted(fresh.card, "user", toIso(now()));
       await commitFeature(git, fresh, serializeCard(accepted), `${id}: accepted`);
     });

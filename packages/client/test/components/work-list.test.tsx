@@ -233,6 +233,19 @@ describe("AC6: a stale copy is flagged with Apply to owner and Discard", () => {
     );
   });
 
+  it("keeps saying that a copy stayed, though its row goes as the owner has its edit, until Dismiss (BUG-95)", async () => {
+    const error = "The edit was applied, but the old copy couldn't be put back.";
+    const { user, pushWork } = renderApp({ work: staleWork, copyResult: { ok: false, applied: true, error } });
+    await user.click(within(await staleList()).getByRole("button", { name: "Apply to owner" }));
+    expect((await within(await staleList()).findByRole("alert")).textContent).toBe(error);
+    pushWork(PROJECT.dir, workList(PLAN));
+    const item = within(await staleList()).getByRole("listitem");
+    expect(within(item).getByRole("alert").textContent).toBe(`STORY-2 ${error}`);
+    expect(within(item).queryByRole("button", { name: "Apply to owner" })).toBeNull();
+    await user.click(within(item).getByRole("button", { name: "Dismiss STORY-2's message" }));
+    expect(screen.queryByRole("list", { name: "Edited outside its owner" })).toBeNull();
+  });
+
   it("goes when the server's next list has no stale copy", async () => {
     const { pushWork } = renderApp({ work: staleWork });
     await staleList();

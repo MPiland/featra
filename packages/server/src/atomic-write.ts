@@ -14,8 +14,11 @@ export interface AtomicIo {
   pause?: (ms: number) => Promise<unknown>;
 }
 
-/** How the name of `writeAtomic`'s temporary file ends. */
+/** How the names `tempFor` gives end. */
 export const TEMP_SUFFIX = ".featra-tmp";
+
+/** The names `tempFor` gives, for git to leave out (`excludeInGit`). */
+export const TEMP_FILES = `.*${TEMP_SUFFIX}`;
 
 /** The temporary file `writeAtomic` writes before it replaces `file`. */
 export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}${TEMP_SUFFIX}`);

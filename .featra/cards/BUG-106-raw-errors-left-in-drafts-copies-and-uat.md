@@ -31,7 +31,7 @@ to do. A few other places still show the user the system's or git's own text.
 
 - [ ] A Start that fails after its worktree was made, and can't be fully undone, says why in plain words
 - [ ] Approving or rejecting a draft that can't be done says why in plain words
-- [ ] Applying or discarding a copy of a card that can't be done says why in plain words
+- [x] Applying or discarding a copy of a card that can't be done says why in plain words
 - [ ] A feature that didn't merge after UAT says why in plain words
 - [ ] The system's own text goes to the log, not the screen, when Featra words the error itself
 - [ ] A regression test fails before the fix
@@ -45,4 +45,5 @@ to do. A few other places still show the user the system's or git's own text.
 
 - **Where**, in `packages/server/src`, as of BUG-103: `chat-stories.ts:142`, `draft-review.ts:234, 246, 265`,
   `copy-actions.ts:80, 92` and `feature-refresh.ts:142`.
+- The copies were done with BUG-95 (PR #190): `copy-actions.ts`, tested in `copy-put-back-edges.test.ts`.
 - Found by the review of BUG-103 (PR #189).

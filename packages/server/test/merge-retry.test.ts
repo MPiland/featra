@@ -1,7 +1,7 @@
 /** What stops a story's merge is news once for each reason at each commit (BUG-98, BUG-100). The clock is faked. */
 import { expect, it } from "vitest";
 import { createMergeRetry } from "../src/merge-retry.ts";
-import { FolderWait } from "../src/story-unfinished.ts";
+import { FolderWait } from "../src/merge-route.ts";
 import { manualClock } from "./manual-clock.ts";
 
 it("says a reason again at a later commit, also when the story was ready at both with nothing seen between", () => {

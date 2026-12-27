@@ -31,8 +31,8 @@ export const SERVER_HOST = "127.0.0.1";
 /** The URL path the server answers on: the protocol version. A breaking change gets a new path. */
 export const SERVER_PATH = "/v1";
 
-/** What applying or discarding a stale copy did. */
-export type CopyActionResult = { ok: true } | { ok: false; error: string };
+/** What applying or discarding a stale copy did: with `applied`, the owner has the edit and only the copy stayed. */
+export type CopyActionResult = { ok: true } | { ok: false; error: string; applied?: true };
 
 /** Every method, its params and its result (settings ones in protocol-settings.ts). A new method is added here first. */
 export interface ServerMethods extends SettingsMethods, KnowledgeInboxMethods {

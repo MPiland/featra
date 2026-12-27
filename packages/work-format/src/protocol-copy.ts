@@ -10,5 +10,6 @@ export function copyParams(params: unknown): { dir: string; key: string } | null
 export function normalizeCopyActionResult(raw: unknown): CopyActionResult {
   const r = isRecord(raw) ? raw : {};
   if (r.ok === true) return { ok: true };
-  return { ok: false, error: typeof r.error === "string" && r.error ? r.error : "Something went wrong." };
+  const error = typeof r.error === "string" && r.error ? r.error : "Something went wrong.";
+  return { ok: false, error, ...(r.applied === true ? { applied: true } : {}) };
 }

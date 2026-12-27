@@ -59,6 +59,7 @@ export function bugBranch(w: StoryWorld) {
       cause: "FEAT-2",
       placement: "feature:FEAT-2",
     });
+    if (filed.ok !== true) throw new Error(`The bug wasn't filed: ${JSON.stringify(filed)}`);
     return (filed.result as { id: string }).id;
   }
 

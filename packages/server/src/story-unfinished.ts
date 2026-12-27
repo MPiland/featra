@@ -6,10 +6,10 @@
  */
 import { branchStateOf, mergeRefusal, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { ownedIn } from "./card-actions.ts";
+import { awayFor, ownedIn } from "./card-actions.ts";
 import { cardBranchesOf } from "./collect.ts";
 import { gitDirOf } from "./git-dirs.ts";
-import { MergeWait } from "./merge-route.ts";
+import { FolderWait } from "./merge-route.ts";
 import { branchIn, REBASED, SEARCHED, searchingIn, unfinishedIn } from "./unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -24,12 +24,6 @@ export async function unfinishedRefusal(id: string, folder: string): Promise<str
     return MERGE_MESSAGES.folderUnread(id);
   }
 }
-
-/**
- * A merge that waits for that. It isn't the story's own refusal (`StoryRefusal`): one would stand until another commit,
- * and a merge that is cancelled makes none.
- */
-export class FolderWait extends MergeWait {}
 
 /** The folders git has taken off their story's branch until something is finished, with that branch, by story. */
 export async function foldersOffBranch(scan: Scan): Promise<Record<string, { path: string; branch: string }>> {
@@ -51,10 +45,12 @@ export async function folderOffBranch(scan: Scan, id: string): Promise<{ path: s
 }
 
 /**
- * `mergeRefusal` for story `id` as `scan` has it; a merge that waits (`FolderWait`) when its folder is only off its
- * branch for now.
+ * Why story `id` can't be merged, as `scan` has it; a merge that waits (`FolderWait`) when its folder is missing, or only
+ * off its branch for now.
  */
 export async function storyMergeRefusal(scan: Scan, id: string): Promise<ApiError | null> {
+  const away = awayFor(scan, id);
+  if (away !== null) return new FolderWait(away);
   const found = ownedIn(scan, id);
   const refusal = mergeRefusal(found?.owned, id, scan.collected.config, found?.root != null);
   if (refusal === null) return null;
