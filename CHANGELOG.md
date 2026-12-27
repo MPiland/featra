@@ -60,6 +60,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When a merge conflicted but the story's session couldn't be told, or its card couldn't be moved back, Featra said that both had happened, or showed the system's own error text. It now says which of them didn't, and what to do.
 - A story that went to review while you were signed out of GitHub, or while GitHub couldn't be reached, never got its pull request. Its card now says what's needed, in plain words, and Featra opens the pull request by itself once GitHub answers, also after a restart. This includes stories that were already in review without one, if Featra opens story pull requests in this project. Featra doesn't replace a pull request you closed, or open a second one beside one you opened into another branch; Create PR still can.
 - Abandoning a story while you were signed out of GitHub could leave its pull request open without a word. Featra now warns you before you confirm, with a link, and reminds you afterwards to close it.
+- After you abandoned or merged a story, its card could go from the pane for a moment, and what Featra had to say, such as that its pull request may still be open, was never shown. The card now stays, and so does the message.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

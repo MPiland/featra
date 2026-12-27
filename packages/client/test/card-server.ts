@@ -279,6 +279,8 @@ export function fakeCardServer(
     listOf,
     /** A card changes outside the pane (an agent, an editor). */
     changed,
+    /** Cards the server no longer finds. */
+    removed,
     /** The folder's cards as the server holds them now. */
     cardsIn: (dir: string) => cardSets.get(dir) ?? [],
     viewOf,
