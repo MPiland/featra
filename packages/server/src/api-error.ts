@@ -11,3 +11,22 @@ export class ApiError extends Error {
     this.detail = detail;
   }
 }
+
+/**
+ * The project's cards can't be read (work-watch's `read`), so what needs them wasn't done. An action that had done
+ * part of its work by then says that first (BUG-115).
+ */
+export class ProjectUnread extends ApiError {
+  after(done: string): ProjectUnread {
+    return new ProjectUnread(`${done} ${this.message}`, this.detail);
+  }
+}
+
+/** `work`, which reads the project again once an action has `done` something: refused there, it says so first. */
+export async function havingDone<T>(done: string | null, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    throw err instanceof ProjectUnread && done ? err.after(done) : err;
+  }
+}

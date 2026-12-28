@@ -1,0 +1,58 @@
+---
+id: BUG-124
+type: bug
+title: "A merged feature that main reverted can wait for ever once its late work is merged by hand"
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: null
+pr: null
+created: 2026-12-28T15:00:00Z
+history:
+  - at: 2026-12-28T15:00:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+**Low priority.** A feature's pull request is merged on GitHub and then reverted there, and its branch has a commit that came
+after the merge. The feature waits for main to get that commit, as it should. If someone then merges the branch into main by
+hand, main has all of its commits, but the revert took the feature's card back to how it was before the merge: active and
+without your Accept. Featra then never marks the feature Done and tells nobody. Merge and Approve both say "FEAT-1 has no
+branch.", though the branch is still there. Nothing is lost.
+
+To reproduce, with a feature that is accepted and has an open pull request whose checks pass:
+
+1. Merge its pull request on GitHub, then revert it there, so main has the files it had before.
+2. Commit something more to the feature's branch. The feature says "Its PR merged without this computer's latest commits."
+3. Pull main, and merge the feature's branch into it by hand with `git merge --no-ff`.
+4. Let Featra read the pull request again. The card stays active, with no reason, and Merge and Approve are refused as above.
+
+It also happens with no late commit at all: merge the pull request on GitHub with a merge commit, revert it there, and pull
+main before Featra next reads the pull request. The feature stays active, no reason is shown, and Merge and Approve say
+"FEAT-1 has no branch.". If Featra reads it before you pull, the feature becomes Done, although its work was reverted.
+
+## Acceptance criteria
+
+- [ ] The feature becomes Done, or its card and the Dev Lead are told why it can't and what to do
+- [ ] Merge and Approve don't say that a branch that exists is missing
+- [ ] A regression test fails before the fix
+
+## Tasks
+
+## Notes
+
+- Found by the review of PR #200, and reproduced with the real feature end. It is older than that PR.
+- Likely cause: once main has the branch's last commit, the branch counts as merged, so main's card is the feature's own.
+  That card has no Accept, and `lookAtLanded` finds no branch to settle.
+- What was reverted must stay reverted: a merge by hand brings back only the late commits. So it has to be decided whether
+  such a feature is Done at all.

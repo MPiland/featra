@@ -162,6 +162,20 @@ describe("a conflicted merge whose story is gone by the time its card is written
     expect(agentWords(err)).toBe(`${err.message}. Don't delete or repair it. Tell the user.`);
   });
 
+  it("doesn't read the project a second time once the first read was refused (BUG-115)", async () => {
+    const reads = vi.spyOn(w.watches, "read");
+    await conflicting();
+    let before = 0;
+    const sending = vi.spyOn(m.chats, "send").mockImplementation(async () => {
+      before = reads.mock.calls.length;
+      await halfRegister(w.repo);
+    });
+    onTestFinished(() => sending.mockRestore());
+    await refusal();
+    expect(before).toBe(1);
+    expect(reads.mock.calls.length - before).toBe(1);
+  });
+
   it("changes no other copy when only the story's own names its branch (BUG-110)", async () => {
     await conflicting();
     // Work on a branch whose name says nothing of the story: once its own copy is gone, the feature's is the story's.

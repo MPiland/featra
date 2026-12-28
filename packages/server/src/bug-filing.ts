@@ -47,6 +47,8 @@ export const BUG_MESSAGES = {
 export interface BugFilingDeps {
   /** Scans a folder, before the write and again after, so every watcher of the Work list hears the bug. */
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   lane?: CardLane;
   gitCommand?: string;
@@ -62,12 +64,13 @@ export interface FiledResult {
 
 const ATTEMPTS = 10;
 
-export function createBugFiling({ scan: scanDir, now, lane = createCardLane(), gitCommand, gitRun }: BugFilingDeps) {
+export function createBugFiling(deps: BugFilingDeps) {
+  const { scan: scanDir, read: readDir = scanDir, now, lane = createCardLane(), gitCommand, gitRun } = deps;
   const git = createMergeGit(gitCommand, gitRun);
 
   /** The project's cards, and the card the bug is believed to come from checked; throws why it can't be read. */
   async function read(dir: string, cause: string | null) {
-    const scan = await scanDir(dir);
+    const scan = await readDir(dir);
     if (!scan) throw new ApiError(BUG_MESSAGES.notProject);
     const cards = scan.resolution.cards.map((c) => c.card);
     if (cause !== null && !cards.some((c) => c.id === cause))

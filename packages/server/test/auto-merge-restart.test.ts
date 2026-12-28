@@ -6,7 +6,7 @@
 import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { isMerged, MERGE_MESSAGES, parseCard, recordEvidence } from "@featra/work-format";
+import { isMerged, MERGE_MESSAGES, parseCard, recordEvidence, STOP_MESSAGES } from "@featra/work-format";
 import { projectKey } from "../src/allowed-projects.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { bringBack, missingForAgent, move } from "./missing-folder.ts";
@@ -127,6 +127,22 @@ describe("what is kept", () => {
     await settled(auto);
     // Each save replaces the file by a new one.
     expect((await stat(file())).mtimeMs).toBe(before.mtimeMs);
+    stopAll();
+  });
+
+  it("stays while a Stop has the merge refused, also over a restart, and the story merges after it", async () => {
+    await readyThenClosed();
+    const before = await kept();
+    const stopped = w.ending.stopping(w.repo.main, "STORY-1");
+    const auto = start();
+    await minutes(auto);
+    expect(m.logs).toEqual([`STORY-1 didn't merge on its own: ${STOP_MESSAGES.stopping("STORY-1")}`]);
+    expect(await kept()).toEqual(before);
+    stopAll();
+    stopped();
+    await minutes(start());
+    expect(isMerged(onFeature())).toBe(true);
+    expect(m.notices.map((n) => n.notice.outcome)).toEqual(["merged"]);
     stopAll();
   });
 

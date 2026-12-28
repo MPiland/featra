@@ -33,6 +33,8 @@ const ACCEPTED = "UAT passed, accepted by the user";
 
 export interface UatResultDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   lane: CardLane;
   now: () => Date;
   git: MergeGit;
@@ -50,7 +52,7 @@ const numbersTaken = (scenarios: readonly Scenario[], index: number, numbers: re
       i !== index && s.result === "failed" && (s.annotations ?? []).some((n) => numbers.includes(n)),
   );
 
-export function createUatResult({ scan, lane, now, git, back, shots }: UatResultDeps) {
+export function createUatResult({ scan, read = scan, lane, now, git, back, shots }: UatResultDeps) {
   /**
    * The UAT run's Pass or Fail on one scenario of feature `id` (STORY-94), written into it on the card where its branch
    * has it, and committed there where the branch is checked out (feature-look's `commitFeature`). The click that makes
@@ -70,7 +72,7 @@ export function createUatResult({ scan, lane, now, git, back, shots }: UatResult
     if (tooLong) throw new ApiError(tooLong);
     const annotations = p.annotations ?? [];
     const over = await lane.exclusive(async () => {
-      const look = await lookAt(git, await scan(dir), id);
+      const look = await lookAt(git, await read(dir), id);
       const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
       if (!look || !atUat(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
       const why = resultRefusal(look.card);

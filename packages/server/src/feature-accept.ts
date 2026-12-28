@@ -26,6 +26,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface FeatureAcceptDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   git: MergeGit;
   lane: CardLane;
   now: () => Date;
@@ -47,12 +49,12 @@ export function acceptRefusal(scan: Scan | null, id: string): string | null {
 }
 
 export function createFeatureAccept(deps: FeatureAcceptDeps) {
-  const { scan: scanDir, git, lane, now, merges, approving, withdrawn, log } = deps;
+  const { scan: scanDir, read = scanDir, git, lane, now, merges, approving, withdrawn, log } = deps;
 
   /** Records the user's Accept on the feature branch, read fresh in the lane. */
   const record = (dir: string, id: string) =>
     lane.exclusive(async () => {
-      const fresh = await needLook(git, await scanDir(dir), id);
+      const fresh = await needLook(git, await read(dir), id);
       const why = acceptRefusal(fresh.scan, id);
       if (why !== null) throw new ApiError(why);
       const accepted = withFeatureAccepted(fresh.card, "user", toIso(now()));
@@ -62,7 +64,7 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
   return {
     /** The user's Approve: Accept and Merge to main in one; when the merge fails, the Accept stands and why is thrown. */
     async approve(dir: string, id: string): Promise<{ remains: string[] }> {
-      const scan = await scanDir(dir);
+      const scan = await read(dir);
       const why = acceptRefusal(scan, id);
       if (why !== null || !scan) throw new ApiError(why ?? FEATURE_END_MESSAGES.gone);
       if (merges.isMerging(dir, id)) throw new ApiError(FEATURE_END_MESSAGES.merging(id));

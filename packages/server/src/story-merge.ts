@@ -11,6 +11,7 @@
 import {
   evidenceState,
   isHeld,
+  isMerged,
   mergeCommitMessage,
   mergedStory,
   MERGE_FOR_AGENT,
@@ -37,7 +38,7 @@ import { whereWent } from "./merged-elsewhere.ts";
 import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { FolderWait, githubNeeded, mergeRoutes, QueuedWait, type MergeRoutes } from "./merge-route.ts";
-import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
+import { cardOn, createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
@@ -106,7 +107,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const conflicted = createMergeConflict({ scan: scanDir, read: readDir, now, lane, log, chats, write });
-  const { settle } = createMergeSettle({ scan: scanDir, now, lane, chats, git, write, log });
+  const { settle } = createMergeSettle({ scan: scanDir, read: readDir, now, lane, chats, git, write, log });
   const ending = deps.ending ?? createStoryEnding();
 
   async function ready(dir: string, id: string, { auto = false }: MergeOptions): Promise<Ready> {
@@ -125,6 +126,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const tip = card.branch ? await git.commitOf(top, `refs/heads/${card.branch}`) : null;
     if (!into || !tip) throw new ApiError(MERGE_MESSAGES.noFeature(id));
     if (sessionBusy(chats, dir, id)) throw new ApiError(MERGE_MESSAGES.working(id));
+    const stopping = ending.stoppingNow(dir, id);
+    if (stopping !== null) throw new ApiError(stopping);
     // Before the changed files, which a merge that stopped has too: committing them isn't all there is to do.
     const unfinished = await unfinishedRefusal(id, found.root);
     if (unfinished !== null) throw new FolderWait(unfinished);
@@ -158,6 +161,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       if (!checkedTip(dir, id, r)) throw new ApiError(MERGE_MESSAGES.stale(id));
       const old = await git.commitOf(r.top, `refs/heads/${r.into}`);
       if (!old) throw new ApiError(MERGE_MESSAGES.noFeature(id));
+      // Merged already, and only not settled, as the project couldn't be read then (BUG-115): no second merge commit.
+      const there = (await git.isAncestor(r.top, r.tip, old)) ? await cardOn(git, r.top, r.into, r.path) : null;
+      if (there && isMerged(there)) return { kind: "merged", into: r.into, remote: null };
       const text = serializeCard(mergedStory(r.card, r.into, "system", toIso(now())));
       const message = mergeCommitMessage(r.card);
       const made = await git.mergeCommit(r.top, { parents: [old, r.tip], path: r.path, text, message });
@@ -247,9 +253,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
         const { message, reason } = await conflicted(dir, id, attempt);
         throw new StoryRefusal(message, "conflict", reason);
       }
-      const { remains } = await settle(dir, id, attempt.into, attempt.remote);
+      const { left: _, ...result } = await settle(dir, id, attempt.into, attempt.remote);
       if (attempt.remote) void readAgain(dir, id);
-      return { remains };
+      return result;
     });
 
   /** Story `id`'s PR was merged on GitHub outside Featra: it settles as a merge Featra made does. */

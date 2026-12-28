@@ -68,6 +68,17 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     dataDir: deps.dataDir,
   });
   const { outside } = deps;
-  const abandons = createStoryAbandon({ scan, now, lane, settings, chats, ...gh, ending, stopOpening, outside });
+  const abandons = createStoryAbandon({
+    scan,
+    read: deps.read,
+    now,
+    lane,
+    settings,
+    chats,
+    ...gh,
+    ending,
+    stopOpening,
+    outside,
+  });
   return { busy: ending.busy, merges, autoMerges, abandons };
 }

@@ -31,6 +31,8 @@ export const DESIGN_REVIEW_MESSAGES = {
 
 export interface DesignReviewDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
@@ -51,14 +53,15 @@ const waits =
 
 export function createDesignReviews({
   scan: scanDir,
+  read = scanDir,
   now,
   lane = createCardLane(),
   chats,
   busy,
   write = writeAtomic,
 }: DesignReviewDeps) {
-  const messages = createStoryMessage({ scan: scanDir, chats, busy });
-  const marks = createCardMark({ scan: scanDir, write });
+  const messages = createStoryMessage({ scan: read, chats, busy });
+  const marks = createCardMark({ scan: scanDir, read, write });
 
   /**
    * Whether no Dev Lead chat can review story `id`: its session has none its notices reach (gone, closed or unable to

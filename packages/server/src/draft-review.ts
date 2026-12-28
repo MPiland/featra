@@ -72,6 +72,8 @@ export const REVIEW_MESSAGES = {
 
 export interface DraftReviewDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
@@ -113,6 +115,7 @@ async function unchanged(files: readonly Held[], id: string): Promise<void> {
 
 export function createDraftReview({
   scan: scanDir,
+  read = scanDir,
   now,
   lane = createCardLane(),
   gitCommand = "git",
@@ -159,7 +162,7 @@ export function createDraftReview({
    * on disk. Refuses a story that isn't in main's checkout, naming it.
    */
   async function hold(dir: string, id: string, needCommit: boolean) {
-    const scan = await scanDir(dir);
+    const scan = await read(dir);
     const top = scan?.collected.git.trees[0]?.path;
     if (!scan || !top) throw new ApiError(REVIEW_MESSAGES.notProject);
     const base = scan.collected.config.baseBranch;

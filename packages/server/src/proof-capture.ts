@@ -37,6 +37,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface ProofCaptureDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   lane: CardLane;
   servers: Pick<DevServers, "start">;
   capture: CapturePage;
@@ -67,12 +69,13 @@ async function dropReplaced(root: string, folder: string, ac: number, kept: stri
 /** A story's notes, by project and id. */
 const key = (dir: string, id: string) => `${dir}\n${id}`;
 
-export function createProofCapture({ scan, lane, servers, capture, settings, log = () => {} }: ProofCaptureDeps) {
+export function createProofCapture(deps: ProofCaptureDeps) {
+  const { scan, read = scan, lane, servers, capture, settings, log = () => {} } = deps;
   const notes = new Map<string, ProofNotes>();
 
   /** The story's worktree and config, when it has a worktree of its own. */
-  async function storyIn(dir: string, id: string) {
-    const current = await scan(dir);
+  async function storyIn(dir: string, id: string, look = scan) {
+    const current = await look(dir);
     const found = ownedIn(current, id);
     if (!current || !found?.root || found.owned.card.type !== "story" || samePath(found.root, dir)) return null;
     return { card: found.owned.card, path: found.owned.path, root: found.root, config: current.collected.config };
@@ -160,7 +163,7 @@ export function createProofCapture({ scan, lane, servers, capture, settings, log
 
     /** Starts the story's dev server for Preview; its URL, or why it didn't start. */
     async preview(dir: string, id: string): Promise<{ url: string }> {
-      const story = await storyIn(dir, id);
+      const story = await storyIn(dir, id, read);
       if (!story || !offersPreview(story.config.proof)) throw new ApiError(PROOF_COPY.noPreview(id));
       const server = await serverOf(dir, story, "preview");
       if (!server.ok) throw new ApiError(server.output ? `${server.note}\n${server.output}` : server.note);
