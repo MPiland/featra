@@ -17,12 +17,13 @@ export async function headIsStale(dir: string, card: Card, pr: FoundPr, deps: Gi
 /**
  * What a push of the story's branch would do for `pr` (STORY-98): "push" when the branch has commits past the PR's head,
  * "behind" when the PR has commits the branch lacks (GitHub's Update branch, say), which a push can't take and only the
- * user can bring in; "none" when they are at the same commit or either is unknown.
+ * user can bring in; "sent" when they are at the same commit; "none" when either is unknown.
  */
 export async function pushNeed(dir: string, card: Card, pr: FoundPr, deps: GithubPrDeps = {}) {
   if (pr.head === null || !/^[0-9a-f]{7,64}$/i.test(pr.head)) return "none";
   const tip = await branchTip(dir, card.branch, deps);
-  if (tip === null || tip === pr.head) return "none";
+  if (tip === null) return "none";
+  if (tip === pr.head) return "sent";
   const ahead = await runGit(deps.gitCommand ?? "git", dir, ["merge-base", "--is-ancestor", pr.head, tip]);
   return ahead.code === 0 ? "push" : "behind";
 }

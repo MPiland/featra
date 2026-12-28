@@ -105,6 +105,7 @@ export const GAP_COPY = {
   checksNotRun: "Not verified: checks haven't run.",
   noPr: "Not verified: there's no PR yet.",
   prElsewhere: "Not verified: the PR was merged into another branch.",
+  prClosed: "Not verified: the PR was closed.",
   prOpening: "Not verified: the PR is opening.",
   prFailing: "Not verified: the PR's checks failed.",
   prPending: "Not verified: the PR's checks are running.",
@@ -149,7 +150,10 @@ function verifiedGap({ checks, prState }: GapFacts): EvidenceGap {
     return gap(checks.last ? GAP_COPY.checksFailed : GAP_COPY.checksNotRun, "run-checks");
   }
   if (prState?.opening) return gap(GAP_COPY.prOpening);
-  if (prState?.create) return gap(prState.elsewhere ? GAP_COPY.prElsewhere : GAP_COPY.noPr, "create-pr");
+  if (prState?.create) {
+    const lacks = prState.status?.state === "closed" ? GAP_COPY.prClosed : GAP_COPY.noPr;
+    return gap(prState.elsewhere ? GAP_COPY.prElsewhere : lacks, "create-pr");
+  }
   if (prState?.status?.checks === "failing") return gap(GAP_COPY.prFailing);
   if (prState?.status?.checks === "pending") return gap(GAP_COPY.prPending);
   if (prState?.status?.checks === "passing") return gap(GAP_COPY.prPassing);

@@ -208,6 +208,23 @@ test("STORY-79 AC6: a PR merged on GitHub shows as merged beside a story Featra 
     expect((await gh.load()).prs[1]).toMatchObject({ base: prs[0]!.base, head: prs[0]!.head, state: "OPEN" });
     await expect(section).toContainText("Open");
 
+    // BUG-117: someone deletes the story's branch on GitHub, which closes the PR. The card says what Create PR does
+    // then, and nothing is sent until the click.
+    const { head } = prs[0]!;
+    const headSha = git(remote!, "rev-parse", `refs/heads/${head}`).trim();
+    git(remote!, "update-ref", "-d", `refs/heads/${head}`);
+    await gh.change((s) => void Object.assign(s.prs[1]!, { state: "CLOSED", headSha }));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const closed = section.getByText(`${head} isn't on GitHub any more. Create PR sends it again`);
+    await expect(closed).toBeVisible({ timeout: 30_000 });
+    await expect(create).toBeVisible();
+    await shots(page, "pr-branch-gone", closed);
+    expect(git(remote!, "for-each-ref", "--format=%(refname)", `refs/heads/${head}`).trim()).toBe("");
+    await create.click();
+    await expect(section.getByRole("link", { name: "#3", exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(closed).toHaveCount(0);
+    expect((await gh.load()).prs[2]).toMatchObject({ base: prs[0]!.base, head, state: "OPEN" });
+
     await gh.change((s) => {
       for (const pr of s.prs) pr.state = "MERGED";
     });

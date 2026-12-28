@@ -4,7 +4,7 @@
  * git; the chat manager and the clock are faked.
  */
 import { describe, expect, it } from "vitest";
-import { isMerged, notMergedOf, parseCard } from "@featra/work-format";
+import { errorMessage, isMerged, MERGE_MESSAGES, notMergedOf, parseCard } from "@featra/work-format";
 import type { AutoMerge } from "../src/auto-merge.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { FEATURE_BRANCH, LEAD, STORY_BRANCH } from "./story-merge-world.ts";
@@ -231,6 +231,43 @@ describe("a story that merges on its own while its folder isn't finished", () =>
     );
     await idle(auto);
     await until(() => m.notices.length > 0);
+    expect(reasons()).toEqual(["merged"]);
+    stopAll();
+  });
+
+  it.each([
+    ["not proven", "In Review", MERGE_MESSAGES.notOnItsOwn("STORY-1")],
+    ["not in review", "In Progress", MERGE_MESSAGES.notReady("STORY-1", "In Progress")],
+  ])("tries again by itself when its merge began while its card still read as %s (BUG-123)", async (_, status, why) => {
+    const refused: string[] = [];
+    await m.start({ remote: false });
+    await m.verified(status);
+    w.repo.commit(w.tree, "what git has while a rebase holds the changes to the card");
+    await w.moveOn("In Review");
+    await provenAt(w.tree, "STORY-1", m.tip(STORY_BRANCH));
+    const auto = autoMerge(async (dir, id) => {
+      if (refused.length > 0) return m.merges.merge(dir, id, { auto: true });
+      const ready = await w.read();
+      await w.repo.write(w.tree, parseCard(w.repo.show(w.repo.main, STORY_BRANCH, "STORY-1")));
+      try {
+        return await m.merges.merge(dir, id, { auto: true });
+      } catch (err) {
+        refused.push(errorMessage(err));
+        throw err;
+      } finally {
+        // Seen while this try still runs, so no change to the card is left to start the next one.
+        await w.repo.write(w.tree, ready);
+        await w.settle();
+      }
+    });
+    await until(() => refused.length > 0);
+    await settled(auto);
+    // The first wait after a refusal that may pass.
+    w.clock.advance(15_000);
+    await settled(auto);
+    expect(refused).toEqual([why]);
+    expect(isMerged(onFeature())).toBe(true);
+    expect(notMergedOf(onFeature())).toBeNull();
     expect(reasons()).toEqual(["merged"]);
     stopAll();
   });

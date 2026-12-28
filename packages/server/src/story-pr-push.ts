@@ -4,7 +4,7 @@
  * say), a push can't take them: the card says so once, and nothing is pushed or withdrawn until the user brings them in.
  */
 import { existsSync } from "node:fs";
-import { checksWhere, isMerged } from "@featra/work-format";
+import { checksWhere, isMerged, prIsOpen } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { CiProven } from "./ci-proven.ts";
@@ -47,13 +47,31 @@ export function createPrPush({
   headMoved,
   readSoon,
 }: PrPushDeps) {
+  /** What was last said here of each story, by `keyOf`: another note there now is why its PR didn't open. */
+  const said = new Map<string, string>();
+  function say(key: string, note: string) {
+    said.set(key, note);
+    notes.set(key, note);
+  }
+
   /** Shows or clears the note that the PR is ahead of the branch; true when it changed. */
   function behind(dir: string, id: string, isBehind: boolean): boolean {
     const key = keyOf(dir, id);
     if (isBehind === (notes.get(key) === PR_NOTES.behind)) return false;
-    if (isBehind) notes.set(key, PR_NOTES.behind);
+    if (isBehind) say(key, PR_NOTES.behind);
     else notes.delete(key);
     return true;
+  }
+
+  /**
+   * Takes off story `id`'s note on sending its branch, as it no longer holds; `any` note, once its open PR has the
+   * branch's commits. True when there was one.
+   */
+  function settled(dir: string, id: string, any = false): boolean {
+    const key = keyOf(dir, id);
+    const holds = !any && notes.get(key) !== said.get(key);
+    said.delete(key);
+    return !holds && notes.delete(key);
   }
 
   /** Whether story `id` was merged, or its worktree at `root` is gone: then a push that failed is no news. */
@@ -74,7 +92,8 @@ export function createPrPush({
     const pr = await readPrAt(dir, card.pr, git);
     const need = pr ? await pushNeed(dir, card, pr, git) : "none";
     if (need === "behind") {
-      if (behind(dir, id, true)) await shown(dir);
+      // A closed PR takes no commits, so there is nothing to bring in for it.
+      if (prIsOpen(pr?.status) && behind(dir, id, true)) await shown(dir);
       return;
     }
     if (need === "push" && checksWhere(scan.collected.config, await settings.github(dir)) === "ci") {
@@ -82,9 +101,15 @@ export function createPrPush({
       await headMoved(dir, card, scan.collected.config);
     }
     const { root } = found;
-    // Its PR has its base on GitHub. One deleted there since closed the PR, and isn't sent again (BUG-109).
-    const sent = await pushStory(root, remote, null, card.branch, git, { remotely: reach?.run }).then(
-      (note) => ({ note }),
+    // Its PR has its base on GitHub. That or its own branch deleted there closed the PR, and neither is sent again
+    // (BUG-109, BUG-117). Once the PR is merged, its branch is meant to be gone.
+    const { branch } = card;
+    const options = { remotely: reach?.run, keepGone: [branch] };
+    const sent = await pushStory(root, remote, null, branch, git, options).then(
+      (note) => {
+        if (note !== PR_NOTES.gone(branch)) return { note };
+        return { note: pr?.status.state === "merged" ? null : PR_NOTES.goneWithPr(branch) };
+      },
       (err: unknown) => ({ err }),
     );
     if (reach?.stopped()) return;
@@ -92,7 +117,7 @@ export function createPrPush({
     if ("err" in sent) throw sent.err;
     const { note } = sent;
     if (note === null) notes.delete(keyOf(dir, id));
-    else notes.set(keyOf(dir, id), note);
+    else say(keyOf(dir, id), note);
     await shown(dir);
     readSoon(dir);
   }
@@ -101,6 +126,7 @@ export function createPrPush({
   return {
     pushAgain,
     behind,
+    settled,
     /** Pushes story `id` again in the background, tracked, unless a push of it is under way. */
     pushOnce: (dir: string, id: string): Promise<void> => {
       const key = keyOf(dir, id);

@@ -56,6 +56,13 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
   and Featra left no note in git's config that it sent it (`branch.<name>.featraSent`, the repository and the ref).
   Otherwise the card says it's gone, and Create PR sends it. The upstream of such a branch is the user's: a push with
   `-u` would change where their next plain push or pull goes, so Featra neither sets nor changes it.
+- **Nor is a story's own branch (BUG-117).** Featra leaves the same note for it, and sends neither new commits nor an
+  owed PR to one that is gone. GitHub closes the story's PR with its branch. The card then says so and offers Create PR
+  (the user's choice): one click sends the branch and opens a new PR in place of the closed one, or takes the old one
+  over when it was reopened meanwhile. Each read of the PRs looks whether the branch is there, while the story is in
+  review, or accepted and not merged; the offer goes once the branch is back. When the click sent the branch but no PR
+  opened, the offer stays, until Featra restarts. A PR closed with its branch still there is the user's own decision,
+  so nothing is offered or said. Once a PR is merged its branch is meant to be gone, so nothing is said either.
 - **A failure waits longer each time (BUG-97).** After a try that opened no PR, the next for the same commit waits 1
   minute, then 2, 4 and so on up to 30, in memory only. A new commit, Create PR, the story leaving review or being
   put on hold, or GitHub becoming usable again starts afresh.

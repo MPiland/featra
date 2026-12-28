@@ -1,6 +1,6 @@
 /**
  * What git here is told of a branch Featra sent to GitHub, or saw there (BUG-109): a story's upstream, and the note that
- * a feature's branch was there, by which it isn't sent back once it was deleted. The real push over a bare remote.
+ * a branch was there, by which it isn't sent back once it was deleted. The real push over a bare remote.
  */
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,6 +42,8 @@ const send = (branch: string, by: "user" | "featra") =>
     },
   );
 const sendStory = () => pushStory(repo.main, REMOTE, FEATURE, STORY);
+/** A story's new commits sent by Featra itself. */
+const sendAgain = () => pushStory(repo.main, REMOTE, null, STORY, {}, { keepGone: [STORY] });
 /** `branch` deleted on GitHub, and git here has forgotten that it was there. */
 const deletedAndForgotten = (branch: string) => {
   repo.git(remote, "update-ref", "-d", `refs/heads/${branch}`);
@@ -74,6 +76,27 @@ describe("a story's branch", () => {
     expect(await sendStory()).toBeNull();
     expect(onRemote()).toContain(STORY);
     expect([all(STORY, "remote"), all(STORY, "merge")]).toEqual(["fork", "refs/heads/mine"]);
+  });
+});
+
+describe("the note that a story's branch was on GitHub (BUG-117)", () => {
+  it.each([
+    ["Featra sent", sendStory],
+    [
+      "someone else sent, once Featra sees it there",
+      async () => {
+        git("push", "-q", remote, STORY);
+        return sendAgain();
+      },
+    ],
+  ])("keeps a deleted one %s from being sent again, whatever it follows", async (_, sent) => {
+    git("config", setting(STORY, "remote"), "fork");
+    git("config", setting(STORY, "merge"), "refs/heads/mine");
+    expect(await sent()).toBeNull();
+    deletedAndForgotten(STORY);
+    expect(all(STORY, "featraSent")).toBe(`acme/app:refs/heads/${STORY}`);
+    expect(await sendAgain()).toBe(PR_NOTES.gone(STORY));
+    expect(onRemote()).not.toContain(STORY);
   });
 });
 

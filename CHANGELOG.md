@@ -81,6 +81,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - On Linux, Featra missed changes to a card after a program saved it by replacing the file, as many editors and agents do. It also missed your later commits on a branch in the project's main folder. Both now show each time, and Featra uses far fewer of the file watchers Linux allows.
 - When a story ready to merge on its own lost its folder while Featra was reading the project, the Dev Lead was sometimes never told that the folder is missing. It's now always told.
 - After Featra restarted, the Dev Lead wasn't told what a story that was ready to merge on its own waits for while its folder is missing or in the middle of a rebase. It's now told.
+- When a story's own branch was deleted on GitHub, Featra sent it there again by itself with the story's next commits. It now leaves it deleted and says so on the card, where Create PR sends the branch again and opens a new pull request in place of the closed one.
+- Once a story had a pull request, its card never said why Featra couldn't send new commits to it, for example because the pull request has commits the story's branch doesn't. It now does, until the pull request has them.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
