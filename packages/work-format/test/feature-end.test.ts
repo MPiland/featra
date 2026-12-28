@@ -178,6 +178,17 @@ describe("Merge to main waits (AC3, AC4)", () => {
     expect(featureMergeBlock(all)).toBe(FEATURE_END_MESSAGES.prMergedBehind);
   });
 
+  it("says first that its PR isn't for main, and never merges then (BUG-113)", () => {
+    const all = facts({ conflicts: true, behind: true, baseBusy: true, checks: "failed", prInto: "release/1" });
+    const open = "Its PR now goes into release/1. On GitHub, change its base back to main.";
+    const gone = "Its PR was merged into release/1, so main doesn't have its work. Create a PR into main first.";
+    expect(featureMergeBlock({ ...all, pr: "retargeted" })).toBe(open);
+    expect(featureMergeBlock({ ...all, pr: "elsewhere" })).toBe(gone);
+    const passed = facts({ pr: "retargeted", prInto: "release/1", checks: "passed" });
+    expect(mergeStateOf(passed)).toEqual({ mergeable: false, blocked: open });
+    expect(mergeStateOf({ ...passed, pr: "elsewhere" })).toEqual({ mergeable: false, blocked: gone });
+  });
+
   it("tells the Dev Lead to merge main in with a merge commit, never a rebase, naming conflicting files", () => {
     const ask = behindMessage("feature/1-ship", "main", []);
     expect(ask).toBe(

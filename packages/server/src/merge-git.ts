@@ -22,6 +22,8 @@ export type MergeTree = { tree: string } | { conflicts: string[] };
 export interface MergeCommitInput {
   /** The branch it lands on, first; the commit merged into it, second. One parent makes a plain card commit on it. */
   parents: readonly string[];
+  /** Whether the second parent adds only its history: the first has its work already, or had it and took it out. */
+  historyOnly?: boolean;
   path: string;
   /** The card's text; null deletes it (STORY-58). */
   text: string | null;
@@ -109,8 +111,8 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   }
 
   /**
-   * The commit `input` describes: with two parents, the merge of the second into the first with the card replaced, or
-   * the files that conflict; with one, that commit with the card replaced. Not on any branch yet.
+   * The commit `input` describes: with two parents, the merge of the second into the first (or the first's files as
+   * they are, `historyOnly`) with the card replaced, or the files that conflict; with one, that commit with the card replaced. Not on any branch yet.
    */
   async function mergeCommit(
     top: string,
@@ -118,7 +120,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   ): Promise<{ commit: string } | { conflicts: string[] }> {
     const [ours, theirs] = input.parents;
     if (!ours) throw new Error("A merge commit needs a parent.");
-    const merged = theirs ? await mergeTree(top, ours, theirs) : { tree: ours };
+    const merged = theirs && !input.historyOnly ? await mergeTree(top, ours, theirs) : { tree: ours };
     if ("conflicts" in merged) return merged;
     return { commit: await commitWithCard(must, top, { ...input, tree: merged.tree }) };
   }

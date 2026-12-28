@@ -72,6 +72,12 @@ export const FEATURE_END_MESSAGES = {
   landed: "Merged on GitHub. Approve to finish.",
   settleLater: (base: string) => `Merged. Featra will mark it Done on ${base}.`,
   prClosed: "Its PR is closed.",
+  /** Someone changed its open PR's base on GitHub, and what to do (BUG-113). */
+  prBase: (branch: string, base: string) =>
+    `Its PR now goes into ${branch}. On GitHub, change its base back to ${base}.`,
+  /** Its PR was merged into another branch than the base. */
+  prElsewhere: (branch: string, base: string) =>
+    `Its PR was merged into ${branch}, so ${base} doesn't have its work. Create a PR into ${base} first.`,
   remoteAhead: (branch: string) =>
     `${branch} has commits on GitHub that this computer doesn't. Bring it up to date from GitHub first.`,
   running: "Checks are running.",
@@ -84,6 +90,9 @@ export const FEATURE_END_MESSAGES = {
   /** The same two for the user's own click, Merge to main or Approve, which Featra doesn't try again. */
   unreadClick: "Couldn't read its checks. Try again.",
   prUnreadClick: "Couldn't read its PR. Try again.",
+  /** GitHub took the merge but hasn't made it, as behind a merge queue: for Featra's own try, and for the click. */
+  prQueued: "Waiting for GitHub to merge its PR.",
+  prQueuedClick: (base: string) => `GitHub hasn't merged its PR yet. Featra marks it Done once ${base} has it.`,
   noCommand: "Set a check command in Project settings.",
   baseBusy: (base: string) => `${base} has local changes. Commit or stash them, then merge again.`,
   moved: (branch: string) => `${branch} moved meanwhile. Merge again.`,

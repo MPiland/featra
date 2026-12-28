@@ -134,7 +134,11 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
     the feature's branch they merge nothing and say to change it back on GitHub; when GitHub doesn't give it they wait.
     Auto-merge treats it as a wait, not as the story's own refusal: the Dev Lead is told once, the card records nothing,
     and it merges once the base is back. GitHub can't be told to merge into one branch only, so the PR is read again after
-    the merge. One whose base changed in between ends as merged into another branch, as above.
+    the merge. One whose base changed in between ends as merged into another branch, as above. The Dev Lead isn't given the
+    user's next step: it is told to ask them, after `request_merge` and from auto-merge; the card keeps the user's words.
+  - **Asked to merge isn't merged** (BUG-113). Behind a merge queue `gh pr merge` succeeds once the PR is queued. After it,
+    the PR must be merged as GitHub has it, or the feature must have the work; else Merge says GitHub hasn't merged it yet,
+    auto-merge waits in the log only, and the story settles as one merged outside Featra once GitHub has merged it.
   - **While something unfinished has the folder off its branch, nothing is settled** (BUG-100). Git may hold the card
     there, not committed, and settling would lose it. The same Inbox item says what to finish, and the story settles once
     that is done. An abandoned story has no item.

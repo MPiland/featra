@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MERGE_MESSAGES, notMergedOf, notMergedSummary } from "@featra/work-format";
 import { agentWords } from "../src/folder-missing.ts";
-import { StoryRefusal } from "../src/story-merge.ts";
+import { StoryRefusal } from "../src/story-refusal.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { cardPath } from "./card-repo.ts";
 import { HALF_THERE, halfRegister } from "./half-registered.ts";

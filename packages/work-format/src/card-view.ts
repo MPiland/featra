@@ -15,7 +15,7 @@ import { draftedBy, needsReview } from "./card-draft-guard.ts";
 import { notStartableReason } from "./card-start.ts";
 import { evidenceState } from "./evidence.ts";
 import { acStanding, evidenceGaps, evidenceLadder } from "./evidence-ladder.ts";
-import { prBesideStage } from "./pr-stage.ts";
+import { PR_STAGE_COPY, prBesideStage } from "./pr-stage.ts";
 import { stageTone } from "./work-tones.ts";
 import { locationLabel, sameLocation } from "./ownership.ts";
 import { provenRuns } from "./proof-run.ts";
@@ -60,9 +60,18 @@ const storiesOf = (card: Card, cards: readonly Card[]) =>
         .toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id, undefined, { numeric: true }))
         .map((c) => ({ id: c.id, title: c.title, status: c.status }));
 
-/** The PR beside the story's stage (STORY-79): a stale state set right, or a note on why they differ. */
-function prBeside(card: Card, prState: CardPr | undefined): CardPr | undefined {
-  if (!prState || card.type !== "story") return prState;
+/**
+ * The PR beside the story's stage (STORY-79): a stale state set right, or a note on why they differ. A feature's says
+ * when it was merged into another branch than `base` (BUG-113).
+ */
+function prBeside(card: Card, prState: CardPr | undefined, base: string): CardPr | undefined {
+  if (!prState) return prState;
+  if (card.type === "feature" && card.status !== "done" && prState.elsewhere && prState.status) {
+    const { elsewhere, status } = prState;
+    const stageNote = PR_STAGE_COPY.featureElsewhere(elsewhere, base);
+    return { ...prState, status: { ...status, elsewhere }, stageNote };
+  }
+  if (card.type !== "story") return prState;
   const stage = { merged: isMerged(card), cancelled: card.status === CANCELLED };
   const read = prState.status && { ...prState.status, elsewhere: prState.elsewhere };
   const { status, note } = prBesideStage(read, stage, prState.elsewhere);
@@ -83,7 +92,7 @@ export function buildCardView(
 ): CardView {
   const { card } = owned;
   const ev = evidenceState(card);
-  const prState = prBeside(card, readPr);
+  const prState = prBeside(card, readPr, ctx.config.baseBranch);
   const proof = proofOf(card, ev.provenAcs, checks, prState);
   const marks = { reported: ev.reported, verified: ev.verified, proven: ev.proven, accepted: ev.accepted };
   const proofs = card.acs.map((_, i) => proof(i));

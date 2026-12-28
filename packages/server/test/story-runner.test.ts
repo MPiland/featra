@@ -81,7 +81,8 @@ describe("BUG-90: a story session that goes away while its worktree is made", ()
         return { cwd: DIR, first: "go", undo: async () => stayed };
       },
     });
-    await expect(attempt).rejects.toThrow(new Error([STORY_MESSAGES.closed, ...stayed].join(" ")));
+    // The whole message; the error may also say things for the log and an agent.
+    await expect(attempt).rejects.toMatchObject({ message: [STORY_MESSAGES.closed, ...stayed].join(" ") });
   });
 });
 

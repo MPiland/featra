@@ -60,7 +60,7 @@ const LEAVE_REGISTRATION = "Don't delete or repair it. Tell the user.";
 
 /** What an agent is told of `err`, else null when it is told the same as the user. */
 export function agentWords(err: unknown): string | null {
-  if (err instanceof FolderWait) return err.forAgent;
+  if (err instanceof FolderWait || (err instanceof ApiError && err.forAgent !== null)) return err.forAgent;
   const said = plainError(err).message;
   return namesRegistration(said) ? `${said.replace(/[.!?]?\s*$/, ".")} ${LEAVE_REGISTRATION}` : null;
 }

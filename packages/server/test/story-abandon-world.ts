@@ -9,6 +9,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach } from "vitest";
 import { parseCard, type Card } from "@featra/work-format";
+import type { RemoteLimits } from "../src/git-remote.ts";
 import { runGit } from "../src/git-run.ts";
 import { createStoryAbandon, type StoryAbandon } from "../src/story-abandon.ts";
 import type { StoryEnding } from "../src/story-ending.ts";
@@ -30,6 +31,8 @@ export interface AbandonWorld {
   stopped: string[];
   /** Each stop and retire, in the order the chat manager was asked. */
   order: string[];
+  /** The time limits of what Abandon asks a remote by itself; the server's own by default. */
+  limits: RemoteLimits | undefined;
   start: (options?: PrStartOptions) => Promise<void>;
   check: (id?: string) => ReturnType<StoryAbandon["check"]>;
   abandon: (keep: boolean, token: string, id?: string) => ReturnType<StoryAbandon["abandon"]>;
@@ -51,6 +54,7 @@ export function abandonWorld(): AbandonWorld {
   beforeEach(() => {
     a.stopped = [];
     a.order = [];
+    a.limits = undefined;
   });
 
   a.start = async (options = {}) => {
@@ -77,6 +81,7 @@ export function abandonWorld(): AbandonWorld {
       stopOpening: (dir, id) => w.prs.stopOpening(dir, id),
       ghCommand: options.noGh ? "gh-that-is-not-installed" : w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
+      limits: a.limits,
       gitRun: (...args) => (m.gitRun ?? runGit)(...args),
     });
   };

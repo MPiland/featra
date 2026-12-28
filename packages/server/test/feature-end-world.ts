@@ -16,6 +16,7 @@ import type { ChatManager } from "../src/chat-manager-types.ts";
 import { createCheckSettings, type CheckSettings } from "../src/check-settings.ts";
 import { createFeatureEnd, type FeatureEnd } from "../src/feature-end.ts";
 import type { Timers } from "../src/inbox.ts";
+import { createOutsideMerges, type OutsideMerges } from "../src/outside-merges.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/work-watch.ts";
@@ -68,6 +69,8 @@ export interface FeatureWorld {
   detection: Detection;
   allowed: AllowedProjects;
   features: FeatureEnd;
+  /** What the Inbox says of a merge on GitHub (BUG-113). */
+  outside: OutsideMerges;
   notices: { chat: string; notice: Notice }[];
   /** What the feature end logged. */
   logs: string[];
@@ -140,8 +143,11 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
 
   let checkTimeoutMs = TEST_PROCESS_LIMIT_MS;
   let checkTimers: Timers | undefined;
-  const build = (ghTimeoutMs = FAKE_GH_TIMEOUT_MS) =>
-    createFeatureEnd({
+  const log = (message: string) => void w.logs.push(message);
+  const build = (ghTimeoutMs = FAKE_GH_TIMEOUT_MS) => {
+    const { observe } = w.watches;
+    w.outside = createOutsideMerges({ observe, allowed: w.allowed, now: w.clock.now, log });
+    return createFeatureEnd({
       scan: w.watches.scan,
       observe: w.watches.observe,
       allowed: w.allowed,
@@ -150,18 +156,21 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
       now: w.clock.now,
       timers: w.clock.timers,
       lane,
-      log: (message) => w.logs.push(message),
+      log,
+      outside: w.outside,
       ghCommand: w.gh.command,
       ghTimeoutMs,
       checkTimeoutMs,
       ...(checkTimers ? { checkTimers } : {}),
     });
+  };
 
   w.settle = async () => {
     await w.watches.scan(w.repo.main);
     await w.features.idle();
     await w.watches.scan(w.repo.main);
     await w.features.idle();
+    await w.outside.idle();
   };
   w.poll = async () => {
     w.clock.advance(3 * MINUTE);
@@ -177,9 +186,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     const tree = w.remoteGit("merge-tree", "--write-tree", base, head).split("\n")[0]!;
     const merge = w.remoteGit("commit-tree", tree, "-p", base, "-p", head, "-m", "Merge pull request #1");
     w.remoteGit("update-ref", "refs/heads/main", merge, base);
-    await w.gh.change((s) => {
-      s.prs[0]!.state = "MERGED";
-    });
+    await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha: head }));
     return merge;
   };
   w.acceptOnBranch = () => {
@@ -227,6 +234,8 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
   w.restart = async (ghTimeoutMs) => {
     w.features.close();
     await w.features.idle();
+    w.outside.close();
+    await w.outside.idle();
     w.features = build(ghTimeoutMs);
     await w.settle();
   };
@@ -250,6 +259,8 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
   });
   afterEach(async () => {
     w.features?.close();
+    w.outside?.close();
+    await w.outside?.idle();
     w.watches.close();
     await scanner.close();
     await w.gh?.dispose();

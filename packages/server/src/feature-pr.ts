@@ -2,7 +2,7 @@
  * A finished feature's PR to the base branch (STORY-14, STORY-70, ADR 0037), through the same `gh` and git steps a story's PR
  * takes (github-prs.ts): the feature branch is pushed, never forced, and its open PR into the base is adopted or one is
  * opened. The PR is recorded on the feature's card by `system`. Why a try failed shows on the card, and Create PR
- * tries again.
+ * tries again. A PR merged into another branch than the base is replaced by another one, only on that click (BUG-113).
  */
 import {
   GITHUB_COPY,
@@ -26,6 +26,7 @@ import {
   type GithubPrDeps,
 } from "./github-prs.ts";
 import type { CardLane } from "./card-lane.ts";
+import { landingOf, type Landing } from "./feature-landing.ts";
 import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
 import { runGit } from "./git-run.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -52,7 +53,8 @@ export const prMessage = (id: string) => `${id}: PR opened`;
 
 export function createFeaturePrs(deps: FeaturePrDeps) {
   const { scan: scanDir, git, lane, now } = deps;
-  const read = new Map<string, { url: string; status: PrStatus; head: string | null }>();
+  /** Each feature's PR as last read, and the branch it was merged into in place of the base (BUG-113). */
+  const read = new Map<string, { url: string; status: PrStatus; elsewhere?: string }>();
   const notes = new Map<string, string>();
   const opening = new Set<string>();
 
@@ -72,7 +74,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     const pr =
       (await openPrFor(dir, { head: look.branch, base: look.base, repo: remote.repo }, deps)) ??
       (await createPr(dir, { base: look.base, head: look.branch, ...prContent(look.card) }, deps));
-    if (typeof pr !== "string") read.set(keyOf(dir, look.card.id), { url: pr.url, status: pr.status, head: pr.head });
+    if (typeof pr !== "string") read.set(keyOf(dir, look.card.id), { url: pr.url, status: pr.status });
     return pr;
   }
 
@@ -96,14 +98,14 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   }
 
   /**
-   * Records `url` as feature `id`'s PR, read fresh in the lane, unless it has another one: that one stands. False when
-   * the feature's branch can't be read, so nothing was recorded.
+   * Records `url` as feature `id`'s PR, read fresh in the lane, unless it has another one than `replaces`: that one
+   * stands. False when the feature's branch can't be read, so nothing was recorded.
    */
-  const record = (dir: string, id: string, url: string) =>
+  const record = (dir: string, id: string, url: string, replaces: string | null = null) =>
     lane.exclusive(async () => {
       const look = await lookAt(git, await scanDir(dir), id);
       if (!look) return false;
-      if (look.card.pr && look.card.pr !== url) return true;
+      if (look.card.pr && look.card.pr !== url && look.card.pr !== replaces) return true;
       const next = setPr(look.card, url, "system", toIso(now()));
       // A feature accepted at UAT merges without the user: its card can't be left changed in a checkout (ADR 0063).
       const write = uatMerges(look.card) ? commitFeature : writeFeature;
@@ -114,7 +116,8 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   /** The PR at `url` as GitHub has it now, kept for the card; null when `gh` couldn't read it. */
   async function readNow(dir: string, id: string, url: string): Promise<FoundPr | null> {
     const pr = await readPrAt(dir, url, deps);
-    if (pr) read.set(keyOf(dir, id), { url, status: pr.status, head: pr.head });
+    const elsewhere = elsewhereOf(dir, id, url);
+    if (pr) read.set(keyOf(dir, id), { url, status: pr.status, ...(elsewhere ? { elsewhere } : {}) });
     return pr;
   }
 
@@ -135,11 +138,29 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     );
   }
 
+  /** The branch feature `id`'s PR at `url` was merged into in place of the base, as last judged. */
+  function elsewhereOf(dir: string, id: string, url: string | null): string | undefined {
+    const last = read.get(keyOf(dir, id));
+    return last && last.url === url ? last.elsewhere : undefined;
+  }
+
+  /** Where feature `look`'s PR, just read as `pr`, stands for its base; kept for the card when it went elsewhere. */
+  async function landing(dir: string, look: FeatureLook, remote: string, pr: FoundPr): Promise<Landing> {
+    const at = await landingOf(git, look, remote, pr);
+    // Not known: what the card says stays.
+    if (at.pr === "unread") return at;
+    const into = at.pr === "elsewhere" ? { elsewhere: at.into } : {};
+    read.set(keyOf(dir, look.card.id), { url: pr.url, status: pr.status, ...into });
+    return at;
+  }
+
   return {
     open,
     mayOpen,
     record,
     readNow,
+    landing,
+    elsewhereOf,
 
     /** Why the last try to open feature `id`'s PR failed, else null. */
     noteOf: (dir: string, id: string) => notes.get(keyOf(dir, id)) ?? null,
@@ -150,10 +171,12 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
       const last = read.get(key);
       const status = shown.pr && last?.url === shown.pr ? last.status : null;
       const isOpening = opening.has(key);
-      const create = shown.usable && shown.finished && !shown.pr && !isOpening;
-      const note = shown.pr ? null : (notes.get(key) ?? null);
+      const elsewhere = elsewhereOf(dir, id, shown.pr);
+      const lacks = !shown.pr || elsewhere !== undefined;
+      const create = shown.usable && shown.finished && lacks && !isOpening;
+      const note = lacks ? (notes.get(key) ?? null) : null;
       if (!status && !create && !isOpening && !note) return undefined;
-      return { status, create, opening: isOpening, note };
+      return { status, create, opening: isOpening, note, ...(elsewhere ? { elsewhere } : {}) };
     },
 
     forget(dir: string) {
