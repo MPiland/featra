@@ -19,6 +19,7 @@ import type { GithubRemote } from "./github-detect.ts";
 import { runGit, type Run } from "./git-run.ts";
 import { plainError } from "./plain-error.ts";
 import { refusedNote, REFUSED_COPY, why } from "./remote-refusal.ts";
+import { withoutSignIns } from "./without-sign-ins.ts";
 
 export interface GithubPrDeps {
   gitCommand?: string;
@@ -45,6 +46,9 @@ export const PR_NOTES = {
   elsewhere: (number: number, base: string) =>
     `Its branch has PR #${number} into ${base}, so Featra didn't open another.`,
   behind: "The PR has commits the story's branch doesn't. Bring them into the branch to send it again.",
+  /** It was there, and someone deleted it: whether it goes back is theirs to say (BUG-109). */
+  gone: (branch: string) =>
+    `${branch} isn't on GitHub any more, so Featra didn't send it again. Create PR sends it and opens the PR.`,
 } as const;
 
 /** `what` and the tool's own line, for what isn't a PR's note (closing one). */
@@ -61,34 +65,98 @@ export const ghOptions = (deps: GithubPrDeps): GhOptions => ({
   log: deps.log,
 });
 
+/** What git at `dir` answers to `args`; null when it says no. */
+async function says(gitCommand: string, dir: string, ...args: string[]): Promise<string | null> {
+  const r = await runGit(gitCommand, dir, args);
+  return r.code === 0 ? r.stdout.trim() : null;
+}
+
 /**
- * Pushes the story's branch from its worktree to the project's GitHub remote, and first the feature branch when the
- * remote doesn't have it yet (the PR needs its base there). Never forced, and nothing is sent when the remote has the
- * branch at the same commit already. Null once it is there, else why not. `remotely` is how git reaches the remote.
+ * Featra's own word in git's config that it sent `branch`, or saw it, and to which repository. It outlives a
+ * `fetch --prune`, a restart and another name for the remote, and leaves the upstream to the user. Git moves a branch's
+ * settings along when it's renamed, so the value names the branch too: the new name was never sent.
+ */
+const sentKey = (branch: string) => `branch.${branch}.featraSent`;
+const sentTo = (repo: string, branch: string) => `${repo.toLowerCase()}:refs/heads/${branch}`;
+
+/** Notes that `branch` is on `remote`, over any other note there, even several. One that can't be written is logged. */
+async function noteSent(
+  dir: string,
+  { repo }: GithubRemote,
+  branch: string,
+  gitCommand: string,
+  log: GithubPrDeps["log"],
+) {
+  const [key, value] = [sentKey(branch), sentTo(repo, branch)];
+  if ((await says(gitCommand, dir, "config", "--get-all", key)) === value) return;
+  const kept = await runGit(gitCommand, dir, ["config", "--replace-all", key, value]);
+  if (kept.code !== 0) log?.(`Couldn't note that ${branch} is on GitHub: ${withoutSignIns(kept.stderr.trim())}`);
+}
+
+/** Whether git here knows that `branch` was on the remote: it read it there, follows it there, or Featra sent it. */
+async function wasThere(dir: string, { name, repo }: GithubRemote, branch: string, gitCommand: string) {
+  const setting = (key: string) => says(gitCommand, dir, "config", "--get", key);
+  if ((await says(gitCommand, dir, "rev-parse", "--verify", "--quiet", `refs/remotes/${name}/${branch}`)) !== null)
+    return true;
+  if ((await setting(sentKey(branch))) === sentTo(repo, branch)) return true;
+  return (
+    (await setting(`branch.${branch}.remote`)) === name &&
+    (await setting(`branch.${branch}.merge`)) === `refs/heads/${branch}`
+  );
+}
+
+export interface PushOptions {
+  /** How git reaches the remote; as any other git by default. */
+  remotely?: (dir: string, args: string[]) => Promise<Run>;
+  /** The branches not to send again when they were on the remote and aren't now (BUG-109): none, on the user's click. */
+  keepGone?: readonly string[];
+  /** `branch` is a feature's: it gets no upstream, which is the user's to set. */
+  feature?: boolean;
+}
+
+/**
+ * Pushes the story's branch from its worktree to the project's GitHub remote, and first `base`, the feature branch, when
+ * the remote doesn't have it yet (the PR needs its base there); null for a PR that is open already. Never forced, and
+ * nothing is sent when the remote has the branch at the same commit already. Null once it is there, else why not.
  */
 export async function pushStory(
   worktree: string,
   remote: GithubRemote,
-  base: string,
+  base: string | null,
   branch: string,
   { gitCommand = "git", log }: GithubPrDeps = {},
-  remotely: (dir: string, args: string[]) => Promise<Run> = (dir, args) => runGit(gitCommand, dir, args),
+  { remotely = (dir, args) => runGit(gitCommand, dir, args), keepGone = [], feature = false }: PushOptions = {},
 ): Promise<string | null> {
-  if (!safeBranch(base) || !safeBranch(branch)) return PR_NOTES.branch;
-  const [baseRef, ref] = [`refs/heads/${base}`, `refs/heads/${branch}`];
-  const listed = await remotely(worktree, ["ls-remote", remote.name, baseRef, ref]);
+  if ((base !== null && !safeBranch(base)) || !safeBranch(branch)) return PR_NOTES.branch;
+  const [baseRef, ref] = [base && `refs/heads/${base}`, `refs/heads/${branch}`];
+  const listed = await remotely(worktree, ["ls-remote", remote.name, ...(baseRef ? [baseRef] : []), ref]);
   if (listed.code !== 0) return refusedNote(PR_NOTES.push, listed.stderr, branch, log);
   // Each line is a commit, a tab and the ref at it.
   const there = new Map<string | undefined, string | undefined>();
   for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
-  if (!there.has(baseRef)) {
-    const pushed = await remotely(worktree, ["push", remote.name, `${baseRef}:${baseRef}`]);
-    if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, base, log, pushed.stdout);
+  // Seen there now: the note is for a later look, also for a branch Featra didn't send itself.
+  for (const name of [base, feature ? branch : null])
+    if (name && there.has(`refs/heads/${name}`)) await noteSent(worktree, remote, name, gitCommand, log);
+  for (const name of keepGone) {
+    if (!there.has(`refs/heads/${name}`) && (await wasThere(worktree, remote, name, gitCommand)))
+      return PR_NOTES.gone(name);
+  }
+  /** Null once sent, else why not. Only a story's branch gets an upstream, and only when it has none. */
+  const send = async (name: string, own: boolean) => {
+    const follow = own && (await says(gitCommand, worktree, "config", "--get", `branch.${name}.merge`)) === null;
+    const spec = `refs/heads/${name}:refs/heads/${name}`;
+    const pushed = await remotely(worktree, ["push", ...(follow ? ["-u"] : []), remote.name, spec]);
+    if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, name, log, pushed.stdout);
+    if (!own) await noteSent(worktree, remote, name, gitCommand, log);
+    return null;
+  };
+  if (base && !there.has(`refs/heads/${base}`)) {
+    const refused = await send(base, false);
+    if (refused !== null) return refused;
   }
   const tip = await branchTip(worktree, branch, { gitCommand });
   if (tip !== null && there.get(ref) === tip) return null;
-  const pushed = await remotely(worktree, ["push", "-u", remote.name, branch]);
-  return pushed.code === 0 ? null : refusedNote(PR_NOTES.push, pushed.stderr, branch, log, pushed.stdout);
+  return send(branch, !feature);
 }
 
 /** The commit `branch` is at in the repository at `dir`; null when there is no such branch. */

@@ -36,7 +36,9 @@ export interface Fixture {
   repo: CardRepo;
   lane: ReturnType<typeof createCardLane>;
   /** When set, replaces the disk write of the approved feature. */
-  diskWrite: ((file: string, text: string) => Promise<void>) | null;
+  diskWrite: ((file: string, text: string | Buffer) => Promise<void>) | null;
+  /** What the review logged. */
+  logged: string[];
   /** When set, replaces the review's scan (for tests that change the disk between the scan and the write). */
   scan: ((dir: string) => ReturnType<ReturnType<typeof createScanner>["scan"]>) | null;
   /** When set, runs when the review reads the clock: a way to change the disk in the middle of an approve. */
@@ -48,6 +50,7 @@ export function draftFixture(folder = "main"): Fixture & ReturnType<typeof helpe
   const f = {} as Fixture;
   beforeEach(async () => {
     f.diskWrite = null;
+    f.logged = [];
     f.scan = null;
     f.onNow = null;
     f.scanner = createScanner(createRepoGit());
@@ -68,6 +71,7 @@ export function draftFixture(folder = "main"): Fixture & ReturnType<typeof helpe
       },
       lane: f.lane,
       write: (file, text) => (f.diskWrite ?? writeAtomic)(file, text),
+      log: (message) => f.logged.push(message),
     });
   });
   afterEach(async () => {

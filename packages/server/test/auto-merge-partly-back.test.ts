@@ -7,8 +7,12 @@ import { rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isMerged, MERGE_MESSAGES, MERGE_RETRYING, notMergedOf } from "@featra/work-format";
+import { ApiError } from "../src/api-error.ts";
+import { FolderWait } from "../src/merge-route.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { FEATURE_BRANCH, LEAD, STORY_BRANCH } from "./story-merge-world.ts";
+import { beginMerge, stops, UNFINISHED } from "./unfinished-states.ts";
+import { until } from "./until.ts";
 
 const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld();
 /** The story's own committed file, and where it is while it isn't back. */
@@ -21,11 +25,11 @@ const told = (why: string) => ({
 const LATER = 120_000;
 
 /** Auto-merge after it tried STORY-1 while its folder had everything but `src.txt`. */
-async function partlyBack() {
+async function partlyBack(merge?: typeof m.merges.merge) {
   await m.start({ remote: false });
   await proven("In Review", "src.txt");
   await rename(file(), away());
-  const auto = autoMerge();
+  const auto = autoMerge(merge);
   await settled(auto);
   expect(isMerged(onFeature())).toBe(false);
   expect(m.notices).toEqual([told(MERGE_MESSAGES.incompleteAgent("STORY-1", ["src.txt"]))]);
@@ -35,8 +39,8 @@ async function partlyBack() {
 }
 
 /** Auto-merge after so many tries that the files aren't just on their way. */
-async function stillMissing() {
-  const auto = await partlyBack();
+async function stillMissing(merge?: typeof m.merges.merge) {
+  const auto = await partlyBack(merge);
   for (let i = 0; i < 4; i++) {
     w.clock.advance(LATER);
     await settled(auto);
@@ -117,6 +121,44 @@ describe("a story whose folder is only partly back", () => {
       await w.settle();
       await auto.idle();
       expect((await said()).slice(0, 2)).toEqual([missing, null]);
+      stopAll();
+    });
+
+    it("leaves its card as it is while a merge in its folder isn't finished", async () => {
+      const auto = await stillMissing();
+      await rename(away(), file());
+      beginMerge(m);
+      w.clock.advance(LATER);
+      await settled(auto);
+      expect(m.notices.at(-1)).toEqual(told(UNFINISHED));
+      expect(await said()).toEqual([missing]);
+      stopAll();
+    });
+
+    it("leaves its card as it is when a rebase had its folder off the branch as the try began", async () => {
+      let rebasing = false;
+      let refused: unknown = null;
+      const auto = await stillMissing(async (dir, id, options) => {
+        if (rebasing) {
+          rebasing = false;
+          w.repo.git(w.tree, "rebase", "--abort");
+          m.running = true;
+        }
+        return m.merges.merge(dir, id, options).catch((err: unknown) => {
+          refused = err;
+          throw err;
+        });
+      });
+      await rename(away(), file());
+      stops(m, "rebase", "-q", "--autostash", "--force-rebase", "-x", "false", "HEAD~1");
+      rebasing = true;
+      await settled(auto);
+      w.clock.advance(LATER);
+      await until(() => !rebasing);
+      await settled(auto);
+      expect(refused).toBeInstanceOf(ApiError);
+      expect(refused).not.toBeInstanceOf(FolderWait);
+      expect(await said()).toEqual([missing]);
       stopAll();
     });
 

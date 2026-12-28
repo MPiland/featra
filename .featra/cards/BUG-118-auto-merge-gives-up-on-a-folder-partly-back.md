@@ -35,8 +35,8 @@ is whole. The story stays unmerged until someone clicks Merge or its branch gets
 - [ ] A story with changes that really aren't committed yet is still refused, and the Dev Lead is told once. Except files of
       its last commit that are missing from its folder: it keeps waiting for those, as Featra can't tell whether they were
       deleted or are on their way back
-- [ ] When the same files stay missing for several tries, the story's card says which, also without a Dev Lead's chat, until
-      they are back or the story merges
+- [ ] When the same files stay missing for several tries, the story's card says which, also without a Dev Lead's chat.
+      That goes at the next try once they are back, at a new checked commit, or when the story merges
 - [ ] A regression test fails before the fix
 
 ## Notes
@@ -45,5 +45,7 @@ is whole. The story stays unmerged until someone clicks Merge or its branch gets
   commit. The message warns against committing that the files are gone, which "Commit them first." invited.
 - A merge or rebase left unfinished in the folder (BUG-98) can wait as long, and only the Dev Lead's chat and the log say
   so. That stays: its card would have to be written in the middle of the merge, or can't be, off the story's branch.
+- What the card says of missing files goes only at a try. If auto-merge is off, the story is held or its session is
+  working when the files come back, it stays until the next try, a new checked commit or the merge.
 - Found by the review of PR #196. It was there before that PR.
 - BUG-116 made Featra hear the folder come back. This is about what auto-merge does with a refusal it got meanwhile.

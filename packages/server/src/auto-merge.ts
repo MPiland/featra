@@ -26,7 +26,7 @@
  * story's branch, so that its card can't be read, the story is tried as it was last picked here (BUG-100): not after a
  * restart in the middle of it (BUG-123). Anything else thrown is a bug, and is only logged.
  */
-import { autoMergedSummary, errorMessage, MERGE_WAITS, notMergedSummary } from "@featra/work-format";
+import { autoMergedSummary, MERGE_WAITS, notMergedSummary } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { readyOf, refusedHere, stillKnown, type Candidate, type Ready } from "./auto-merge-ready.ts";
@@ -36,6 +36,7 @@ import { tellLead } from "./merge-request.ts";
 import { createMergeRetry } from "./merge-retry.ts";
 import { BaseWait, FolderWait, MergeWait } from "./merge-route.ts";
 import type { TriedAt } from "./not-merged-record.ts";
+import { loggedError } from "./plain-error.ts";
 import { watchProjects } from "./project-watch.ts";
 import { sessionBusy, type StoryMerge } from "./story-merge.ts";
 import { IncompleteWait, StoryRefusal } from "./story-refusal.ts";
@@ -96,7 +97,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
 
   const saved = (dir: string, id: string, where: TriedAt, reason: string | null) =>
     record(dir, id, where, reason).catch((e: unknown) =>
-      log(`${id}'s card couldn't record that it didn't merge on its own: ${errorMessage(e)}`),
+      log(`${id}'s card couldn't record that it didn't merge on its own: ${loggedError(e)}`),
     );
 
   /**
@@ -148,7 +149,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     // Its folder is back: it is tried as the scan has it now, which says this.
     if (story.off && err instanceof StoryRefusal) return;
     waits.answered(dir);
-    log(`${story.id} didn't merge on its own: ${errorMessage(err)}`);
+    log(`${story.id} didn't merge on its own: ${loggedError(err)}`);
     if (!(err instanceof StoryRefusal)) return;
     const reason = err.reason;
     const summary = notMergedSummary(story.into, err.forAgent ?? reason);
@@ -180,7 +181,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
       const summary = autoMergedSummary(story.into, merged.remains);
       if (lead) tellLead(chats, log, lead, { story: story.id, outcome: "merged", summary });
     } catch (err) {
-      log(`${story.id} didn't merge on its own: ${errorMessage(err)}`);
+      log(`${story.id} didn't merge on its own: ${loggedError(err)}`);
     } finally {
       if (pending.get(key) === mine) pending.delete(key);
     }
@@ -191,7 +192,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     const line = `${dir}\0${story.into}`;
     const next = (lines.get(line) ?? Promise.resolve())
       .then(() => attempt(dir, story, mine))
-      .catch((err: unknown) => log(`${story.id} didn't merge on its own: ${errorMessage(err)}`));
+      .catch((err: unknown) => log(`${story.id} didn't merge on its own: ${loggedError(err)}`));
     lines.set(line, next);
     track(
       next.finally(() => {

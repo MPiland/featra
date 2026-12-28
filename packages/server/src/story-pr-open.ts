@@ -97,7 +97,10 @@ export async function openStoryPr(
     if (args[0] === "push" && (await over())) gone = true;
     return gone ? { code: 1, stdout: "", stderr: "" } : run(cwd, args);
   };
-  const pushed = await pushStory(found.root, remote, base, card.branch, deps, send);
+  const pushed = await pushStory(found.root, remote, base, card.branch, deps, {
+    remotely: send,
+    keepGone: own ? [base] : [],
+  });
   if (gone || stopped()) return STOPPED;
   if (pushed !== null) return pushed;
   const since = await there();
