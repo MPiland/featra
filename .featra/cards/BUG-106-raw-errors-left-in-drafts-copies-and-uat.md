@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-106-plain-words-and-deleted-branch
-pr: null
+pr: https://github.com/MPiland/featra/pull/198
 created: 2026-12-26T22:39:15Z
 history:
   - at: 2026-12-26T22:39:15Z
@@ -51,7 +51,10 @@ to do. A few other places still show the user the system's or git's own text.
   gives the log the system's own words. Saving a draft (`draft-writer.ts`) was raw too, and is done as well.
 - A reject that failed said "nothing was changed" even when a card it had deleted couldn't be put back, and wrote back a
   card another program had deleted. It now puts back only what it deleted, and says so when it can't.
-- Tests: `draft-plain-words.test.ts`, `feature-uat-merge.test.ts`, `story-runner.test.ts` and
+- When cards couldn't be put back, after a failed reject or approve, the message names every one of them and says each
+  reason once. A full disk's error names no file, and a temporary file's only names the folder.
+- A refusal that has more for the log is logged without sign-ins too (`ws-server.ts`).
+- Tests: `draft-restore.test.ts`, `plain-error-log.test.ts`, `draft-plain-words.test.ts`, `feature-uat-merge.test.ts`, `story-runner.test.ts` and
   `story-notices-manager.test.ts`.
 - **Still raw, outside this card:** saving the knowledge plan (`knowledge-write.ts`), the project's settings and setup
   (`config-writer.ts`, `project-setup*.ts`), roles (`role-registry.ts`) and evidence.

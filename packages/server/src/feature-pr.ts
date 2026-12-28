@@ -27,6 +27,7 @@ import {
 } from "./github-prs.ts";
 import type { CardLane } from "./card-lane.ts";
 import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
+import { runGit } from "./git-run.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -65,6 +66,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     if (!remote) return GITHUB_COPY.noRemote;
     const pushed = await pushStory(look.top, remote, look.base, look.branch, deps, {
       keepGone: own ? [look.base, look.branch] : [],
+      feature: true,
     });
     if (pushed !== null) return pushed;
     const pr =
@@ -116,8 +118,26 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     return pr;
   }
 
+  /**
+   * Whether Featra may open the PR of the feature `look` has by itself: no try failed yet, or it failed for a branch
+   * that was gone from GitHub and is there again (BUG-109).
+   */
+  async function mayOpen(dir: string, look: FeatureLook): Promise<boolean> {
+    const note = notes.get(keyOf(dir, look.card.id));
+    if (note === undefined) return true;
+    const branch = [look.base, look.branch].find((name) => note === PR_NOTES.gone(name));
+    const remote = branch === undefined ? null : await readGithubRemote(dir, deps.gitCommand);
+    if (!remote) return false;
+    const args = ["ls-remote", "--exit-code", remote.name, `refs/heads/${branch}`];
+    return runGit(deps.gitCommand ?? "git", look.top, args).then(
+      (r) => r.code === 0,
+      () => false,
+    );
+  }
+
   return {
     open,
+    mayOpen,
     record,
     readNow,
 

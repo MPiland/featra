@@ -16,11 +16,38 @@ export interface Touched {
   ours: string | null;
 }
 
+const plainly = (err: unknown) => plainError(err).message;
+
+/** A card that couldn't be put back, and why. The error doesn't always name it: a full disk's names none. */
+interface Unrestored {
+  path: string;
+  err: unknown;
+}
+
+/** Those of `files` that `work` failed for. */
+async function eachOf<T extends { path: string }>(files: readonly T[], work: (file: T) => Promise<void>) {
+  const done = await Promise.allSettled(files.map(work));
+  return files.flatMap(({ path }, i): Unrestored[] => {
+    const r = done[i];
+    return r?.status === "rejected" ? [{ path, err: r.reason }] : [];
+  });
+}
+
+/** Every card in `unrestored`, then each reason once, as `of` words it: first why it all began, when that is given. */
+export function unrestoredSaid(
+  unrestored: readonly Unrestored[],
+  of: (err: unknown) => string,
+  ...began: unknown[]
+): string {
+  const reasons = new Set([...began, ...unrestored.map((u) => u.err)].map(of));
+  return [`${unrestored.map((u) => u.path).join(", ")}.`, ...reasons].join(" ");
+}
+
 /**
  * Puts `files` back as they were, unless another program has written one since, and the index entries of `paths` as
- * `before` has them; no `paths`, the index is left alone. The paths it left as another program wrote them. Tries files
- * and index both and throws, saying which failed, so the caller can be honest about what is left; the system's own words
- * are the error's `detail`.
+ * `before` has them; no `paths`, the index is left alone. `left` are the paths it left as another program wrote them.
+ * Tries files and index both; `failed` says which couldn't be put back, so the caller can be honest about what is left,
+ * with the system's own words as its `detail`.
  */
 export async function restoreDraft(
   git: Must,
@@ -28,20 +55,18 @@ export async function restoreDraft(
   files: readonly Touched[],
   paths: readonly string[],
   before: Entries,
-): Promise<string[]> {
+): Promise<{ left: string[]; failed: ApiError | null }> {
   const problems: { message: string; detail: string }[] = [];
-  const failure = (what: string, err: unknown) =>
-    problems.push({ message: `${what} ${plainError(err).message}`, detail: `${what} ${loggedError(err)}` });
   const left: string[] = [];
   const back = async ({ path, file, bytes, ours }: Touched) => {
     if (ours === null) {
       if ((await onDisk(file)) === null) await writeAtomic(file, bytes);
     } else if (!(await putBack(file, ours, bytes))) left.push(path);
   };
-  try {
-    await Promise.all(files.map(back));
-  } catch (err) {
-    failure("Restoring the card files failed:", err);
+  const unrestored = await eachOf(files, back);
+  if (unrestored.length > 0) {
+    const said = (of: (err: unknown) => string) => `Restoring the card files failed: ${unrestoredSaid(unrestored, of)}`;
+    problems.push({ message: said(plainly), detail: said(loggedError) });
   }
   if (paths.length > 0) {
     try {
@@ -50,31 +75,28 @@ export async function restoreDraft(
       const entries = [...before.values()].flat();
       if (entries.length > 0) await putEntries(git, root, entries);
     } catch (err) {
-      failure("Restoring the index failed:", err);
+      const what = "Restoring the index failed:";
+      problems.push({ message: `${what} ${plainly(err)}`, detail: `${what} ${loggedError(err)}` });
     }
   }
   const all = (of: "message" | "detail") => problems.map((p) => p[of]).join(" ");
-  if (problems.length > 0) throw new ApiError(all("message"), all("detail"));
-  return left;
+  return { left, failed: problems.length > 0 ? new ApiError(all("message"), all("detail")) : null };
 }
-
-const why = (r: PromiseSettledResult<unknown> | undefined) => (r?.status === "rejected" ? r : null);
 
 /**
  * Deletes `files`, all or none: when one can't be, those it deleted are written again, unless another program wrote one
- * since. What stopped it, and what kept each file that didn't go back from it; null once all are deleted.
+ * since. What stopped it, and the files that didn't go back; null once all are deleted.
  */
 export async function deleteDraft(
-  files: readonly Pick<Touched, "file" | "bytes">[],
+  files: readonly Pick<Touched, "path" | "file" | "bytes">[],
   write: (file: string, text: string | Buffer) => Promise<void>,
-): Promise<{ err: unknown; unrestored: unknown[] } | null> {
-  const gone = await Promise.allSettled(files.map((f) => rm(f.file)));
-  const stopped = why(gone.find(why));
-  if (!stopped) return null;
-  const back = await Promise.allSettled(
-    files.map(async ({ file, bytes }, i) => {
-      if (!why(gone[i]) && (await onDisk(file)) === null) await write(file, bytes);
-    }),
-  );
-  return { err: stopped.reason, unrestored: back.flatMap((r) => (r.status === "rejected" ? [r.reason] : [])) };
+): Promise<{ err: unknown; unrestored: Unrestored[] } | null> {
+  const kept = await eachOf(files, ({ file }) => rm(file));
+  const first = kept[0];
+  if (!first) return null;
+  const deleted = files.filter(({ path }) => !kept.some((k) => k.path === path));
+  const unrestored = await eachOf(deleted, async ({ file, bytes }) => {
+    if ((await onDisk(file)) === null) await write(file, bytes);
+  });
+  return { err: first.err, unrestored };
 }

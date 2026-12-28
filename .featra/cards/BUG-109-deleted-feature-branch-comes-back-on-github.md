@@ -12,7 +12,7 @@ model: null
 reasoning: null
 sessions: []
 branch: claude/bug-106-plain-words-and-deleted-branch
-pr: null
+pr: https://github.com/MPiland/featra/pull/198
 created: 2026-12-26T23:34:18Z
 history:
   - at: 2026-12-26T23:34:18Z
@@ -53,7 +53,16 @@ It does so too when the user deleted the branch on GitHub, and with story PRs op
      feature (`feature-end.ts`). By itself, it sends neither the feature's branch nor its base again.
   4. `pushBehind` (`feature-facts.ts`), when a feature with a PR has new commits. Unchanged: it pushes only a branch it
      has just seen on GitHub.
-- A branch was on GitHub when git still has its remote-tracking ref, or its config says it follows one there. So Featra
-  sets the upstream when it pushes a feature's branch. One that an earlier Featra pushed, and that was fetched away since,
-  has neither and still comes back once.
+- A branch was on GitHub when git still has its remote-tracking ref, when it follows one there, or when Featra noted that
+  it sent it: `branch.<name>.featraSent` in the repository's git config, `<owner>/<repo>:refs/heads/<name>`. Git deletes
+  the note with the branch. It outlives a prune and another name for the remote.
+- Featra never sets or changes the upstream of a feature's branch or its base: that is the user's. A story's branch gets
+  one when it has none, as before.
+- A finished feature whose PR waited for a branch gone from GitHub opens it by itself once the branch is back there.
+- **Limits:**
+  - A clone with none of these signs sends the branch back once: another computer's, or one where an earlier Featra sent
+    it and a prune came since. So does a repository renamed on GitHub, once a prune came too.
+  - A new, empty repository under the same remote name looks like the old one with its branches deleted, as git keeps the
+    old tracking refs. The feature's branch then waits for one click on Create PR.
+- BUG-117 has what the review of PR #198 left.
 - Tests: `feature-branch-gone.test.ts`.

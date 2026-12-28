@@ -3,12 +3,12 @@
  * the log. Real git, files and lane; only the clock is faked, and a disk that fails, as Node says it.
  */
 import { existsSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createDraftReview, REVIEW_MESSAGES, type DraftReviewDeps } from "../src/draft-review.ts";
 import { createDraftWriter } from "../src/draft-writer.ts";
 import { runGit } from "../src/git-run.ts";
-import { PLAIN } from "../src/plain-error.ts";
+import { PLAIN, plainError } from "../src/plain-error.ts";
 import { clock, draftFixture, input } from "./draft-review-fixture.ts";
 import { withoutInheritedGitConfig } from "./git-config-env.ts";
 
@@ -111,6 +111,47 @@ describe("a draft that can't be rejected (BUG-106)", () => {
     expect(failure?.message).not.toContain("nothing was changed");
     expect(failure?.message).not.toMatch(RAW);
     expect(failure?.detail).toMatch(/ENOENT[^]*EBUSY/);
+  });
+
+  it.each([
+    // As Node says a full disk: with no file.
+    { code: "ENOSPC", syscall: "write", at: null },
+    { code: "EPERM", syscall: "open", at: ".STORY-1.0a1b2c.featra-tmp" },
+  ])("names every card that couldn't be put back, and says one reason once: $code", async ({ code, syscall, at }) => {
+    const path = at && join(f.cardsDir(), at);
+    const err = Object.assign(new Error(`${code}: the system says no, ${syscall}`), {
+      code,
+      syscall,
+      ...(path && { path }),
+    });
+    const { feature, stories } = await f.writer.draft(f.repo.main, "chat-1", input);
+    const names = await Promise.all([feature, ...stories].map(async (id) => basename(await pathOf(id))));
+    const { review } = reviewWith({
+      gitRun: deletedMeanwhile(await pathOf(stories[0] ?? "")),
+      write: async () => {
+        throw err;
+      },
+    });
+    const failure = await failureOf(review.reject(f.repo.main, feature));
+    const others = names.filter((_, i) => i !== 1);
+    expect(others.length).toBeGreaterThan(1);
+    for (const name of others) expect(failure?.message).toContain(name);
+    expect(failure?.message.split(plainError(err).message)).toHaveLength(2);
+    for (const name of others) expect(failure?.detail).toContain(name);
+    expect(failure?.detail?.split(err.message)).toHaveLength(2);
+  });
+
+  it("names every card of a failed approve that couldn't be put back, and the one another program changed", async () => {
+    const { feature, two } = await f.draftWithCancelled();
+    const added = await f.addStory(feature, "STORY-90", "Cancelled");
+    const theirs = basename(await pathOf(feature));
+    const lost = await Promise.all([two, added].map(async (id) => basename(await pathOf(id))));
+    const inTheWay = lost.map((name) => `mkdir ".featra/cards/${name}"`).join("\n");
+    f.hook(`echo 'hook says no' >&2\necho theirs > ".featra/cards/${theirs}"\n${inTheWay}\nexit 1`);
+    const failure = await failureOf(reviewWith().review.approve(f.repo.main, feature));
+    expect(failure?.message).toMatch(/putting things back failed too/);
+    for (const name of lost) expect(failure?.message).toContain(name);
+    expect(failure?.message).toContain(REVIEW_MESSAGES.left([`.featra/cards/${theirs}`]));
   });
 });
 

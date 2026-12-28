@@ -41,7 +41,7 @@ export interface FeatureRefreshDeps {
   settings: Pick<CheckSettings, "github" | "githubUse">;
   log: (message: string) => void;
   merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
-  prs: Pick<FeaturePrs, "open" | "record" | "readNow" | "noteOf">;
+  prs: Pick<FeaturePrs, "open" | "mayOpen" | "record" | "readNow" | "noteOf">;
   read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tell">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
   /** The facts last read, by `keyOf`. */
@@ -71,8 +71,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
    * accepted at UAT gets its PR either way: its merge waits on it (STORY-94).
    */
   async function openPr(dir: string, look: FeatureLook): Promise<FeatureLook> {
-    if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card)) || prs.noteOf(dir, look.card.id) !== null)
-      return look;
+    if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card))) return look;
+    if (!(await prs.mayOpen(dir, look)) || closed()) return look;
     const url = await prs.open(dir, look, true);
     // Closed meanwhile: nothing more is read or written (a scan now would open the project's index again).
     if (url === null || closed()) return look;
@@ -173,8 +173,10 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
         changed = mergedNote(key, found) || changed;
         continue;
       }
+      const said = prs.noteOf(dir, id);
       const look = use ? await openPr(dir, found) : found;
       if (closed()) return;
+      changed = prs.noteOf(dir, id) !== said || changed;
       if (use) await read.pushBehind(dir, look);
       const next = (await read.factsOf(dir, look, routes)).facts;
       if (closed()) return;

@@ -31,7 +31,7 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { commitFiles } from "./checkout-commit.ts";
 import { OPERATIONS, readCheckout } from "./checkout-read.ts";
 import { locationKey } from "./collect.ts";
-import { deleteDraft, restoreDraft, type Touched } from "./draft-restore.ts";
+import { deleteDraft, restoreDraft, unrestoredSaid, type Touched } from "./draft-restore.ts";
 import {
   GIT_BUSY,
   GitBusy,
@@ -63,8 +63,9 @@ export const REVIEW_MESSAGES = {
   commit: (id: string, why: string) => `Couldn't approve ${id}; nothing was changed. ${why}`,
   busy: (id: string) => `Couldn't approve ${id}; nothing was changed. ${GIT_BUSY}`,
   reject: (id: string, why: string) => `Couldn't reject ${id}; nothing was changed. ${why}`,
-  rejectAndRestore: (id: string, why: string, restore: string) =>
-    `Couldn't reject ${id}, and some of its cards that were deleted couldn't be put back. ${why} ${restore}`,
+  /** `restore` names the cards, and says why. */
+  rejectAndRestore: (id: string, restore: string) =>
+    `Couldn't reject ${id}, and some of its cards that were deleted couldn't be put back: ${restore}`,
   commitAndRestore: (id: string, why: string, restore: string) =>
     `Couldn't approve ${id}, and putting things back failed too, so check git status. ${why} ${restore}`,
 } as const;
@@ -234,25 +235,19 @@ export function createDraftReview({
       made = (await commitFiles(platform, at, approvalMessage(plan.feature))).commit;
     } catch (err) {
       const [why, logged] = [plainError(err).message, loggedError(err)];
-      let left: string[] = [];
-      let message: string = REVIEW_MESSAGES.commit(id, why);
-      let forLog: string = REVIEW_MESSAGES.commit(id, logged);
-      let restored = true;
-      try {
-        const touched = files.map((f): Touched => {
-          const ours = f.card.id === id ? approved : drop.includes(f) ? null : f.bytes.toString();
-          return { path: f.path, file: f.file, bytes: f.bytes, ours };
-        });
-        left = await restoreDraft(git, root, touched, staged ? commit : [], at.index);
-      } catch (again) {
-        restored = false;
-        message = REVIEW_MESSAGES.commitAndRestore(id, why, plainError(again).message);
-        forLog = REVIEW_MESSAGES.commitAndRestore(id, logged, loggedError(again));
-      }
+      const touched = files.map((f): Touched => {
+        const ours = f.card.id === id ? approved : drop.includes(f) ? null : f.bytes.toString();
+        return { path: f.path, file: f.file, bytes: f.bytes, ours };
+      });
+      const { left, failed } = await restoreDraft(git, root, touched, staged ? commit : [], at.index);
+      const said = (reason: string, of: (e: unknown) => string) =>
+        failed ? REVIEW_MESSAGES.commitAndRestore(id, reason, of(failed)) : REVIEW_MESSAGES.commit(id, reason);
+      const message = said(why, (e) => plainError(e).message);
+      const forLog = said(logged, loggedError);
       const others = left.length > 0 ? ` ${REVIEW_MESSAGES.left(left)}` : "";
       // The log keeps the system's own words; the pane says it plainly, in one line when git was only busy.
       log(`Approve ${id} failed: ${forLog}${others}`);
-      const busy = restored && err instanceof GitFailure && (err instanceof GitBusy || lockedOut(err.run));
+      const busy = !failed && err instanceof GitFailure && (err instanceof GitBusy || lockedOut(err.run));
       throw new ApiError(`${busy ? REVIEW_MESSAGES.busy(id) : message}${others}`);
     }
     await scanDir(dir);
@@ -268,7 +263,7 @@ export function createDraftReview({
       const said = (of: (e: unknown) => string) =>
         unrestored.length === 0
           ? REVIEW_MESSAGES.reject(id, of(err))
-          : REVIEW_MESSAGES.rejectAndRestore(id, of(err), unrestored.map(of).join(" "));
+          : REVIEW_MESSAGES.rejectAndRestore(id, unrestoredSaid(unrestored, of, err));
       throw new ApiError(
         said((e) => plainError(e).message),
         said(loggedError),

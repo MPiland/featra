@@ -201,7 +201,7 @@ export function startServer({
       (err) => {
         if (!(err instanceof ApiError)) log(`${request.method} failed: ${loggedError(err)}`);
         // A refusal the user reads as is, but whose cause only the log should have (git's words behind "Git is busy").
-        else if (err.detail) log(`${request.method} refused: ${err.message} (${loggedError(err)})`);
+        else if (err.detail) log(`${request.method} refused: ${plainError(err).message} (${loggedError(err)})`);
         return failureOf(request.method, request.params, err);
       },
     );
