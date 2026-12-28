@@ -5,7 +5,7 @@
 import { MERGE_FOR_AGENT, MERGE_MESSAGES, MERGE_RETRYING } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { FoundPr } from "./github-prs.ts";
-import { BaseWait, GithubWait } from "./merge-route.ts";
+import { BaseWait, FolderWait, GithubWait } from "./merge-route.ts";
 
 /**
  * Auto-merge's try of a story held since it was picked (STORY-61): a race, not the story's own failure, so it is
@@ -44,7 +44,7 @@ export class StoryRefusal extends ApiError {
 }
 
 /** Story `id`'s merge waits for `what`, said to a click and to a merge Featra tries again itself. */
-export const waits = (what: Exclude<keyof typeof MERGE_RETRYING, "prBase" | "prQueued">, id: string) =>
+export const waits = (what: Exclude<keyof typeof MERGE_RETRYING, "prBase" | "prQueued" | "incomplete">, id: string) =>
   new GithubWait(MERGE_MESSAGES[what](id), MERGE_RETRYING[what](id));
 
 /** Why story `id`'s PR, which isn't merged, can't merge into `into`: closed, or its base isn't known or isn't `into`. */
@@ -56,3 +56,14 @@ export function prStops(id: string, pr: FoundPr, into: string): ApiError | null 
   const said = (m: { prBase: typeof MERGE_MESSAGES.prBase }) => m.prBase(id, base, into);
   return new BaseWait(said(MERGE_MESSAGES), said(MERGE_RETRYING), said(MERGE_FOR_AGENT));
 }
+
+/** The wait for files of the story's commit that its folder doesn't have (BUG-118). One that lasts is put on its card. */
+export class IncompleteWait extends FolderWait {}
+
+/** Story `id`'s folder is without `files` of its commit: it waits, as the folder may be only partly back (BUG-118). */
+export const incomplete = (id: string, files: string[]) =>
+  new IncompleteWait(
+    MERGE_MESSAGES.incomplete(id, files),
+    MERGE_MESSAGES.incompleteAgent(id, files),
+    MERGE_RETRYING.incomplete(id),
+  );

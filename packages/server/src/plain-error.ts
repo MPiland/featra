@@ -8,6 +8,7 @@ import { errorMessage, isRecord, type ServerMethod } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { TEMP_SUFFIX } from "./atomic-write.ts";
 import { busyDetail, GitFailure } from "./git-run.ts";
+import { withoutSignIns } from "./without-sign-ins.ts";
 
 export const PLAIN = {
   /** Windows says EPERM both for a file another program has open and for a read-only one. */
@@ -67,8 +68,7 @@ function gitError(err: GitFailure): string {
 const isUnknown = (err: unknown) =>
   !(err instanceof Error) || err.name !== "Error" || ("code" in err && typeof err.code === "string");
 
-/** `err` in plain words. A refusal Featra words itself is said as it is. */
-export function plainError(err: unknown, platform: NodeJS.Platform = process.platform): PlainError {
+function worded(err: unknown, platform: NodeJS.Platform): PlainError {
   if (err instanceof ApiError) return { message: err.message, detail: err.detail };
   const raw = errorMessage(err);
   const busy = busyDetail(err);
@@ -76,6 +76,21 @@ export function plainError(err: unknown, platform: NodeJS.Platform = process.pla
   const message = err instanceof GitFailure ? gitError(err) : fileError(err, platform);
   if (message !== null) return { message, detail: raw };
   return isUnknown(err) ? { message: PLAIN.unknown(raw), detail: raw } : { message: raw };
+}
+
+/**
+ * `err` in plain words. A refusal Featra words itself is said as it is. Neither the screen nor the log gets a sign-in
+ * that git or a hook printed (BUG-106).
+ */
+export function plainError(err: unknown, platform: NodeJS.Platform = process.platform): PlainError {
+  const { message, detail } = worded(err, platform);
+  return { message: withoutSignIns(message), detail: detail === undefined ? undefined : withoutSignIns(detail) };
+}
+
+/** What the log is told of `err`: the system's own words, else Featra's. */
+export function loggedError(err: unknown): string {
+  const { message, detail = message } = plainError(err);
+  return detail;
 }
 
 /** The story actions, as their buttons say them. Start words its own failure (`SPAWN_MESSAGES.failed`). */

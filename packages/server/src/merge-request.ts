@@ -15,7 +15,7 @@ import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { agentWords, forAgent, inAgentWords } from "./folder-missing.ts";
-import { featureBranchOf } from "./merge-settle.ts";
+import { featureBranchOf, toldAgent } from "./merge-settle.ts";
 import { plainError } from "./plain-error.ts";
 import { keyOf } from "./story-prs-seen.ts";
 import type { StoryMerge } from "./story-merge.ts";
@@ -56,8 +56,8 @@ export function createMergeRequest({ scan: scanDir, chats, merge, log }: MergeRe
       if (!(await chats.askApproval(lead, ask))) {
         notice = { story, outcome: "merge declined", summary: "" };
       } else {
-        const { remains } = await merge(dir, story);
-        notice = { story, outcome: "merged", summary: [`${into}.`, ...remains].join(" ") };
+        const left = toldAgent(await merge(dir, story));
+        notice = { story, outcome: "merged", summary: [`${into}.`, ...left].join(" ") };
       }
     } catch (err) {
       const { message, detail } = plainError(err);

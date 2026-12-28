@@ -16,11 +16,13 @@ import {
   type SavedComposer,
   type StoryRef,
 } from "@featra/work-format";
+import { ApiError } from "./api-error.ts";
 import type { ApprovalDesk } from "./approval-desk.ts";
 import { fits, offered, restoredState, startingState, withinCeiling } from "./chat-configure.ts";
 import { ChatError } from "./chat-error.ts";
 import { restored, type Chat } from "./chat-state.ts";
 import { agentWords } from "./folder-missing.ts";
+import { loggedError, plainError } from "./plain-error.ts";
 import type { ProviderAdapter, ProviderSession, WorktreeSpot } from "./provider.ts";
 import type { RoleRegistry } from "./role-registry.ts";
 
@@ -103,7 +105,6 @@ export const STORY_MESSAGES = {
 } as const;
 
 const unqueued = ({ queued: _queued, ...rest }: ChatSummary): ChatSummary => rest;
-const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** What the session starts with: the parent's mode where the provider offers it, else the role's own. */
 function settingsFor(adapter: ProviderAdapter, role: Role, parent: Chat | undefined, opts: StoryStartOpts) {
@@ -135,12 +136,14 @@ export function createStoryRunner(host: StoryHost): StoryRunner {
     const spot = adapter.worktrees;
     if (!spot) throw new ChatError(CHAT_MESSAGES.noRunner);
     const made = await opts.prepare({ chat: c.id, adapter, role, settings, spot });
-    /** Takes it all back; `err`, with what stayed said after it (BUG-90). */
+    /** Takes it all back; `err`, with what stayed said after it (BUG-90), in plain words then (BUG-106). */
     const undone = async (err: unknown): Promise<unknown> => {
       const stayed = await made
         .undo()
-        .catch((e: unknown) => host.log(`Story ${opts.story.id} was not undone: ${reason(e)}`));
-      return stayed?.length ? new ChatError([reason(err), ...stayed].join(" ")) : err;
+        .catch((e: unknown) => host.log(`Story ${opts.story.id} was not undone: ${loggedError(e)}`));
+      if (!stayed?.length) return err;
+      const { message, detail } = plainError(err);
+      return new ApiError([message, ...stayed].join(" "), detail);
     };
     // The chat went away while its worktree was being made: nothing is left with no session to own it.
     if (!host.chats.has(c.id) || c.closed) {
@@ -245,11 +248,12 @@ export function createStoryRunner(host: StoryHost): StoryRunner {
           turn: false,
           launch: () =>
             go().catch((err: unknown) => {
-              host.log(`Story session ${id} did not start: ${reason(err)}`);
+              const { message } = plainError(err);
+              host.log(`Story session ${id} did not start: ${loggedError(err)}`);
               c.slot = false;
               host.setSummary(c, unqueued(c.summary));
-              host.record(c, { type: "problem", problem: { type: "failed", message: reason(err) } });
-              host.failedStart(c, agentWords(err) ?? reason(err));
+              host.record(c, { type: "problem", problem: { type: "failed", message } });
+              host.failedStart(c, agentWords(err) ?? message);
               host.listChanged(c.dir);
               pump(c.dir);
             }),

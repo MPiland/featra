@@ -4,8 +4,6 @@
  * the one after Featra's own commit (merge-git's `commitCardOn`) reads it again, and only that one. Real scanner,
  * watches and git on a real repository; only the file watcher, which never fires.
  */
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { serializeCard } from "@featra/work-format";
 import { createMergeGit } from "../src/merge-git.ts";
@@ -46,6 +44,15 @@ afterAll(async () => {
 const headOf = (scan: Scan | null) => scan?.collected.git.branches.find((b) => b.name === BRANCH)?.head;
 const tipOf = () => repo.git(repo.main, "rev-parse", BRANCH);
 
+/**
+ * A commit on the branch that Featra didn't make, without a worktree for it: a scan meanwhile would find that
+ * worktree's new folder in git's, and read git for it (BUG-119).
+ */
+const commitUnheard = (message: string) => {
+  const made = repo.git(repo.main, "commit-tree", `${BRANCH}^{tree}`, "-p", BRANCH, "-m", message).trim();
+  repo.git(repo.main, "update-ref", `refs/heads/${BRANCH}`, made);
+};
+
 /** Featra's own commit of FEAT-1, titled `title`, onto the branch at `parent`. */
 const ownCommit = (title: string, parent: string) =>
   createMergeGit().commitCardOn(
@@ -66,7 +73,7 @@ describe("a scan of a watched project after a branch moved unheard", () => {
     try {
       const before = tipOf();
       expect(headOf(await watches.scan(repo.main))).toBe(before);
-      await repo.commitOn(BRANCH, (tree) => writeFile(join(tree, "work.txt"), "work\n"), "work");
+      commitUnheard("work");
       const after = tipOf();
       expect(after).not.toBe(before);
       expect(headOf(await watches.scan(repo.main))).toBe(before);

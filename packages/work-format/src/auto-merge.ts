@@ -47,16 +47,29 @@ export const autoMergedSummary = (into: string, remains: readonly string[]): str
   [`${into}, on its own.`, ...remains].join(" ");
 
 /**
+ * In place of a feature tip in a `not-merged` event: the merge only waits, and has for some time (BUG-118). No branch's
+ * tip equals it, so the event never stops the next try, also in a Featra that doesn't know it.
+ */
+export const MERGE_WAITS = "waiting";
+
+/**
  * An automatic merge that didn't happen (STORY-60): a `not-merged` event by `system`, from the commit it was tried at,
  * to why. A conflict also names the feature branch's tip it conflicted with (`<head>@<tip>`). The story isn't tried
- * again at that commit (and, for a conflict, that tip), and its card and chat say why.
+ * again at that commit (and, for a conflict, that tip), and its card and chat say why. With `MERGE_WAITS` as the tip it
+ * is still tried, and a null `reason` says that what it waited for has passed (BUG-118).
  */
-export const notMergedStory = (card: Card, head: string, reason: string, by: string, at: string, tip?: string): Card =>
-  appendHistory(card, { at, field: "not-merged", from: tip ? `${head}@${tip}` : head, to: reason, by });
+export const notMergedStory = (
+  card: Card,
+  head: string,
+  reason: string | null,
+  by: string,
+  at: string,
+  tip?: string,
+): Card => appendHistory(card, { at, field: "not-merged", from: tip ? `${head}@${tip}` : head, to: reason, by });
 
 /**
  * The automatic merge that didn't happen, while it still stands: the commit it was tried at, and why; for a conflict,
- * the feature branch's tip it conflicted with.
+ * the feature branch's tip it conflicted with, and for one that is still tried, `MERGE_WAITS`.
  */
 export interface NotMerged {
   head: string | null;
@@ -73,13 +86,14 @@ function triedAt(from: string | null): Pick<NotMerged, "head" | "tip"> {
 /**
  * The latest automatic merge of `card` that didn't happen, until the story changes: its checks settle on another
  * commit (`checked:`), it merges, it was refused for having no PR and has one now (BUG-92), or, unless for a conflict,
- * its PR gave way to another (BUG-104). A move between stages doesn't change it, as it doesn't change the commit tried.
- * Whether a conflict still stands also depends on the feature branch's tip, which auto-merge compares.
+ * its PR gave way to another (BUG-104). What a merge that is still tried waited for goes once it has passed (BUG-118). A
+ * move between stages doesn't change it, as it doesn't change the commit tried. Whether a conflict still stands also
+ * depends on the feature branch's tip, which auto-merge compares.
  */
 export function notMergedOf(card: Pick<Card, "id" | "history" | "pr">): NotMerged | null {
   let standing: NotMerged | null = null;
   for (const e of card.history) {
-    if (e.field === "not-merged") standing = { ...triedAt(e.from), reason: e.to ?? "" };
+    if (e.field === "not-merged") standing = e.to === null ? null : { ...triedAt(e.from), reason: e.to };
     else if (e.field === "merged") standing = null;
     else if (e.field === "pr" && e.from !== null && e.to !== null && standing?.tip === undefined) standing = null;
     else if (standing && e.field === "evidence" && e.to?.startsWith(checkedEvent("")))

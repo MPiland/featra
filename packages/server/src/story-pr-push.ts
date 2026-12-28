@@ -12,7 +12,7 @@ import type { Run } from "./git-run.ts";
 import { githubRemote } from "./github-detect.ts";
 import { pushStory, readPrAt, PR_NOTES, type GithubPrDeps } from "./github-prs.ts";
 import { pushNeed, UNVERIFY } from "./pr-ci.ts";
-import { baseOf, keyOf } from "./story-prs-seen.ts";
+import { keyOf } from "./story-prs-seen.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface PrPushDeps {
@@ -82,8 +82,8 @@ export function createPrPush({
       await headMoved(dir, card, scan.collected.config);
     }
     const { root } = found;
-    const base = baseOf(scan, card);
-    const sent = await pushStory(root, remote, base, card.branch, git, reach?.run).then(
+    // Its PR has its base on GitHub. One deleted there since closed the PR, and isn't sent again (BUG-109).
+    const sent = await pushStory(root, remote, null, card.branch, git, { remotely: reach?.run }).then(
       (note) => ({ note }),
       (err: unknown) => ({ err }),
     );

@@ -36,10 +36,14 @@ export interface MergeSettleDeps {
   log?: (message: string) => void;
 }
 
-/** What a merge left behind, as the user is told it; empty when it all went. */
+/** What a merge left behind, as the user is told it (empty when it all went), and an agent where that isn't the same. */
 export interface MergeResult {
   remains: string[];
+  agent?: string[];
 }
+
+/** What a merge left behind, as an agent is told it: never the command that has git forget a folder (BUG-125). */
+export const toldAgent = ({ remains, agent }: MergeResult): string[] => agent ?? remains;
 
 /** How a story settled: `left` is what couldn't be removed of it, apart from what else `remains` says; null when nothing was tried. */
 export interface Settled extends MergeResult {
@@ -198,8 +202,10 @@ export function createMergeSettle(deps: MergeSettleDeps) {
         // The card is written only once the feature branch has it: until then the story reads as not merged yet.
         const merged = { path, text, id };
         const made = await step("committing its card", () => cardOnBranch(git, top, remote.name, into, merged));
-        if ("why" in made)
-          return { remains: [made.why === "missing" ? made.note : SETTLE_NOTES.feature(into)], left: null };
+        if ("why" in made) {
+          if (made.why === "missing") return { remains: [made.note], agent: [made.agent], left: null };
+          return { remains: [SETTLE_NOTES.feature(into)], left: null };
+        }
         if (made.ahead !== null) ahead.push(SETTLE_NOTES.ahead(into, made.ahead));
       }
       await step("writing its card", () => write(fileIn(root, path), text));

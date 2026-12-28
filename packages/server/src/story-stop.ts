@@ -52,6 +52,8 @@ export interface StoryStopDeps {
 
 /** What a card's write tells the Stop that asked for it. */
 interface Marking {
+  /** Throws once the Stop has given up: it was answered, so nothing it began may touch the story any more. */
+  stillAsked: () => void;
   writing: () => void;
   written: () => void;
 }
@@ -108,6 +110,7 @@ export function createStoryStop({
   /** The end of the turn of one Stop, made at most once. */
   function turnEnd(dir: string, id: string) {
     let ended: { left: boolean; done: Promise<void> } | null = null;
+    let asked = false;
     /** Drops the turn of a story that waits for its first slot. False when it doesn't wait there. */
     function leave(chat: string): boolean {
       if (!chats.dropQueued(chat)) return false;
@@ -117,8 +120,10 @@ export function createStoryStop({
     return {
       now: () => ended,
       leave,
-      /** Ends the turn that runs or waits, if there is one. */
+      /** Ends the turn that runs or waits, if there is one. Only the first call does: a later turn is the user's next. */
       end() {
+        if (asked) return;
+        asked = true;
         const chat = chats.storySession(dir, id);
         const turn = turnOf(dir, chat);
         if (ended || chat === null || !(turn.running || turn.queued) || leave(chat)) return;
@@ -137,6 +142,7 @@ export function createStoryStop({
     const at = turnOf(dir, chat);
     // A story still waiting for a slot has no agent: it leaves the queue, and its card keeps its stage, unmarked.
     const waits = chat !== null && card?.type === "story" && card.agent === null && at.queued;
+    if (waits) marking.stillAsked();
     if (waits && !turn.leave(chat)) throw new ApiError(STOP_MESSAGES.idle(id));
     const ended = turn.now();
     if (ended?.left) {
@@ -158,6 +164,7 @@ export function createStoryStop({
    * The mark first, then the end of the turn: whatever fails after the mark leaves the story Stopped, with Resume to go
    * on from. A card not marked within `markMs` doesn't hold up the end of the turn any longer, and is marked after it.
    * From then on the mark has `interruptMs` to be made: a read that never returns must not keep the story from its user.
+   * With no turn left to end by the limit there is nothing to mark either, so a card not read yet is given up at once.
    */
   async function stop(dir: string, id: string): Promise<null> {
     const turn = turnEnd(dir, id);
@@ -169,6 +176,7 @@ export function createStoryStop({
         if (step === "written") resolve();
         if (step !== "reading") return;
         step = "given up";
+        release?.();
         reject(new ApiError(STOP_MESSAGES.noAnswer));
       };
     });
@@ -182,12 +190,16 @@ export function createStoryStop({
       setTimeout(() => {
         endUnmarked();
         if (turn.now()) timers.push(setTimeout(() => giveUp?.(), interruptMs));
-        else release?.();
+        else giveUp?.();
       }, markMs),
     );
+    const stillAsked = () => {
+      if (step === "given up") throw new ApiError(STOP_MESSAGES.noAnswer);
+    };
     const marking: Marking = {
+      stillAsked,
       writing() {
-        if (step === "given up") throw new ApiError(STOP_MESSAGES.noAnswer);
+        stillAsked();
         step = "writing";
       },
       written() {
@@ -207,6 +219,8 @@ export function createStoryStop({
       if (ended === null) throw err;
       await ended.done;
       const { message, detail } = plainError(err);
+      // Discarded meanwhile: there is no card to mark, and no session to go on in.
+      if (message === STOP_MESSAGES.gone) throw err;
       const unmarked = ended.left ? STOP_MESSAGES.leftUnmarked(id) : STOP_MESSAGES.unmarked(id);
       throw new ApiError(`${unmarked} ${message}`, detail);
     } finally {

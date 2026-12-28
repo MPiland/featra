@@ -37,6 +37,10 @@ To reproduce, with a feature that is accepted and has an open pull request whose
 3. Pull main, and merge the feature's branch into it by hand with `git merge --no-ff`.
 4. Let Featra read the pull request again. The card stays active, with no reason, and Merge and Approve are refused as above.
 
+It also happens with no late commit at all: merge the pull request on GitHub with a merge commit, revert it there, and pull
+main before Featra next reads the pull request. The feature stays active, no reason is shown, and Merge and Approve say
+"FEAT-1 has no branch.". If Featra reads it before you pull, the feature becomes Done, although its work was reverted.
+
 ## Acceptance criteria
 
 - [ ] The feature becomes Done, or its card and the Dev Lead are told why it can't and what to do

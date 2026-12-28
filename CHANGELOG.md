@@ -75,6 +75,11 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - If you abandoned a story while signed out of GitHub, Featra could leave out of its warning commits that were only on a branch since deleted from GitHub. It now checks which branches are still there, and lists the commits if it can't tell. Commits that are already on main are no longer listed.
 - When a story's pull request goes into the wrong branch, the Dev Lead is now told to ask you to put it right, instead of being given your steps.
 - The Inbox could list what a merge on GitHub left behind twice, if you had two folders of the same repository open. It also went on saying a story's folder had uncommitted changes after you'd committed them, and could bring back an item that no longer applied.
+- When a draft couldn't be saved, approved or rejected, a story's session couldn't start, or a feature didn't merge after acceptance testing, the reason could be the system's own error text. Featra now says it in plain words, and the full text goes to the log without any passwords or tokens. If a rejected draft's cards couldn't be put back, it no longer says that nothing was changed.
+- When a feature's branch was deleted on GitHub, Featra sent it there again by itself with the next pull request or commit. It now leaves it deleted and says so on the card; Create PR sends it again and opens the pull request.
+- When a story's folder was being put back while Featra tried to merge it on its own, Featra took the files that weren't back yet for changes not committed, and never tried again. It now says that files are missing, waits, and merges the story once they're all back. If files stay missing, the story's card says which.
+- On Linux, Featra missed changes to a card after a program saved it by replacing the file, as many editors and agents do. It also missed your later commits on a branch in the project's main folder. Both now show each time, and Featra uses far fewer of the file watchers Linux allows.
+- When a story ready to merge on its own lost its folder while Featra was reading the project, the Dev Lead was sometimes never told that the folder is missing. It's now always told.
 - When Featra couldn't read a project's cards, as when git's record of a worktree was broken, most actions on a card, such as Resume, Hold, Accept, Send back, Abandon, approving a draft, reporting a bug, starting a preview and merging a feature to main, said that the card, branch or project was gone. They now say why the project can't be read, and what was already done.
 - Stop did nothing while a project's cards couldn't be read, and the agent kept running. It now stops the agent and says that its card isn't marked as stopped. When reading the cards is only slow, Stop no longer waits more than a second for them before it stops the agent.
 - If a story was still waiting for its turn to start and Stop couldn't mark its card, Featra said to send it a message, though it had no chat. It now says to start it again.
@@ -82,6 +87,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A commit added to a feature's branch at the moment Featra marked the feature Done could be left out of main without a word. The feature now waits until main has that work too.
 - A feature you'd accepted and merged on GitHub was marked Done even if a story had been added to it since. It now waits until that story is finished, and the Dev Lead is told.
 - When a merged feature can't be marked Done yet, the Dev Lead is now told each new reason, not only the first, and is no longer told to merge it again when local changes are in the way.
+- When a story merged into a feature whose folder was missing, the Dev Lead was given the command that makes git forget the folder. The Dev Lead is now told to ask you to bring it back.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

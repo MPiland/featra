@@ -11,7 +11,6 @@
  */
 import {
   checksUnknown,
-  errorMessage,
   mergeStateOf,
   needPasses,
   OUTSIDE_COPY,
@@ -30,7 +29,9 @@ import { forAgent } from "./folder-missing.ts";
 import { landingFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { MergeWait, mergeRoutes } from "./merge-route.ts";
+import { toldAgent } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
+import { loggedError, plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
@@ -52,7 +53,7 @@ export interface FeatureRefreshDeps {
   settings: Pick<CheckSettings, "github" | "githubUse">;
   log: (message: string) => void;
   merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
-  prs: Pick<FeaturePrs, "open" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
+  prs: Pick<FeaturePrs, "open" | "mayOpen" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
   read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tellOnce" | "sayOnce" | "landing">;
   /** The Inbox's items of what merged on GitHub (BUG-113). */
   outside?: Pick<OutsideMerges, "set" | "drop">;
@@ -74,7 +75,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
 
   /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told once what stays to do. */
   async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean, also?: string) {
-    const { remains, agent } = await merges.merged(dir, look, url, approve, also);
+    const result = await merges.merged(dir, look, url, approve, also);
+    const { remains } = result;
     if (remains.length === 0) return;
     const { id } = look.card;
     read.sayOnce(
@@ -83,7 +85,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       "merged",
       remains.map((note) => `${id} merged on GitHub: ${note}`),
     );
-    read.tellOnce(dir, look, { outcome: "merged", summary: forAgent((agent ?? remains).join(" ")) });
+    read.tellOnce(dir, look, { outcome: "merged", summary: forAgent(toldAgent(result).join(" ")) });
   }
 
   /**
@@ -91,9 +93,9 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
    * accepted at UAT gets its PR either way: its merge waits on it (STORY-94).
    */
   async function openPr(dir: string, look: FeatureLook): Promise<FeatureLook> {
-    if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card)) || prs.noteOf(dir, look.card.id) !== null)
-      return look;
-    const url = await prs.open(dir, look);
+    if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card))) return look;
+    if (!(await prs.mayOpen(dir, look)) || closed()) return look;
+    const url = await prs.open(dir, look, true);
     // Closed meanwhile: nothing more is read or written (a scan now would open the project's index again).
     if (url === null || closed()) return look;
     await prs.record(dir, look.card.id, url);
@@ -176,8 +178,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       return "merged";
     } catch (err) {
       const waits = err instanceof MergeWait ? err : null;
-      const why = waits ? waits.retrying : errorMessage(err);
-      if (setNote(key, { error: why })) log(`${id} didn't merge after UAT: ${why}`);
+      const why = waits ? waits.retrying : plainError(err).message;
+      if (setNote(key, { error: why })) log(`${id} didn't merge after UAT: ${waits ? why : loggedError(err)}`);
       return waits?.passes ? "unread" : "failed";
     }
   }
@@ -218,8 +220,10 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
         changed = mergedNote(key, found) || changed;
         continue;
       }
+      const said = prs.noteOf(dir, id);
       const look = use ? await openPr(dir, found) : found;
       if (closed()) return;
+      changed = prs.noteOf(dir, id) !== said || changed;
       if (use) await read.pushBehind(dir, look);
       const next = (await read.factsOf(dir, look, routes)).facts;
       if (closed()) return;

@@ -41,7 +41,7 @@ import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { whereWent } from "./merged-elsewhere.ts";
 import { AskedWait, BaseWait, githubNeeded, GithubWait, QueuedWait } from "./merge-route.ts";
-import { cardOn, cardOnBranch, SETTLE_NOTES } from "./merge-settle.ts";
+import { cardOn, cardOnBranch, SETTLE_NOTES, type MergeResult } from "./merge-settle.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface FeatureMergeDeps extends GithubPrDeps {
@@ -93,12 +93,6 @@ const notForBase = (at: { pr: "retargeted" | "elsewhere"; into: string }, base: 
 
 /** Whether only the checks stop the merge `facts` are of: as passed, nothing else would. */
 const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, checks: "passed" }).mergeable;
-
-/** What stays to do of a feature merged on GitHub, and what an agent is told instead where that isn't the same. */
-export interface Settled {
-  remains: string[];
-  agent?: string[];
-}
 
 /** What stays to do after the merge: a checkout of the feature branch keeps its cards there. */
 const leftover = (look: FeatureLook) => (look.root ? [MERGE_NOTES.checkedOut(look.branch, look.base)] : []);
@@ -179,7 +173,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
     remote: GithubRemote,
     pr: string,
     { approve, also, click = false }: { approve: boolean; also?: string; click?: boolean },
-  ): Promise<Settled> {
+  ): Promise<MergeResult> {
     const m = FEATURE_END_MESSAGES;
     const { id } = judged.card;
     // Merged, but the project can't be read just now (BUG-115): a later read settles it.
@@ -308,7 +302,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
      * otherwise: it settles as Featra's, with the user's Accept when it is one they approved (`approve`) whose settling
      * failed. `also` as in `cardOnBranch`.
      */
-    async merged(dir: string, look: FeatureLook, url: string, approve = false, also?: string): Promise<Settled> {
+    async merged(dir: string, look: FeatureLook, url: string, approve = false, also?: string): Promise<MergeResult> {
       const { id } = look.card;
       if (merging.has(keyOf(dir, id))) return { remains: [] };
       const remote = await githubRemote(dir, deps.gitCommand);

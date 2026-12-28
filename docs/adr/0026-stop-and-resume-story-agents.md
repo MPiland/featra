@@ -47,6 +47,7 @@ are the user's own action, from any client, with no confirmation (remote use ove
   and marks the card after it. A write that fails within that second still interrupts nothing. Between the interrupt and the
   mark the story takes no merge, message or Resume, so the ended turn isn't taken for a finished one. That can't last: 10
   seconds after the interrupt Stop gives up on a card not read by then, says that it isn't marked, and never marks it later.
+  With no turn left to end when the second is over, it gives up on such a card at once: the next turn is the user's own.
 - **Stop doesn't need the card** (BUG-115). When the read is refused as the project can't be read, there is no card to mark.
   Stop then ends the turn at once and says that the card isn't marked, and why. Without the mark there is no Resume: a
   message goes on in that session. A story that never started has no session, so it is to be started again.
@@ -64,3 +65,5 @@ are the user's own action, from any client, with no confirmation (remote use ove
 ## Known gap
 
 A story that is queued and never started has no Stopped mark to show: Stop only removes it from the queue (see above).
+
+A card write that never returns keeps the story locked until Featra restarts: it takes no merge, message or Resume.

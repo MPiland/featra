@@ -7,17 +7,12 @@
  * the test's to fire.
  */
 import type * as FsPromises from "node:fs/promises";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isMerged, isStopped, STOP_MESSAGES, type Card } from "@featra/work-format";
-import { createChatApi } from "../src/api-chat.ts";
-import { ApiError } from "../src/api-error.ts";
-import { createStoryMessage } from "../src/story-message.ts";
 import { createStoryStop } from "../src/story-stop.ts";
-import type { Scan } from "../src/work-scan.ts";
-import { autoMergeWorld } from "./auto-merge-world.ts";
-import { gate } from "./gate.ts";
 import { HALF_THERE, halfRegister } from "./half-registered.ts";
-import { LEAD, SESSION } from "./story-merge-world.ts";
+import { SESSION } from "./story-merge-world.ts";
+import { ANSWER_MS, errorOf, MARK_MS, STOPPING, stopWorld } from "./story-stop-world.ts";
 import { until } from "./until.ts";
 
 const disk = vi.hoisted(() => ({ failing: false }));
@@ -32,107 +27,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   };
 });
 
-const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld();
-
-/** Stop's limits: how long it waits for the mark, and then for the provider and the card. No other timer has them. */
-const MARK_MS = 1_111_111;
-const ANSWER_MS = 2_222_222;
-const timers = new Map<NodeJS.Timeout, { fire: () => void; ms: number }>();
-let spies: MockInstance[] = [];
-beforeEach(() => {
-  timers.clear();
-  const { setTimeout: set, clearTimeout: clear } = globalThis;
-  spies = [
-    vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) => {
-      if (ms !== MARK_MS && ms !== ANSWER_MS) return set(fn, ms, ...rest);
-      const timer = set(() => {}, 0);
-      timers.set(timer, { fire: fn, ms });
-      return timer;
-    }) as typeof setTimeout),
-    vi.spyOn(globalThis, "clearTimeout").mockImplementation((timer) => {
-      timers.delete(timer as NodeJS.Timeout);
-      clear(timer);
-    }),
-  ];
-});
+const { m, w, autoMerge, onFeature, settled, timers, pass, heldRead, running, message, userMessage } = stopWorld();
 afterEach(() => {
   disk.failing = false;
-  stopAll();
-  for (const spy of spies) spy.mockRestore();
 });
-const waiting = (ms: number) => [...timers].filter(([, t]) => t.ms === ms);
-/** The limit `ms` passes, for whoever waits for it now. */
-function pass(ms: number) {
-  const due = waiting(ms);
-  if (due.length === 0) throw new Error(`Nothing waits ${ms} ms`);
-  for (const [timer, t] of due) {
-    timers.delete(timer);
-    t.fire();
-  }
-}
-
-/** The project's read, whose call `nth` waits until the test opens it: 1 is Stop's look, 2 the one in the card lane. */
-function heldRead(nth = 1) {
-  const held = gate();
-  const reached = gate();
-  let calls = 0;
-  const read = async (dir: string): Promise<Scan | null> => {
-    if (++calls === nth) {
-      reached.open();
-      await held.passed;
-    }
-    return w.watches.read(dir);
-  };
-  return { read, reached: reached.passed, open: held.open, calls: () => calls };
-}
-
-/**
- * STORY-1 with work that could merge, its session running a turn; Stop on it, and what its interrupts saw. The turn runs
- * on for a while after an interrupt when it isn't `prompt`.
- */
-async function running(read = w.watches.read, prompt = true) {
-  await m.start({ remote: false });
-  await proven();
-  await w.repo.write(w.tree, { ...(await w.read()), agent: "claude", sessions: [SESSION] });
-  await w.settle();
-  m.running = true;
-  /** Whether the card was marked, at each interrupt. */
-  const interrupts: boolean[] = [];
-  const stops = createStoryStop({
-    scan: w.watches.scan,
-    read,
-    now: w.clock.now,
-    lane: m.lane,
-    chats: {
-      ...m.chats,
-      stop: async () => {
-        interrupts.push(isStopped(await w.read()));
-        m.running = !prompt;
-        m.chatsChanged();
-      },
-      resume: async (_id, before) => before?.(),
-      dropQueued: () => false,
-    },
-    busy: m.merges.busy,
-    stopping: w.ending.stopping,
-    markMs: MARK_MS,
-    interruptMs: ANSWER_MS,
-  });
-  return { stops, interrupts, stop: () => stops.stop(w.repo.main, "STORY-1") };
-}
-
-const errorOf = (work: Promise<unknown>) =>
-  work.then(
-    () => null,
-    (err: unknown) => (err instanceof ApiError ? err.message : err),
-  );
-const STOPPING = STOP_MESSAGES.stopping("STORY-1");
-const message = () =>
-  createStoryMessage({ scan: w.watches.read, chats: m.chats, busy: m.merges.busy }).send(
-    w.repo.main,
-    { story: "STORY-1", text: "Go on." },
-    LEAD,
-  );
 
 describe("Stop that marks the card in time", () => {
   it("marks first and interrupts once, and its limit is over", async () => {
@@ -160,18 +58,9 @@ describe("Stop while the project's read hangs", () => {
     expect(m.running).toBe(false);
     expect(isMerged(onFeature())).toBe(false);
 
-    const chat = createChatApi({
-      chats: { ...m.chats, info: () => ({ storyId: "STORY-1" }), dirOf: () => w.repo.main } as never,
-      roles: {} as never,
-      allowed: {} as never,
-      agents: {} as never,
-      allow: (dir: string) => dir,
-      project: () => w.repo.main,
-      busy: m.merges.busy,
-    });
     expect(await errorOf(m.merges.merge(w.repo.main, "STORY-1"))).toBe(STOPPING);
     expect(await errorOf(message())).toBe(STOPPING);
-    expect(await errorOf(chat("chat.send", { id: SESSION, text: "Go on." }, 1, {} as never))).toBe(STOPPING);
+    expect(await errorOf(userMessage())).toBe(STOPPING);
     expect(m.sent).toEqual([]);
     auto.close();
 
@@ -267,7 +156,7 @@ describe("Stop while the project's read hangs", () => {
 });
 
 /** Stop on STORY-1 waiting for a slot, with no agent; whether it left the queue. */
-async function queued(card: Partial<Card> = {}) {
+async function queued(card: Partial<Card> = {}, read = w.watches.read) {
   await m.start({ remote: false });
   await w.repo.write(w.tree, { ...(await w.read()), agent: null, ...card });
   await w.settle();
@@ -275,9 +164,11 @@ async function queued(card: Partial<Card> = {}) {
   const { list } = m.chats;
   const stops = createStoryStop({
     scan: w.watches.scan,
-    read: w.watches.read,
+    read,
     now: w.clock.now,
     lane: m.lane,
+    markMs: MARK_MS,
+    interruptMs: ANSWER_MS,
     chats: {
       ...m.chats,
       list: (dir) => list(dir).map((c) => (queue.left ? c : Object.assign(c, { queued: true as const }))),
@@ -295,6 +186,22 @@ describe("Stop of a story that never started", () => {
     disk.failing = true;
     expect(await stop()).toBe(`${STOP_MESSAGES.leftUnmarked("STORY-1")} The disk is full`);
     expect(queue.left).toBe(true);
+  });
+
+  it("leaves it in the queue when it was started again before a late read", async () => {
+    const held = heldRead();
+    const { queue, stop } = await queued({}, held.read);
+    const stopped = stop();
+    await held.reached;
+    pass(MARK_MS);
+    expect(queue.left).toBe(true);
+    pass(ANSWER_MS);
+    expect(await stopped).toBe(`${STOP_MESSAGES.leftUnmarked("STORY-1")} ${STOP_MESSAGES.noAnswer}`);
+    queue.left = false;
+    held.open();
+    await w.watches.read(w.repo.main);
+    await m.lane.exclusive(async () => {});
+    expect(queue.left).toBe(false);
   });
 
   it("says to start it again when the project can't be read", async () => {

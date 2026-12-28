@@ -20,6 +20,10 @@ import { fileList, prUnread } from "./merge-copy.ts";
 const conflicts = (files: readonly string[]) =>
   `Nothing was merged: ${files.length > 0 ? `${fileList(files)} conflict` : "the merge conflicts"}.`;
 
+/** Files of the story's last commit that its folder doesn't have. */
+const incomplete = (id: string, files: readonly string[]) =>
+  `${id}'s folder is missing files from its last commit: ${fileList(files)}.`;
+
 export const MERGE_MESSAGES = {
   gone: "That card is gone.",
   notStory: (id: string) => `${id} isn't a story.`,
@@ -41,6 +45,12 @@ export const MERGE_MESSAGES = {
   working: (id: string) => `${id} is working. Stop it or wait for its turn to end.`,
   dirty: (id: string, files: readonly string[]) =>
     `${id} has changes not committed yet: ${fileList(files)}. Commit them first.`,
+  /** Its folder may be only partly back after it was away (BUG-118): committing would then delete the rest. */
+  incomplete: (id: string, files: readonly string[]) =>
+    `${incomplete(id, files)} If they're still being put back, wait for that. Otherwise, restore them or commit that they're gone.`,
+  /** The same, said to an agent, which could commit at once. */
+  incompleteAgent: (id: string, files: readonly string[]) =>
+    `${incomplete(id, files)} They may still be being put back: don't commit that they're gone unless the story deleted them.`,
   /** Something git hasn't finished in the story's folder (BUG-98): changed files can be put aside in it. */
   unfinished: (id: string) => `${id} has an unfinished merge or update. Finish it first.`,
   searching: (id: string) => `${id} has an unfinished search through its commits. Finish it first.`,
