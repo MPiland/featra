@@ -40,7 +40,7 @@ import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-se
 import type { OutsideMerges } from "./outside-merges.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
-import { HeldRefusal, prStops, StoryRefusal, waits } from "./story-refusal.ts";
+import { HeldRefusal, incomplete, prStops, StoryRefusal, waits } from "./story-refusal.ts";
 import { storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -127,7 +127,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     // Before the changed files, which a merge that stopped has too: committing them isn't all there is to do.
     const unfinished = await unfinishedRefusal(id, found.root);
     if (unfinished !== null) throw new FolderWait(unfinished);
-    const dirty = await git.uncommitted(found.root, path);
+    const changes = await git.changes(found.root, path);
+    const missing = changes.filter((c) => c.missing).map((c) => c.path);
+    if (missing.length > 0) throw incomplete(id, missing);
+    const dirty = changes.map((c) => c.path);
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
     return { card, config, top, path, root: found.root, into, tip };
   }

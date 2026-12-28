@@ -2,7 +2,8 @@
  * BUG-106: a draft that can't be approved, rejected or saved says why in plain words, and the system's own text goes to
  * the log. Real git, files and lane; only the clock is faked, and a disk that fails, as Node says it.
  */
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createDraftReview, REVIEW_MESSAGES, type DraftReviewDeps } from "../src/draft-review.ts";
@@ -121,6 +122,34 @@ describe("a draft that can't be rejected (BUG-106)", () => {
     expect(failure?.message).not.toContain("nothing was changed");
     expect(failure?.message).not.toMatch(RAW);
     expect(failure?.detail).toMatch(/ENOENT[^]*EBUSY/);
+  });
+
+  it("says why of each card that couldn't be deleted when another couldn't be put back", async () => {
+    const { feature, stories } = await f.writer.draft(f.repo.main, "chat-1", input);
+    const gone = await pathOf(stories[0] ?? "");
+    const inTheWay = await pathOf(stories[1] ?? "");
+    const lost = await pathOf(feature);
+    const { review } = reviewWith({
+      gitRun: async (...args) => {
+        const r = await deletedMeanwhile(gone, inTheWay)(...args);
+        // Another program puts a folder where the card was: that can't be deleted as a file.
+        if (args[2][0] === "ls-files") mkdirSync(inTheWay);
+        return r;
+      },
+      write: async (file) => {
+        throw busyFile(file);
+      },
+    });
+    const failure = await failureOf(review.reject(f.repo.main, feature));
+    const why = await failureOf(rm(inTheWay));
+    expect(why?.message).toContain(basename(inTheWay));
+    expect(failure?.message).toBe(
+      REVIEW_MESSAGES.rejectAndRestore(
+        feature,
+        `.featra/cards/${basename(lost)}. ${[PLAIN.gone(gone), plainError(why).message, PLAIN.held(lost)].join(" ")}`,
+      ),
+    );
+    for (const said of ["ENOENT", why?.message, busyFile(lost).message]) expect(failure?.detail).toContain(said);
   });
 
   it.each([

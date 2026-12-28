@@ -25,6 +25,8 @@ export interface Scan {
   list: WorkList;
   /** The cards whose owner is a worktree git lists but whose folder isn't there, by ID, with that folder (BUG-102). */
   away: ReadonlyMap<string, string>;
+  /** The cards whose owner's folder has lost them, though its HEAD has them: they aren't shown. */
+  lost: ReadonlySet<string>;
 }
 
 export interface Scanner {
@@ -39,26 +41,30 @@ export interface Scanner {
   close: () => Promise<void>;
 }
 
+/** Where a card was deleted: only from its owner's folder, or in a commit. Null when it wasn't. */
+type Deleted = "folder" | "commit" | null;
+
 /**
  * Whether the owner of `owned`, which has no copy of it, deleted it (STORY-58): its HEAD still has the file, so it went
  * from the working tree, or its history had it. Asked once per card and per read of git.
  */
-async function deletedAtOwner(git: RepoGit, state: GitState, owned: OwnedCard, seen: Map<string, boolean>) {
+async function deletedAtOwner(git: RepoGit, state: GitState, owned: OwnedCard, seen: Map<string, Deleted>) {
   const owner = locationKey(owned.owner);
   const key = `${owner}|${owned.card.id}`;
   const known = seen.get(key);
   if (known !== undefined) return known;
   const source = state.sources.find((s) => locationKey(s.location) === owner);
   const isCard = (path: string) => idFromFileName(path.split("/").at(-1) ?? "") === owned.card.id;
-  let gone = false;
+  const committed = async (rev: string) =>
+    (await git.hadCard(state.paths.top, rev, owned.card.id)) ? ("commit" as const) : null;
+  let gone: Deleted = null;
   if (source && "tree" in source) {
     const head = source.tree.head;
-    gone =
-      [...source.inHead.keys()].some(isCard) ||
-      (head !== null && (await git.hadCard(state.paths.top, head, owned.card.id)));
+    if ([...source.inHead.keys()].some(isCard)) gone = "folder";
+    else if (head !== null) gone = await committed(head);
   } else if (source) {
     const branch = owned.owner.kind === "main" ? state.baseBranch : owned.owner.branch;
-    gone = await git.hadCard(state.paths.top, `refs/heads/${branch}`, owned.card.id);
+    gone = await committed(`refs/heads/${branch}`);
   }
   seen.set(key, gone);
   return gone;
@@ -76,23 +82,29 @@ export interface ScannerOptions {
 }
 
 export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOptions = {}): Scanner {
-  const deletions = new WeakMap<GitState, Map<string, boolean>>();
+  const deletions = new WeakMap<GitState, Map<string, Deleted>>();
   /** The copies resolved, leaving out the cards their owner deleted, and the cards whose owner's folder is missing. */
-  const resolve = async (collected: Collected): Promise<{ resolution: Resolution; away: Map<string, string> }> => {
+  const resolve = async (collected: Collected): Promise<Pick<Scan, "resolution" | "away" | "lost">> => {
     const first = resolveCopies(collected.copies, collected.state);
     const away = new Map<string, string>();
     // An owner whose file can't be read is mid-write or broken, never deleted: the card stays shown (BUG-24).
-    const lost = orphans(first).filter((o) => !o.ownerUnread);
-    if (!lost.length) return { resolution: first, away };
-    for (const owned of lost) {
+    const orphaned = orphans(first).filter((o) => !o.ownerUnread);
+    const gone = new Set<string>();
+    const lost = new Set<string>();
+    if (!orphaned.length) return { resolution: first, away, lost };
+    for (const owned of orphaned) {
       const folder = collected.roots.get(locationKey(owned.owner));
       if (folder !== undefined && isMissing(folder)) away.set(owned.card.id, folder);
     }
-    const seen = deletions.get(collected.git) ?? new Map<string, boolean>();
+    const seen = deletions.get(collected.git) ?? new Map<string, Deleted>();
     deletions.set(collected.git, seen);
-    const gone = new Set<string>();
-    for (const owned of lost) if (await deletedAtOwner(git, collected.git, owned, seen)) gone.add(owned.card.id);
-    return { resolution: gone.size ? resolveCopies(collected.copies, collected.state, gone) : first, away };
+    for (const owned of orphaned) {
+      const where = await deletedAtOwner(git, collected.git, owned, seen);
+      if (where !== null) gone.add(owned.card.id);
+      if (where === "folder") lost.add(owned.card.id);
+    }
+    const resolution = gone.size ? resolveCopies(collected.copies, collected.state, gone) : first;
+    return { resolution, away, lost };
   };
   const indexes = new Map<string, CardIndex>();
   const indexOf = ({ common }: { common: string }) => {
@@ -114,7 +126,7 @@ export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOption
     const defaults = fallback === undefined ? DEFAULT_CONFIG : { ...DEFAULT_CONFIG, autoMerge: fallback };
     const collected = await collect(dir, { git, index: indexOf, defaults, onPaths }, reuse);
     if (!collected) return null;
-    const { resolution, away } = await resolve(collected);
+    const { resolution, away, lost } = await resolve(collected);
     const { config } = collected;
     const list = buildWorkList(
       resolution,
@@ -132,7 +144,7 @@ export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOption
         path: c.path,
       })),
     );
-    return { collected, resolution, list, away };
+    return { collected, resolution, list, away, lost };
   };
   const scan: Scanner["scan"] = (dir, reuse, onPaths) => {
     const running = scanNow(dir, reuse, onPaths);

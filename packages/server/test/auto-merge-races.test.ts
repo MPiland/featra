@@ -4,10 +4,12 @@
  * the story's commit and the feature branch's tip both stay where they were. The real auto-merge on the merge world
  * (auto-merge-world.ts); only the platform is faked: the chat manager, GitHub (fake-gh.cjs) and the clock.
  */
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isMerged, notMergedOf, type Card } from "@featra/work-format";
+import { failed } from "../src/git-run.ts";
+import { readAutoMerge } from "../src/mcp-enabled.ts";
 import type { MergeResult } from "../src/merge-settle.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { FEATURE_BRANCH, STORY_BRANCH } from "./story-merge-world.ts";
@@ -124,6 +126,49 @@ describe("STORY-60 review: a conflict stands while the story's commit and the fe
     // It merged the same commit: the story's head is the merge commit's second parent.
     expect(m.parents(w.repo.main, FEATURE_BRANCH)[1]).toBe(head);
     expect(isMerged(onFeature())).toBe(true);
+    stopAll();
+  });
+});
+
+/** Git's own failure, with a sign-in in the address it names. */
+const signedIn = () =>
+  failed("git fetch", {
+    code: 128,
+    stdout: "",
+    stderr: "fatal: no answer from https://sam:hunter2@example.invalid/x",
+  });
+
+describe("BUG-106: the log gets no sign-in that git printed", () => {
+  const said = "git fetch failed: fatal: no answer from https://example.invalid/x";
+
+  it("when a merge fails", async () => {
+    await m.start({ remote: false });
+    await proven();
+    const auto = autoMerge(() => Promise.reject(signedIn()));
+    await settled(auto);
+    expect(m.logs).toEqual([`STORY-1 didn't merge on its own: ${said}`]);
+    stopAll();
+  });
+
+  it("when the setting can't be read as the merge begins", async () => {
+    await m.start({ remote: false });
+    await proven();
+    let reads = 0;
+    const read = readAutoMerge(undefined);
+    const auto = autoMerge(undefined, undefined, (dir) => (++reads === 2 ? Promise.reject(signedIn()) : read(dir)));
+    await settled(auto);
+    expect(m.logs).toEqual([`STORY-1 didn't merge on its own: ${said}`]);
+    stopAll();
+  });
+
+  it("when the story's card can't be written", async () => {
+    await m.start({ remote: false });
+    await proven();
+    await writeFile(join(w.tree, "more.txt"), "more\n");
+    const auto = autoMerge(undefined, undefined, undefined, () => Promise.reject(signedIn()));
+    await settled(auto);
+    expect(m.logs).toHaveLength(2);
+    expect(m.logs[1]).toBe(`STORY-1's card couldn't record that it didn't merge on its own: ${said}`);
     stopAll();
   });
 });

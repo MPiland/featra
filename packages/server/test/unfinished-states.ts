@@ -29,6 +29,12 @@ export function rebase(m: World) {
   expect(existsSync(m.w.repo.git(m.w.tree, "rev-parse", "--git-path", "rebase-merge").trim())).toBe(true);
 }
 
+/** A merge begun in the story's folder that changes no file; its card's changes stay in the folder. */
+export function beginMerge({ w }: World) {
+  const side = w.repo.git(w.tree, "commit-tree", "-p", "HEAD~1", "-m", "side", "HEAD^{tree}").trim();
+  w.repo.git(w.tree, "merge", "-q", "--no-commit", "-s", "ours", side);
+}
+
 /** A rebase begun during a search: git took the folder off its branch for the search, so the rebase names none. */
 export function rebaseInSearch(m: World) {
   m.w.repo.git(m.w.tree, "bisect", "start", STORY_BRANCH, `${STORY_BRANCH}~2`);

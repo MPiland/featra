@@ -17,7 +17,7 @@ import { onOwnCommit } from "./own-commits.ts";
 import { plainError } from "./plain-error.ts";
 import { timed } from "./slow-log.ts";
 import type { Scan, Scanner } from "./work-scan.ts";
-import { SHARED_RECURSIVE, targetsOf, watchTargets, type WatchFolder, type WatchSet } from "./work-watch-targets.ts";
+import { RECURSIVE, targetsOf, watchTargets, type WatchFolder, type WatchSet } from "./work-watch-targets.ts";
 
 export type WorkListener = (list: WorkList) => void;
 
@@ -109,11 +109,11 @@ export function createWorkWatches(
   scanner: Scanner,
   log: (message: string) => void,
   watchFolder: WatchFolder = watch,
-  sharedRecursive = SHARED_RECURSIVE,
+  recursive = RECURSIVE,
 ): WorkWatches {
   const entries = new Map<string, Entry>();
 
-  const { rewatch, watchGit } = watchTargets<Entry>(watchFolder, (e) => trigger(e), sharedRecursive);
+  const { rewatch, watchGit } = watchTargets<Entry>(watchFolder, (e) => trigger(e), recursive);
 
   // Featra's own move is a git change the watcher may hear late, or never: the next scan reads git, so the writer's own
   // read right after sees it, and one is triggered, so listeners see it too. Read when that scan starts, so one queued

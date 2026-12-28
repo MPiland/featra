@@ -3,7 +3,7 @@
  * removal takes what was written there since it began for someone's new work, so a file git rewrote just before could
  * keep the folder. The real removal and real git; the registration is read as git's removal is about to run.
  */
-import { readdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runGit } from "../src/git-run.ts";
@@ -59,5 +59,29 @@ describe("Featra's look at a story's folder", () => {
     const before = await registration();
     await expect(createMergeGit().uncommitted(folder, "")).resolves.toEqual(["notes.txt", "new.txt"]);
     expect(await registration()).toEqual(before);
+  });
+});
+
+const missing = async () => (await createMergeGit().changes(folder, "")).filter((c) => c.missing).map((c) => c.path);
+
+describe("the files of its last commit that a folder doesn't have (BUG-118)", () => {
+  it("are those deleted from it, staged changes or not, but none that commit doesn't have", async () => {
+    await writeFile(join(folder, "more.txt"), "one\n");
+    repo.commit(folder, "more");
+    await writeFile(join(folder, "more.txt"), "two\n");
+    await writeFile(join(folder, "new.txt"), "new\n");
+    repo.git(folder, "add", "-A");
+    for (const name of ["notes.txt", "more.txt", "new.txt"]) await rm(join(folder, name));
+    expect(await missing()).toEqual(["more.txt", "notes.txt"]);
+  });
+
+  it("aren't those that a merge under way deleted", async () => {
+    repo.git(repo.main, "rm", "-q", "notes.txt");
+    repo.commit(repo.main, "gone");
+    await writeFile(join(folder, "notes.txt"), "two\n");
+    repo.commit(folder, "changed");
+    expect(() => repo.git(folder, "merge", "-q", "main")).toThrow("git merge");
+    expect(repo.git(folder, "status", "--porcelain")).toBe("UD notes.txt");
+    expect(await missing()).toEqual([]);
   });
 });

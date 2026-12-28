@@ -28,7 +28,6 @@ export const silentWatch = (() =>
 /** A watcher as Linux has it: it holds on to its folder, not to the path. */
 interface Held {
   path: string;
-  recursive: boolean;
   /** Starts watching the folder where it is now. */
   follow: () => void;
   leave: () => void;
@@ -40,18 +39,19 @@ const held = new Set<Held>();
 
 /**
  * `fs.watch` as Linux has it, on any system (BUG-116). A watcher follows its folder when `linuxRename` moves it. Once the
- * folder is deleted it says so, by the folder's own name or an empty one if recursive, and then nothing more, also when
- * the folder is back. Windows names the deleted folder by its absolute path, or gives an error.
+ * folder is deleted it says so, by the folder's own name, and then nothing more, also when the folder is back. Windows
+ * names the deleted folder by its absolute path, or gives an error. Linux has no recursive watcher, and Node's stand-in
+ * goes deaf to a replaced file, so none may be asked for (BUG-119).
  */
 export const linuxWatch = ((
   path: string,
   options: { recursive?: boolean },
   listener: (type: string, name: string | null) => void,
 ) => {
+  if (options.recursive) throw new Error(`Not watched recursively on Linux: ${path}`);
   let real: FSWatcher | null = null;
   const own: Held = {
     path,
-    recursive: Boolean(options.recursive),
     follow: () => {
       const w = watch(own.path, options, (type, name) => {
         if (name && isAbsolute(name)) gone();
@@ -64,7 +64,7 @@ export const linuxWatch = ((
       real?.close();
       real = null;
     },
-    tell: () => listener("rename", own.recursive ? "" : basename(own.path)),
+    tell: () => listener("rename", basename(own.path)),
   };
   const gone = () => {
     if (!held.delete(own)) return;

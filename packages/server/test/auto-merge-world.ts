@@ -8,7 +8,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseCard, withCheckEvidence } from "@featra/work-format";
-import { createAutoMerge, type AutoMerge } from "../src/auto-merge.ts";
+import { createAutoMerge, type AutoMerge, type AutoMergeDeps } from "../src/auto-merge.ts";
 import { createCardLane } from "../src/card-lane.ts";
 import { readAutoMerge } from "../src/mcp-enabled.ts";
 import { recordNotMerged } from "../src/not-merged-record.ts";
@@ -23,19 +23,26 @@ export function autoMergeWorld(platform?: Parameters<typeof mergeWorld>[0]) {
   const autos: AutoMerge[] = [];
   const lane = createCardLane();
 
+  const recorded: AutoMergeDeps["record"] = (dir, id, tried, reason) =>
+    recordNotMerged({ scan: w.watches.scan, lane, now: w.clock.now }, dir, id, tried, reason);
+
   /**
    * Auto-merge as the server runs it: the setting read from the project's config and the app's settings in `dataDir`
-   * (none by default), and merges through `merge`, the real one by default.
+   * (none by default), and merges and records through `merge` and `record`, the real ones by default.
    */
-  function autoMerge(merge = m.merges.merge, dataDir?: string, enabled = readAutoMerge(dataDir)): AutoMerge {
+  function autoMerge(
+    merge = m.merges.merge,
+    dataDir?: string,
+    enabled = readAutoMerge(dataDir),
+    record = recorded,
+  ): AutoMerge {
     const auto = createAutoMerge({
       observe: w.watches.observe,
       allowed: w.allowed,
       enabled,
       merge,
       chats: { ...m.chats, notify: (chat, notice) => void m.notices.push({ chat, notice }) },
-      record: (dir, id, tried, reason) =>
-        recordNotMerged({ scan: w.watches.scan, lane, now: w.clock.now }, dir, id, tried, reason),
+      record,
       log: (line) => m.logs.push(line),
       timers: w.clock.timers,
     });

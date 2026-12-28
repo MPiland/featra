@@ -8,7 +8,7 @@ import { isMerged, notMergedOf, parseCard } from "@featra/work-format";
 import type { AutoMerge } from "../src/auto-merge.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { FEATURE_BRANCH, LEAD, STORY_BRANCH } from "./story-merge-world.ts";
-import { SEARCHING, stops, UNFINISHED } from "./unfinished-states.ts";
+import { beginMerge, SEARCHING, stops, UNFINISHED } from "./unfinished-states.ts";
 import { until } from "./until.ts";
 
 /** What the Dev Lead is told of a story that waits. */
@@ -21,15 +21,10 @@ describe("a story that merges on its own while its folder isn't finished", () =>
   const { m, w, autoMerge, provenAt, proven, onFeature, settled, stopAll } = autoMergeWorld();
   const reasons = () => m.notices.map((n) => n.notice.outcome);
 
-  /** A merge begun in the story's folder that changes no file; its card's changes stay in the folder. */
-  function beginMerge() {
-    const side = w.repo.git(w.tree, "commit-tree", "-p", "HEAD~1", "-m", "side", "HEAD^{tree}").trim();
-    w.repo.git(w.tree, "merge", "-q", "--no-commit", "-s", "ours", side);
-  }
   async function stopped() {
     await m.start({ remote: false });
     await proven();
-    beginMerge();
+    beginMerge(m);
     const auto = autoMerge();
     await settled(auto);
     await settled(auto);
@@ -72,7 +67,7 @@ describe("a story that merges on its own while its folder isn't finished", () =>
   it("tells the Dev Lead again when it stops at a later commit", async () => {
     const auto = await stopped();
     w.repo.git(w.tree, "commit", "-q", "-m", "merged side");
-    beginMerge();
+    beginMerge(m);
     await provenAt(w.tree, "STORY-1", m.tip(STORY_BRANCH));
     await settled(auto);
     w.clock.advance(120_000);
@@ -170,7 +165,7 @@ describe("a story that merges on its own while its folder isn't finished", () =>
       w.clock.advance(120_000);
       await settled(auto);
       w.repo.git(w.tree, "bisect", "reset");
-      beginMerge();
+      beginMerge(m);
       w.clock.advance(120_000);
       await settled(auto);
     }
