@@ -67,6 +67,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When git or GitHub refused to take a story's or a feature's pull request, its card quoted their own error text. It now says in plain words what is wrong and what to do, for example to sign in or to ask for write access. The error text is in the log.
 - When a story's pull request was merged into a branch other than its feature's, because someone changed where it goes on GitHub, Featra showed the story as merged although the feature didn't have the work. The story now stays where it is, and its card and the Inbox say which branch the work went to. From the card, create a new pull request into the feature, or abandon the story. While such a pull request is still open, Merge and auto-merge no longer merge it into the other branch, and say to change it back on GitHub.
 - The Inbox could list what a merge on GitHub left behind twice, if you had two folders of the same repository open. It also went on saying a story's folder had uncommitted changes after you'd committed them, and could bring back an item that no longer applied.
+- When a draft couldn't be saved, approved or rejected, a story's session couldn't start, or a feature didn't merge after acceptance testing, the reason could be the system's own error text. Featra now says it in plain words, and the full text goes to the log without any passwords or tokens. If a rejected draft's cards couldn't be put back, it no longer says that nothing was changed.
+- When a feature's branch was deleted on GitHub, Featra sent it there again by itself with the next pull request or commit. It now leaves it deleted and says so on the card; Create PR sends it again and opens the pull request.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

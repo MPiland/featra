@@ -8,6 +8,7 @@ import { createChatManager, type ChatManager } from "../src/chat-manager.ts";
 import { STORY_MESSAGES } from "../src/chat-stories.ts";
 import { createClaudeProvider } from "../src/claude-provider.ts";
 import { createRoleRegistry } from "../src/role-registry.ts";
+import { PLAIN } from "../src/plain-error.ts";
 import { FOLDER_NOTES } from "../src/worktree-remove.ts";
 import { DIR } from "./chat-fixture.ts";
 import { fakeClaude } from "./fake-query.ts";
@@ -81,5 +82,40 @@ describe("BUG-90: a story session that goes away while its worktree is made", ()
       },
     });
     await expect(attempt).rejects.toThrow(new Error([STORY_MESSAGES.closed, ...stayed].join(" ")));
+  });
+});
+
+describe("BUG-106: an agent that can't start once its worktree is made", () => {
+  const raw = "EACCES: permission denied, open '/wt/story-5/settings.json'";
+  const [denied, stayed] = [PLAIN.denied("/wt/story-5/settings.json"), FOLDER_NOTES.folder("/wt/story-5")];
+
+  const prepare = async () => ({ cwd: DIR, first: "go", undo: async () => [stayed] });
+
+  /** Starts the story, whose agent the system stops. */
+  async function failsToStart() {
+    const claude = createClaudeProvider(fakeClaude().deps);
+    const manager = createChatManager({
+      providers: [
+        {
+          ...claude,
+          start: () => {
+            const path = "/wt/story-5/settings.json";
+            throw Object.assign(new Error(raw), { code: "EACCES", syscall: "open", path });
+          },
+        },
+      ],
+      roles: createRoleRegistry(),
+    });
+    managers.push(manager);
+    return manager.startStory({ dir: DIR, roleId: "developer", story, prepare });
+  }
+
+  it("says why in plain words and what couldn't be taken back, with the system's own words for the log", async () => {
+    const err = await failsToStart().then(
+      () => null,
+      (e: Error & { detail?: string }) => e,
+    );
+    expect(err?.message).toBe(`${denied} ${stayed}`);
+    expect(err?.detail).toBe(raw);
   });
 });

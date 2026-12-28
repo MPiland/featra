@@ -45,6 +45,9 @@ export const PR_NOTES = {
   elsewhere: (number: number, base: string) =>
     `Its branch has PR #${number} into ${base}, so Featra didn't open another.`,
   behind: "The PR has commits the story's branch doesn't. Bring them into the branch to send it again.",
+  /** It was there, and someone deleted it: whether it goes back is theirs to say (BUG-109). */
+  gone: (branch: string) =>
+    `${branch} isn't on GitHub any more, so Featra didn't send it again. Create PR sends it and opens the PR.`,
 } as const;
 
 /** `what` and the tool's own line, for what isn't a PR's note (closing one). */
@@ -62,27 +65,54 @@ export const ghOptions = (deps: GithubPrDeps): GhOptions => ({
 });
 
 /**
- * Pushes the story's branch from its worktree to the project's GitHub remote, and first the feature branch when the
- * remote doesn't have it yet (the PR needs its base there). Never forced, and nothing is sent when the remote has the
- * branch at the same commit already. Null once it is there, else why not. `remotely` is how git reaches the remote.
+ * Whether git here knows that `branch` was on the remote: it has read it there, or sent it with `-u`, which outlives a
+ * `fetch --prune` and a restart.
+ */
+async function wasThere(dir: string, remote: string, branch: string, gitCommand: string): Promise<boolean> {
+  const says = async (...args: string[]) => {
+    const r = await runGit(gitCommand, dir, args);
+    return r.code === 0 ? r.stdout.trim() : null;
+  };
+  if ((await says("rev-parse", "--verify", "--quiet", `refs/remotes/${remote}/${branch}`)) !== null) return true;
+  return (
+    (await says("config", "--get", `branch.${branch}.remote`)) === remote &&
+    (await says("config", "--get", `branch.${branch}.merge`)) === `refs/heads/${branch}`
+  );
+}
+
+export interface PushOptions {
+  /** How git reaches the remote; as any other git by default. */
+  remotely?: (dir: string, args: string[]) => Promise<Run>;
+  /** The branches not to send again when they were on the remote and aren't now (BUG-109): none, on the user's click. */
+  keepGone?: readonly string[];
+}
+
+/**
+ * Pushes the story's branch from its worktree to the project's GitHub remote, and first `base`, the feature branch, when
+ * the remote doesn't have it yet (the PR needs its base there); null for a PR that is open already. Never forced, and
+ * nothing is sent when the remote has the branch at the same commit already. Null once it is there, else why not.
  */
 export async function pushStory(
   worktree: string,
   remote: GithubRemote,
-  base: string,
+  base: string | null,
   branch: string,
   { gitCommand = "git", log }: GithubPrDeps = {},
-  remotely: (dir: string, args: string[]) => Promise<Run> = (dir, args) => runGit(gitCommand, dir, args),
+  { remotely = (dir, args) => runGit(gitCommand, dir, args), keepGone = [] }: PushOptions = {},
 ): Promise<string | null> {
-  if (!safeBranch(base) || !safeBranch(branch)) return PR_NOTES.branch;
-  const [baseRef, ref] = [`refs/heads/${base}`, `refs/heads/${branch}`];
-  const listed = await remotely(worktree, ["ls-remote", remote.name, baseRef, ref]);
+  if ((base !== null && !safeBranch(base)) || !safeBranch(branch)) return PR_NOTES.branch;
+  const [baseRef, ref] = [base && `refs/heads/${base}`, `refs/heads/${branch}`];
+  const listed = await remotely(worktree, ["ls-remote", remote.name, ...(baseRef ? [baseRef] : []), ref]);
   if (listed.code !== 0) return refusedNote(PR_NOTES.push, listed.stderr, branch, log);
   // Each line is a commit, a tab and the ref at it.
   const there = new Map<string | undefined, string | undefined>();
   for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
-  if (!there.has(baseRef)) {
-    const pushed = await remotely(worktree, ["push", remote.name, `${baseRef}:${baseRef}`]);
+  for (const name of keepGone) {
+    if (!there.has(`refs/heads/${name}`) && (await wasThere(worktree, remote.name, name, gitCommand)))
+      return PR_NOTES.gone(name);
+  }
+  if (base && baseRef && !there.has(baseRef)) {
+    const pushed = await remotely(worktree, ["push", "-u", remote.name, `${baseRef}:${baseRef}`]);
     if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, base, log, pushed.stdout);
   }
   const tip = await branchTip(worktree, branch, { gitCommand });

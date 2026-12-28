@@ -180,7 +180,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       const why = unfinished(look);
       if (why !== null) throw new ApiError(why);
       if (look.card.pr) throw new ApiError(FEATURE_PR_REFUSALS.hasPr);
-      const url = await prs.open(dir, look);
+      const url = await prs.open(dir, look, false);
       await push(dir);
       if (url === null) throw new ApiError(prs.noteOf(dir, id) ?? FEATURE_END_MESSAGES.noPr);
       const recorded = await prs.record(dir, id, url);

@@ -98,11 +98,16 @@ const FAILED = `error: failed to push some refs to '${URL}'`;
 
 /** The note of a branch git can't send, saying `stderr`. */
 const sent = (stderr: string, logs: string[] = []) =>
-  pushStory("/repo", { name: "origin", repo: "acme/app" }, "main", "story", { log: (m) => logs.push(m) }, async () => ({
-    code: 128,
-    stdout: "",
-    stderr,
-  }));
+  pushStory(
+    "/repo",
+    { name: "origin", repo: "acme/app" },
+    "main",
+    "story",
+    { log: (m) => logs.push(m) },
+    {
+      remotely: async () => ({ code: 128, stdout: "", stderr }),
+    },
+  );
 
 describe("what git prints when it can't send a branch", () => {
   it.each([

@@ -170,6 +170,27 @@ describe("STORY-94 review: a merge after UAT that can't finish says why", () => 
     expect(await shown()).toEqual(both({ state: "merged", base: "main" }));
   });
 
+  it("says why git couldn't make the merge in plain words, and logs git's own line (BUG-106)", async () => {
+    await w.start({ remote: false, yaml: "uat: true\n" });
+    await runOnBranch("passed");
+    // Git makes no commit for someone with no name.
+    w.repo.git(dir(), "config", "user.name", "");
+    await w.poll();
+    expect(w.onMain().status).toBe("active");
+    const merge = await row();
+    expect(merge).toMatchObject({ state: "merging", base: "main" });
+    expect(merge?.reason).toMatch(/^Git couldn't do its part\. It said: [^]*empty ident name/);
+    expect(merge?.reason).not.toContain("git commit-tree failed");
+    expect(await onCard()).toEqual(merge);
+    expect(w.logs).toContainEqual(
+      expect.stringMatching(/^FEAT-1 didn't merge after UAT: git commit-tree failed: [^]*empty ident name/),
+    );
+
+    w.repo.git(dir(), "config", "user.name", "Test");
+    await w.poll();
+    expect(w.onMain().status).toBe("done");
+  });
+
   it("with the feature's branch checked out, says it merged and to switch to main, which nothing stops", async () => {
     await w.start(ci);
     // The user's project is on the feature's branch, where the Tester's scenarios were written to its card.

@@ -11,7 +11,7 @@ agent: null
 model: null
 reasoning: null
 sessions: []
-branch: null
+branch: claude/bug-106-plain-words-and-deleted-branch
 pr: null
 created: 2026-12-26T22:39:15Z
 history:
@@ -29,17 +29,17 @@ to do. A few other places still show the user the system's or git's own text.
 
 ## Acceptance criteria
 
-- [ ] A Start that fails after its worktree was made, and can't be fully undone, says why in plain words
-- [ ] Approving or rejecting a draft that can't be done says why in plain words
+- [x] A Start that fails after its worktree was made, and can't be fully undone, says why in plain words
+- [x] Approving or rejecting a draft that can't be done says why in plain words
 - [x] Applying or discarding a copy of a card that can't be done says why in plain words
-- [ ] A feature that didn't merge after UAT says why in plain words
-- [ ] The system's own text goes to the log, not the screen, when Featra words the error itself
-- [ ] A regression test fails before the fix
+- [x] A feature that didn't merge after UAT says why in plain words
+- [x] The system's own text goes to the log, not the screen, when Featra words the error itself
+- [x] A regression test fails before the fix
 
 ## Tasks
 
-- [ ] Use `plain-error.ts` in each place listed under Notes
-- [ ] Tests against the real code
+- [x] Use `plain-error.ts` in each place listed under Notes
+- [x] Tests against the real code
 
 ## Notes
 
@@ -47,3 +47,11 @@ to do. A few other places still show the user the system's or git's own text.
   `copy-actions.ts:80, 92` and `feature-refresh.ts:142`.
 - The copies were done with BUG-95 (PR #190): `copy-actions.ts`, tested in `copy-put-back-edges.test.ts`.
 - Found by the review of BUG-103 (PR #189).
+- Fixed with `plain-error.ts` in each place. It now takes sign-ins out of both texts, for every caller, and `loggedError`
+  gives the log the system's own words. Saving a draft (`draft-writer.ts`) was raw too, and is done as well.
+- A reject that failed said "nothing was changed" even when a card it had deleted couldn't be put back, and wrote back a
+  card another program had deleted. It now puts back only what it deleted, and says so when it can't.
+- Tests: `draft-plain-words.test.ts`, `feature-uat-merge.test.ts`, `story-runner.test.ts` and
+  `story-notices-manager.test.ts`.
+- **Still raw, outside this card:** saving the knowledge plan (`knowledge-write.ts`), the project's settings and setup
+  (`config-writer.ts`, `project-setup*.ts`), roles (`role-registry.ts`) and evidence.

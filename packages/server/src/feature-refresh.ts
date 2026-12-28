@@ -9,14 +9,7 @@
  * its checks fail, its facts say why. A try that fails is kept as its note, and so is a merge that leaves its branch
  * checked out, its card there still In Progress, so the Work list and the card say what stays to do.
  */
-import {
-  checksUnknown,
-  errorMessage,
-  mergeStateOf,
-  needPasses,
-  uatMerges,
-  type FeatureMergeFacts,
-} from "@featra/work-format";
+import { checksUnknown, mergeStateOf, needPasses, uatMerges, type FeatureMergeFacts } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
@@ -26,6 +19,7 @@ import type { FeaturePrs } from "./feature-pr.ts";
 import { mergedFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { GithubWait, mergeRoutes } from "./merge-route.ts";
+import { loggedError, plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
@@ -79,7 +73,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   async function openPr(dir: string, look: FeatureLook): Promise<FeatureLook> {
     if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card)) || prs.noteOf(dir, look.card.id) !== null)
       return look;
-    const url = await prs.open(dir, look);
+    const url = await prs.open(dir, look, true);
     // Closed meanwhile: nothing more is read or written (a scan now would open the project's index again).
     if (url === null || closed()) return look;
     await prs.record(dir, look.card.id, url);
@@ -139,8 +133,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       return "merged";
     } catch (err) {
       const waits = err instanceof GithubWait ? err : null;
-      const why = waits ? waits.retrying : errorMessage(err);
-      if (setNote(key, { error: why })) log(`${id} didn't merge after UAT: ${why}`);
+      const why = waits ? waits.retrying : plainError(err).message;
+      if (setNote(key, { error: why })) log(`${id} didn't merge after UAT: ${waits ? why : loggedError(err)}`);
       return waits?.passes ? "unread" : "failed";
     }
   }

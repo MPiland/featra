@@ -78,7 +78,9 @@ describe("a failed approve puts everything back", () => {
     );
     expect(failure?.message).toMatch(/putting things back failed too, so check git status/);
     expect(failure?.message).toMatch(/hook says no/);
-    expect(failure?.message).toMatch(/Restoring the index failed: git reset failed/);
+    // Spec change (BUG-106): git's own words follow a plain sentence; the log has the command's name.
+    expect(failure?.message).toMatch(/Restoring the index failed: Git couldn't do its part\. It said: \S/);
+    expect(f.logged).toEqual([expect.stringMatching(/Restoring the index failed: git reset failed/)]);
     expect(failure?.message).not.toMatch(/nothing was changed/);
     // The files were still put back, byte for byte.
     for (const [name, content] of await snapshot()) expect(content.equals(bytes.get(name) as Buffer)).toBe(true);

@@ -55,12 +55,17 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   const notes = new Map<string, string>();
   const opening = new Set<string>();
 
-  /** Pushes the feature's branch, never forced, and adopts or opens its PR into the base; the PR, or why not. */
-  async function openFor(dir: string, look: FeatureLook): Promise<FoundPr | string> {
+  /**
+   * Pushes the feature's branch, never forced, and adopts or opens its PR into the base; the PR, or why not. When Featra
+   * does so by itself (`own`), a branch that was on GitHub and isn't now isn't sent again (BUG-109).
+   */
+  async function openFor(dir: string, look: FeatureLook, own: boolean): Promise<FoundPr | string> {
     const remote = await readGithubRemote(dir, deps.gitCommand);
     if (remote === undefined) return PR_NOTES.remotes;
     if (!remote) return GITHUB_COPY.noRemote;
-    const pushed = await pushStory(look.top, remote, look.base, look.branch, deps);
+    const pushed = await pushStory(look.top, remote, look.base, look.branch, deps, {
+      keepGone: own ? [look.base, look.branch] : [],
+    });
     if (pushed !== null) return pushed;
     const pr =
       (await openPrFor(dir, { head: look.branch, base: look.base, repo: remote.repo }, deps)) ??
@@ -69,14 +74,17 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     return pr;
   }
 
-  /** Opens feature `id`'s PR as `look` has it, showing Opening meanwhile; its URL, or null with why on the card. */
-  async function open(dir: string, look: FeatureLook): Promise<string | null> {
+  /**
+   * Opens feature `id`'s PR as `look` has it, by itself (`own`) or on the user's click, showing Opening meanwhile; its
+   * URL, or null with why on the card.
+   */
+  async function open(dir: string, look: FeatureLook, own: boolean): Promise<string | null> {
     const key = keyOf(dir, look.card.id);
     opening.add(key);
     notes.delete(key);
     let pr: FoundPr | string;
     try {
-      pr = await openFor(dir, look);
+      pr = await openFor(dir, look, own);
     } catch (err) {
       pr = thrownNote(PR_NOTES.open, err, look.card.id, deps.log);
     }

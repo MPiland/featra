@@ -93,12 +93,17 @@ describe("an approve whose git add stages some paths and then fails (BUG-31)", (
       (e: Error) => e,
     );
     expect(failure?.message).toMatch(
-      new RegExp(`^Couldn't approve ${feature}; nothing was changed\\. git add failed: .*ignored`, "s"),
+      // Spec change (BUG-106): a plain sentence, then git's words. The log says which command it was.
+      new RegExp(
+        `^Couldn't approve ${feature}; nothing was changed\\. Git couldn't do its part\\. It said: .*ignored`,
+        "s",
+      ),
     );
     expect(f.head()).toBe(at);
     expect((await f.read(feature)).status).toBe("draft");
     expect(f.repo.git(f.repo.main, "diff", "--cached", "--name-only")).toBe("");
     expect(f.status()).toEqual(shown);
-    expect(logged).toEqual([`Approve ${feature} failed: ${failure?.message ?? ""}`]);
+    const said = failure?.message.replace("Git couldn't do its part. It said:", "git add failed:");
+    expect(logged).toEqual([`Approve ${feature} failed: ${said ?? ""}`]);
   });
 });

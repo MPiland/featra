@@ -11,12 +11,11 @@
  * beside it, and an approve that fails anyway is written to the app's log (BUG-31).
  */
 import { existsSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   approvalMessage,
   draftStories,
-  errorMessage,
   locationLabel,
   MAIN,
   notDraftReason,
@@ -32,9 +31,8 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { commitFiles } from "./checkout-commit.ts";
 import { OPERATIONS, readCheckout } from "./checkout-read.ts";
 import { locationKey } from "./collect.ts";
-import { restoreDraft, type Touched } from "./draft-restore.ts";
+import { deleteDraft, restoreDraft, type Touched } from "./draft-restore.ts";
 import {
-  busyDetail,
   GIT_BUSY,
   GitBusy,
   GitFailure,
@@ -45,6 +43,7 @@ import {
   type GitOptions,
   type Run,
 } from "./git-run.ts";
+import { loggedError, plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const REVIEW_MESSAGES = {
@@ -63,6 +62,9 @@ export const REVIEW_MESSAGES = {
   left: (paths: readonly string[]) => `Another program changed ${paths.join(", ")} meanwhile, so it was left as it is.`,
   commit: (id: string, why: string) => `Couldn't approve ${id}; nothing was changed. ${why}`,
   busy: (id: string) => `Couldn't approve ${id}; nothing was changed. ${GIT_BUSY}`,
+  reject: (id: string, why: string) => `Couldn't reject ${id}; nothing was changed. ${why}`,
+  rejectAndRestore: (id: string, why: string, restore: string) =>
+    `Couldn't reject ${id}, and some of its cards that were deleted couldn't be put back. ${why} ${restore}`,
   commitAndRestore: (id: string, why: string, restore: string) =>
     `Couldn't approve ${id}, and putting things back failed too, so check git status. ${why} ${restore}`,
 } as const;
@@ -76,8 +78,8 @@ export interface DraftReviewDeps {
   gitCommand?: string;
   /** How git is run (default `runGit`; tests change the disk between its runs). */
   gitRun?: typeof runGit;
-  /** How the approved feature reaches disk. Default: atomically. */
-  write?: (file: string, text: string) => Promise<void>;
+  /** How a card reaches disk: the approved feature, or one a failed reject puts back. Default: atomically. */
+  write?: (file: string, text: string | Buffer) => Promise<void>;
   /** The app's log: an approve that fails, not one refused, is written there (BUG-31). */
   log?: (message: string) => void;
   /** The waits between tries while another git holds the index lock (default `LOCK_WAITS`). */
@@ -231,9 +233,10 @@ export function createDraftReview({
       if (added.code !== 0) throw new GitFailure("git add", added);
       made = (await commitFiles(platform, at, approvalMessage(plan.feature))).commit;
     } catch (err) {
-      const why = busyDetail(err) ?? errorMessage(err);
+      const [why, logged] = [plainError(err).message, loggedError(err)];
       let left: string[] = [];
       let message: string = REVIEW_MESSAGES.commit(id, why);
+      let forLog: string = REVIEW_MESSAGES.commit(id, logged);
       let restored = true;
       try {
         const touched = files.map((f): Touched => {
@@ -243,11 +246,12 @@ export function createDraftReview({
         left = await restoreDraft(git, root, touched, staged ? commit : [], at.index);
       } catch (again) {
         restored = false;
-        message = REVIEW_MESSAGES.commitAndRestore(id, why, errorMessage(again));
+        message = REVIEW_MESSAGES.commitAndRestore(id, why, plainError(again).message);
+        forLog = REVIEW_MESSAGES.commitAndRestore(id, logged, loggedError(again));
       }
       const others = left.length > 0 ? ` ${REVIEW_MESSAGES.left(left)}` : "";
-      // The log keeps git's own words; the pane says it in one line when git was only busy.
-      log(`Approve ${id} failed: ${message}${others}`);
+      // The log keeps the system's own words; the pane says it plainly, in one line when git was only busy.
+      log(`Approve ${id} failed: ${forLog}${others}`);
       const busy = restored && err instanceof GitFailure && (err instanceof GitBusy || lockedOut(err.run));
       throw new ApiError(`${busy ? REVIEW_MESSAGES.busy(id) : message}${others}`);
     }
@@ -258,11 +262,17 @@ export function createDraftReview({
   async function reject(dir: string, id: string): Promise<RejectResult> {
     const { files, tracked } = await hold(dir, id, false);
     if (tracked.size) throw new ApiError(REVIEW_MESSAGES.tracked(id, [...tracked]));
-    try {
-      await Promise.all(files.map((f) => rm(f.file)));
-    } catch (err) {
-      await Promise.all(files.map((f) => writeFile(f.file, f.bytes)));
-      throw new ApiError(`Couldn't reject ${id}; nothing was changed. ${errorMessage(err)}`);
+    const failed = await deleteDraft(files, write);
+    if (failed) {
+      const { err, unrestored } = failed;
+      const said = (of: (e: unknown) => string) =>
+        unrestored.length === 0
+          ? REVIEW_MESSAGES.reject(id, of(err))
+          : REVIEW_MESSAGES.rejectAndRestore(id, of(err), unrestored.map(of).join(" "));
+      throw new ApiError(
+        said((e) => plainError(e).message),
+        said(loggedError),
+      );
     }
     await scanDir(dir);
     return { removed: files.length };
