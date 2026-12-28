@@ -70,6 +70,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When git couldn't list a project's worktrees, for example because a crash had left a worktree's record in git half written, starting or merging a story said its card was gone, and starting a feature said the folder wasn't a Featra project. Both took many seconds to answer. Featra now says that it can't read the project's cards, with git's own reason, and answers sooner.
 - When a merge conflicted and the story's card file had been deleted from its folder, Featra could move the feature branch's copy of the card instead and say that the story was back. It now leaves the other copies alone and says that the card couldn't be moved back.
 - When a story's folder was removed and put back, Featra could stop noticing changes in it, and automatic merging could leave the story unmerged. It now notices the folder again as soon as it's back.
+- When a story's folder was being put back while Featra tried to merge it on its own, Featra took the files that weren't back yet for changes not committed, and never tried again. It now says that files are missing, waits, and merges the story once they're all back.
+- On Linux, Featra missed changes to a card after a program saved it by replacing the file, as many editors and agents do. It also missed your later commits on a branch in the project's main folder. Both now show each time, and Featra uses far fewer of the file watchers Linux allows.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

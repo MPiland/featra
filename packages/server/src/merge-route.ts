@@ -60,13 +60,14 @@ export class MergeWait extends ApiError {
 
 /**
  * A merge that waits for a folder: the story's own, in the middle of something (BUG-98), or one that is missing
- * (BUG-102). It isn't the story's own refusal (`StoryRefusal`): one would stand until another commit, and a merge that
- * is cancelled, or a folder that comes back, makes none. `forAgent` says it to an agent.
+ * (BUG-102) or only partly there (BUG-118). It isn't the story's own refusal (`StoryRefusal`): one would stand until another commit, and a merge that
+ * is cancelled, or a folder that comes back, makes none. `forAgent` says it to an agent, and
+ * `retrying` to a merge that is tried again, which says each reason once.
  */
 export class FolderWait extends MergeWait {
   readonly forAgent: string;
-  constructor(why: string, forAgent = why) {
-    super(why);
+  constructor(why: string, forAgent = why, retrying = why) {
+    super(why, retrying);
     this.forAgent = forAgent;
   }
 }

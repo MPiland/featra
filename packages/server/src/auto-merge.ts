@@ -19,9 +19,9 @@
  * the story isn't tried again while it stands, even after a restart: until its checks settle on another commit, or,
  * for a conflict, the feature branch moves. Any other refusal is a race or a passing failure: it is logged, nothing is
  * told or recorded, and the story is tried again on a timer too, as nothing seen here changes when GitHub answers
- * (BUG-92), a merge in the story's folder is cancelled (BUG-98) or git can read the project again (BUG-97). For the
- * folder, or a PR whose base was changed on GitHub (BUG-104), the Dev Lead is told once for each reason and commit, and
- * nothing is recorded on the card, where it would stand. When what is unfinished took the folder off the story's
+ * (BUG-92), a merge in the story's folder is cancelled (BUG-98), the rest of its files are back (BUG-118) or git can
+ * read the project again (BUG-97). For the folder, or a PR whose base was changed on GitHub (BUG-104), the Dev Lead is
+ * told once for each reason and commit, and nothing is recorded on the card, where it would stand. When what is unfinished took the folder off the story's
  * branch, so that its card can't be read, the story is tried as it was last picked here (BUG-100): not after a restart
  * in the middle of it. Anything else thrown is a bug, and is only logged.
  */
@@ -98,7 +98,10 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
    * is told too. Anything else thrown is a bug, only logged.
    */
   async function failed(dir: string, story: Candidate, lead: string | null, err: unknown, mine: Try) {
-    if (err instanceof ApiError && !(err instanceof StoryRefusal)) {
+    // Right after a wait for its folder, a file may be only partly back: changes there are final at the next try (BUG-118).
+    const arriving =
+      err instanceof StoryRefusal && err.kind === "dirty" && waits.waitedForFolder(dir, story.id, story.head);
+    if (err instanceof ApiError && (arriving || !(err instanceof StoryRefusal))) {
       const key = keyOf(dir, story.id);
       if (tried.get(key) === mine) tried.delete(key);
       // Nothing is tried again once the project is removed or auto-merge has closed: no timer is left behind.

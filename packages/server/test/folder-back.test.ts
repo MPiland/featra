@@ -13,7 +13,10 @@ import { move } from "./missing-folder.ts";
 import { until } from "./until.ts";
 import { linuxRename, linuxWatch } from "./watch-spy.ts";
 
-const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld({ watchFolder: linuxWatch });
+const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld({
+  watchFolder: linuxWatch,
+  recursive: "folders",
+});
 const away = () => join(w.repo.root, "away");
 
 describe("a story's folder that is back", () => {
@@ -45,7 +48,7 @@ describe("a story's folder that is back", () => {
     { how: "deleted and put back at once", go: move, read: false },
     { how: "renamed away and back", go: linuxRename, read: true },
     { how: "renamed away and back at once", go: linuxRename, read: false },
-  ])("is heard again by itself once $how: nothing else has the project read", async ({ go, read }) => {
+  ])("shows its edits again once $how", async ({ go, read }) => {
     await m.start({ remote: false });
     await m.verified();
     const seen: (string | undefined)[] = [];

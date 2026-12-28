@@ -50,16 +50,23 @@ export const REMOVE_NOTES = {
 /** What a git before 2.38, whose `merge-tree` has no `--write-tree`, says to it. */
 const OLD_MERGE_TREE = /usage: git merge-tree/i;
 
-/** `git status -z` entries as paths: a rename or copy carries its old path as the next entry, which is skipped. */
-function statusPaths(out: string): string[] {
+/** A file with a change not committed; `missing` when git has it and the folder doesn't. */
+interface Change {
+  path: string;
+  missing: boolean;
+}
+
+/** `git status -z` entries: a rename or copy carries its old path as the next entry, which is skipped. */
+function statusChanges(out: string): Change[] {
   const entries = out.split("\0").filter(Boolean);
-  const paths: string[] = [];
+  const changes: Change[] = [];
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i] ?? "";
-    paths.push(entry.slice(3));
+    // The second letter tells the folder from the index; `DD` and `UD` are a merge's.
+    changes.push({ path: entry.slice(3), missing: /^[^DU]D/.test(entry) });
     if (entry[0] === "R" || entry[0] === "C") i++;
   }
-  return paths;
+  return changes;
 }
 
 /** `run` is the platform's git: runGit, unless a test stands in for an old or busy one. */
@@ -91,11 +98,15 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
    * may not bring the index up to date as it looks: right after this a story's folder is removed, and a file written
    * then would be taken for someone's new work (BUG-101).
    */
-  async function uncommitted(root: string, ignore: string): Promise<string[]> {
+  async function changes(root: string, ignore: string): Promise<Change[]> {
     const look = ["status", "--porcelain=v1", "-z", "--untracked-files=all"];
     const out = (await must(root, look, { env: { GIT_OPTIONAL_LOCKS: "0" } })).stdout;
-    return statusPaths(out).filter((p) => p !== ignore);
+    return statusChanges(out).filter((c) => c.path !== ignore);
   }
+
+  /** The paths of `changes`. */
+  const uncommitted = async (root: string, ignore: string): Promise<string[]> =>
+    (await changes(root, ignore)).map((c) => c.path);
 
   /** The tree that merging `theirs` into `ours` makes, or the files that conflict. Touches no checkout. */
   async function mergeTree(top: string, ours: string, theirs: string): Promise<MergeTree> {
@@ -282,6 +293,7 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
     commitOf,
     checkoutOf,
     isAncestor,
+    changes,
     uncommitted,
     mergeTree,
     mergeCommit,

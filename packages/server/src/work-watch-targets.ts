@@ -1,10 +1,11 @@
 /**
  * What a Work watch watches and how it starts and ends its file watchers (ADR 0016): each working tree's `.featra`,
- * and git's refs, HEAD and worktree list. An event on a git target means the next scan asks git again.
+ * and git's refs, HEAD and worktree list. An event on a git target means the next scan asks git again. On Linux each
+ * folder in a recursive target has a watcher of its own (BUG-119).
  */
 import type { FSWatcher, watch } from "node:fs";
-import { stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { readdir, stat } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import { FEATRA_DIR } from "@featra/work-format";
 import { isGone } from "./nested-repos.ts";
 import type { Scan } from "./work-scan.ts";
@@ -47,12 +48,11 @@ function counts(t: Target, type: string, name: string | null): boolean {
 
 /**
  * Whether the event is about the watched folder itself. Windows gives its absolute path, without end once it's deleted
- * (BUG-6). Linux gives a recursive watcher an empty name and any other the folder's own name, once: that watcher hears
- * nothing more after a deletion (BUG-116). An entry named as its folder is taken for it too, which costs one scan.
+ * (BUG-6). Linux gives the folder's own name, once: that watcher hears nothing more after a deletion (BUG-116). An entry
+ * made, moved or deleted that has its folder's name is taken for it too, which costs two scans.
  */
 const isItself = (t: Target, type: string, name: string | null): boolean =>
-  name !== null &&
-  (name === "" || isAbsolute(name) || (Boolean(t.root) && type === "rename" && name === basename(t.path)));
+  name !== null && (isAbsolute(name) || (!t.recursive && type === "rename" && name === basename(t.path)));
 
 /** Git's refs, HEAD and worktree list in the common dir `common`. */
 export const gitTargets = (common: string): Target[] => [
@@ -84,40 +84,65 @@ const isThere = (t: Target) =>
     (err: unknown) => !isGone(err),
   );
 
+/**
+ * How a recursive target is watched. `own`: by one watcher (Windows). `shared`: by one, but all of them share one stream
+ * that starting another restarts, dropping the events it had not delivered yet (Node's on macOS, FSEvents). A git event
+ * dropped so would leave the list on git's old answer (BUG-44). `folders`: by a watcher for each folder in it. Linux has
+ * no recursive watcher: Node's holds on to each file, and hears nothing more of one that was replaced, as git replaces
+ * a branch's at every commit and many programs a file they save (BUG-119).
+ */
+export type Recursive = "own" | "shared" | "folders";
+
+export const RECURSIVE: Recursive =
+  process.platform === "darwin" ? "shared" : process.platform === "linux" ? "folders" : "own";
+
+/** The folders in `folder`, at any depth when `deep`; none of one that can't be read. */
+async function foldersIn(folder: string, deep: boolean): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  const own = entries.filter((e) => e.isDirectory()).map((e) => join(folder, e.name));
+  return deep ? [...own, ...(await Promise.all(own.map((f) => foldersIn(f, true)))).flat()] : own;
+}
+
+/**
+ * Recursive target `t` as a target for each folder in it. Where only some names count, they are in it or in a folder
+ * directly in it. A folder made later is heard by its parent's watcher, and the scan that follows finds it.
+ */
+async function byFolder(t: Target): Promise<Target[]> {
+  const { names, git } = t;
+  const folders = await foldersIn(t.path, !names);
+  return [{ ...t, recursive: false }, ...folders.map((path): Target => ({ path, recursive: false, names, git }))];
+}
+
 /** Those of `targets` whose folder is there, and for a working tree's that isn't, its parent, for that name only. */
-async function watchable(targets: Target[]): Promise<Target[]> {
+async function watchable(targets: Target[], recursive: Recursive): Promise<Target[]> {
   const found = await Promise.all(
     targets.map(async (t) => {
-      if (await isThere(t)) return t;
+      if (await isThere(t)) return t.recursive && recursive === "folders" ? byFolder(t) : [t];
       const parent: Target = { path: dirname(t.path), recursive: false, names: [basename(t.path)] };
-      return t.root && (await isThere(parent)) ? parent : null;
+      return t.root && (await isThere(parent)) ? [parent] : [];
     }),
   );
-  return found.filter((t) => t !== null);
+  return found.flat();
 }
 
 /** With its names: a missing folder's parent may be watched for another's return, or be a working tree itself. */
-const keyOf = (t: Target) => [t.recursive ? "r" : "f", t.path, ...(t.names ?? [])].join("|");
+const keyOf = (t: Target) => [t.recursive ? "r" : "f", t.path, ...(t.names ?? [])].join("\0");
+const pathOf = (key: string) => key.split("\0")[1] ?? "";
 
-/**
- * Whether every recursive watcher shares one stream that starting another restarts, dropping the events it had not
- * delivered yet: Node's on macOS (FSEvents). A git event dropped so would leave the list on git's old answer (BUG-44).
- */
-export const SHARED_RECURSIVE = process.platform === "darwin";
-
-/**
- * Starts and ends a watch's file watchers; `trigger` asks for a rescan. `shared` when recursive watchers share one
- * stream (`SHARED_RECURSIVE`).
- */
-export function watchTargets<S extends WatchSet>(watchFolder: WatchFolder, trigger: (set: S) => void, shared: boolean) {
+/** Starts and ends a watch's file watchers; `trigger` asks for a rescan. */
+export function watchTargets<S extends WatchSet>(
+  watchFolder: WatchFolder,
+  trigger: (set: S) => void,
+  recursive: Recursive,
+) {
   const end = (set: S, key: string) => {
     set.watchers.get(key)?.close();
     set.watchers.delete(key);
   };
   /**
    * Starts a watcher on `t` unless one runs; whether it started. `stale` when what git said may predate it, so the
-   * next scan asks git again: a git target's watcher heard nothing before it, and a recursive one where recursive
-   * watchers share a stream may have dropped a git event on the others.
+   * next scan asks git again: a git target's watcher heard nothing before it, and a recursive one where they share a
+   * stream may have dropped a git event on the others.
    */
   const start = (set: S, t: Target, stale: boolean): boolean => {
     const key = keyOf(t);
@@ -128,8 +153,8 @@ export function watchTargets<S extends WatchSet>(watchFolder: WatchFolder, trigg
         // A closed watcher's late event or error must not drop the newer watcher under its key (BUG-6).
         if (set.watchers.get(key) !== w) return;
         end(set, key);
-        // Swapped for another at once, a working tree's `.featra` was too, which Linux doesn't always tell (BUG-116).
-        if (t.root) end(set, keyOf(cardsOf(t.path)));
+        // What it holds was moved or swapped with it, which Linux doesn't tell the watchers of that (BUG-116).
+        for (const k of set.watchers.keys()) if (pathOf(k).startsWith(t.path + sep)) end(set, k);
         set.gitChanged = true;
         trigger(set);
       };
@@ -141,7 +166,7 @@ export function watchTargets<S extends WatchSet>(watchFolder: WatchFolder, trigg
       });
       w.on("error", gone);
       set.watchers.set(key, w);
-      if (stale && (t.git || (shared && t.recursive))) set.gitChanged = true;
+      if (stale && (t.git || (recursive === "shared" && t.recursive))) set.gitChanged = true;
       return true;
     } catch {
       // Not there (yet), or out of handles: the next scan tries again.
@@ -156,7 +181,7 @@ export function watchTargets<S extends WatchSet>(watchFolder: WatchFolder, trigg
      * parent is watched meanwhile, so its return is heard and the scan that follows starts new ones (BUG-116).
      */
     rewatch: async (set: S, targets: Target[]): Promise<boolean> => {
-      const wanted = new Map((await watchable(targets)).map((t) => [keyOf(t), t]));
+      const wanted = new Map((await watchable(targets, recursive)).map((t) => [keyOf(t), t]));
       if (set.closed) return false;
       for (const key of set.watchers.keys()) if (!wanted.has(key)) end(set, key);
       let started = false;
@@ -170,7 +195,7 @@ export function watchTargets<S extends WatchSet>(watchFolder: WatchFolder, trigg
      * is `stale`, and a rescan that asks git follows.
      */
     watchGit: async (set: S, common: string, stale: boolean): Promise<void> => {
-      const there = await watchable(gitTargets(common));
+      const there = await watchable(gitTargets(common), recursive);
       if (set.closed) return;
       let started = false;
       for (const t of there) if (start(set, t, stale)) started = true;

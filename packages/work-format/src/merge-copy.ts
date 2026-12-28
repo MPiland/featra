@@ -21,6 +21,8 @@ export const MERGE_RETRYING = {
   prUnread: (id: string) => `Couldn't read ${id}'s PR. Trying again.`,
   prComing: (id: string) => `${id}'s PR isn't open yet. Trying again.`,
   prOpening: (id: string) => `Waiting for ${id}'s PR to open.`,
+  /** Names no files: while they are put back, each try finds fewer (BUG-118). */
+  incomplete: (id: string) => `${id}'s folder is missing files from its last commit. Trying again.`,
   prBase: (id: string, branch: string, into: string) =>
     `${id}'s PR now goes into ${branch}. It merges once its base on GitHub is ${into} again.`,
 } as const;

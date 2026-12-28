@@ -124,6 +124,11 @@ Four more rules keep the watch sound:
   folder gives no error and stays silent once the folder is back. While a working tree's folder is missing, its parent is
   watched for that name only. Its return starts a scan, which starts new watchers and ends the parent's. Linux tells a
   watcher once that its own folder was moved or deleted. That ends the watchers of that tree, as a watcher error does.
+- On Linux each folder has a watcher of its own (amended 2026-12-28, BUG-119). Linux has no recursive watcher. Node's
+  stand-in watches every file, and hears nothing more of one that was replaced: a card saved to a new file that is
+  renamed over it, or a branch, which git replaces at every commit. A folder's watcher names the entry instead, so it
+  hears both. A new folder is heard by its parent's, and the scan that follows watches it too. This also costs far less:
+  a project with 300 cards and 10 worktrees took 3,438 kernel watches, and takes 47, however many cards it has.
 
 **Asks share scans (amended 2026-11-25, BUG-44).** At start the server's own services each watch every open project
 (Needs, PRs, checks, feature ends, auto-merge), then the page asks for its watch, and actions ask for scans of their
@@ -187,7 +192,7 @@ percentage (ADR 0005).
 - **Limit.** A committed edit to a copy that is not the owner's is not flagged. Git surfaces it as a conflict or a
   change when the branches merge.
 - **Limit.** A feature branch that has no worktree can't be the target of Apply; the user checks it out first.
-- `fs.watch` with `recursive` is native on Windows and macOS, and supported on Linux by Node 20 and later.
+- `fs.watch` with `recursive` is native on Windows and macOS. On Linux it isn't used (BUG-119).
 - A scan after a git change runs a few git commands per location; a card edit runs none. That is fine for M1's handful
   of worktrees, but a repository with many branches may need the index to remember each tree's id and skip unchanged
   ones.

@@ -37,5 +37,7 @@ is whole. The story stays unmerged until someone clicks Merge or its branch gets
 
 ## Notes
 
+- Fix: a folder without files of the story's last commit makes the merge wait and try again, and isn't recorded for the
+  commit. The message warns against committing that the files are gone, which "Commit them first." invited.
 - Found by the review of PR #196. It was there before that PR.
 - BUG-116 made Featra hear the folder come back. This is about what auto-merge does with a refusal it got meanwhile.

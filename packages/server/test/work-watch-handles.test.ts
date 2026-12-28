@@ -57,7 +57,7 @@ describe("watch handles", () => {
     const watches = createWorkWatches(scanner, untimedLog(logged), fakeWatch);
     const { stop } = await watches.watch(repo.main, () => {});
     const featra = join(repo.main, ".featra");
-    const open = () => made.filter((w) => w.path === featra && w.recursive && !w.closed);
+    const open = () => made.filter((w) => w.path === featra && !w.closed);
     const old = open()[0];
     expect(old).toBeDefined();
 
@@ -117,8 +117,8 @@ describe("watch handles", () => {
   it("starts git's watchers before the first scan reads git, so the rescan after it doesn't ask git again (BUG-44)", async () => {
     const { git, calls } = countedGit();
     const own = createScanner(git);
-    // Where recursive watchers don't share one stream (Windows, Linux).
-    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch, false);
+    // Where recursive watchers don't share one stream (Windows).
+    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch, "own");
     const { stop } = await watches.watch(repo.main, () => {});
     try {
       calls.length = 0;
@@ -152,7 +152,7 @@ describe("watch handles", () => {
         return scan;
       },
     };
-    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch, true);
+    const watches = createWorkWatches(own, untimedLog(logged), fakeWatch, "shared");
     const { stop } = await watches.watch(other.main, () => {});
     try {
       const head = other.git(other.main, "rev-parse", "HEAD");

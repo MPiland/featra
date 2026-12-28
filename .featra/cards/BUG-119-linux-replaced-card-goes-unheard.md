@@ -38,6 +38,11 @@ replaced at once, as when git switches to a branch without it and back.
 
 ## Notes
 
+- Cause, confirmed on real inotify with Node 22: Node's recursive watcher on Linux watches each file, and not the one that
+  takes its place. It hit git's branches too: only the first commit on a branch in the main checkout was heard.
+- Fix: on Linux, one watcher for each folder. It is libuv's own, not Node's stand-in, so the Node version doesn't matter.
+  300 cards and 10 worktrees: 3,438 kernel watches before, 47 after.
+- The guard on an empty name went: only Node's recursive watcher gave one on Linux.
 - Found by the review of PR #196, on real inotify with Node 22: six `sed -i` edits in a row, and only the first was heard.
   It was there before that PR. The Node 24 source has the same logic; not run.
 - A part of the fix: when a root's watcher hears a `rename` of `.featra`, end that `.featra` watcher too. That doesn't

@@ -114,8 +114,16 @@ export class StoryRefusal extends ApiError {
 }
 
 /** Story `id`'s merge waits for `what`, said to a click and to a merge Featra tries again itself. */
-const waits = (what: Exclude<keyof typeof MERGE_RETRYING, "prBase">, id: string) =>
+const waits = (what: Exclude<keyof typeof MERGE_RETRYING, "prBase" | "incomplete">, id: string) =>
   new GithubWait(MERGE_MESSAGES[what](id), MERGE_RETRYING[what](id));
+
+/** Story `id`'s folder is without `files` of its commit: it waits, as the folder may be only partly back (BUG-118). */
+const incomplete = (id: string, files: string[]) =>
+  new FolderWait(
+    MERGE_MESSAGES.incomplete(id, files),
+    MERGE_MESSAGES.incompleteAgent(id, files),
+    MERGE_RETRYING.incomplete(id),
+  );
 
 /** Whether story `id`'s session is running or waiting to run a turn, which Merge refuses (`MERGE_MESSAGES.working`). */
 export function sessionBusy(chats: Pick<ChatManager, "storySession" | "list">, dir: string, id: string): boolean {
@@ -163,7 +171,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     // Before the changed files, which a merge that stopped has too: committing them isn't all there is to do.
     const unfinished = await unfinishedRefusal(id, found.root);
     if (unfinished !== null) throw new FolderWait(unfinished);
-    const dirty = await git.uncommitted(found.root, path);
+    const changes = await git.changes(found.root, path);
+    const missing = changes.filter((c) => c.missing).map((c) => c.path);
+    if (missing.length > 0) throw incomplete(id, missing);
+    const dirty = changes.map((c) => c.path);
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
     return { card, config, top, path, root: found.root, into, tip };
   }
