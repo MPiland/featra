@@ -4,6 +4,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { CHAT_MESSAGES } from "@featra/work-format";
+import { ApiError } from "../src/api-error.ts";
+import { ChatError } from "../src/chat-error.ts";
 import { createChatManager, type ChatManager } from "../src/chat-manager.ts";
 import { STORY_MESSAGES } from "../src/chat-stories.ts";
 import { createClaudeProvider } from "../src/claude-provider.ts";
@@ -81,8 +83,8 @@ describe("BUG-90: a story session that goes away while its worktree is made", ()
         return { cwd: DIR, first: "go", undo: async () => stayed };
       },
     });
-    // The whole message; the error may also say things for the log and an agent.
-    await expect(attempt).rejects.toMatchObject({ message: [STORY_MESSAGES.closed, ...stayed].join(" ") });
+    const said = [STORY_MESSAGES.closed, ...stayed].join(" ");
+    await expect(attempt).rejects.toThrow(stayed.length ? new ApiError(said) : new ChatError(said));
   });
 });
 

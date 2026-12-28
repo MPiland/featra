@@ -1,8 +1,8 @@
 ---
 id: BUG-109
 type: bug
-title: "A feature branch the user deleted on GitHub comes back without a click"
-status: New
+title: A feature branch the user deleted on GitHub comes back without a click
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T15:03:05Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T15:03:05Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -61,6 +71,8 @@ It does so too when the user deleted the branch on GitHub, and with story PRs op
   one when it has none, as before.
 - A finished feature whose PR waited for a branch gone from GitHub opens it by itself once the branch is back there.
 - **Limits:**
+  - Featra notes one repository per branch. If the remote goes from A to B and back to A, a branch deleted on A is sent
+    there once more by itself.
   - With none of these signs, Featra sends the branch back once. That is so in a clone on another computer, and after a
     prune (`git fetch --prune`) in these cases:
     - The user, or an earlier Featra, sent the branch and it has no upstream there, and this Featra opened no PR for it

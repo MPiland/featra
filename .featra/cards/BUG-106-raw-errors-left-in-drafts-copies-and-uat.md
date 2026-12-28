@@ -1,8 +1,8 @@
 ---
 id: BUG-106
 type: bug
-title: "Drafts, copies and a merge after UAT still show the system's own error text"
-status: New
+title: Drafts, copies and a merge after UAT still show the system's own error text
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T15:03:05Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T15:03:05Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
