@@ -72,6 +72,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When a story's folder was removed and put back, Featra could stop noticing changes in it, and automatic merging could leave the story unmerged. It now notices the folder again as soon as it's back.
 - When a story's folder was being put back while Featra tried to merge it on its own, Featra took the files that weren't back yet for changes not committed, and never tried again. It now says that files are missing, waits, and merges the story once they're all back.
 - On Linux, Featra missed changes to a card after a program saved it by replacing the file, as many editors and agents do. It also missed your later commits on a branch in the project's main folder. Both now show each time, and Featra uses far fewer of the file watchers Linux allows.
+- When a story ready to merge on its own lost its folder while Featra was reading the project, the Dev Lead was sometimes never told that the folder is missing. It's now told each time.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

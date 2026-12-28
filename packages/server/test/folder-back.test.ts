@@ -3,13 +3,14 @@
  * deleted, so the watches must start new ones. The real scanner, watches, auto-merge, merge and git; the file watcher
  * behaves as on Linux on every system, and GitHub, the chats and the clock are faked.
  */
-import { cp } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isMerged, setStatus } from "@featra/work-format";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { MINUTE } from "./manual-clock.ts";
-import { move } from "./missing-folder.ts";
+import { missingForAgent, move } from "./missing-folder.ts";
+import { FEATURE_BRANCH, LEAD } from "./story-merge-world.ts";
 import { until } from "./until.ts";
 import { linuxRename, linuxWatch } from "./watch-spy.ts";
 
@@ -66,6 +67,40 @@ describe("a story's folder that is back", () => {
     }
     expect(seen.at(-1)).toBe("Acceptance");
     stop();
+  });
+
+  it("is said to be missing also when the project was read while its card was gone and the folder wasn't yet", async () => {
+    await m.start({ remote: false });
+    m.running = true;
+    await proven();
+    const auto = autoMerge();
+    await settled(auto);
+    // BUG-120: a folder goes file by file, here its card first.
+    await cp(w.tree, away(), { recursive: true });
+    await rm(join(w.tree, ".featra"), { recursive: true });
+    await settled(auto);
+    await rm(w.tree, { recursive: true, maxRetries: 20, retryDelay: 100 });
+    await settled(auto);
+    m.running = false;
+    m.chatsChanged();
+    await auto.idle();
+    expect(m.notices).toEqual([
+      {
+        chat: LEAD,
+        notice: {
+          story: "STORY-1",
+          outcome: "not merged",
+          summary: `${FEATURE_BRANCH}, on its own. ${missingForAgent(w.tree)}`,
+        },
+      },
+    ]);
+
+    await move(away(), w.tree);
+    await until(() => m.notices.length > 1);
+    await auto.idle();
+    expect(m.notices.map((n) => n.notice.outcome)).toEqual(["not merged", "merged"]);
+    expect(isMerged(onFeature())).toBe(true);
+    stopAll();
   });
 
   it("merges on its own, also when the project was read while only part of the folder was back", async () => {

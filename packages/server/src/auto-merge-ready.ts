@@ -38,8 +38,8 @@ export interface Ready {
   stories: Candidate[];
   /**
    * The other stories that may only look as if they no longer could (BUG-100, `stillKnown`): not merged yet, and in a
-   * folder on their branch, or (`off`) in none while git has some folder off its branch, which may be theirs, or in one
-   * that is missing (BUG-102).
+   * folder on their branch, also one that has lost their card (BUG-120), or (`off`) in none while git has some folder
+   * off its branch, which may be theirs, or in one that is missing (BUG-102).
    */
   others: { id: string; history: number; off: boolean }[];
 }
@@ -71,13 +71,15 @@ export function readyOf(scan: Scan | null): Ready {
     return scan.away.has(card.id) ? [] : [{ id: card.id, history: card.history.length, off }];
   });
   const away = [...scan.away.keys()].map((id) => ({ id, history: 0, off: true }));
-  return { own: config.autoMerge, stories, others: [...others, ...away] };
+  const deleted = [...scan.deleted].filter((id) => !scan.away.has(id)).map((id) => ({ id, history: 0, off: false }));
+  return { own: config.autoMerge, stories, others: [...others, ...away, ...deleted] };
 }
 
 /**
  * The stories of `last`, as last picked, that `ready` doesn't pick only because their folder is missing, or something is
  * unfinished in it. While that takes the folder off the story's branch the card can't be read (`off`). Just before that
- * git puts the card's changes aside, so for a moment it is as it was committed, with less history than it had.
+ * git puts the card's changes aside, so for a moment it is as it was committed, with less history than it had. One whose
+ * folder has lost its card, as while the folder is deleted file by file, is only remembered (BUG-120).
  */
 export function stillKnown(ready: Ready, last: ReadonlyMap<string, Candidate>): Candidate[] {
   return ready.others.flatMap(({ id, history, off }): Candidate[] => {
