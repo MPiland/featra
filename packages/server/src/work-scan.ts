@@ -32,7 +32,7 @@ export interface Scanner {
    * Null when `dir` isn't a Featra project in git. With `reuse`, git isn't asked again (ADR 0016). `onPaths` hears the
    * repository's paths before the rest of git is read.
    */
-  scan: (dir: string, reuse?: GitState, onPaths?: (paths: RepoPaths) => void) => Promise<Scan | null>;
+  scan: (dir: string, reuse?: GitState, onPaths?: (paths: RepoPaths) => void | Promise<void>) => Promise<Scan | null>;
   /** The Work list of `dir`: empty when it isn't a Featra project in git. */
   list: (dir: string) => Promise<WorkList>;
   /** Waits for scans in flight, then closes the indexes (a later scan opens them again). */
@@ -105,7 +105,11 @@ export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOption
   };
 
   const inFlight = new Set<Promise<Scan | null>>();
-  const scanNow = async (dir: string, reuse?: GitState, onPaths?: (paths: RepoPaths) => void): Promise<Scan | null> => {
+  const scanNow = async (
+    dir: string,
+    reuse?: GitState,
+    onPaths?: (paths: RepoPaths) => void | Promise<void>,
+  ): Promise<Scan | null> => {
     const fallback = await appAutoMerge?.();
     const defaults = fallback === undefined ? DEFAULT_CONFIG : { ...DEFAULT_CONFIG, autoMerge: fallback };
     const collected = await collect(dir, { git, index: indexOf, defaults, onPaths }, reuse);

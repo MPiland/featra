@@ -16,7 +16,7 @@ import { createRepoGit } from "../src/repo-git.ts";
 import { createStoryEnding, type StoryEnding } from "../src/story-ending.ts";
 import { createStoryPrs, type StoryPrs, type StoryPrsDeps } from "../src/story-prs.ts";
 import { createScanner } from "../src/work-scan.ts";
-import { createWorkWatches, type WorkWatches } from "../src/work-watch.ts";
+import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/work-watch.ts";
 import { card, cardRepo, moved, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh, type FakeGhState } from "./fake-gh.ts";
 import { manualClock } from "./manual-clock.ts";
@@ -93,7 +93,8 @@ export const storyCard = (status: string, extra: Partial<Card> = {}): Card => ({
   ...extra,
 });
 
-export function prWorld(): PrWorld {
+/** With `watchFolder`, the watches' file watcher instead of this system's own. */
+export function prWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}): PrWorld {
   let scanner: ReturnType<typeof createScanner>;
   const w = {} as PrWorld;
 
@@ -192,7 +193,7 @@ export function prWorld(): PrWorld {
     w.detection = newDetection();
     w.clock = manualClock(Date.parse("2026-11-12T10:00:00Z"));
     scanner = createScanner(createRepoGit());
-    w.watches = createWorkWatches(scanner, () => {});
+    w.watches = createWorkWatches(scanner, () => {}, watchFolder);
   });
   afterEach(async () => {
     w.prs?.close();

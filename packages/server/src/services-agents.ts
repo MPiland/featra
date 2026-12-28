@@ -35,6 +35,8 @@ export interface ServiceAgentsDeps
       "starts" | "spawns" | "reports" | "handIns" | "checkSettings" | "changes" | "proofQuestion" | "scenarios"
     > {
   scan: StoryMessageDeps["scan"];
+  /** `scan`, which throws why the project can't be read (BUG-111). */
+  read: MergeRequestDeps["scan"];
   lane: CardLane;
   now: () => Date;
   log: (message: string) => void;
@@ -73,7 +75,7 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
     handIns: deps.handIns,
     messages: createStoryMessage({ scan, chats, busy: deps.busy }),
     checkSettings: deps.checkSettings,
-    merges: createMergeRequest({ scan, chats, merge: deps.merge, log }),
+    merges: createMergeRequest({ scan: deps.read, chats, merge: deps.merge, log }),
     bugs: createBugRequest({ chats, bugs: deps.bugs, log }),
     summaries: createFeatureSummary({ scan, lane, now, chats, gitCommand }),
     changes: deps.changes,
