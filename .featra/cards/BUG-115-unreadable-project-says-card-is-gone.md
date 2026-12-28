@@ -2,7 +2,7 @@
 id: BUG-115
 type: bug
 title: When Featra can't read a project, most actions still say the card is gone
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T22:09:43Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T22:09:43Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -41,8 +51,7 @@ Abandon's check and saving a card were reproduced too: they say "gone" and chang
 ## Acceptance criteria
 
 - [x] Stop interrupts the running turn even when the card can't be read
-- [x] A merge whose project can't be read afterwards says that the story's folder is still there, and merging again makes
-      no second merge commit
+- [x] A merge whose project can't be read afterwards says that the story's folder is still there, and merging again makes no second merge commit
 - [x] A merge that conflicts doesn't read the project a second time when the first read was refused
 - [x] Each of these actions is refused with the scan's own error when the project can't be read
 - [x] What an action had already done when a later scan failed is still said as done

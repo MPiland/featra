@@ -1,8 +1,8 @@
 ---
 id: BUG-125
 type: bug
-title: "The Dev Lead is given the command to remove a missing folder after a story merges"
-status: New
+title: The Dev Lead is given the command to remove a missing folder after a story merges
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T22:09:43Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T22:09:43Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -39,14 +49,10 @@ To reproduce, with a story that can merge on GitHub:
 - [x] After a merge the Dev Lead asked for, the Dev Lead is told that the folder is missing and to ask you, without the command
 - [x] The same after a story merged on its own
 - [x] You still get the command when you merge the story yourself
-- [ ] With auto-merge on, a story that is ready while its feature's folder is already missing doesn't wait in silence
 
 ## Tasks
 
 ## Notes
 
-- Found by the review of PR #200. The first three criteria are proved by `feature-folder-away-merge.test.ts`.
-- The last one is confirmed: with the folder already gone, the feature's card isn't in the scan, so auto-merge doesn't pick
-  the story, and neither the Dev Lead nor the log says anything. The story merges once the folder is back or forgotten.
-- Picking such a story and saying that it waits was tried, and isn't enough: a story that did merge while the folder went
-  missing is then also reported as "not merged". The scan can't tell the two apart, so the pull request has to be asked first.
+- Found by the review of PR #200. The criteria are proved by `feature-folder-away-merge.test.ts`.
+- With auto-merge on and that folder already missing, the story waits in silence: BUG-126.

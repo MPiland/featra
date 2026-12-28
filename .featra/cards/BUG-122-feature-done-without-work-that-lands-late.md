@@ -1,8 +1,8 @@
 ---
 id: BUG-122
 type: bug
-title: "A feature can become Done without work that lands while Featra settles it"
-status: New
+title: A feature can become Done without work that lands while Featra settles it
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T22:09:43Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T22:09:43Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -37,6 +47,8 @@ the branch stays, the late commit isn't recorded as merged, and the facts say th
 - [x] For a local file in the way, the Dev Lead isn't told to merge again when Featra settles the feature by itself
 - [x] The log gives the reason a feature waits once, not at every read
 - [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 

@@ -67,3 +67,6 @@ are the user's own action, from any client, with no confirmation (remote use ove
 A story that is queued and never started has no Stopped mark to show: Stop only removes it from the queue (see above).
 
 A card write that never returns keeps the story locked until Featra restarts: it takes no merge, message or Resume.
+
+A turn you start within the first second after Stop, once the old one has ended by itself, is still taken for the one being
+stopped, and is interrupted. Stop says that the agent was stopped, and a message goes on.
