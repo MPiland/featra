@@ -9,7 +9,7 @@ import { isMerged, parseCard } from "@featra/work-format";
 import { createCardActions } from "../src/card-actions.ts";
 import { SETTLE_NOTES } from "../src/merge-settle.ts";
 import { HALF_THERE, halfRegister } from "./half-registered.ts";
-import { FEATURE_BRANCH, LEAD, mergeWorld } from "./story-merge-world.ts";
+import { FEATURE_BRANCH, LEAD, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
@@ -72,6 +72,19 @@ describe("a merge whose project can't be read afterwards", () => {
     await expect(merge()).resolves.toEqual({ remains: [] });
     expect(m.parents(w.repo.main, FEATURE_BRANCH)[0]).toBe(tip);
     expect(w.repo.git(w.repo.main, "show", `${FEATURE_BRANCH}:more.txt`)).toBe("story");
+  });
+
+  it("merges a story whose branch someone merged by hand, whose card doesn't say so yet", async () => {
+    await m.start({ remote: false });
+    await m.verified();
+    const git = (...args: string[]) => w.repo.git(w.repo.main, ...args).trim();
+    const [into, story] = [m.tip(FEATURE_BRANCH), m.tip(STORY_BRANCH)];
+    const byHand = git("commit-tree", `${story}^{tree}`, "-p", into, "-p", story, "-m", "By hand");
+    git("update-ref", `refs/heads/${FEATURE_BRANCH}`, byHand, into);
+    expect(isMerged(onFeature())).toBe(false);
+    await expect(merge()).resolves.toEqual({ remains: [] });
+    expect(isMerged(onFeature())).toBe(true);
+    expect(m.parents(w.repo.main, FEATURE_BRANCH)[0]).toBe(byHand);
   });
 
   it("on GitHub, says the folder is still there and that Featra removes it, and it does", async () => {

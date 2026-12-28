@@ -69,4 +69,15 @@ Abandon's check and saving a card were reproduced too: they say "gone" and chang
   Run checks again, knowledge handed in, the Dev Lead's message to a session, and changes marked as handled.
 - An agent is told to leave git's record of the folder alone and tell the user, once, also in the notice about a merge.
 
-**Limit:** Stop can't mark the card then, so that story has no Resume. Its session goes on with a message, as Stop says.
+- The review of PR #200 found more actions that read the project the same way. These say why too: Approve and Reject of a
+  draft, a bug reported or filed, a draft an agent writes, a story's Run checks again, a feature's summary, its scenarios and
+  its UAT run, Approve and Dismiss of knowledge, Apply and Discard of a copy, Preview and the Browser pane.
+- **Stop doesn't wait for a slow read** (`story-stop-late.test.ts`). The card is still marked first. When it isn't marked
+  within a second, Stop ends the turn and marks the card after it. Until then the story takes no merge, message or Resume.
+- A story stopped before it ever started is said to have left the queue, and to be started again: it has no session.
+
+**Limits:**
+
+- Stop can't mark a card it can't read, so that story has no Resume. Its session goes on with a message, as Stop says.
+- When git doesn't answer at all, Stop gives up on the mark 10 seconds after it ended the turn, and the story can be used
+  again. Other cards' changes still wait for that git, as they did before.

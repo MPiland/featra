@@ -53,6 +53,8 @@ import type { WorkWatches } from "./work-watch.ts";
 
 export interface UatDeps {
   scan: WorkWatches["scan"];
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: WorkWatches["read"];
   observe: WorkWatches["observe"];
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
   lane: CardLane;
@@ -78,11 +80,11 @@ const NO_TOOLS = "UAT scenarios can't be written: no Featra tools";
 const FAILED = "UAT Tester didn't start";
 
 export function createUat(deps: UatDeps) {
-  const { scan: scanDir, observe, allowed, lane, now, chats, tools, log } = deps;
+  const { scan: scanDir, read = scanDir, observe, allowed, lane, now, chats, tools, log } = deps;
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const shots = deps.shots ?? createUatAnnotations({ takes: () => undefined });
-  const back = createUatBack({ scan: scanDir, lane, now, chats, bugs: deps.bugs, git, shots });
-  const result = createUatResult({ scan: scanDir, lane, now, git, back, shots });
+  const back = createUatBack({ scan: scanDir, read, lane, now, chats, bugs: deps.bugs, git, shots });
+  const result = createUatResult({ scan: scanDir, read, lane, now, git, back, shots });
   const ready = new Map<string, ReadyItem[]>();
   const listeners = new Set<(items: ReadyItem[]) => void>();
   const starting = new Set<string>();
@@ -209,7 +211,7 @@ export function createUat(deps: UatDeps) {
     async save(dir: string, input: ScenariosInput, chat: string): Promise<{ feature: string; message: string }> {
       const id = input.feature;
       await lane.exclusive(async () => {
-        const look = await lookAt(git, await scanDir(dir), id);
+        const look = await lookAt(git, await read(dir), id);
         const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
         if (!look || !atUat(look.card, cards, look.config) || !uatStatusOf(look.card)) {
           throw new ApiError(UAT_MESSAGES.notWaiting(id));
@@ -238,7 +240,7 @@ export function createUat(deps: UatDeps) {
      * Tester, or `writing` with no Tester chat on it (`startable`).
      */
     async retry(dir: string, id: string): Promise<null> {
-      const look = await lookAt(git, await scanDir(dir), id);
+      const look = await lookAt(git, await read(dir), id);
       const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
       const free = mayStartIn(dir);
       const may: MayStart = (...a) => canRetryTester(...a) || free(...a);

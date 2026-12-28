@@ -44,8 +44,14 @@ the branch stays, the late commit isn't recorded as merged, and the facts say th
 - A likely fix: in `settleNow`, stop when `look.tip` is no longer the commit that was judged.
 
 **Fixed** (`feature-settle-late.test.ts`): `settleNow` gets the look that was judged. It compares the branch's tip before it
-makes the Done card, and once more just before main moves. A click is told that the PR merged without the latest commits;
+makes the Done card, and once more right before the git command that moves main. A click is told that the PR merged without the latest commits;
 otherwise the next read judges the feature again and says so.
 
-**Limit:** a commit that lands while git moves main itself, the one command after the last look, is still left out. Git has
-no way to move one branch only if another one is where it was, when main is checked out.
+Also found by the review of PR #200, and older than it: an accepted feature merged on GitHub became Done although a story
+under it wasn't finished, whenever that story was added. It now waits for the story, and the Dev Lead is told so.
+
+**Limits:**
+
+- A commit that lands while git moves main itself, the one command after the last look, is still left out. Git has no way to
+  move one branch only if another one is where it was, when main is checked out.
+- A story another program adds after Featra's last read of the cards, while it makes the Done card, is still missed.

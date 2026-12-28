@@ -276,7 +276,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   return {
     /** What abandoning story `id` would lose, as the user is warned before confirming it. */
     check: async (dir: string, id: string): Promise<AbandonWarning> => {
-      const busy = ending.busy(dir, id);
+      const busy = ending.endingNow(dir, id);
       if (busy !== null) throw new ApiError(busy);
       return (await look(dir, id)).warning;
     },

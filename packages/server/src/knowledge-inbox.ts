@@ -47,6 +47,8 @@ export const dismissedMessage = (id: string) => `${id}: knowledge dismissed`;
 
 export interface KnowledgeInboxDeps {
   scan: WorkWatches["scan"];
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: WorkWatches["read"];
   observe: WorkWatches["observe"];
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
   now: () => Date;
@@ -84,7 +86,7 @@ interface Waiting extends BranchTip {
 }
 
 export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
-  const { scan: scanDir, observe, allowed, now, log, lane = createCardLane() } = deps;
+  const { scan: scanDir, read: readDir = scanDir, observe, allowed, now, log, lane = createCardLane() } = deps;
   const newId = deps.newId ?? (() => randomBytes(4).toString("hex"));
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const items = new Map<string, KnowledgeItem[]>();
@@ -125,7 +127,7 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
    * the branch would leave behind or refuse.
    */
   async function waiting(dir: string, id: string): Promise<Waiting> {
-    const scan = await scanDir(dir);
+    const scan = await readDir(dir);
     const found = ownedIn(scan, id);
     const landed = found ? landedOf(found.owned) : null;
     if (!scan || !landed || !itemOf(dir, landed, scan.collected.config)) {

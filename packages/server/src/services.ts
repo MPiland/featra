@@ -69,6 +69,7 @@ export function createServices({
   logs,
   handIns: handInDisk,
   interruptMs,
+  markMs,
   ghCommand,
   ghTimeoutMs,
   checkTimeoutMs,
@@ -99,7 +100,7 @@ export function createServices({
   // What most card services take: the scan they decide on, which throws why the project can't be read, the one after a
   // write, the clock and the card lane.
   const at = { read: watches.read, scan: rescan, now, lane };
-  const copies = createCopyActions({ git: repoGit, scan: watches.scan, now, lane, log });
+  const copies = createCopyActions({ ...at, git: repoGit, scan: watches.scan, log });
   const cards = createCardActions({
     ...at,
     log,
@@ -110,6 +111,7 @@ export function createServices({
   // What the services that watch open projects' stories and features share.
   const watched = {
     scan: watches.scan,
+    read: watches.read,
     observe: watches.observe,
     allowed,
     settings: checkSettings,
@@ -139,8 +141,8 @@ export function createServices({
   });
   // The project's proof: its dev servers, the screenshots a move to review attaches, the proof question (STORY-25).
   const proof = createProofServices({
+    ...at,
     scan: watches.scan,
-    lane,
     chats,
     log,
     dataDir,
@@ -170,7 +172,7 @@ export function createServices({
     ending,
   });
   const { busy, merges, autoMerges, abandons } = ends;
-  const stops = createStoryStop({ ...at, chats, busy, ...(interruptMs ? { interruptMs } : {}) });
+  const stops = createStoryStop({ ...at, chats, busy, stopping: ending.stopping, interruptMs, markMs });
   const holds = createStoryHold(at);
   // Accept writes the knowledge changes kept, on the story's branch, and pushes it to its PR (STORY-98).
   const { pushAgain, headOf: prHead } = prs;
@@ -186,7 +188,7 @@ export function createServices({
     checkTimers,
   });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
-  const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
+  const bugs = createBugFiling({ ...at, scan: watches.scan, gitCommand });
   // Its failures go back to the Dev Lead, as reopened stories or bugs under it (STORY-95).
   // What the user annotates in a run's preview goes with them, with the screenshots the Dev Lead takes (STORY-96).
   const shots = createUatAnnotations({ dataDir, takes: (chat) => chats.imageLimits(chat) });
@@ -251,7 +253,7 @@ export function createServices({
     copies,
     cards,
     drafts,
-    review: createDraftReview({ scan: watches.scan, now, lane, gitCommand, log }),
+    review: createDraftReview({ ...at, scan: watches.scan, gitCommand, log }),
     starts,
     spawns,
     stops,

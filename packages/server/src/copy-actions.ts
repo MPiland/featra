@@ -31,6 +31,8 @@ export interface CopyActionDeps {
   git: RepoGit;
   /** Scans a folder; the server passes the watches' scan, so one scan before and one after also push (BUG-6). */
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one (BUG-24). */
   lane?: CardLane;
@@ -56,7 +58,9 @@ const NOT_BACK: CopyActionResult = {
   error: "The edit was applied, but the old copy couldn't be put back.",
 };
 
-export function createCopyActions({ git, scan: scanDir, now, lane = createCardLane(), log, io }: CopyActionDeps) {
+export function createCopyActions(deps: CopyActionDeps) {
+  const { git, scan: scanDir, read = scanDir, now, lane = createCardLane(), log, io } = deps;
+
   /** Why `what` failed for the copy of `id`, for the user; the system's own words go to the log. */
   function why(what: string, id: string, err: unknown): string {
     const { message, detail } = plainError(err);
@@ -77,7 +81,7 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
     });
 
   async function apply(dir: string, key: string): Promise<CopyActionResult> {
-    const found = findStale(await scanDir(dir), key);
+    const found = findStale(await read(dir), key);
     if (!found) return GONE;
     const { scan, stale, copy } = found;
     const ownerRoot = scan.collected.roots.get(locationKey(stale.owner));
@@ -119,7 +123,7 @@ export function createCopyActions({ git, scan: scanDir, now, lane = createCardLa
   }
 
   async function discard(dir: string, key: string): Promise<CopyActionResult> {
-    const found = findStale(await scanDir(dir), key);
+    const found = findStale(await read(dir), key);
     if (!found) return GONE;
     try {
       await restore(found);

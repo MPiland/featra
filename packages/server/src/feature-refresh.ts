@@ -26,6 +26,7 @@ import type { Landing } from "./feature-landing.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
 import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
+import { forAgent } from "./folder-missing.ts";
 import { landingFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { MergeWait, mergeRoutes } from "./merge-route.ts";
@@ -73,7 +74,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
 
   /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told once what stays to do. */
   async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean, also?: string) {
-    const remains = await merges.merged(dir, look, url, approve, also);
+    const { remains, agent } = await merges.merged(dir, look, url, approve, also);
     if (remains.length === 0) return;
     const { id } = look.card;
     read.sayOnce(
@@ -82,7 +83,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       "merged",
       remains.map((note) => `${id} merged on GitHub: ${note}`),
     );
-    read.tellOnce(dir, look, { outcome: "merged", summary: remains.join(" ") });
+    read.tellOnce(dir, look, { outcome: "merged", summary: forAgent((agent ?? remains).join(" ")) });
   }
 
   /**

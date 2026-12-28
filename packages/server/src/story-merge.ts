@@ -125,6 +125,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const tip = card.branch ? await git.commitOf(top, `refs/heads/${card.branch}`) : null;
     if (!into || !tip) throw new ApiError(MERGE_MESSAGES.noFeature(id));
     if (sessionBusy(chats, dir, id)) throw new ApiError(MERGE_MESSAGES.working(id));
+    const stopping = ending.stoppingNow(dir, id);
+    if (stopping !== null) throw new ApiError(stopping);
     // Before the changed files, which a merge that stopped has too: committing them isn't all there is to do.
     const unfinished = await unfinishedRefusal(id, found.root);
     if (unfinished !== null) throw new FolderWait(unfinished);

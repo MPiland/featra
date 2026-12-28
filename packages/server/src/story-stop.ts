@@ -4,9 +4,10 @@
  * never started, just leaves the queue. Resume checks everything first, clears the mark, then sends the session's next
  * turn in the same provider session; it also goes on in an In Progress session whose last turn did not finish. The card
  * is written first and the lane is not held across the interrupt, so a failure never leaves a running agent with no
- * Resume. When the project can't be read, so there is no card to mark, Stop still ends the turn and says both (BUG-115):
- * without the mark there is no Resume, so such a session goes on with a message. The user's own action, with no
- * confirmation, so it works from any client.
+ * Resume. But the user doesn't wait for a slow card: when it isn't marked within a second, or the project can't be read,
+ * Stop ends the turn first, and says so when the card then can't be marked (BUG-115). Without the mark there is no
+ * Resume, so such a session goes on with a message. The user's own action, with no confirmation, so it works from any
+ * client.
  */
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -24,10 +25,11 @@ import {
   type Card,
   type StoryTurn,
 } from "@featra/work-format";
-import { ApiError, havingDone, ProjectUnread } from "./api-error.ts";
+import { ApiError, ProjectUnread } from "./api-error.ts";
 import { writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { plainError } from "./plain-error.ts";
 import { storyCardIn } from "./story-card.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -40,8 +42,18 @@ export interface StoryStopDeps {
   chats: Pick<ChatManager, "storySession" | "list" | "stop" | "resume" | "dropQueued">;
   /** How long Stop waits for the provider to end the turn before it answers; the turn ends on its own after that. */
   interruptMs?: number;
+  /** How long Stop waits for the card to be marked before it ends the turn without the mark (BUG-115, ADR 0026). */
+  markMs?: number;
+  /** Refuses the story's merge, messages and Resume until the function it returns is called (story-ending.ts). */
+  stopping?: (dir: string, id: string) => () => void;
   /** Why the story takes no Resume now (STORY-12, STORY-58): it is merging or being abandoned, so its session is about to end. Null when it does. */
   busy?: (dir: string, id: string) => string | null;
+}
+
+/** What a card's write tells the Stop that asked for it. */
+interface Marking {
+  writing: () => void;
+  written: () => void;
 }
 
 /** `work` settled, or `ms` passed. A failure of `work` before then is thrown; one after is left unheard. */
@@ -65,7 +77,9 @@ export function createStoryStop({
   lane = createCardLane(),
   chats,
   interruptMs = 10_000,
+  markMs = 1000,
   busy = () => null,
+  stopping = () => () => {},
 }: StoryStopDeps) {
   const cardOf = async (dir: string, id: string) => storyCardIn(await read(dir), id);
 
@@ -75,62 +89,146 @@ export function createStoryStop({
     return { running: row?.running === true, queued: row?.queued === true, stalled: row?.stalled === true };
   }
 
-  /** Writes `change` of the card, read fresh, to its owner copy, in the lane. */
-  const mark = (dir: string, id: string, change: (card: Card) => Card) =>
+  /**
+   * Writes `change` of the card, read fresh, to its owner copy, in the lane. `writing` hears it just before, and may
+   * refuse; `written` just after.
+   */
+  const mark = (dir: string, id: string, change: (card: Card) => Card, { writing, written }: Partial<Marking> = {}) =>
     lane.exclusive(async () => {
       const { card, file } = await cardOf(dir, id);
       if (!card || !file) throw new ApiError(STOP_MESSAGES.gone);
       await mkdir(dirname(file), { recursive: true });
+      writing?.();
       await writeAtomic(file, serializeCard(change(card)));
+      written?.();
       // The scan after the write pushes the new row to every watcher.
       await scanDir(dir);
     });
 
-  /** Stop when `err` says the project can't be read: the turn that runs or waits is ended all the same, then `err`. */
-  async function stopUnmarked(dir: string, id: string, err: unknown): Promise<never> {
-    const chat = chats.storySession(dir, id);
-    const turn = turnOf(dir, chat);
-    if (!(err instanceof ProjectUnread) || chat === null || !(turn.running || turn.queued)) throw err;
-    if (!chats.dropQueued(chat)) await within(chats.stop(chat), interruptMs);
-    throw err.after(STOP_MESSAGES.unmarked(id));
+  /** The end of the turn of one Stop, made at most once. */
+  function turnEnd(dir: string, id: string) {
+    let ended: { left: boolean; done: Promise<void> } | null = null;
+    /** Drops the turn of a story that waits for its first slot. False when it doesn't wait there. */
+    function leave(chat: string): boolean {
+      if (!chats.dropQueued(chat)) return false;
+      ended = { left: true, done: Promise.resolve() };
+      return true;
+    }
+    return {
+      now: () => ended,
+      leave,
+      /** Ends the turn that runs or waits, if there is one. */
+      end() {
+        const chat = chats.storySession(dir, id);
+        const turn = turnOf(dir, chat);
+        if (ended || chat === null || !(turn.running || turn.queued) || leave(chat)) return;
+        const done = within(chats.stop(chat), interruptMs);
+        // A failure is thrown once the card is dealt with.
+        done.catch(() => {});
+        ended = { left: false, done };
+      },
+    };
   }
 
-  /** Marks the story Stopped, then ends its turn. */
-  async function stopMarked(dir: string, id: string): Promise<null> {
+  /** Marks the card for this Stop, on what the card says now: Stopped, or that the story left the queue. */
+  async function markStopped(dir: string, id: string, turn: ReturnType<typeof turnEnd>, marking: Marking) {
     const { card, file, tone } = await cardOf(dir, id);
     const chat = chats.storySession(dir, id);
-    const turn = turnOf(dir, chat);
+    const at = turnOf(dir, chat);
     // A story still waiting for a slot has no agent: it leaves the queue, and its card keeps its stage, unmarked.
-    if (chat !== null && card?.type === "story" && card.agent === null && turn.queued) {
-      if (!chats.dropQueued(chat)) throw new ApiError(STOP_MESSAGES.idle(id));
+    const waits = chat !== null && card?.type === "story" && card.agent === null && at.queued;
+    if (waits && !turn.leave(chat)) throw new ApiError(STOP_MESSAGES.idle(id));
+    const ended = turn.now();
+    if (ended?.left) {
       // The card only gets its event where its owner copy is writable: a story queued under a started feature has its
       // card on the feature branch, which nobody has checked out, and nothing about the story changed.
-      const left = () => mark(dir, id, (c) => leftQueue(c, "user", toIso(now())));
-      if (file) await havingDone(STOP_MESSAGES.unmarked(id), left);
-      return null;
+      if (file) await mark(dir, id, (c) => leftQueue(c, "user", toIso(now())), marking);
+      return;
     }
     // A stop asked again while the turn still runs only interrupts again.
-    const again = card !== undefined && stoppedIn(card, tone) && turn.running;
+    const again = card !== undefined && stoppedIn(card, tone) && (at.running || ended !== null);
     const refusal = again ? null : stopRefusal(card, tone);
     if (refusal !== null) throw new ApiError(refusal);
-    if (chat === null) throw new ApiError(CHAT_MESSAGES.noSession);
-    if (!turn.running && !turn.queued) throw new ApiError(STOP_MESSAGES.idle(id));
-    // The mark first: whatever fails after it leaves the story Stopped, with Resume to go on from.
-    if (!again) await mark(dir, id, (c) => stoppedStory(c, "user", toIso(now())));
-    await within(chats.stop(chat), interruptMs);
-    return null;
+    if (ended === null && chat === null) throw new ApiError(CHAT_MESSAGES.noSession);
+    if (ended === null && !at.running && !at.queued) throw new ApiError(STOP_MESSAGES.idle(id));
+    if (!again) await mark(dir, id, (c) => stoppedStory(c, "user", toIso(now())), marking);
+  }
+
+  /**
+   * The mark first, then the end of the turn: whatever fails after the mark leaves the story Stopped, with Resume to go
+   * on from. A card not marked within `markMs` doesn't hold up the end of the turn any longer, and is marked after it.
+   * From then on the mark has `interruptMs` to be made: a read that never returns must not keep the story from its user.
+   */
+  async function stop(dir: string, id: string): Promise<null> {
+    const turn = turnEnd(dir, id);
+    let step: "reading" | "writing" | "written" | "given up" = "reading";
+    let release: (() => void) | undefined;
+    let giveUp: (() => void) | undefined;
+    const tooLong = new Promise<void>((resolve, reject) => {
+      giveUp = () => {
+        if (step === "written") resolve();
+        if (step !== "reading") return;
+        step = "given up";
+        reject(new ApiError(STOP_MESSAGES.noAnswer));
+      };
+    });
+    /** Ends the turn before the mark: until the story has it, nothing may take the turn for a finished one. */
+    const endUnmarked = () => {
+      if (step !== "written") release ??= stopping(dir, id);
+      turn.end();
+    };
+    const timers: NodeJS.Timeout[] = [];
+    timers.push(
+      setTimeout(() => {
+        endUnmarked();
+        if (turn.now()) timers.push(setTimeout(() => giveUp?.(), interruptMs));
+        else release?.();
+      }, markMs),
+    );
+    const marking: Marking = {
+      writing() {
+        if (step === "given up") throw new ApiError(STOP_MESSAGES.noAnswer);
+        step = "writing";
+      },
+      written() {
+        step = "written";
+        release?.();
+      },
+    };
+    try {
+      await Promise.race([markStopped(dir, id, turn, marking), tooLong]);
+      turn.end();
+      await turn.now()?.done;
+      return null;
+    } catch (err) {
+      // The project can't be read, so there is no card to mark: the turn is ended all the same.
+      if (err instanceof ProjectUnread) endUnmarked();
+      const ended = turn.now();
+      if (ended === null) throw err;
+      await ended.done;
+      const { message, detail } = plainError(err);
+      const unmarked = ended.left ? STOP_MESSAGES.leftUnmarked(id) : STOP_MESSAGES.unmarked(id);
+      throw new ApiError(`${unmarked} ${message}`, detail);
+    } finally {
+      for (const timer of timers) clearTimeout(timer);
+      release?.();
+    }
   }
 
   return {
-    stop: (dir: string, id: string): Promise<null> =>
-      stopMarked(dir, id).catch((err: unknown) => stopUnmarked(dir, id, err)),
+    stop,
     async resume(dir: string, id: string): Promise<null> {
+      const refuseBusy = () => {
+        const ending = busy(dir, id);
+        if (ending !== null) throw new ApiError(ending);
+      };
+      // Before the card too, which may not be marked yet while the story is being stopped.
+      refuseBusy();
       const { card, tone } = await cardOf(dir, id);
       const chat = chats.storySession(dir, id);
       const refusal = resumeRefusal(card, tone, turnOf(dir, chat));
       if (refusal !== null) throw new ApiError(refusal);
-      const ending = busy(dir, id);
-      if (ending !== null) throw new ApiError(ending);
+      refuseBusy();
       if (chat === null) throw new ApiError(CHAT_MESSAGES.noSession);
       const stopped = card !== undefined && stoppedIn(card, tone);
       // The session's own checks come first; then the mark is cleared; then the turn is sent.

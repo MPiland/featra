@@ -66,6 +66,8 @@ export interface WorldOptions {
   drafted?: boolean;
   /** How long Stop waits for the provider to end an interrupted turn. */
   interruptMs?: number;
+  /** How long Stop waits for the card before it ends the turn anyway: never here, unless a test says (BUG-115). */
+  markMs?: number;
   /** The window watches the project's work, as the app does: card writes then reuse the watch's git answers (ADR 0016). */
   watched?: boolean;
   /** The platform behind the project's proof (STORY-25): the page capture and how dev servers start. */
@@ -86,6 +88,7 @@ export async function storyWorld({
   linked = false,
   drafted = false,
   interruptMs,
+  markMs = 1_000_000,
   watched = false,
   proof = {},
   handIns,
@@ -104,6 +107,7 @@ export async function storyWorld({
     claude: claude.deps,
     mcpEntry: fileURLToPath(import.meta.url),
     ...(interruptMs ? { interruptMs } : {}),
+    markMs,
     ...proof,
     ...(handIns ? { handIns } : {}),
     ...github,

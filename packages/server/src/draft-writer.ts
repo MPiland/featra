@@ -28,6 +28,8 @@ import type { Scan } from "./work-scan.ts";
 export interface DraftWriterDeps {
   /** Scans a folder, before the write and again after, so every watcher of the Work list hears the draft. */
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. A writer on its own gets its own. */
   lane?: CardLane;
@@ -63,7 +65,8 @@ interface Job {
   id: string;
 }
 
-export function createDraftWriter({ scan: scanDir, now, lane = createCardLane(), io }: DraftWriterDeps): DraftWriter {
+export function createDraftWriter(deps: DraftWriterDeps): DraftWriter {
+  const { scan: scanDir, read = scanDir, now, lane = createCardLane(), io } = deps;
   const write = io?.write ?? writeAtomic;
   const create = io?.create ?? createExclusive;
 
@@ -99,7 +102,7 @@ export function createDraftWriter({ scan: scanDir, now, lane = createCardLane(),
   }
 
   async function run(dir: string, chat: string, input: DraftInput): Promise<DraftResult> {
-    const scan = await scanDir(dir);
+    const scan = await read(dir);
     if (!scan) throw new ApiError(DRAFT_MESSAGES.notProject);
     const main = scan.collected.roots.get(locationKey(MAIN));
     if (!main) throw new ApiError(DRAFT_MESSAGES.noMain);

@@ -102,13 +102,13 @@ export const cardMessage = (id: string, into: string) => `${id}: merged into ${i
 
 /**
  * Why a branch didn't take a merged card: it and GitHub's copy conflict (`apart`), its folder is `missing`, as `note`
- * says, it isn't to take it any more (`moved`), or `later`, as when GitHub is out of reach or a local change is in the
+ * says (`agent` to an agent), it isn't to take it any more (`moved`), or `later`, as when GitHub is out of reach or a local change is in the
  * way of `commit`, its new one.
  */
 export type NotTaken =
   | { why: "apart" }
   | { why: "moved" }
-  | { why: "missing"; note: string }
+  | { why: "missing"; note: string; agent: string }
   | { why: "later"; commit?: string };
 
 /**
@@ -117,7 +117,7 @@ export type NotTaken =
  * leaves it (null when git couldn't count), else why not; nothing changes then. `also` is a commit of the feature's
  * branch to have in its history too, its card's last, when `into` got all of its work but that (BUG-113). None of its
  * files are merged in: a squash merge has them in other commits, and what was reverted since must stay so. `still` is
- * asked last, just before `into` moves: whether what the card says is still so (BUG-122).
+ * asked last, right before the command that moves `into`: whether what the card says is still so (BUG-122).
  */
 export async function cardOnBranch(
   git: MergeGit,
@@ -144,14 +144,17 @@ export async function cardOnBranch(
   if (also !== undefined && !("conflicts" in made)) made = await commit([made.commit, also], true);
   if ("conflicts" in made) return { why: "apart" };
   const { commit: tip } = made;
-  if (still && !(await still())) return { why: "moved" };
+  let moved = false;
+  const asked = still && (async () => !(moved = !(await still())));
   // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34);
   // so is a missing folder, which is named (BUG-102).
-  const why = await busyAs(git.publish(top, into, tip, local), false).catch((err: unknown) => {
-    if (err instanceof FolderMissing) return err.message;
+  const why = await busyAs(git.publish(top, into, tip, local, asked), false).catch((err: unknown) => {
+    if (err instanceof FolderMissing) return err;
     throw err;
   });
-  if (why !== true) return why ? { why: "missing", note: why } : { why: "later", commit: tip };
+  if (moved) return { why: "moved" };
+  if (why instanceof FolderMissing) return { why: "missing", note: why.message, agent: why.forAgent };
+  if (!why) return { why: "later", commit: tip };
   const ahead = await git.git(top, ["rev-list", "--count", `${remoteTip}..${tip}`]);
   const commits = Number(ahead.stdout.trim());
   return { ahead: ahead.code === 0 && commits > 0 ? commits : null };

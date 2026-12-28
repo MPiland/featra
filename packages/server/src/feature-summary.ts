@@ -24,6 +24,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface FeatureSummaryDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
   now: () => Date;
@@ -35,6 +37,7 @@ export interface FeatureSummaryDeps {
 
 export function createFeatureSummary({
   scan: scanDir,
+  read = scanDir,
   lane = createCardLane(),
   now,
   chats,
@@ -47,7 +50,7 @@ export function createFeatureSummary({
     async write(dir: string, input: SummaryInput, lead: string): Promise<{ feature: string; message: string }> {
       const id = input.feature;
       await lane.exclusive(async () => {
-        const look = await lookAt(git, await scanDir(dir), id);
+        const look = await lookAt(git, await read(dir), id);
         if (!look) throw new ApiError(SUMMARY_MESSAGES.notActive(id));
         mustLead(chats, dir, look, lead);
         const next = withSummary(look.card, input.summary, draftAuthor(lead), toIso(now()));

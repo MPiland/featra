@@ -75,10 +75,12 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - If you abandoned a story while signed out of GitHub, Featra could leave out of its warning commits that were only on a branch since deleted from GitHub. It now checks which branches are still there, and lists the commits if it can't tell. Commits that are already on main are no longer listed.
 - When a story's pull request goes into the wrong branch, the Dev Lead is now told to ask you to put it right, instead of being given your steps.
 - The Inbox could list what a merge on GitHub left behind twice, if you had two folders of the same repository open. It also went on saying a story's folder had uncommitted changes after you'd committed them, and could bring back an item that no longer applied.
-- When Featra couldn't read a project's cards, as when git's record of a worktree was broken, Resume, Hold, Accept, Send back, Abandon, saving a card, and a feature's Approve and Merge to main said that the card or branch was gone. They now say why the project can't be read, and what was already done.
-- Stop did nothing while a project's cards couldn't be read, and the agent kept running. It now stops the agent and says that its card isn't marked as stopped.
+- When Featra couldn't read a project's cards, as when git's record of a worktree was broken, most actions on a card, such as Resume, Hold, Accept, Send back, Abandon, approving a draft, reporting a bug, starting a preview and merging a feature to main, said that the card, branch or project was gone. They now say why the project can't be read, and what was already done.
+- Stop did nothing while a project's cards couldn't be read, and the agent kept running. It now stops the agent and says that its card isn't marked as stopped. When reading the cards is only slow, Stop no longer waits more than a second for them before it stops the agent.
+- If a story was still waiting for its turn to start and Stop couldn't mark its card, Featra said to send it a message, though it had no chat. It now says to start it again.
 - When a project's cards couldn't be read right after a story merged on this computer, Featra didn't say that the story's folder was still there, and merging again made a second merge commit. It now says so, and merging again only finishes the clean-up.
 - A commit added to a feature's branch at the moment Featra marked the feature Done could be left out of main without a word. The feature now waits until main has that work too.
+- A feature you'd accepted and merged on GitHub was marked Done even if a story had been added to it since. It now waits until that story is finished, and the Dev Lead is told.
 - When a merged feature can't be marked Done yet, the Dev Lead is now told each new reason, not only the first, and is no longer told to merge it again when local changes are in the way.
 
 ## [0.2.0-alpha.1] - 2026-12-07

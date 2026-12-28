@@ -60,6 +60,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface UatBackDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   lane: CardLane;
   now: () => Date;
   chats: Pick<ChatManager, "list" | "dirOf" | "open" | "send">;
@@ -74,7 +76,8 @@ type Answer = Promise<{ feature: string; message: string }>;
 
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
-export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git, shots }: UatBackDeps) {
+export function createUatBack(deps: UatBackDeps) {
+  const { scan: scanDir, read = scanDir, lane, now, chats, bugs, git, shots } = deps;
   const routing = new Set<string>();
   // What the Dev Lead was sent but the card didn't record, by feature: recorded next time, never sent twice. A restart
   // forgets it, and the run then offers the send again.
@@ -85,7 +88,7 @@ export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git, shot
 
   /** Feature `id` in progress with its UAT begun, read fresh; refused otherwise. */
   async function look(dir: string, id: string): Promise<FeatureLook> {
-    const found = await lookAt(git, await scanDir(dir), id);
+    const found = await lookAt(git, await read(dir), id);
     if (!found || !uatStatusOf(found.card)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
     return found;
   }
@@ -263,7 +266,7 @@ export function createUatBack({ scan: scanDir, lane, now, chats, bugs, git, shot
       const message = `UAT feedback ${input.feedback} went to ${input.to}`;
       await lane.exclusive(async () => {
         const edit = (found: Parameters<typeof feedbackRouted>[2]) => feedbackRouted(chats, dir, found, input, lead);
-        await writeFeedbackChange(git, await scanDir(dir), id, edit, message);
+        await writeFeedbackChange(git, await read(dir), id, edit, message);
       });
       await rescan(dir);
       return { feature: id, message: FEEDBACK_MESSAGES.routed(input.feedback, input.to) };

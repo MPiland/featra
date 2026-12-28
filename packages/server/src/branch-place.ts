@@ -56,7 +56,7 @@ const isAncestor = async (g: PlaceGit, top: string, a: string, b: string) =>
  * `commit`'s, has the branch moved back and the write refused the same way (BUG-77); when the branch can't be moved
  * back, and hasn't moved on from `commit` since, it throws, as it does when the checkout's folder is missing (BUG-102).
  * Once moved, the Work list's watches are told before it
- * returns (ADR 0066).
+ * returns (ADR 0066). `still` is asked last, right before the command that moves it: whether to move it at all (BUG-122).
  */
 export async function place(
   g: PlaceGit,
@@ -65,12 +65,14 @@ export async function place(
   commit: string,
   old: string,
   bare: boolean,
+  still: () => Promise<boolean> = async () => true,
 ): Promise<Placed> {
   const ref = `refs/heads/${branch}`;
   const refused = bare ? "checkedOut" : "busy";
   const checkout = await g.checkoutOf(top, branch);
   if (checkout === null) {
     const moving = ["update-ref", ref, commit, old];
+    if (!(await still())) return refused;
     const moved = await g.move(top, moving);
     if (moved.code !== 0) return notMoved(moving, moved);
     // A checkout made since the first look (BUG-77): one that read the branch after the move has its files already.
@@ -88,6 +90,7 @@ export async function place(
   needFolder(checkout);
   if ((await g.commitOf(checkout, "HEAD")) !== old) return "busy";
   const ff = ["merge", "--ff-only", "--no-stat", "--quiet", commit];
+  if (!(await still())) return refused;
   const forwarded = await g.move(checkout, ff);
   return forwarded.code === 0 ? "made" : notMoved(ff, forwarded);
 }

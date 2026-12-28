@@ -27,7 +27,9 @@ async function expectRefusedAfter(done: string, work: Promise<unknown>) {
     (err: Error) => err.message,
   );
   expect(said.slice(0, done.length)).toBe(done);
-  expect(said.slice(done.length)).toMatch(/^ Can't read the project's cards\. /);
+  expect(said.slice(done.length)).toMatch(
+    done ? /^ Can't read the project's cards\. / : /^Can't read the project's cards\. /,
+  );
   expect(said).toMatch(HALF_THERE);
 }
 
@@ -67,6 +69,28 @@ describe("an action whose project can't be read once part of it is done", () => 
       expect(a.stopped).toEqual([]);
       nothingRemoved();
     });
+
+    it.each([1, 2, 3, 4])(
+      "Accept, which reads the project again as it goes, is refused with why: read %i",
+      async (nth) => {
+        await a.start({ remote: false });
+        await m.verified("Acceptance");
+        let reads = 0;
+        const acceptance = createStoryAcceptance({
+          // What a watched project's scan answers while it can't be read.
+          scan: async () => null,
+          read: async (dir) => {
+            if (++reads === nth) await halfRegister(w.repo);
+            return w.watches.read(dir);
+          },
+          now: w.clock.now,
+          chats: m.chats,
+        });
+        await expectRefusedAfter("", acceptance.accept(w.repo.main, "STORY-1"));
+        expect(reads).toBe(nth);
+        expect(evidenceState(await w.read()).accepted).toBe(false);
+      },
+    );
 
     it("Accept says that the knowledge changes are saved and the story isn't accepted", async () => {
       await a.start({ remote: false });

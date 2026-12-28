@@ -42,6 +42,8 @@ export interface ServiceOptions {
   logs?: LogWriterDeps;
   /** How long Stop waits for a provider to end the turn it interrupts; ten seconds by default. */
   interruptMs?: number;
+  /** How long Stop waits for the story's card to be marked before it ends the turn anyway; one second by default (BUG-115). */
+  markMs?: number;
   /** The GitHub CLI to ask whether a repo is public; the one on the PATH by default (STORY-56). */
   ghCommand?: string;
   /** How long a `gh` call may take before it is given up; 15 seconds by default. */

@@ -42,8 +42,14 @@ are the user's own action, from any client, with no confirmation (remote use ove
   records that it left the queue, but only where the owner's copy is writable: a never-started story's card lives on the
   feature branch, which nobody has checked out, so the normal case writes no event (nothing about the story changed, and
   writing one would need a commit on the feature branch). The slot count and the queue's order are unchanged for the rest.
-- **Stop doesn't need the card** (BUG-115). When the project can't be read there is no card to mark. Stop then ends the
-  turn first and says that the card isn't marked. Without the mark there is no Resume: a message goes on in that session.
+- **A slow card doesn't hold up Stop** (BUG-115), the one exception to the card first. Reading a project can take seconds, or
+  never end, and the agent would work on meanwhile. So Stop waits a second for the mark (`markMs`), then interrupts, once,
+  and marks the card after it. A write that fails within that second still interrupts nothing. Between the interrupt and the
+  mark the story takes no merge, message or Resume, so the ended turn isn't taken for a finished one. That can't last: 10
+  seconds after the interrupt Stop gives up on a card not read by then, says that it isn't marked, and never marks it later.
+- **Stop doesn't need the card** (BUG-115). When the read is refused as the project can't be read, there is no card to mark.
+  Stop then ends the turn at once and says that the card isn't marked, and why. Without the mark there is no Resume: a
+  message goes on in that session. A story that never started has no session, so it is to be started again.
 - **Stopped does not outlive the session.** The Work row's `stopped` is true only in a non-terminal stage (`stoppedIn`),
   and `startedStory` clears a stale mark with the clearing event.
 - **Resume is also offered on an idle In Progress session that ended without finishing** (a failed turn, a question, or a
