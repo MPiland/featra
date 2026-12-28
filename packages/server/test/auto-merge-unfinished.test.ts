@@ -113,7 +113,8 @@ describe("a story that merges on its own while its folder isn't finished", () =>
     await settled(auto);
     expect(isMerged(onFeature())).toBe(false);
     w.repo.git(w.tree, "rebase", "--abort");
-    await settled(auto);
+    // A scan sees that it was cancelled once the repository's watch has heard it.
+    await until(async () => (await settled(auto), isMerged(onFeature())));
     expect(isMerged(onFeature())).toBe(true);
     stopAll();
   });
