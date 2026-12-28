@@ -40,6 +40,8 @@ export const START_MESSAGES = {
 
 export interface FeatureStartDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan Start decides on, which throws why the project can't be read (BUG-111); `scan` when not given. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
@@ -68,6 +70,7 @@ function remoteBranches(refs: string[]): { ref: string; branch: string }[] {
 
 export function createFeatureStart({
   scan: scanDir,
+  read = scanDir,
   now,
   lane = createCardLane(),
   gitCommand = "git",
@@ -111,7 +114,7 @@ export function createFeatureStart({
 
   async function start(dir: string, id: string, by: string): Promise<StartResult> {
     const step = <T>(what: string, work: () => Promise<T>) => timed(log, `Start ${id}: ${what}`, work);
-    const scan = await step("reading the cards", () => scanDir(dir));
+    const scan = await step("reading the cards", () => read(dir));
     const top = scan?.collected.paths.top;
     if (!scan || !top) throw new ApiError(START_MESSAGES.notProject);
     const owned = scan.resolution.cards.find((c) => c.card.id === id);

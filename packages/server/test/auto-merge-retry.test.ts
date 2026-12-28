@@ -11,6 +11,7 @@ import type { AutoMerge } from "../src/auto-merge.ts";
 import { ownedIn } from "../src/card-actions.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { gate } from "./gate.ts";
+import { HALF_THERE, halfRegister } from "./half-registered.ts";
 import { stops, UNFINISHED } from "./unfinished-states.ts";
 import { until } from "./until.ts";
 
@@ -43,6 +44,25 @@ describe("a merge refused for something that passes", () => {
     w.clock.advance(1);
     await auto.idle();
     expect(busy.tries()).toBe(2);
+    expect(isMerged(onFeature())).toBe(true);
+    stopAll();
+  });
+
+  it("is tried again after git couldn't list the project's worktrees (BUG-111)", async () => {
+    await m.start({ remote: false });
+    await proven();
+    let tries = 0;
+    const auto = autoMerge(async (...args) => {
+      tries += 1;
+      const half = tries === 1 ? await halfRegister(w.repo) : null;
+      return m.merges.merge(...args).finally(() => half?.finish());
+    });
+    await settled(auto);
+    expect(m.logs.join("\n")).toMatch(/^STORY-1 didn't merge on its own: Can't read the project's cards\. /);
+    expect(m.logs.join("\n")).toMatch(HALF_THERE);
+    w.clock.advance(15_000);
+    await auto.idle();
+    expect(tries).toBe(2);
     expect(isMerged(onFeature())).toBe(true);
     stopAll();
   });

@@ -73,7 +73,7 @@ export function createMergeRequest({ scan: scanDir, chats, merge, log }: MergeRe
     /** Asks the user to merge `input.story`, on behalf of the chat `lead`; answers once the user has been asked. */
     async request(dir: string, input: RequestMergeInput, lead: string): Promise<{ story: string }> {
       const { story } = input;
-      const scan = await scanDir(dir);
+      const scan = await scanDir(dir).catch(inAgentWords);
       const found = ownedIn(scan, story);
       if (!scan) throw new ApiError(MERGE_MESSAGES.gone);
       const refusal = await storyMergeRefusal(scan, story);
