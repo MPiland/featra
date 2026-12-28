@@ -53,7 +53,7 @@ const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
 export function createFeatureFacts(deps: FeatureFactsDeps) {
   const { git, chats, checks, prs, log } = deps;
-  /** The base commit each feature's Dev Lead was last told about. */
+  /** What each feature's Dev Lead was last told of each outcome: the base commit it was about, or the notice itself. */
   const told = new Map<string, string>();
   /** What the log last said of each feature whose PR or checks couldn't be read: said again only when it changes. */
   const unread = new Map<string, string>();
@@ -71,13 +71,15 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     }
   }
 
-  /** Tells the feature's Dev Lead to merge the base in, once per commit the base is at, once the notice is posted. */
-  function tellBehind(dir: string, look: FeatureLook, baseTip: string, files: string[]) {
-    const key = keyOf(dir, look.card.id);
-    if (told.get(key) === baseTip) return;
-    const summary = behindMessage(look.branch, look.base, files);
-    if (tell(dir, look, { outcome: "behind main", summary })) told.set(key, baseTip);
+  /** Posts `notice` to the feature's Dev Lead, unless the last of its outcome it got was `about` the same. */
+  function tellOnce(dir: string, look: FeatureLook, notice: Omit<Notice, "story">, about = notice.summary) {
+    const key = `${keyOf(dir, look.card.id)}\0${notice.outcome}`;
+    if (told.get(key) !== about && tell(dir, look, notice)) told.set(key, about);
   }
+
+  /** Tells the feature's Dev Lead to merge the base in, once per commit the base is at, once the notice is posted. */
+  const tellBehind = (dir: string, look: FeatureLook, baseTip: string, files: string[]) =>
+    tellOnce(dir, look, { outcome: "behind main", summary: behindMessage(look.branch, look.base, files) }, baseTip);
 
   /** Logs what of feature `key` couldn't be read, unless the last read said the same. */
   function sayUnread(key: string, line: string) {
@@ -184,7 +186,7 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       if (pushed.code !== 0) log(`${look.branch} couldn't be pushed: ${pushed.stderr.trim()}`);
     },
 
-    tell,
+    tellOnce,
 
     forget(dir: string) {
       for (const kept of [told, unread])

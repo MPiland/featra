@@ -106,8 +106,10 @@ Someone can change the base of a feature's PR on GitHub, so its state alone does
 - **Merged into another branch, the feature isn't Done.** Its card and an Inbox item name the branch, and Create PR, on
   the user's click only, opens a PR into the base that replaces the old one. An Accept already given stays.
 - **It settles once the base has the work**, however it got there, when the user accepted or approved it. When only the
-  feature's card was committed since, as an Accept after a refused Approve is, that commit is merged in with the Done
-  card. When the base here and on GitHub have diverged, they are merged too.
+  feature's card was committed since, as an Accept after a refused Approve is, that commit becomes a parent of the Done
+  card's, and none of its files are merged in: the base may have them from a squash, or have reverted them since. When the
+  base here and on GitHub have diverged, they are merged first. While they conflict, or a local change is in the way, the
+  Dev Lead is told so once.
 - **Asked to merge isn't merged.** Behind a merge queue `gh pr merge` succeeds once the PR is queued. Unless GitHub then
   says it is merged, or the base has the work, the click is told that GitHub hasn't merged it yet, and the feature settles
   on a later read. An Approve is kept as above and not committed to the branch, also when GitHub took

@@ -86,13 +86,17 @@ feature's merge, and record the feature as accepted and Done though main doesn't
   - Main having a commit here that GitHub's lacks no longer keeps a feature waiting: the two are merged.
   - While a PR waits in GitHub's merge queue, nobody is told to merge main into its branch, and Featra doesn't ask for the
     merge again.
+- From the second review of PR #197 (`feature-work-in-main.test.ts`): an Accept committed after GitHub's merge is added to
+  main's history without its files. Merged in, it brought back work that was squash-merged and then reverted on GitHub, or
+  kept the feature waiting. And when main here and on GitHub conflict, or a local file is in the way, that is what Approve
+  and the Dev Lead are told, the Dev Lead once instead of at every read.
 
 **Limits:**
 
 - If main is renamed on GitHub only, a PR into the new name reads as one into another branch: Featra goes by the
   project's own main branch.
-- When main here and main on GitHub conflict, the feature waits until someone brings them together. The Dev Lead is told
-  only that Featra will mark it Done, at every read, as before this fix.
+- A PR squash-merged with commits this computer doesn't have reads as merged without this computer's latest commits, and
+  the feature waits: Featra can't compare what it doesn't have.
 - Auto-merge for a story still asks GitHub again while the story's PR is queued.
 - Commits are compared, so a squash of the other branch into main isn't seen as the feature's work.
 - If a PR leaves GitHub's merge queue without being merged, Featra doesn't say so. Merge to main or Approve can be

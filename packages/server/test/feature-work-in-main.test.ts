@@ -7,9 +7,11 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { evidenceState, FEATURE_END_MESSAGES } from "@featra/work-format";
+import { evidenceState, FEATURE_END_MESSAGES, serializeCard } from "@featra/work-format";
 import { UNREAD_RETRY_MS } from "../src/pr-poller.ts";
+import { SETTLE_NOTES } from "../src/merge-settle.ts";
 import { mergeOn } from "./bare-remote.ts";
+import { card, cardPath } from "./card-repo.ts";
 import { checkRun, type FakeGhState } from "./fake-gh.ts";
 import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
 import { passUat } from "./feature-uat-passed.ts";
@@ -55,8 +57,31 @@ async function mergedElsewhere() {
   await w.gh.change((s) => void Object.assign(s.prs[0]!, { base: RELEASE, state: "MERGED", headSha }));
   await w.poll();
 }
+/** GitHub's main gets one commit with the tree of `tree`, on what it has; that commit. */
+function onGithubMain(tree: string, message: string) {
+  const base = w.remoteGit("rev-parse", "main");
+  const commit = w.remoteGit("commit-tree", `${tree}^{tree}`, "-p", base, "-m", message);
+  w.remoteGit("update-ref", "refs/heads/main", commit, base);
+  return commit;
+}
+/** The PR squash-merged on GitHub, at the branch's tip there. */
+async function squashedOnGithub() {
+  const headSha = w.remoteGit("rev-parse", FEATURE_BRANCH);
+  onGithubMain(mergeOn(w.repo.git, w.remote, "scratch", FEATURE_BRANCH), "Squashed (#1)");
+  await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha }));
+}
+/** A commit of main here that GitHub's main lacks. */
+async function commitHere(file: string, text: string) {
+  await writeFile(join(dir(), file), text);
+  w.repo.commit(dir(), `main: ${file}`);
+  return w.tip("main");
+}
 /** The user merges the feature's branch into main on this computer. */
 const mergedHere = () => git("merge", "-q", "--no-ff", "-m", "By hand", FEATURE_BRANCH);
+/** The files main has here. */
+const mainFiles = () => git("ls-tree", "-r", "--name-only", "main").split("\n");
+/** What the Dev Lead was told of merges. */
+const told = () => w.notices.filter((n) => n.notice.outcome === "merged").map((n) => n.notice.summary);
 function done() {
   expect(w.onMain().status).toBe("done");
   expect(evidenceState(w.onMain()).accepted).toBe(true);
@@ -121,6 +146,99 @@ describe("a commit made after the PR was merged into main", () => {
     expect(w.onMain().status).toBe("active");
     expect(w.features.mergeState(dir(), ID)).toEqual({ mergeable: false, blocked: m.prMergedBehind });
   });
+
+  it("does when it changes another card, such as a story's", async () => {
+    await begin();
+    await w.mergedOnGithub();
+    const story = card("STORY-1", "story", "FEAT-1", "Done", { title: "Renamed after the merge" });
+    await w.commitOn(FEATURE_BRANCH, cardPath("STORY-1"), serializeCard(story));
+    await w.acceptOnBranch();
+    await w.poll();
+    expect(w.onMain().status).toBe("active");
+    expect(w.features.mergeState(dir(), ID)).toEqual({ mergeable: false, blocked: m.prMergedBehind });
+  });
+});
+
+describe("an Accept committed after GitHub's main took the work in another shape", () => {
+  const shapes = {
+    "squash-merged": { act: squashedOnGithub, kept: true },
+    "squash-merged, then reverted": {
+      act: async () => {
+        const before = w.remoteGit("rev-parse", "main");
+        await squashedOnGithub();
+        onGithubMain(before, "Revert (#1)");
+      },
+      kept: false,
+    },
+    "merged, then reverted": {
+      act: async () => {
+        const before = w.remoteGit("rev-parse", "main");
+        await w.mergedOnGithub();
+        onGithubMain(before, "Revert (#1)");
+      },
+      kept: false,
+    },
+  };
+  const cases = Object.entries(shapes).flatMap(([shape, how]) => [
+    { shape, ...how, apart: false },
+    { shape, ...how, apart: true },
+  ]);
+
+  it.each(cases)("is Done and changes no other file: $shape, main ahead here $apart", async ({ act, kept, apart }) => {
+    await begin();
+    w.remoteGit("branch", "scratch", "main");
+    await act();
+    const there = w.remoteGit("rev-parse", "main");
+    if (apart) await commitHere("here.txt", "only here\n");
+    await w.acceptOnBranch();
+    await w.poll();
+    done();
+    expect(mainFiles().includes("feature.txt")).toBe(kept);
+    expect(mainFiles().includes("here.txt")).toBe(apart);
+    expect(git("merge-base", there, "main")).toBe(there);
+    const settled = w.tip("main");
+    await w.poll();
+    expect(w.tip("main")).toBe(settled);
+  });
+});
+
+describe("main can't take the Done card", () => {
+  it("tells the Dev Lead once that main here and on GitHub conflict, and is Done once they don't", async () => {
+    await begin(true);
+    await w.mergedOnGithub();
+    await commitHere("feature.txt", "another feature\n");
+    await w.poll();
+    await w.poll();
+    expect(w.onMain().status).toBe("active");
+    expect(told()).toEqual([SETTLE_NOTES.apart("main")]);
+    git("fetch", "-q", "origin");
+    git("merge", "-q", "-X", "ours", "--no-edit", "origin/main");
+    await w.poll();
+    done();
+  });
+
+  it("gives that reason to Approve's click too", async () => {
+    await begin();
+    await commitHere("feature.txt", "another feature\n");
+    await w.mergedOnGithub();
+    await w.poll();
+    await expect(approve()).resolves.toEqual({ remains: [SETTLE_NOTES.apart("main")] });
+    expect(told()).toEqual([]);
+  });
+
+  it("tells the Dev Lead once that a local file is in the way, also one only GitHub's main changed", async () => {
+    await begin(true);
+    await w.mergedOnGithub();
+    git("branch", "other", "main");
+    await w.commitOn("other", "other.txt", "other work\n");
+    git("push", "-q", "origin", "other");
+    mergeOn(w.repo.git, w.remote, "main", "other");
+    await writeFile(join(dir(), "other.txt"), "unsaved\n");
+    await w.poll();
+    await w.poll();
+    expect(w.onMain().status).toBe("active");
+    expect(told()).toEqual([m.baseBusy("main")]);
+  });
 });
 
 describe("work brought into main by hand", () => {
@@ -154,9 +272,7 @@ describe("work brought into main by hand", () => {
     await mergedElsewhere();
     await expect(approve()).rejects.toThrow(m.prElsewhere(RELEASE, "main"));
     expect(acceptedOnBranch()).toBe(true);
-    await writeFile(join(dir(), "here.txt"), "only here\n");
-    w.repo.commit(dir(), "main: here.txt");
-    const own = w.tip("main");
+    const own = await commitHere("here.txt", "only here\n");
     const there = mergeOn(w.repo.git, w.remote, "main", RELEASE);
     await w.poll();
     done();

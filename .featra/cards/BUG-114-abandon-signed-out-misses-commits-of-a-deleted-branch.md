@@ -44,4 +44,5 @@ commits would be lost: an old copy of the deleted branch on this computer counts
 - From the review of PR #197, each with a test that failed first: both questions to the remote have a time limit of a
   minute and never ask the user to sign in, and commits that are on the project's main branch here aren't listed as lost.
 - **Limits:** the warning can take longer then, as it fetches the whole remote. If that fails, commits that are safe on
-  GitHub can be listed too. The read of the story's own branch on GitHub, which every Abandon makes, has no time limit yet.
+  GitHub can be listed too. The read of the story's own branch on GitHub, which every Abandon makes, has no
+  time limit yet, nor has the fetch of the branch its PR goes into when that is known.

@@ -190,9 +190,12 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
     const card = { path: look.path, text: done(look, pr, approve), id };
     const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
     const made = await cardOnBranch(git, look.top, remote.name, look.base, card, also);
-    if (typeof made === "string") {
+    if ("why" in made) {
       // The base couldn't take the card now: Featra settles it on a later read (feature-end.ts), with the Accept.
-      const busy = local !== null && (await baseInTheWay(git, look, local, [look.tip])).length > 0;
+      if (made.why === "apart") return { remains: [SETTLE_NOTES.apart(look.base)] };
+      if (made.why === "missing") return { remains: [made.note] };
+      const to = [look.tip, ...(made.commit ? [made.commit] : [])];
+      const busy = local !== null && (await baseInTheWay(git, look, local, to)).length > 0;
       const m = FEATURE_END_MESSAGES;
       return { remains: [busy ? m.baseBusy(look.base) : m.settleLater(look.base)] };
     }
