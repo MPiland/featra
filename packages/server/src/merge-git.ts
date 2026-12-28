@@ -138,17 +138,28 @@ export function createMergeGit(gitCommand = "git", run = runGit) {
   }
 
   /** `place`, with the git it runs (BUG-77): when `bare`, a checkout that has the branch is "checkedOut". */
-  const place = (top: string, branch: string, commit: string, old: string, bare: boolean) =>
-    placeBranch({ git, move, commitOf, checkoutOf }, top, branch, commit, old, bare);
+  const place = (
+    top: string,
+    branch: string,
+    commit: string,
+    old: string,
+    bare: boolean,
+    still?: () => Promise<boolean>,
+  ) => placeBranch({ git, move, commitOf, checkoutOf }, top, branch, commit, old, bare, still);
 
   /**
    * Moves `branch` from `old` to `commit`, which has `old` in its history. Where a checkout has the branch it fast-
    * forwards there, so its files follow; false, with nothing changed, when git refuses (local changes in the way), the
    * branch moved meanwhile, or a checkout of it appeared as it moved. Once moved, the Work list's watches are told
-   * before it returns (BUG-61, ADR 0066).
+   * before it returns (BUG-61, ADR 0066). `still` as in `place` (branch-place.ts).
    */
-  const publish = async (top: string, branch: string, commit: string, old: string): Promise<boolean> =>
-    (await place(top, branch, commit, old, false)) === "made";
+  const publish = async (
+    top: string,
+    branch: string,
+    commit: string,
+    old: string,
+    still?: () => Promise<boolean>,
+  ): Promise<boolean> => (await place(top, branch, commit, old, false, still)) === "made";
 
   /**
    * Writes the card at `input.path` (its text, or null to delete it) on `branch` with a commit made by plumbing, so no

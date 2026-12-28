@@ -79,7 +79,7 @@ export function handInState(knowledge: KnowledgePermission, requireAccept: boole
 /** The hand-in's commit, on a branch nobody has checked out. */
 export const handInMessage = (id: string) => `${id}: knowledge handed in`;
 
-export interface KnowledgeHandInDeps extends Pick<CardReportDeps, "scan" | "leads"> {
+export interface KnowledgeHandInDeps extends Pick<CardReportDeps, "scan" | "read" | "leads"> {
   now: () => Date;
   /** The project's knowledge setting: Edit writes the changes, Propose edits and Read only keep them for review. */
   knowledge: (dir: string) => Promise<KnowledgePermission>;
@@ -111,6 +111,7 @@ interface BranchHandIn {
 /** Hands in knowledge for stories and bugs, through the card lane. */
 export function createKnowledgeHandIn({
   scan,
+  read: readDir = scan,
   leads,
   now,
   knowledge,
@@ -131,7 +132,7 @@ export function createKnowledgeHandIn({
     input: HandInInput,
     cwd: string | undefined,
   ): Promise<HandInResult> {
-    const { id, scan: found, found: owned } = await reportCard({ scan, leads }, dir, who, input.card, cwd);
+    const { id, scan: found, found: owned } = await reportCard({ scan: readDir, leads }, dir, who, input.card, cwd);
     const { card, owner, path: cardPath } = owned.owned;
     if (card.type !== "story" && card.type !== "bug") throw new ApiError(HAND_IN_ERRORS.kind(id));
     const closed = reportCardError(card, found.collected.config);

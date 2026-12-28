@@ -35,7 +35,8 @@ export function createStoryEndApi({ merges, abandons, holds, allow }: StoryEndAp
     if (method === "story.merge") {
       const p = card(params);
       if (!merges) throw new ApiError("Merging isn't available.");
-      return merges.merge(allow(p.dir), p.id);
+      const { remains } = await merges.merge(allow(p.dir), p.id);
+      return { remains };
     }
     if (method === "story.hold") {
       const p = holdParams(params);

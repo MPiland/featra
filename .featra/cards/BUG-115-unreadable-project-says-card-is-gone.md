@@ -2,7 +2,7 @@
 id: BUG-115
 type: bug
 title: When Featra can't read a project, most actions still say the card is gone
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T22:09:43Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T22:09:43Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -40,13 +50,12 @@ Abandon's check and saving a card were reproduced too: they say "gone" and chang
 
 ## Acceptance criteria
 
-- [ ] Stop interrupts the running turn even when the card can't be read
-- [ ] A merge whose project can't be read afterwards says that the story's folder is still there, and merging again makes
-      no second merge commit
-- [ ] A merge that conflicts doesn't read the project a second time when the first read was refused
-- [ ] Each of these actions is refused with the scan's own error when the project can't be read
-- [ ] What an action had already done when a later scan failed is still said as done
-- [ ] A regression test fails before the fix
+- [x] Stop interrupts the running turn even when the card can't be read
+- [x] A merge whose project can't be read afterwards says that the story's folder is still there, and merging again makes no second merge commit
+- [x] A merge that conflicts doesn't read the project a second time when the first read was refused
+- [x] Each of these actions is refused with the scan's own error when the project can't be read
+- [x] What an action had already done when a later scan failed is still said as done
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -59,3 +68,25 @@ Abandon's check and saving a card were reproduced too: they say "gone" and chang
 - If the project can't be read just after a merge, `merge-settle.ts` leaves the story's folder and says nothing.
 - The conflict's second read is `sendThenRecord`'s one more try (`send-then-record.ts`), which also follows a refused
   `WorkWatches.read`.
+
+**Fixed** (`unreadable-project.test.ts`, `merge-then-unread.test.ts`, `done-then-unread.test.ts`,
+`story-merge-conflict-untold.test.ts`):
+
+- Every action that decides on a card uses `WorkWatches.read`. The refusal is a `ProjectUnread`; what was done before it is
+  said first. The scan after a write only logs a failure, so a finished action is never said as failed.
+- Also covered, as they read the project the same way: Clear of a design review, Send back of a draft, Not yet, a feature's
+  Run checks again, knowledge handed in, the Dev Lead's message to a session, and changes marked as handled.
+- An agent is told to leave git's record of the folder alone and tell the user, once, also in the notice about a merge.
+
+- The review of PR #200 found more actions that read the project the same way. These say why too: Approve and Reject of a
+  draft, a bug reported or filed, a draft an agent writes, a story's Run checks again, a feature's summary, its scenarios and
+  its UAT run, Approve and Dismiss of knowledge, Apply and Discard of a copy, Preview and the Browser pane.
+- **Stop doesn't wait for a slow read** (`story-stop-late.test.ts`). The card is still marked first. When it isn't marked
+  within a second, Stop ends the turn and marks the card after it. Until then the story takes no merge, message or Resume.
+- A story stopped before it ever started is said to have left the queue, and to be started again: it has no session.
+
+**Limits:**
+
+- Stop can't mark a card it can't read, so that story has no Resume. Its session goes on with a message, as Stop says.
+- When git doesn't answer at all, Stop gives up on the mark 10 seconds after it ended the turn, and the story can be used
+  again. Other cards' changes still wait for that git, as they did before.

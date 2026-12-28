@@ -49,7 +49,7 @@ export interface ServiceAgentsDeps
 }
 
 export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
-  const { scan, lane, now, log, chats, gitCommand, dataDir } = deps;
+  const { scan, read, lane, now, log, chats, gitCommand, dataDir } = deps;
   const browser = createBrowserAgent({
     chats,
     projectOn: readBrowserTools(dataDir),
@@ -68,16 +68,16 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
     log,
     chats,
     writer: createLogWriter({ now, ...deps.logs }),
-    drafts: createDraftWriter({ scan, now, lane }),
+    drafts: createDraftWriter({ scan, read, now, lane }),
     starts: deps.starts,
     spawns: deps.spawns,
     reports: deps.reports,
     handIns: deps.handIns,
-    messages: createStoryMessage({ scan, chats, busy: deps.busy }),
+    messages: createStoryMessage({ scan: read, chats, busy: deps.busy }),
     checkSettings: deps.checkSettings,
-    merges: createMergeRequest({ scan: deps.read, chats, merge: deps.merge, log }),
+    merges: createMergeRequest({ scan: read, chats, merge: deps.merge, log }),
     bugs: createBugRequest({ chats, bugs: deps.bugs, log }),
-    summaries: createFeatureSummary({ scan, lane, now, chats, gitCommand }),
+    summaries: createFeatureSummary({ scan, read, lane, now, chats, gitCommand }),
     changes: deps.changes,
     actions: createActionRequest({ chats }),
     proofQuestion: deps.proofQuestion,

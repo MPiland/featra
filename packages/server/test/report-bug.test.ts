@@ -19,6 +19,7 @@ import {
 import { AGENT_MESSAGES, createAgentBridge } from "../src/agent-bridge.ts";
 import { bugSubject } from "../src/bug-request.ts";
 import { createLogWriter } from "../src/log-writer.ts";
+import { halfRegister } from "./half-registered.ts";
 import { storyWorld, type StoryWorld } from "./story-fixture.ts";
 
 let w: StoryWorld;
@@ -87,6 +88,24 @@ describe("report_bug (AC1, AC3)", () => {
     });
     await w.until(() => heard(`${bugSubject("Odd place")} declined`));
     expect(bugsOnMain()).toEqual(before);
+  });
+
+  it("tells the Dev Lead to leave the project as it is when it can't be read by Create (BUG-115)", async () => {
+    const own = await storyWorld({ watched: true });
+    try {
+      const lead = await own.devLead();
+      await lead.agent.ask("bug.report", { title: "Unread bug" });
+      await own.until(() => approvals(lead.events()).length === 1);
+      const [card] = approvals(lead.events());
+      await halfRegister(own.repo);
+      await own.window.ask("chat.approve", { id: lead.id, tool: card!.id, choice: "allow" });
+      const told = () => own.claude.runs.flatMap((r) => r.heard).find((h) => h.includes(bugSubject("Unread bug")));
+      await own.until(() => told() !== undefined);
+      expect(told()).toMatch(/not filed: Can't read the project's cards\. Git couldn't do its part\. It said: /);
+      expect(told()).toContain("Don't delete or repair it. Tell the user.");
+    } finally {
+      await own.close();
+    }
   });
 
   it("files nothing when the proposed feature is Done by Create, and tells the Dev Lead why (review 3)", async () => {

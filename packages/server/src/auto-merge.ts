@@ -35,6 +35,7 @@ import type { Timers } from "./inbox.ts";
 import { tellLead } from "./merge-request.ts";
 import { createMergeRetry } from "./merge-retry.ts";
 import { BaseWait, FolderWait, MergeWait } from "./merge-route.ts";
+import { toldAgent } from "./merge-settle.ts";
 import type { TriedAt } from "./not-merged-record.ts";
 import { loggedError } from "./plain-error.ts";
 import { watchProjects } from "./project-watch.ts";
@@ -178,7 +179,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
       const merged = await merge(dir, story.id, { auto: true }).catch((err: unknown) => ({ err }));
       if ("err" in merged) return await failed(dir, story, lead, merged.err, mine);
       waits.answered(dir);
-      const summary = autoMergedSummary(story.into, merged.remains);
+      const summary = autoMergedSummary(story.into, toldAgent(merged));
       if (lead) tellLead(chats, log, lead, { story: story.id, outcome: "merged", summary });
     } catch (err) {
       log(`${story.id} didn't merge on its own: ${loggedError(err)}`);

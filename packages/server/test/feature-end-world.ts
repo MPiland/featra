@@ -17,6 +17,7 @@ import { createCheckSettings, type CheckSettings } from "../src/check-settings.t
 import { createFeatureEnd, type FeatureEnd } from "../src/feature-end.ts";
 import type { Timers } from "../src/inbox.ts";
 import { createOutsideMerges, type OutsideMerges } from "../src/outside-merges.ts";
+import { runGit } from "../src/git-run.ts";
 import { createRepoGit } from "../src/repo-git.ts";
 import { createScanner } from "../src/work-scan.ts";
 import { createWorkWatches, type WatchFolder, type WorkWatches } from "../src/work-watch.ts";
@@ -78,6 +79,8 @@ export interface FeatureWorld {
   notifyFails: number;
   /** Runs once, as the next job enters the card lane. */
   beforeLane: (() => Promise<void>) | null;
+  /** Hears each git of the merges, before it runs. */
+  onGit: ((args: readonly string[]) => Promise<void>) | null;
   start: (options?: FeatureStartOptions) => Promise<void>;
   /** Waits for the scan, the reads and the check runs in flight. */
   settle: () => Promise<void>;
@@ -149,6 +152,11 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     w.outside = createOutsideMerges({ observe, allowed: w.allowed, now: w.clock.now, log });
     return createFeatureEnd({
       scan: w.watches.scan,
+      read: w.watches.read,
+      gitRun: async (command, dir, args, options) => {
+        await w.onGit?.(args);
+        return runGit(command, dir, args, options);
+      },
       observe: w.watches.observe,
       allowed: w.allowed,
       settings: w.settings,
@@ -246,6 +254,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     w.detection = newDetection();
     w.notifyFails = 0;
     w.beforeLane = null;
+    w.onGit = null;
     w.repo = await cardRepo();
     w.repo.git(w.repo.main, "config", "user.name", "Test");
     w.repo.git(w.repo.main, "config", "user.email", "test@example.invalid");

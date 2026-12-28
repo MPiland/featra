@@ -28,10 +28,12 @@ export { writeAtomic, type AtomicIo } from "./atomic-write.ts";
 
 export interface CardActionDeps {
   /**
-   * Scans a folder, before the edit and again after the write. The server passes the watches' scan, so the scan
+   * Scans a folder after the write, and before the edit too without `read`. The server passes the watches' scan, so the scan
    * after also pushes to every watcher, and neither runs git unless git changed (BUG-6).
    */
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an edit decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The host's log: the system's own words behind a save that failed (BUG-103). */
   log?: (message: string) => void;
@@ -76,6 +78,7 @@ export const fileIn = (root: string, path: string) => join(root, ...path.split("
 
 export function createCardActions({
   scan: scanDir,
+  read = scanDir,
   now,
   log,
   lane = createCardLane(),
@@ -85,7 +88,7 @@ export function createCardActions({
   const viewOf = (scan: Scan | null, dir: string, id: string) =>
     cardViewIn(scan, id, checks?.(dir, id), prState?.(dir, id));
   async function apply(dir: string, id: string, edit: CardEdit): Promise<CardUpdateResult> {
-    const scan = await scanDir(dir);
+    const scan = await read(dir);
     const found = ownedIn(scan, id);
     const view = viewOf(scan, dir, id);
     const away = awayFor(scan, id);
@@ -101,7 +104,12 @@ export function createCardActions({
       if (detail) log?.(`${id} couldn't be saved: ${detail}`);
       return { ok: false, error: `Can't save the card: ${message}`, view };
     }
-    const after = viewOf(await scanDir(dir), dir, id);
+    const then = await scanDir(dir);
+    // Saved, but the project can't be read just now (BUG-115): the card as it was written.
+    const written = { ...found.owned, card: result.card };
+    const after = then
+      ? viewOf(then, dir, id)
+      : buildCardView(written, true, contextOf(scan), checks?.(dir, id), prState?.(dir, id));
     return after ? { ok: true, view: after } : { ok: false, error: "That card is gone.", view: null };
   }
 

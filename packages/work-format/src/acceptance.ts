@@ -23,6 +23,8 @@ export const ACCEPT_MESSAGES = {
   notWaiting: (id: string, status: string) => `${id} is ${status}, not waiting for acceptance.`,
   accepted: (id: string) => `${id} is already accepted.`,
   noSession: (id: string) => `The session of ${id} is gone.`,
+  /** Accept committed the knowledge changes, and then couldn't write the card; before why (BUG-115). */
+  knowledgeSaved: (id: string) => `${id}'s knowledge changes are saved, but it isn't accepted yet.`,
 } as const;
 
 /** The first stage in the active category: where a story sent back returns to. */

@@ -5,6 +5,7 @@
  * the bug went (or that it was cancelled, or couldn't be filed and why) reaches the Dev Lead as a notice.
  */
 import {
+  errorMessage,
   REPORT_BUG_MESSAGES,
   REPORT_BUG_TOOL,
   routeOf,
@@ -14,6 +15,7 @@ import {
 } from "@featra/work-format";
 import type { BugFiling } from "./bug-filing.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { agentWords } from "./folder-missing.ts";
 
 export interface BugRequestDeps {
   chats: Pick<ChatManager, "askChoice" | "notify">;
@@ -54,12 +56,12 @@ export function createBugRequest({ chats, bugs, log }: BugRequestDeps) {
         notice = { story, outcome: "filed", summary: filedSummary(filed, parent) };
       }
     } catch (err) {
-      notice = { story, outcome: "not filed", summary: err instanceof Error ? err.message : String(err) };
+      notice = { story, outcome: "not filed", summary: agentWords(err) ?? errorMessage(err) };
     }
     try {
       chats.notify(lead, notice);
     } catch (err) {
-      log(`The Dev Lead couldn't be told where a bug went: ${err instanceof Error ? err.message : String(err)}`);
+      log(`The Dev Lead couldn't be told where a bug went: ${errorMessage(err)}`);
     }
   }
 

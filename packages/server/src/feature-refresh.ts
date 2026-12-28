@@ -25,9 +25,11 @@ import type { Landing } from "./feature-landing.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
 import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
+import { forAgent } from "./folder-missing.ts";
 import { landingFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { MergeWait, mergeRoutes } from "./merge-route.ts";
+import { toldAgent } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { loggedError, plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
@@ -52,7 +54,7 @@ export interface FeatureRefreshDeps {
   log: (message: string) => void;
   merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
   prs: Pick<FeaturePrs, "open" | "mayOpen" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
-  read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tellOnce" | "landing">;
+  read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tellOnce" | "sayOnce" | "landing">;
   /** The Inbox's items of what merged on GitHub (BUG-113). */
   outside?: Pick<OutsideMerges, "set" | "drop">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
@@ -73,10 +75,17 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
 
   /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told once what stays to do. */
   async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean, also?: string) {
-    const remains = await merges.merged(dir, look.card.id, url, approve, also);
+    const result = await merges.merged(dir, look, url, approve, also);
+    const { remains } = result;
     if (remains.length === 0) return;
-    for (const note of remains) log(`${look.card.id} merged on GitHub: ${note}`);
-    read.tellOnce(dir, look, { outcome: "merged", summary: remains.join(" ") });
+    const { id } = look.card;
+    read.sayOnce(
+      dir,
+      id,
+      "merged",
+      remains.map((note) => `${id} merged on GitHub: ${note}`),
+    );
+    read.tellOnce(dir, look, { outcome: "merged", summary: forAgent(toldAgent(result).join(" ")) });
   }
 
   /**

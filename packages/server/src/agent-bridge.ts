@@ -30,6 +30,7 @@ import { ApiError } from "./api-error.ts";
 import type { BrowserAgent } from "./browser-agent.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CardReport } from "./card-report.ts";
+import { inAgentWords } from "./folder-missing.ts";
 import type { KnowledgeHandIn } from "./knowledge-hand-in.ts";
 import type { DraftWriter } from "./draft-writer.ts";
 import type { AgentBridge } from "./agent-bridge-types.ts";
@@ -202,6 +203,60 @@ export function createAgentBridge({
     return handIns.handIn(info.dir, { chat, story: info.storyId ?? null }, info.session, params, info.cwd);
   }
 
+  async function answer(...[chat, method, params, link = {}]: Parameters<AgentBridge["call"]>) {
+    const info = chats.info(chat);
+    if (!info) throw new ApiError("No such chat.");
+    if (await gated(method, info.dir)) throw new ApiError(AGENT_MESSAGES.readOnly);
+    switch (method) {
+      case "cards.draft":
+        return draft(chat, info.dir, params);
+      case "feature.start":
+        return start(chat, info.dir, params);
+      case "story.spawn":
+        return spawn(chat, info.dir, info.story, params);
+      case "card.update":
+        return update(chat, info, params);
+      case "knowledge.handIn":
+        return handIn(chat, info, params);
+      case "knowledge.readOnly":
+        return { on: (await knowledge(info.dir)) === "read-only" };
+      case "session.message":
+        return leads.message(chat, info.dir, info.story, params);
+      case "checks.propose":
+        return leads.propose(info.dir, info.story, params);
+      case "story.requestMerge":
+        return leads.requestMerge(chat, info.dir, info.story, params);
+      case "bug.report":
+        return leads.reportBug(chat, info.dir, info.story, params);
+      case "feature.summary":
+        return leads.summarize(chat, info, params);
+      case "feature.changesHandled":
+        return leads.changesHandled(chat, info, params);
+      case "uat.scenarios":
+      case "uat.routeFailure":
+      case "uat.routeFeedback":
+      case "uat.markAffected":
+        return uat.call(method, chat, info.dir, params);
+      case "uat.tools":
+        return uat.tools(info.dir);
+      case "action.request":
+        return requestAction(chat, info.dir, params, link);
+      case "action.cancel":
+        actions?.cancel({ link, call: callName(params) });
+        return null;
+      case "log.append":
+        return appendLog(chat, info.dir, info.cwd ?? info.dir, info.session, params);
+      case "browser.tools":
+        return browsing.tools(chat, info.dir);
+      case "browser.call":
+        return browsing.call(chat, info.dir, params, link);
+      case "browser.cancel":
+        return browsing.cancel(params, link);
+      default:
+        return assertNever(method);
+    }
+  }
+
   return {
     setPort: (next) => {
       port = next;
@@ -240,59 +295,8 @@ export function createAgentBridge({
       for (const [chat, secret] of byChat) if (sameSecret(token, secret)) found = chat;
       return found;
     },
-    async call(chat, method, params, link = {}) {
-      const info = chats.info(chat);
-      if (!info) throw new ApiError("No such chat.");
-      if (await gated(method, info.dir)) throw new ApiError(AGENT_MESSAGES.readOnly);
-      switch (method) {
-        case "cards.draft":
-          return draft(chat, info.dir, params);
-        case "feature.start":
-          return start(chat, info.dir, params);
-        case "story.spawn":
-          return spawn(chat, info.dir, info.story, params);
-        case "card.update":
-          return update(chat, info, params);
-        case "knowledge.handIn":
-          return handIn(chat, info, params);
-        case "knowledge.readOnly":
-          return { on: (await knowledge(info.dir)) === "read-only" };
-        case "session.message":
-          return leads.message(chat, info.dir, info.story, params);
-        case "checks.propose":
-          return leads.propose(info.dir, info.story, params);
-        case "story.requestMerge":
-          return leads.requestMerge(chat, info.dir, info.story, params);
-        case "bug.report":
-          return leads.reportBug(chat, info.dir, info.story, params);
-        case "feature.summary":
-          return leads.summarize(chat, info, params);
-        case "feature.changesHandled":
-          return leads.changesHandled(chat, info, params);
-        case "uat.scenarios":
-        case "uat.routeFailure":
-        case "uat.routeFeedback":
-        case "uat.markAffected":
-          return uat.call(method, chat, info.dir, params);
-        case "uat.tools":
-          return uat.tools(info.dir);
-        case "action.request":
-          return requestAction(chat, info.dir, params, link);
-        case "action.cancel":
-          actions?.cancel({ link, call: callName(params) });
-          return null;
-        case "log.append":
-          return appendLog(chat, info.dir, info.cwd ?? info.dir, info.session, params);
-        case "browser.tools":
-          return browsing.tools(chat, info.dir);
-        case "browser.call":
-          return browsing.call(chat, info.dir, params, link);
-        case "browser.cancel":
-          return browsing.cancel(params, link);
-        default:
-          return assertNever(method);
-      }
-    },
+    // Any refusal can hold git's own words on a broken registration (BUG-115).
+    call: (chat, method, params, link = {}) => answer(chat, method, params, link).catch(inAgentWords),
     dropped: (link) => {
       actions?.dropped(link);
       browsing.dropped(link);

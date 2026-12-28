@@ -23,7 +23,7 @@ import {
   type Card,
   type ProjectConfig,
 } from "@featra/work-format";
-import { ApiError } from "./api-error.ts";
+import { ApiError, havingDone } from "./api-error.ts";
 import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardMark } from "./card-mark.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
@@ -34,6 +34,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface StoryAcceptanceDeps extends Pick<KnowledgeAcceptDeps, "newId" | "gitCommand" | "gitRun"> {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
@@ -50,6 +52,7 @@ export interface StoryAcceptanceDeps extends Pick<KnowledgeAcceptDeps, "newId" |
 
 export function createStoryAcceptance({
   scan: scanDir,
+  read = scanDir,
   now,
   lane = createCardLane(),
   chats,
@@ -59,7 +62,7 @@ export function createStoryAcceptance({
   prHead = () => null,
   ...gitDeps
 }: StoryAcceptanceDeps) {
-  const marks = createCardMark({ scan: scanDir, write });
+  const marks = createCardMark({ scan: scanDir, read, write });
   const knowledge = createKnowledgeAccept({ now, ...gitDeps });
   const MESSAGES = { gone: ACCEPT_MESSAGES.gone, readOnly: ACCEPT_MESSAGES.readOnly };
 
@@ -80,7 +83,7 @@ export function createStoryAcceptance({
    * the branch, made from its card there, which the same refusals as any Accept are checked on.
    */
   async function acceptOnBranch(dir: string, id: string, review: unknown) {
-    const scan = await scanDir(dir);
+    const scan = await read(dir);
     const found = ownedIn(scan, id);
     if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
     const { config } = scan.collected;
@@ -107,13 +110,13 @@ export function createStoryAcceptance({
      */
     async accept(dir: string, id: string, review?: unknown): Promise<null> {
       const unpushed = await lane.exclusive(async () => {
-        const onBranch = ownedIn(await scanDir(dir), id);
+        const onBranch = ownedIn(await read(dir), id);
         if (onBranch && !onBranch.root && acceptsOnBranch(onBranch.owned)) {
           await acceptOnBranch(dir, id, review);
           return false;
         }
         await fresh(dir, id);
-        const scan = await scanDir(dir);
+        const scan = await read(dir);
         const found = ownedIn(scan, id);
         if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
         // A story's own branch is verified at its tip; a bug at its own commit on its branch (ADR 0068), which its
@@ -136,7 +139,9 @@ export function createStoryAcceptance({
         const moved = (own && landed?.moved === true) || verifiedBehind(found.owned.card, branch);
         const behind = already ? "already" : moved ? "moved" : "no";
         const at = toIso(now());
-        await mark(dir, id, (card, config) => acceptedWithKnowledge(card, config, landed?.stored ?? null, behind, at));
+        await havingDone(landed?.moved ? ACCEPT_MESSAGES.knowledgeSaved(id) : null, () =>
+          mark(dir, id, (card, config) => acceptedWithKnowledge(card, config, landed?.stored ?? null, behind, at)),
+        );
         return found.owned.card.pr !== null && branch.tip !== null && branch.tip !== branch.pushed;
       });
       // In the background, outside the lane: pushing reads the PR and may write the card's evidence through the lane,

@@ -55,8 +55,8 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
   const { git, chats, checks, prs, log } = deps;
   /** What each feature's Dev Lead was last told of each outcome: the base commit it was about, or the notice itself. */
   const told = new Map<string, string>();
-  /** What the log last said of each feature whose PR or checks couldn't be read: said again only when it changes. */
-  const unread = new Map<string, string>();
+  /** What the log last said of each feature, by what it was about: said again only when it changes. */
+  const logged = new Map<string, string>();
 
   /** Posts `notice` to the feature's Dev Lead; false when none was found or the post failed. */
   function tell(dir: string, look: FeatureLook, notice: Omit<Notice, "story">): boolean {
@@ -81,10 +81,12 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
   const tellBehind = (dir: string, look: FeatureLook, baseTip: string, files: string[]) =>
     tellOnce(dir, look, { outcome: "behind main", summary: behindMessage(look.branch, look.base, files) }, baseTip);
 
-  /** Logs what of feature `key` couldn't be read, unless the last read said the same. */
-  function sayUnread(key: string, line: string) {
-    if (unread.get(key) !== line) log(line);
-    unread.set(key, line);
+  /** Logs `lines` on feature `id`, unless the last it said `about` the same was the same (BUG-122); none forgets it. */
+  function sayOnce(dir: string, id: string, about: "unread" | "merged", lines: string[]) {
+    const key = `${keyOf(dir, id)}\0${about}`;
+    const said = lines.join("\n");
+    if (logged.get(key) !== said) for (const line of lines) log(line);
+    logged.set(key, said);
   }
 
   /**
@@ -99,22 +101,23 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
   ): Promise<FeatureChecks> {
     if (route.via === "none") return "pending";
     if (route.via === "github" && route.checks === "ci") {
-      const key = keyOf(dir, look.card.id);
+      const { id } = look.card;
+      const unread = (...lines: string[]) => sayOnce(dir, id, "unread", lines);
       if (!look.card.pr || (pr && pr.head !== null && pr.head !== look.tip)) {
-        unread.delete(key);
+        unread();
         return "pending";
       }
       // Not the same as not passed (BUG-88): it is said, logged, and read again soon (feature-refresh.ts).
       if (!pr || pr.head === null) {
-        sayUnread(key, `${look.card.id}'s PR couldn't be read${pr ? ": GitHub gave no head commit" : ""}`);
+        unread(`${id}'s PR couldn't be read${pr ? ": GitHub gave no head commit" : ""}`);
         return "pr-unread";
       }
       const read = await readChecks(dir, { ...look.card, branch: look.branch }, pr, undefined, deps);
       if (checksUnread(read)) {
-        sayUnread(key, `${look.card.id}'s checks couldn't be read`);
+        unread(`${id}'s checks couldn't be read`);
         return "unread";
       }
-      unread.delete(key);
+      unread();
       const { passed } = prCiOutcome(read);
       return passed === true ? "passed" : passed === false ? "failed" : "pending";
     }
@@ -187,9 +190,10 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     },
 
     tellOnce,
+    sayOnce,
 
     forget(dir: string) {
-      for (const kept of [told, unread])
+      for (const kept of [told, logged])
         for (const key of kept.keys()) if (key.startsWith(keyOf(dir, ""))) kept.delete(key);
     },
   };

@@ -67,6 +67,8 @@ export const FEATURE_END_MESSAGES = {
   behind: (base: string) => `${base} has moved on. The Dev Lead is merging it in.`,
   conflicts: (base: string) => `It conflicts with ${base}. The Dev Lead is merging ${base} in.`,
   noPr: "Open its PR first.",
+  /** Create PR did, and then the project couldn't be read to record it; before why (BUG-115). */
+  prOpened: "Its PR is open.",
   checking: "Checking…",
   prMergedBehind: "Its PR merged without this computer's latest commits.",
   landed: "Merged on GitHub. Approve to finish.",
@@ -95,6 +97,8 @@ export const FEATURE_END_MESSAGES = {
   prQueuedClick: (base: string) => `GitHub hasn't merged its PR yet. Featra marks it Done once ${base} has it.`,
   noCommand: "Set a check command in Project settings.",
   baseBusy: (base: string) => `${base} has local changes. Commit or stash them, then merge again.`,
+  /** The same when its PR merged on GitHub already: Featra settles it by itself, so nobody merges again (BUG-122). */
+  settleBusy: (base: string) => `${base} has local changes. Commit or stash them; Featra then marks the feature Done.`,
   moved: (branch: string) => `${branch} moved meanwhile. Merge again.`,
   /** Git refused to commit the feature's card where its branch is checked out; `why` is git's reason. */
   notCommitted: (id: string, why: string) => `Couldn't commit ${id}'s card, so nothing was saved. ${why}`,

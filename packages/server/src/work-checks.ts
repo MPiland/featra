@@ -11,7 +11,11 @@ import { createMergeGit } from "./merge-git.ts";
 import { createStoryChecks, type StoryChecksDeps } from "./story-checks.ts";
 import { BUG_CHECKS_PREFIX, createCheckoutSweep, FEATURE_CHECKS_PREFIX } from "./temp-checkout.ts";
 
-export type WorkChecksDeps = Omit<StoryChecksDeps, "runner"> & Omit<BugChecksDeps, "runner">;
+export type WorkChecksDeps = Omit<StoryChecksDeps, "runner"> &
+  Omit<BugChecksDeps, "runner"> & {
+    /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+    read?: StoryChecksDeps["scan"];
+  };
 
 export function createWorkChecks(deps: WorkChecksDeps) {
   const runner = createCommandRunner(deps.limit, deps.timeoutMs, deps.checkTimers);
@@ -31,7 +35,7 @@ export function createWorkChecks(deps: WorkChecksDeps) {
      * whose card is gone with its branch is known by its id, which the server gave it (ADR 0002).
      */
     async rerun(dir: string, id: string): Promise<null> {
-      const card = ownedIn(await deps.scan(dir), id)?.owned.card;
+      const card = ownedIn(await (deps.read ?? deps.scan)(dir), id)?.owned.card;
       const bug = card ? card.type === "bug" : parseId(id)?.prefix === ID_PREFIX.bug;
       return bug ? bugs.rerun(dir, id) : stories.rerun(dir, id);
     },

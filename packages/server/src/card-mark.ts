@@ -19,14 +19,16 @@ export interface MarkMessages {
 
 export interface CardMarkDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan a mark decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   /** How a card reaches disk. Default: atomically. */
   write?: (file: string, text: string) => Promise<void>;
 }
 
-export function createCardMark({ scan, write = writeAtomic }: CardMarkDeps) {
+export function createCardMark({ scan, read = scan, write = writeAtomic }: CardMarkDeps) {
   /** Card `id` as its owner has it now, its project's config and the file to write; throws what refuses it. */
   async function fresh(dir: string, id: string, refusal: MarkRefusal, messages: MarkMessages) {
-    const scanned = await scan(dir);
+    const scanned = await read(dir);
     const found = ownedIn(scanned, id);
     const card = found?.owned.card;
     const config = scanned?.collected.config;

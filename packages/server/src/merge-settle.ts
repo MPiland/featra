@@ -7,9 +7,11 @@
  * Nothing is lost. The worktree is checked again once its session has ended, so a PR merged outside Featra, or a turn
  * that ran meanwhile, never has its uncommitted work removed: the worktree stays, and the user is told. When the
  * feature branch can't take the card (after a merge on GitHub), nothing changes, so merging again (or the PR poller)
- * settles it later.
+ * settles it later. A project that can't be read then is as such: the merge stands, and what is still there is said
+ * (BUG-115).
  */
-import { mergedStory, serializeCard, toIso, type Card } from "@featra/work-format";
+import { mergedStory, parseCard, serializeCard, toIso, type Card } from "@featra/work-format";
+import { ProjectUnread } from "./api-error.ts";
 import { busyAs } from "./branch-place.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
@@ -23,6 +25,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface MergeSettleDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan the settling goes by, which throws why the project can't be read (BUG-115). */
+  read: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   lane: CardLane;
   chats: Pick<ChatManager, "storySession" | "retire">;
@@ -32,10 +36,14 @@ export interface MergeSettleDeps {
   log?: (message: string) => void;
 }
 
-/** What a merge left behind, as the user is told it; empty when it all went. */
+/** What a merge left behind, as the user is told it (empty when it all went), and an agent where that isn't the same. */
 export interface MergeResult {
   remains: string[];
+  agent?: string[];
 }
+
+/** What a merge left behind, as an agent is told it: never the command that has git forget a folder (BUG-125). */
+export const toldAgent = ({ remains, agent }: MergeResult): string[] => agent ?? remains;
 
 /** How a story settled: `left` is what couldn't be removed of it, apart from what else `remains` says; null when nothing was tried. */
 export interface Settled extends MergeResult {
@@ -47,6 +55,12 @@ export const SETTLE_NOTES = {
   /** The same of a feature's base, which Featra settles by itself once it can (BUG-113). */
   apart: (branch: string) =>
     `${branch} couldn't take the card. Bring it up to date with GitHub; Featra then marks the feature Done.`,
+  /** Merged, but the project can't be read, so nothing was cleaned up; before why (BUG-115). On this computer: */
+  unreadHere: (id: string) =>
+    `${id} is merged, but its folder and branch are still there. Merge again once the project can be read.`,
+  /** The same after a merge on GitHub, which Featra settles by itself. */
+  unreadGithub: (id: string) =>
+    `${id} is merged, but its folder and branch are still there. Featra removes them once the project can be read.`,
   ahead: (branch: string, commits: number) =>
     `${branch} has ${commits === 1 ? "one commit" : `${commits} commits`} GitHub doesn't have yet; send ${commits === 1 ? "it" : "them"} to GitHub.`,
 } as const;
@@ -76,21 +90,38 @@ export function featureBranchOf(scan: Scan | null, card: Card | undefined): stri
   return feature && !feature.merged ? feature.branch : null;
 }
 
+/** The card at `path` as `branch` has it on this computer; null when it has none that can be read. */
+export async function cardOn(git: MergeGit, top: string, branch: string, path: string): Promise<Card | null> {
+  const shown = await git.git(top, ["show", `refs/heads/${branch}:${path}`]);
+  if (shown.code !== 0) return null;
+  try {
+    return parseCard(shown.stdout);
+  } catch {
+    return null;
+  }
+}
+
 /** The card commit's message on the branch a card merged into, after a merge on GitHub. */
 export const cardMessage = (id: string, into: string) => `${id}: merged into ${into}`;
 
 /**
  * Why a branch didn't take a merged card: it and GitHub's copy conflict (`apart`), its folder is `missing`, as `note`
- * says, or `later`, as when GitHub is out of reach or a local change is in the way of `commit`, its new one.
+ * says (`agent` to an agent), it isn't to take it any more (`moved`), or `later`, as when GitHub is out of reach or a local change is in the
+ * way of `commit`, its new one.
  */
-export type NotTaken = { why: "apart" } | { why: "missing"; note: string } | { why: "later"; commit?: string };
+export type NotTaken =
+  | { why: "apart" }
+  | { why: "moved" }
+  | { why: "missing"; note: string; agent: string }
+  | { why: "later"; commit?: string };
 
 /**
  * Commits a merged card onto the local branch `into`, on top of `into` as GitHub has it now (which has the PR's merge
  * commit): a story's card on its feature branch (STORY-12), a feature's on main (STORY-14). How far ahead of GitHub that
  * leaves it (null when git couldn't count), else why not; nothing changes then. `also` is a commit of the feature's
  * branch to have in its history too, its card's last, when `into` got all of its work but that (BUG-113). None of its
- * files are merged in: a squash merge has them in other commits, and what was reverted since must stay so.
+ * files are merged in: a squash merge has them in other commits, and what was reverted since must stay so. `still` is
+ * asked last, right before the command that moves `into`: whether what the card says is still so (BUG-122).
  */
 export async function cardOnBranch(
   git: MergeGit,
@@ -98,7 +129,7 @@ export async function cardOnBranch(
   remote: string,
   into: string,
   card: { path: string; text: string; id: string },
-  also?: string,
+  { also, still }: { also?: string; still?: () => Promise<boolean> } = {},
 ): Promise<NotTaken | { ahead: number | null }> {
   const remoteTip = await git.fetchTip(top, remote, into);
   const local = await git.commitOf(top, `refs/heads/${into}`);
@@ -117,13 +148,17 @@ export async function cardOnBranch(
   if (also !== undefined && !("conflicts" in made)) made = await commit([made.commit, also], true);
   if ("conflicts" in made) return { why: "apart" };
   const { commit: tip } = made;
+  let moved = false;
+  const asked = still && (async () => !(moved = !(await still())));
   // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34);
   // so is a missing folder, which is named (BUG-102).
-  const why = await busyAs(git.publish(top, into, tip, local), false).catch((err: unknown) => {
-    if (err instanceof FolderMissing) return err.message;
+  const why = await busyAs(git.publish(top, into, tip, local, asked), false).catch((err: unknown) => {
+    if (err instanceof FolderMissing) return err;
     throw err;
   });
-  if (why !== true) return why ? { why: "missing", note: why } : { why: "later", commit: tip };
+  if (moved) return { why: "moved" };
+  if (why instanceof FolderMissing) return { why: "missing", note: why.message, agent: why.forAgent };
+  if (!why) return { why: "later", commit: tip };
   const ahead = await git.git(top, ["rev-list", "--count", `${remoteTip}..${tip}`]);
   const commits = Number(ahead.stdout.trim());
   return { ahead: ahead.code === 0 && commits > 0 ? commits : null };
@@ -133,21 +168,29 @@ export async function cardOnBranch(
 const clock = () => performance.now();
 
 export function createMergeSettle(deps: MergeSettleDeps) {
-  const { scan: scanDir, now, lane, chats, git, write = writeAtomic, log = () => {} } = deps;
+  const { scan: scanDir, read, now, lane, chats, git, write = writeAtomic, log = () => {} } = deps;
 
   /**
    * Settles story `id`, merged into `into`: on GitHub through `remote`, or locally (null), where the merge commit has
    * the card already. Does nothing for a story whose worktree is gone. Each step that is slow is logged by name, so a
    * merge that answers late says where it waited (BUG-62).
    */
-  async function settle(dir: string, id: string, into: string, remote: GithubRemote | null): Promise<Settled> {
+  const settle = (dir: string, id: string, into: string, remote: GithubRemote | null): Promise<Settled> =>
+    settled(dir, id, into, remote).catch((err: unknown) => {
+      if (!(err instanceof ProjectUnread)) throw err;
+      log(`${id} merged, but the project couldn't be read: ${err.detail ?? err.message}`);
+      const still = remote ? SETTLE_NOTES.unreadGithub(id) : SETTLE_NOTES.unreadHere(id);
+      return { remains: [still, err.message], left: null };
+    });
+
+  async function settled(dir: string, id: string, into: string, remote: GithubRemote | null): Promise<Settled> {
     const step = <T>(what: string, work: () => Promise<T>) => timed(log, `Settling ${id}: ${what}`, work, clock);
     const session = chats.storySession(dir, id);
     if (session !== null) await step("ending its session", () => chats.retire(session));
     const queued = clock();
     return lane.exclusive(async () => {
       logIfSlow(log, `Settling ${id}: waiting for the card lane`, clock() - queued);
-      const scan = await step("reading the cards", () => scanDir(dir));
+      const scan = await step("reading the cards", () => read(dir));
       const found = ownedIn(scan, id);
       if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return { remains: [], left: null };
       const { root } = found;
@@ -159,8 +202,10 @@ export function createMergeSettle(deps: MergeSettleDeps) {
         // The card is written only once the feature branch has it: until then the story reads as not merged yet.
         const merged = { path, text, id };
         const made = await step("committing its card", () => cardOnBranch(git, top, remote.name, into, merged));
-        if ("why" in made)
-          return { remains: [made.why === "missing" ? made.note : SETTLE_NOTES.feature(into)], left: null };
+        if ("why" in made) {
+          if (made.why === "missing") return { remains: [made.note], agent: [made.agent], left: null };
+          return { remains: [SETTLE_NOTES.feature(into)], left: null };
+        }
         if (made.ahead !== null) ahead.push(SETTLE_NOTES.ahead(into, made.ahead));
       }
       await step("writing its card", () => write(fileIn(root, path), text));

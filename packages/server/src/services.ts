@@ -1,3 +1,4 @@
+import { errorMessage } from "@featra/work-format";
 import { createApi } from "./api.ts";
 import { createCardActions } from "./card-actions.ts";
 import { createCardReport } from "./card-report.ts";
@@ -68,6 +69,7 @@ export function createServices({
   logs,
   handIns: handInDisk,
   interruptMs,
+  markMs,
   ghCommand,
   ghTimeoutMs,
   checkTimeoutMs,
@@ -89,14 +91,19 @@ export function createServices({
   const lane = createCardLane();
   // How the services that reach GitHub run git and `gh`.
   const gh = { gitCommand, ghCommand, ghTimeoutMs };
-  // What most card services take: the project's scan, the clock and the card lane.
-  const at = { scan: watches.scan, now, lane };
-  const copies = createCopyActions({ git: repoGit, scan: watches.scan, now, lane, log });
+  // The scan after a write: null when it fails, which is logged, as what was written stands (BUG-115).
+  const rescan = (dir: string) =>
+    watches.scan(dir).catch((err: unknown) => {
+      log(`The project couldn't be read again: ${errorMessage(err)}`);
+      return null;
+    });
+  // What most card services take: the scan they decide on, which throws why the project can't be read, the one after a
+  // write, the clock and the card lane.
+  const at = { read: watches.read, scan: rescan, now, lane };
+  const copies = createCopyActions({ ...at, git: repoGit, scan: watches.scan, log });
   const cards = createCardActions({
-    scan: watches.scan,
-    now,
+    ...at,
     log,
-    lane,
     checks: (dir, id) => checks.checksFor(dir, id) ?? features.checksFor(dir, id),
     prState: (dir, id) => prs.prState(dir, id) ?? features.prState(dir, id),
   });
@@ -104,6 +111,7 @@ export function createServices({
   // What the services that watch open projects' stories and features share.
   const watched = {
     scan: watches.scan,
+    read: watches.read,
     observe: watches.observe,
     allowed,
     settings: checkSettings,
@@ -133,8 +141,8 @@ export function createServices({
   });
   // The project's proof: its dev servers, the screenshots a move to review attaches, the proof question (STORY-25).
   const proof = createProofServices({
+    ...at,
     scan: watches.scan,
-    lane,
     chats,
     log,
     dataDir,
@@ -142,16 +150,13 @@ export function createServices({
     devServers,
     gitCommand,
   });
-  const starts = createFeatureStart({ scan: watches.scan, read: watches.read, now, lane, gitCommand, log });
+  const starts = createFeatureStart({ ...at, scan: watches.scan, gitCommand, log });
   const spawns = createStorySpawn({ scan: watches.read, now, lane, chats, gitCommand, knowledge });
   const outside = createOutsideMerges(watched);
   const ends = createStoryEndServices({
-    scan: watches.scan,
-    read: watches.read,
+    ...at,
     observe: watches.observe,
     allowed,
-    now,
-    lane,
     log,
     dataDir,
     settings: checkSettings,
@@ -167,13 +172,14 @@ export function createServices({
     ending,
   });
   const { busy, merges, autoMerges, abandons } = ends;
-  const stops = createStoryStop({ ...at, chats, busy, ...(interruptMs ? { interruptMs } : {}) });
+  const stops = createStoryStop({ ...at, chats, busy, stopping: ending.stopping, interruptMs, markMs });
   const holds = createStoryHold(at);
   // Accept writes the knowledge changes kept, on the story's branch, and pushes it to its PR (STORY-98).
   const { pushAgain, headOf: prHead } = prs;
   const acceptance = createStoryAcceptance({ ...at, chats, busy, gitCommand, pushAgain, prHead });
   const features = createFeatureEnd({
     ...watched,
+    ...at,
     chats,
     outside,
     timers: prTimers,
@@ -182,20 +188,20 @@ export function createServices({
     checkTimers,
   });
   // A finished feature waits at UAT and a Tester writes its scenarios, with UAT on (STORY-93).
-  const bugs = createBugFiling({ scan: watches.scan, now, lane, gitCommand });
+  const bugs = createBugFiling({ ...at, scan: watches.scan, gitCommand });
   // Its failures go back to the Dev Lead, as reopened stories or bugs under it (STORY-95).
   // What the user annotates in a run's preview goes with them, with the screenshots the Dev Lead takes (STORY-96).
   const shots = createUatAnnotations({ dataDir, takes: (chat) => chats.imageLimits(chat) });
   const uat = createUat({ ...watched, chats, bugs, tools: readAgentTools(dataDir), gitCommand, shots });
   const knowledgeInbox = createKnowledgeInbox(watched);
-  const drafts = createDraftActions({ scan: watches.scan, now, lane, chats });
+  const drafts = createDraftActions({ scan: watches.read, now, lane, chats });
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
-  const changes = createFeatureChanges({ scan: watches.scan, now, lane, chats, gitCommand });
+  const changes = createFeatureChanges({ ...at, chats, gitCommand });
   // The Dev Lead's design review of a story's screenshots (STORY-73).
-  const design = createDesignReviews({ scan: watches.scan, now, lane, chats, busy });
+  const design = createDesignReviews({ ...at, chats, busy });
   const leads = (dir: string, story: string) =>
     chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : []));
-  const reports = createCardReport({ scan: watches.scan, now, lane, leads, proof: proof.capture, review: design });
+  const reports = createCardReport({ ...at, leads, proof: proof.capture, review: design });
   // What a story's session learned, handed in when it finishes (STORY-97).
   const handIns = createKnowledgeHandIn({ ...handInDisk, ...at, leads, knowledge, gitCommand });
   const agents = createServiceAgents({
@@ -247,7 +253,7 @@ export function createServices({
     copies,
     cards,
     drafts,
-    review: createDraftReview({ scan: watches.scan, now, lane, gitCommand, log }),
+    review: createDraftReview({ ...at, scan: watches.scan, gitCommand, log }),
     starts,
     spawns,
     stops,

@@ -29,6 +29,7 @@ export const SEND_BACK_MESSAGES = {
 export type { SendBackResult };
 
 export interface DraftActionDeps {
+  /** The scan both the send and the record decide on: the server's throws why the project can't be read (BUG-115). */
   scan: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. */

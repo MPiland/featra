@@ -17,6 +17,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface ProofServicesDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   lane: CardLane;
   /** The question is asked on a chat's question card. */
   chats: Pick<ChatManager, "askQuestion">;
@@ -31,12 +33,12 @@ export interface ProofServicesDeps {
 const noCapture: CapturePage = async () => ({ ok: false, error: NO_HOST });
 
 export function createProofServices(deps: ProofServicesDeps) {
-  const { scan, lane, chats, log, dataDir, capture, devServers, gitCommand } = deps;
+  const { scan, read, lane, chats, log, dataDir, capture, devServers, gitCommand } = deps;
   const settings = createProofSettings({ scan, dataDir });
   const servers = createDevServers(devServers);
-  const proofCapture = createProofCapture({ scan, lane, servers, capture: capture ?? noCapture, settings, log });
+  const proofCapture = createProofCapture({ scan, read, lane, servers, capture: capture ?? noCapture, settings, log });
   const question = createProofQuestion({ scan, chats, settings, log });
-  const browser = createBrowserPreview({ scan, git: createMergeGit(gitCommand), servers, settings, log });
+  const browser = createBrowserPreview({ scan, read, git: createMergeGit(gitCommand), servers, settings, log });
   // The card as the pane shows it: its proof notes, Preview, and whether the Browser pane can serve it.
   const shown = {
     ...proofCapture,

@@ -31,6 +31,8 @@ export interface AbandonWorld {
   stopped: string[];
   /** Each stop and retire, in the order the chat manager was asked. */
   order: string[];
+  /** Runs before each look at the project that Abandon decides on. */
+  onRead: (() => Promise<void>) | null;
   /** The time limits of what Abandon asks a remote by itself; the server's own by default. */
   limits: RemoteLimits | undefined;
   start: (options?: PrStartOptions) => Promise<void>;
@@ -54,6 +56,7 @@ export function abandonWorld(): AbandonWorld {
   beforeEach(() => {
     a.stopped = [];
     a.order = [];
+    a.onRead = null;
     a.limits = undefined;
   });
 
@@ -62,6 +65,10 @@ export function abandonWorld(): AbandonWorld {
     a.ending = w.ending;
     a.abandons = createStoryAbandon({
       scan: w.watches.scan,
+      read: async (dir) => {
+        await a.onRead?.();
+        return w.watches.read(dir);
+      },
       now: w.clock.now,
       settings: w.settings,
       chats: {

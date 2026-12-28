@@ -25,6 +25,8 @@ export const QUIT_WAIT_MS = 3000;
 
 export interface BrowserPreviewDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   git: MergeGit;
   servers: Pick<DevServers, "claim" | "release" | "running">;
   settings: Pick<ProofSettings, "command" | "install">;
@@ -65,7 +67,7 @@ export function servable(dir: string, scanned: Scan | null, view: CardView): boo
 }
 
 export function createBrowserPreview(deps: BrowserPreviewDeps) {
-  const { scan, git, servers, settings, log = () => {}, quitMs = QUIT_WAIT_MS } = deps;
+  const { scan, read = scan, git, servers, settings, log = () => {}, quitMs = QUIT_WAIT_MS } = deps;
   const run = deps.run ?? ((command: string, cwd: string) => runCommand(command, cwd, INSTALL_MS));
   const sessions = new Map<string, Session>();
   /** The checkout each running feature server runs in, by server: it goes when that server stops. */
@@ -124,7 +126,7 @@ export function createBrowserPreview(deps: BrowserPreviewDeps) {
   /** A new pane: where its server runs, with the checkout made and its install started when it needs one. */
   async function prepare(pane: string, dir: string, id: string, tie: BrowserTie): Promise<Session> {
     await sweep.swept(dir);
-    const scanned = await scan(dir);
+    const scanned = await read(dir);
     if (!scanned) throw new ApiError(PROOF_COPY.noBrowser(id));
     const config = scanned.collected.config;
     const command = await settings.command(dir, config);

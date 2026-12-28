@@ -30,6 +30,14 @@ export const STOP_MESSAGES = {
   notStopped: (id: string) => `${id} isn't stopped.`,
   idle: (id: string) => `${id} isn't running.`,
   running: (id: string) => `${id} is running.`,
+  /** Its turn was ended, but its card isn't marked, as the project can't be read or the card written; before why (BUG-115). */
+  unmarked: (id: string) => `${id}'s agent was stopped, but its card couldn't be marked. Send it a message to go on.`,
+  /** A story that never started: it left the queue, but its card isn't marked; before why (BUG-115). */
+  leftUnmarked: (id: string) => `${id} is no longer queued, but its card couldn't be marked. Start it again.`,
+  /** After `unmarked` or `leftUnmarked`, when the project's read never came back. */
+  noAnswer: "The project's cards took too long to read.",
+  /** What Merge, Resume and a message are told between the end of its turn and the mark. */
+  stopping: (id: string) => `${id} is being stopped. Try again in a moment.`,
   queued: (id: string) => `${id} is waiting for a slot.`,
   merged: (id: string) => `${id} is merged. Its session is history now.`,
 } as const;

@@ -12,17 +12,19 @@ import type { Scan } from "./work-scan.ts";
 
 export interface StoryHoldDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan Hold decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
 }
 
-export function createStoryHold({ scan: scanDir, now, lane = createCardLane() }: StoryHoldDeps) {
+export function createStoryHold({ scan: scanDir, read = scanDir, now, lane = createCardLane() }: StoryHoldDeps) {
   return {
     /** Holds story `id` (`held`) or lets it go; nothing is written when it already is. */
     hold: (dir: string, id: string, held: boolean): Promise<null> =>
       lane.exclusive(async () => {
-        const scan = await scanDir(dir);
+        const scan = await read(dir);
         const found = ownedIn(scan, id);
         const root = found?.root ?? null;
         const refusal =
