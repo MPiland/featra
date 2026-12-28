@@ -9,6 +9,7 @@ import { CHAT_MESSAGES, noticeMessage, RESUME_MESSAGE, type ChatEvent } from "@f
 import { createChatManager, type ChatManager } from "../src/chat-manager.ts";
 import { createClaudeProvider } from "../src/claude-provider.ts";
 import { needFolder } from "../src/folder-missing.ts";
+import { PLAIN } from "../src/plain-error.ts";
 import { createRoleRegistry } from "../src/role-registry.ts";
 import { fakeClaude, sdk } from "./fake-query.ts";
 import { missing, missingForAgent } from "./missing-folder.ts";
@@ -21,11 +22,13 @@ afterEach(() => {
 });
 
 function app(limit: () => Promise<number> = async () => 1) {
+  const logged: string[] = [];
   const claude = fakeClaude();
   const manager = createChatManager({
     providers: [createClaudeProvider(claude.deps)],
     roles: createRoleRegistry(),
     storyLimit: limit,
+    log: (message) => logged.push(message),
   });
   managers.push(manager);
   const story = (id: string, parent: string | null, prepare: () => Promise<never> | Promise<unknown>) =>
@@ -35,7 +38,7 @@ function app(limit: () => Promise<number> = async () => 1) {
       story: { id, parent, feature: "FEAT-2", featureTitle: "Delegation" },
       prepare: prepare as never,
     });
-  return { ...claude, manager, story };
+  return { ...claude, manager, story, logged };
 }
 
 const prepared = (first: string) => async () => ({ cwd: DIR, first, undo: async () => {} });
@@ -58,7 +61,7 @@ async function failsToStart(prepare: () => Promise<never>) {
   a.runs[0]!.say(sdk.init(), sdk.success("Done."));
   await until(() => seen.some((e) => e.type === "user"));
   expect(first.chat).toBeDefined();
-  return { seen, own };
+  return { seen, own, logged: a.logged };
 }
 
 describe("a queued story that fails to start", () => {
@@ -89,6 +92,22 @@ describe("a queued story that fails to start", () => {
     expect(own.filter((e) => e.type === "problem")).toEqual([
       { type: "problem", problem: { type: "failed", message: missing(gone) } },
     ]);
+  });
+});
+
+describe("a queued story the system stops (BUG-106)", () => {
+  it("says why in plain words in its chat and to its Dev Lead, and logs what the system said", async () => {
+    const path = join(tmpdir(), "featra-held");
+    const raw = `EBUSY: resource busy or locked, mkdir '${path}'`;
+    const { seen, own, logged } = await failsToStart(async () => {
+      throw Object.assign(new Error(raw), { code: "EBUSY", syscall: "mkdir", path });
+    });
+    const text = noticeMessage([{ story: "STORY-6", outcome: "failed", summary: PLAIN.held(path) }]);
+    expect(seen.filter((e) => e.type === "user")).toEqual([{ type: "user", text }]);
+    expect(own.filter((e) => e.type === "problem")).toEqual([
+      { type: "problem", problem: { type: "failed", message: PLAIN.held(path) } },
+    ]);
+    expect(logged).toContainEqual(expect.stringMatching(/^Story session \S+ did not start: EBUSY: resource busy/));
   });
 });
 

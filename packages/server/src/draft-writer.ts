@@ -11,7 +11,6 @@ import { dirname, join } from "node:path";
 import {
   cardFileName,
   CARDS_DIR,
-  errorMessage,
   MAIN,
   planDraft,
   serializeCard,
@@ -23,6 +22,7 @@ import { ApiError } from "./api-error.ts";
 import { writeAtomic } from "./card-actions.ts";
 import { createCardLane, createExclusive, isCollision, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
+import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface DraftWriterDeps {
@@ -126,7 +126,8 @@ export function createDraftWriter({ scan: scanDir, now, lane = createCardLane(),
       try {
         collided = await writeAll(jobs);
       } catch (err) {
-        throw err instanceof ApiError ? err : new ApiError(`Can't save the draft: ${errorMessage(err)}`);
+        const { message, detail } = plainError(err);
+        throw err instanceof ApiError ? err : new ApiError(`Can't save the draft: ${message}`, detail);
       }
       if (collided === null) {
         await scanDir(dir);

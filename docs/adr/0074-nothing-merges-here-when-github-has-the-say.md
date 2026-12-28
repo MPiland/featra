@@ -51,6 +51,11 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
   right branch goes on the card before any push. `git ls-remote` may take 1 minute and a push 30, as the project's own
   pre-push hook runs in it. Git may show no prompt and no sign-in window. After Create PR's click it may, so both may
   take 30 minutes then. The project's PRs are read meanwhile, and removing the project ends its pushes.
+- **A feature's branch deleted on GitHub isn't sent again by itself (BUG-109).** A PR Featra opens by itself needs its
+  base there, and pushes it only when it never was: git has no remote-tracking ref for it, it doesn't follow one there,
+  and Featra left no note in git's config that it sent it (`branch.<name>.featraSent`, the repository and the ref).
+  Otherwise the card says it's gone, and Create PR sends it. The upstream of such a branch is the user's: a push with
+  `-u` would change where their next plain push or pull goes, so Featra neither sets nor changes it.
 - **A failure waits longer each time (BUG-97).** After a try that opened no PR, the next for the same commit waits 1
   minute, then 2, 4 and so on up to 30, in memory only. A new commit, Create PR, the story leaving review or being
   put on hold, or GitHub becoming usable again starts afresh.

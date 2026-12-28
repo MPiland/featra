@@ -28,6 +28,7 @@ import {
 import type { CardLane } from "./card-lane.ts";
 import { landingOf, type Landing } from "./feature-landing.ts";
 import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
+import { runGit } from "./git-run.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -57,12 +58,18 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   const notes = new Map<string, string>();
   const opening = new Set<string>();
 
-  /** Pushes the feature's branch, never forced, and adopts or opens its PR into the base; the PR, or why not. */
-  async function openFor(dir: string, look: FeatureLook): Promise<FoundPr | string> {
+  /**
+   * Pushes the feature's branch, never forced, and adopts or opens its PR into the base; the PR, or why not. When Featra
+   * does so by itself (`own`), a branch that was on GitHub and isn't now isn't sent again (BUG-109).
+   */
+  async function openFor(dir: string, look: FeatureLook, own: boolean): Promise<FoundPr | string> {
     const remote = await readGithubRemote(dir, deps.gitCommand);
     if (remote === undefined) return PR_NOTES.remotes;
     if (!remote) return GITHUB_COPY.noRemote;
-    const pushed = await pushStory(look.top, remote, look.base, look.branch, deps);
+    const pushed = await pushStory(look.top, remote, look.base, look.branch, deps, {
+      keepGone: own ? [look.base, look.branch] : [],
+      feature: true,
+    });
     if (pushed !== null) return pushed;
     const pr =
       (await openPrFor(dir, { head: look.branch, base: look.base, repo: remote.repo }, deps)) ??
@@ -71,14 +78,17 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     return pr;
   }
 
-  /** Opens feature `id`'s PR as `look` has it, showing Opening meanwhile; its URL, or null with why on the card. */
-  async function open(dir: string, look: FeatureLook): Promise<string | null> {
+  /**
+   * Opens feature `id`'s PR as `look` has it, by itself (`own`) or on the user's click, showing Opening meanwhile; its
+   * URL, or null with why on the card.
+   */
+  async function open(dir: string, look: FeatureLook, own: boolean): Promise<string | null> {
     const key = keyOf(dir, look.card.id);
     opening.add(key);
     notes.delete(key);
     let pr: FoundPr | string;
     try {
-      pr = await openFor(dir, look);
+      pr = await openFor(dir, look, own);
     } catch (err) {
       pr = thrownNote(PR_NOTES.open, err, look.card.id, deps.log);
     }
@@ -111,6 +121,23 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     return pr;
   }
 
+  /**
+   * Whether Featra may open the PR of the feature `look` has by itself: no try failed yet, or it failed for a branch
+   * that was gone from GitHub and is there again (BUG-109).
+   */
+  async function mayOpen(dir: string, look: FeatureLook): Promise<boolean> {
+    const note = notes.get(keyOf(dir, look.card.id));
+    if (note === undefined) return true;
+    const branch = [look.base, look.branch].find((name) => note === PR_NOTES.gone(name));
+    const remote = branch === undefined ? null : await readGithubRemote(dir, deps.gitCommand);
+    if (!remote) return false;
+    const args = ["ls-remote", "--exit-code", remote.name, `refs/heads/${branch}`];
+    return runGit(deps.gitCommand ?? "git", look.top, args).then(
+      (r) => r.code === 0,
+      () => false,
+    );
+  }
+
   /** The branch feature `id`'s PR at `url` was merged into in place of the base, as last judged. */
   function elsewhereOf(dir: string, id: string, url: string | null): string | undefined {
     const last = read.get(keyOf(dir, id));
@@ -129,6 +156,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
 
   return {
     open,
+    mayOpen,
     record,
     readNow,
     landing,

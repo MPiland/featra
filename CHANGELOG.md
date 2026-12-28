@@ -75,6 +75,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - If you abandoned a story while signed out of GitHub, Featra could leave out of its warning commits that were only on a branch since deleted from GitHub. It now checks which branches are still there, and lists the commits if it can't tell. Commits that are already on main are no longer listed.
 - When a story's pull request goes into the wrong branch, the Dev Lead is now told to ask you to put it right, instead of being given your steps.
 - The Inbox could list what a merge on GitHub left behind twice, if you had two folders of the same repository open. It also went on saying a story's folder had uncommitted changes after you'd committed them, and could bring back an item that no longer applied.
+- When a draft couldn't be saved, approved or rejected, a story's session couldn't start, or a feature didn't merge after acceptance testing, the reason could be the system's own error text. Featra now says it in plain words, and the full text goes to the log without any passwords or tokens. If a rejected draft's cards couldn't be put back, it no longer says that nothing was changed.
+- When a feature's branch was deleted on GitHub, Featra sent it there again by itself with the next pull request or commit. It now leaves it deleted and says so on the card; Create PR sends it again and opens the pull request.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

@@ -5,6 +5,7 @@
  */
 import type * as FsPromises from "node:fs/promises";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/api-error.ts";
 import { writeAtomic } from "../src/atomic-write.ts";
 import { failedRun, GIT_BUSY } from "../src/git-run.ts";
 import { startServer } from "../src/ws-server.ts";
@@ -87,6 +88,29 @@ describe("a git that is busy (BUG-103)", () => {
       const answer = await socket.ask(request(1, "story.accept", { dir: "/repo", id: "STORY-1" }));
       expect(answer).toEqual({ id: 1, ok: false, error: `Couldn't finish Accept for STORY-1. ${GIT_BUSY}` });
       expect(logged).toContain(`story.accept failed: git commit failed: ${stderr}`);
+    } finally {
+      socket.close();
+      await server.close();
+    }
+  });
+});
+
+describe("a refusal with more for the log (BUG-106)", () => {
+  it("is logged without the sign-ins in what it says", async () => {
+    const logged: string[] = [];
+    const token = "test-token-0123456789";
+    const refusal = new ApiError("The hook at https://sam:hunter2@example.invalid/x says no.", "exit code 1");
+    const server = await startServer({
+      token,
+      api: () => Promise.reject(refusal),
+      log: (line) => void logged.push(line),
+    });
+    const socket = await connect(`${server.url}?token=${token}`);
+    try {
+      const said = "The hook at https://example.invalid/x says no.";
+      const answer = await socket.ask(request(1, "story.accept", { dir: "/repo", id: "STORY-1" }));
+      expect(answer).toEqual({ id: 1, ok: false, error: said });
+      expect(logged).toContain(`story.accept refused: ${said} (exit code 1)`);
     } finally {
       socket.close();
       await server.close();

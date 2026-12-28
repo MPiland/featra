@@ -5847,3 +5847,11 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   Featra never opens it by itself.
 - **An Accept already given stays.** The feature becomes Done only when main has the work, also when it gets there some
   other way.
+
+## 2026-12-27 — BUG-109: a branch the user deleted on GitHub
+
+- **Featra never sends a feature's branch again by itself once it was on GitHub and is gone from there.** The card says so,
+  and the user's click on Create PR sends it and opens the PR. A branch that was never on GitHub is still pushed for the
+  feature's first story PR.
+- **How it is told:** git's remote-tracking ref, the branch's upstream, or Featra's own note in git's config that it sent
+  the branch (`branch.<name>.featraSent`). Featra leaves the upstream of a feature's branch and its base to the user.
