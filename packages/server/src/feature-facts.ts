@@ -5,7 +5,7 @@
  * overwrite, and its checks at the commit its branch is at: CI on its PR, or the check command run here. Reading them
  * changes nothing on GitHub: a branch GitHub is behind on is pushed (`pushBehind`, never forced) by the periodic read
  * before it reads them, never by the read a merge makes. When the base has moved on, the Dev Lead leading the feature
- * is told once per base commit to merge it in with a merge commit, never a rebase.
+ * is told once per base commit to merge it in with a merge commit, never a rebase; not while its PR is queued on GitHub.
  */
 import {
   behindMessage,
@@ -20,10 +20,12 @@ import type { ChatManager } from "./chat-manager.ts";
 import { baseInTheWay } from "./feature-base.ts";
 import { leadOf } from "./feature-lead.ts";
 import type { FeatureChecksRunner } from "./feature-checks.ts";
+import type { Landing } from "./feature-landing.ts";
 import type { FeatureLook } from "./feature-look.ts";
-import { mergedFacts } from "./feature-seen.ts";
+import { landingFacts } from "./feature-seen.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { githubRemote } from "./github-detect.ts";
+import { prQueued } from "./github-merge.ts";
 import type { FoundPr, GithubPrDeps } from "./github-prs.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { MergeRoutes } from "./merge-route.ts";
@@ -33,7 +35,7 @@ export interface FeatureFactsDeps extends GithubPrDeps {
   git: MergeGit;
   chats: Pick<ChatManager, "notify" | "list">;
   checks: Pick<FeatureChecksRunner, "verdict" | "request">;
-  prs: Pick<FeaturePrs, "readNow">;
+  prs: Pick<FeaturePrs, "readNow" | "landing">;
   log: (message: string) => void;
 }
 
@@ -49,16 +51,9 @@ export interface Judged {
 
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
-/** The PR fact: closed, merged at the commit the branch is at here (landed) or without it (merged), else open. */
-function prState(pr: FoundPr | null, tip: string): "open" | "closed" | "merged" | "landed" {
-  if (pr?.status.state === "closed") return "closed";
-  if (pr?.status.state === "merged") return pr.head === tip ? "landed" : "merged";
-  return "open";
-}
-
 export function createFeatureFacts(deps: FeatureFactsDeps) {
   const { git, chats, checks, prs, log } = deps;
-  /** The base commit each feature's Dev Lead was last told about. */
+  /** What each feature's Dev Lead was last told of each outcome: the base commit it was about, or the notice itself. */
   const told = new Map<string, string>();
   /** What the log last said of each feature whose PR or checks couldn't be read: said again only when it changes. */
   const unread = new Map<string, string>();
@@ -76,13 +71,15 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     }
   }
 
-  /** Tells the feature's Dev Lead to merge the base in, once per commit the base is at, once the notice is posted. */
-  function tellBehind(dir: string, look: FeatureLook, baseTip: string, files: string[]) {
-    const key = keyOf(dir, look.card.id);
-    if (told.get(key) === baseTip) return;
-    const summary = behindMessage(look.branch, look.base, files);
-    if (tell(dir, look, { outcome: "behind main", summary })) told.set(key, baseTip);
+  /** Posts `notice` to the feature's Dev Lead, unless the last of its outcome it got was `about` the same. */
+  function tellOnce(dir: string, look: FeatureLook, notice: Omit<Notice, "story">, about = notice.summary) {
+    const key = `${keyOf(dir, look.card.id)}\0${notice.outcome}`;
+    if (told.get(key) !== about && tell(dir, look, notice)) told.set(key, about);
   }
+
+  /** Tells the feature's Dev Lead to merge the base in, once per commit the base is at, once the notice is posted. */
+  const tellBehind = (dir: string, look: FeatureLook, baseTip: string, files: string[]) =>
+    tellOnce(dir, look, { outcome: "behind main", summary: behindMessage(look.branch, look.base, files) }, baseTip);
 
   /** Logs what of feature `key` couldn't be read, unless the last read said the same. */
   function sayUnread(key: string, line: string) {
@@ -128,23 +125,39 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     return checks.verdict(dir, look.card.id, look.tip, look.config.checkCommand);
   }
 
+  /** Where feature `look`'s PR, just read as `pr`, stands for its base; not known while the remote isn't either. */
+  async function landing(dir: string, look: FeatureLook, pr: FoundPr): Promise<Landing> {
+    const remote = await githubRemote(dir, deps.gitCommand);
+    return remote ? prs.landing(dir, look, remote.name, pr) : { pr: "unread" };
+  }
+
   return {
+    landing,
+
     /** What Merge to main waits on, read fresh, with GitHub when `routes` says it is usable. Pushes nothing. */
     async factsOf(dir: string, look: FeatureLook, routes: MergeRoutes): Promise<Judged> {
       const remote = routes.usable ? await githubRemote(dir, deps.gitCommand) : null;
       // Usable, yet its remote can't be read now: not known, never local.
       const lost: MergeRoute | null = routes.usable && !remote ? { via: "none", need: "unchecked" } : null;
       const route = lost ?? routes.of(look.config, look.card.pr);
-      const pr = remote && look.card.pr ? await prs.readNow(dir, look.card.id, look.card.pr) : null;
-      const prFact = !remote ? null : !look.card.pr ? "none" : prState(pr, look.tip);
+      const found = remote && look.card.pr ? await prs.readNow(dir, look.card.id, look.card.pr) : null;
+      const at: Landing = remote && found ? await prs.landing(dir, look, remote.name, found) : { pr: "unread" };
+      // One GitHub said too little of is as one it didn't give: its checks say so.
+      const pr = at.pr === "unread" ? null : found;
+      const prFact = !remote ? null : !look.card.pr ? "none" : at.pr === "unread" ? "open" : at.pr;
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
-      // Merged on GitHub at the branch's commit: the base has it, and nothing else counts (no notice to merge it in).
-      if (prFact === "landed") return { facts: mergedFacts(look, true), tip: look.tip, baseTip: local, route };
+      // The base has it already, or its PR isn't for the base: nothing else counts (no notice to merge the base in).
+      if (at.pr === "landed" || at.pr === "elsewhere" || at.pr === "retargeted")
+        return { facts: landingFacts(look, at), tip: look.tip, baseTip: local, route };
       const baseTip = (remote ? await git.fetchTip(look.top, remote.name, look.base) : null) ?? local;
-      const behind = baseTip !== null && !(await git.isAncestor(look.top, baseTip, look.tip));
+      const moved = baseTip !== null && !(await git.isAncestor(look.top, baseTip, look.tip));
+      // A queued one GitHub brings together with the base itself, and a commit now would take it out (BUG-113).
+      const queued = moved && at.pr === "open" && pr ? await prQueued(dir, pr.url, deps) : false;
+      const behind = moved && queued !== true;
       const tree = behind && baseTip ? await git.mergeTree(look.top, baseTip, look.tip) : { tree: "" };
       const conflicts = "conflicts" in tree;
-      if (behind && baseTip) tellBehind(dir, look, baseTip, conflicts ? tree.conflicts : []);
+      // Not while GitHub doesn't say whether it is queued: the next read tells.
+      if (behind && baseTip && queued !== null) tellBehind(dir, look, baseTip, conflicts ? tree.conflicts : []);
       const there = remote ? await git.fetchTip(look.top, remote.name, look.branch) : null;
       const remoteAhead = there !== null && there !== look.tip && !(await git.isAncestor(look.top, there, look.tip));
       const busy = local ? await baseInTheWay(git, look, local, [look.tip, ...(baseTip ? [baseTip] : [])]) : [];
@@ -173,7 +186,7 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       if (pushed.code !== 0) log(`${look.branch} couldn't be pushed: ${pushed.stderr.trim()}`);
     },
 
-    tell,
+    tellOnce,
 
     forget(dir: string) {
       for (const kept of [told, unread])

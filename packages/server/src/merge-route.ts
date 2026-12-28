@@ -60,12 +60,12 @@ export class MergeWait extends ApiError {
 
 /**
  * A merge that waits for a folder: the story's own, in the middle of something (BUG-98), or one that is missing
- * (BUG-102) or only partly there (BUG-118). It isn't the story's own refusal (`StoryRefusal`): one would stand until another commit, and a merge that
- * is cancelled, or a folder that comes back, makes none. `forAgent` says it to an agent, and
- * `retrying` to a merge that is tried again, which says each reason once.
+ * (BUG-102) or only partly there (BUG-118). It isn't the story's own refusal (`StoryRefusal`): one would stand until
+ * another commit, and a merge that is cancelled, or a folder that comes back, makes none. `forAgent` says it to an agent,
+ * and `retrying` to a merge that is tried again, which says each reason once.
  */
 export class FolderWait extends MergeWait {
-  readonly forAgent: string;
+  override readonly forAgent: string;
   constructor(why: string, forAgent = why, retrying = why) {
     super(why, retrying);
     this.forAgent = forAgent;
@@ -74,12 +74,32 @@ export class FolderWait extends MergeWait {
 
 /**
  * A merge that waits for the story's open PR to go into its feature again, whose base someone changed on GitHub
- * (BUG-104). Like a folder's, it isn't the story's own refusal: changing the base back makes no commit.
+ * (BUG-104). Like a folder's, it isn't the story's own refusal: changing the base back makes no commit. `forAgent` is
+ * for the Dev Lead whose request_merge it stopped.
  */
-export class BaseWait extends MergeWait {}
+export class BaseWait extends MergeWait {
+  override readonly forAgent: string | null;
+  constructor(click: string, retrying = click, forAgent: string | null = null) {
+    super(click, retrying, false);
+    this.forAgent = forAgent;
+  }
+}
 
 /** A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). */
 export class GithubWait extends MergeWait {}
+
+/**
+ * GitHub took the merge, and what came of it isn't known (BUG-113). It may have merged, so nothing may be committed to
+ * the branch now: what the user approved is kept, and settles it once GitHub says.
+ */
+export class AskedWait extends GithubWait {}
+
+/** GitHub took the merge but hasn't made it, as behind a merge queue (BUG-113): looked at again at the next poll. */
+export class QueuedWait extends AskedWait {
+  constructor(click: string, retrying: string) {
+    super(click, retrying, false);
+  }
+}
 
 /** The merge waits on `need`. */
 export const githubNeeded = (need: GithubNeed) =>

@@ -95,9 +95,12 @@ export interface FeatureMergeFacts {
   conflicts: boolean;
   /**
    * Its PR on GitHub: none yet, open, closed, merged there without the commit the local branch is at, or `landed`:
-   * merged at that commit, and not settled yet (Featra settles it once the user approved it). Null in local mode.
+   * the base has its work, and it isn't settled yet (Featra settles it once the user approved it). `retargeted`: open,
+   * but going into another branch than the base; `elsewhere`: merged into one (BUG-113). Null in local mode.
    */
-  pr: "none" | "open" | "closed" | "merged" | "landed" | null;
+  pr: "none" | "open" | "closed" | "merged" | "landed" | "retargeted" | "elsewhere" | null;
+  /** The other branch a `retargeted` PR goes into, or an `elsewhere` one was merged into. */
+  prInto?: string;
   /** The feature branch on GitHub has commits the local one doesn't. */
   remoteAhead: boolean;
   /** The base's checkout has local changes the merge would overwrite, so it can't take the merge. */
@@ -113,6 +116,8 @@ export function featureMergeBlock(f: FeatureMergeFacts): string | null {
   // Merged on GitHub at the branch's commit: nothing else counts, the click only settles it.
   if (f.pr === "landed") return null;
   if (f.pr === "merged") return m.prMergedBehind;
+  if (f.pr === "elsewhere") return m.prElsewhere(f.prInto ?? "", f.base);
+  if (f.pr === "retargeted") return m.prBase(f.prInto ?? "", f.base);
   if (f.conflicts) return m.conflicts(f.base);
   if (f.behind) return m.behind(f.base);
   if (f.github) return GITHUB_NEEDS[f.github].waiting;

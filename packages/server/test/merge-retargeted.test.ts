@@ -5,7 +5,14 @@
  * faked.
  */
 import { afterEach, expect, it } from "vitest";
-import { isMerged, MERGE_MESSAGES, MERGE_RETRYING, notMergedOf, notMergedSummary } from "@featra/work-format";
+import {
+  isMerged,
+  MERGE_FOR_AGENT,
+  MERGE_MESSAGES,
+  MERGE_RETRYING,
+  notMergedOf,
+  notMergedSummary,
+} from "@featra/work-format";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { MINUTE } from "./manual-clock.ts";
 import { mergeOn } from "./bare-remote.ts";
@@ -137,7 +144,8 @@ it("tells the Dev Lead once where its PR went when that happens while auto-merge
     await settled(auto);
   }
   const why = MERGE_MESSAGES.prElsewhere("STORY-1", RELEASE);
-  expect(m.notices).toEqual([told(why)]);
+  // The lead is told to ask the user; the card keeps the user's own next step.
+  expect(m.notices).toEqual([told(MERGE_FOR_AGENT.prElsewhere("STORY-1", RELEASE))]);
   expect(notMergedOf(await w.read())?.reason).toBe(why);
   await untouched(feature);
   mergeOn(w.repo.git, w.remote, FEATURE_BRANCH, RELEASE);

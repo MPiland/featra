@@ -71,6 +71,8 @@ export const MERGE_MESSAGES = {
   /** Its PR went into another branch than its feature's (BUG-104). */
   prElsewhere: (id: string, branch: string) =>
     `${id}'s PR was merged into ${branch}, so its feature doesn't have the work. Create a PR into the feature first.`,
+  /** GitHub took the merge but hasn't made it, as behind a merge queue; it settles once GitHub has (BUG-113). */
+  prQueued: (id: string) => `GitHub hasn't merged ${id}'s PR yet. Featra finishes once it has.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */
   held: (id: string) => `${id} is held.`,
   targetBusy: (branch: string) => `${branch} has local changes in the way. Commit or stash them, then merge again.`,
@@ -87,6 +89,14 @@ export const MERGE_MESSAGES = {
     `${conflicts(files)} ${id}'s session ${told ? "was told, but" : "couldn't be told and"} its card couldn't be moved back.`,
   /** Why it couldn't be moved back, when there is no card to write. */
   cardGone: "The card or its folder isn't there any more.",
+} as const;
+
+/** The same for the Dev Lead, where the next step is the user's alone (BUG-104): it asks them, and doesn't take it. */
+export const MERGE_FOR_AGENT = {
+  prBase: (id: string, branch: string, into: string) =>
+    `${id}'s PR now goes into ${branch}. Ask the user to change its base on GitHub back to ${into}, then to merge again.`,
+  prElsewhere: (id: string, branch: string) =>
+    `${id}'s PR was merged into ${branch}, so its feature doesn't have the work. Ask the user to create a PR into the feature from the story's card.`,
 } as const;
 
 /** From review to Acceptance, or Done already: an accepted, Verified story can be Done before it merges. */

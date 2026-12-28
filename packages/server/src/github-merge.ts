@@ -4,8 +4,8 @@
  * unchecked work. The branch is deleted by Featra afterwards with git, not by `gh --delete-branch`, which also changes
  * local checkouts.
  */
-import { githubPrUrl } from "@featra/work-format";
-import { ghJson, runGh } from "./gh-run.ts";
+import { githubPrUrl, isRecord } from "@featra/work-format";
+import { ghJson, ghRead, runGh } from "./gh-run.ts";
 import { because, ghOptions, type GithubPrDeps } from "./github-prs.ts";
 
 /** What GitHub says of a PR's mergeability: `CONFLICTING` is a conflict; `UNKNOWN` while it is still working it out. */
@@ -18,6 +18,34 @@ export async function prMergeable(dir: string, url: string, deps: GithubPrDeps =
   const answer = await ghJson(dir, ["pr", "view", safe, "--json", "mergeable"], ghOptions(deps));
   const value = answer && typeof answer === "object" && "mergeable" in answer ? answer.mergeable : null;
   return value === "MERGEABLE" || value === "CONFLICTING" || value === "UNKNOWN" ? value : null;
+}
+
+const QUEUED = "query($url: URI!) { resource(url: $url) { ... on PullRequest { isInMergeQueue } } }";
+
+/** Whether `answer` says GitHub has no such field: one too old for merge queues. */
+const queueless = (answer: unknown) =>
+  isRecord(answer) &&
+  Array.isArray(answer.errors) &&
+  answer.errors.some((e) => isRecord(e) && isRecord(e.extensions) && e.extensions.code === "undefinedField");
+
+/**
+ * Whether the PR at `url` waits in a merge queue (BUG-113), which `gh pr view` doesn't say; null when GitHub didn't
+ * either. The query goes in on standard input: cmd.exe would read what is in it.
+ */
+export function prQueued(dir: string, url: string, deps: GithubPrDeps = {}): Promise<boolean | null> {
+  const safe = githubPrUrl(url);
+  if (!safe) return Promise.resolve(null);
+  const input = JSON.stringify({ query: QUEUED, variables: { url: safe } });
+  return ghRead(dir, ["api", "graphql", "--input", "-"], { ...ghOptions(deps), input }, ({ stdout }) => {
+    try {
+      const answer: unknown = JSON.parse(stdout);
+      if (queueless(answer)) return false;
+      const data = isRecord(answer) && isRecord(answer.data) ? answer.data.resource : null;
+      return isRecord(data) && typeof data.isInMergeQueue === "boolean" ? data.isInMergeQueue : null;
+    } catch {
+      return null;
+    }
+  });
 }
 
 /** What GitHub says when a PR's merge commit can't be made cleanly. */

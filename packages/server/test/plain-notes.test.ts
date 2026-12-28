@@ -7,6 +7,7 @@ describe("AC3: merge notes use the product's words", () => {
   it("says what to do without push, pull or check out", () => {
     const notes = [
       SETTLE_NOTES.feature("feature/1"),
+      SETTLE_NOTES.apart("main"),
       SETTLE_NOTES.ahead("main", 1),
       SETTLE_NOTES.ahead("main", 3),
       MERGE_NOTES.checkedOut("feature/1", "main"),

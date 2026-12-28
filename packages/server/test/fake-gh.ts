@@ -41,13 +41,15 @@ export interface FakePr {
   number: number;
   url: string;
   head: string;
-  /** Its head commit, where no `remote` has its branch (STORY-100), or the one it was closed at (BUG-97). */
+  /** Its head commit, where no `remote` has its branch (STORY-100), or the one it was closed or merged at (BUG-97, BUG-113). */
   headSha?: string;
   base?: string;
   title?: string;
   body?: string;
   state: "OPEN" | "CLOSED" | "MERGED";
   isDraft?: boolean;
+  /** It waits in the merge queue (BUG-113). */
+  queued?: boolean;
   /** `statusCheckRollup` as `gh pr view` gives it. */
   checks?: unknown[];
   /** The checks of each head commit, in place of `checks`: a new push starts with none, as on GitHub. */
@@ -111,8 +113,13 @@ export interface FakeGhState {
   headlessFrom?: number;
   /** `gh pr view` answers without the PR's base branch (BUG-104). */
   baseless?: boolean;
-  /** What changes as `gh pr merge` runs, before GitHub merges: the PR's base, or `viewFails` from then on (BUG-104). */
-  atMerge?: { base?: string; viewFails?: string };
+  /**
+   * What changes as `gh pr merge` runs, before GitHub merges: the PR's base, or `viewFails` from then on (BUG-104). When
+   * `queued`, the PR only joins the merge queue: nothing merges yet, though `gh` succeeds (BUG-113).
+   */
+  atMerge?: { base?: string; viewFails?: string; queued?: boolean };
+  /** GitHub has no merge queues, as an old GitHub Enterprise Server (BUG-113). */
+  queueless?: boolean;
   /** How long `gh pr view` takes to start, before the call is recorded (BUG-21). */
   viewStartDelayMs?: number;
   /** How long each `gh api` call takes to answer, as on a loaded CI runner (PR #140). */

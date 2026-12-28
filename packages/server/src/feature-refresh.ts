@@ -14,18 +14,22 @@ import {
   errorMessage,
   mergeStateOf,
   needPasses,
+  OUTSIDE_COPY,
+  PR_STAGE_COPY,
   uatMerges,
   type FeatureMergeFacts,
 } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
+import type { Landing } from "./feature-landing.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
 import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
-import { mergedFacts, seenOf } from "./feature-seen.ts";
+import { landingFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
-import { GithubWait, mergeRoutes } from "./merge-route.ts";
+import { MergeWait, mergeRoutes } from "./merge-route.ts";
+import type { OutsideMerges } from "./outside-merges.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
@@ -47,8 +51,10 @@ export interface FeatureRefreshDeps {
   settings: Pick<CheckSettings, "github" | "githubUse">;
   log: (message: string) => void;
   merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
-  prs: Pick<FeaturePrs, "open" | "record" | "readNow" | "noteOf">;
-  read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tell">;
+  prs: Pick<FeaturePrs, "open" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
+  read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tellOnce" | "landing">;
+  /** The Inbox's items of what merged on GitHub (BUG-113). */
+  outside?: Pick<OutsideMerges, "set" | "drop">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
   /** The facts last read, by `keyOf`. */
   facts: Map<string, FeatureMergeFacts>;
@@ -63,13 +69,14 @@ export interface FeatureRefreshDeps {
 
 export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   const { scan: scanDir, git, settings, log, merges, prs, read, approvals, facts, notes, usable, closed, push } = deps;
+  const { outside } = deps;
 
-  /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told what stays to do. */
-  async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean) {
-    const remains = await merges.merged(dir, look.card.id, url, approve);
+  /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told once what stays to do. */
+  async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean, also?: string) {
+    const remains = await merges.merged(dir, look.card.id, url, approve, also);
     if (remains.length === 0) return;
     for (const note of remains) log(`${look.card.id} merged on GitHub: ${note}`);
-    read.tell(dir, look, { outcome: "merged", summary: remains.join(" ") });
+    read.tellOnce(dir, look, { outcome: "merged", summary: remains.join(" ") });
   }
 
   /**
@@ -109,21 +116,44 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   const mergedNote = (key: string, look: FeatureLook) =>
     setNote(key, look.root && uatMerges(look.card) ? { merged: MERGE_NOTES.checkedOut(look.branch, look.base) } : null);
 
+  /** Says in the Inbox that feature `look`'s PR at `url` was merged into branch `into`, not into its base (BUG-113). */
+  const sayElsewhere = ({ scan, card, root, top, branch, base }: FeatureLook, dir: string, url: string, into: string) =>
+    outside?.set(dir, scan, card, {
+      folder: root ?? top,
+      branch,
+      notes: [PR_STAGE_COPY.featureElsewhere(into, base), OUTSIDE_COPY.elsewhereNext],
+      waits: true,
+      pr: url,
+    });
+
   /**
-   * Feature `look`'s PR merged on GitHub. At the commit its branch is at, it settles once the user accepted or approved
-   * it; until they do, it waits for Approve, saying so. At another commit, settling would leave the branch's later
-   * commits out of the base, every time: it waits, saying why. Whether what the review screen shows changed.
+   * Feature `look`'s PR merged on GitHub, or its base has its work otherwise. Once it has all of it, the feature settles
+   * when the user accepted or approved it; until they do, it waits for Approve, saying so. Merged at another commit,
+   * settling would leave the branch's later commits out of the base, every time; merged into another branch, all of them
+   * (BUG-113): it waits, saying why. Whether what the review screen shows changed.
    */
-  async function landed(dir: string, look: FeatureLook, url: string, head: string | null, accepted: boolean) {
+  async function landed(
+    dir: string,
+    look: FeatureLook,
+    url: string,
+    at: Extract<Landing, { pr: "landed" | "merged" | "elsewhere" }>,
+    accepted: boolean,
+  ) {
     const key = keyOf(dir, look.card.id);
-    const atTip = head === look.tip;
-    if (atTip && (accepted || (await approvals.has(dir, look.scan, look.card.id)))) {
-      await settleOutside(dir, look, url, !accepted);
+    if (at.pr === "elsewhere") {
+      await sayElsewhere(look, dir, url, at.into);
+      const cleared = setNote(key, null);
+      return keep(key, landingFacts(look, at)) || cleared;
+    }
+    // What the Inbox said of another branch isn't so any more.
+    if (at.pr === "landed" && facts.get(key)?.pr !== "landed") await outside?.drop(dir, look.scan, look.card.id);
+    if (at.pr === "landed" && (accepted || (await approvals.has(dir, look.scan, look.card.id)))) {
+      await settleOutside(dir, look, url, !accepted, at.also);
       facts.delete(key);
       mergedNote(key, look);
       return true;
     }
-    return keep(key, mergedFacts(look, atTip));
+    return keep(key, landingFacts(look, at));
   }
 
   /**
@@ -138,7 +168,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       setNote(key, remains.length ? { merged: remains.join(" ") } : null);
       return "merged";
     } catch (err) {
-      const waits = err instanceof GithubWait ? err : null;
+      const waits = err instanceof MergeWait ? err : null;
       const why = waits ? waits.retrying : errorMessage(err);
       if (setNote(key, { error: why })) log(`${id} didn't merge after UAT: ${why}`);
       return waits?.passes ? "unread" : "failed";
@@ -169,8 +199,10 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       // GitHub's merge first: a pull of the base afterwards puts the branch in its history, and it still settles.
       const pr = use && found.card.pr ? await prs.readNow(dir, id, found.card.pr) : null;
       if (closed()) return;
-      if (pr?.status.state === "merged") {
-        changed = (await landed(dir, found, pr.url, pr.head, accepted)) || changed;
+      const at = pr ? await read.landing(dir, found, pr) : null;
+      if (closed()) return;
+      if (pr && (at?.pr === "landed" || at?.pr === "merged" || at?.pr === "elsewhere")) {
+        changed = (await landed(dir, found, pr.url, at, accepted)) || changed;
         continue;
       }
       // Merged already, with its branch still checked out: its cards stay there until it isn't (merge's note).
@@ -197,7 +229,9 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       const note = notes.get(key);
       // The merge reads GitHub again itself, so it can fail to there too.
       const waits = next.github !== undefined && needPasses(next.github);
-      unread ||= checksUnknown(next.checks) || waits || outcome === "unread";
+      // Its merge just went into another branch: read again soon, so the Inbox says so too.
+      const went = outcome === "failed" && prs.elsewhereOf(dir, id, look.card.pr) !== undefined;
+      unread ||= checksUnknown(next.checks) || waits || went || outcome === "unread";
       changed = keep(key, next) || JSON.stringify(note ?? null) !== before || changed;
     }
     if (changed) await push(dir);

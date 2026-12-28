@@ -118,7 +118,7 @@ describe("a bug Done on this computer's verdict", () => {
 
   it("isn't read from CI nor reopened once its feature's PR merged on GitHub, until a PR from its branch is open again", async () => {
     const { bug, own } = await doneHere("Lost scroll", "scroll.txt");
-    const merged = { number: 3, url: `https://github.com/${REPO}/pull/3`, head: b.feature, headSha: own };
+    const merged = { number: 3, url: `https://github.com/${REPO}/pull/3`, head: b.feature, headSha: own, base: "main" };
     // The feature's PR, with the fix in it, merged on GitHub; CI failed the fix.
     await gh.change((s) => {
       s.prs = [{ ...merged, state: "MERGED" }];
@@ -147,6 +147,21 @@ describe("a bug Done on this computer's verdict", () => {
         { ...merged, number: 4, url: `https://github.com/${REPO}/pull/4`, state: "OPEN" },
       ];
       s.commitPulls = { [own]: [3, 4] };
+    });
+    await w.until(async () => {
+      if (armed()) await passes();
+      return reopened(bug).length > 0;
+    });
+    expect(ciVerdict(b.onBranch(bug))).toBe(true);
+  });
+
+  it("is still read from CI when its feature's PR was merged into another branch than main (BUG-113)", async () => {
+    const { bug, own } = await doneHere("Lost zoom", "zoom.txt");
+    const url = `https://github.com/${REPO}/pull/5`;
+    await gh.change((s) => {
+      s.prs = [{ number: 5, url, head: b.feature, headSha: own, base: "release/1", state: "MERGED" }];
+      s.commitPulls = { [own]: [5] };
+      s.commitChecks = { [own]: failing };
     });
     await w.until(async () => {
       if (armed()) await passes();
