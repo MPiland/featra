@@ -33,14 +33,18 @@ async function eachOf<T extends { path: string }>(files: readonly T[], work: (fi
   });
 }
 
+/** Each of `errs` once, as `of` words it. */
+export const reasonsSaid = (errs: readonly unknown[], of: (err: unknown) => string) =>
+  [...new Set(errs.map(of))].join(" ");
+
 /** Every card in `unrestored`, then each reason once, as `of` words it: first why it all began, when that is given. */
 export function unrestoredSaid(
   unrestored: readonly Unrestored[],
   of: (err: unknown) => string,
   ...began: unknown[]
 ): string {
-  const reasons = new Set([...began, ...unrestored.map((u) => u.err)].map(of));
-  return [`${unrestored.map((u) => u.path).join(", ")}.`, ...reasons].join(" ");
+  const reasons = reasonsSaid([...began, ...unrestored.map((u) => u.err)], of);
+  return `${unrestored.map((u) => u.path).join(", ")}. ${reasons}`;
 }
 
 /**
@@ -85,18 +89,17 @@ export async function restoreDraft(
 
 /**
  * Deletes `files`, all or none: when one can't be, those it deleted are written again, unless another program wrote one
- * since. What stopped it, and the files that didn't go back; null once all are deleted.
+ * since. Why each that stopped it couldn't be, and the files that didn't go back; null once all are deleted.
  */
 export async function deleteDraft(
   files: readonly Pick<Touched, "path" | "file" | "bytes">[],
   write: (file: string, text: string | Buffer) => Promise<void>,
-): Promise<{ err: unknown; unrestored: Unrestored[] } | null> {
+): Promise<{ errs: unknown[]; unrestored: Unrestored[] } | null> {
   const kept = await eachOf(files, ({ file }) => rm(file));
-  const first = kept[0];
-  if (!first) return null;
+  if (kept.length === 0) return null;
   const deleted = files.filter(({ path }) => !kept.some((k) => k.path === path));
   const unrestored = await eachOf(deleted, async ({ file, bytes }) => {
     if ((await onDisk(file)) === null) await write(file, bytes);
   });
-  return { err: first.err, unrestored };
+  return { errs: kept.map((k) => k.err), unrestored };
 }

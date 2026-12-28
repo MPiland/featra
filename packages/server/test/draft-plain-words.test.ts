@@ -72,12 +72,12 @@ describe("a draft that can't be approved (BUG-106)", () => {
   });
 });
 
-/** A git whose list of the draft's files is where another program deletes STORY's card. */
+/** A git whose list of the draft's files is where another program deletes `gone`, cards of the draft. */
 const deletedMeanwhile =
-  (file: string): typeof runGit =>
+  (...gone: string[]): typeof runGit =>
   async (command, dir, args, options) => {
     const r = await runGit(command, dir, args, options);
-    if (args[0] === "ls-files") rmSync(file);
+    if (args[0] === "ls-files") for (const file of gone) rmSync(file);
     return r;
   };
 
@@ -93,6 +93,16 @@ describe("a draft that can't be rejected (BUG-106)", () => {
     expect(await f.files()).toEqual(others);
     expect((await f.read(feature)).status).toBe("draft");
     expect(existsSync(file)).toBe(false);
+  });
+
+  it("names every card that couldn't be deleted", async () => {
+    const { feature, stories } = await f.writer.draft(f.repo.main, "chat-1", input);
+    const gone = await Promise.all(stories.map(pathOf));
+    expect(gone.length).toBeGreaterThan(1);
+    const { review } = reviewWith({ gitRun: deletedMeanwhile(...gone) });
+    const failure = await failureOf(review.reject(f.repo.main, feature));
+    expect(failure?.message).toBe(REVIEW_MESSAGES.reject(feature, gone.map(PLAIN.gone).join(" ")));
+    for (const file of gone) expect(failure?.detail).toContain(basename(file));
   });
 
   it("never says that nothing was changed when a card couldn't be put back", async () => {

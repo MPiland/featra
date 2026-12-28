@@ -72,12 +72,26 @@ async function says(gitCommand: string, dir: string, ...args: string[]): Promise
 }
 
 /**
- * Featra's own word in git's config that it sent `branch`, and to which repository. It outlives a `fetch --prune`, a
- * restart and another name for the remote, and leaves the upstream to the user. Git moves a branch's settings along when
- * it's renamed, so the value names the branch too: the new name was never sent.
+ * Featra's own word in git's config that it sent `branch`, or saw it, and to which repository. It outlives a
+ * `fetch --prune`, a restart and another name for the remote, and leaves the upstream to the user. Git moves a branch's
+ * settings along when it's renamed, so the value names the branch too: the new name was never sent.
  */
 const sentKey = (branch: string) => `branch.${branch}.featraSent`;
 const sentTo = (repo: string, branch: string) => `${repo.toLowerCase()}:refs/heads/${branch}`;
+
+/** Notes that `branch` is on `remote`, over any other note there, even several. One that can't be written is logged. */
+async function noteSent(
+  dir: string,
+  { repo }: GithubRemote,
+  branch: string,
+  gitCommand: string,
+  log: GithubPrDeps["log"],
+) {
+  const [key, value] = [sentKey(branch), sentTo(repo, branch)];
+  if ((await says(gitCommand, dir, "config", "--get-all", key)) === value) return;
+  const kept = await runGit(gitCommand, dir, ["config", "--replace-all", key, value]);
+  if (kept.code !== 0) log?.(`Couldn't note that ${branch} is on GitHub: ${withoutSignIns(kept.stderr.trim())}`);
+}
 
 /** Whether git here knows that `branch` was on the remote: it read it there, follows it there, or Featra sent it. */
 async function wasThere(dir: string, { name, repo }: GithubRemote, branch: string, gitCommand: string) {
@@ -120,6 +134,9 @@ export async function pushStory(
   // Each line is a commit, a tab and the ref at it.
   const there = new Map<string | undefined, string | undefined>();
   for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
+  // Seen there now: the note is for a later look, also for a branch Featra didn't send itself.
+  for (const name of [base, feature ? branch : null])
+    if (name && there.has(`refs/heads/${name}`)) await noteSent(worktree, remote, name, gitCommand, log);
   for (const name of keepGone) {
     if (!there.has(`refs/heads/${name}`) && (await wasThere(worktree, remote, name, gitCommand)))
       return PR_NOTES.gone(name);
@@ -130,9 +147,7 @@ export async function pushStory(
     const spec = `refs/heads/${name}:refs/heads/${name}`;
     const pushed = await remotely(worktree, ["push", ...(follow ? ["-u"] : []), remote.name, spec]);
     if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, name, log, pushed.stdout);
-    if (own) return null;
-    const kept = await runGit(gitCommand, worktree, ["config", sentKey(name), sentTo(remote.repo, name)]);
-    if (kept.code !== 0) log?.(`Couldn't note that ${name} was sent to GitHub: ${withoutSignIns(kept.stderr.trim())}`);
+    if (!own) await noteSent(worktree, remote, name, gitCommand, log);
     return null;
   };
   if (base && !there.has(`refs/heads/${base}`)) {

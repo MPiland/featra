@@ -39,7 +39,7 @@ describe("a draft whose deletion stops halfway", () => {
     other.act = () => writeFile(two, "theirs");
 
     const failed = await deleteDraft(files, writeFile);
-    expect(failed).toEqual({ err: expect.objectContaining({ code: "ENOENT" }), unrestored: [] });
+    expect(failed).toEqual({ errs: [expect.objectContaining({ code: "ENOENT" })], unrestored: [] });
     expect(await readFile(one, "utf8")).toBe("one.md as it was");
     expect(await readFile(two, "utf8")).toBe("theirs");
   });

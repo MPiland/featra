@@ -31,7 +31,7 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { commitFiles } from "./checkout-commit.ts";
 import { OPERATIONS, readCheckout } from "./checkout-read.ts";
 import { locationKey } from "./collect.ts";
-import { deleteDraft, restoreDraft, unrestoredSaid, type Touched } from "./draft-restore.ts";
+import { deleteDraft, reasonsSaid, restoreDraft, unrestoredSaid, type Touched } from "./draft-restore.ts";
 import {
   GIT_BUSY,
   GitBusy,
@@ -259,11 +259,11 @@ export function createDraftReview({
     if (tracked.size) throw new ApiError(REVIEW_MESSAGES.tracked(id, [...tracked]));
     const failed = await deleteDraft(files, write);
     if (failed) {
-      const { err, unrestored } = failed;
+      const { errs, unrestored } = failed;
       const said = (of: (e: unknown) => string) =>
         unrestored.length === 0
-          ? REVIEW_MESSAGES.reject(id, of(err))
-          : REVIEW_MESSAGES.rejectAndRestore(id, unrestoredSaid(unrestored, of, err));
+          ? REVIEW_MESSAGES.reject(id, reasonsSaid(errs, of))
+          : REVIEW_MESSAGES.rejectAndRestore(id, unrestoredSaid(unrestored, of, ...errs));
       throw new ApiError(
         said((e) => plainError(e).message),
         said(loggedError),

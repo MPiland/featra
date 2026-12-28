@@ -54,15 +54,22 @@ It does so too when the user deleted the branch on GitHub, and with story PRs op
   4. `pushBehind` (`feature-facts.ts`), when a feature with a PR has new commits. Unchanged: it pushes only a branch it
      has just seen on GitHub.
 - A branch was on GitHub when git still has its remote-tracking ref, when it follows one there, or when Featra noted that
-  it sent it: `branch.<name>.featraSent` in the repository's git config, `<owner>/<repo>:refs/heads/<name>`. Git deletes
-  the note with the branch. It outlives a prune and another name for the remote.
+  it sent it or saw it there: `branch.<name>.featraSent` in the repository's git config,
+  `<owner>/<repo>:refs/heads/<name>`. Git deletes the note with the branch. It outlives a prune and another name for the
+  remote. Featra looks when it opens a PR: a story's for its feature's branch, a feature's for its own and its base.
 - Featra never sets or changes the upstream of a feature's branch or its base: that is the user's. A story's branch gets
   one when it has none, as before.
 - A finished feature whose PR waited for a branch gone from GitHub opens it by itself once the branch is back there.
 - **Limits:**
-  - A clone with none of these signs sends the branch back once: another computer's, or one where an earlier Featra sent
-    it and a prune came since. So does a repository renamed on GitHub, once a prune came too.
+  - With none of these signs, Featra sends the branch back once. That is so in a clone on another computer, and after a
+    prune (`git fetch --prune`) in these cases:
+    - The user, or an earlier Featra, sent the branch and it has no upstream there, and this Featra opened no PR for it
+      between then and its deletion.
+    - The branch was deleted here and made again: git deleted the note with it.
+    - Git's config was locked when Featra sent the branch, and it opened no other PR for it before its deletion. The log
+      says that the note couldn't be written.
+    - The repository was renamed on GitHub.
   - A new, empty repository under the same remote name looks like the old one with its branches deleted, as git keeps the
     old tracking refs. The feature's branch then waits for one click on Create PR.
 - BUG-117 has what the review of PR #198 left.
-- Tests: `feature-branch-gone.test.ts`.
+- Tests: `feature-branch-gone.test.ts`, `sent-branches.test.ts`, `feature-pr-tries.test.ts`.
