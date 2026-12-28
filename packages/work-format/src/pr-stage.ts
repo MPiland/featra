@@ -16,6 +16,9 @@ export const PR_STAGE_COPY = {
   mergedOutside: "The PR was merged outside Featra; the story isn't merged here yet.",
   /** Someone changed its base on GitHub (BUG-104). */
   mergedElsewhere: (branch: string) => `The PR was merged into ${branch}, so its feature doesn't have the work.`,
+  /** The same of a feature's PR, which goes into the project's `base` (BUG-113). */
+  featureElsewhere: (branch: string, base: string) =>
+    `The PR was merged into ${branch}, so ${base} doesn't have the work.`,
   closedUnmerged: "The PR was closed without merging.",
   closedMerged: "The PR was closed; the story was merged in Featra.",
   openCancelled: "The story is cancelled, but its PR is still open.",

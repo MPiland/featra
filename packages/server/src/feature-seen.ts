@@ -5,6 +5,7 @@
 import { acceptedFeature, finishedFeature, type FeatureMergeFacts } from "@featra/work-format";
 import { locationKey } from "./collect.ts";
 import { acceptRefusal } from "./feature-accept.ts";
+import type { Landing } from "./feature-landing.ts";
 import type { FeatureLook } from "./feature-look.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -35,16 +36,20 @@ export const unfinished = (look: FeatureLook): string | null =>
   acceptedFeature(look.card) ? null : acceptRefusal(look.scan, look.card.id);
 
 /**
- * Facts of a feature whose PR merged on GitHub: at the commit its branch is at here (`atTip`), it landed, and the click
- * finishes it; else it waits, saying it merged without this computer's latest commits.
+ * Facts of a feature whose PR alone decides: landed, so the click finishes it; or it waits, as its PR was merged without
+ * this computer's latest commits, was merged into another branch, or goes into one (BUG-113).
  */
-export const mergedFacts = (look: FeatureLook, atTip: boolean): FeatureMergeFacts => ({
+export const landingFacts = (
+  look: FeatureLook,
+  at: Extract<Landing, { pr: "landed" | "merged" | "elsewhere" | "retargeted" }>,
+): FeatureMergeFacts => ({
   base: look.base,
   branch: look.branch,
   behind: false,
   conflicts: false,
-  pr: atTip ? "landed" : "merged",
+  pr: at.pr,
+  ...("into" in at ? { prInto: at.into } : {}),
   remoteAhead: false,
   baseBusy: false,
-  checks: atTip ? "passed" : "pending",
+  checks: at.pr === "landed" ? "passed" : "pending",
 });

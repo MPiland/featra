@@ -34,6 +34,7 @@ import type { ChatManager } from "./chat-manager.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import { closePr } from "./github-merge.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
+import type { RemoteLimits } from "./git-remote.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit, REMOVE_NOTES } from "./merge-git.ts";
 import { aheadNote, featureBranchOf } from "./merge-settle.ts";
@@ -58,6 +59,8 @@ export interface StoryAbandonDeps extends GithubPrDeps {
   write?: (file: string, text: string) => Promise<void>;
   /** The platform's git, which a test may stand in for. */
   gitRun?: typeof runGit;
+  /** The time limits of what Featra asks a remote by itself (git-remote.ts). */
+  limits?: RemoteLimits;
 }
 
 /** The story as `check` read it: the warning, and what `abandon` acts on. */
@@ -76,8 +79,8 @@ interface Look {
   copies: RemoteCopy[];
   kept: string[];
   feature: string | null;
-  /** The branch its PR goes or went into, when that isn't the feature's (BUG-104). */
-  base: string | null;
+  /** The branch its PR goes or went into, when that isn't the feature's (BUG-104); undefined when not known (BUG-114). */
+  base: string | null | undefined;
   /** The commits in its folder on no branch, when git took the folder off the story's; null when it is on it. */
   made: string[] | null;
   /** The unsaved work in repositories and worktrees inside its folder, which goes with it. */
@@ -91,7 +94,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   const lane = deps.lane ?? createCardLane();
   const ending = deps.ending ?? createStoryEnding();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
-  const branches = createAbandonGit(git);
+  const branches = createAbandonGit(git, deps);
 
   /**
    * The open PR Abandon closes, or the one it leaves as it is, since GitHub is known not to be usable: the user is told
@@ -108,11 +111,11 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     if (!url) return { pr: null, prLeft: null, base: null };
     const use = await settings.githubUse(dir);
     if (use.unknown) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    if (!use.usable) return { pr: null, prLeft: url, base: null };
+    if (!use.usable) return { pr: null, prLeft: url, base: undefined };
     const pr = await readPrAt(dir, url, deps);
     if (!pr) throw new ApiError(ABANDON_MESSAGES.noPr(id));
-    const base = pr.base === undefined || pr.base === feature ? null : pr.base;
-    if (pr.status.state === "merged" && base === null) throw new ApiError(ABANDON_MESSAGES.merged(id));
+    const base = pr.base === feature ? null : pr.base;
+    if (pr.status.state === "merged" && !base) throw new ApiError(ABANDON_MESSAGES.merged(id));
     return { pr: pr.status.state === "open" ? pr.url : null, prLeft: null, base };
   }
 
@@ -144,7 +147,8 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     const { pr, prLeft, base } = before
       ? { pr: null, prLeft: null, base: before.base }
       : await prOf(dir, id, card.pr, feature);
-    const lost = tip && branch ? await branches.unpushed(top, tip, branch, feature, base) : none;
+    const lost =
+      tip && branch ? await branches.unpushed(top, tip, branch, feature, base, scan.collected.git.baseBranch) : none;
     const remote = branch ? await branches.remoteCopies(top, branch, tip) : { deletable: [], kept: [] };
     const shown = branch !== null && (tip !== null || remote.deletable.length > 0 || folder) ? branch : null;
     const local = digest([folder, files, nested, made.shas, lost.shas, tip, remote.deletable, remote.kept]);

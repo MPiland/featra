@@ -98,3 +98,22 @@ describe("a story's card never contradicts its PR (STORY-79)", () => {
     expect(out.epics[0]?.features[0]?.stories[0]?.prStatus).toEqual(pr("merged"));
   });
 });
+
+describe("a feature's card whose PR was merged into another branch than main (BUG-113)", () => {
+  const went = { ...cardPr("merged"), create: true, elsewhere: "release/1" };
+  const seen = (status: "active" | "done") => {
+    const card = { ...feature("FEAT-2", status), pr: "https://github.com/o/r/pull/4" };
+    const source = { card, owner: worktree, shownFrom: worktree, path: "x.md" };
+    return buildCardView(source, true, { config, cards: [card] }, undefined, went).prState;
+  };
+
+  it("names the branch, as main doesn't have the work", () => {
+    expect(seen("active")?.stageNote).toBe("The PR was merged into release/1, so main doesn't have the work.");
+    expect(seen("active")?.status?.elsewhere).toBe("release/1");
+  });
+
+  it("says nothing of it once the feature is Done", () => {
+    expect(seen("done")?.stageNote).toBeUndefined();
+    expect(seen("done")?.status?.elsewhere).toBeUndefined();
+  });
+});

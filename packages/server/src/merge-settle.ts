@@ -44,6 +44,9 @@ export interface Settled extends MergeResult {
 
 export const SETTLE_NOTES = {
   feature: (branch: string) => `${branch} couldn't take the card. Bring it up to date with GitHub, then merge again.`,
+  /** The same of a feature's base, which Featra settles by itself once it can (BUG-113). */
+  apart: (branch: string) =>
+    `${branch} couldn't take the card. Bring it up to date with GitHub; Featra then marks the feature Done.`,
   ahead: (branch: string, commits: number) =>
     `${branch} has ${commits === 1 ? "one commit" : `${commits} commits`} GitHub doesn't have yet; send ${commits === 1 ? "it" : "them"} to GitHub.`,
 } as const;
@@ -77,9 +80,17 @@ export function featureBranchOf(scan: Scan | null, card: Card | undefined): stri
 export const cardMessage = (id: string, into: string) => `${id}: merged into ${into}`;
 
 /**
+ * Why a branch didn't take a merged card: it and GitHub's copy conflict (`apart`), its folder is `missing`, as `note`
+ * says, or `later`, as when GitHub is out of reach or a local change is in the way of `commit`, its new one.
+ */
+export type NotTaken = { why: "apart" } | { why: "missing"; note: string } | { why: "later"; commit?: string };
+
+/**
  * Commits a merged card onto the local branch `into`, on top of `into` as GitHub has it now (which has the PR's merge
  * commit): a story's card on its feature branch (STORY-12), a feature's on main (STORY-14). How far ahead of GitHub that
- * leaves it (null when git couldn't count), else why not; nothing changes then.
+ * leaves it (null when git couldn't count), else why not; nothing changes then. `also` is a commit of the feature's
+ * branch to have in its history too, its card's last, when `into` got all of its work but that (BUG-113). None of its
+ * files are merged in: a squash merge has them in other commits, and what was reverted since must stay so.
  */
 export async function cardOnBranch(
   git: MergeGit,
@@ -87,26 +98,33 @@ export async function cardOnBranch(
   remote: string,
   into: string,
   card: { path: string; text: string; id: string },
-): Promise<string | { ahead: number | null }> {
+  also?: string,
+): Promise<NotTaken | { ahead: number | null }> {
   const remoteTip = await git.fetchTip(top, remote, into);
   const local = await git.commitOf(top, `refs/heads/${into}`);
-  if (!remoteTip || !local) return SETTLE_NOTES.feature(into);
+  if (!remoteTip || !local) return { why: "later" };
+  const message = cardMessage(card.id, into);
+  const commit = (parents: string[], historyOnly = false) =>
+    git.mergeCommit(top, { parents, historyOnly, path: card.path, text: card.text, message });
   const parents = (await git.isAncestor(top, local, remoteTip))
     ? [remoteTip]
     : (await git.isAncestor(top, remoteTip, local))
       ? [local]
       : [local, remoteTip];
-  const message = cardMessage(card.id, into);
-  const made = await git.mergeCommit(top, { parents, path: card.path, text: card.text, message });
-  if ("conflicts" in made) return SETTLE_NOTES.feature(into);
+  // `into` alone needs no merge of its own before `also`.
+  const [only, theirs] = parents;
+  let made = also !== undefined && only && !theirs ? { commit: only } : await commit(parents);
+  if (also !== undefined && !("conflicts" in made)) made = await commit([made.commit, also], true);
+  if ("conflicts" in made) return { why: "apart" };
+  const { commit: tip } = made;
   // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34);
   // so is a missing folder, which is named (BUG-102).
-  const why = await busyAs(git.publish(top, into, made.commit, local), false).catch((err: unknown) => {
+  const why = await busyAs(git.publish(top, into, tip, local), false).catch((err: unknown) => {
     if (err instanceof FolderMissing) return err.message;
     throw err;
   });
-  if (why !== true) return why || SETTLE_NOTES.feature(into);
-  const ahead = await git.git(top, ["rev-list", "--count", `${remoteTip}..${made.commit}`]);
+  if (why !== true) return why ? { why: "missing", note: why } : { why: "later", commit: tip };
+  const ahead = await git.git(top, ["rev-list", "--count", `${remoteTip}..${tip}`]);
   const commits = Number(ahead.stdout.trim());
   return { ahead: ahead.code === 0 && commits > 0 ? commits : null };
 }
@@ -141,7 +159,8 @@ export function createMergeSettle(deps: MergeSettleDeps) {
         // The card is written only once the feature branch has it: until then the story reads as not merged yet.
         const merged = { path, text, id };
         const made = await step("committing its card", () => cardOnBranch(git, top, remote.name, into, merged));
-        if (typeof made === "string") return { remains: [made], left: null };
+        if ("why" in made)
+          return { remains: [made.why === "missing" ? made.note : SETTLE_NOTES.feature(into)], left: null };
         if (made.ahead !== null) ahead.push(SETTLE_NOTES.ahead(into, made.ahead));
       }
       await step("writing its card", () => write(fileIn(root, path), text));

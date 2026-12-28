@@ -51,11 +51,12 @@ export interface PlanDeps extends GithubPrDeps {
 const local = (where: string): Plan => ({ where, ci: null });
 
 /**
- * Whether `feature`'s PR merged on GitHub, among the PRs that include a commit: one merged from that branch, and none
- * from it open again (a branch reused after its merge is open once more).
+ * Whether `feature`'s PR merged into `base` on GitHub, among the PRs that include a commit: one merged from that branch
+ * into the base, not into another branch (BUG-113), and none from it open again (a branch reused after its merge is open once more).
  */
-const landedFrom = (prs: PrWith[], feature: string) =>
-  prs.some((pr) => pr.merged && pr.branch === feature) && !prs.some((pr) => pr.open && pr.branch === feature);
+const landedFrom = (prs: PrWith[], feature: string, base: string) =>
+  prs.some((pr) => pr.merged && pr.branch === feature && pr.base === base) &&
+  !prs.some((pr) => pr.open && pr.branch === feature);
 
 /**
  * Where bug checks run for `own` (ADR 0068): in CI only once a PR includes it and CI has reported on it or on a later
@@ -79,7 +80,7 @@ export async function planFor(
   if (prs === null) return local(BUG_CHECKS_COPY.ciUnread);
   // GitHub doesn't have the commit yet: no PR includes it, and nothing more is asked about it.
   if (prs === "missing" || prs.length === 0) return local(BUG_CHECKS_COPY.local);
-  if (feature && landedFrom(prs, feature)) return { where: null, ci: null, landed: true };
+  if (feature && landedFrom(prs, feature, config.baseBranch)) return { where: null, ci: null, landed: true };
   const same = await sameCodeCommits(deps.git, at.top, own, at.ref);
   // Each PR's head is compared with `own` itself, wherever it is on the branch: one this computer doesn't have (a merge
   // GitHub made, as Update branch does) is taken for other code.
