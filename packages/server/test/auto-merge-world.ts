@@ -17,8 +17,8 @@ import { storyCard } from "./story-prs-world.ts";
 
 const STORY_2_BRANCH = "featra/story-2-more";
 
-export function autoMergeWorld() {
-  const m = mergeWorld();
+export function autoMergeWorld(platform?: Parameters<typeof mergeWorld>[0]) {
+  const m = mergeWorld(platform);
   const { w } = m;
   const autos: AutoMerge[] = [];
   const lane = createCardLane();

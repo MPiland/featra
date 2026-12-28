@@ -5,6 +5,7 @@
 import type { FSWatcher, watch } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 import { FEATRA_DIR } from "@featra/work-format";
+import { isMissing } from "./folder-missing.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface Target {
@@ -63,6 +64,8 @@ export function targetsOf(dir: string, scan: Scan | null): Target[] {
   return targets;
 }
 
+const isThere = (t: Target) => !isMissing(t.path);
+
 const keyOf = (t: Target) => `${t.recursive ? "r" : "f"}|${t.path}`;
 
 /**
@@ -111,9 +114,13 @@ export function watchTargets<S extends WatchSet>(watchFolder: WatchFolder, trigg
   };
 
   return {
-    /** Starts and ends watchers to match `targets`; whether it started any. */
+    /**
+     * Starts and ends watchers to match those of `targets` whose folder is there; whether it started any. On Linux the
+     * watcher of a deleted folder stays silent for good, also once the folder is back: it is ended here, and a scan
+     * that finds the folder again starts a new one (BUG-116).
+     */
     rewatch: (set: S, targets: Target[]): boolean => {
-      const wanted = new Map(targets.map((t) => [keyOf(t), t]));
+      const wanted = new Map(targets.filter(isThere).map((t) => [keyOf(t), t]));
       for (const [key, w] of set.watchers) {
         if (wanted.has(key)) continue;
         w.close();
@@ -131,7 +138,7 @@ export function watchTargets<S extends WatchSet>(watchFolder: WatchFolder, trigg
      */
     watchGit: (set: S, common: string, stale: boolean) => {
       let started = false;
-      for (const t of gitTargets(common)) if (start(set, t, stale)) started = true;
+      for (const t of gitTargets(common).filter(isThere)) if (start(set, t, stale)) started = true;
       if (started && stale) trigger(set);
     },
   };

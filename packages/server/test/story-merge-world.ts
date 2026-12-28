@@ -102,8 +102,8 @@ export interface MergeWorld {
   treeExists: () => boolean;
 }
 
-export function mergeWorld(): MergeWorld {
-  const w = prWorld();
+export function mergeWorld(platform?: Parameters<typeof prWorld>[0]): MergeWorld {
+  const w = prWorld(platform);
   const m = { w } as MergeWorld;
   let answers: ((allow: boolean) => void)[] = [];
   let waiters: (() => void)[] = [];
