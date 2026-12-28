@@ -186,9 +186,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     const tree = w.remoteGit("merge-tree", "--write-tree", base, head).split("\n")[0]!;
     const merge = w.remoteGit("commit-tree", tree, "-p", base, "-p", head, "-m", "Merge pull request #1");
     w.remoteGit("update-ref", "refs/heads/main", merge, base);
-    await w.gh.change((s) => {
-      s.prs[0]!.state = "MERGED";
-    });
+    await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha: head }));
     return merge;
   };
   w.acceptOnBranch = () => {

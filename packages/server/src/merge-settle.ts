@@ -93,18 +93,21 @@ export async function cardOnBranch(
   const remoteTip = await git.fetchTip(top, remote, into);
   const local = await git.commitOf(top, `refs/heads/${into}`);
   if (!remoteTip || !local) return SETTLE_NOTES.feature(into);
+  const message = cardMessage(card.id, into);
+  const commit = (parents: string[]) => git.mergeCommit(top, { parents, path: card.path, text: card.text, message });
   const parents = (await git.isAncestor(top, local, remoteTip))
     ? [remoteTip]
     : (await git.isAncestor(top, remoteTip, local))
       ? [local]
       : [local, remoteTip];
   if (also !== undefined) {
-    // Two parents are all a merge takes: it waits until the user has brought the two bases together.
-    if (parents.length > 1) return SETTLE_NOTES.feature(into);
-    parents.push(also);
+    // Two parents are all a merge takes: `also` goes in first, as it changes the same card, then GitHub's branch.
+    const first = parents.length > 1 ? await commit([local, also]) : null;
+    if (first && "conflicts" in first) return SETTLE_NOTES.feature(into);
+    if (first) parents[0] = first.commit;
+    else parents.push(also);
   }
-  const message = cardMessage(card.id, into);
-  const made = await git.mergeCommit(top, { parents, path: card.path, text: card.text, message });
+  const made = await commit(parents);
   if ("conflicts" in made) return SETTLE_NOTES.feature(into);
   // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34);
   // so is a missing folder, which is named (BUG-102).

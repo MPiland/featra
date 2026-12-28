@@ -75,9 +75,25 @@ feature's merge, and record the feature as accepted and Done though main doesn't
   (`story-merge-queue.test.ts`, `feature-merge-queue.test.ts`). The queue is faked in the tests; it hasn't been tried on GitHub.
 - Also from that review: the Dev Lead was given the user's next step for a story's PR in the wrong branch. It is now told to
   ask the user (`merge-agent-words.test.ts`). A feature's own messages don't reach the Dev Lead.
+- From the review of PR #197, each with a test that failed first (`feature-work-in-main.test.ts`,
+  `feature-merge-queue.test.ts`):
+  - When GitHub took the merge but then answered nothing, Approve committed the Accept to the branch, after what was
+    merged, and the feature could never become Done. It now commits nothing then, and the kept Approve settles it.
+  - A commit that changes only the feature's own card no longer counts as work main lacks, also for a PR into main. A
+    commit with anything else in it still does.
+  - The feature is Done too when main got the work by hand: the rest of a PR merged at an earlier commit, or all of it
+    after a second PR was closed.
+  - Main having a commit here that GitHub's lacks no longer keeps a feature waiting: the two are merged.
+  - While a PR waits in GitHub's merge queue, nobody is told to merge main into its branch, and Featra doesn't ask for the
+    merge again.
 
 **Limits:**
 
+- If main is renamed on GitHub only, a PR into the new name reads as one into another branch: Featra goes by the
+  project's own main branch.
+- When main here and main on GitHub conflict, the feature waits until someone brings them together. The Dev Lead is told
+  only that Featra will mark it Done, at every read, as before this fix.
+- Auto-merge for a story still asks GitHub again while the story's PR is queued.
 - Commits are compared, so a squash of the other branch into main isn't seen as the feature's work.
 - If a PR leaves GitHub's merge queue without being merged, Featra doesn't say so. Merge to main or Approve can be
   clicked again, and auto-merge asks again by itself.

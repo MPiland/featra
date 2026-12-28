@@ -34,14 +34,14 @@ import type { CardLane } from "./card-lane.ts";
 import { baseInTheWay } from "./feature-base.ts";
 import type { Judged } from "./feature-facts.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
-import { mergePr, prMergeable } from "./github-merge.ts";
+import { mergePr, prMergeable, prQueued } from "./github-merge.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Landing } from "./feature-landing.ts";
 import { lookAtLanded, needLook, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { whereWent } from "./merged-elsewhere.ts";
-import { BaseWait, githubNeeded, GithubWait, QueuedWait } from "./merge-route.ts";
+import { AskedWait, BaseWait, githubNeeded, GithubWait, QueuedWait } from "./merge-route.ts";
 import { cardOnBranch, SETTLE_NOTES } from "./merge-settle.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -75,6 +75,13 @@ const githubUnread = (checksOnly = false) => {
   const m = FEATURE_END_MESSAGES;
   return checksOnly ? new GithubWait(m.unreadClick, m.unread) : new GithubWait(m.prUnreadClick, m.prUnread);
 };
+
+/** GitHub took the merge, and then didn't give the PR: it may be merged. */
+const askedUnread = () => new AskedWait(FEATURE_END_MESSAGES.prUnreadClick, FEATURE_END_MESSAGES.prUnread);
+
+/** GitHub took the merge into `base` and has it queued. */
+const queuedFor = (base: string) =>
+  new QueuedWait(FEATURE_END_MESSAGES.prQueuedClick(base), FEATURE_END_MESSAGES.prQueued);
 
 /** A merge refused because the feature's PR isn't for `base` (BUG-113): it goes into another branch, or went there. */
 const notForBase = (at: { pr: "retargeted" | "elsewhere"; into: string }, base: string) => {
@@ -218,6 +225,8 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       if ("into" in at) throw notForBase(at, look.base);
       if (at.pr === "unread" || pr.head === null) throw githubUnread();
       if (pr.head !== judged.tip) throw new ApiError(FEATURE_END_MESSAGES.moved(look.branch));
+      // Asked for already: GitHub merges it by itself.
+      if (await prQueued(dir, pr.url, deps)) throw queuedFor(look.base);
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
       if (!local) throw new ApiError(MERGE_NOTES.failed);
       await baseReady(look, local, [judged.tip, ...(judged.baseTip ? [judged.baseTip] : [])]);
@@ -232,10 +241,9 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       if (outcome !== null && after.pr !== "landed") {
         throw new ApiError("error" in outcome ? outcome.error : FEATURE_END_MESSAGES.conflicts(look.base));
       }
-      if (after.pr === "unread") throw githubUnread();
+      if (after.pr === "unread") throw askedUnread();
       if (after.pr === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
-      if (after.pr === "open")
-        throw new QueuedWait(FEATURE_END_MESSAGES.prQueuedClick(look.base), FEATURE_END_MESSAGES.prQueued);
+      if (after.pr === "open") throw queuedFor(look.base);
       return settleNow(dir, id, remote, pr.url, approve);
     });
 

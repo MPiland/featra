@@ -40,6 +40,8 @@ commits would be lost: an old copy of the deleted branch on this computer counts
 - **Where:** `prOf` in `packages/server/src/story-abandon.ts` can't read the PR then, so the branch it went into wasn't
   known, and `unpushed` in `abandon-git.ts` counted every copy of a remote's branch. Found in the review of PR #195.
 - **Fixed:** when that branch isn't known, Featra fetches each remote and asks which branches it still has; only those
-  count (ADR 0035). Before the fix, 3 of the 4 tests in `abandon-signed-out.test.ts` failed; the fourth is the control.
+  count (ADR 0035). Before the fix, 3 of the first 4 tests in `abandon-signed-out.test.ts` failed; the fourth is the control.
+- From the review of PR #197, each with a test that failed first: both questions to the remote have a time limit of a
+  minute and never ask the user to sign in, and commits that are on the project's main branch here aren't listed as lost.
 - **Limits:** the warning can take longer then, as it fetches the whole remote. If that fails, commits that are safe on
-  GitHub can be listed too.
+  GitHub can be listed too. The read of the story's own branch on GitHub, which every Abandon makes, has no time limit yet.

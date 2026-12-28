@@ -4,7 +4,15 @@
  * the commit the warning was made from (a lease), so work that lands meanwhile is never deleted. Nothing here rebases
  * or runs `git commit`.
  */
+import { OPENING_LIMITS, runRemote, type RemoteLimits } from "./git-remote.ts";
 import { REMOVE_NOTES, type MergeGit } from "./merge-git.ts";
+import { moveRefs } from "./own-commits.ts";
+
+export interface AbandonGitDeps {
+  gitCommand?: string;
+  /** The time limits of what Featra asks a remote by itself (git-remote.ts). */
+  limits?: RemoteLimits;
+}
 
 /** A remote's copy of the story's branch, at the commit it was read at. */
 export interface RemoteCopy {
@@ -28,7 +36,10 @@ export const ABANDON_NOTES = {
   made: (path: string) => `The story's folder ${path} has new commits, so it's still there.`,
 } as const;
 
-export function createAbandonGit(git: MergeGit) {
+export function createAbandonGit(git: MergeGit, { gitCommand = "git", limits = OPENING_LIMITS }: AbandonGitDeps = {}) {
+  /** Runs a git that asks a remote, in time and asking the user nothing: past its time it has failed. */
+  const ask = (top: string, args: string[]) =>
+    runRemote(gitCommand, top, args, { signal: new AbortController().signal, limits, prompts: false });
   const remotesOf = async (top: string) => (await git.git(top, ["remote"])).stdout.split(/\r?\n/).filter(Boolean);
 
   /** The commits `git log <args>` lists, newest first, as `<short commit> <subject>`, with the full ones in `shas`. */
@@ -44,13 +55,17 @@ export function createAbandonGit(git: MergeGit) {
 
   /**
    * The `--exclude` of each copy of a branch of `remote` here that it doesn't have any more, after a fetch of the rest;
-   * of every copy when that can't be asked, or when they are more than a command line takes.
+   * of every copy when that can't be asked in time, or when they are more than a command line takes.
    */
   async function outdated(top: string, remote: string): Promise<string[]> {
     const all = [`--exclude=${remote}/*`];
-    const fetched = await git.move(top, ["fetch", "--quiet", "--no-tags", remote]);
+    const fetched = await moveRefs(
+      (root, args) => (args[0] === "rev-parse" ? git.git(root, args) : ask(root, args)),
+      top,
+      ["fetch", "--quiet", "--no-tags", remote],
+    );
     if (fetched.code !== 0) return all;
-    const heads = await git.git(top, ["ls-remote", "--heads", remote]);
+    const heads = await ask(top, ["ls-remote", "--heads", remote]);
     if (heads.code !== 0) return all;
     const there = new Set(heads.stdout.split(/\r?\n/).map((l) => l.split("\trefs/heads/")[1]));
     const refs = await git.must(top, ["for-each-ref", "--format=%(refname:lstrip=2)", `refs/remotes/${remote}/`]);
@@ -60,10 +75,10 @@ export function createAbandonGit(git: MergeGit) {
   }
 
   /**
-   * The commits on the story's branch at `tip` that go with it: those in no `feature` branch and on no remote-tracking
-   * branch but the story's own, which is deleted with it (review fix). `base`, the other branch its PR goes into, may be
-   * gone from GitHub since it was fetched: it counts only as each remote has it now, and not when that can't be asked
-   * (BUG-104). Undefined, it isn't known, and could be any: then every remote's branch counts only so (BUG-114).
+   * The commits on the story's branch at `tip` that go with it: those in no `feature` branch, not on `main`, the
+   * project's own base branch here, and on no remote-tracking branch but the story's own, which is deleted with it
+   * (review fix). `base`, the other branch its PR goes into, may be gone from GitHub since it was fetched: it counts
+   * only as each remote has it now, and not when that can't be asked (BUG-104). Undefined, it isn't known, and could be any: then every remote's branch counts only so (BUG-114).
    */
   async function unpushed(
     top: string,
@@ -71,9 +86,11 @@ export function createAbandonGit(git: MergeGit) {
     branch: string,
     feature: string | null,
     base: string | null | undefined,
+    main: string,
   ) {
     const not = [`--exclude=*/${branch}`];
     const kept = feature ? [`refs/heads/${feature}`] : [];
+    if (await git.commitOf(top, `refs/heads/${main}`)) kept.push(`refs/heads/${main}`);
     if (base === undefined) for (const remote of await remotesOf(top)) not.push(...(await outdated(top, remote)));
     else if (base !== null)
       for (const remote of await remotesOf(top)) {

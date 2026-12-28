@@ -87,8 +87,14 @@ export class BaseWait extends MergeWait {
 /** A merge refused because of GitHub, not of the item: it says nothing of its checks (BUG-88). */
 export class GithubWait extends MergeWait {}
 
+/**
+ * GitHub took the merge, and what came of it isn't known (BUG-113). It may have merged, so nothing may be committed to
+ * the branch now: what the user approved is kept, and settles it once GitHub says.
+ */
+export class AskedWait extends GithubWait {}
+
 /** GitHub took the merge but hasn't made it, as behind a merge queue (BUG-113): looked at again at the next poll. */
-export class QueuedWait extends GithubWait {
+export class QueuedWait extends AskedWait {
   constructor(click: string, retrying: string) {
     super(click, retrying, false);
   }

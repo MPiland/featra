@@ -5,8 +5,8 @@
  * until the merge settles. When the merge doesn't happen, the Accept is recorded on the branch all the same: the user
  * approved, and Merge to main is then the retry. It is a commit there also where the branch is checked out (BUG-68), so
  * removing that checkout doesn't lose it. Two exceptions record nothing there: a merge refused because the checks
- * still run (BUG-63), where Approve is offered again once they pass, and one GitHub has yet to make, as behind a merge
- * queue (BUG-113), which settles with the kept Approve.
+ * still run (BUG-63), where Approve is offered again once they pass, and one GitHub took but hasn't made yet, as behind
+ * a merge queue, or didn't say what came of (BUG-113), which settles with the kept Approve.
  */
 import {
   featureAcceptRefusal,
@@ -21,7 +21,7 @@ import type { CardLane } from "./card-lane.ts";
 import { commitFeature, needLook } from "./feature-look.ts";
 import { ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
 import type { MergeGit } from "./merge-git.ts";
-import { QueuedWait } from "./merge-route.ts";
+import { AskedWait } from "./merge-route.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface FeatureAcceptDeps {
@@ -76,8 +76,9 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
           if (added) await withdrawn(dir, scan, id);
           throw err;
         }
-        // GitHub still has to merge it (BUG-113): the kept Approve settles it then. A commit now would change what is queued.
-        if (err instanceof QueuedWait) throw err;
+        // GitHub took the merge (BUG-113), made or still to make: the kept Approve settles it then. A commit now would come
+        // after what it merged, or change what is queued.
+        if (err instanceof AskedWait) throw err;
         await record(dir, id).catch((e: unknown) =>
           log(`${id}'s Accept couldn't be recorded: ${e instanceof Error ? e.message : String(e)}`),
         );

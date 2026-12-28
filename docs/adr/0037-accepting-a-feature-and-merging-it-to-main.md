@@ -95,16 +95,23 @@ on while the feature waits, and only an agent working on the feature branch shou
 Someone can change the base of a feature's PR on GitHub, so its state alone doesn't say that main has the work.
 
 - **Every read of the PR is judged against the base branch** (`feature-landing.ts`), with the check stories use
-  (`whereWent` in `merged-elsewhere.ts`). A PR that goes into the base is judged as above. With any other base, the
-  feature has landed only when the base branch, here or on GitHub, has its commits; what the PR says doesn't count.
+  (`whereWent` in `merged-elsewhere.ts`). A PR merged into the base has landed when it has the
+  last commit of the feature's work. Otherwise the feature has landed only when the base branch, here or on GitHub, has
+  that commit; what the PR says doesn't count.
+- **The feature's own card isn't work.** Its last commit of work is the last one that changes anything else, so an Accept
+  committed after the merge doesn't keep it from landing.
 - **Open and into another branch, it isn't merged** by Merge to main, by Approve or after UAT: each says to change the
   base back. It isn't merged either while GitHub doesn't say its base. The PR is read again after Featra merges it, since
   the base can change in between.
 - **Merged into another branch, the feature isn't Done.** Its card and an Inbox item name the branch, and Create PR, on
   the user's click only, opens a PR into the base that replaces the old one. An Accept already given stays.
 - **It settles once the base has the work**, however it got there, when the user accepted or approved it. When only the
-  feature's card was committed since, as an Accept after a refused Approve is, that commit is merged in with the Done card.
+  feature's card was committed since, as an Accept after a refused Approve is, that commit is merged in with the Done
+  card. When the base here and on GitHub have diverged, they are merged too.
 - **Asked to merge isn't merged.** Behind a merge queue `gh pr merge` succeeds once the PR is queued. Unless GitHub then
   says it is merged, or the base has the work, the click is told that GitHub hasn't merged it yet, and the feature settles
-  on a later read. An Approve is kept as above and not committed to the branch: a commit would change what is queued.
+  on a later read. An Approve is kept as above and not committed to the branch, also when GitHub took
+  the merge and then didn't answer: a commit would change what is queued, or come after what was merged.
+- **A queued PR is left alone.** GitHub is asked whether the PR is in its merge queue (`isInMergeQueue`) before Featra
+  says the base moved on, and before it asks for the merge. While it is, neither happens: GitHub brings the two together.
 - Commits are compared, not changes: a squash of the other branch into the base isn't recognised.

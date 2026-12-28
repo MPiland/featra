@@ -5,7 +5,7 @@
  * overwrite, and its checks at the commit its branch is at: CI on its PR, or the check command run here. Reading them
  * changes nothing on GitHub: a branch GitHub is behind on is pushed (`pushBehind`, never forced) by the periodic read
  * before it reads them, never by the read a merge makes. When the base has moved on, the Dev Lead leading the feature
- * is told once per base commit to merge it in with a merge commit, never a rebase.
+ * is told once per base commit to merge it in with a merge commit, never a rebase; not while its PR is queued on GitHub.
  */
 import {
   behindMessage,
@@ -25,6 +25,7 @@ import type { FeatureLook } from "./feature-look.ts";
 import { landingFacts } from "./feature-seen.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { githubRemote } from "./github-detect.ts";
+import { prQueued } from "./github-merge.ts";
 import type { FoundPr, GithubPrDeps } from "./github-prs.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { MergeRoutes } from "./merge-route.ts";
@@ -147,10 +148,14 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       if (at.pr === "landed" || at.pr === "elsewhere" || at.pr === "retargeted")
         return { facts: landingFacts(look, at), tip: look.tip, baseTip: local, route };
       const baseTip = (remote ? await git.fetchTip(look.top, remote.name, look.base) : null) ?? local;
-      const behind = baseTip !== null && !(await git.isAncestor(look.top, baseTip, look.tip));
+      const moved = baseTip !== null && !(await git.isAncestor(look.top, baseTip, look.tip));
+      // A queued one GitHub brings together with the base itself, and a commit now would take it out (BUG-113).
+      const queued = moved && at.pr === "open" && pr ? await prQueued(dir, pr.url, deps) : false;
+      const behind = moved && queued !== true;
       const tree = behind && baseTip ? await git.mergeTree(look.top, baseTip, look.tip) : { tree: "" };
       const conflicts = "conflicts" in tree;
-      if (behind && baseTip) tellBehind(dir, look, baseTip, conflicts ? tree.conflicts : []);
+      // Not while GitHub doesn't say whether it is queued: the next read tells.
+      if (behind && baseTip && queued !== null) tellBehind(dir, look, baseTip, conflicts ? tree.conflicts : []);
       const there = remote ? await git.fetchTip(look.top, remote.name, look.branch) : null;
       const remoteAhead = there !== null && there !== look.tip && !(await git.isAncestor(look.top, there, look.tip));
       const busy = local ? await baseInTheWay(git, look, local, [look.tip, ...(baseTip ? [baseTip] : [])]) : [];
