@@ -1,8 +1,8 @@
 ---
 id: BUG-113
 type: bug
-title: "A feature's PR into another branch counts as merged into main"
-status: New
+title: A feature's PR into another branch counts as merged into main
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T06:44:33Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T06:44:33Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -30,11 +40,9 @@ feature's merge, and record the feature as accepted and Done though main doesn't
 
 ## Acceptance criteria
 
-- [x] Merge, Approve and the merge after UAT don't merge a feature's PR that goes into another branch, and say to change
-      its base back
+- [x] Merge, Approve and the merge after UAT don't merge a feature's PR that goes into another branch, and say to change its base back
 - [x] A feature whose PR was merged into another branch stays not Done, and its card and the Inbox say where it went
-- [x] Its card offers Create PR then; the click opens a new one into main that replaces the old one, and Featra never
-      opens it by itself
+- [x] Its card offers Create PR then; the click opens a new one into main that replaces the old one, and Featra never opens it by itself
 - [x] An Accept already given stays, and the feature becomes Done once main has the work, however it got there
 - [x] A regression test with real git fails before the fix
 

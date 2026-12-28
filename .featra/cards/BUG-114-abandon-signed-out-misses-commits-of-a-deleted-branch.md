@@ -1,8 +1,8 @@
 ---
 id: BUG-114
 type: bug
-title: "Abandon while signed out doesn't warn of commits lost with a deleted branch"
-status: New
+title: Abandon while signed out doesn't warn of commits lost with a deleted branch
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T06:44:33Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T06:44:33Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -34,6 +44,8 @@ commits would be lost: an old copy of the deleted branch on this computer counts
 - [x] It lists them too when Featra can't ask GitHub which branches it has
 - [x] It doesn't list them while GitHub still has that branch with them
 - [x] A regression test with real git fails before the fix
+
+## Tasks
 
 ## Notes
 
