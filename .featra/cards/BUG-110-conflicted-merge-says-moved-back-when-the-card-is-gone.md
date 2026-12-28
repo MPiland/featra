@@ -1,8 +1,8 @@
 ---
 id: BUG-110
 type: bug
-title: "A conflicted merge says the story moved back when its card file is gone from its folder"
-status: New
+title: A conflicted merge says the story moved back when its card file is gone from its folder
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T02:54:35Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T02:54:35Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

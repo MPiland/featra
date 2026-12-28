@@ -1,8 +1,8 @@
 ---
 id: BUG-111
 type: bug
-title: "With a worktree registration that stays broken, Start and Merge say the card is gone"
-status: New
+title: With a worktree registration that stays broken, Start and Merge say the card is gone
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T02:54:35Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T02:54:35Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,6 +43,8 @@ answer doesn't say what is wrong.
 - [x] Start and Merge are refused with the scan's own error when the project can't be read, not as a card that is gone
 - [x] A scan that already waited for a half-made registration isn't run again at once
 - [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 

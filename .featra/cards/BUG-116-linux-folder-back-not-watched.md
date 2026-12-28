@@ -1,8 +1,8 @@
 ---
 id: BUG-116
 type: bug
-title: "On Linux, a worktree's folder that was away isn't watched again once it's back"
-status: New
+title: On Linux, a worktree's folder that was away isn't watched again once it's back
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T02:54:35Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T02:54:35Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -31,11 +41,11 @@ nothing brings it back.
 
 ## Acceptance criteria
 
-- [x] Once a worktree's folder is back, an edit of a card in it shows by itself, also when it was moved rather than
-  deleted, and when nothing else has Featra read the project
-- [x] Auto-merge merges the story once its folder is back, also when the project was read while only the folder's `.git`
-  file was there
+- [x] Once a worktree's folder is back, an edit of a card in it shows by itself, also when it was moved rather than deleted, and when nothing else has Featra read the project
+- [x] Auto-merge merges the story once its folder is back, also when the project was read while only the folder's `.git` file was there
 - [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 
