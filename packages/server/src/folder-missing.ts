@@ -58,11 +58,18 @@ export class FolderMissing extends FolderWait {
  */
 const LEAVE_REGISTRATION = "Don't delete or repair it. Tell the user.";
 
+/** `said`, which can hold git's own words, as an agent is told it. */
+export const forAgent = (said: string): string =>
+  namesRegistration(said) && !said.endsWith(LEAVE_REGISTRATION)
+    ? `${said.replace(/[.!?]?\s*$/, ".")} ${LEAVE_REGISTRATION}`
+    : said;
+
 /** What an agent is told of `err`, else null when it is told the same as the user. */
 export function agentWords(err: unknown): string | null {
   if (err instanceof FolderWait || (err instanceof ApiError && err.forAgent !== null)) return err.forAgent;
   const said = plainError(err).message;
-  return namesRegistration(said) ? `${said.replace(/[.!?]?\s*$/, ".")} ${LEAVE_REGISTRATION}` : null;
+  const words = forAgent(said);
+  return words === said ? null : words;
 }
 
 /** Throws `err`, in the agent's words. */

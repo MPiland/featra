@@ -11,6 +11,7 @@
 import {
   evidenceState,
   isHeld,
+  isMerged,
   mergeCommitMessage,
   mergedStory,
   MERGE_FOR_AGENT,
@@ -36,7 +37,7 @@ import { whereWent } from "./merged-elsewhere.ts";
 import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { FolderWait, githubNeeded, mergeRoutes, QueuedWait, type MergeRoutes } from "./merge-route.ts";
-import { createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
+import { cardOn, createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { checksUnread, readChecks } from "./pr-ci.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
@@ -105,7 +106,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const conflicted = createMergeConflict({ scan: scanDir, read: readDir, now, lane, log, chats, write });
-  const { settle } = createMergeSettle({ scan: scanDir, now, lane, chats, git, write, log });
+  const { settle } = createMergeSettle({ scan: scanDir, read: readDir, now, lane, chats, git, write, log });
   const ending = deps.ending ?? createStoryEnding();
 
   async function ready(dir: string, id: string, { auto = false }: MergeOptions): Promise<Ready> {
@@ -152,6 +153,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       if (!checkedTip(dir, id, r)) throw new ApiError(MERGE_MESSAGES.stale(id));
       const old = await git.commitOf(r.top, `refs/heads/${r.into}`);
       if (!old) throw new ApiError(MERGE_MESSAGES.noFeature(id));
+      // Merged already, and only not settled, as the project couldn't be read then (BUG-115): no second merge commit.
+      const there = (await git.isAncestor(r.top, r.tip, old)) ? await cardOn(git, r.top, r.into, r.path) : null;
+      if (there && isMerged(there)) return { kind: "merged", into: r.into, remote: null };
       const text = serializeCard(mergedStory(r.card, r.into, "system", toIso(now())));
       const message = mergeCommitMessage(r.card);
       const made = await git.mergeCommit(r.top, { parents: [old, r.tip], path: r.path, text, message });

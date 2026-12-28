@@ -73,7 +73,7 @@ export function createServiceAgents(deps: ServiceAgentsDeps): AgentBridge {
     spawns: deps.spawns,
     reports: deps.reports,
     handIns: deps.handIns,
-    messages: createStoryMessage({ scan, chats, busy: deps.busy }),
+    messages: createStoryMessage({ scan: deps.read, chats, busy: deps.busy }),
     checkSettings: deps.checkSettings,
     merges: createMergeRequest({ scan: deps.read, chats, merge: deps.merge, log }),
     bugs: createBugRequest({ chats, bugs: deps.bugs, log }),

@@ -11,7 +11,7 @@ import { watch } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { copyKey, EMPTY_WORK_LIST, errorMessage, type WorkList } from "@featra/work-format";
-import { ApiError } from "./api-error.ts";
+import { ProjectUnread } from "./api-error.ts";
 import { brokenRegistration } from "./git-run.ts";
 import { onOwnCommit } from "./own-commits.ts";
 import { plainError } from "./plain-error.ts";
@@ -55,7 +55,7 @@ const CARDS_UNREAD = "Can't read the project's cards.";
 /** `err`, which a scan failed with, as an action is refused with it: plain words, and the system's own for the log. */
 function unread(err: unknown): never {
   const { message, detail } = plainError(err);
-  throw new ApiError(`${CARDS_UNREAD} ${message}`, detail);
+  throw new ProjectUnread(`${CARDS_UNREAD} ${message}`, detail);
 }
 
 /** What a scan is called in the host's log when it is slow: one that reads git, or one that reuses the last. */

@@ -24,12 +24,11 @@ import {
   type FeatureMergeFacts,
   mergeCommitMessage,
   mergeStateOf,
-  parseCard,
   serializeCard,
   toIso,
   withFeatureAccepted,
 } from "@featra/work-format";
-import { ApiError } from "./api-error.ts";
+import { ApiError, ProjectUnread } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
 import { baseInTheWay } from "./feature-base.ts";
 import type { Judged } from "./feature-facts.ts";
@@ -42,11 +41,13 @@ import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { whereWent } from "./merged-elsewhere.ts";
 import { AskedWait, BaseWait, githubNeeded, GithubWait, QueuedWait } from "./merge-route.ts";
-import { cardOnBranch, SETTLE_NOTES } from "./merge-settle.ts";
+import { cardOn, cardOnBranch, SETTLE_NOTES } from "./merge-settle.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface FeatureMergeDeps extends GithubPrDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   git: MergeGit;
   lane: CardLane;
   now: () => Date;
@@ -97,7 +98,7 @@ const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, che
 const leftover = (look: FeatureLook) => (look.root ? [MERGE_NOTES.checkedOut(look.branch, look.base)] : []);
 
 export function createFeatureMerge(deps: FeatureMergeDeps) {
-  const { scan: scanDir, git, lane, now } = deps;
+  const { scan: scanDir, read = scanDir, git, lane, now } = deps;
   const merging = new Set<string>();
 
   /**
@@ -105,7 +106,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
    * finished, every story and bug under it Done or Cancelled; throws why not.
    */
   async function ready(dir: string, id: string, approve: boolean): Promise<FeatureLook> {
-    const look = await needLook(git, await scanDir(dir), id);
+    const look = await needLook(git, await read(dir), id);
     if (!approve && !acceptedFeature(look.card)) throw new ApiError(FEATURE_END_MESSAGES.notAccepted(id));
     const cards = look.scan.resolution.cards.map((c) => c.card);
     const why = approve
@@ -160,44 +161,46 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       return { remains: leftover(look) };
     });
 
-  /** Whether the base as this computer has it has the feature's card Done and merged already. */
-  async function settledAlready(look: FeatureLook): Promise<boolean> {
-    const shown = await git.git(look.top, ["show", `refs/heads/${look.base}:${look.path}`]);
-    if (shown.code !== 0) return false;
-    try {
-      const card = parseCard(shown.stdout);
-      return card.status === "done" && card.history.some((e) => e.field === "merged");
-    } catch {
-      return false;
-    }
-  }
-
   /**
    * The Done card committed onto the base as GitHub has it, after its PR merged there; what stays to do. Only for a
-   * feature the user accepted, or is approving (`approve`). `also` as in `cardOnBranch`.
+   * feature the user accepted, or is approving (`approve`), and only while its branch is where `judged` found it, so no
+   * later commit is left out of a Done feature (BUG-122): moved, a later read judges it again. `click` when the user
+   * waits for the answer. `also` as in `cardOnBranch`.
    */
   async function settleNow(
     dir: string,
-    id: string,
+    judged: FeatureLook,
     remote: GithubRemote,
-    pr: string | null,
-    approve: boolean,
-    also?: string,
-  ) {
-    const look = await lookAtLanded(git, await scanDir(dir), id);
-    if (!look || !(approve || evidenceState(look.card).accepted) || (await settledAlready(look)))
-      return { remains: [] };
+    pr: string,
+    { approve, also, click = false }: { approve: boolean; also?: string; click?: boolean },
+  ): Promise<{ remains: string[] }> {
+    const m = FEATURE_END_MESSAGES;
+    const { id } = judged.card;
+    // Merged, but the project can't be read just now (BUG-115): a later read settles it.
+    const scan = await read(dir).catch((err: unknown) => {
+      if (err instanceof ProjectUnread) return err;
+      throw err;
+    });
+    if (scan instanceof ProjectUnread) return { remains: [`${m.settleLater(judged.base)} ${scan.message}`] };
+    const look = await lookAtLanded(git, scan, id);
+    if (!look || !(approve || evidenceState(look.card).accepted)) return { remains: [] };
+    const there = await cardOn(git, look.top, look.base, look.path);
+    if (there?.status === "done" && there.history.some((e) => e.field === "merged")) return { remains: [] };
+    const moved = { remains: click ? [m.prMergedBehind] : [] };
+    if (look.tip !== judged.tip) return moved;
+    const still = async () => (await git.commitOf(look.top, `refs/heads/${look.branch}`)) === judged.tip;
     const card = { path: look.path, text: done(look, pr, approve), id };
     const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
-    const made = await cardOnBranch(git, look.top, remote.name, look.base, card, also);
+    const made = await cardOnBranch(git, look.top, remote.name, look.base, card, { also, still });
     if ("why" in made) {
       // The base couldn't take the card now: Featra settles it on a later read (feature-end.ts), with the Accept.
+      if (made.why === "moved") return moved;
       if (made.why === "apart") return { remains: [SETTLE_NOTES.apart(look.base)] };
       if (made.why === "missing") return { remains: [made.note] };
       const to = [look.tip, ...(made.commit ? [made.commit] : [])];
       const busy = local !== null && (await baseInTheWay(git, look, local, to)).length > 0;
-      const m = FEATURE_END_MESSAGES;
-      return { remains: [busy ? m.baseBusy(look.base) : m.settleLater(look.base)] };
+      const inTheWay = click ? m.baseBusy(look.base) : m.settleBusy(look.base);
+      return { remains: [busy ? inTheWay : m.settleLater(look.base)] };
     }
     await scanDir(dir);
     const ahead = made.ahead === null ? [] : [SETTLE_NOTES.ahead(look.base, made.ahead)];
@@ -223,7 +226,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const pr = await deps.prs.readNow(dir, id, look.card.pr);
       if (!pr) throw githubUnread();
       const at = await deps.prs.landing(dir, look, remote.name, pr);
-      if (at.pr === "landed") return settleNow(dir, id, remote, pr.url, approve, at.also);
+      if (at.pr === "landed") return settleNow(dir, look, remote, pr.url, { approve, also: at.also, click: true });
       if (at.pr === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
       if ("into" in at) throw notForBase(at, look.base);
       if (at.pr === "unread" || pr.head === null) throw githubUnread();
@@ -247,7 +250,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       if (after.pr === "unread") throw askedUnread();
       if (after.pr === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
       if (after.pr === "open") throw queuedFor(look.base);
-      return settleNow(dir, id, remote, pr.url, approve);
+      return settleNow(dir, look, remote, pr.url, { approve, click: true });
     });
 
   /** Runs `work` for feature `id` unless a merge of it already runs. */
@@ -285,15 +288,17 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       }),
 
     /**
-     * Feature `id`'s PR was merged on GitHub outside Featra, at the commit its branch is at, or the base has its work
+     * Feature `look`'s PR was merged on GitHub outside Featra, at the commit its branch is at, or the base has its work
      * otherwise: it settles as Featra's, with the user's Accept when it is one they approved (`approve`) whose settling
      * failed. `also` as in `cardOnBranch`.
      */
-    async merged(dir: string, id: string, url: string, approve = false, also?: string): Promise<string[]> {
+    async merged(dir: string, look: FeatureLook, url: string, approve = false, also?: string): Promise<string[]> {
+      const { id } = look.card;
       if (merging.has(keyOf(dir, id))) return [];
       const remote = await githubRemote(dir, deps.gitCommand);
       if (!remote) return [];
-      return (await once(dir, id, () => lane.exclusive(() => settleNow(dir, id, remote, url, approve, also)))).remains;
+      const settle = () => lane.exclusive(() => settleNow(dir, look, remote, url, { approve, also }));
+      return (await once(dir, id, settle)).remains;
     },
 
     /** Whether feature `id` is merging now. */

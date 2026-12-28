@@ -30,6 +30,8 @@ export const STOP_MESSAGES = {
   notStopped: (id: string) => `${id} isn't stopped.`,
   idle: (id: string) => `${id} isn't running.`,
   running: (id: string) => `${id} is running.`,
+  /** Its turn was ended, but its card isn't marked, as the project can't be read; before why (BUG-115). */
+  unmarked: (id: string) => `${id}'s agent was stopped, but its card couldn't be marked. Send it a message to go on.`,
   queued: (id: string) => `${id} is waiting for a slot.`,
   merged: (id: string) => `${id} is merged. Its session is history now.`,
 } as const;

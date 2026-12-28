@@ -32,6 +32,10 @@ Developer decisions, BUG-34, and its review:
   stays half made is broken, not busy, so it is said in git's own words, not as `GIT_BUSY`. A command whose hook's own
   git may have said it isn't run again. Nor may a command change something before it reads the registrations: starting a
   story makes the branch on its own, then the worktree, as `git worktree add -b` can't run a second time.
+- **A project that can't be read isn't one without the card** (BUG-115). `WorkWatches.read` throws the scan's own error
+  (`ProjectUnread`), and every action on a card decides on it, so a registration that stays broken is never said as a card
+  that is gone. The scan after a write stays `scan`, which logs a failure and changes no answer: the action is done.
+  What an action did before a later read was refused is said first, then why (`havingDone`).
 - **No second run of a hook that ran before the write.** A command that runs a hook before it writes (`commit`, `am`,
   `rebase`, `cherry-pick`, `revert`, a merge that isn't `--ff-only`) keeps BUG-31's `lockedOut`: exit 128 with the lock
   on the first line. A `worktree add` isn't run again once its worktree is there (its `.git` written), since its

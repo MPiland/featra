@@ -26,7 +26,7 @@ import {
   type AbandonWarning,
 } from "@featra/work-format";
 import { createAbandonGit, type RemoteCopy } from "./abandon-git.ts";
-import { ApiError } from "./api-error.ts";
+import { ApiError, havingDone } from "./api-error.ts";
 import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
@@ -46,6 +46,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface StoryAbandonDeps extends GithubPrDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan Abandon decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   lane?: CardLane;
   settings: Pick<CheckSettings, "githubUse">;
@@ -90,7 +92,7 @@ interface Look {
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export function createStoryAbandon(deps: StoryAbandonDeps) {
-  const { scan: scanDir, now, settings, chats, write = writeAtomic } = deps;
+  const { scan: scanDir, read = scanDir, now, settings, chats, write = writeAtomic } = deps;
   const lane = deps.lane ?? createCardLane();
   const ending = deps.ending ?? createStoryEnding();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
@@ -124,7 +126,7 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
    * after `before`, which read it.
    */
   async function look(dir: string, id: string, before?: Look): Promise<Look> {
-    const scan = await scanDir(dir);
+    const scan = await read(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
     if (!scan || !config) throw new ApiError(ABANDON_MESSAGES.gone);
@@ -169,11 +171,12 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
   }
 
   /** The turn of story `id`'s session stopped, when one runs or waits; the session itself stays for now. */
-  async function stopTurn(dir: string, id: string): Promise<string | null> {
+  async function stopTurn(dir: string, id: string) {
     const session = chats.storySession(dir, id);
     const row = session === null ? undefined : chats.list(dir).find((c) => c.id === session);
-    if (session !== null && (row?.running || row?.queued)) await chats.stop(session);
-    return session;
+    const stopped = session !== null && !!(row?.running || row?.queued);
+    if (stopped) await chats.stop(session);
+    return { session, done: stopped ? [ABANDON_MESSAGES.stopped(id)] : [] };
   }
 
   /**
@@ -230,16 +233,17 @@ export function createStoryAbandon(deps: StoryAbandonDeps) {
     ending.hold(dir, id, "abandon", async () => {
       await deps.stopOpening?.(dir, id);
       await look(dir, id);
-      const session = await stopTurn(dir, id);
-      const seen = await look(dir, id);
+      const { session, done } = await stopTurn(dir, id);
+      const seen = await havingDone(done.join(" "), () => look(dir, id));
       if (seen.warning.token !== token) throw new ApiError(ABANDON_MESSAGES.changed(id));
       if (seen.warning.pr !== null) {
         const closed = await closePr(dir, seen.warning.pr, deps);
         if (closed) throw new ApiError(closed.error);
+        done.push(ABANDON_MESSAGES.prClosed);
       }
       return lane.exclusive(async () => {
         // Read again in the lane, past the PR: its turn is stopped and no new one starts, so nothing new should be here.
-        const l = await look(dir, id, seen);
+        const l = await havingDone(done.join(" "), () => look(dir, id, seen));
         if (l.local !== seen.local) throw new ApiError(ABANDON_MESSAGES.changed(id));
         const owned = ownedIn(l.scan, id)?.owned;
         if (!owned) throw new ApiError(ABANDON_MESSAGES.gone);

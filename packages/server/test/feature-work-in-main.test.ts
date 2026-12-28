@@ -237,7 +237,7 @@ describe("main can't take the Done card", () => {
     await w.poll();
     await w.poll();
     expect(w.onMain().status).toBe("active");
-    expect(told()).toEqual([m.baseBusy("main")]);
+    expect(told()).toEqual([m.settleBusy("main")]);
   });
 });
 

@@ -18,7 +18,7 @@ import {
   type UatMergeRead,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
-import { ApiError } from "./api-error.ts";
+import { ApiError, havingDone } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CheckSettings } from "./check-settings.ts";
@@ -44,6 +44,8 @@ import type { runGit } from "./git-run.ts";
 
 export interface FeatureEndDeps extends GithubPrDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   observe: WorkWatches["observe"];
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
   settings: Pick<CheckSettings, "github" | "githubUse" | "confirmed">;
@@ -155,7 +157,8 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
   const projects = watchProjects(allowed, watchProject, log, "Features");
 
   /** Feature `id` in progress with its branch, read fresh; throws why not. */
-  const featureOf = async (dir: string, id: string): Promise<FeatureLook> => needLook(git, await scanDir(dir), id);
+  const featureOf = async (dir: string, id: string): Promise<FeatureLook> =>
+    needLook(git, await (deps.read ?? scanDir)(dir), id);
 
   return {
     /**
@@ -190,6 +193,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       const recorded = await prs.record(dir, id, url, old);
       await push(dir);
       // The PR opened, but the feature's branch couldn't be read to record it: a later read adopts it.
+      if (!recorded) await havingDone(FEATURE_END_MESSAGES.prOpened, () => featureOf(dir, id));
       if (!recorded) throw new ApiError(FEATURE_END_MESSAGES.noBranch(id));
       if (!closed) void poller.now(dir);
       return null;

@@ -142,6 +142,9 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   - **While something unfinished has the folder off its branch, nothing is settled** (BUG-100). Git may hold the card
     there, not committed, and settling would lose it. The same Inbox item says what to finish, and the story settles once
     that is done. An abandoned story has no item.
+  - **Merged, and then the project can't be read** (BUG-115). The merge stands, its folder and branch stay, and Merge says
+    so. After a merge on GitHub Featra settles it by itself. On this computer the user merges again: the feature's branch
+    has the story's last commit and its card as merged, so nothing is merged a second time and only the settling is done.
   - **What isn't said.** After a restart in the middle of a rebase, nothing until it ends: the PR last read isn't known,
     and GitHub isn't asked for it. An item stays until Dismiss if the folder's parent folder was deleted too, or if it
     names a branch on GitHub. What auto-merge's own merge leaves is only in the log when the story has no Dev Lead.

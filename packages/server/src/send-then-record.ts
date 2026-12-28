@@ -3,8 +3,10 @@
  * message goes first, through the chat manager exactly as a typed message does (a busy or failed chat refuses it), and
  * the card's history is written only once the chat has accepted it. Only the send and the write run in the card lane,
  * so the agent's next revision queues behind them. The message is never sent twice: a failed write is tried once more
- * and then reported as not recorded, still a success, since the chat has the message.
+ * and then reported as not recorded, still a success, since the chat has the message. One refused because the project
+ * can't be read isn't tried again (BUG-115): that read has waited for git already, and the next would too.
  */
+import { ProjectUnread } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
 
 /** What a send-back answers: `recorded` is false when the chat has the message but the history write failed. */
@@ -29,7 +31,8 @@ export async function sendThenRecord({ lane, open, send, record }: SendThenRecor
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         return { recorded: await record() };
-      } catch {
+      } catch (err) {
+        if (err instanceof ProjectUnread) break;
         // Try once more, then report it as not recorded.
       }
     }

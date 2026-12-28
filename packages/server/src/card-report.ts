@@ -46,6 +46,8 @@ export const REPORT_MESSAGES = {
 
 export interface CardReportDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan a report decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   /** The lane every card write goes through, shared with the card pane's edits and the drafts. */
   lane?: CardLane;
@@ -120,6 +122,7 @@ const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
 export function createCardReport({
   scan: scanDir,
+  read = scanDir,
   now,
   lane = createCardLane(),
   leads,
@@ -139,7 +142,7 @@ export function createCardReport({
     input: ReportInput,
     cwd: string | undefined,
   ): Promise<{ card: string; changes: string[]; capture: boolean }> {
-    const { id, scan, found, root } = await reportTarget({ scan: scanDir, leads }, dir, who, input.card, cwd);
+    const { id, scan, found, root } = await reportTarget({ scan: read, leads }, dir, who, input.card, cwd);
     const { config } = scan.collected;
     // The Dev Lead that reviews is the chat the story's session nests under, which started it: not any other chat.
     const lead = who.story === null && (leads?.(dir, id) ?? []).includes(who.chat);

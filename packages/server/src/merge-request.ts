@@ -14,7 +14,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
-import { agentWords, inAgentWords } from "./folder-missing.ts";
+import { agentWords, forAgent, inAgentWords } from "./folder-missing.ts";
 import { featureBranchOf } from "./merge-settle.ts";
 import { plainError } from "./plain-error.ts";
 import { keyOf } from "./story-prs-seen.ts";
@@ -37,7 +37,7 @@ export function tellLead(
   notice: Notice,
 ): void {
   try {
-    chats.notify(lead, notice);
+    chats.notify(lead, { ...notice, summary: forAgent(notice.summary) });
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     log(`The Dev Lead couldn't be told how ${notice.story}'s merge went: ${why}`);

@@ -30,15 +30,22 @@ the branch stays, the late commit isn't recorded as merged, and the facts say th
 
 ## Acceptance criteria
 
-- [ ] A feature whose branch moved after its work was judged isn't marked Done from that judgement
-- [ ] A different reason why a merged feature isn't Done yet is said again, and a test fails when only the first is said
-- [ ] "Merged" and "behind main" messages are remembered separately, and a test fails when they aren't
-- [ ] `settleNow` passes on that a folder is missing, and a test fails when it doesn't
-- [ ] For a local file in the way, the Dev Lead isn't told to merge again when Featra settles the feature by itself
-- [ ] The log gives the reason a feature waits once, not at every read
-- [ ] A regression test fails before the fix
+- [x] A feature whose branch moved after its work was judged isn't marked Done from that judgement
+- [x] A different reason why a merged feature isn't Done yet is said again, and a test fails when only the first is said
+- [x] "Merged" and "behind main" messages are remembered separately, and a test fails when they aren't
+- [x] `settleNow` passes on that a folder is missing, and a test fails when it doesn't
+- [x] For a local file in the way, the Dev Lead isn't told to merge again when Featra settles the feature by itself
+- [x] The log gives the reason a feature waits once, not at every read
+- [x] A regression test fails before the fix
 
 ## Notes
 
 - Found by the review of PR #197, which forced it in 7 variants. It was there before that review's last round.
 - A likely fix: in `settleNow`, stop when `look.tip` is no longer the commit that was judged.
+
+**Fixed** (`feature-settle-late.test.ts`): `settleNow` gets the look that was judged. It compares the branch's tip before it
+makes the Done card, and once more just before main moves. A click is told that the PR merged without the latest commits;
+otherwise the next read judges the feature again and says so.
+
+**Limit:** a commit that lands while git moves main itself, the one command after the last look, is still left out. Git has
+no way to move one branch only if another one is where it was, when main is checked out.

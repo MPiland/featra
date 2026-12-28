@@ -40,13 +40,13 @@ Abandon's check and saving a card were reproduced too: they say "gone" and chang
 
 ## Acceptance criteria
 
-- [ ] Stop interrupts the running turn even when the card can't be read
-- [ ] A merge whose project can't be read afterwards says that the story's folder is still there, and merging again makes
+- [x] Stop interrupts the running turn even when the card can't be read
+- [x] A merge whose project can't be read afterwards says that the story's folder is still there, and merging again makes
       no second merge commit
-- [ ] A merge that conflicts doesn't read the project a second time when the first read was refused
-- [ ] Each of these actions is refused with the scan's own error when the project can't be read
-- [ ] What an action had already done when a later scan failed is still said as done
-- [ ] A regression test fails before the fix
+- [x] A merge that conflicts doesn't read the project a second time when the first read was refused
+- [x] Each of these actions is refused with the scan's own error when the project can't be read
+- [x] What an action had already done when a later scan failed is still said as done
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -59,3 +59,14 @@ Abandon's check and saving a card were reproduced too: they say "gone" and chang
 - If the project can't be read just after a merge, `merge-settle.ts` leaves the story's folder and says nothing.
 - The conflict's second read is `sendThenRecord`'s one more try (`send-then-record.ts`), which also follows a refused
   `WorkWatches.read`.
+
+**Fixed** (`unreadable-project.test.ts`, `merge-then-unread.test.ts`, `done-then-unread.test.ts`,
+`story-merge-conflict-untold.test.ts`):
+
+- Every action that decides on a card uses `WorkWatches.read`. The refusal is a `ProjectUnread`; what was done before it is
+  said first. The scan after a write only logs a failure, so a finished action is never said as failed.
+- Also covered, as they read the project the same way: Clear of a design review, Send back of a draft, Not yet, a feature's
+  Run checks again, knowledge handed in, the Dev Lead's message to a session, and changes marked as handled.
+- An agent is told to leave git's record of the folder alone and tell the user, once, also in the notice about a merge.
+
+**Limit:** Stop can't mark the card then, so that story has no Resume. Its session goes on with a message, as Stop says.

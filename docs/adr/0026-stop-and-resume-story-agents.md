@@ -42,6 +42,8 @@ are the user's own action, from any client, with no confirmation (remote use ove
   records that it left the queue, but only where the owner's copy is writable: a never-started story's card lives on the
   feature branch, which nobody has checked out, so the normal case writes no event (nothing about the story changed, and
   writing one would need a commit on the feature branch). The slot count and the queue's order are unchanged for the rest.
+- **Stop doesn't need the card** (BUG-115). When the project can't be read there is no card to mark. Stop then ends the
+  turn first and says that the card isn't marked. Without the mark there is no Resume: a message goes on in that session.
 - **Stopped does not outlive the session.** The Work row's `stopped` is true only in a non-terminal stage (`stoppedIn`),
   and `startedStory` clears a stale mark with the clearing event.
 - **Resume is also offered on an idle In Progress session that ended without finishing** (a failed turn, a question, or a

@@ -34,6 +34,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface FeatureChangesDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
+  read?: (dir: string) => Promise<Scan | null>;
   /** The lane every card write goes through; the server shares one. */
   lane?: CardLane;
   now: () => Date;
@@ -49,6 +51,7 @@ const asked = (nothingAsked: string) => (found: FeatureLook) => {
 
 export function createFeatureChanges({
   scan: scanDir,
+  read = scanDir,
   lane = createCardLane(),
   now,
   chats,
@@ -56,7 +59,7 @@ export function createFeatureChanges({
   gitRun,
 }: FeatureChangesDeps) {
   const git = createMergeGit(gitCommand, gitRun);
-  const look = async (dir: string, id: string) => lookAt(git, await scanDir(dir), id);
+  const look = async (dir: string, id: string) => lookAt(git, await read(dir), id);
 
   /** The feature in progress, read fresh, or why it can't take changes. */
   async function active(dir: string, id: string): Promise<FeatureLook> {

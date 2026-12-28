@@ -29,6 +29,9 @@ export const ABANDON_MESSAGES = {
   /** The feature branch couldn't take the card: nothing was removed. */
   featureBusy: (branch: string) => `${branch} has local changes to the card. Commit or stash them, then abandon again.`,
   featureMoved: (branch: string) => `${branch} changed while the story was being abandoned. Abandon again.`,
+  /** What Abandon had done when the project couldn't be read any more; before why (BUG-115). */
+  stopped: (id: string) => `${id}'s agent was stopped.`,
+  prClosed: "Its PR was closed.",
   failed: "Couldn't abandon",
 } as const;
 

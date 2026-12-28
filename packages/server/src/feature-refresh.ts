@@ -52,7 +52,7 @@ export interface FeatureRefreshDeps {
   log: (message: string) => void;
   merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
   prs: Pick<FeaturePrs, "open" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
-  read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tellOnce" | "landing">;
+  read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tellOnce" | "sayOnce" | "landing">;
   /** The Inbox's items of what merged on GitHub (BUG-113). */
   outside?: Pick<OutsideMerges, "set" | "drop">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
@@ -73,9 +73,15 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
 
   /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told once what stays to do. */
   async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean, also?: string) {
-    const remains = await merges.merged(dir, look.card.id, url, approve, also);
+    const remains = await merges.merged(dir, look, url, approve, also);
     if (remains.length === 0) return;
-    for (const note of remains) log(`${look.card.id} merged on GitHub: ${note}`);
+    const { id } = look.card;
+    read.sayOnce(
+      dir,
+      id,
+      "merged",
+      remains.map((note) => `${id} merged on GitHub: ${note}`),
+    );
     read.tellOnce(dir, look, { outcome: "merged", summary: remains.join(" ") });
   }
 

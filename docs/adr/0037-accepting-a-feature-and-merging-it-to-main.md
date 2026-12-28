@@ -116,4 +116,9 @@ Someone can change the base of a feature's PR on GitHub, so its state alone does
   the merge and then didn't answer: a commit would change what is queued, or come after what was merged.
 - **A queued PR is left alone.** GitHub is asked whether the PR is in its merge queue (`isInMergeQueue`) before Featra
   says the base moved on, and before it asks for the merge. While it is, neither happens: GitHub brings the two together.
+- **Only the commit that was judged is settled** (BUG-122). The branch's tip is looked at again before the Done card is
+  made and once more just before the base moves. When it moved, nothing is settled and the next read judges it again; a
+  click is told that the PR merged without the latest commits.
+- **What keeps it from Done is told and logged when it changes**, not at every read, apart from what is said about being
+  behind the base. Nobody is told to merge again a feature that Featra settles by itself.
 - Commits are compared, not changes: a squash of the other branch into the base isn't recognised.
