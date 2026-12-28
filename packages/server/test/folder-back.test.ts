@@ -11,7 +11,7 @@ import { autoMergeWorld } from "./auto-merge-world.ts";
 import { MINUTE } from "./manual-clock.ts";
 import { move } from "./missing-folder.ts";
 import { until } from "./until.ts";
-import { linuxWatch } from "./watch-spy.ts";
+import { linuxRename, linuxWatch } from "./watch-spy.ts";
 
 const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld({ watchFolder: linuxWatch });
 const away = () => join(w.repo.root, "away");
@@ -37,6 +37,31 @@ describe("a story's folder that is back", () => {
       await w.repo.write(w.tree, setStatus(await w.read(), status, "user", w.clock.now().toISOString()));
       await until(() => seen.at(-1) === status);
     }
+    stop();
+  });
+
+  it.each([
+    { how: "deleted and put back", go: move, read: true },
+    { how: "deleted and put back at once", go: move, read: false },
+    { how: "renamed away and back", go: linuxRename, read: true },
+    { how: "renamed away and back at once", go: linuxRename, read: false },
+  ])("is heard again by itself once $how: nothing else has the project read", async ({ go, read }) => {
+    await m.start({ remote: false });
+    await m.verified();
+    const seen: (string | undefined)[] = [];
+    const { stop } = await w.watches.observe(
+      w.repo.main,
+      (scan) => scan?.resolution.cards.find((c) => c.card.id === "STORY-1")?.card.status,
+      (status) => seen.push(status),
+    );
+    await go(w.tree, away());
+    if (read) await w.settle();
+    await go(away(), w.tree);
+    for (const status of ["Acceptance", "In Review", "Acceptance"] as const) {
+      await w.repo.write(w.tree, setStatus(await w.read(), status, "user", w.clock.now().toISOString()));
+      await until(() => seen.at(-1) === status);
+    }
+    expect(seen.at(-1)).toBe("Acceptance");
     stop();
   });
 

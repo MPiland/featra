@@ -137,7 +137,7 @@ export function createWorkWatches(
       const scan = await timed(log, scanName(reuse === undefined), () =>
         scanner.scan(e.dir, reuse, (paths) => {
           e.common = resolve(paths.common);
-          if (!e.closed) watchGit(e, paths.common, reuse !== undefined);
+          return watchGit(e, paths.common, reuse !== undefined);
         }),
       );
       e.last = scan;
@@ -167,7 +167,8 @@ export function createWorkWatches(
     }
     if (e.closed) return out;
     // An edit between the scan's read and a new watcher starting was heard by nobody: look once more (BUG-12).
-    if (rewatch(e, targetsOf(e.dir, e.last))) trigger(e);
+    if (await rewatch(e, targetsOf(e.dir, e.last))) trigger(e);
+    if (e.closed) return out;
     for (const listener of e.listeners) listener(out.scan, out.list);
     return out;
   };

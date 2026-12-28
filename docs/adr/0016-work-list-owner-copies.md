@@ -121,7 +121,9 @@ Four more rules keep the watch sound:
   and the list stayed stale until some other event. The extra rescan is disk-only (no git event fired) and ends when a
   scan starts no watcher.
 - A scan ends the watchers of folders that are not there (amended 2026-12-27, BUG-116). On Linux the watcher of a deleted
-  folder gives no error and stays silent once the folder is back. A scan that finds the folder again starts a new one.
+  folder gives no error and stays silent once the folder is back. While a working tree's folder is missing, its parent is
+  watched for that name only. Its return starts a scan, which starts new watchers and ends the parent's. Linux tells a
+  watcher once that its own folder was moved or deleted. That ends the watchers of that tree, as a watcher error does.
 
 **Asks share scans (amended 2026-11-25, BUG-44).** At start the server's own services each watch every open project
 (Needs, PRs, checks, feature ends, auto-merge), then the page asks for its watch, and actions ask for scans of their
