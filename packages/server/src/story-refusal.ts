@@ -57,9 +57,12 @@ export function prStops(id: string, pr: FoundPr, into: string): ApiError | null 
   return new BaseWait(said(MERGE_MESSAGES), said(MERGE_RETRYING), said(MERGE_FOR_AGENT));
 }
 
+/** The wait for files of the story's commit that its folder doesn't have (BUG-118). One that lasts is put on its card. */
+export class IncompleteWait extends FolderWait {}
+
 /** Story `id`'s folder is without `files` of its commit: it waits, as the folder may be only partly back (BUG-118). */
 export const incomplete = (id: string, files: string[]) =>
-  new FolderWait(
+  new IncompleteWait(
     MERGE_MESSAGES.incomplete(id, files),
     MERGE_MESSAGES.incompleteAgent(id, files),
     MERGE_RETRYING.incomplete(id),

@@ -103,6 +103,52 @@ describe("a story's folder that is back", () => {
     stopAll();
   });
 
+  it("isn't tried, nor said to be missing, when its branch deleted its card before the folder went (BUG-120)", async () => {
+    await m.start({ remote: false });
+    m.running = true;
+    await proven();
+    let tries = 0;
+    const auto = autoMerge((...args) => {
+      tries++;
+      return m.merges.merge(...args);
+    });
+    await settled(auto);
+    await rm(join(w.tree, ".featra"), { recursive: true });
+    await settled(auto);
+    w.repo.commit(w.tree, "drop the card");
+    await settled(auto);
+    m.running = false;
+    m.chatsChanged();
+    await settled(auto);
+    await rm(w.tree, { recursive: true, maxRetries: 20, retryDelay: 100 });
+    await settled(auto);
+    m.chatsChanged();
+    await settled(auto);
+    expect(m.notices).toEqual([]);
+    expect(tries).toBe(0);
+    stopAll();
+  });
+
+  it("isn't tried while only its card is gone from its folder (BUG-120)", async () => {
+    await m.start({ remote: false });
+    m.running = true;
+    await proven();
+    let tries = 0;
+    const auto = autoMerge((...args) => {
+      tries++;
+      return m.merges.merge(...args);
+    });
+    await settled(auto);
+    await rm(join(w.tree, ".featra"), { recursive: true });
+    await settled(auto);
+    m.running = false;
+    m.chatsChanged();
+    await settled(auto);
+    expect(tries).toBe(0);
+    expect(m.logs).toEqual([]);
+    stopAll();
+  });
+
   it("merges on its own, also when the project was read while only part of the folder was back", async () => {
     await m.start({ remote: false });
     m.running = true;

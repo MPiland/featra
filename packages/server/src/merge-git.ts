@@ -52,7 +52,7 @@ export const REMOVE_NOTES = {
 /** What a git before 2.38, whose `merge-tree` has no `--write-tree`, says to it. */
 const OLD_MERGE_TREE = /usage: git merge-tree/i;
 
-/** A file with a change not committed; `missing` when git has it and the folder doesn't. */
+/** A file with a change not committed; `missing` when the last commit has it and the folder doesn't. */
 interface Change {
   path: string;
   missing: boolean;
@@ -64,8 +64,9 @@ function statusChanges(out: string): Change[] {
   const changes: Change[] = [];
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i] ?? "";
-    // The second letter tells the folder from the index; `DD` and `UD` are a merge's.
-    changes.push({ path: entry.slice(3), missing: /^[^DU]D/.test(entry) });
+    // The second letter tells the folder from the index, the first the index from the commit: one only added or renamed
+    // there isn't in the commit, and `DD` and `UD` are a merge's.
+    changes.push({ path: entry.slice(3), missing: /^[ MT]D/.test(entry) });
     if (entry[0] === "R" || entry[0] === "C") i++;
   }
   return changes;

@@ -128,7 +128,7 @@ Four more rules keep the watch sound:
   stand-in watches every file, and hears nothing more of one that was replaced: a card saved to a new file that is
   renamed over it, or a branch, which git replaces at every commit. A folder's watcher names the entry instead, so it
   hears both. A new folder is heard by its parent's, and the scan that follows watches it too. This also costs far less:
-  a project with 300 cards and 10 worktrees took 3,438 kernel watches, and takes 47, however many cards it has.
+  a project with 300 cards and 10 worktrees took 3,448 kernel watches, and takes 57 with branches named like `story/1/x`, however many cards it has.
 
 **Asks share scans (amended 2026-11-25, BUG-44).** At start the server's own services each watch every open project
 (Needs, PRs, checks, feature ends, auto-merge), then the page asks for its watch, and actions ask for scans of their

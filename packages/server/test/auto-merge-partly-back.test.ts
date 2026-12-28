@@ -34,6 +34,18 @@ async function partlyBack() {
   return auto;
 }
 
+/** Auto-merge after so many tries that the files aren't just on their way. */
+async function stillMissing() {
+  const auto = await partlyBack();
+  for (let i = 0; i < 4; i++) {
+    w.clock.advance(LATER);
+    await settled(auto);
+  }
+  return auto;
+}
+const missing = MERGE_MESSAGES.incomplete("STORY-1", ["src.txt"]);
+const said = async () => (await w.read()).history.filter((e) => e.field === "not-merged").map((e) => e.to);
+
 describe("a story whose folder is only partly back", () => {
   it("merges by itself once the folder is whole, and says why it waited once", async () => {
     const auto = await partlyBack();
@@ -61,6 +73,86 @@ describe("a story whose folder is only partly back", () => {
     w.clock.advance(LATER);
     await settled(auto);
     expect(isMerged(onFeature())).toBe(true);
+    stopAll();
+  });
+
+  it("still waits when some files are missing while another is half written", async () => {
+    const auto = await partlyBack();
+    await writeFile(join(w.tree, "more.txt"), "mo");
+    for (let i = 0; i < 2; i++) {
+      w.clock.advance(LATER);
+      await settled(auto);
+    }
+    expect(notMergedOf(await w.read())).toBeNull();
+    expect(m.notices).toHaveLength(1);
+    await rm(join(w.tree, "more.txt"));
+    await rename(away(), file());
+    w.clock.advance(LATER);
+    await settled(auto);
+    expect(isMerged(onFeature())).toBe(true);
+    stopAll();
+  });
+
+  describe("whose files stay missing", () => {
+    it("says so on its card, once, and merges by itself when they are back", async () => {
+      const auto = await stillMissing();
+      expect(notMergedOf(await w.read())?.reason).toBe(missing);
+      w.clock.advance(LATER);
+      await settled(auto);
+      expect(await said()).toEqual([missing]);
+      expect(m.notices).toHaveLength(1);
+      await rename(away(), file());
+      w.clock.advance(LATER);
+      await settled(auto);
+      expect(isMerged(onFeature())).toBe(true);
+      expect(notMergedOf(onFeature())).toBeNull();
+      stopAll();
+    });
+
+    it("no longer says so on its card once they are back, also when something else then stops it", async () => {
+      const auto = await stillMissing();
+      await rename(away(), file());
+      await writeFile(join(w.tree, "more.txt"), "more\n");
+      w.clock.advance(LATER);
+      await w.settle();
+      await auto.idle();
+      expect((await said()).slice(0, 2)).toEqual([missing, null]);
+      stopAll();
+    });
+
+    it("is tried again, and says so once, after a restart", async () => {
+      await stillMissing();
+      stopAll();
+      const auto = autoMerge();
+      for (let i = 0; i < 5; i++) {
+        await settled(auto);
+        w.clock.advance(LATER);
+      }
+      await settled(auto);
+      expect(await said()).toEqual([missing]);
+      await rename(away(), file());
+      w.clock.advance(LATER);
+      await settled(auto);
+      expect(isMerged(onFeature())).toBe(true);
+      stopAll();
+    });
+  });
+
+  it("says on its card that files stay missing also when no Dev Lead started it", async () => {
+    await m.start({ remote: false });
+    const { storySession } = m.chats;
+    m.chats.storySession = () => null;
+    await proven("In Review", "src.txt");
+    await rename(file(), away());
+    const auto = autoMerge();
+    m.chats.storySession = storySession;
+    for (let i = 0; i < 5; i++) {
+      await settled(auto);
+      w.clock.advance(LATER);
+    }
+    await settled(auto);
+    expect(m.notices).toEqual([]);
+    expect(notMergedOf(await w.read())?.reason).toBe(missing);
     stopAll();
   });
 

@@ -147,6 +147,24 @@ describe("a file that is replaced, not rewritten (BUG-119)", () => {
     expect(set.gitChanged).toBe(true);
   });
 
+  it("is heard at any depth: a branch named in several parts, and a folder in a folder of `.featra`", async () => {
+    const watched: string[] = [];
+    const look = watching(((path: string, options: object, hear: () => void) => {
+      watched.push(path);
+      return linuxWatch(path, options, hear);
+    }) as unknown as WatchFolder);
+    const deep = [
+      { folder: join(common(), "refs", "heads", "a", "b", "c"), file: "d" },
+      { folder: join(at("one"), ".featra", "a", "b", "c"), file: "note.md" },
+    ];
+    for (const { folder } of deep) await mkdir(folder, { recursive: true });
+    const all = await look();
+    // By name too: Windows also tells a folder of a change to one directly in it.
+    expect(watched).toEqual(expect.arrayContaining(deep.map((d) => d.folder)));
+    for (const { folder, file } of deep) for (let i = 0; i < 3; i++) await hears(() => replace(join(folder, file)));
+    expect(await look()).toBe(all);
+  });
+
   it("is heard after `.featra` itself was replaced at once", async () => {
     const look = watching();
     const all = await look();

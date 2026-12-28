@@ -40,8 +40,10 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   meanwhile, GitHub or CI that can't be read, the feature branch moving) is logged; nothing is told or recorded, and
   the story is looked at again. An error that isn't a refusal is a bug, and is only logged.
   A folder without files of the story's last commit may be only partly back after it was away (amended 2026-12-28,
-  BUG-118). Such a merge waits, as for a folder in the middle of a rebase: the Dev Lead is told once, nothing is recorded,
-  and it is tried again on a timer. Right after a wait for the folder, other uncommitted changes wait for one more try
+  BUG-118). Such a merge waits, as for a folder in the middle of a rebase: the Dev Lead is told once, and it is tried
+  again on a timer. When the same files are still missing after three tries on it, someone may have deleted them, so the
+  card says which (`not-merged` from `<commit>@waiting`). That doesn't stop the next try, and a `not-merged` to null takes
+  it off once the files are back. Right after a wait for the folder, other uncommitted changes wait for one more try
   too, as the last file may be half written.
 - **Merge, by hand.** Merge is offered in the story's card pane, Work row and session when it is Verified, from
   review on (or Done), with a live worktree, and not merged yet. The Dev Lead can only ask with `request_merge`: an

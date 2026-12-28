@@ -9,6 +9,7 @@ import {
   checkedEvent,
   MAIN,
   MERGE_COPY,
+  MERGE_WAITS,
   MERGE_MESSAGES,
   mergedStory,
   normalizeCardView,
@@ -83,6 +84,13 @@ describe("STORY-60: the not-merged record", () => {
   it("is the latest one when a story fails to merge on its own again", () => {
     const later = refused(recordEvidence(refused(), checkedEvent("def456"), "system", at(4)), "def456", "Later.");
     expect(notMergedOf(later)).toEqual({ head: "def456", reason: "Later." });
+  });
+
+  it("says what a merge that is still tried keeps waiting for, until that has passed (BUG-118)", () => {
+    const waits = notMergedStory(inReview(), HEAD, WHY, "system", at(3), MERGE_WAITS);
+    expect(notMergedOf(waits)).toEqual({ head: HEAD, tip: MERGE_WAITS, reason: WHY });
+    expect(notMergedOf(notMergedStory(waits, HEAD, null, "system", at(4), MERGE_WAITS))).toBeNull();
+    expect(notMergedOf(recordEvidence(waits, checkedEvent("def456"), "system", at(4)))).toBeNull();
   });
 
   it("is told to the Dev Lead with the feature branch, as the merged notice is", () => {

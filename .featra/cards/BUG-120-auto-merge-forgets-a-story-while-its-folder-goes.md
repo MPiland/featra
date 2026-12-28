@@ -39,8 +39,8 @@ its folder is back.
 
 ## Notes
 
-- Fix: a scan names the cards their owner deleted (`Scan.deleted`), and auto-merge remembers a story it had picked
-  while its card is one of them. It isn't tried in that state.
+- Fix: a scan names the cards that only their owner's folder has lost (`Scan.lost`), and auto-merge remembers a story it
+  had picked while its card is one of them. It isn't tried in that state. A card deleted in a commit isn't one of them.
 - A story can really be left like this in the app: nobody is told, and nothing tries again, for as long as the folder is
   away.
 - Found by CI on PR #199, where a test on Linux waited for the message until it timed out. The same time-out was seen

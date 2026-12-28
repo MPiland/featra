@@ -71,8 +71,8 @@ export function readyOf(scan: Scan | null): Ready {
     return scan.away.has(card.id) ? [] : [{ id: card.id, history: card.history.length, off }];
   });
   const away = [...scan.away.keys()].map((id) => ({ id, history: 0, off: true }));
-  const deleted = [...scan.deleted].filter((id) => !scan.away.has(id)).map((id) => ({ id, history: 0, off: false }));
-  return { own: config.autoMerge, stories, others: [...others, ...away, ...deleted] };
+  const lost = [...scan.lost].filter((id) => !scan.away.has(id)).map((id) => ({ id, history: 0, off: false }));
+  return { own: config.autoMerge, stories, others: [...others, ...away, ...lost] };
 }
 
 /**

@@ -75,9 +75,9 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - If you abandoned a story while signed out of GitHub, Featra could leave out of its warning commits that were only on a branch since deleted from GitHub. It now checks which branches are still there, and lists the commits if it can't tell. Commits that are already on main are no longer listed.
 - When a story's pull request goes into the wrong branch, the Dev Lead is now told to ask you to put it right, instead of being given your steps.
 - The Inbox could list what a merge on GitHub left behind twice, if you had two folders of the same repository open. It also went on saying a story's folder had uncommitted changes after you'd committed them, and could bring back an item that no longer applied.
-- When a story's folder was being put back while Featra tried to merge it on its own, Featra took the files that weren't back yet for changes not committed, and never tried again. It now says that files are missing, waits, and merges the story once they're all back.
+- When a story's folder was being put back while Featra tried to merge it on its own, Featra took the files that weren't back yet for changes not committed, and never tried again. It now says that files are missing, waits, and merges the story once they're all back. If files stay missing, the story's card says which.
 - On Linux, Featra missed changes to a card after a program saved it by replacing the file, as many editors and agents do. It also missed your later commits on a branch in the project's main folder. Both now show each time, and Featra uses far fewer of the file watchers Linux allows.
-- When a story ready to merge on its own lost its folder while Featra was reading the project, the Dev Lead was sometimes never told that the folder is missing. It's now told each time.
+- When a story ready to merge on its own lost its folder while Featra was reading the project, the Dev Lead was sometimes never told that the folder is missing. It's now always told.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 
