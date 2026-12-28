@@ -36,12 +36,13 @@ import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable, prQueued } from "./github-merge.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Landing } from "./feature-landing.ts";
-import { lookAtLanded, needLook, type FeatureLook } from "./feature-look.ts";
+import { lookAtLanded, needLanded, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { whereWent } from "./merged-elsewhere.ts";
 import { AskedWait, BaseWait, githubNeeded, GithubWait, QueuedWait } from "./merge-route.ts";
 import { cardOn, cardOnBranch, SETTLE_NOTES, type MergeResult } from "./merge-settle.ts";
+import type { Reverted } from "./revert-judge.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface FeatureMergeDeps extends GithubPrDeps {
@@ -51,7 +52,7 @@ export interface FeatureMergeDeps extends GithubPrDeps {
   git: MergeGit;
   lane: CardLane;
   now: () => Date;
-  prs: Pick<FeaturePrs, "readNow" | "landing">;
+  prs: Pick<FeaturePrs, "readNow" | "landing" | "reverted">;
   /** What the merge waits on, read fresh, the commits it was judged at, and how it merges. */
   check: (dir: string, look: FeatureLook) => Promise<Judged>;
 }
@@ -91,6 +92,10 @@ const notForBase = (at: { pr: "retargeted" | "elsewhere"; into: string }, base: 
   return new BaseWait(m.prBase(at.into, base));
 };
 
+/** A merge refused because the base reverted feature `look` (BUG-124). */
+const revertedRefusal = ({ base }: FeatureLook, { seems }: Reverted) =>
+  new ApiError(FEATURE_END_MESSAGES.reverted(base, seems, true));
+
 /** Whether only the checks stop the merge `facts` are of: as passed, nothing else would. */
 const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, checks: "passed" }).mergeable;
 
@@ -106,7 +111,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
    * finished, every story and bug under it Done or Cancelled; throws why not.
    */
   async function ready(dir: string, id: string, approve: boolean): Promise<FeatureLook> {
-    const look = await needLook(git, await read(dir), id);
+    const look = await needLanded(git, await read(dir), id);
     if (!approve && !acceptedFeature(look.card)) throw new ApiError(FEATURE_END_MESSAGES.notAccepted(id));
     const cards = look.scan.resolution.cards.map((c) => c.card);
     const why = approve
@@ -192,12 +197,17 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
     if (open !== null) return { remains: [open] };
     const moved = { remains: click ? [m.prMergedBehind] : [] };
     if (look.tip !== judged.tip) return moved;
-    const still = async () => (await git.commitOf(look.top, `refs/heads/${look.branch}`)) === judged.tip;
+    const gone: { by: Reverted | null } = { by: null };
+    // Asked once the base is fetched: a revert that landed since stops it too (BUG-124).
+    const still = async () =>
+      (await git.commitOf(look.top, `refs/heads/${look.branch}`)) === judged.tip &&
+      (gone.by = await deps.prs.reverted(dir, look, remote.name)) === null;
     const card = { path: look.path, text: done(look, pr, approve), id };
     const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
     const made = await cardOnBranch(git, look.top, remote.name, look.base, card, { also, still });
     if ("why" in made) {
       // The base couldn't take the card now: Featra settles it on a later read (feature-end.ts), with the Accept.
+      if (gone.by && click) throw revertedRefusal(look, gone.by);
       if (made.why === "moved") return moved;
       if (made.why === "apart") return { remains: [SETTLE_NOTES.apart(look.base)] };
       if (made.why === "missing") return { remains: [made.note], agent: [made.agent] };
@@ -238,6 +248,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const at = await deps.prs.landing(dir, look, remote.name, pr);
       if (at.pr === "landed") return settleClick(dir, look, remote, pr.url, { approve, also: at.also });
       if (at.pr === "closed") throw new ApiError(FEATURE_END_MESSAGES.prClosed);
+      if (at.pr === "reverted") throw revertedRefusal(look, at);
       if ("into" in at) throw notForBase(at, look.base);
       if (at.pr === "unread" || pr.head === null) throw githubUnread();
       if (pr.head !== judged.tip) throw new ApiError(FEATURE_END_MESSAGES.moved(look.branch));
@@ -254,6 +265,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const after = await landingAfter(dir, look, remote.name, pr.url);
       if (after.pr === "elsewhere" || (after.pr === "retargeted" && outcome === null))
         throw notForBase(after, look.base);
+      if (after.pr === "reverted") throw revertedRefusal(look, after);
       if (outcome !== null && after.pr !== "landed") {
         throw new ApiError("error" in outcome ? outcome.error : FEATURE_END_MESSAGES.conflicts(look.base));
       }

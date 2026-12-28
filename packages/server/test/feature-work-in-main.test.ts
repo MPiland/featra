@@ -67,8 +67,8 @@ function onGithubMain(tree: string, message: string) {
 /** The PR squash-merged on GitHub, at the branch's tip there. */
 async function squashedOnGithub() {
   const headSha = w.remoteGit("rev-parse", FEATURE_BRANCH);
-  onGithubMain(mergeOn(w.repo.git, w.remote, "scratch", FEATURE_BRANCH), "Squashed (#1)");
-  await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha }));
+  const mergeSha = onGithubMain(mergeOn(w.repo.git, w.remote, "scratch", FEATURE_BRANCH), "Squashed (#1)");
+  await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha, mergeSha }));
 }
 /** A commit of main here that GitHub's main lacks. */
 async function commitHere(file: string, text: string) {
@@ -161,14 +161,14 @@ describe("a commit made after the PR was merged into main", () => {
 
 describe("an Accept committed after GitHub's main took the work in another shape", () => {
   const shapes = {
-    "squash-merged": { act: squashedOnGithub, kept: true },
+    "squash-merged": { act: squashedOnGithub, reverted: false },
     "squash-merged, then reverted": {
       act: async () => {
         const before = w.remoteGit("rev-parse", "main");
         await squashedOnGithub();
         onGithubMain(before, "Revert (#1)");
       },
-      kept: false,
+      reverted: true,
     },
     "merged, then reverted": {
       act: async () => {
@@ -176,7 +176,7 @@ describe("an Accept committed after GitHub's main took the work in another shape
         await w.mergedOnGithub();
         onGithubMain(before, "Revert (#1)");
       },
-      kept: false,
+      reverted: true,
     },
   };
   const cases = Object.entries(shapes).flatMap(([shape, how]) => [
@@ -184,18 +184,23 @@ describe("an Accept committed after GitHub's main took the work in another shape
     { shape, ...how, apart: true },
   ]);
 
-  it.each(cases)("is Done and changes no other file: $shape, main ahead here $apart", async ({ act, kept, apart }) => {
+  it.each(cases)("changes no other file: $shape, main ahead here $apart", async ({ act, reverted, apart }) => {
     await begin();
     w.remoteGit("branch", "scratch", "main");
     await act();
     const there = w.remoteGit("rev-parse", "main");
     if (apart) await commitHere("here.txt", "only here\n");
     await w.acceptOnBranch();
+    const before = w.tip("main");
     await w.poll();
-    done();
-    expect(mainFiles().includes("feature.txt")).toBe(kept);
+    expect(w.onMain().status).toBe(reverted ? "active" : "done");
+    expect(evidenceState(reverted ? w.onFeature() : w.onMain()).accepted).toBe(true);
+    // One that main reverted is left as it is, saying so (BUG-124); else main has both, here and there.
+    expect(w.features.mergeState(dir(), ID)?.blocked ?? null).toBe(reverted ? m.reverted("main", false, true) : null);
+    expect(git("merge-base", reverted ? before : there, "main")).toBe(reverted ? w.tip("main") : there);
+    expect(reverted || git("merge-base", "main", FEATURE_BRANCH) === w.tip(FEATURE_BRANCH)).toBe(true);
+    expect(mainFiles().includes("feature.txt")).toBe(!reverted);
     expect(mainFiles().includes("here.txt")).toBe(apart);
-    expect(git("merge-base", there, "main")).toBe(there);
     const settled = w.tip("main");
     await w.poll();
     expect(w.tip("main")).toBe(settled);

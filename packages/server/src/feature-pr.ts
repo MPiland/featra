@@ -2,7 +2,8 @@
  * A finished feature's PR to the base branch (STORY-14, STORY-70, ADR 0037), through the same `gh` and git steps a story's PR
  * takes (github-prs.ts): the feature branch is pushed, never forced, and its open PR into the base is adopted or one is
  * opened. The PR is recorded on the feature's card by `system`. Why a try failed shows on the card, and Create PR
- * tries again. A PR merged into another branch than the base is replaced by another one, only on that click (BUG-113).
+ * tries again. A PR merged into another branch than the base (BUG-113), or that the base reverted since (BUG-124), is
+ * replaced by another one, only on that click.
  */
 import {
   GITHUB_COPY,
@@ -27,14 +28,17 @@ import {
 } from "./github-prs.ts";
 import type { CardLane } from "./card-lane.ts";
 import { landingOf, type Landing } from "./feature-landing.ts";
+import type { FeatureReverts, MergedInto } from "./feature-reverted.ts";
 import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
 import { runGit } from "./git-run.ts";
 import type { MergeGit } from "./merge-git.ts";
+import type { Reverted } from "./revert-judge.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface FeaturePrDeps extends GithubPrDeps {
   scan: (dir: string) => Promise<Scan | null>;
   git: MergeGit;
+  reverts: FeatureReverts;
   lane: CardLane;
   now: () => Date;
 }
@@ -47,14 +51,25 @@ export interface PrShown {
   usable: boolean;
 }
 
+/** A feature's PR as last read. */
+interface LastRead {
+  url: string;
+  status: PrStatus;
+  /** The branch it was merged into in place of the base (BUG-113). */
+  elsewhere?: string;
+  /** Its commits, once it was merged into the base, and that the base reverted them (BUG-124). */
+  merged?: MergedInto | null;
+  reverted?: Reverted;
+}
+
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
 export const prMessage = (id: string) => `${id}: PR opened`;
 
 export function createFeaturePrs(deps: FeaturePrDeps) {
-  const { scan: scanDir, git, lane, now } = deps;
-  /** Each feature's PR as last read, and the branch it was merged into in place of the base (BUG-113). */
-  const read = new Map<string, { url: string; status: PrStatus; elsewhere?: string }>();
+  const { scan: scanDir, git, lane, now, reverts } = deps;
+  /** Each feature's PR as last read, and what the card says of where it went. */
+  const read = new Map<string, LastRead>();
   const notes = new Map<string, string>();
   const opening = new Set<string>();
 
@@ -116,8 +131,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   /** The PR at `url` as GitHub has it now, kept for the card; null when `gh` couldn't read it. */
   async function readNow(dir: string, id: string, url: string): Promise<FoundPr | null> {
     const pr = await readPrAt(dir, url, deps);
-    const elsewhere = elsewhereOf(dir, id, url);
-    if (pr) read.set(keyOf(dir, id), { url, status: pr.status, ...(elsewhere ? { elsewhere } : {}) });
+    if (pr) read.set(keyOf(dir, id), { ...lastOf(dir, id, url), url, status: pr.status });
     return pr;
   }
 
@@ -138,20 +152,37 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     );
   }
 
-  /** The branch feature `id`'s PR at `url` was merged into in place of the base, as last judged. */
-  function elsewhereOf(dir: string, id: string, url: string | null): string | undefined {
+  /** What was last read of feature `id`'s PR at `url`. */
+  function lastOf(dir: string, id: string, url: string | null): LastRead | undefined {
     const last = read.get(keyOf(dir, id));
-    return last && last.url === url ? last.elsewhere : undefined;
+    return last?.url === url ? last : undefined;
   }
+
+  /** The branch feature `id`'s PR at `url` was merged into in place of the base, as last judged. */
+  const elsewhereOf = (dir: string, id: string, url: string | null) => lastOf(dir, id, url)?.elsewhere;
+
+  /** The commits of feature `look`'s PR, once it was read as merged into the base; else null. */
+  const mergedAs = (dir: string, { card }: FeatureLook) => lastOf(dir, card.id, card.pr)?.merged ?? null;
 
   /** Where feature `look`'s PR, just read as `pr`, stands for its base; kept for the card when it went elsewhere. */
   async function landing(dir: string, look: FeatureLook, remote: string, pr: FoundPr): Promise<Landing> {
-    const at = await landingOf(git, look, remote, pr);
+    const { head, base, merge } = pr;
+    const merged = pr.status.state === "merged" && base === look.base && head !== null ? { head, merge } : null;
+    const at = await reverts.landing(look, remote, merged, await landingOf(git, look, remote, pr));
     // Not known: what the card says stays.
     if (at.pr === "unread") return at;
-    const into = at.pr === "elsewhere" ? { elsewhere: at.into } : {};
-    read.set(keyOf(dir, look.card.id), { url: pr.url, status: pr.status, ...into });
+    const into = at.pr === "elsewhere" ? { elsewhere: at.into } : at.pr === "reverted" ? { reverted: at } : {};
+    read.set(keyOf(dir, look.card.id), { url: pr.url, status: pr.status, merged, ...into });
     return at;
+  }
+
+  /**
+   * How feature `look`'s base, here or as last fetched from `remote`, reverted it; null when it didn't. Reads no
+   * GitHub, so also for a feature with no PR.
+   */
+  async function reverted(dir: string, look: FeatureLook, remote: string | null): Promise<Reverted | null> {
+    const verdict = await reverts.of(look, remote, mergedAs(dir, look));
+    return typeof verdict === "object" ? verdict : null;
   }
 
   return {
@@ -160,6 +191,8 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     record,
     readNow,
     landing,
+    reverted,
+    mergedAs,
     elsewhereOf,
 
     /** Why the last try to open feature `id`'s PR failed, else null. */
@@ -171,12 +204,16 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
       const last = read.get(key);
       const status = shown.pr && last?.url === shown.pr ? last.status : null;
       const isOpening = opening.has(key);
-      const elsewhere = elsewhereOf(dir, id, shown.pr);
-      const lacks = !shown.pr || elsewhere !== undefined;
+      const { elsewhere, reverted: by } = lastOf(dir, id, shown.pr) ?? {};
+      const lacks = !shown.pr || elsewhere !== undefined || by !== undefined;
       const create = shown.usable && shown.finished && lacks && !isOpening;
       const note = lacks ? (notes.get(key) ?? null) : null;
       if (!status && !create && !isOpening && !note) return undefined;
-      return { status, create, opening: isOpening, note, ...(elsewhere ? { elsewhere } : {}) };
+      const went = {
+        ...(elsewhere ? { elsewhere } : {}),
+        ...(by ? { reverted: by.seems ? ("seems" as const) : ("sure" as const) } : {}),
+      };
+      return { status, create, opening: isOpening, note, ...went };
     },
 
     forget(dir: string) {

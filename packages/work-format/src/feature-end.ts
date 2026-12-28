@@ -63,6 +63,16 @@ export function featureAcceptRefusal(
 export const acceptedFeature = (card: Card): boolean =>
   card.type === "feature" && card.status === "active" && evidenceState(card).accepted;
 
+/**
+ * Whether the user brought `card`'s work back after the base reverted it (BUG-124): its last commit put the entry in its
+ * history. From then on neither its PR opens nor it merges without their click, whatever its Accept says.
+ */
+export const broughtBack = (card: Card): boolean => card.history.some((e) => e.field === "reverted");
+
+/** The feature brought back after the base reverted `merge`. */
+export const withBroughtBack = (card: Card, merge: string, at: string): Card =>
+  appendHistory(card, { at, field: "reverted", from: merge, to: null, by: "user" });
+
 /** The feature with the user's Accept recorded, once. */
 export const withFeatureAccepted = (card: Card, by: string, at: string): Card =>
   evidenceState(card).accepted ? card : recordAcceptance(card, true, by, at);
@@ -96,9 +106,12 @@ export interface FeatureMergeFacts {
   /**
    * Its PR on GitHub: none yet, open, closed, merged there without the commit the local branch is at, or `landed`:
    * the base has its work, and it isn't settled yet (Featra settles it once the user approved it). `retargeted`: open,
-   * but going into another branch than the base; `elsewhere`: merged into one (BUG-113). Null in local mode.
+   * but going into another branch than the base; `elsewhere`: merged into one (BUG-113). `reverted`: the base had its
+   * work and reverted it, with or without a PR (BUG-124). Null in local mode.
    */
-  pr: "none" | "open" | "closed" | "merged" | "landed" | "retargeted" | "elsewhere" | null;
+  pr: "none" | "open" | "closed" | "merged" | "landed" | "retargeted" | "elsewhere" | "reverted" | null;
+  /** Whether a `reverted` one is only likely to be, and whether Create PR can bring it back: GitHub is usable. */
+  revert?: { seems: boolean; create: boolean };
   /** The other branch a `retargeted` PR goes into, or an `elsewhere` one was merged into. */
   prInto?: string;
   /** The feature branch on GitHub has commits the local one doesn't. */
@@ -118,6 +131,7 @@ export function featureMergeBlock(f: FeatureMergeFacts): string | null {
   if (f.pr === "merged") return m.prMergedBehind;
   if (f.pr === "elsewhere") return m.prElsewhere(f.prInto ?? "", f.base);
   if (f.pr === "retargeted") return m.prBase(f.prInto ?? "", f.base);
+  if (f.pr === "reverted") return m.reverted(f.base, f.revert?.seems ?? true, f.revert?.create ?? false);
   if (f.conflicts) return m.conflicts(f.base);
   if (f.behind) return m.behind(f.base);
   if (f.github) return GITHUB_NEEDS[f.github].waiting;
@@ -175,8 +189,12 @@ export const NAMED_FILES = 3;
 /** What the Dev Lead is told when the base moved on, or conflicts: merge it in, never rebase. */
 export function behindMessage(branch: string, base: string, files: readonly string[]): string {
   const ask = `${base} has moved on. Merge ${base} into ${branch} with a merge commit, never a rebase, and commit it.`;
-  if (files.length === 0) return ask;
+  return files.length === 0 ? ask : `${ask} These files conflict: ${namedFiles(files)}.`;
+}
+
+/** The first of `files`, and how many more there are. */
+export function namedFiles(files: readonly string[]): string {
   const more = files.length - NAMED_FILES;
   const named = files.slice(0, NAMED_FILES).join(", ");
-  return `${ask} These files conflict: ${more > 0 ? `${named} and ${more} more` : named}.`;
+  return more > 0 ? `${named} and ${more} more` : named;
 }

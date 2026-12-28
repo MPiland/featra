@@ -25,8 +25,8 @@ export interface CardPr {
   /** The PR's state and checks as last read; null before the first read. */
   status: PrStatus | null;
   /**
-   * Create PR is offered: GitHub is usable, the story is in review with no PR, or its PR went `elsewhere`, and none is
-   * being opened.
+   * Create PR is offered: GitHub is usable, the story is in review with no PR, its PR went `elsewhere` or the base
+   * `reverted` it, and none is being opened.
    */
   create: boolean;
   /** Featra is pushing the branch and opening the PR. */
@@ -35,6 +35,8 @@ export interface CardPr {
   note: string | null;
   /** The branch the PR was merged into in place of the feature's, which doesn't have the work (BUG-104). */
   elsewhere?: string;
+  /** The base reverted the feature after the PR was merged: `sure`, or it only `seems` so (BUG-124). */
+  reverted?: "sure" | "seems";
   /** What CI's test report proved for the PR's head (STORY-57), once read; absent until then. */
   report?: CiProof;
   /** Why the PR's state and the story's stage differ (STORY-79, pr-stage.ts); absent when they agree. */
@@ -164,6 +166,7 @@ export function normalizeCardPr(raw: unknown): CardPr | undefined {
     opening: raw.opening === true,
     note: typeof raw.note === "string" && raw.note ? raw.note : null,
     ...(typeof raw.elsewhere === "string" && raw.elsewhere ? { elsewhere: raw.elsewhere } : {}),
+    ...(isOneOf(["sure", "seems"] as const, raw.reverted) ? { reverted: raw.reverted } : {}),
     ...(report ? { report } : {}),
     ...(typeof raw.stageNote === "string" && raw.stageNote ? { stageNote: raw.stageNote } : {}),
   };

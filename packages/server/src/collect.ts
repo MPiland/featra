@@ -15,6 +15,7 @@ import {
   errorMessage,
   FEATRA_DIR,
   featureIdOfBranch,
+  idFromFileName,
   isRecord,
   parseCard,
   parseConfig,
@@ -135,6 +136,19 @@ async function readGit(paths: RepoPaths, baseBranch: string, { git, index }: Col
 
   const revs = [...new Set(plan.flatMap((p) => (p.rev ? [p.rev] : [])))];
   const committed = await git.committedCards(top, revs, (shas, load) => idx.blobs(shas, load));
+  // A feature the base has, and doesn't have as Done: one it reverted is its branch's again, with the Accept (BUG-124).
+  const onBase = new Map(
+    ((baseTip && committed.get(baseTip.head)) || []).map((f) => [
+      idFromFileName(f.path.slice(CARDS_DIR.length + 1)),
+      f,
+    ]),
+  );
+  for (const b of branches) {
+    const card = onBase.get(featureIdOfBranch(b.name));
+    if (!baseTip || !b.inBase || !card || treeOf(b.name) || b.head === baseTip.head) continue;
+    if (parsed({ kind: "main" }, card.path, card.text, false, false).card?.status !== "active") continue;
+    if (await git.reverted(top, b.head, baseTip.head, card.path)) b.inBase = false;
+  }
   const sources = plan.map(({ location, tree, rev }): Source => {
     const files = (rev && committed.get(rev)) || [];
     return tree

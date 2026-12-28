@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { prBesideStage, PR_STAGE_COPY } from "../src/pr-stage.ts";
-import { withPrStatus } from "../src/prs.ts";
+import { readPr, withPrStatus } from "../src/prs.ts";
 import { buildCardView, CANCELLED, mergedStory, setStatus, type Card } from "../src/index.ts";
-import type { PrState, PrStatus } from "../src/prs-types.ts";
+import { normalizeCardPr, type CardPr, type PrState, type PrStatus } from "../src/prs-types.ts";
 import type { WorkList } from "../src/work-list-types.ts";
 import { at, config, feature, story } from "./fixtures.ts";
 
@@ -99,13 +99,48 @@ describe("a story's card never contradicts its PR (STORY-79)", () => {
   });
 });
 
+/** The PR on FEAT-2's card, as its view shows it. */
+function featurePr(status: "active" | "done", read: CardPr) {
+  const card = { ...feature("FEAT-2", status), pr: "https://github.com/o/r/pull/4" };
+  const source = { card, owner: worktree, shownFrom: worktree, path: "x.md" };
+  return buildCardView(source, true, { config, cards: [card] }, undefined, read).prState;
+}
+
+const noteOf = (status: "active" | "done", reverted: "sure" | "seems") =>
+  featurePr(status, { ...cardPr("merged"), create: true, reverted })?.stageNote;
+
+describe("a feature's card whose merge main reverted (BUG-124)", () => {
+  it("reads the commit its merge put on that branch, once it is merged (BUG-124)", () => {
+    const raw = {
+      number: 14,
+      url: "https://github.com/o/r/pull/14",
+      state: "MERGED",
+      mergeCommit: { oid: "0123456789ABCDEF0123456789abcdef01234567" },
+    };
+    expect(readPr(raw)?.merge).toBe("0123456789abcdef0123456789abcdef01234567");
+    expect(readPr({ ...raw, state: "OPEN" })).not.toHaveProperty("merge");
+    for (const mergeCommit of [null, {}, { oid: "--all" }])
+      expect(readPr({ ...raw, mergeCommit })).not.toHaveProperty("merge");
+  });
+
+  it("says so, and only that it seems so when that isn't certain", () => {
+    expect(noteOf("active", "sure")).toBe("main reverted this feature after it was merged.");
+    expect(noteOf("active", "seems")).toBe("main seems to have reverted this feature.");
+  });
+
+  it("crosses the socket checked", () => {
+    const read = ["sure", "seems", "maybe"].map((reverted) => normalizeCardPr({ create: true, reverted })?.reverted);
+    expect(read).toEqual(["sure", "seems", undefined]);
+  });
+
+  it("says nothing of it once the feature is Done", () => {
+    expect(noteOf("done", "sure")).toBeUndefined();
+  });
+});
+
 describe("a feature's card whose PR was merged into another branch than main (BUG-113)", () => {
   const went = { ...cardPr("merged"), create: true, elsewhere: "release/1" };
-  const seen = (status: "active" | "done") => {
-    const card = { ...feature("FEAT-2", status), pr: "https://github.com/o/r/pull/4" };
-    const source = { card, owner: worktree, shownFrom: worktree, path: "x.md" };
-    return buildCardView(source, true, { config, cards: [card] }, undefined, went).prState;
-  };
+  const seen = (status: "active" | "done") => featurePr(status, went);
 
   it("names the branch, as main doesn't have the work", () => {
     expect(seen("active")?.stageNote).toBe("The PR was merged into release/1, so main doesn't have the work.");

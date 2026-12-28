@@ -22,6 +22,7 @@ export type HistoryField =
   | "report"
   | "pr"
   | "merged"
+  | "reverted"
   | "held"
   | "not-merged"
   | "summary"
@@ -43,6 +44,7 @@ export const HISTORY_FIELDS: readonly HistoryField[] = [
   "queued",
   "pr",
   "merged",
+  "reverted",
   "held",
   "not-merged",
   "summary",

@@ -43,9 +43,11 @@ main before Featra next reads the pull request. The feature stays active, no rea
 
 ## Acceptance criteria
 
-- [ ] The feature becomes Done, or its card and the Dev Lead are told why it can't and what to do
-- [ ] Merge and Approve don't say that a branch that exists is missing
-- [ ] A regression test fails before the fix
+- [x] A feature whose merge main reverted before it was Done stays open, also when Featra reads the PR before main is pulled
+- [x] Its card says that main reverted it, the Dev Lead is told once, and Create PR sends the whole feature to main again
+- [x] A feature that is already Done stays Done
+- [x] Merge and Approve don't say that a branch that exists is missing
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -56,3 +58,17 @@ main before Featra next reads the pull request. The feature stays active, no rea
   That card has no Accept, and `lookAtLanded` finds no branch to settle.
 - What was reverted must stay reverted: a merge by hand brings back only the late commits. So it has to be decided whether
   such a feature is Done at all.
+
+**Fixed:**
+
+- The user decided that such a feature stays open, and can be sent again or abandoned (decisions.md, 2026-12-28). Featra has
+  no Abandon for a feature yet, so the card offers Create PR; the gap is in ROADMAP.md. The rules are in ADR 0037.
+- Before the fix, both first tests in `feature-reverted.test.ts` failed: read before the pull, the feature was Done; read
+  after it, there was no reason and "FEAT-1 has no branch.". What the new PR brings is tested in `feature-rejoin.test.ts`,
+  and what is and isn't a revert in `revert-judge.test.ts`, all with real git.
+- Two older tests in `feature-work-in-main.test.ts` said that a feature is Done after its work was merged and reverted on
+  GitHub. That is what the user decided against, so for those two shapes they now check that it stays open.
+- The journey with the review screen, the card and the Inbox is in `feature-reverted.spec.ts`. Only CI runs it.
+- **Not checked:** GitHub's own Revert button on a real repository. The tests make the same kind of commit with git.
+- **Limits:** without GitHub there is no Create PR, so the revert is reverted by hand. After more than 20 later commits to
+  the feature's files, Featra doesn't say "reverted" and logs why.

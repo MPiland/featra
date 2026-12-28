@@ -2,6 +2,7 @@
  * Ending a feature (STORY-14, ADR 0037): what the card and the review screen show of it, and what Approve, Accept and
  * Merge to main say (STORY-70). Copy and socket shapes only, so the client can import it without the card parser.
  */
+import { PR_STAGE_COPY } from "./pr-stage.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 /** What the server knows of a finished feature beyond its card: whether it can merge, and why not. */
@@ -53,6 +54,22 @@ export const FEATURE_END_COPY = {
   merged: (base: string) => `Merged to ${base}`,
 } as const;
 
+/**
+ * What the Dev Lead hears once when `base` reverted a feature, or `seems` to have (BUG-124). A merge of the base would
+ * bring the revert into its branch; and when the guess is wrong, only its branch can say so.
+ */
+export const revertedNotice = (base: string, seems: boolean): string =>
+  seems
+    ? `${base} seems to have reverted this feature. The user brings it back with Create PR. ` +
+      `If ${base} is right, take the changes out on its branch, and the user merges it.`
+    : `${base} reverted this feature after it was merged. Don't merge ${base} into its branch: ` +
+      "the user brings it back with Create PR.";
+
+/** The same when Create PR couldn't, for conflicts in `files`: what the Dev Lead does on its branch. */
+export const bringBackNotice = (base: string, merge: string, files: string): string =>
+  `Create PR couldn't bring it back: conflicts in ${files}. Merge ${base} into its branch, ` +
+  `revert ${base}'s revert of ${merge.slice(0, 9)} there, and resolve them.`;
+
 export const FEATURE_END_MESSAGES = {
   gone: "That card is gone.",
   notFeature: (id: string) => `${id} isn't a feature.`,
@@ -80,6 +97,15 @@ export const FEATURE_END_MESSAGES = {
   /** Its PR was merged into another branch than the base. */
   prElsewhere: (branch: string, base: string) =>
     `Its PR was merged into ${branch}, so ${base} doesn't have its work. Create a PR into ${base} first.`,
+  /** The base reverted its merge, or `seems` to have (BUG-124); `create`: Create PR brings it back. */
+  reverted: (base: string, seems: boolean, create: boolean) =>
+    `${PR_STAGE_COPY.featureReverted(base, seems)}${create ? " Create a PR to bring it back." : ""}`,
+  /** Why Create PR didn't bring it back: nothing was changed or sent. */
+  revertedHere: (base: string) => `${base} on GitHub still has its work. Bring ${base} up to date there first.`,
+  bringBackBusy: (branch: string) => `${branch} has local changes. Commit or stash them, then create the PR again.`,
+  bringBackMoved: (branch: string) => `${branch} moved meanwhile, so nothing was sent. Create the PR again.`,
+  bringBackConflicts: (base: string, files: string) =>
+    `Bringing it back conflicts with ${base} in ${files}, so nothing was changed. Ask the Dev Lead.`,
   remoteAhead: (branch: string) =>
     `${branch} has commits on GitHub that this computer doesn't. Bring it up to date from GitHub first.`,
   running: "Checks are running.",

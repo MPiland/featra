@@ -7,6 +7,7 @@ import { CARDS_DIR } from "@featra/work-format";
 import type { AtomicIo } from "./atomic-write.ts";
 import { openBatch, treeEntries } from "./git-batch.ts";
 import { failed, mustListWorktrees, runGit, runPatiently, type GitOptions } from "./git-run.ts";
+import { createRevertJudge } from "./revert-judge.ts";
 import { restoreFile, type RestoreSteps } from "./restore-file.ts";
 
 export interface RepoPaths {
@@ -66,6 +67,11 @@ export interface RepoGit {
    * deleted there. False when `rev` doesn't resolve.
    */
   hadCard: (top: string, rev: string, id: string) => Promise<boolean>;
+  /**
+   * Whether `base` reverted a merge that brought it the branch at `head` of the feature with its card at `card`
+   * (BUG-124); asked of git once for the two.
+   */
+  reverted: (top: string, head: string, base: string, card: string) => Promise<boolean>;
 }
 
 const NO_COMMIT = /^0+$/;
@@ -98,6 +104,7 @@ export function createRepoGit(command = "git", platform = runGit, disk?: AtomicI
     if (r.code !== 0) throw failed(`git ${args[0] ?? ""}`, r);
     return r.stdout;
   };
+  const reverts = createRevertJudge(run);
 
   return {
     async paths(dir) {
@@ -175,6 +182,8 @@ export function createRepoGit(command = "git", platform = runGit, disk?: AtomicI
       const r = await run(top, ["log", "-1", "--format=%H", rev, "--", ...files]);
       return r.code === 0 && r.stdout.trim() !== "";
     },
+    reverted: async (top, head, base, card) =>
+      typeof (await reverts.of(top, { head, tip: head, card }, base)) === "object",
     restore: (root, path, inHead, steps) => restoreFile(run, root, path, inHead, steps, disk),
   };
 }

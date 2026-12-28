@@ -12,7 +12,7 @@ import { isRecord } from "./utils/guards.ts";
 
 /** The `--json` fields Featra asks `gh pr view` and `gh pr list` for. */
 export const PR_FIELDS =
-  "number,url,state,isDraft,statusCheckRollup,headRefOid,headRepository,headRepositoryOwner,baseRefName";
+  "number,url,state,isDraft,statusCheckRollup,headRefOid,headRepository,headRepositoryOwner,baseRefName,mergeCommit";
 
 /** The `--json` fields Featra asks `gh pr checks` for. */
 export const CHECK_FIELDS = "bucket,name";
@@ -73,11 +73,11 @@ function headRepoOf(raw: Record<string, unknown>): string | null {
   return typeof rest === "string" ? rest.toLowerCase() : null;
 }
 
+const oidOf = (oid: unknown) => (typeof oid === "string" && /^[0-9a-f]{7,64}$/i.test(oid) ? oid.toLowerCase() : null);
+
 /** The commit a PR's head is at, as `gh` (or the REST answer) gives it; null when not given. */
-function headOidOf(raw: Record<string, unknown>): string | null {
-  const oid = typeof raw.headRefOid === "string" ? raw.headRefOid : isRecord(raw.head) ? raw.head.sha : undefined;
-  return typeof oid === "string" && /^[0-9a-f]{7,64}$/i.test(oid) ? oid.toLowerCase() : null;
-}
+const headOidOf = (raw: Record<string, unknown>): string | null =>
+  oidOf(typeof raw.headRefOid === "string" ? raw.headRefOid : isRecord(raw.head) ? raw.head.sha : undefined);
 
 export interface ReadPr {
   number: number;
@@ -89,6 +89,8 @@ export interface ReadPr {
   repo: string | null;
   /** The branch it goes into, or went into, when `gh` said. */
   base?: string;
+  /** The commit that its merge, squash or rebase put last on that branch, once it is merged and `gh` said (BUG-124). */
+  merge?: string;
 }
 
 /** The branch a PR goes into, as `gh` (or the REST answer) gives it. */
@@ -112,7 +114,9 @@ export function readPr(raw: unknown): ReadPr | null {
   else if (state === "OPEN") prState = draft ? "draft" : "open";
   else return null;
   const status: PrStatus = { state: prState, checks: checksVerdict(raw.statusCheckRollup) };
-  return { number, url, status, head: headOidOf(raw), repo: headRepoOf(raw), ...baseOf(raw) };
+  const merge = merged && isRecord(raw.mergeCommit) ? oidOf(raw.mergeCommit.oid) : null;
+  const into = { ...baseOf(raw), ...(merge ? { merge } : {}) };
+  return { number, url, status, head: headOidOf(raw), repo: headRepoOf(raw), ...into };
 }
 
 /** A PR that may still change: open or draft. Merged and closed PRs are not read again. */

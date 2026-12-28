@@ -19,6 +19,9 @@ export const PR_STAGE_COPY = {
   /** The same of a feature's PR, which goes into the project's `base` (BUG-113). */
   featureElsewhere: (branch: string, base: string) =>
     `The PR was merged into ${branch}, so ${base} doesn't have the work.`,
+  /** `base` reverted the feature after its merge, or `seems` to have (BUG-124). */
+  featureReverted: (base: string, seems: boolean) =>
+    seems ? `${base} seems to have reverted this feature.` : `${base} reverted this feature after it was merged.`,
   closedUnmerged: "The PR was closed without merging.",
   closedMerged: "The PR was closed; the story was merged in Featra.",
   openCancelled: "The story is cancelled, but its PR is still open.",

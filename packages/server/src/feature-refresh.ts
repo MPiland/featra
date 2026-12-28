@@ -10,11 +10,13 @@
  * checked out, its card there still In Progress, so the Work list and the card say what stays to do.
  */
 import {
+  broughtBack,
   checksUnknown,
   mergeStateOf,
   needPasses,
   OUTSIDE_COPY,
   PR_STAGE_COPY,
+  revertedNotice,
   uatMerges,
   type FeatureMergeFacts,
 } from "@featra/work-format";
@@ -54,7 +56,10 @@ export interface FeatureRefreshDeps {
   log: (message: string) => void;
   merges: Pick<FeatureMerge, "merge" | "merged" | "isMerging">;
   prs: Pick<FeaturePrs, "open" | "mayOpen" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
-  read: Pick<ReturnType<typeof createFeatureFacts>, "factsOf" | "pushBehind" | "tellOnce" | "sayOnce" | "landing">;
+  read: Pick<
+    ReturnType<typeof createFeatureFacts>,
+    "factsOf" | "pushBehind" | "tellOnce" | "sayOnce" | "landing" | "reverted"
+  >;
   /** The Inbox's items of what merged on GitHub (BUG-113). */
   outside?: Pick<OutsideMerges, "set" | "drop">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
@@ -93,7 +98,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
    * accepted at UAT gets its PR either way: its merge waits on it (STORY-94).
    */
   async function openPr(dir: string, look: FeatureLook): Promise<FeatureLook> {
-    if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card))) return look;
+    // Brought back after a revert: only the user's click opens its PR (BUG-124).
+    if (look.card.pr || broughtBack(look.card) || !(look.config.openFeaturePrs || uatMerges(look.card))) return look;
     if (!(await prs.mayOpen(dir, look)) || closed()) return look;
     const url = await prs.open(dir, look, true);
     // Closed meanwhile: nothing more is read or written (a scan now would open the project's index again).
@@ -125,15 +131,29 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   const mergedNote = (key: string, look: FeatureLook) =>
     setNote(key, look.root && uatMerges(look.card) ? { merged: MERGE_NOTES.checkedOut(look.branch, look.base) } : null);
 
-  /** Says in the Inbox that feature `look`'s PR at `url` was merged into branch `into`, not into its base (BUG-113). */
-  const sayElsewhere = ({ scan, card, root, top, branch, base }: FeatureLook, dir: string, url: string, into: string) =>
+  /** Says in the Inbox why the base hasn't the work of feature `look`, whose PR at `url` is merged: `why`. */
+  const sayLacks = ({ scan, card, root, top, branch }: FeatureLook, dir: string, url: string, why: string) =>
     outside?.set(dir, scan, card, {
       folder: root ?? top,
       branch,
-      notes: [PR_STAGE_COPY.featureElsewhere(into, base), OUTSIDE_COPY.elsewhereNext],
+      notes: [why, OUTSIDE_COPY.elsewhereNext],
       waits: true,
       pr: url,
     });
+
+  /**
+   * Feature `look`'s base reverted it (BUG-124): it waits for the user, who can bring it back with Create PR, and its
+   * Dev Lead is told once, so it doesn't merge the revert into the branch. Whether what the review screen shows changed.
+   */
+  async function reverted(dir: string, look: FeatureLook, at: Extract<Landing, { pr: "reverted" }>, use: boolean) {
+    const { card, base } = look;
+    const key = keyOf(dir, card.id);
+    const why = PR_STAGE_COPY.featureReverted(base, at.seems);
+    if (card.pr) await sayLacks(look, dir, card.pr, why);
+    read.tellOnce(dir, look, { outcome: "reverted", summary: revertedNotice(base, at.seems) }, at.merge);
+    const cleared = setNote(key, null);
+    return keep(key, landingFacts(look, at, use)) || cleared;
+  }
 
   /**
    * Feature `look`'s PR merged on GitHub, or its base has its work otherwise. Once it has all of it, the feature settles
@@ -150,7 +170,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   ) {
     const key = keyOf(dir, look.card.id);
     if (at.pr === "elsewhere") {
-      await sayElsewhere(look, dir, url, at.into);
+      await sayLacks(look, dir, url, PR_STAGE_COPY.featureElsewhere(at.into, look.base));
       const cleared = setNote(key, null);
       return keep(key, landingFacts(look, at)) || cleared;
     }
@@ -212,6 +232,12 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       if (closed()) return;
       if (pr && (at?.pr === "landed" || at?.pr === "merged" || at?.pr === "elsewhere")) {
         changed = (await landed(dir, found, pr.url, at, accepted)) || changed;
+        continue;
+      }
+      const back = at?.pr === "reverted" ? at : await read.reverted(dir, found, use);
+      if (closed()) return;
+      if (back) {
+        changed = (await reverted(dir, found, back, use)) || changed;
         continue;
       }
       // Merged already, with its branch still checked out: its cards stay there until it isn't (merge's note).

@@ -26,9 +26,11 @@ import { createFeatureAccept } from "./feature-accept.ts";
 import { createFeatureApprovals } from "./feature-approvals.ts";
 import { createFeatureChecks } from "./feature-checks.ts";
 import { createFeatureFacts } from "./feature-facts.ts";
-import { needLook, type FeatureLook } from "./feature-look.ts";
+import { needLanded, type FeatureLook } from "./feature-look.ts";
 import { createFeatureMerge } from "./feature-merge.ts";
 import { createFeaturePrs } from "./feature-pr.ts";
+import { createFeatureRejoin } from "./feature-rejoin.ts";
+import { createFeatureReverts } from "./feature-reverted.ts";
 import { createFeatureRefresh, keyOf, waitingIn, type UatNote } from "./feature-refresh.ts";
 import { seenOf, unfinished } from "./feature-seen.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
@@ -91,7 +93,8 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       if (!closed) void poller.now(dir);
     },
   });
-  const prs = createFeaturePrs({ ...deps, git });
+  const reverts = createFeatureReverts(git, log);
+  const prs = createFeaturePrs({ ...deps, git, reverts });
   const read = createFeatureFacts({ ...deps, git, checks, prs });
   const merges = createFeatureMerge({
     ...deps,
@@ -99,6 +102,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     prs,
     check: async (dir, look) => read.factsOf(dir, look, await mergeRoutes(settings, dir)),
   });
+  const rejoin = createFeatureRejoin({ ...deps, read: deps.read ?? scanDir, git, reverts, prs, facts: read });
   const accepts = createFeatureAccept({
     ...deps,
     git,
@@ -158,7 +162,7 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
 
   /** Feature `id` in progress with its branch, read fresh; throws why not. */
   const featureOf = async (dir: string, id: string): Promise<FeatureLook> =>
-    needLook(git, await (deps.read ?? scanDir)(dir), id);
+    needLanded(git, await (deps.read ?? scanDir)(dir), id);
 
   return {
     /**
@@ -177,16 +181,22 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       }
     },
 
-    /** Create PR for a finished feature; refused in local mode, before it is finished, or when it has one for the base. */
+    /**
+     * Create PR for a finished feature; refused in local mode, before it is finished, or when it has one for the base. One
+     * the base reverted is brought back first (BUG-124).
+     */
     async createPr(dir: string, id: string): Promise<null> {
       const use = await settings.githubUse(dir);
       if (!use.usable) throw unusableRefusal(use, GITHUB_COPY.noRemote);
       usable.set(dir, true);
-      const look = await featureOf(dir, id);
+      let look = await featureOf(dir, id);
       const why = unfinished(look);
       if (why !== null) throw new ApiError(why);
       const old = look.card.pr;
-      if (old && prs.elsewhereOf(dir, id, old) === undefined) throw new ApiError(FEATURE_PR_REFUSALS.hasPr);
+      if (await rejoin.needed(dir, look)) {
+        await rejoin.bringBack(dir, id);
+        look = await featureOf(dir, id);
+      } else if (old && prs.elsewhereOf(dir, id, old) === undefined) throw new ApiError(FEATURE_PR_REFUSALS.hasPr);
       const url = await prs.open(dir, look, false);
       await push(dir);
       if (url === null) throw new ApiError(prs.noteOf(dir, id) ?? FEATURE_END_MESSAGES.noPr);

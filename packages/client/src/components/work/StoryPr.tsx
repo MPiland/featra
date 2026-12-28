@@ -8,7 +8,8 @@ import { Button } from "../controls/Button.tsx";
  * usable and the story is in review in its worktree, "Opening PR…" while Featra pushes and opens it, and why the last
  * try failed; and what CI's test report didn't prove for the PR's head (STORY-57). `action` is Create PR's state when the
  * card shares it with a gap (STORY-79); while the gap offers it (`offer` false), the button and its refusal show there.
- * A PR that went into another branch than the feature's stays shown, beside what a story without one gets (BUG-104).
+ * A PR that went into another branch than the feature's stays shown, beside what a story without one gets (BUG-104);
+ * so does a feature's that main reverted since (BUG-124).
  */
 export function StoryPr({
   view,
@@ -24,7 +25,7 @@ export function StoryPr({
   const own = useAction();
   const { busy, error, run } = action ?? own;
   const pr = view.prState;
-  const lacksPr = !view.pr || pr?.status?.elsewhere !== undefined;
+  const lacksPr = !view.pr || pr?.status?.elsewhere !== undefined || pr?.reverted !== undefined;
   const opening = busy || pr?.opening === true;
   return (
     <section className="card-sec" aria-label={CARD_COPY.pr}>
