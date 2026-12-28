@@ -20,9 +20,11 @@ const story: Candidate = {
 };
 const last = new Map([[story.id, story]]);
 const now = (history: number, off: boolean): Ready => ({
+  read: true,
   own: true,
   stories: [],
   others: [{ id: story.id, history, off }],
+  tips: ["one"],
 });
 
 it("still counts a story whose card is as it was committed, but not one that changed since", () => {
@@ -31,6 +33,10 @@ it("still counts a story whose card is as it was committed, but not one that cha
   expect(stillKnown(now(4, false), last)).toEqual([]);
   expect(stillKnown(now(2, true), last)).toEqual([{ ...story, off: true }]);
   expect(stillKnown(now(2, false), new Map())).toEqual([]);
+});
+
+it("forgets a story whose folder is away once no branch is at its commit", () => {
+  expect(stillKnown({ ...now(2, true), tips: ["other"] }, last)).toEqual([]);
 });
 
 describe("a story with no folder on its branch", () => {

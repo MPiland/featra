@@ -23,6 +23,7 @@ import {
   type ProjectConfig,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
+import { readyOf } from "./auto-merge-ready.ts";
 import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
@@ -132,6 +133,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (missing.length > 0) throw incomplete(id, missing);
     const dirty = changes.map((c) => c.path);
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
+    // Tried as it was before its folder was away (BUG-123): it merges on its own only if it still would.
+    if (auto && !readyOf(scan).stories.some((s) => s.id === id)) throw new ApiError(MERGE_MESSAGES.notOnItsOwn(id));
     return { card, config, top, path, root: found.root, into, tip };
   }
 

@@ -23,12 +23,13 @@
  * read the project again (BUG-97). For the folder, or a PR whose base was changed on GitHub (BUG-104), the Dev Lead is
  * told once for each reason and commit, and nothing is recorded on the card, where it would stand; but files that stay
  * missing are, while the story is still tried (`MERGE_WAITS`, BUG-118). When what is unfinished took the folder off the
- * story's branch, so that its card can't be read, the story is tried as it was last picked here (BUG-100): not after a
- * restart in the middle of it (BUG-123). Anything else thrown is a bug, and is only logged.
+ * story's branch, so that its card can't be read, the story is tried as it was last picked, here (BUG-100) or
+ * before a restart (`auto-merge-known.ts`, BUG-123). Anything else thrown is a bug, and is only logged.
  */
 import { autoMergedSummary, MERGE_WAITS, notMergedSummary } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
+import { createKnownStories } from "./auto-merge-known.ts";
 import { readyOf, refusedHere, stillKnown, type Candidate, type Ready } from "./auto-merge-ready.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { Timers } from "./inbox.ts";
@@ -55,6 +56,8 @@ export interface AutoMergeDeps {
   log: (message: string) => void;
   /** The clock of the tries after one waited. */
   timers: Timers;
+  /** The app's data folder, where the stories ready to merge are kept over a restart; none keeps none. */
+  dataDir?: string;
 }
 
 /** A try of a story at the commits `at`; an attempt runs only while it is still the story's latest. */
@@ -72,7 +75,9 @@ interface Watched {
   stopped: boolean;
 }
 
-export function createAutoMerge({ observe, allowed, enabled, merge, chats, record, log, timers }: AutoMergeDeps) {
+export function createAutoMerge(deps: AutoMergeDeps) {
+  const { observe, allowed, enabled, merge, chats, record, log, timers } = deps;
+  const remembered = createKnownStories(deps.dataDir, allowed, log);
   /** The latest try of each story, by `keyOf(dir, id)`. */
   const tried = new Map<string, Try>();
   /** The tries queued or running, kept while their project is removed, so one added back doesn't try them twice. */
@@ -207,7 +212,10 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     if (closed || w.stopped) return;
     const known = stillKnown(ready, w.last);
     const stories = [...ready.stories, ...known.filter((s) => s.off)];
-    w.last = new Map([...ready.stories, ...known].map((s) => [s.id, s]));
+    if (ready.read) {
+      w.last = new Map([...ready.stories, ...known].map((s) => [s.id, s]));
+      track(remembered.keep(dir, w.last.values()));
+    }
     // A story no longer picked is forgotten, so it is tried again if it comes back at the same commits.
     const picked = new Set(stories.map((s) => keyOf(dir, s.id)));
     waits.only(dir, new Set([...w.last.keys()].map((id) => keyOf(dir, id))));
@@ -241,7 +249,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
   }
 
   async function watchProject(dir: string): Promise<() => void> {
-    const w: Watched = { dir, ready: readyOf(null), last: new Map(), looks: 0, stopped: false };
+    const w: Watched = { dir, ready: readyOf(null), last: await remembered.last(dir), looks: 0, stopped: false };
     const look = (ready?: Ready) => {
       if (ready) w.ready = ready;
       track(consider(w));
@@ -254,6 +262,7 @@ export function createAutoMerge({ observe, allowed, enabled, merge, chats, recor
     look(value);
     return () => {
       w.stopped = true;
+      track(remembered.stopped(dir));
       watched.delete(w);
       waits.stop(dir);
       stop();

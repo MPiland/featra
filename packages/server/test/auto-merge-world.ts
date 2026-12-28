@@ -45,6 +45,7 @@ export function autoMergeWorld(platform?: Parameters<typeof mergeWorld>[0]) {
       record,
       log: (line) => m.logs.push(line),
       timers: w.clock.timers,
+      dataDir,
     });
     autos.push(auto);
     return auto;

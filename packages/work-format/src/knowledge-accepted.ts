@@ -14,7 +14,7 @@ import type { Card, ProjectConfig } from "./types.ts";
 export interface BranchAt {
   /** The branch's tip; null when unknown. */
   tip: string | null;
-  /** The commit its upstream (the PR's branch) was last pushed at, or with none its PR's head as last read; null when unknown. */
+  /** Its PR's head as last read; null when unknown. */
   pushed: string | null;
 }
 

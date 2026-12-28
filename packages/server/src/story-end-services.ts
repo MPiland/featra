@@ -65,6 +65,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
     record: (dir, id, tried, reason) => recordNotMerged({ scan, lane, now }, dir, id, tried, reason),
     log,
     timers: deps.timers,
+    dataDir: deps.dataDir,
   });
   const { outside } = deps;
   const abandons = createStoryAbandon({ scan, now, lane, settings, chats, ...gh, ending, stopOpening, outside });

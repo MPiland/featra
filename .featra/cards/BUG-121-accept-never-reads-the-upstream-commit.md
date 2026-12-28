@@ -30,9 +30,9 @@ lookup is dead code.
 
 ## Acceptance criteria
 
-- [ ] Accept either reads the commit the story's own branch on GitHub was last pushed at, or doesn't ask git for it
-- [ ] A story whose upstream is its feature's branch keeps its Verified on Accept
-- [ ] Tests on real git cover both
+- [x] Accept either reads the commit the story's own branch on GitHub was last pushed at, or doesn't ask git for it
+- [x] A story whose upstream is its feature's branch keeps its Verified on Accept
+- [x] Tests on real git cover both
 
 ## Notes
 
@@ -45,4 +45,6 @@ lookup is dead code.
   branch on the project's GitHub remote.
 - Confirmed on real git 2.55: the full ref fails, the short name works, and `autoSetupMerge=always` gives the feature's
   branch.
+- **Fix:** Accept no longer asks git. It compares with the head of the story's PR as last read, which is what its CI
+  verdict is for (ADR 0067).
 - Found by the second review of PR #198.
