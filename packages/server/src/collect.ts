@@ -89,7 +89,7 @@ export interface CollectDeps {
   /** What a key the project's config leaves out is: Featra's own defaults unless the scanner says otherwise. */
   defaults?: ProjectConfig;
   /** Told the repository's paths once known, before git is asked anything else (BUG-44). */
-  onPaths?: (paths: RepoPaths) => void;
+  onPaths?: (paths: RepoPaths) => void | Promise<void>;
 }
 
 /** One location to read: from disk with what its HEAD has, or the card files of a commit. */
@@ -168,7 +168,7 @@ async function collectBeside(
 ): Promise<Collected | null> {
   const paths = reuse?.paths ?? (await deps.git.paths(dir));
   if (!paths || !(await isDir(join(paths.top, FEATRA_DIR)))) return null;
-  deps.onPaths?.(paths);
+  await deps.onPaths?.(paths);
   const problems: string[] = [];
   const configRead = await readConfig(paths.top, problems, deps.defaults ?? DEFAULT_CONFIG);
   // The config's `baseBranch` wins; without one, the repository's default (origin/HEAD, main, master), found once and

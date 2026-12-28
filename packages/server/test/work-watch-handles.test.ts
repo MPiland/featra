@@ -43,6 +43,8 @@ beforeAll(async () => {
   repo = await cardRepo();
   await repo.write(repo.main, card("FEAT-1", "feature", null, "draft"));
   repo.commit(repo.main, "plan");
+  // Git has a folder of worktrees to watch only once there is one.
+  repo.worktree("other", "other");
 });
 
 afterAll(async () => {

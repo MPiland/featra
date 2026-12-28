@@ -10,7 +10,7 @@ import { isMerged, notMergedOf, OUTSIDE_COPY } from "@featra/work-format";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { MINUTE } from "./manual-clock.ts";
 import { mergeOutside } from "./merge-outside.ts";
-import { missing, missingForAgent, move } from "./missing-folder.ts";
+import { bringBack, missing, missingForAgent, move } from "./missing-folder.ts";
 import { FEATURE_BRANCH, LEAD } from "./story-merge-world.ts";
 import { until } from "./until.ts";
 
@@ -69,11 +69,11 @@ describe("auto-merge of a story whose own folder is missing", () => {
     }
     expect(m.notices).toEqual([told]);
 
-    await move(away(), w.tree);
-    // As in the app, where the clock goes on: a try that can't read the project just then isn't the last.
+    await bringBack(away(), w.tree);
+    // As in the app, where the clock and the scans go on: a try that can't read the project just then isn't the last.
     for (let i = 0; i < 3; i++) {
       w.clock.advance(2 * MINUTE);
-      await auto.idle();
+      await settled(auto);
     }
     expect(m.notices, m.logs.join("\n")).toHaveLength(2);
     expect(isMerged(onFeature())).toBe(true);
@@ -94,7 +94,7 @@ describe("auto-merge of a story when git can't read the project as it is tried",
     m.chatsChanged();
     await until(() => m.notices.length > 0);
     await settled(auto);
-    await move(away(), w.tree);
+    await bringBack(away(), w.tree);
     await brokenDuring(() => w.clock.advance(2 * MINUTE), auto);
     expect(isMerged(onFeature())).toBe(false);
 
@@ -135,7 +135,7 @@ describe("a story merged on GitHub while its feature's folder is missing", () =>
     expect(m.treeExists()).toBe(true);
     expect(isMerged(onFeature())).toBe(false);
 
-    await move(away(), held());
+    await bringBack(away(), held());
     await look();
     expect(shown()).toEqual([]);
     await poll();

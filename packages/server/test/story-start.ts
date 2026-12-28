@@ -18,7 +18,7 @@ export async function startStory2(w: PrWorld, gitRun?: typeof runGit): Promise<P
     spot: { folder: (top: string, name: string) => join(top, ".claude", "worktrees", name), ignore: ".claude/" },
   } as unknown as StoryPrep;
   const spawns = createStorySpawn({
-    scan: w.watches.scan,
+    scan: w.watches.read,
     now: w.clock.now,
     ...(gitRun ? { gitRun } : {}),
     chats: {

@@ -4,13 +4,17 @@
  * changed. A rescan reuses what git said last time unless a git target fired, so a card edit runs no git. Featra's own
  * moves in the repository (own-commits.ts, BUG-61) count as a git target firing, as a watcher can hear them late. Watches are shared per folder and end when the last listener
  * stops. A scan that fails, or reads a card a writer has just emptied, is tried once more when that settles; one that
- * fails again keeps the last good list, with the problem (BUG-24, BUG-25).
+ * fails again keeps the last good list, with the problem (BUG-24, BUG-25). One that failed on a broken worktree
+ * registration has waited for it already, so it isn't tried again at once (BUG-111).
  */
 import { watch } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { copyKey, EMPTY_WORK_LIST, errorMessage, type WorkList } from "@featra/work-format";
+import { ApiError } from "./api-error.ts";
+import { brokenRegistration } from "./git-run.ts";
 import { onOwnCommit } from "./own-commits.ts";
+import { plainError } from "./plain-error.ts";
 import { timed } from "./slow-log.ts";
 import type { Scan, Scanner } from "./work-scan.ts";
 import { SHARED_RECURSIVE, targetsOf, watchTargets, type WatchFolder, type WatchSet } from "./work-watch-targets.ts";
@@ -25,8 +29,13 @@ export interface WorkWatches {
   watch: (dir: string, listener: WorkListener) => Promise<{ list: WorkList; stop: () => void }>;
   /** Like `watch`, for what `pick` takes from each scan: answers with it now, then each time its JSON changes. */
   observe: <T>(dir: string, pick: ScanPick<T>, listener: (value: T) => void) => Promise<{ value: T; stop: () => void }>;
-  /** Scans `dir` now: through its watch when watched, so every listener hears it (BUG-6); else a full scan. */
+  /**
+   * Scans `dir` now: through its watch when watched, so every listener hears it (BUG-6); else a full scan. A watched
+   * scan that failed is null, as for a folder that is no project.
+   */
   scan: (dir: string) => Promise<Scan | null>;
+  /** `scan` for an action that says why it can't go on: refused with the scan's own error when it failed (BUG-111). */
+  read: (dir: string) => Promise<Scan | null>;
   /** The last good scan of a watched `dir`, after any in flight, scanning nothing (STORY-72); else a full scan. */
   shown: (dir: string) => Promise<Scan | null>;
   /**
@@ -40,6 +49,15 @@ export interface WorkWatches {
 /** How long a burst of file events settles before the rescan. */
 export const SETTLE_MS = 50;
 
+/** What the user is told when a project couldn't be read, before why. */
+const CARDS_UNREAD = "Can't read the project's cards.";
+
+/** `err`, which a scan failed with, as an action is refused with it: plain words, and the system's own for the log. */
+function unread(err: unknown): never {
+  const { message, detail } = plainError(err);
+  throw new ApiError(`${CARDS_UNREAD} ${message}`, detail);
+}
+
 /** What a scan is called in the host's log when it is slow: one that reads git, or one that reuses the last. */
 export const scanName = (withGit: boolean) => `Work scan ${withGit ? "with" : "without"} git`;
 
@@ -50,7 +68,8 @@ type ScanListener = (scan: Scan | null, list: WorkList) => void;
 interface Outcome {
   scan: Scan | null;
   list: WorkList;
-  failed: boolean;
+  /** What the scan failed with; null when it didn't. */
+  failed: { err: unknown } | null;
 }
 
 /** The working-tree cards `scan` couldn't read or parse, each with what it read. */
@@ -118,11 +137,11 @@ export function createWorkWatches(
       const scan = await timed(log, scanName(reuse === undefined), () =>
         scanner.scan(e.dir, reuse, (paths) => {
           e.common = resolve(paths.common);
-          if (!e.closed) watchGit(e, paths.common, reuse !== undefined);
+          return watchGit(e, paths.common, reuse !== undefined);
         }),
       );
       e.last = scan;
-      return { scan, list: scan?.list ?? EMPTY_WORK_LIST, failed: false };
+      return { scan, list: scan?.list ?? EMPTY_WORK_LIST, failed: null };
     } catch (err) {
       e.gitChanged = true;
       log(`work scan failed: ${errorMessage(err)}`);
@@ -130,24 +149,26 @@ export function createWorkWatches(
       // Git's stderr can run to several lines; the first says what failed.
       const why = errorMessage(err).split(/\r?\n/)[0];
       const list = { ...kept, problems: [...kept.problems, `Can't read the cards: ${why}`] };
-      return { scan: e.last, list, failed: true };
+      return { scan: e.last, list, failed: { err } };
     }
   };
 
   const scanOnce = async (e: Entry): Promise<Outcome> => {
     // A scan queued before the watch ended would start after the scanner closed and reopen its index (BUG-6).
-    if (e.closed) return { scan: e.last, list: e.last?.list ?? EMPTY_WORK_LIST, failed: false };
+    if (e.closed) return { scan: e.last, list: e.last?.list ?? EMPTY_WORK_LIST, failed: null };
     const before = e.last;
     let out = await attempt(e);
     // A scan that failed, or read a card a writer outside Featra had emptied, is likely caught mid-change (a merge
     // rewriting git's config, an editor saving): it is looked at once more when that settles, before anyone hears it.
-    if ((out.failed || unsettled(out.scan, before)) && !e.closed) {
+    const again = out.failed ? !brokenRegistration(out.failed.err) : unsettled(out.scan, before);
+    if (again && !e.closed) {
       await pause(SETTLE_MS);
       if (!e.closed) out = await attempt(e);
     }
     if (e.closed) return out;
     // An edit between the scan's read and a new watcher starting was heard by nobody: look once more (BUG-12).
-    if (rewatch(e, targetsOf(e.dir, e.last))) trigger(e);
+    if (await rewatch(e, targetsOf(e.dir, e.last))) trigger(e);
+    if (e.closed) return out;
     for (const listener of e.listeners) listener(out.scan, out.list);
     return out;
   };
@@ -189,7 +210,7 @@ export function createWorkWatches(
         dir,
         listeners: new Set(),
         watchers: new Map(),
-        queue: Promise.resolve({ scan: null, list: EMPTY_WORK_LIST, failed: false }),
+        queue: Promise.resolve({ scan: null, list: EMPTY_WORK_LIST, failed: null }),
         pending: null,
         timer: undefined,
         closed: false,
@@ -238,6 +259,12 @@ export function createWorkWatches(
       // An action needs the cards as they are now: the last good scan kept for display won't do.
       const out = await run(e);
       return out.failed ? null : out.scan;
+    },
+    async read(dir) {
+      const e = entries.get(dir);
+      if (!e) return scanner.scan(dir).catch(unread);
+      const out = await run(e);
+      return out.failed ? unread(out.failed.err) : out.scan;
     },
     shown(dir) {
       const e = entries.get(dir);

@@ -109,7 +109,7 @@ reset the 50 ms settle, so the rescan never ran. Now each worktree's folder, add
 the watched folder itself is handled like a watcher error: that watch closes and git is asked again. Tests add and
 remove worktrees under a watch, the last one included, and apply and edit through it afterwards.
 
-Three more rules keep the watch sound:
+Four more rules keep the watch sound:
 
 - An event without a file name counts on every target. Node doesn't promise a name.
 - A late event or error from a watcher that has already closed leaves the newer watcher under its key alone. When the
@@ -120,6 +120,10 @@ Three more rules keep the watch sound:
   from before it started, so an edit between the scan's read of the files and the watcher starting was heard by nobody,
   and the list stayed stale until some other event. The extra rescan is disk-only (no git event fired) and ends when a
   scan starts no watcher.
+- A scan ends the watchers of folders that are not there (amended 2026-12-27, BUG-116). On Linux the watcher of a deleted
+  folder gives no error and stays silent once the folder is back. While a working tree's folder is missing, its parent is
+  watched for that name only. Its return starts a scan, which starts new watchers and ends the parent's. Linux tells a
+  watcher once that its own folder was moved or deleted. That ends the watchers of that tree, as a watcher error does.
 
 **Asks share scans (amended 2026-11-25, BUG-44).** At start the server's own services each watch every open project
 (Needs, PRs, checks, feature ends, auto-merge), then the page asks for its watch, and actions ask for scans of their

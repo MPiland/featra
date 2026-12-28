@@ -34,6 +34,8 @@ beforeAll(async () => {
   await repo.write(repo.main, card("FEAT-1", "feature", null, "active"));
   repo.commit(repo.main, "plan");
   repo.git(repo.main, "branch", BRANCH);
+  // Git's folder of worktrees is there from the start: its first appearance is a change to git, which a scan reads.
+  repo.worktree("other", "other");
 });
 
 afterAll(async () => {

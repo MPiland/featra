@@ -102,8 +102,8 @@ export interface MergeWorld {
   treeExists: () => boolean;
 }
 
-export function mergeWorld(): MergeWorld {
-  const w = prWorld();
+export function mergeWorld(platform?: Parameters<typeof prWorld>[0]): MergeWorld {
+  const w = prWorld(platform);
   const m = { w } as MergeWorld;
   let answers: ((allow: boolean) => void)[] = [];
   let waiters: (() => void)[] = [];
@@ -241,6 +241,7 @@ export function mergeWorld(): MergeWorld {
     m.merges = createStoryMerge({
       outside: m.outside,
       scan: w.watches.scan,
+      read: w.watches.read,
       now: w.clock.now,
       lane: m.lane,
       log: (line) => m.logs.push(line),
@@ -256,7 +257,7 @@ export function mergeWorld(): MergeWorld {
       onGithubMerge: (dir) => w.prs.refresh(dir),
     });
     m.requests = createMergeRequest({
-      scan: w.watches.scan,
+      scan: w.watches.read,
       chats,
       merge: (...args) => {
         const merge = m.merges.merge(...args);

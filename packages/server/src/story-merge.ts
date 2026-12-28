@@ -31,7 +31,7 @@ import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 import type { runGit } from "./git-run.ts";
-import { createMergeConflict } from "./merge-conflict.ts";
+import { createMergeConflict, type Conflict } from "./merge-conflict.ts";
 import { whereWent } from "./merged-elsewhere.ts";
 import { createMergedOutside } from "./merged-outside.ts";
 import { createMergeGit } from "./merge-git.ts";
@@ -46,6 +46,8 @@ import type { Scan } from "./work-scan.ts";
 
 export interface StoryMergeDeps extends GithubPrDeps {
   scan: (dir: string) => Promise<Scan | null>;
+  /** The scan a merge decides on, which throws why the project can't be read (BUG-111). */
+  read: (dir: string) => Promise<Scan | null>;
   now: () => Date;
   lane?: CardLane;
   log: (message: string) => void;
@@ -77,9 +79,7 @@ export interface MergeOptions {
 }
 
 /** How an attempt ended: merged into `into` (through `remote` on GitHub), or stopped on the conflicting `files`. */
-type Attempt =
-  | { kind: "merged"; into: string; remote: GithubRemote | null }
-  | { kind: "conflict"; into: string; files: string[] };
+type Attempt = { kind: "merged"; into: string; remote: GithubRemote | null } | ({ kind: "conflict" } & Conflict);
 
 /** Whether story `id`'s session is running or waiting to run a turn, which Merge refuses (`MERGE_MESSAGES.working`). */
 export function sessionBusy(chats: Pick<ChatManager, "storySession" | "list">, dir: string, id: string): boolean {
@@ -94,20 +94,22 @@ interface Ready {
   config: ProjectConfig;
   top: string;
   path: string;
+  /** The folder its card, and its work, are in. */
+  root: string;
   into: string;
   tip: string;
 }
 
 export function createStoryMerge(deps: StoryMergeDeps) {
-  const { scan: scanDir, now, log, settings, chats, checkedHead, outside, write = writeAtomic } = deps;
+  const { scan: scanDir, read: readDir, now, log, settings, chats, checkedHead, outside, write = writeAtomic } = deps;
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
-  const conflicted = createMergeConflict({ scan: scanDir, now, lane, log, chats, write });
+  const conflicted = createMergeConflict({ scan: scanDir, read: readDir, now, lane, log, chats, write });
   const { settle } = createMergeSettle({ scan: scanDir, now, lane, chats, git, write, log });
   const ending = deps.ending ?? createStoryEnding();
 
   async function ready(dir: string, id: string, { auto = false }: MergeOptions): Promise<Ready> {
-    const scan = await scanDir(dir);
+    const scan = await readDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
     if (!scan || !config) throw new ApiError(MERGE_MESSAGES.gone);
@@ -127,7 +129,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (unfinished !== null) throw new FolderWait(unfinished);
     const dirty = await git.uncommitted(found.root, path);
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
-    return { card, config, top, path, into, tip };
+    return { card, config, top, path, root: found.root, into, tip };
   }
 
   /** Has the PR state of story `id` read again soon. */
@@ -153,7 +155,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       const text = serializeCard(mergedStory(r.card, r.into, "system", toIso(now())));
       const message = mergeCommitMessage(r.card);
       const made = await git.mergeCommit(r.top, { parents: [old, r.tip], path: r.path, text, message });
-      if ("conflicts" in made) return { kind: "conflict", into: r.into, files: made.conflicts };
+      if ("conflicts" in made) return { kind: "conflict", into: r.into, files: made.conflicts, root: r.root };
       if (!(await git.publish(r.top, r.into, made.commit, old))) throw new ApiError(MERGE_MESSAGES.targetBusy(r.into));
       return { kind: "merged", into: r.into, remote: null };
     });
@@ -223,7 +225,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       throw outcome.refused ? new StoryRefusal(outcome.error, "github", outcome.reason) : new ApiError(outcome.error);
     const files = await conflictsOnGithub(r.top, remote.name, r.into, r.tip);
     if (files.length === 0) throw new StoryRefusal(MERGE_MESSAGES.conflictUnknown(id), "conflictUnknown");
-    return { kind: "conflict", into: r.into, files };
+    return { kind: "conflict", into: r.into, files, root: r.root };
   }
 
   /**
@@ -236,7 +238,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       const routes = await mergeRoutes(settings, dir);
       const attempt = await (routes.usable ? mergeOnGithub : mergeLocally)(dir, id, options, routes);
       if (attempt.kind === "conflict") {
-        const { message, reason } = await conflicted(dir, id, attempt.into, attempt.files);
+        const { message, reason } = await conflicted(dir, id, attempt);
         throw new StoryRefusal(message, "conflict", reason);
       }
       const { remains } = await settle(dir, id, attempt.into, attempt.remote);
