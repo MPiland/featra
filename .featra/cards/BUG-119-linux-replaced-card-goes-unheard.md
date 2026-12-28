@@ -1,8 +1,8 @@
 ---
 id: BUG-119
 type: bug
-title: "On Linux, later edits to a card that was replaced rather than rewritten aren't noticed"
-status: New
+title: On Linux, later edits to a card that was replaced rather than rewritten aren't noticed
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T17:56:11Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T17:56:11Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -31,10 +41,12 @@ replaced at once, as when git switches to a branch without it and back.
 
 ## Acceptance criteria
 
-- [ ] On Linux, an edit of a card shows by itself after that card was replaced, also after several replacements in a row
-- [ ] On Linux, an edit of a card shows by itself after `.featra` was replaced at once
-- [ ] Closing a project while it is being read leaves no file watcher open, and a test fails when that guard is removed
-- [ ] A regression test fails before the fix
+- [x] On Linux, an edit of a card shows by itself after that card was replaced, also after several replacements in a row
+- [x] On Linux, an edit of a card shows by itself after `.featra` was replaced at once
+- [x] Closing a project while it is being read leaves no file watcher open, and a test fails when that guard is removed
+- [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 

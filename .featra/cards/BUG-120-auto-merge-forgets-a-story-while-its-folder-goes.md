@@ -1,8 +1,8 @@
 ---
 id: BUG-120
 type: bug
-title: "Auto-merge forgets a story while its folder is being deleted, so nobody hears that the folder is missing"
-status: New
+title: Auto-merge forgets a story while its folder is being deleted, so nobody hears that the folder is missing
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T17:56:11Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T17:56:11Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -32,10 +42,11 @@ its folder is back.
 
 ## Acceptance criteria
 
-- [ ] The Dev Lead is told once that the story's folder is missing, also when Featra read the project while only the
-      card was gone
-- [ ] The story merges by itself once its folder is back
-- [ ] A regression test fails before the fix
+- [x] The Dev Lead is told once that the story's folder is missing, also when Featra read the project while only the card was gone
+- [x] The story merges by itself once its folder is back
+- [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 

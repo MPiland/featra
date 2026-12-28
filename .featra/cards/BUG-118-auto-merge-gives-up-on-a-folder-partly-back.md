@@ -1,8 +1,8 @@
 ---
 id: BUG-118
 type: bug
-title: "Auto-merge gives up on a story whose folder was only partly back when it tried"
-status: New
+title: Auto-merge gives up on a story whose folder was only partly back when it tried
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-28T17:56:11Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-28T17:56:11Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -31,13 +41,12 @@ is whole. The story stays unmerged until someone clicks Merge or its branch gets
 
 ## Acceptance criteria
 
-- [ ] Auto-merge merges the story once its folder is whole again, also after a refusal while it was only partly back
-- [ ] A story with changes that really aren't committed yet is still refused, and the Dev Lead is told once. Except files of
-      its last commit that are missing from its folder: it keeps waiting for those, as Featra can't tell whether they were
-      deleted or are on their way back
-- [ ] When the same files stay missing for several tries, the story's card says which, also without a Dev Lead's chat.
-      That goes at the next try once they are back, at a new checked commit, or when the story merges
-- [ ] A regression test fails before the fix
+- [x] Auto-merge merges the story once its folder is whole again, also after a refusal while it was only partly back
+- [x] A story with changes that really aren't committed yet is still refused, and the Dev Lead is told once. Except files of its last commit that are missing from its folder: it keeps waiting for those, as Featra can't tell whether they were deleted or are on their way back
+- [x] When the same files stay missing for several tries, the story's card says which, also without a Dev Lead's chat. That goes at the next try once they are back, at a new checked commit, or when the story merges
+- [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 
