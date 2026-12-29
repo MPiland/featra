@@ -100,6 +100,10 @@ export function revertedWorld(w: FeatureWorld) {
     blocked: () => w.features.mergeState(dir(), ID)?.blocked,
     prs: async () => (await w.gh.load()).prs,
 
+    /** Someone deletes `files` on GitHub's main. */
+    takeOutOnGithub: (files: string[], message: string) =>
+      void fastCommit(w.remote, { branch: "main", files: Object.fromEntries(files.map((f) => [f, null])), message }),
+
     /** Someone commits `file` to GitHub's main. */
     commitOnGithub: (file: string, text: string) =>
       void fastCommit(w.remote, { branch: "main", files: { [file]: text } }),

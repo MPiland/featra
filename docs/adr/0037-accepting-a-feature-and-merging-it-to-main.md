@@ -154,7 +154,10 @@ its history, but not the work.
   _seems_ reverted, when all of its files are as they were before it, or when a commit that says it reverts another put one
   of them back and that never returned (`revert-doubt.ts`). A revert that names one of the feature's own commits by its full
   id says so too, also when the base changed the files in between. Which commits came with the feature is told by its card:
-  all up to the last one that changed it, but for a revert. One file alone says nothing: the feature may have tried and
+  all up to the last one that changed it, but for a revert. After a fast-forward the feature's files are those of the
+  commits that the base and the branch have on the line of both, first those up to the card's last commit. So a later commit
+  on the branch, such as the Accept, or the base's changes to other files never end it: only the work back on the base does,
+  or the user who sets the card to Done. One file alone says nothing: the feature may have tried and
   dropped it. Create PR refuses, and the reason says to revert the revert on the base, or to set the card to Done if there
   was none. Done needs the user's Accept, so the review screen keeps Approve on, also when it only seems reverted and
   GitHub can't be used. The click records the Accept on the feature's branch and merges nothing. The screen then says that
@@ -204,7 +207,12 @@ its history, but not the work.
   Two processes on one git directory overwrite each other's records; the single-instance lock prevents that. A feature
   that was reverted and then brought back with a change, in one commit without git's words for a revert, _seems_ reverted. So
   does one of which a single bad commit was reverted and the rest kept, after a rebase or a fast-forward by hand. There, work
-  that was committed after the last commit of the card isn't known as the feature's. A second PR that was brought to the
+  that was committed after the last commit of the card isn't known as the feature's. After a fast-forward by hand, a healthy
+  feature can _seem_ reverted too when the base edits the feature's card and then reverts a change of its own, when the
+  feature reverted its own commit after the card's last commit, or when it dropped all that it had up to that commit. One
+  that had the base merged into its branch before the fast-forward has the base's own files among its files: taking it
+  out in someone's own words isn't seen then. Nor is it when the branch was moved up to the base after that, and its card's
+  commits had no files before. A second PR that was brought to the
   base by hand and reverted before Featra reads it can be missed. The Inbox item can say "Create PR brings
   it back." for a short time after the second PR is open. GitHub's Revert button is taken to make an ordinary revert commit;
   it wasn't tried on a real repository.

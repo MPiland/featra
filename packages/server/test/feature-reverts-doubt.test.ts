@@ -27,6 +27,9 @@ function broughtToMain(how: string): string {
   return r.git("rev-parse", "main");
 }
 
+/** A commit of FEAT-1's card alone on its branch, as its Accept is. */
+const accept = () => onBranch(cardAt("active", "https://github.com/acme/app/pull/1"));
+
 /** What git writes in its revert of `commit`. */
 const reverts = (commit: string) => `Revert "work"\n\nThis reverts commit ${commit}.`;
 
@@ -62,6 +65,51 @@ describe.each(HOWS)("a feature that was %s by hand", (how) => {
     onMain(NO_WORK, "Take it out");
     onMain({ "own.txt": "later\n" });
     expect(await r.of()).toMatchObject({ seems: true, unsure: true });
+  });
+
+  describe("and then accepted on its branch", () => {
+    it.each(["before", "after"])("still seems reverted when main got another file %s that", async (when) => {
+      r.started();
+      broughtToMain(how);
+      if (when === "before") onMain({ "own.txt": "own\n" });
+      onMain(NO_WORK, "Take it out");
+      expect(await r.of()).toMatchObject({ seems: true, unsure: true });
+      accept();
+      if (when === "after") onMain({ "own.txt": "own\n" });
+      expect(await r.of()).toMatchObject({ seems: true, unsure: true });
+    });
+
+    it("is kept when it dropped a file that it tried", async () => {
+      r.started({ "tried.txt": "x\n" });
+      onBranch(WORK);
+      onBranch({ "tried.txt": null });
+      broughtToMain(how);
+      accept();
+      onMain({ "own.txt": "later\n" });
+      expect(await r.of()).toBeNull();
+    });
+
+    it("still seems reverted when the Dev Lead moved the branch up to main first", async () => {
+      r.started();
+      accept();
+      broughtToMain(how);
+      onMain({ "own.txt": "own\n" });
+      onMain(NO_WORK, "Take it out");
+      r.git("update-ref", `refs/heads/${BRANCH}`, "main");
+      expect(await r.of()).toMatchObject({ seems: true, unsure: true });
+      onBranch(cardAt("active", "https://github.com/acme/app/pull/2"));
+      onMain({ "own.txt": "later\n" });
+      expect(await r.of()).toMatchObject({ seems: true, unsure: true });
+    });
+
+    it("is kept when main has the work again", async () => {
+      r.started();
+      broughtToMain(how);
+      onMain(NO_WORK, "Take it out");
+      accept();
+      onMain(WORK, "Put it back");
+      expect(await r.of()).toBeNull();
+    });
   });
 
   it.each(["git", "GitHub"])("seems reverted after a revert in %s's words, also once its file is new", async (who) => {

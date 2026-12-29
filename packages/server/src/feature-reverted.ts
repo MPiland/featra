@@ -140,9 +140,7 @@ export function createFeatureReverts(git: MergeGit, log: (message: string) => vo
       // Create PR brought it back, and its new PR is on the card.
       const back = ["rev-list", "-1", `--grep=^${REVERTED_TRAILER}${had.merge}`, `${main}..${tip}`];
       if (sent && (await git.must(top, back)).stdout.trim() !== "") continue;
-      // Merged by moving the base up to the branch.
-      const whole = had.unsure && (await git.isAncestor(top, tip, main)) && (await started(top, tip, path));
-      const found = await judge.lost(top, had, { tip, to: whole ? tip : null, main, path });
+      const found = await judge.lost(top, had, { tip, main, path });
       if (found) return found;
     }
     return null;

@@ -95,3 +95,7 @@ main before Featra next reads the pull request. The feature stays active, no rea
   made opens a Done feature again. After more than 20 later commits to the feature's files, Featra doesn't say "reverted"
   and logs why. After a fast-forward or a rebase whose revert got into the branch, it can't tell what the feature had, so
   only reverting the revert on main brings it back. ADR 0037 has the rarer ones.
+- The check of that commit found that a feature that seemed reverted could still become Done without its files: once the
+  Accept was on the branch, any other file that main changed ended it. Featra now keeps to the files that main and the
+  branch share. The tests in `feature-seems-reverted.test.ts` go through Approve, UAT and Create PR, and ended in Done before
+  that.

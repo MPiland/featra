@@ -33,31 +33,46 @@ export interface Brought {
 /** How a line starts that git or GitHub writes in a commit that reverts another. */
 const REVERTS = '^(This reverts commit [0-9a-f]|Reverts .*#[0-9]|Revert ")';
 
+const known = (all: string[], surely: string[] = []) => ({ all, surely: surely.length > 0 ? surely : all });
+
 export function createRevertDoubt({ must, changed, since, has, looks }: DoubtDeps) {
   const doubts = remembering<boolean>();
 
+  /** The own line of `at` since before `merge`, the newest first. */
+  const lineOf = async (top: string, merge: string, at: string) =>
+    (await must(top, ["rev-list", "--first-parent", `${merge}^1..${at}`])).split(/\r?\n/);
+
   /**
-   * The feature's files, as far as is known: those that came with it, or that its branch changed too, or else all that
-   * `main` changed since.
+   * The last commit of the feature's card up to `at`: the feature's own while it is in progress. A revert can put the
+   * card back too, and says nothing here.
    */
-  async function filesOf(top: string, { merge, to, tip, main }: Brought): Promise<string[]> {
-    if (to !== null) return since(top, `${merge}^1`, to);
-    const all = new Set(await since(top, `${merge}^1`, main));
-    const own = ["log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", `${main}..${tip}`];
-    const both = (await must(top, own)).split("\0").flatMap((f) => (all.has(f.trimStart()) ? f.trimStart() : []));
-    return both.length > 0 ? both : [...all];
+  async function lastCard(top: string, { merge, path }: Brought, at: string): Promise<string> {
+    const own = ["--first-parent", "--extended-regexp", "--invert-grep", `--grep=${REVERTS}`];
+    return (await must(top, ["rev-list", "-1", ...own, `${merge}^1..${at}`, "--", `:(top,literal)${path}`])) || merge;
   }
 
   /**
-   * The commits that `main` got with the feature: up to the last one of its card, which is the feature's own while it is
-   * in progress. A revert can put the card back too, and says nothing here.
+   * The feature's files, as far as is known: `all`, and those that are `surely` its own. When `main` was moved up to the
+   * branch they came up to the last commit on the line of both, whatever either got since. Up to the card's last commit
+   * there they are surely its own: the branch may have been moved up to `main` later. After a rebase they are those that
+   * the branch changed too, or else all that `main` changed since.
    */
-  async function cameWith(top: string, { merge, main, path }: Brought): Promise<Set<string>> {
-    const own = ["--first-parent", "--extended-regexp", "--invert-grep", `--grep=${REVERTS}`];
-    const card = ["rev-list", "-1", ...own, `${merge}^1..${main}`, "--", `:(top,literal)${path}`];
-    const last = (await must(top, card)) || merge;
-    return new Set((await must(top, ["rev-list", "--first-parent", `${merge}^1..${last}`])).split(/\r?\n/));
+  async function filesOf(top: string, what: Brought): Promise<{ all: string[]; surely: string[] }> {
+    const { merge, to, tip, main } = what;
+    const upTo = (at: string) => since(top, `${merge}^1`, at);
+    if (to !== null) return known(await upTo(to));
+    const branch = new Set(await lineOf(top, merge, tip));
+    const met = branch.has(merge) ? (await lineOf(top, merge, main)).find((c) => branch.has(c)) : undefined;
+    if (met !== undefined) return known(await upTo(met), await upTo(await lastCard(top, what, met)));
+    const all = new Set(await upTo(main));
+    const own = ["log", "--no-merges", "--no-renames", "--name-only", "-z", "--format=", `${main}..${tip}`];
+    const both = (await must(top, own)).split("\0").flatMap((f) => (all.has(f.trimStart()) ? f.trimStart() : []));
+    return known(both.length > 0 ? both : [...all]);
   }
+
+  /** The commits that `main` got with the feature: up to the last one of its card. */
+  const cameWith = async (top: string, what: Brought): Promise<Set<string>> =>
+    new Set(await lineOf(top, what.merge, await lastCard(top, what, what.main)));
 
   /** Whether a commit of `main` that says it reverts another took out what the feature brought to one of its `files`. */
   async function tookOut(top: string, what: Brought, files: string[]): Promise<boolean> {
@@ -85,7 +100,8 @@ export function createRevertDoubt({ must, changed, since, has, looks }: DoubtDep
 
   return (top: string, what: Brought): Promise<boolean> =>
     doubts([what.merge, what.to, what.tip, what.main].join(" "), async () => {
-      const [files, differ] = [await filesOf(top, what), new Set(await changed(top, `${what.merge}^1`, what.main))];
-      return (files.length > 0 && !files.some((f) => differ.has(f))) || tookOut(top, what, files);
+      const { all, surely } = await filesOf(top, what);
+      const differ = new Set(await changed(top, `${what.merge}^1`, what.main));
+      return (surely.length > 0 && !surely.some((f) => differ.has(f))) || tookOut(top, what, all);
     });
 }
