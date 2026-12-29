@@ -22,7 +22,7 @@ export interface ReadPr {
   gone?: string;
   /** The branch was gone at some time since, so this PR is read again though it is closed. */
   wasGone?: boolean;
-  /** Create PR was clicked for that. Its branch may be back by that click, but it still needs its new PR. */
+  /** Create PR was clicked for that, perhaps before a restart (BUG-130). Its branch may be back by that click, but it still needs its new PR. */
   asked?: boolean;
 }
 

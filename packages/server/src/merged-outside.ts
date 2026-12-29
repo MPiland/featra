@@ -33,8 +33,16 @@ export interface MergedOutsideDeps {
 export function createMergedOutside(deps: MergedOutsideDeps) {
   const { scan: scanDir, settle, ending, git, outside, gitCommand, log } = deps;
 
-  /** Settles story `id`, whose PR is `pr`; the branch that was merged into when it isn't the feature's, else nothing. */
-  return async function merged(dir: string, id: string, pr: MergedPr): Promise<string | undefined> {
+  /**
+   * Settles story `id`, whose PR is `pr`; the branch that was merged into when it isn't the feature's, else nothing.
+   * `judge` runs just before it settles, while the story's folder still has its card: what CI said of `pr` (BUG-131).
+   */
+  return async function merged(
+    dir: string,
+    id: string,
+    pr: MergedPr,
+    judge?: () => Promise<unknown>,
+  ): Promise<string | undefined> {
     if (ending.endingOf(dir, id) !== null) return undefined;
     const scan = await scanDir(dir);
     const owned = ownedIn(scan, id)?.owned;
@@ -77,7 +85,10 @@ export function createMergedOutside(deps: MergedOutsideDeps) {
       return undefined;
     }
     try {
-      const { remains, left } = await ending.hold(dir, id, "merge", () => settle(dir, id, into, remote));
+      const { remains, left } = await ending.hold(dir, id, "merge", async () => {
+        await judge?.();
+        return settle(dir, id, into, remote);
+      });
       for (const note of remains) log(`${id} merged on GitHub: ${note}`);
       if (left) await outside?.set(dir, scan, owned.card, left);
     } catch (err) {

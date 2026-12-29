@@ -5855,3 +5855,13 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   feature's first story PR.
 - **How it is told:** git's remote-tracking ref, the branch's upstream, or Featra's own note in git's config that it sent
   the branch (`branch.<name>.featraSent`). Featra leaves the upstream of a feature's branch and its base to the user.
+
+## 2026-12-29 — BUG-133: a story merged on GitHub without passing checks
+
+- **The user can mark it done anyway.** It is for a story that is accepted and merged but not Verified, because its checks
+  failed or can't run any more, in CI or on this computer. The card says why and offers the button, and the user confirms
+  once. No agent can do it, and Featra never does it by itself.
+- **It stays honest.** The story becomes Done and its feature can finish, but it keeps showing Not verified. The history
+  says who decided it and why it wasn't Verified. If CI passes for that commit later, it becomes Verified as usual.
+- **Not offered while waiting is enough:** while checks still run, or while GitHub just hasn't been read, the story becomes
+  Done by itself after CI's pass.
