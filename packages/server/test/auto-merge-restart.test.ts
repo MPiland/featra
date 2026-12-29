@@ -52,6 +52,12 @@ const merged = (auto: ReturnType<typeof start>) =>
     await minutes(auto);
     return isMerged(onFeature()) && Object.keys((await kept()) as object).length === 0;
   });
+/** Until the watches know that no folder has STORY-1's branch: they may report that late too. */
+const offBranchSeen = () =>
+  until(async () => {
+    const { trees } = (await w.watches.scan(w.repo.main))!.collected.git;
+    return !trees.some((t) => t.branch === STORY_BRANCH);
+  });
 const told = (why: string) => ({
   chat: LEAD,
   notice: { story: "STORY-1", outcome: "not merged", summary: `${FEATURE_BRANCH}, on its own. ${why}` },
@@ -76,6 +82,7 @@ describe("after a restart, a story that was ready to merge", () => {
   it("is told of once while its folder is in the middle of a rebase, and merges once that is cancelled", async () => {
     await readyThenClosed();
     rebasing();
+    await offBranchSeen();
     const auto = start();
     await minutes(auto);
     expect(m.notices).toEqual([told(UNFINISHED)]);
@@ -226,6 +233,7 @@ describe("what is kept", () => {
     // Another folder is off its branch, so the story could be the one in it.
     w.repo.git(w.repo.main, "worktree", "add", "-q", "--detach", join(w.repo.root, "other"));
     w.repo.git(w.repo.main, "worktree", "remove", "--force", w.tree);
+    await offBranchSeen();
     const auto = start();
     await settled(auto);
     expect(await kept()).not.toEqual({});

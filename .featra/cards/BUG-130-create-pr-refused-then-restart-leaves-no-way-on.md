@@ -30,9 +30,9 @@ a closed PR, with no note and no button, and Create PR says "This story already 
 
 ## Acceptance criteria
 
-- [ ] After a restart, the card still says that a new PR is needed and offers Create PR
-- [ ] A PR that the user closed while its branch was there still gets no offer
-- [ ] A regression test fails before the fix
+- [x] After a restart, the card still says that a new PR is needed and offers Create PR
+- [x] A PR that the user closed while its branch was there still gets no offer
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -42,3 +42,5 @@ a closed PR, with no note and no button, and Create PR says "This story already 
   was asked for is only in memory (`asked` in `packages/server/src/story-prs-read.ts`).
 - **Ways on that were tried:** delete the branch on GitHub again, or reopen the PR there and restart Featra.
 - Found by the review of PR #201, a limit of BUG-117.
+- **Fix:** git's config keeps, beside the branch's other settings, which closed PR Create PR was clicked for. It goes once
+  that PR is open again, or with the branch.

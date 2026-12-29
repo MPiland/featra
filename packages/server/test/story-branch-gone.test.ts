@@ -139,6 +139,56 @@ describe("a story's own branch deleted on GitHub (BUG-117)", () => {
     expect(state()).toMatchObject({ create: false, note: null, status: { state: "open" } });
   });
 
+  /** Create PR clicked for the closed PR; its branch is sent, and GitHub refuses the new PR. */
+  const refused = async () => {
+    await deleted();
+    await nextPoll();
+    await w.gh.change((s) => void (s.createFails = "HTTP 502"));
+    await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow(PR_NOTES.open);
+    expect(w.remoteBranches()).toContain(STORY_BRANCH);
+  };
+  const stillAsked = { create: true, note: PR_NOTES.stillClosed, status: { state: "closed" } };
+
+  it("still offers Create PR after a restart when GitHub refused the new PR, until one opens (BUG-130)", async () => {
+    await refused();
+    await w.restart();
+    expect(state()).toMatchObject(stillAsked);
+    await nextPoll();
+    await w.restart();
+    expect(state()).toMatchObject(stillAsked);
+    await w.gh.change((s) => void delete s.createFails);
+    await createPr();
+    expect(await ghPrs()).toHaveLength(2);
+    expect(state()).toMatchObject({ create: false, note: null, status: { state: "open" } });
+    // Closed by the user, its branch there: that PR never needed a new one.
+    await w.gh.change((s) => void (s.prs.find((pr) => pr.state === "OPEN")!.state = "CLOSED"));
+    await w.restart();
+    expect(state()).toMatchObject({ create: false, note: null, status: { state: "closed" } });
+  });
+
+  it.each([
+    ["while Featra ran", async () => {}],
+    ["while Featra was closed", () => w.restart()],
+  ])("offers none for that PR once it was reopened %s, and closed again by the user (BUG-130)", async (_, since) => {
+    await refused();
+    await w.gh.change((s) => void (s.prs[0]!.state = "OPEN"));
+    await since();
+    await nextPoll();
+    expect(state()).toMatchObject({ create: false, note: null, status: { state: "open" } });
+    await w.gh.change((s) => void (s.prs[0]!.state = "CLOSED"));
+    await nextPoll();
+    await w.restart();
+    expect(state()).toMatchObject({ create: false, note: null, status: { state: "closed" } });
+  });
+
+  it("sees the PR reopened after a restart too, when GitHub had refused the new one (BUG-130)", async () => {
+    await refused();
+    await w.restart();
+    await w.gh.change((s) => void (s.prs[0]!.state = "OPEN"));
+    await nextPoll();
+    expect(state()).toMatchObject({ create: false, note: null, status: { state: "open" } });
+  });
+
   it("takes over a PR that was reopened on GitHub meanwhile, and opens no other", async () => {
     await deleted();
     const old = (await w.read()).pr;

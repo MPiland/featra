@@ -135,9 +135,10 @@ export function createAbandonGit(git: MergeGit, { gitCommand = "git", limits = O
   }
 
   /**
-   * Deletes the local `branch` while it is still at `tip`; a note when it stays. What git here knew of it on a remote
-   * goes with it, as `git branch -D` does: its settings, and each copy that has nothing `tip` hasn't. A branch made
-   * later with its name, by a new start of the story, was never on GitHub (BUG-117).
+   * Deletes the local `branch` while it is still at `tip`; a note when it stays. Its settings go with it, as `git
+   * branch -D` has it, and so does each copy git here has of it on a remote that has nothing `tip` hasn't, which
+   * `git branch -D` leaves alone. A branch made later with its name, by a new start of the story, was never on GitHub
+   * (BUG-117).
    */
   async function deleteBranch(top: string, branch: string, tip: string): Promise<string | null> {
     const r = await git.move(top, ["update-ref", "-d", `refs/heads/${branch}`, tip]);

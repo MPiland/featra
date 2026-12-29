@@ -30,8 +30,8 @@ empty.
 
 ## Acceptance criteria
 
-- [ ] All tests in the file pass with file watching delayed by 300 ms
-- [ ] No assertion is weakened, removed or reordered, and no wait is raised
+- [x] All tests in the file pass with file watching delayed by 300 ms
+- [x] No assertion is weakened, removed or reordered, and no wait is raised
 
 ## Tasks
 
@@ -40,3 +40,5 @@ empty.
 - With the delay, the tests fail at lines 82 and 235 (at fe5912d3). The same cause was fixed for three other checks in
   that file in PR #201, with `until`.
 - Found by the review of PR #201.
+- **Fix:** both tests first wait, with `until`, for the watches to know that no folder has the story's branch. All 14
+  tests in the file passed with every watch event 300 ms late.

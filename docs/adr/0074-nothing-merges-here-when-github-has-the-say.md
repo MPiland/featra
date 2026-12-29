@@ -61,7 +61,8 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
   (the user's choice): one click sends the branch and opens a new PR in place of the closed one, or takes the old one
   over when it was reopened meanwhile. Each read of the PRs looks whether the branch is there, while the story is in
   review, or accepted and not merged; the offer goes once the branch is back. When the click sent the branch but no PR
-  opened, the offer stays, until Featra restarts. A PR closed with its branch still there is the user's own decision,
+  opened, the offer stays, also over a restart: git's config keeps which PR it was asked for
+  (`branch.<name>.featraAsked`, amended 2026-12-29, BUG-130) until that PR is open again or the branch goes. A PR closed with its branch still there is the user's own decision,
   so nothing is offered or said. Once a PR is merged its branch is meant to be gone, so nothing is said either.
   While a closed PR gives way to a new one, Merge isn't offered. The note counts only for the repository it names, and
   goes when Featra deletes the branch here, so a story started again gets its PR.

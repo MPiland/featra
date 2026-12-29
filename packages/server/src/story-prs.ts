@@ -21,7 +21,9 @@ import type { CheckSettings } from "./check-settings.ts";
 import { PR_NOTES } from "./github-prs.ts";
 import type { RemoteLimits } from "./git-remote.ts";
 import type { Timers } from "./inbox.ts";
+import { createMergeGit } from "./merge-git.ts";
 import { unusableRefusal } from "./merge-route.ts";
+import { noteAsked } from "./pr-asked.ts";
 import type { UNVERIFY } from "./pr-ci.ts";
 import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
@@ -62,7 +64,8 @@ export function createStoryPrs(deps: StoryPrsDeps) {
   const seen = new Map<string, ProjectSeen>();
   let closed = false;
 
-  const evidenceDeps = { scan: scanDir, lane, now, gitCommand: deps.gitCommand };
+  const git = createMergeGit(deps.gitCommand);
+  const evidenceDeps = { scan: scanDir, lane, now, git, gitCommand: deps.gitCommand };
   const watching = (dir: string) => !closed && seen.has(dir);
   const push = (dir: string) => (closed ? Promise.resolve(null) : scanDir(dir).catch(() => null));
   const track = <T>(work: Promise<T>) => {
@@ -71,7 +74,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     return work;
   };
   /** Evidence is recorded only for a project still watched, and dropped when read for a commit the branch left. */
-  const evidence = (dir: string, id: string, outcome: typeof UNVERIFY, readAt?: string) =>
+  const evidence = (dir: string, id: string, outcome: typeof UNVERIFY, readAt?: string | null) =>
     watching(dir) ? recordEvidence(evidenceDeps, dir, id, outcome, readAt) : false;
   const readSoon = (dir: string) => {
     if (!closed) void poller.now(dir);
@@ -207,8 +210,9 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       const went = last?.elsewhere;
       const lacksPr = story.pr ? givesWay(last) && (story.inReview || story.done) : story.inReview;
       const create = github.usable(dir) && lacksPr && story.worktree && !isOpening;
-      const gone = create && last?.gone !== undefined ? PR_NOTES.goneAndClosed(last.gone) : null;
-      const note = (story.owed ? github.lineOf(dir) : null) ?? notes.get(key) ?? gone;
+      const gone = last?.gone === undefined ? null : PR_NOTES.goneAndClosed(last.gone);
+      const offer = create ? (gone ?? (last?.asked ? PR_NOTES.stillClosed : null)) : null;
+      const note = (story.owed ? github.lineOf(dir) : null) ?? notes.get(key) ?? offer;
       const report = proven.proofOf(dir, id);
       if (!status && !create && !isOpening && !note) return undefined;
       return {
@@ -250,7 +254,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       if (!scan || !found?.root || found.owned.owner.kind !== "worktree") throw new ApiError(PR_REFUSALS.notReady);
       const story = followedOf(scan, id);
       if (!story?.inReview && !(again && story?.done)) throw new ApiError(PR_REFUSALS.notReady);
-      if (last?.gone !== undefined) last.asked = true;
+      if (last?.gone !== undefined) last.asked = await noteAsked(dir, found.owned.card, deps);
       await opening.click(dir, id, old);
       return null;
     },

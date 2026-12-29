@@ -7,9 +7,12 @@ import { ciVerdict, evidenceState, prCiOutcome, type Card, type CheckOutcome, ty
 import { runGit } from "./git-run.ts";
 import { branchTip, readPrAt, requiredChecks, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 
-/** Whether `pr`'s head isn't the commit the story's branch is at in the repository at `dir`; false when unknown. */
+/**
+ * Whether `pr`'s head isn't the commit the story's branch is at in the repository at `dir`; false when unknown, or when
+ * `pr` is merged: its head is then what was merged, wherever the branch is since (BUG-131).
+ */
 export async function headIsStale(dir: string, card: Card, pr: FoundPr, deps: GithubPrDeps = {}): Promise<boolean> {
-  if (pr.head === null) return false;
+  if (pr.head === null || pr.status.state === "merged") return false;
   const tip = await branchTip(dir, card.branch, deps);
   return tip !== null && tip !== pr.head;
 }

@@ -30,10 +30,10 @@ don't change it, and its feature can't be approved.
 
 ## Acceptance criteria
 
-- [ ] An accepted story whose PR was merged on GitHub before Featra read CI's pass becomes Done by itself
-- [ ] It doesn't become Done when CI failed, or didn't run, for the commit that was merged
-- [ ] A story that is already stuck this way becomes Done after a restart
-- [ ] Regression tests fail before the fix
+- [x] An accepted story whose PR was merged on GitHub before Featra read CI's pass becomes Done by itself
+- [x] It doesn't become Done when CI failed, or didn't run, for the commit that was merged
+- [x] A story that is already stuck this way becomes Done after a restart
+- [x] Regression tests fail before the fix
 
 ## Tasks
 
@@ -45,3 +45,6 @@ don't change it, and its feature can't be approved.
 - **Cause:** `readPrs` in `packages/server/src/story-prs-read.ts` settles a merged PR and skips the CI read, and later
   reads leave that PR out.
 - Found by the review of PR #201.
+- **Fix:** CI's checks of the merged head are read just before the story settles, and again later, less and less often,
+  until they pass. They are recorded on the merged story too, by a commit of its card on the feature branch when no
+  folder has that branch. Squash and rebase merges count the same, as the PR's head is what CI checked.

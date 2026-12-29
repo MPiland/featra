@@ -92,6 +92,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When a story's own branch was deleted on GitHub, Featra sent it there again by itself with the story's next commits. It now leaves it deleted and says so on the card, where Create PR sends the branch again and opens a new pull request in place of the closed one.
 - Once a story had a pull request, its card never said why Featra couldn't send new commits to it, for example because the pull request has commits the story's branch doesn't. It now does, until the pull request has them.
 - A story you accepted while GitHub couldn't be read, right after Featra restarted, could become Done with its Verified mark kept, though it had newer commits that GitHub's checks never ran on. Featra now remembers which commit the checks passed for. If it doesn't know, the story waits in Acceptance, its card says why, and it becomes Done by itself once GitHub's checks have passed for its newest commit.
+- A story you accepted stayed in Acceptance for good when its pull request was merged on GitHub before Featra had read that its checks passed, and its feature couldn't be approved. It now becomes Done by itself once the checks have passed for what was merged, also when it was already stuck. Until then its card says why it waits.
+- When GitHub refused the new pull request that Create PR opens in place of a closed one, the card no longer offered Create PR after Featra restarted. It now still does, and says that the pull request is still closed.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

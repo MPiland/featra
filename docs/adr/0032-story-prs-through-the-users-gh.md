@@ -35,6 +35,12 @@ cost no agent tokens. Many projects have no GitHub at all.
   Verified until its own checks pass. (Amended 2026-12-28, BUG-128.) A pass records the head it is for on the card, read
   again after the checks, so that Accept knows it while GitHub can't be read. A Verified from before that names no commit:
   with the head unknown, Accept takes it off, and the story waits in Acceptance until CI's pass is read again.
+- **CI speaks for what was merged (amended 2026-12-29, BUG-131).** A PR merged on GitHub outside Featra has its checks
+  read just before its story settles, for the PR's head then, however it was merged and wherever the story's branch is
+  since. A Verified for another commit goes unless they passed. While they haven't passed or can't be read, the merged
+  story waits in Acceptance, its card says why, and its PR is read again after 1 minute, then 2, 4 and so on up to 30,
+  in memory only. A restart reads it at once, so a story merged before this change gets its evidence too. Where no
+  folder has the feature's branch checked out, the evidence is a commit of the card alone on that branch.
 - **The chip shows the number, not the URL.** `#14` links to the PR, opened in the OS browser through the host; only
   https links are opened.
 
