@@ -195,8 +195,14 @@ export function prContent(card: Card): { title: string; body: string } {
   return { title: `${card.id}: ${card.title}`, body };
 }
 
-/** `list` with each story row's PR state as last read, for the Work rows. */
-export function withPrStatus(list: WorkList, statusOf: (id: string, pr: string) => PrStatus | undefined): WorkList {
+/**
+ * `list` with each story row's PR state as last read, for the Work rows. One that is `closedOff` (`CardPr`) has no Merge.
+ */
+export function withPrStatus(
+  list: WorkList,
+  statusOf: (id: string, pr: string) => PrStatus | undefined,
+  closedOff: (id: string, pr: string) => boolean = () => false,
+): WorkList {
   return {
     ...list,
     epics: list.epics.map((epic) => ({
@@ -208,7 +214,8 @@ export function withPrStatus(list: WorkList, statusOf: (id: string, pr: string) 
           // Beside its stage (STORY-79): a merged story's PR never reads as open.
           const stage = { merged: row.merged, cancelled: row.tone === "cancelled" };
           const prStatus = read ? prBesideStage(read, stage).status : null;
-          return prStatus ? { ...row, prStatus } : row;
+          const mergeable = row.mergeable && !(row.pr && closedOff(row.id, row.pr));
+          return prStatus ? { ...row, mergeable, prStatus } : row;
         }),
       })),
     })),

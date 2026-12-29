@@ -18,6 +18,7 @@ import { createCiProven } from "./ci-proven.ts";
 import type { CiReportDeps } from "./ci-report.ts";
 import { recordEvidence } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
+import { PR_NOTES } from "./github-prs.ts";
 import type { RemoteLimits } from "./git-remote.ts";
 import type { Timers } from "./inbox.ts";
 import { unusableRefusal } from "./merge-route.ts";
@@ -26,6 +27,7 @@ import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { StoryEnding } from "./story-ending.ts";
 import { PR_REFUSALS } from "./story-pr-open.ts";
+import { closedOff, givesWay } from "./story-prs-off-branch.ts";
 import { createPrPush } from "./story-pr-push.ts";
 import { createPrsGithub } from "./story-prs-github.ts";
 import { createPrOpening } from "./story-prs-opening.ts";
@@ -75,7 +77,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     if (!closed) void poller.now(dir);
   };
   const proven = createCiProven({ ...deps, record: evidence });
-  const { pushAgain, pushOnce, behind } = createPrPush({
+  const { pushAgain, pushOnce, behind, settled } = createPrPush({
     scan: scanDir,
     settings,
     git: deps,
@@ -86,7 +88,7 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     headMoved: proven.headMoved,
     readSoon,
   });
-  const reads = createPrReads({ ...deps, proven, evidence, pushOnce, behind, watching, shown: push });
+  const reads = createPrReads({ ...deps, proven, evidence, pushOnce, behind, settled, watching, shown: push });
   const opening = createPrOpening({
     scan: scanDir,
     lane,
@@ -203,9 +205,10 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       const status = last?.status ?? null;
       const isOpening = opening.shows(dir, id);
       const went = last?.elsewhere;
-      const lacksPr = story.pr ? went !== undefined && (story.inReview || story.done) : story.inReview;
+      const lacksPr = story.pr ? givesWay(last) && (story.inReview || story.done) : story.inReview;
       const create = github.usable(dir) && lacksPr && story.worktree && !isOpening;
-      const note = (story.owed ? github.lineOf(dir) : null) ?? notes.get(key) ?? null;
+      const gone = create && last?.gone !== undefined ? PR_NOTES.goneAndClosed(last.gone) : null;
+      const note = (story.owed ? github.lineOf(dir) : null) ?? notes.get(key) ?? gone;
       const report = proven.proofOf(dir, id);
       if (!status && !create && !isOpening && !note) return undefined;
       return {
@@ -214,20 +217,26 @@ export function createStoryPrs(deps: StoryPrsDeps) {
         opening: isOpening,
         note,
         ...(went ? { elsewhere: went } : {}),
+        ...(closedOff(last) ? { closedOff: true as const } : {}),
         ...(report ? { report } : {}),
       };
     },
 
     /** The Work list with each story's PR state as last read. */
     decorate: (dir: string, list: WorkList): WorkList =>
-      withPrStatus(list, (id, pr) => {
-        const last = reads.lastOf(dir, id, pr);
-        return last && { ...last.status, elsewhere: last.elsewhere };
-      }),
+      withPrStatus(
+        list,
+        (id, pr) => {
+          const last = reads.lastOf(dir, id, pr);
+          return last && { ...last.status, elsewhere: last.elsewhere };
+        },
+        (id, pr) => closedOff(reads.lastOf(dir, id, pr)),
+      ),
 
     /**
      * The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. A PR
-     * that went into another branch gives way to the new one, also once the story is accepted (BUG-104).
+     * that went into another branch (BUG-104), or was closed with its branch gone (BUG-117), gives way to the new one,
+     * also once the story is accepted.
      */
     async createPr(dir: string, id: string): Promise<null> {
       const use = await github.ask(dir);
@@ -235,11 +244,13 @@ export function createStoryPrs(deps: StoryPrsDeps) {
       const scan = await scanDir(dir);
       const found = ownedIn(scan, id);
       const old = found?.owned.card.pr ?? undefined;
-      const again = old !== undefined && reads.lastOf(dir, id, old)?.elsewhere !== undefined;
+      const last = old === undefined ? undefined : reads.lastOf(dir, id, old);
+      const again = givesWay(last);
       if (old && !again) throw new ApiError(PR_REFUSALS.hasPr);
       if (!scan || !found?.root || found.owned.owner.kind !== "worktree") throw new ApiError(PR_REFUSALS.notReady);
       const story = followedOf(scan, id);
       if (!story?.inReview && !(again && story?.done)) throw new ApiError(PR_REFUSALS.notReady);
+      if (last?.gone !== undefined) last.asked = true;
       await opening.click(dir, id, old);
       return null;
     },

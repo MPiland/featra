@@ -88,6 +88,10 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A feature you'd accepted and merged on GitHub was marked Done even if a story had been added to it since. It now waits until that story is finished, and the Dev Lead is told.
 - When a merged feature can't be marked Done yet, the Dev Lead is now told each new reason, not only the first, and is no longer told to merge it again when local changes are in the way.
 - When a story merged into a feature whose folder was missing, the Dev Lead was given the command that makes git forget the folder. The Dev Lead is now told to ask you to bring it back.
+- After a restart, the Dev Lead is now told what a story that was ready to merge is waiting for while its folder is missing or in the middle of a rebase.
+- When a story's own branch was deleted on GitHub, Featra sent it there again by itself with the story's next commits. It now leaves it deleted and says so on the card, where Create PR sends the branch again and opens a new pull request in place of the closed one.
+- Once a story had a pull request, its card never said why Featra couldn't send new commits to it, for example because the pull request has commits the story's branch doesn't. It now does, until the pull request has them.
+- A story you accepted while GitHub couldn't be read, right after Featra restarted, could become Done with its Verified mark kept, though it had newer commits that GitHub's checks never ran on. Featra now remembers which commit the checks passed for. If it doesn't know, the story waits in Acceptance, its card says why, and it becomes Done by itself once GitHub's checks have passed for its newest commit.
 - If someone reverted a feature on main after its pull request was merged, Featra could mark the feature Done anyway, or leave it in progress without saying why. The feature now stays open and its card says that main reverted it. Create PR brings the whole feature back in a new pull request, and it merges only when you click Merge to main. If files conflict, the Dev Lead gets a prepared merge to resolve.
 
 ## [0.2.0-alpha.1] - 2026-12-07

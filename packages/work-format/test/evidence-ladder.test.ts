@@ -156,6 +156,14 @@ describe("evidenceGaps", () => {
       });
     });
 
+    it("says that the PR was closed, and offers Create PR (BUG-117)", () => {
+      const status = { state: "closed" as const, checks: "passing" as const };
+      expect(verifiedGap({ prState: { ...pr, status, create: true } })).toMatchObject({
+        text: GAP_COPY.prClosed,
+        action: "create-pr",
+      });
+    });
+
     it("says the PR is opening", () => {
       expect(verifiedGap({ prState: { ...pr, opening: true } })).toMatchObject({
         text: GAP_COPY.prOpening,
@@ -180,6 +188,14 @@ describe("evidenceGaps", () => {
 
     it("says no checks have passed when nothing is known", () => {
       expect(verifiedGap({})).toMatchObject({ text: GAP_COPY.noCi, action: null });
+    });
+
+    it("says that its PR hasn't been read, until it is (BUG-128)", () => {
+      const unread = { text: GAP_COPY.prUnread, action: null };
+      expect(verifiedGap({ hasPr: true })).toMatchObject(unread);
+      expect(verifiedGap({ hasPr: true, prState: { ...pr, note: "Couldn't send it." } })).toMatchObject(unread);
+      const status = { state: "open" as const, checks: "none" as const };
+      expect(verifiedGap({ hasPr: true, prState: { ...pr, status } })).toMatchObject({ text: GAP_COPY.noCi });
     });
   });
 

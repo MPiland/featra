@@ -105,10 +105,12 @@ export const GAP_COPY = {
   checksNotRun: "Not verified: checks haven't run.",
   noPr: "Not verified: there's no PR yet.",
   prElsewhere: "Not verified: the PR was merged into another branch.",
+  prClosed: "Not verified: the PR was closed.",
   prOpening: "Not verified: the PR is opening.",
   prFailing: "Not verified: the PR's checks failed.",
   prPending: "Not verified: the PR's checks are running.",
   prPassing: "Not verified yet: the PR's checks passed and are being recorded.",
+  prUnread: "Not verified: the PR's checks haven't been read from GitHub yet.",
   noCi: "Not verified: no checks have passed.",
   notProven: (parts: string) => `Not proven: ${parts}.`,
   proofParts: {
@@ -131,6 +133,8 @@ export interface GapFacts {
   /** Its checks on this computer (local mode); absent when CI runs them. */
   checks?: CardChecks;
   prState?: CardPr;
+  /** Its card names a PR, whether or not GitHub could be read. */
+  hasPr?: boolean;
   awaiting: boolean;
   /** Send back is open to it (waiting on the user, no design review pending): the Proven gap can point to it. */
   canSendBack?: boolean;
@@ -142,18 +146,21 @@ export interface GapFacts {
 
 const gap = (text: string, action: GapAction | null = null): EvidenceGap => ({ step: "verified", text, action });
 
-function verifiedGap({ checks, prState }: GapFacts): EvidenceGap {
+function verifiedGap({ checks, prState, hasPr }: GapFacts): EvidenceGap {
   if (checks) {
     if (checks.running) return gap(GAP_COPY.checksRunning);
     if (checks.idle) return gap(GAP_COPY.checksIdle(checks.idle));
     return gap(checks.last ? GAP_COPY.checksFailed : GAP_COPY.checksNotRun, "run-checks");
   }
   if (prState?.opening) return gap(GAP_COPY.prOpening);
-  if (prState?.create) return gap(prState.elsewhere ? GAP_COPY.prElsewhere : GAP_COPY.noPr, "create-pr");
+  if (prState?.create) {
+    const lacks = prState.status?.state === "closed" ? GAP_COPY.prClosed : GAP_COPY.noPr;
+    return gap(prState.elsewhere ? GAP_COPY.prElsewhere : lacks, "create-pr");
+  }
   if (prState?.status?.checks === "failing") return gap(GAP_COPY.prFailing);
   if (prState?.status?.checks === "pending") return gap(GAP_COPY.prPending);
   if (prState?.status?.checks === "passing") return gap(GAP_COPY.prPassing);
-  return gap(GAP_COPY.noCi);
+  return gap(hasPr && !prState?.status ? GAP_COPY.prUnread : GAP_COPY.noCi);
 }
 
 const PROOF_ORDER = ["failed", "missing", "linked", "none"] as const;

@@ -32,7 +32,9 @@ cost no agent tokens. Many projects have no GitHub at all.
   or every reported check when the repo requires none. All passing (skipped counts as passed) writes Verified; any
   failing removes it; running checks change nothing. Checks count only for the commit the story's branch is at: when
   the PR's head (`headRefOid`) isn't that commit, Verified is removed and never granted, and a head that moved removes
-  Verified until its own checks pass.
+  Verified until its own checks pass. (Amended 2026-12-28, BUG-128.) A pass records the head it is for on the card, read
+  again after the checks, so that Accept knows it while GitHub can't be read. A Verified from before that names no commit:
+  with the head unknown, Accept takes it off, and the story waits in Acceptance until CI's pass is read again.
 - **The chip shows the number, not the URL.** `#14` links to the PR, opened in the OS browser through the host; only
   https links are opened.
 

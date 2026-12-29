@@ -64,8 +64,9 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   `checked:<commit>` by `system` (ADR 0004's history, next to `verified`). The checks' own memory comes first; after a
   restart, the card's commit stands in for it. Merge works when the tip is that commit and refuses otherwise. A commit
   Featra only saw on start is never taken as checked. A verdict with no known commit records a bare `checked:`, so
-  an older commit never stands beside a newer verdict. The stored commit has the same trust as `verified`: both are
-  card history written by `system`, and Merge takes the card's word for them.
+  an older commit never stands beside a newer verdict. A pass from CI names its commit too, with `ci:<commit>` after it
+  (BUG-128). It is no run on this computer, so a merge checked here still asks for one. The stored commit
+  has the same trust as `verified`: both are card history written by `system`, and Merge takes the card's word for them.
 - **Nothing is lost.** The story's worktree must have no uncommitted changes except its own card, and its session must
   not be running or queued. Both refuse with one sentence naming the problem. While a story merges, a message to its
   session and Resume are refused, so no turn starts mid-merge. Once the session has ended, the worktree is checked
@@ -78,8 +79,7 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   again on a timer, as nothing watched changes. The Dev Lead is told once for each reason and commit; it isn't a
   `StoryRefusal`, so it isn't recorded on the card. (Amended 2026-12-26, BUG-100.) A rebase takes the folder off the
   story's branch, so the scan can't read the card there. Auto-merge then tries the story as it last picked it, which is
-  refused with the reason. After a restart in the middle of a rebase there is no such pick, and the Dev Lead isn't told
-  until it ends. What was told is forgotten when the story stops being ready, so if it is ready again at the same commit,
+  refused with the reason. What was told is forgotten when the story stops being ready, so if it is ready again at the same commit,
   the Dev Lead is told the same reason again.
 - **A missing folder is named.** (Amended 2026-12-26, BUG-102.) Git keeps a worktree whose folder was deleted, or whose
   drive is away, and its branch stays taken. The merge waits and says which folder is missing and what to do: bring it
@@ -88,6 +88,16 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   the command, and Featra never runs it itself. Only a folder that isn't there counts, not one that can't be read. With
   auto-merge on the Dev Lead is told once, for the feature's folder and the story's own. A story merged on GitHub while
   the feature's folder is missing isn't settled yet, and an Inbox item says why.
+- **What was ready is kept over a restart.** (Amended 2026-12-28, BUG-123.) That a story was ready is in its card in its
+  folder, usually not committed, so it can't be read while that folder is missing or in the middle of a rebase.
+  Featra keeps the stories it last saw ready in `<dataDir>/auto-merge.json`, by `projectKey`: `id`, `into`, `head` and
+  the length of the card's history, and nothing else. It is written only when that changes, or when the last write
+  failed. A missing or damaged file means none. After a restart those stories are tried again, so the Dev Lead is told what they wait for. The file never
+  lets a story merge: auto-merge's try reads the card and the commit then, and is refused unless the story would still
+  merge on its own. A story goes from the file when it merges, stops being ready, was refused at that commit, or no
+  branch is at that commit any more; a project's stories go when it is removed from Featra. Two limits: each restart
+  while the folder is away tells the Dev Lead once more, and a story that stopped being ready while Featra was closed,
+  whose folder then went missing, is still named.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send

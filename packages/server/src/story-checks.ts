@@ -185,7 +185,7 @@ export function createStoryChecks({
     const run = cardRuns(runner, keyOf(dir, id), config, signal);
     const ran = await runChecksIn(run, found.root, found.owned.card, config, trusted, stale);
     if (stale() || requests.isClosed()) return null;
-    if (!(await record(dir, id, { passed: ran.passed, acs: ran.acs, head: head || undefined }))) {
+    if (!(await record(dir, id, { passed: ran.passed, acs: ran.acs, head: head || undefined, source: "local" }))) {
       // The story left review while this ran: there is nothing to show for it.
       states.delete(keyOf(dir, id));
       return null;

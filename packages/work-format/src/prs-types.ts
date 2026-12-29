@@ -25,16 +25,18 @@ export interface CardPr {
   /** The PR's state and checks as last read; null before the first read. */
   status: PrStatus | null;
   /**
-   * Create PR is offered: GitHub is usable, the story is in review with no PR, its PR went `elsewhere` or the base
-   * `reverted` it, and none is being opened.
+   * Create PR is offered: GitHub is usable, the story is in review with no PR, or its PR went `elsewhere`, was closed
+   * with its branch gone from GitHub (BUG-117) or had its feature `reverted` by the base, and none is being opened.
    */
   create: boolean;
   /** Featra is pushing the branch and opening the PR. */
   opening: boolean;
-  /** Why the last try to open it failed, else null. */
+  /** Why the last try to open it failed, or the story's branch wasn't sent to the PR it has, else null. */
   note: string | null;
   /** The branch the PR was merged into in place of the feature's, which doesn't have the work (BUG-104). */
   elsewhere?: string;
+  /** The PR is closed and gives way to a new one (BUG-117): Merge would only refuse it, so it isn't offered. */
+  closedOff?: true;
   /** The base reverted the feature after the PR was merged: `sure`, or it only `seems` so (BUG-124). */
   reverted?: "sure" | "seems";
   /** What CI's test report proved for the PR's head (STORY-57), once read; absent until then. */

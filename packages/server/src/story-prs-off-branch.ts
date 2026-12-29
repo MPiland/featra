@@ -18,7 +18,20 @@ export interface ReadPr {
   base?: string;
   /** That branch, once it was merged there and the feature was seen to lack the work: it isn't read again (BUG-104). */
   elsewhere?: string;
+  /** The story's branch, once this PR was closed and the branch isn't on GitHub any more (BUG-117). */
+  gone?: string;
+  /** The branch was gone at some time since, so this PR is read again though it is closed. */
+  wasGone?: boolean;
+  /** Create PR was clicked for that. Its branch may be back by that click, but it still needs its new PR. */
+  asked?: boolean;
 }
+
+/** Whether Create PR opens another in the place of `pr`: it went elsewhere, or was closed with its branch gone. */
+export const givesWay = (pr: ReadPr | undefined): boolean =>
+  pr?.elsewhere !== undefined || pr?.gone !== undefined || pr?.asked === true;
+
+/** Whether `pr` is closed and gives way to a new one: Merge refuses it. It is read again, so one reopened is seen. */
+export const closedOff = (pr: ReadPr | undefined): boolean => pr?.status.state === "closed" && givesWay(pr);
 
 /** Of those stories of `dir`, not merged or abandoned here, the ones whose PR is merged on GitHub now; `read` is each story's PR as last read. */
 export async function mergedOffBranch(

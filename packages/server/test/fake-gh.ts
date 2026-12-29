@@ -109,6 +109,8 @@ export interface FakeGhState {
   checksDelayMs?: number;
   /** When set, `gh pr checks` fails with this message, as when GitHub can't be reached (BUG-88). */
   checksFail?: string;
+  /** `branch` is pushed to on GitHub as `gh pr checks` runs, and is at commit `to` then (BUG-128). */
+  atChecks?: { branch: string; to: string };
   /** The call of a command (`pr view`, `pr checks`), counted from 1, from which it can't reach GitHub (BUG-88). */
   failFrom?: Record<string, number>;
   /** The call of `gh pr view`, counted from 1, from which its answer has no head commit (BUG-88). */

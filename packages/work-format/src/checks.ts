@@ -79,8 +79,9 @@ export interface CheckOutcome {
    * with each criterion it proves (`proven:<n>@<commit>`, STORY-59). */
   head?: string;
   /**
-   * A bug's verdict: CI's, or this computer's, which CI's replaces (STORY-100). A story's says neither. `ci-later`, with
-   * no verdict (`passed` null): CI reported on a later commit than `head` only, so this computer's verdict for it stands.
+   * Whose verdict it is: CI's, or this computer's, which CI's replaces for a bug (STORY-100). A story's pass from CI
+   * says so too, as it is no local run for a merge on this computer (BUG-128). `ci-later`, with no verdict (`passed`
+   * null): CI reported on a later commit than `head` only, so this computer's verdict for it stands.
    */
   source?: "ci" | "local" | "ci-later";
 }
@@ -96,7 +97,7 @@ export function withCheckEvidence(card: Card, config: ProjectConfig, outcome: Ch
   let next = card;
   // The commit first, so the verdict stays the run's last word on the card.
   // A verdict whose commit isn't known clears the one before: Verified is then for no known commit.
-  // A bug's verdict from this computer after CI's for the same commit says the commit again: the verdict is its now.
+  // A verdict from this computer after CI's for the same commit says the commit again: the verdict is its now.
   const fromCi = ciVerdict(card);
   const moved = (outcome.head || null) !== before.checkedHead || (outcome.source === "local" && fromCi);
   if (outcome.passed !== null && moved) next = recordEvidence(next, checkedEvent(outcome.head ?? ""), by, at);

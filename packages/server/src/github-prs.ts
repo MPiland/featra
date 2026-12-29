@@ -15,7 +15,7 @@ import {
   type ReadPr,
 } from "@featra/work-format";
 import { ghJson, ghRead, runGh, type GhOptions } from "./gh-run.ts";
-import type { GithubRemote } from "./github-detect.ts";
+import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { runGit, type Run } from "./git-run.ts";
 import { plainError } from "./plain-error.ts";
 import { refusedNote, REFUSED_COPY, why } from "./remote-refusal.ts";
@@ -49,6 +49,11 @@ export const PR_NOTES = {
   /** It was there, and someone deleted it: whether it goes back is theirs to say (BUG-109). */
   gone: (branch: string) =>
     `${branch} isn't on GitHub any more, so Featra didn't send it again. Create PR sends it and opens the PR.`,
+  /** The same of the branch of a story that has a PR, until that PR is read again (BUG-117). */
+  goneWithPr: (branch: string) => `${branch} isn't on GitHub any more, so Featra didn't send it again.`,
+  /** The PR closed with its branch: what Create PR does then. */
+  goneAndClosed: (branch: string) =>
+    `${branch} isn't on GitHub any more. Create PR sends it again and opens a new PR in place of the closed one.`,
 } as const;
 
 /** `what` and the tool's own line, for what isn't a PR's note (closing one). */
@@ -93,22 +98,42 @@ async function noteSent(
   if (kept.code !== 0) log?.(`Couldn't note that ${branch} is on GitHub: ${withoutSignIns(kept.stderr.trim())}`);
 }
 
-/** Whether git here knows that `branch` was on the remote: it read it there, follows it there, or Featra sent it. */
+/**
+ * Whether git here knows that `branch` was on the remote: Featra sent it, or git read it there or follows it there. The
+ * last two don't say which repository that was, so they don't count for a branch Featra last knew on another one:
+ * `origin` points elsewhere since.
+ */
 async function wasThere(dir: string, { name, repo }: GithubRemote, branch: string, gitCommand: string) {
   const setting = (key: string) => says(gitCommand, dir, "config", "--get", key);
+  const sent = await setting(sentKey(branch));
+  if (sent === sentTo(repo, branch)) return true;
+  if (sent?.endsWith(sentTo("", branch))) return false;
   if ((await says(gitCommand, dir, "rev-parse", "--verify", "--quiet", `refs/remotes/${name}/${branch}`)) !== null)
     return true;
-  if ((await setting(sentKey(branch))) === sentTo(repo, branch)) return true;
   return (
     (await setting(`branch.${branch}.remote`)) === name &&
     (await setting(`branch.${branch}.merge`)) === `refs/heads/${branch}`
   );
 }
 
+/** Whether `branch` was on the project's GitHub remote and isn't now (BUG-117); undefined when GitHub can't say. */
+export async function branchGone(
+  dir: string,
+  branch: string,
+  { gitCommand = "git" }: GithubPrDeps,
+  remotely: NonNullable<PushOptions["remotely"]>,
+): Promise<boolean | undefined> {
+  const remote = safeBranch(branch) ? await githubRemote(dir, gitCommand) : null;
+  if (!remote) return undefined;
+  const listed = await remotely(dir, ["ls-remote", remote.name, `refs/heads/${branch}`]);
+  if (listed.code !== 0) return undefined;
+  return !listed.stdout.trim() && (await wasThere(dir, remote, branch, gitCommand));
+}
+
 export interface PushOptions {
   /** How git reaches the remote; as any other git by default. */
   remotely?: (dir: string, args: string[]) => Promise<Run>;
-  /** The branches not to send again when they were on the remote and aren't now (BUG-109): none, on the user's click. */
+  /** The branches not to send again when they were there and aren't now (BUG-109, BUG-117): none, on the user's click. */
   keepGone?: readonly string[];
   /** `branch` is a feature's: it gets no upstream, which is the user's to set. */
   feature?: boolean;
@@ -135,7 +160,7 @@ export async function pushStory(
   const there = new Map<string | undefined, string | undefined>();
   for (const [oid, name] of listed.stdout.split(/\r?\n/).map((l) => l.split("\t"))) there.set(name, oid);
   // Seen there now: the note is for a later look, also for a branch Featra didn't send itself.
-  for (const name of [base, feature ? branch : null])
+  for (const name of [base, branch])
     if (name && there.has(`refs/heads/${name}`)) await noteSent(worktree, remote, name, gitCommand, log);
   for (const name of keepGone) {
     if (!there.has(`refs/heads/${name}`) && (await wasThere(worktree, remote, name, gitCommand)))
@@ -147,7 +172,7 @@ export async function pushStory(
     const spec = `refs/heads/${name}:refs/heads/${name}`;
     const pushed = await remotely(worktree, ["push", ...(follow ? ["-u"] : []), remote.name, spec]);
     if (pushed.code !== 0) return refusedNote(PR_NOTES.push, pushed.stderr, name, log, pushed.stdout);
-    if (!own) await noteSent(worktree, remote, name, gitCommand, log);
+    await noteSent(worktree, remote, name, gitCommand, log);
     return null;
   };
   if (base && !there.has(`refs/heads/${base}`)) {

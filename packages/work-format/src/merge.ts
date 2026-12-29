@@ -75,6 +75,8 @@ export const MERGE_MESSAGES = {
   prQueued: (id: string) => `GitHub hasn't merged ${id}'s PR yet. Featra finishes once it has.`,
   /** Auto-merge's try of a story held since it was picked (STORY-61); Merge by hand ignores Hold. */
   held: (id: string) => `${id} is held.`,
+  /** Auto-merge's own try only: Merge by hand doesn't need every criterion proven. */
+  notOnItsOwn: (id: string) => `${id} isn't ready to merge on its own any more.`,
   targetBusy: (branch: string) => `${branch} has local changes in the way. Commit or stash them, then merge again.`,
   failed: "Couldn't merge",
   /** `told`: whether its session got the message. Resume may not be offered on it, so the user is to write to it. */

@@ -21,7 +21,6 @@ import {
   reviewWaits,
   serializeCard,
   KNOWLEDGE_REVIEW_MESSAGES,
-  type BranchAt,
   type Card,
   type ChangeRecord,
   type OwnedCard,
@@ -31,7 +30,6 @@ import { ApiError } from "./api-error.ts";
 import { ownCommitOf } from "./check-evidence.ts";
 import type { runGit } from "./git-run.ts";
 import {
-  branchOf,
   branchTip,
   sessionOf,
   outsideOnBranch,
@@ -134,15 +132,8 @@ export function createKnowledgeAccept({
   }
 
   return {
-    /** Where `owned`'s branch is now: its tip, and the commit its upstream was last pushed at (none without one). */
-    async branchAt(scan: Scan, owned: OwnedCard): Promise<BranchAt> {
-      const top = scan.collected.paths.top;
-      const [tip, pushed] = await Promise.all([
-        tipOf(git, scan, owned),
-        git.commitOf(top, `refs/heads/${branchOf(scan, owned)}@{upstream}`),
-      ]);
-      return { tip, pushed };
-    },
+    /** The commit `owned`'s branch is at now. */
+    tip: (scan: Scan, owned: OwnedCard) => tipOf(git, scan, owned),
 
     /** The own commit of bug `owned` (ADR 0068): what its Verified is for, which its branch's tip may be past. */
     ownCommit: (scan: Scan, owned: OwnedCard) => ownCommitOf(git, scan, owned),
