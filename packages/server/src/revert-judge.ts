@@ -7,8 +7,9 @@
  * the merge as reverted, makes a revert likely, not certain. A git that fails, or an answer that isn't clear, never
  * says "reverted". Card files don't count. Changes no ref and no checkout.
  */
-import { CARDS_DIR } from "@featra/work-format";
+import { CARDS_DIR, errorMessage } from "@featra/work-format";
 import { failed, type GitOptions, type Run } from "./git-run.ts";
+import { remembering } from "./remembering.ts";
 
 /** What was merged: its `head`, the commit `merge` that put it on the base, where that is known, and its branch's `tip`. */
 export interface Landed {
@@ -22,6 +23,8 @@ export interface Reverted {
   seems: boolean;
   merge: string;
   head: string;
+  /** What the base had of the feature can't be told, so Create PR can't bring it back: only a commit on the base can. */
+  unsure?: true;
 }
 
 /** A merge's tree, and the files outside the cards that conflict in it, which hold git's conflict marks there. */
@@ -39,8 +42,6 @@ interface Step {
 
 /** How many later commits to the feature's own files are looked at before the answer counts as unclear. */
 export const REVERT_LOOKS = 20;
-/** How many answers are remembered: the oldest goes first. */
-const REMEMBERED = 500;
 
 /** Who the commits that only give a merge its base are by: they reach no branch, and the same ones come out again. */
 const BY = ["AUTHOR", "COMMITTER"].map((who) => ({
@@ -54,18 +55,11 @@ const isWork = (path: string) => !path.startsWith(`${CARDS_DIR}/`);
 const lines = (out: string) => out.split(/\r?\n/).filter(Boolean);
 const names = (out: string) => out.split("\0").filter(Boolean);
 
-/** Asks for the answer to a key once, unless that fails. */
-function remembering<T>() {
-  const known = new Map<string, { answer: T }>();
-  return async (key: string, ask: () => Promise<T>): Promise<T> => {
-    const was = known.get(key);
-    if (was) return was.answer;
-    const answer = await ask();
-    const [oldest] = known.keys();
-    if (known.size >= REMEMBERED && oldest !== undefined) known.delete(oldest);
-    known.set(key, { answer });
-    return answer;
-  };
+/** An answer about `main`, and the files it goes by. */
+interface Answered {
+  main: string;
+  found: Reverted | string | null;
+  files: ReadonlySet<string>;
 }
 
 /** What names the question whether `main` has the work of `merge`. */
@@ -76,6 +70,10 @@ export function createRevertJudge(
   log: (message: string) => void = () => {},
 ) {
   const verdict = remembering<Reverted | string | null>();
+  /** The last answer about each merge, which holds until one of its files changes. */
+  const last = new Map<string, Answered>();
+  const steps = remembering<Step[]>();
+  const commits = remembering<string>();
   const presence = remembering<boolean | null>();
   const said = new Set<string>();
   /** Logs why it isn't known whether what `head` brought was reverted, once for each reason. */
@@ -107,7 +105,9 @@ export function createRevertJudge(
 
   /** A commit of `tree` right after `parent`. */
   const after = (top: string, parent: string, tree: string) =>
-    must(top, ["commit-tree", `${tree}^{tree}`, "-p", parent, "-m", "x"], { env: AS });
+    commits(`${parent} ${tree}`, () =>
+      must(top, ["commit-tree", `${tree}^{tree}`, "-p", parent, "-m", "x"], { env: AS }),
+    );
 
   /** The merge of what `from` became in `theirs` into `ours`. */
   const bring = async (top: string, from: string, ours: string, theirs: string) =>
@@ -131,7 +131,9 @@ export function createRevertJudge(
   }
 
   /** The commits of `main`'s own line since `from`, the newest first. */
-  async function stepsOf(top: string, from: string, main: string): Promise<Step[]> {
+  const stepsOf = (top: string, from: string, main: string) =>
+    steps(`${from} ${main}`, () => readSteps(top, from, main));
+  async function readSteps(top: string, from: string, main: string): Promise<Step[]> {
     const own = ["log", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--name-only", "-z"];
     const out = await must(top, [...own, "--format=%x01%H %P", `${from}..${main}`]);
     return out.split("\x01").flatMap((step) => {
@@ -166,8 +168,19 @@ export function createRevertJudge(
     return (await must(top, [...named, `${whole}..${main}`])) !== "";
   }
 
-  /** How `main` reverted what was `landed`; null when it didn't, a string why that isn't clear. */
-  async function judge(top: string, landed: Landed, main: string): Promise<Reverted | string | null> {
+  /** The commit of the base before `step` brought it `work`; of a rebase, before the first of its commits. */
+  async function before(top: string, step: Step, work: string[], base: string, head: string): Promise<string | null> {
+    if (step.parents[1] !== undefined || work.every((f) => step.files.includes(f))) return `${step.id}^1`;
+    if (!work.some((f) => step.files.includes(f))) return null;
+    const n = await must(top, ["rev-list", "--count", "--no-merges", `${base}..${head}`]);
+    return (await must(top, ["rev-list", "--first-parent", "-1", `--skip=${n}`, step.id])) || null;
+  }
+
+  /**
+   * How `main` reverted what was `landed`; null when it didn't, a string why that isn't clear. `files` gets those the
+   * answer goes by.
+   */
+  async function judge(top: string, landed: Landed, main: string, files: Set<string>) {
     const { head } = landed;
     if (head === main || landed.merge === main) return null;
     const given = landed.merge !== undefined && (await isIn(top, landed.merge, main)) ? landed.merge : null;
@@ -177,53 +190,95 @@ export function createRevertJudge(
     const at = own.findIndex((s) => s.id === merge);
     // A merge commit says what it changed on the base's own line; of a squash or a rebase, the branch does.
     const step = own[at]?.parents[1] === undefined ? null : own[at];
-    const touched = (files: ReadonlySet<string>) =>
-      own.slice(0, at < 0 ? undefined : at).flatMap((s) => (s.files.some((f) => files.has(f)) ? [s.id] : []));
-    const mine = new Set(step?.files);
-    if (step && touched(mine).length === 0) return null;
-    if (merge === head) return "it was merged without a merge commit";
+    const touched = (which: ReadonlySet<string>) =>
+      own.slice(0, at < 0 ? undefined : at).flatMap((s) => (s.files.some((f) => which.has(f)) ? [s.id] : []));
+    for (const f of step?.files ?? []) files.add(f);
+    if (step && touched(files).length === 0) return null;
+    if (merge === head && landed.merge === undefined) return "it was merged without a merge commit";
     const base = await baseOf(top, head, `${merge}^1`);
     if (base === head) return "it had no commits of its own";
-    const later = touched(new Set(await changed(top, base, head)));
+    const work = await changed(top, base, head);
+    const mine = new Set(step ? step.files : work);
+    for (const f of work) files.add(f);
+    const later = touched(new Set(work));
     if (at >= 0 && later.length === 0) return null;
     // As they all were just before the merge: whatever a merge makes of a file renamed or binary, it was taken out.
-    const same = step && !(await changed(top, `${merge}^1`, main)).some((f) => mine.has(f));
+    const was = own[at] ? await before(top, own[at], work, base, head) : null;
+    const same = was !== null && !(await changed(top, was, main)).some((f) => mine.has(f));
     const has = await presence(hasKey(merge, landed, main), async () => !same && hasWork(top, base, landed, main));
     if (has === true) return null;
     const reverted = has === false || (await likely(top, base, landed, merge, later, main));
     return reverted === true ? { seems: has === null, merge, head } : reverted === false ? null : reverted;
   }
 
+  /** `judge`, or its last answer when `main` only went on since with commits to other files. */
+  async function answer(top: string, landed: Landed, main: string): Promise<Reverted | string | null> {
+    const key = [landed.head, landed.merge, landed.tip].join(" ");
+    const was = last.get(key);
+    if (was?.files.size) {
+      const since = await stepsOf(top, was.main, main);
+      if (since.at(-1)?.parents[0] === was.main && !since.some((s) => s.files.some((f) => was.files.has(f)))) {
+        last.set(key, { ...was, main });
+        return was.found;
+      }
+    }
+    const files = new Set<string>();
+    const found = await judge(top, landed, main, files);
+    last.set(key, { main, found, files });
+    return found;
+  }
+
+  /** `answer`, remembered for `main`; undefined when it isn't clear, which is logged. */
+  async function ask(top: string, landed: Landed, main: string): Promise<Reverted | null | undefined> {
+    try {
+      const key = [landed.head, landed.merge, landed.tip, main].join(" ");
+      const found = await verdict(key, () => answer(top, landed, main));
+      if (typeof found !== "string") return found;
+      unclear(landed.head, found);
+    } catch (err) {
+      unclear(landed.head, errorMessage(err));
+    }
+    return undefined;
+  }
+
   const forked = (top: string, { merge, head }: Pick<Reverted, "merge" | "head">) => baseOf(top, head, `${merge}^1`);
 
   return {
-    /** How `main` reverted what was `landed`; null when it didn't, or that isn't known, which is logged. */
-    async of(top: string, landed: Landed, main: string): Promise<Reverted | null> {
-      try {
-        const found = await verdict([landed.head, landed.merge, landed.tip, main].join(" "), () =>
-          judge(top, landed, main),
-        );
-        if (typeof found !== "string") return found;
-        unclear(landed.head, found);
-      } catch (err) {
-        unclear(landed.head, err instanceof Error ? err.message : String(err));
-      }
-      return null;
+    /** How `main` reverted what was `landed`; null when it didn't, or that isn't clear, which is logged. */
+    of: async (top: string, landed: Landed, main: string): Promise<Reverted | null> =>
+      (await ask(top, landed, main)) ?? null,
+
+    /** How `main` stands without the work of `gone`; null once it has it, not while that isn't clear. */
+    async still(top: string, gone: Reverted, tip: string, main: string): Promise<Reverted | null> {
+      const { merge, head, seems } = gone;
+      const landed = { merge, head, tip };
+      const has = await presence(hasKey(merge, landed, main), async () =>
+        hasWork(top, await forked(top, gone), landed, main),
+      ).catch((err: unknown) => unclear(head, errorMessage(err)));
+      if (has === true) return null;
+      // Neither: main may have got it back and changed it since.
+      const found = has === null ? await ask(top, landed, main) : undefined;
+      return found === null ? null : { merge, head, seems: has === false ? false : (found?.seems ?? true) && seems };
     },
 
-    /** Whether `main` has all of the work `gone` took out, or lacks all of it; null in between, or when git can't tell. */
-    async has(top: string, gone: Reverted, tip: string, main: string): Promise<boolean | null> {
-      const { merge, head } = gone;
-      try {
-        return await presence(hasKey(merge, { head, tip }, main), async () =>
-          hasWork(top, await forked(top, gone), { head, tip }, main),
-        );
-      } catch (err) {
-        unclear(head, err instanceof Error ? err.message : String(err));
-        return null;
-      }
-    },
+    /** Whether `commit` changed a file outside the cards, on the base's own line. */
+    brings: async (top: string, commit: string): Promise<boolean> =>
+      (await changed(top, `${commit}^1`, commit)).length > 0,
 
+    /**
+     * How `main` reverted `had`, which its history says it got, up to the commit `to` where that is known. When that
+     * isn't clear, it is `unsure` once a file is in `main` as it was before: something took that out. Of a commit that
+     * only changed cards, as the first of a rebase, every file that the base changed since counts.
+     */
+    async lost(top: string, had: Reverted, tip: string, to: string | null, main: string): Promise<Reverted | null> {
+      const { merge, head } = had;
+      const found = had.unsure ? undefined : await ask(top, { merge, head, tip }, main);
+      if (found !== undefined) return found;
+      const own = await changed(top, `${merge}^1`, to ?? merge);
+      const files = own.length || to ? own : (await stepsOf(top, merge, main)).flatMap((s) => s.files);
+      const differ = new Set(await changed(top, `${merge}^1`, main));
+      return files.some((f) => !differ.has(f)) ? { merge, head, seems: true, unsure: true } : null;
+    },
     /**
      * `main` and the branch at `tip` brought together with the whole feature in them. A plain merge of a base that has
      * the merged commits in its history keeps them out. So unless the branch has all of the work, and what the two

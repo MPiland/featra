@@ -67,10 +67,22 @@ export function revertedNotice(base: string, seems: boolean, create: boolean): s
         `the user brings it back ${how}.`;
 }
 
-/** The same when Create PR couldn't, for conflicts in `files`: what the Dev Lead does on its branch with the commit at `ref`. */
-export const bringBackNotice = (files: string, ref: string): string =>
-  `On its branch, run git merge ${ref}, resolve the conflict marks and commit. ` +
-  `Then the user creates its PR. Files: ${files}.`;
+/**
+ * The same when Create PR couldn't, for conflicts: what the Dev Lead does on its branch with the commit at `ref`. Git
+ * leaves marks in the files `marked`; of one that a side deleted, say, it keeps a side's whole: `kept`, by whose it is.
+ */
+export function bringBackNotice(
+  marked: string,
+  ref: string,
+  kept: readonly { files: string; of: string }[] = [],
+): string {
+  const whole = kept.map(({ files, of }) => ` Files kept as ${of} has them, without marks: ${files}.`).join("");
+  return (
+    `On its branch, run git merge ${ref}, ${marked ? "resolve the conflict marks" : "settle the files below"} and ` +
+    `commit. Then the user creates its PR.${marked ? ` Files: ${marked}.` : ""}${whole}` +
+    (whole ? " Change or delete each of those, or name it in a commit message to keep it so." : "")
+  );
+}
 export const FEATURE_END_MESSAGES = {
   gone: "That card is gone.",
   notFeature: (id: string) => `${id} isn't a feature.`,
@@ -104,6 +116,8 @@ export const FEATURE_END_MESSAGES = {
   revertedHere: (base: string) => `${base} on GitHub still has its work. Bring ${base} up to date there first.`,
   bringBackBusy: (branch: string) => `${branch} has local changes. Commit or stash them, then create the PR again.`,
   bringBackMoved: (branch: string) => `${branch} moved meanwhile, so nothing was sent. Create the PR again.`,
+  bringBackUndone: (branch: string) =>
+    `A later commit on ${branch} took out what Create PR brought back. Revert that commit, then create the PR again.`,
   bringBackConflicts: (base: string, files: string) =>
     `Bringing it back conflicts with ${base} in ${files}. Its Dev Lead was told to resolve it. Then create the PR again.`,
   remoteAhead: (branch: string) =>

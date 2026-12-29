@@ -145,14 +145,22 @@ its history, but not the work.
   git directory): the merge, and the feature's last commit in it. The revert can get into the feature's branch, as when
   someone merges main in, and it takes the feature's card back with it. So nothing on the branch is asked once a revert is
   found: the feature waits until its base has all of the work, or its new PR is open. That the Dev Lead was told is kept
-  there too, so a restart doesn't tell it again. The record goes once the feature is Done or Cancelled. If the file is
-  lost, a merge of the feature in the base's history still stops Featra from opening a PR by itself.
-- **Unclear is never "reverted".** More than 20 such commits (`REVERT_LOOKS`), a fast-forward merge, or a git error leave the
-  feature as it would be without this check, with one line in the log.
-- **Cost:** only a merged feature whose card isn't Done is looked at. One `git log` first tells whether anything on the base
-  after the merge touched the merge's files; when nothing did, it is kept. When each of those files is as it was just before
-  the merge, it is reverted, also a renamed or binary one that a merge can't tell. Only else are merges made to compare.
-  Each answer is remembered, so a normal scan starts no git process for it. The scan and the feature end ask one judge.
+  there too, so a restart doesn't tell it again. The record goes once the feature is Done or Cancelled, once the base has
+  the work again, also with later changes to it, and when git doesn't know a commit it names, which is logged.
+- **Without the record, the base's history tells** (`forgotten` in `feature-reverted.ts`): the file is lost, or the revert
+  got into the branch before Featra saw it. The commit on the base that turned the feature's card active or done brought
+  the feature. A merge commit's second parent is what it had; a squash commit is its own, as it has all of the work. Both are
+  judged from there, and remembered again. After a fast-forward or a rebase, what the feature had can't be told. Then it only
+  _seems_ reverted, Create PR and Approve refuse, and the reason says to revert the revert on the base. That isn't
+  remembered, and the Dev Lead isn't told.
+- **Unclear is never "reverted".** More than 20 such commits (`REVERT_LOOKS`) or a git error leave the feature as it would
+  be without this check, with one line in the log.
+- **Cost:** only a merged feature whose card isn't Done is looked at. One `git log` first tells whether anything on the
+  base after the merge touched the merge's files; when nothing did, it is kept. When each of those files is as it was just
+  before the merge, it is reverted, also a renamed or binary one that a merge can't tell. Only else are merges made to
+  compare. Each answer is remembered, so a normal scan starts no git process for it. It holds until a commit on the base
+  touches the feature's files, so after other commits there a few quick git starts for each such feature are enough. A scan
+  asks about all of them at once. The scan and the feature end ask one judge.
 - **Create PR brings it back, on the user's click only** (`feature-rejoin.ts`). A second PR of the same branch would lack
   what the base already has in its history. So one commit is added to the branch, with the branch and the base on GitHub as
   parents and the whole feature put back; nothing is rewritten. A plain merge of the base is made only when the branch has
@@ -163,12 +171,20 @@ its history, but not the work.
 - **When files conflict, the branch stays as it is.** Merging the base by hand would bring the revert into the branch alone.
   So Featra makes the same commit, with git's conflict marks in the files that conflict, and keeps it at
   `refs/featra/back/<ID>`. The Dev Lead is told to merge that into the feature's branch and to resolve the marks. Create PR
-  goes on from there, and refuses while one of the files still has marks.
+  goes on from there, and refuses while one of the files still has marks. Git puts none where one side deleted a file, say,
+  and keeps one side's whole. The notice names such files with whose they are, and Create PR refuses until a later commit
+  changes or names each of them. The ref goes with the record.
+- **Taking the prepared commit out again isn't a way back.** The branch would then have the base's history without its files,
+  and a merge would delete them there. So Create PR refuses while a later commit reverts that commit, or took out everything
+  it brought.
 - **After that nothing merges by itself**, also not after UAT or a restart: the merge waits for the user's click.
 - **When the base is right as it is**, the user clicks Create PR, the Dev Lead then takes the changes out on the feature's
-  branch, and the user merges that PR. Changes taken out before the click don't count as merged: that would look the same
-  as a branch that got the revert.
+  branch, not by reverting the commit that brought them back, and the user merges that PR. Changes taken out before the
+  click don't count as merged: that would look the same as a branch that got the revert.
 - **Limits.** Without GitHub there is no Create PR: the card and the notice say to revert the revert on the base. There, a
-  merge that Featra made has the Done card in it, so reverting that merge opens a Done feature again. A revert that was made
-  and merged into the feature's branch while Featra was closed, or whose record was lost, isn't said; only the automatic PR
-  is stopped. GitHub's Revert button is taken to make an ordinary revert commit; it wasn't tried on a real repository.
+  merge that Featra made has the Done card in it, so reverting that merge opens a Done feature again. The revert of an
+  earlier merge than the last is found only through the record. An edit to the base's own active card can stop the
+  automatic PR, and can make a feature _seem_ reverted when that same commit also changed work files that were undone
+  later. A hand-made rebase whose files came and went can, too. A branch without changes no longer becomes Done by itself.
+  Two processes on one git directory overwrite each other's records; the single-instance lock prevents that. GitHub's
+  Revert button is taken to make an ordinary revert commit; it wasn't tried on a real repository.

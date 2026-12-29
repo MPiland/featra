@@ -142,14 +142,16 @@ async function readGit(paths: RepoPaths, baseBranch: string, { git, index, rever
   const committed = await git.committedCards(top, revs, (shas, load) => idx.blobs(shas, load));
   // A feature the base has, and doesn't have as Done: one it reverted is its branch's again, with the Accept (BUG-124).
   const onBase = (baseTip && committed.get(baseTip.head)) || [];
-  for (const b of reverts && baseTip ? branches.filter((x) => x.inBase && !treeOf(x.name)) : []) {
+  const merged = reverts && baseTip ? branches.filter((b) => b.inBase && !treeOf(b.name)) : [];
+  const askBase = async (b: BranchInfo) => {
     const id = featureIdOfBranch(b.name);
     const file = onBase.find((f) => idFromFileName(f.path.slice(CARDS_DIR.length + 1)) === id);
     const card = file && parsed({ kind: "main" }, file.path, file.text, false, false).card;
-    if (!id || !baseTip || !card || card.status === "done" || card.status === CANCELLED) continue;
-    if (await reverts?.here({ common: paths.common, top, id, branch: b.name, tip: b.head }, baseTip.head))
-      b.inBase = false;
-  }
+    if (!id || !baseTip || !card || card.status === "done" || card.status === CANCELLED) return;
+    const at = { common: paths.common, top, id, branch: b.name, tip: b.head, path: file.path };
+    if (await reverts?.here(at, baseTip.head)) b.inBase = false;
+  };
+  await Promise.all(merged.map(askBase));
   const sources = plan.map(({ location, tree, rev }): Source => {
     const files = (rev && committed.get(rev)) || [];
     return tree

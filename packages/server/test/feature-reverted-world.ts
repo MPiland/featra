@@ -5,10 +5,11 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "vitest";
-import { serializeCard } from "@featra/work-format";
+import { FEATURE_END_MESSAGES, serializeCard, toIso, withFeatureAccepted, type Card } from "@featra/work-format";
 import { cardPath } from "./card-repo.ts";
-import { checkRun } from "./fake-gh.ts";
-import { FEATURE_BRANCH, type FeatureStartOptions, type FeatureWorld } from "./feature-end-world.ts";
+import { checkRun, type FakePr } from "./fake-gh.ts";
+import { fastCommit } from "./fast-commit.ts";
+import { FEATURE_BRANCH, PR, type FeatureStartOptions, type FeatureWorld } from "./feature-end-world.ts";
 
 export const ID = "FEAT-1";
 export const PR2 = "https://github.com/acme/app/pull/2";
@@ -32,24 +33,22 @@ export function revertedWorld(w: FeatureWorld) {
     onGithubMain,
 
     /**
-     * FEAT-1 is finished and accepted, its PR open into main with CI passing; it adds feature.txt and more.txt. With
-     * `started`, only its branch has it in progress, as Start commits it.
+     * FEAT-1 is finished and accepted, its PR open into main with CI passing; it adds feature.txt and more.txt. All of
+     * that was so before Featra started: how Featra opens a PR is tested elsewhere (feature-end-github.test.ts).
      */
-    async begin({
-      accepted = true,
-      started = false,
-      ...options
-    }: FeatureStartOptions & { accepted?: boolean; started?: boolean } = {}) {
-      await w.start({ gh: { prs: [], next: 1 }, checks: "ci", ...options });
-      if (started) {
-        const inProgress = serializeCard({ ...w.onFeature(), status: "active" });
-        await w.commitOn(FEATURE_BRANCH, cardPath(ID), inProgress);
-      }
-      await w.commitOn(FEATURE_BRANCH, "more.txt", "one\ntwo\nthree\n");
-      if (accepted) await w.acceptOnBranch();
-      await w.settle();
-      await pass();
-      await w.poll();
+    async begin({ accepted = true, ...options }: FeatureStartOptions & { accepted?: boolean } = {}) {
+      const sent = options.remote !== false && !options.yaml?.includes("openFeaturePrs: false");
+      const before = async () => {
+        const at: Card = { ...w.onFeature(), status: "active", ...(sent ? { pr: PR } : {}) };
+        const now = accepted ? withFeatureAccepted(at, "user", toIso(w.clock.now())) : at;
+        const files = { "more.txt": "one\ntwo\nthree\n", [cardPath(ID)]: serializeCard(now) };
+        fastCommit(dir(), { branch: FEATURE_BRANCH, files });
+        if (!sent) return;
+        git("push", "-q", "origin", FEATURE_BRANCH);
+        const pr: FakePr = { number: 1, url: PR, head: FEATURE_BRANCH, base: "main", state: "OPEN" };
+        await w.gh.change((s) => void s.prs.push({ ...pr, checks: [checkRun("SUCCESS")] }));
+      };
+      await w.start({ gh: { prs: [], next: sent ? 2 : 1 }, checks: "ci", ...options, before });
     },
 
     /** Someone squash-merges the PR on GitHub; the commit it became. */
@@ -67,13 +66,22 @@ export function revertedWorld(w: FeatureWorld) {
       return onGithubMain(w.remoteGit(...args).split("\n")[0]!, message);
     },
 
-    /** Someone commits `file` to GitHub's main. */
-    async commitOnGithub(file: string, text: string) {
-      git("fetch", "-q", w.remote, "+refs/heads/main:refs/heads/theirs");
-      await w.commitOn("theirs", file, text);
-      git("push", "-q", w.remote, "theirs:main");
-      git("branch", "-q", "-D", "theirs");
+    /** FEAT-1 was merged on GitHub and reverted there, and Featra says so; the merge. */
+    async reverted(): Promise<string> {
+      const merge = await w.mergedOnGithub();
+      this.revertOnGithub(merge);
+      await w.poll();
+      expect(this.blocked()).toBe(FEATURE_END_MESSAGES.reverted("main", false, true));
+      return merge;
     },
+
+    /** Why Merge to main can't be used. */
+    blocked: () => w.features.mergeState(dir(), ID)?.blocked,
+    prs: async () => (await w.gh.load()).prs,
+
+    /** Someone commits `file` to GitHub's main. */
+    commitOnGithub: (file: string, text: string) =>
+      void fastCommit(w.remote, { branch: "main", files: { [file]: text } }),
 
     /**
      * The Dev Lead has the feature branch checked out, as in a worktree, does `work` in it, and lets go of it. `work`

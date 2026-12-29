@@ -1,0 +1,120 @@
+/**
+ * BUG-124: what Create PR and Approve never let through after main reverted a feature: less than the whole feature, or
+ * main without its own files. Real feature end, PRs, merge, poller, scanner and git over a bare remote; GitHub, the
+ * chats and the clock are faked (feature-end-world.ts).
+ */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { bringBackNotice, FEATURE_END_MESSAGES } from "@featra/work-format";
+import { REVERTED_TRAILER } from "../src/feature-landing.ts";
+import { backRef } from "../src/feature-reverted.ts";
+import { card, cardPath } from "./card-repo.ts";
+import { fastCommit, type Files } from "./fast-commit.ts";
+import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
+import { ID, PR2, revertedWorld } from "./feature-reverted-world.ts";
+
+const w = featureWorld();
+const r = revertedWorld(w);
+const m = FEATURE_END_MESSAGES;
+const onBranch = (files: Files, message = "work") => fastCommit(r.dir(), { branch: FEATURE_BRANCH, files, message });
+
+/** Main gets the feature's commits and takes them out, and the branch gets that, with its card put back. */
+function revertedByHand() {
+  const start = w.tip("main");
+  const active = w.repo.show(r.dir(), FEATURE_BRANCH, ID);
+  // As Start and the stories made them: the card first, by itself.
+  fastCommit(r.dir(), { branch: "main", files: { [cardPath(ID)]: active }, message: "Start" });
+  fastCommit(r.dir(), { branch: "main", files: { "feature.txt": "feature\n", "more.txt": "one\ntwo\nthree\n" } });
+  r.git("reset", "-q", "--hard", "main");
+  r.git("revert", "--no-edit", `${start}..main`);
+  r.git("branch", "-f", FEATURE_BRANCH, "main");
+  onBranch({ [cardPath(ID)]: active, "late.txt": "late\n" });
+}
+
+describe("a feature main got by hand without a merge commit, and reverted before Featra saw it", () => {
+  beforeEach(async () => {
+    await w.repo.write(r.dir(), card("FEAT-1", "feature", null, "approved", { title: "Ship it" }));
+    w.repo.commit(r.dir(), "approved");
+  });
+
+  it("isn't Done by Approve, which says to bring it back on main", async () => {
+    await r.begin({ remote: false, checks: "local", accepted: false });
+    revertedByHand();
+    await w.settle();
+    await w.poll();
+    await expect(w.features.approve(r.dir(), ID)).rejects.toThrow(m.reverted("main", true, false));
+    expect(w.onMain().status).toBe("approved");
+  });
+
+  it("isn't sent by Create PR, which says the same", async () => {
+    await r.begin({ yaml: "openFeaturePrs: false\n" });
+    revertedByHand();
+    r.git("push", "-q", "origin", "main");
+    await w.settle();
+    await w.poll();
+    expect(w.features.prState(r.dir(), ID)).toMatchObject({ create: false, reverted: "seems" });
+    await expect(r.createPr()).rejects.toThrow(m.reverted("main", true, false));
+    expect(await r.prs()).toHaveLength(0);
+  });
+});
+
+describe("the commit that brings the feature back", () => {
+  it("waits for each file git put no marks in, whatever else is committed", async () => {
+    await writeFile(join(r.dir(), "old.txt"), "old\n");
+    await writeFile(join(r.dir(), "older.txt"), "older\n");
+    w.repo.commit(r.dir(), "old files");
+    await r.begin();
+    onBranch({ "old.txt": null, "older.txt": null });
+    await w.settle();
+    await w.poll();
+    await r.reverted();
+    r.commitOnGithub("old.txt", "old, edited\n");
+    r.commitOnGithub("older.txt", "older, edited\n");
+    await w.poll();
+    const both = m.bringBackConflicts("main", "old.txt, older.txt");
+    await expect(r.createPr()).rejects.toThrow(both);
+    const told = w.notices.filter((n) => n.notice.outcome === "behind main").map((n) => n.notice.summary);
+    expect(told.at(-1)).toBe(bringBackNotice("", backRef(ID), [{ files: "old.txt, older.txt", of: "main" }]));
+    await r.inBranch((run) => void run("merge", "-q", backRef(ID)));
+    onBranch({ "late.txt": "late\n" });
+    await w.settle();
+    await expect(r.createPr()).rejects.toThrow(both);
+    onBranch({ "old.txt": null });
+    await w.settle();
+    await expect(r.createPr()).rejects.toThrow(m.bringBackConflicts("main", "older.txt"));
+    onBranch({}, "Keep older.txt");
+    await w.settle();
+    await r.createPr();
+    expect(w.onFeature().pr).toBe(PR2);
+    expect(r.git("ls-tree", "--name-only", FEATURE_BRANCH, "--", "old.txt", "older.txt")).toBe("older.txt");
+  });
+
+  it.each([
+    { how: "by git revert, with work since", own: [], since: { "feature.txt": "again\n" } },
+    { how: "in their own words", own: ["-n"], since: null },
+  ])("isn't sent once the Dev Lead took it out $how", async ({ own, since }) => {
+    await r.begin();
+    await r.reverted();
+    r.commitOnGithub("main.txt", "main's own\n");
+    await w.poll();
+    await w.gh.change((s) => void (s.createFails = "HTTP 500"));
+    await expect(r.createPr()).rejects.toThrow(/Couldn't open/);
+    await w.gh.change((s) => void delete s.createFails);
+    const made = r.git("rev-list", "-1", `--grep=^${REVERTED_TRAILER}`, FEATURE_BRANCH);
+    await r.inBranch((run) => {
+      run("revert", ...(own.length ? own : ["--no-edit"]), "-m", "1", made);
+      if (own.length) run("commit", "-q", "-m", "Give up");
+    });
+    const revert = w.tip(FEATURE_BRANCH);
+    if (since) onBranch(since);
+    await w.settle();
+    await expect(r.createPr()).rejects.toThrow(m.bringBackUndone(FEATURE_BRANCH));
+    expect(await r.prs()).toHaveLength(1);
+    await r.inBranch((run) => void run("revert", "--no-edit", revert));
+    await w.settle();
+    await r.createPr();
+    expect(await r.prs()).toHaveLength(2);
+    expect(r.files(w.remote, FEATURE_BRANCH)).toEqual(["feature.txt", "main.txt", "more.txt"]);
+  });
+});

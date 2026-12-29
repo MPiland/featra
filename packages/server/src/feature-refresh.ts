@@ -61,7 +61,7 @@ export interface FeatureRefreshDeps {
     ReturnType<typeof createFeatureFacts>,
     "factsOf" | "pushBehind" | "tell" | "tellOnce" | "sayOnce" | "landing" | "reverted"
   >;
-  reverts: Pick<FeatureReverts, "recordOf" | "tellOnce" | "prune">;
+  reverts: Pick<FeatureReverts, "tellOnce" | "prune">;
   /** The Inbox's items of what merged on GitHub (BUG-113). */
   outside?: Pick<OutsideMerges, "set" | "drop">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
@@ -147,10 +147,11 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   async function reverted(dir: string, look: FeatureLook, at: Extract<Landing, { pr: "reverted" }>, use: boolean) {
     const { card, base } = look;
     const key = keyOf(dir, card.id);
-    const why = PR_STAGE_COPY.featureReverted(base, at.seems, use);
+    const create = use && !at.unsure;
+    const why = PR_STAGE_COPY.featureReverted(base, at.seems, create);
     if (card.pr)
       await sayLacks(look, dir, card.pr, { notes: [why], kind: OUTSIDE_COPY.reverted(card.id, base, at.seems) });
-    const summary = revertedNotice(base, at.seems, use);
+    const summary = revertedNotice(base, at.seems, create);
     await reverts.tellOnce(look, () => read.tell(dir, look, { outcome: "reverted", summary }));
     const cleared = setNote(key, null);
     return keep(key, landingFacts(look, at, use)) || cleared;
@@ -256,9 +257,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       if (use) await read.pushBehind(dir, look);
       const next = (await read.factsOf(dir, look, routes)).facts;
       if (closed()) return;
-      // One that was reverted before merges only on the user's click, whatever its card says (BUG-124).
-      const ready = uatMerges(look.card) && mergeStateOf(next).mergeable;
-      const tried = ready && (await reverts.recordOf(look)) === null;
+      const tried = uatMerges(look.card) && mergeStateOf(next).mergeable;
       const before = JSON.stringify(notes.get(key) ?? null);
       const outcome = tried ? await mergeAfterUat(dir, id) : null;
       if (outcome === "merged") {

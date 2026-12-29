@@ -63,17 +63,21 @@ export function createRevertRecords(log: (message: string) => void) {
       return record?.branch === branch ? record : null;
     },
 
-    /** Keeps what `to` makes of what was reverted of feature `id`, null for nothing; a failed write is logged. */
-    async change(common: string, id: string, to: (was: RevertRecord | null) => RevertRecord | null): Promise<void> {
+    /**
+     * Keeps what `to` makes of what was reverted of feature `id`, null for nothing; a failed write is logged. Whether
+     * nothing of it waits any more: it was dropped, or brought back.
+     */
+    async change(common: string, id: string, to: (was: RevertRecord | null) => RevertRecord | null): Promise<boolean> {
       const { store, records } = await of(common);
       const was = records[id] ?? null;
       const next = to(was);
-      if (JSON.stringify(was) === JSON.stringify(next)) return;
+      if (JSON.stringify(was) === JSON.stringify(next)) return false;
       if (next) records[id] = next;
       else delete records[id];
       await store
         .save(records)
         .catch((err: unknown) => log(`What was reverted couldn't be saved: ${errorMessage(err)}`));
+      return next === null || next.back !== undefined;
     },
   };
 }

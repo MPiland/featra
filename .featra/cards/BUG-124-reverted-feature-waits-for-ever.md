@@ -71,10 +71,14 @@ main before Featra next reads the pull request. The feature stays active, no rea
 - The journey with the review screen, the card and the Inbox is in `feature-reverted.spec.ts`. Only CI runs it.
 - **Not checked:** GitHub's own Revert button on a real repository. The tests make the same kind of commit with git.
 - The second review found that work could be lost once the revert got into the feature's branch: Featra opened a PR
-  without a click, or a merge left files out. The reverted merge is now remembered outside the branch, and Create PR never
-  brings back less than the whole feature. The first tests in `feature-revert-merged-in.test.ts` failed before that.
+  without a click, or a merge left files out. The reverted merge is now remembered outside the branch. The first tests in
+  `feature-revert-merged-in.test.ts` failed before that.
+- The third review found that a squash merge reverted exactly could still make the feature Done, and that Create PR could
+  send less than the whole feature when the revert got into the branch before Featra saw it. Main's history of the
+  feature's card now tells what it had. Where that can't be told, Create PR and Approve refuse and say what to do. The tests
+  in `revert-judge.test.ts`, `feature-reverts-kept.test.ts` and `feature-rejoin-whole.test.ts` failed before that.
 - When files conflict, the Dev Lead resolves them in a merge that Featra prepared. The test does what the notice says.
 - **Limits:** without GitHub there is no Create PR, so the revert is reverted by hand; there, reverting a merge that Featra
   made opens a Done feature again. After more than 20 later commits to the feature's files, Featra doesn't say "reverted"
-  and logs why. A revert made and merged into the feature's branch while Featra is closed isn't said; no PR opens by itself
-  then either.
+  and logs why. After a fast-forward or a rebase whose revert got into the branch, it can't tell what the feature had, so
+  only reverting the revert on main brings it back. ADR 0037 has the rarer ones.

@@ -155,6 +155,21 @@ describe("a feature's card whose merge main reverted (BUG-124)", () => {
     );
   });
 
+  it("tells the Dev Lead which files have no conflict marks, and whose they are", () => {
+    const ref = "featra/back/FEAT-1";
+    const kept = [
+      { files: "old.txt", of: "main" },
+      { files: "new.txt", of: "feature/1-ship" },
+    ];
+    const whole =
+      " Files kept as main has them, without marks: old.txt." +
+      " Files kept as feature/1-ship has them, without marks: new.txt." +
+      " Change or delete each of those, or name it in a commit message to keep it so.";
+    expect(bringBackNotice("", ref, kept)).toBe(
+      `On its branch, run git merge ${ref}, settle the files below and commit. Then the user creates its PR.${whole}`,
+    );
+    expect(bringBackNotice("a.txt", ref, kept)).toBe(`${bringBackNotice("a.txt", ref)}${whole}`);
+  });
   it("crosses the socket checked", () => {
     const read = ["sure", "seems", "maybe"].map((reverted) => normalizeCardPr({ create: true, reverted })?.reverted);
     expect(read).toEqual(["sure", "seems", undefined]);

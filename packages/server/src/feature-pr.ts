@@ -222,7 +222,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
       const elsewhere = elsewhereOf(dir, id, shown.pr);
       const by = gone.get(key);
       const lacks = !shown.pr || elsewhere !== undefined || by !== undefined;
-      const create = shown.usable && shown.finished && lacks && !isOpening;
+      const create = shown.usable && shown.finished && lacks && !by?.unsure && !isOpening;
       const note = lacks ? (notes.get(key) ?? null) : null;
       if (!status && !create && !isOpening && !note && !by) return undefined;
       const went = {

@@ -1,7 +1,7 @@
 /**
  * BUG-124: a feature the user accepted was merged into main, and main reverted it before Featra marked it Done. It
  * stays open and says so, nothing merges it or opens its PR by itself, and its Dev Lead is told once. What isn't a
- * revert, or isn't clear, never holds a feature up. Real feature end, PRs, merge, poller, Inbox item, scanner and git
+ * revert, or isn't clear, is in feature-not-reverted.test.ts. Real feature end, PRs, merge, poller, Inbox item, scanner and git
  * over a bare remote; GitHub, the chats and the clock are faked (feature-end-world.ts).
  */
 import { describe, expect, it } from "vitest";
@@ -14,20 +14,18 @@ const w = featureWorld();
 const r = revertedWorld(w);
 const m = FEATURE_END_MESSAGES;
 const pull = () => r.git("pull", "-q", "--ff-only", "origin", "main");
-const blocked = () => w.features.mergeState(r.dir(), ID)?.blocked;
+const { blocked } = r;
 
 describe("a merged feature that main reverted before it was Done", () => {
-  const shapes = { merged: () => w.mergedOnGithub(), "squash-merged": r.squashedOnGithub };
-  const cases = Object.entries(shapes).flatMap(([shape, act]) =>
-    ["before a pull", "after a pull", "after a pull of the merge alone"].map((when) => ({ shape, act, when })),
-  );
-
-  it.each(cases)("stays open and says why: $shape, $when", async ({ act, when }) => {
+  // Every shape after every pull is in feature-reverts.test.ts.
+  it.each([
+    { shape: "merged, before a pull", act: () => w.mergedOnGithub(), pulled: false },
+    { shape: "squash-merged, after a pull of the merge alone", act: r.squashedOnGithub, pulled: true },
+  ])("stays open and says why: $shape", async ({ act, pulled }) => {
     await r.begin();
     const merge = await act();
-    if (when === "after a pull of the merge alone") pull();
+    if (pulled) pull();
     r.revertOnGithub(merge);
-    if (when === "after a pull") pull();
     await w.poll();
     await w.poll();
     r.stillOpen();
@@ -132,75 +130,5 @@ describe("a merged feature that main reverted before it was Done", () => {
     expect(w.onMain().status).toBe("done");
     expect(evidenceState(w.onMain()).accepted).toBe(true);
     expect(r.files(r.dir(), "main")).toEqual(["feature.txt", "more.txt"]);
-  });
-});
-
-it("starts no git for the answer again while nothing moved", async () => {
-  await r.begin();
-  r.revertOnGithub(await w.mergedOnGithub());
-  await w.poll();
-  const judged: string[] = [];
-  w.onGit = async ([command = ""]) =>
-    void (/^(merge-tree|commit-tree|diff-tree)$/.test(command) && judged.push(command));
-  await w.poll();
-  expect(blocked()).toBe(m.reverted("main", false, true));
-  expect(judged).toEqual([]);
-});
-
-describe("a revert that is only likely", () => {
-  it("is said as likely, to the user and the Dev Lead", async () => {
-    // Main reverted the feature, and then got a file of its own by the name of one of the feature's.
-    await r.begin();
-    r.revertOnGithub(await w.mergedOnGithub());
-    await r.commitOnGithub("feature.txt", "something else\n");
-    await w.poll();
-    r.stillOpen();
-    expect(blocked()).toBe(m.reverted("main", true, true));
-    expect(blocked()).toMatch(/seems to have/);
-    expect(w.features.prState(r.dir(), ID)).toMatchObject({ create: true, reverted: "seems" });
-    expect(r.told()).toEqual([revertedNotice("main", true, true)]);
-  });
-});
-
-describe("what isn't a revert", () => {
-  it.each([
-    { what: "a later change of its lines", file: "more.txt", text: "one\n2\nthree\n" },
-    { what: "a later commit that empties one of its files", file: "feature.txt", text: "" },
-    { what: "other work", file: "main.txt", text: "other\n" },
-  ])("doesn't hold it up: $what", async ({ file, text }) => {
-    await r.begin();
-    await w.mergedOnGithub();
-    await r.commitOnGithub(file, text);
-    await w.poll();
-    expect(w.onMain().status).toBe("done");
-    expect(w.repo.git(r.dir(), "show", `main:${file}`)).toBe(text.trim());
-    expect(r.told()).toEqual([]);
-  });
-
-  it("leaves a feature that is Done as it is", async () => {
-    await r.begin();
-    const merge = await w.mergedOnGithub();
-    await w.poll();
-    expect(w.onMain().status).toBe("done");
-    r.revertOnGithub(merge);
-    await w.poll();
-    r.git("fetch", "-q", "origin");
-    r.git("merge", "-q", "-X", "ours", "--no-edit", "origin/main");
-    expect(r.files(r.dir(), "main")).toEqual([]);
-    await w.poll();
-    expect(w.onMain().status).toBe("done");
-    expect(r.told()).toEqual([]);
-    expect(r.items()).toEqual([]);
-  });
-
-  it("goes on as without the check when git fails, and the log says why", async () => {
-    await r.begin();
-    r.revertOnGithub(await w.mergedOnGithub());
-    w.onGit = async (args) => {
-      if (/^(merge|diff)-tree$/.test(args[0] ?? "")) throw new Error("git is out of order");
-    };
-    await w.poll();
-    expect(blocked() ?? "").not.toMatch(/reverted/);
-    expect(w.logs.filter((l) => /Couldn't tell whether .* reverted .*git is out of order/.test(l))).toHaveLength(1);
   });
 });

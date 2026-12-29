@@ -16,34 +16,34 @@ import { ID, PR2, revertedWorld } from "./feature-reverted-world.ts";
 const w = featureWorld();
 const r = revertedWorld(w);
 const m = FEATURE_END_MESSAGES;
-const blocked = () => w.features.mergeState(r.dir(), ID)?.blocked;
-const prs = async () => (await w.gh.load()).prs;
+const { blocked, prs } = r;
 
 /** FEAT-1 was merged on GitHub and reverted there, and Featra said so. */
 async function reverted() {
   await r.begin();
-  r.revertOnGithub(await w.mergedOnGithub());
-  await w.poll();
+  await r.reverted();
 }
 
 describe("main's revert merged into the feature's branch", () => {
-  it.each([
-    { what: "and nothing since", later: false },
-    { what: "and a new commit since", later: true },
-  ])("opens no PR by itself, $what, and Create PR brings all of it back", async ({ later }) => {
+  it("opens no PR by itself, also with a new commit since, and Create PR brings all of it back", async () => {
     await reverted();
+    /** Nothing opened the PR, and the card says so. */
+    const waits = async () => {
+      await w.settle();
+      await w.poll();
+      expect(await prs()).toHaveLength(1);
+      expect(blocked()).toBe(m.reverted("main", false, true));
+      expect(w.features.prState(r.dir(), ID)).toMatchObject({ create: true, reverted: "sure" });
+      r.stillOpen();
+    };
     await r.mergeMainIn();
-    if (later) await w.commitOn(FEATURE_BRANCH, "late.txt", "later\n");
-    await w.settle();
-    await w.poll();
-    expect(await prs()).toHaveLength(1);
-    expect(blocked()).toBe(m.reverted("main", false, true));
-    expect(w.features.prState(r.dir(), ID)).toMatchObject({ create: true, reverted: "sure" });
-    r.stillOpen();
+    await waits();
+    await w.commitOn(FEATURE_BRANCH, "late.txt", "later\n");
+    await waits();
 
     await r.createPr();
     expect(w.onFeature().pr).toBe(PR2);
-    const files = ["feature.txt", ...(later ? ["late.txt"] : []), "more.txt"];
+    const files = ["feature.txt", "late.txt", "more.txt"];
     expect(r.files(w.remote, FEATURE_BRANCH)).toEqual(files);
     await r.pass();
     await w.poll();
@@ -55,7 +55,7 @@ describe("main's revert merged into the feature's branch", () => {
 
   it("isn't Done while main lacks some of the work, with the card put back", async () => {
     await reverted();
-    await r.commitOnGithub("feature.txt", "something else\n");
+    r.commitOnGithub("feature.txt", "something else\n");
     await r.mergeMainIn({ card: true });
     await w.settle();
     await w.poll();
@@ -97,7 +97,7 @@ describe("what is remembered of a revert", () => {
     expect(r.files(w.remote, FEATURE_BRANCH)).toEqual(["feature.txt", "late.txt", "more.txt"]);
   });
 
-  it("still opens no PR by itself once that is lost", async () => {
+  it("still opens no PR by itself once that is lost, and Create PR brings all of it back", async () => {
     await reverted();
     await r.mergeMainIn();
     await w.commitOn(FEATURE_BRANCH, "late.txt", "later\n");
@@ -108,6 +108,9 @@ describe("what is remembered of a revert", () => {
     r.stillOpen();
     // Main's history says so, and not an error on the way.
     expect(w.logs.filter((l) => l.includes("couldn't be read"))).toEqual([]);
+    expect(blocked()).toBe(m.reverted("main", false, true));
+    await r.createPr();
+    expect(r.files(w.remote, FEATURE_BRANCH)).toEqual(["feature.txt", "late.txt", "more.txt"]);
   });
 
   it("starts anew when main reverts it a second time, and tells the Dev Lead of each once", async () => {
@@ -129,7 +132,7 @@ describe("what is remembered of a revert", () => {
   it("stays in the list as reverted when main's own card is only approved", async () => {
     await w.repo.write(r.dir(), card("FEAT-1", "feature", null, "approved", { title: "Ship it" }));
     w.repo.commit(r.dir(), "approved");
-    await r.begin({ started: true });
+    await r.begin();
     r.revertOnGithub(await w.mergedOnGithub());
     r.git("pull", "-q", "--ff-only", "origin", "main");
     await w.poll();

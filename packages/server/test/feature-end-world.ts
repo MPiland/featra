@@ -59,6 +59,8 @@ export interface FeatureStartOptions {
   checkTimers?: Timers;
   /** Whether a story session under FEAT-1 names its Dev Lead; true by default. */
   lead?: boolean;
+  /** What was done before Featra started, over the project and its fake GitHub. */
+  before?: () => Promise<void>;
 }
 
 export interface FeatureWorld {
@@ -233,6 +235,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     // The feature has work of its own, so its branch is active (one with no commits reads as merged).
     await w.commitOn(FEATURE_BRANCH, "feature.txt", "feature\n");
     w.gh = await fakeGh({ remote: w.remote, ...gh });
+    await options.before?.();
     w.settings = createCheckSettings(
       detectingWith(w.detection, w.gh.command, { scan: w.watches.scan, now: w.clock.now }),
     );

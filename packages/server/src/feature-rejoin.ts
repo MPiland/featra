@@ -4,9 +4,9 @@
  * commit on the branch first joins the base as GitHub has it with the whole feature put back; the branch is never
  * rewritten. Card files are the base's but for the feature's own and its stories', so it takes back no other card. When
  * the branch or the base on GitHub moves meanwhile, nothing changes, and why is thrown. When files conflict, the branch
- * doesn't change either: the same commit is kept at a ref of its own, with git's conflict marks in those files. The Dev
- * Lead merges that into the branch and resolves them, so the branch never has the revert without the work, and the next
- * click goes on from there.
+ * doesn't change either: the same commit is kept at a ref of its own, with git's conflict marks in those files, or one
+ * side's text where git puts none. The Dev Lead merges that into the branch and resolves them, so the branch never has
+ * the revert without the work, and the next click goes on from there.
  */
 import {
   bringBackNotice,
@@ -25,7 +25,7 @@ import type { createFeatureFacts } from "./feature-facts.ts";
 import { REVERTED_TRAILER } from "./feature-landing.ts";
 import { needLanded, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
-import type { FeatureReverts } from "./feature-reverted.ts";
+import { backRef, type FeatureReverts } from "./feature-reverted.ts";
 import { failed } from "./git-run.ts";
 import { githubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -45,10 +45,9 @@ export interface FeatureRejoinDeps {
   facts: Pick<ReturnType<typeof createFeatureFacts>, "landing" | "reverted" | "tellOnce">;
 }
 
-/** What names each file that conflicted in the message of the commit made for the Dev Lead. */
+/** What names each file that conflicted in the message of the commit made for the Dev Lead: with marks in it, or not. */
 const CONFLICT_TRAILER = "Conflict-in: ";
-/** Where that commit of feature `id` is, as `git merge` takes it. */
-export const backRef = (id: string) => `featra/back/${id}`;
+const KEPT_TRAILER = "Kept-in: ";
 
 /** The id of the card whose file is at `path`. */
 const idOf = (path: string) => idFromFileName(path.slice(CARDS_DIR.length + 1)) ?? "";
@@ -84,14 +83,59 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     };
   }
 
-  /** The files that conflicted in the commit `made` and that nobody resolved yet in `look`'s branch. */
+  /** Whether `a` and `b` have the same at `path`, a file or none. */
+  const same = async (top: string, a: string, b: string, path: string) =>
+    (await git.must(top, ["--literal-pathspecs", "diff-tree", "-r", "--name-only", a, b, "--", path])).stdout === "";
+
+  /** Which of `files` have git's conflict marks in `tree`. */
+  async function marked(top: string, tree: string, files: string[]): Promise<string[]> {
+    if (files.length === 0) return [];
+    const found = await git.git(top, ["--literal-pathspecs", "grep", "-lz", "-e", "^<<<<<<< ", tree, "--", ...files]);
+    if (found.code > 1) throw failed("git grep", found);
+    return found.stdout.split("\0").flatMap((at) => (at === "" ? [] : at.slice(tree.length + 1)));
+  }
+
+  /**
+   * The files that conflicted in the commit `made` and that nobody resolved yet in `look`'s branch: those with marks
+   * still, and those kept without, until a later commit changes one or names it.
+   */
   async function unresolved({ top, tip }: FeatureLook, made: string): Promise<string[]> {
     const message = (await git.must(top, ["show", "-s", "--format=%B", made])).stdout.split(/\r?\n/);
-    const files = message.flatMap((l) => (l.startsWith(CONFLICT_TRAILER) ? l.slice(CONFLICT_TRAILER.length) : []));
-    if (files.length === 0 || made === tip) return files;
-    const marked = await git.git(top, ["--literal-pathspecs", "grep", "-lz", "-e", "^<<<<<<< ", tip, "--", ...files]);
-    if (marked.code > 1) throw failed("git grep", marked);
-    return marked.stdout.split("\0").flatMap((at) => (at === "" ? [] : at.slice(tip.length + 1)));
+    const named = (trailer: string) =>
+      message.flatMap((l) => (l.startsWith(trailer) ? l.slice(trailer.length).trimEnd() : []));
+    const [conflicts, kept] = [named(CONFLICT_TRAILER), named(KEPT_TRAILER)];
+    if (made === tip) return [...conflicts, ...kept];
+    const left = await marked(top, tip, conflicts);
+    const later = ["rev-list", "-1", "--ancestry-path", `${made}..${tip}`];
+    for (const file of kept) {
+      const says = await git.must(top, [...later, "--fixed-strings", `--grep=${file}`]);
+      const changes = await git.must(top, ["--literal-pathspecs", ...later, "--", file]);
+      if (`${says.stdout}${changes.stdout}`.trim() === "") left.push(file);
+    }
+    return left;
+  }
+
+  /** Whether `look`'s branch took out again what the commit `made` brought: by a revert of it, or file by file. */
+  async function undone({ top, tip }: FeatureLook, made: string): Promise<boolean> {
+    const log = (await git.must(top, ["log", "--format=%H %P%n%B%x00", `${made}..${tip}`])).stdout;
+    const reverted = new Set<string>();
+    // The newest first: a revert that was itself reverted takes nothing out.
+    for (const commit of log.split("\0").map((c) => c.trim())) {
+      const [ids = "", ...body] = commit.split("\n");
+      const [id = "", ...parents] = ids.trim().split(" ");
+      if (!reverted.has(id))
+        for (const [, was = ""] of body.join("\n").matchAll(/This reverts commit ([0-9a-f]{40,64})/g))
+          reverted.add(was);
+      // The merge that took it into the branch was.
+      else if (parents.length > 1 && parents.includes(made)) return true;
+    }
+    if (reverted.has(made)) return true;
+    const changed = async (to: string) =>
+      (await git.must(top, ["diff-tree", "-r", "--name-only", "--no-renames", "-z", `${made}^1`, to])).stdout
+        .split("\0")
+        .filter((f) => f !== "" && !f.startsWith(`${CARDS_DIR}/`));
+    const [brought, left] = [await changed(made), new Set(await changed(tip))];
+    return brought.length > 0 && !brought.some((f) => left.has(f));
   }
 
   /** `bringBack` with the branch and the base read fresh, in the lane. */
@@ -108,11 +152,13 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     }
     const gone = await reverts.onGithub(look, prs.mergedAs(dir, look), main);
     if (!gone) throw new ApiError(m.revertedHere(base));
+    if (gone.unsure) throw new ApiError(m.reverted(base, true, false));
     const conflicting = (files: string[]) => new ApiError(m.bringBackConflicts(base, namedFiles(files)));
     // An earlier click made the commit: then the PR couldn't open, or the Dev Lead resolved what conflicted.
     const search = ["rev-list", "-1", `--grep=^${REVERTED_TRAILER}${gone.merge}`, `${main}..${tip}`];
     const made = (await git.must(top, search)).stdout.trim();
     if (made !== "") {
+      if (await undone(look, made)) throw new ApiError(m.bringBackUndone(branch));
       const left = await unresolved(look, made);
       if (left.length > 0) throw conflicting(left);
       return made;
@@ -122,7 +168,13 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     const { tree, conflicts } = await reverts.rejoin(look, gone, main);
     const { path = look.path, drop, blobs } = await cardChanges(look, main, tree);
     const card = withBroughtBack((await cardOn(git, top, branch, path)) ?? look.card, gone.merge, toIso(now()));
-    const trailers = [`${REVERTED_TRAILER}${gone.merge}`, ...conflicts.map((file) => `${CONFLICT_TRAILER}${file}`)];
+    const marks = await marked(top, tree, conflicts);
+    const kept = conflicts.filter((file) => !marks.includes(file));
+    const trailers = [
+      `${REVERTED_TRAILER}${gone.merge}`,
+      ...marks.map((file) => `${CONFLICT_TRAILER}${file}`),
+      ...kept.map((file) => `${KEPT_TRAILER}${file}`),
+    ];
     const commit = await commitWithCard(git.must, top, {
       tree,
       parents: (await git.isAncestor(top, main, tip)) ? [tip] : [tip, main],
@@ -133,9 +185,14 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
       blobs,
     });
     if (conflicts.length > 0) {
-      const kept = await git.move(top, ["update-ref", `refs/${backRef(id)}`, commit]);
-      if (kept.code !== 0) throw failed("git update-ref", kept);
-      const summary = bringBackNotice(namedFiles(conflicts), backRef(id));
+      const put = await git.move(top, ["update-ref", `refs/${backRef(id)}`, commit]);
+      if (put.code !== 0) throw failed("git update-ref", put);
+      const theirs = new Map(await Promise.all(kept.map(async (f) => [f, await same(top, tree, main, f)] as const)));
+      const sides = [true, false].flatMap((ours) => {
+        const files = kept.filter((f) => theirs.get(f) === ours);
+        return files.length ? { files: namedFiles(files), of: ours ? base : branch } : [];
+      });
+      const summary = bringBackNotice(namedFiles(marks), backRef(id), sides);
       facts.tellOnce(dir, look, { outcome: "behind main", summary }, `${summary}\0${gone.merge}`);
       throw conflicting(conflicts);
     }
@@ -150,11 +207,7 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
 
   return {
     /** Feature `look`'s new PR is on its card, with the work `commit` brought back. */
-    async sent(dir: string, look: FeatureLook, commit: string): Promise<void> {
-      await prs.sentAgain(dir, look, commit);
-      // Only for the Dev Lead, and only until now; one that stays is replaced by the next.
-      await git.move(look.top, ["update-ref", "-d", `refs/${backRef(look.card.id)}`]);
-    },
+    sent: (dir: string, look: FeatureLook, commit: string): Promise<void> => prs.sentAgain(dir, look, commit),
 
     /** Whether feature `look`'s base reverted it, with its PR read fresh. */
     async needed(dir: string, look: FeatureLook): Promise<boolean> {
