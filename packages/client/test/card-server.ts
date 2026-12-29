@@ -30,7 +30,7 @@ import { clearDesignReviewFake, previewFake, withProof, type CardProof } from ".
 import { featureEndFakes, type FeatureActions } from "./card-server-features.ts";
 import { featureBranch, owned } from "./card-server-owners.ts";
 import { storyEndFakes, type StoryEndAnswers } from "./card-server-story-end.ts";
-import { storyFlowFakes, type StoryFlowActions } from "./card-server-story-flow.ts";
+import { storyFlowFakes, withMarkDone, type StoryFlowActions } from "./card-server-story-flow.ts";
 import { uatFake, type UatFakeContext } from "./card-server-uat.ts";
 import type { UatBridge } from "../src/uat.ts";
 import { firstUpdate } from "./first-update.ts";
@@ -116,7 +116,8 @@ export function fakeCardServer(
       checksOf(dir, id),
       prOf(dir, id),
     );
-    return withProof(uatWithRead(view, uat.readOf?.(dir, id)), proofOf(dir, id));
+    const offered = withMarkDone(view, card, prOf(dir, id));
+    return withProof(uatWithRead(offered, uat.readOf?.(dir, id)), proofOf(dir, id));
   };
   const listOf = (dir: string): WorkList | null => {
     const cards = cardSets.get(dir);

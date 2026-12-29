@@ -3,7 +3,16 @@
  * when it requires none), and they count only for the commit the story's branch is at. Checks for a commit the
  * branch has moved past remove Verified and never grant it.
  */
-import { ciVerdict, evidenceState, prCiOutcome, type Card, type CheckOutcome, type PrRead } from "@featra/work-format";
+import {
+  ciVerdict,
+  evidenceState,
+  isMerged,
+  prCiOutcome,
+  type Card,
+  type CheckOutcome,
+  type PrChecks,
+  type PrRead,
+} from "@featra/work-format";
 import { runGit } from "./git-run.ts";
 import { branchTip, readPrAt, requiredChecks, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 
@@ -49,6 +58,21 @@ export async function readChecks(
 export const checksUnread = (read: PrRead): boolean => !read.stale && read.verdict === null;
 
 /**
+ * What CI said of the commit of `card` that `read` was for, which outlives the read (BUG-133); null when it isn't known.
+ * A closed PR of merged work whose head the branch has moved past never had its last commits checked.
+ */
+function verdictOf(card: Card, pr: FoundPr, read: PrRead): PrChecks | null {
+  if (!read.stale) return read.verdict;
+  return pr.status.state === "closed" && isMerged(card) ? "none" : null;
+}
+
+/** A read of a PR's checks: the evidence it is, and what CI said, null when that couldn't be read. */
+export interface CiRead {
+  outcome: CheckOutcome;
+  verdict: PrChecks | null;
+}
+
+/**
  * The evidence of a read of `pr`'s checks (`readChecks`). A pass names the PR's head (BUG-128), so an Accept knows which
  * commit CI saw while GitHub can't be read. The checks are asked for after the head: before a pass is recorded for a
  * head, the PR is read again, and says nothing until the next read when it has moved meanwhile, or can't be read.
@@ -59,13 +83,16 @@ export async function ciRead(
   pr: FoundPr,
   lastHead: string | null | undefined,
   deps: GithubPrDeps = {},
-): Promise<CheckOutcome> {
-  const outcome = prCiOutcome(await readChecks(dir, card, pr, lastHead, deps));
-  if (outcome.passed !== true || pr.head === null) return outcome;
+): Promise<CiRead> {
+  const read = await readChecks(dir, card, pr, lastHead, deps);
+  const outcome = prCiOutcome(read);
+  const verdict = verdictOf(card, pr, read);
+  if (outcome.passed !== true || pr.head === null) return { outcome, verdict };
   const { verified, checkedHead } = evidenceState(card);
   const recorded = verified && checkedHead === pr.head && ciVerdict(card);
-  if (!recorded && (await readPrAt(dir, pr.url, deps))?.head !== pr.head) return { passed: null, acs: [] };
-  return { ...outcome, head: pr.head, source: "ci" };
+  if (!recorded && (await readPrAt(dir, pr.url, deps))?.head !== pr.head)
+    return { outcome: { passed: null, acs: [] }, verdict: null };
+  return { outcome: { ...outcome, head: pr.head, source: "ci" }, verdict };
 }
 
 /** Removes Verified, and records nothing when it isn't set. */

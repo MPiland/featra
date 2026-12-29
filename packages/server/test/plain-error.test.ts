@@ -126,6 +126,7 @@ describe("a story action that failed (BUG-103)", () => {
     ["story.resume", "Resume"],
     ["story.hold", "Hold"],
     ["story.accept", "Accept"],
+    ["story.markDone", "Mark done anyway"],
     ["story.sendBack", "Send back"],
     ["story.merge", "Merge"],
     ["story.abandonCheck", "Abandon"],

@@ -6,62 +6,17 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { evidenceState, featureItemsRefusal, isMerged, parseCard } from "@featra/work-format";
+import { evidenceState, isMerged, parseCard } from "@featra/work-format";
 import { GAP_COPY } from "@featra/work-format/evidence-ladder";
 import { cardViewIn } from "../src/card-actions.ts";
-import { createStoryAcceptance } from "../src/story-acceptance.ts";
-import { checkRun, junitXml } from "./fake-gh.ts";
-import { MERGES, type MergeKind } from "./merge-outside.ts";
+import { acceptedWorld, FAIL, OFFLINE, PASS, RUNNING } from "./accepted-world.ts";
+import { junitXml } from "./fake-gh.ts";
 import { FEATURE_BRANCH, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
-import { storyCard } from "./story-prs-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
-const PASS = [checkRun("SUCCESS")];
-const FAIL = [checkRun("FAILURE")];
-const RUNNING = [{ ...checkRun("SUCCESS"), status: "IN_PROGRESS", conclusion: "" }];
-const OFFLINE = "error connecting to api.github.com";
+const { nextPoll, accept, checksAre, inAcceptance, mergedOnGithub, onFeature, unfinished } = acceptedWorld(m);
 
-const nextPoll = async () => {
-  w.clock.advance(120_000);
-  await w.settle();
-  await w.settle();
-};
-const accept = async () => {
-  const acceptance = createStoryAcceptance({
-    scan: w.watches.scan,
-    now: w.clock.now,
-    chats: { storySession: () => null, open: async () => {}, send: () => {} },
-    pushAgain: (dir, id) => w.prs.pushAgain(dir, id),
-    prHead: (dir, id, url) => w.prs.headOf(dir, id, url),
-  });
-  await acceptance.accept(w.repo.main, "STORY-1");
-  await w.settle();
-  await w.settle();
-};
-/** CI's checks of the commit STORY-1's branch is at. */
-const checksAre = (checks: unknown[], head = m.tip(STORY_BRANCH)) =>
-  w.gh.change((s) => void (s.prs[0]!.checksAt = { ...s.prs[0]!.checksAt, [head]: checks }));
-/** STORY-1 with work of its own, its PR open in review with `checks` read, then moved to Acceptance. */
-async function inAcceptance(checks: unknown[], yaml = "", test: string | null = null) {
-  await m.start({ yaml: `checksWhere: ci\n${yaml}` });
-  await w.repo.write(w.tree, storyCard("In Progress", { acs: [{ text: "It opens", done: false, test }] }));
-  await writeFile(join(w.tree, "work.txt"), "story\n");
-  w.repo.commit(w.tree, "work");
-  await writeFile(join(w.tree, "more.txt"), "story\n");
-  w.repo.commit(w.tree, "more work");
-  await w.moveOn("In Review");
-  await checksAre(checks);
-  await nextPoll();
-  await w.moveOn("Acceptance");
-}
-/** Someone merges STORY-1's PR on GitHub, as `kind`; the head it was merged at. */
-async function mergedOnGithub(kind: MergeKind = "merge") {
-  const headSha = w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim();
-  MERGES[kind](w.repo.git, w.remote);
-  await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha }));
-  return headSha;
-}
 /** Takes the commit CI passed from the card, as an older Featra left it. */
 async function unnamed() {
   const card = await w.read();
@@ -82,17 +37,10 @@ async function acceptedFailed() {
   await accept();
   await checksAre(PASS);
 }
-const onFeature = () => parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1"));
 const gap = async () => {
   const state = w.prs.prState(w.repo.main, "STORY-1");
   const view = cardViewIn(await w.watches.scan(w.repo.main), "STORY-1", undefined, state);
   return view?.gaps.find((g) => g.step === "verified")?.text;
-};
-/** Why FEAT-1 isn't finished, as Approve says it; null once it can be approved. */
-const unfinished = async () => {
-  const scan = (await w.watches.scan(w.repo.main))!;
-  const cards = scan.resolution.cards.map((c) => c.card);
-  return featureItemsRefusal("FEAT-1", cards, scan.collected.config);
 };
 const checksRead = async () => (await w.callsOf("pr checks")).length;
 const viewed = async () => (await w.callsOf("pr view")).length;

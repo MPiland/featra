@@ -5,9 +5,12 @@ import {
   DEFAULT_CONFIG,
   handInOf,
   isStopped,
+  markDoneRefusal,
+  markedDoneAnyway,
   mergedStory,
   mergeRefusal,
   nextHandIn,
+  offerMarkDone,
   resumedStory,
   resumeRefusal,
   reviewedChanges,
@@ -17,13 +20,23 @@ import {
   stopRefusal,
   stoppedStory,
   type Card,
+  type CardPr,
+  type CardView,
   type OwnedCard,
   type StoryTurn,
+  UNVERIFIED_WHY,
+  whyUnverified,
 } from "@featra/work-format";
 import type { CardBridge } from "../src/card-pane.ts";
 import type { FeatureFakeContext } from "./card-server-features.ts";
 
-export type StoryFlowActions = "stopStory" | "resumeStory" | "acceptStory" | "sendBackStory" | "mergeStory";
+export type StoryFlowActions =
+  | "stopStory"
+  | "resumeStory"
+  | "acceptStory"
+  | "markDone"
+  | "sendBackStory"
+  | "mergeStory";
 
 export interface StoryFlowFakeContext extends Omit<FeatureFakeContext, "review" | "configOf"> {
   review: Partial<Pick<CardBridge, StoryFlowActions>>;
@@ -33,6 +46,14 @@ export interface StoryFlowFakeContext extends Omit<FeatureFakeContext, "review" 
   featureBranch: (story: Card) => string;
   /** The server's side of a story's session for Stop and Resume: its turn, and taking it out of the queue. */
   agents: { turn: (dir: string, id: string) => StoryTurn; drop: (dir: string, id: string) => void };
+}
+
+/** The card's view with Mark done anyway offered where the server does, for CI's checks of its PR as pr has them. */
+export function withMarkDone(view: CardView, card: Card, pr: CardPr | undefined): CardView {
+  if (markDoneRefusal(card, card.id, DEFAULT_CONFIG) !== null) return view;
+  const verdict = pr?.status?.checks;
+  const why = whyUnverified({ where: "ci", hasPr: card.pr !== null, verdict, folder: false, failedLast: false });
+  return why === null ? view : offerMarkDone(view, why);
 }
 
 export function storyFlowFakes({
@@ -89,6 +110,16 @@ export function storyFlowFakes({
       if (read && !read.ok) return { ok: false, error: read.error };
       const after = stored ? nextHandIn(stored, "written", []) : null;
       changed(dir, acceptedWithKnowledge(card, DEFAULT_CONFIG, after, "no", at));
+      return { ok: true };
+    },
+    // Why it isn't verified is the server's to read; the fake says that the PR's checks failed.
+    markDone: async (dir, id) => {
+      calls.push(`markDone:${dir}:${id}`);
+      if (review.markDone) return review.markDone(dir, id);
+      const card = find(dir, id);
+      const why = markDoneRefusal(card, id, DEFAULT_CONFIG);
+      if (why !== null || !card) return { ok: false, error: why ?? "That card is gone." };
+      changed(dir, markedDoneAnyway(card, DEFAULT_CONFIG, UNVERIFIED_WHY.prFailed, at));
       return { ok: true };
     },
     sendBackStory: async (dir, id, reason, addCriterion) => {

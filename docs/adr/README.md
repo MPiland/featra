@@ -107,3 +107,4 @@ What becomes easier or harder, and what we must now do.
 | [0073](0073-a-new-session-may-ask-for-the-proxy-script-once.md)    | A session may start fetching the proxy script as it is made; nothing waits on it                         | proposed |
 | [0074](0074-nothing-merges-here-when-github-has-the-say.md)        | Nothing merges on this computer when GitHub has the say, or when Featra can't tell                       | proposed |
 | [0075](0075-a-card-is-committed-as-featra-wrote-it.md)             | In a checkout, a card is committed as Featra wrote it, never as the disk has it                          | proposed |
+| [0076](0076-a-merged-story-can-be-marked-done-unverified.md)       | The user can mark a merged story done though it isn't verified                                           | proposed |

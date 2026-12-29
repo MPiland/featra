@@ -3,6 +3,7 @@
  * count comes from the rollups (ADR 0003) at the moment the list is built; nothing here is stored.
  */
 import { acceptsOnBranch, awaitingAcceptance } from "./acceptance.ts";
+import { unverifiedStory } from "./done-anyway.ts";
 import { isMerged } from "./history.ts";
 import { reviewWaits } from "./knowledge-review.ts";
 import { mergeRefusal } from "./merge.ts";
@@ -92,7 +93,7 @@ function storyRow(
     agent: card.agent,
     model: card.model,
     session: card.sessions.at(-1) ?? null,
-    ladder: evidenceLadder(ev, proofs),
+    ladder: evidenceLadder(ev, proofs, unverifiedStory(card, config)),
     stopped: stoppedIn(card, tone),
     awaiting,
     ...(awaiting && reviewWaits(card) ? { review: true as const } : {}),

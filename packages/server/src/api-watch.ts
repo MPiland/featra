@@ -18,6 +18,7 @@ import type { Connection } from "./api.ts";
 import { cardViewIn, ownedIn } from "./card-actions.ts";
 import type { DesignReviews } from "./design-reviews.ts";
 import type { FeatureEnd } from "./feature-end.ts";
+import type { MarkDone } from "./mark-done.ts";
 import type { ProofCapture } from "./proof-capture.ts";
 import type { ReviewDiffs } from "./review-diffs.ts";
 import type { StoryChecks } from "./story-checks.ts";
@@ -37,13 +38,26 @@ export interface WatchApiDeps {
   proof?: Pick<ProofCapture, "decorate">;
   /** Adds where a story's design review stands to its card (STORY-73). */
   design?: Pick<DesignReviews, "decorate">;
+  /** Offers Mark done anyway on a story that can't be Verified (BUG-133). */
+  markDone?: Pick<MarkDone, "decorate">;
   /** A card's folder, an open project, and its id; throws otherwise. */
   card: (params: unknown) => [dir: string, id: string];
 }
 
 export type WatchMethod = "card.watch" | "review.watch";
 
-export function createWatchApi({ watches, allowed, checks, prs, features, diffs, card, proof, design }: WatchApiDeps) {
+export function createWatchApi({
+  watches,
+  allowed,
+  checks,
+  prs,
+  features,
+  diffs,
+  card,
+  proof,
+  design,
+  markDone,
+}: WatchApiDeps) {
   /** Card `id` of `dir` as the card pane shows it, with its checks, PR and merge state as last read. */
   const viewIn = (dir: string, scan: Scan | null) => (id: string) => {
     const built = cardViewIn(
@@ -55,7 +69,8 @@ export function createWatchApi({ watches, allowed, checks, prs, features, diffs,
     // A feature accepted at UAT: its merge as last read, as its Work row says it (STORY-94).
     const view = built && uatWithRead(built, features?.uatRead(dir, id));
     const shown = proof ? proof.decorate(dir, scan, view) : view;
-    return design ? design.decorate(dir, scan, shown) : shown;
+    const reviewed = design ? design.decorate(dir, scan, shown) : shown;
+    return markDone ? markDone.decorate(dir, scan, reviewed) : reviewed;
   };
 
   /** Feature `id`'s review screen, with where its approval stands; null when `id` isn't a feature with a Work row. */

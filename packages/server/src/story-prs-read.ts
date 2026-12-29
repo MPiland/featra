@@ -6,6 +6,7 @@
 import {
   checksApply,
   checksWhere,
+  doneAnywayWhy,
   evidenceState,
   isMerged,
   prIsOpen,
@@ -20,7 +21,7 @@ import { branchGone, readPrAt, type FoundPr } from "./github-prs.ts";
 import { OPENING_LIMITS, runRemote } from "./git-remote.ts";
 import type { MergedPr } from "./merged-elsewhere.ts";
 import { forgetAsked, wasAsked } from "./pr-asked.ts";
-import { ciRead, pushNeed, UNVERIFY } from "./pr-ci.ts";
+import { ciRead, pushNeed, UNVERIFY, type CiRead } from "./pr-ci.ts";
 import type { createPrPush } from "./story-pr-push.ts";
 import { createPrTries } from "./story-pr-tries.ts";
 import { mergedOffBranch, type ReadPr } from "./story-prs-off-branch.ts";
@@ -65,20 +66,30 @@ export function createPrReads(deps: PrReadsDeps) {
     return last?.elsewhere !== undefined;
   }
 
+  /** Keeps what CI said of story `id`'s PR; true when that is news. One it couldn't read is none. */
+  function said(dir: string, id: string, verdict: CiRead["verdict"]): boolean {
+    const last = read.get(keyOf(dir, id));
+    if (!last || verdict === null || last.verdict === verdict) return false;
+    last.verdict = verdict;
+    return true;
+  }
+
   /**
    * Records what CI said of the commit that was merged with `pr`, the PR of story `card` (BUG-131). A Verified the card
    * has for that commit stands; one for another commit, or for one it doesn't name as the story settles, goes unless CI
-   * passed this one. Until it has, it is asked again, each time after a longer wait. True when what the card shows
-   * changed.
+   * passed this one. Until it has, it is asked again, each time after a longer wait. A closed PR of merged work is read the
+   * same way, but its pass counts only for the commit its branch is at. True when what the card shows changed.
    */
   async function judged(dir: string, card: Card, config: ProjectConfig, pr: FoundPr): Promise<boolean> {
     const { verified, checkedHead } = evidenceState(card);
     // First, as CI's pass can make the story Done, which takes no proof any more.
-    const shows = await proven.read(dir, card, config, pr);
+    let shows = await proven.read(dir, card, config, pr);
+    const landed = pr.status.state === "merged";
     if (!verified || pr.head === null || checkedHead !== pr.head) {
-      const outcome = await ciRead(dir, card, pr, undefined, deps);
-      const goes = verified && outcome.passed === null && (checkedHead !== null || !isMerged(card));
-      const recorded = await evidence(dir, card.id, goes ? UNVERIFY : outcome, null);
+      const { outcome, verdict } = await ciRead(dir, card, pr, undefined, deps);
+      shows = said(dir, card.id, verdict) || shows;
+      const goes = landed && verified && outcome.passed === null && (checkedHead !== null || !isMerged(card));
+      const recorded = await evidence(dir, card.id, goes ? UNVERIFY : outcome, landed ? null : undefined);
       if (outcome.passed !== true || !recorded) tries.failed(dir, card.id, pr.head);
     }
     return shows;
@@ -108,7 +119,7 @@ export function createPrReads(deps: PrReadsDeps) {
    * Reads `dir`'s open PRs of stories not yet done; their checks are the evidence when checks run in CI. A PR merged
    * while its story still has its worktree (a Done story too) settles that merge. A closed one
    * is read again only when its branch was gone since: with the branch back, it may be open again. A merged one is
-   * while CI hasn't passed what was merged, less and less often.
+   * while CI hasn't passed what was merged, less and less often, also once the user marked its story done anyway.
    */
   async function readPrs(dir: string): Promise<void> {
     const scan = await scanDir(dir);
@@ -121,15 +132,17 @@ export function createPrReads(deps: PrReadsDeps) {
       const unsettled = owner.kind === "worktree" && !isMerged(card);
       // In review, or accepted and not merged: it still needs a PR.
       const needsPr = category === "done" || checksApply(card, config);
-      if (card.type !== "story" || !card.pr || category === null || (category === "done" && !unsettled)) continue;
+      const anyway = owner.kind !== "main" && doneAnywayWhy(card, config) !== null;
+      const judges = ci && (checksApply(card, config) || anyway);
+      if (card.type !== "story" || !card.pr || category === null) continue;
+      if (category === "done" && !unsettled && !(anyway && judges)) continue;
       const key = keyOf(dir, card.id);
       const last = read.get(key);
-      const judges = ci && checksApply(card, config);
       const unproved = judges && isMerged(card) && !evidenceState(card).verified;
       if (
         last?.url === card.pr &&
         !prIsOpen(last.status) &&
-        !(unproved && last.status.state === "merged" && !tries.waits(dir, card.id, last.head)) &&
+        !(unproved && !tries.waits(dir, card.id, last.head)) &&
         !(unsettled && (last.status.state === "merged" ? !last.elsewhere : needsPr && last.wasGone))
       ) {
         // One that went into another branch isn't read again, so a push that failed while GitHub couldn't be read is no news.
@@ -147,13 +160,14 @@ export function createPrReads(deps: PrReadsDeps) {
       // Its branch was gone then, so a PR reopened since is seen as well.
       const asked = first && closed && unsettled && (await wasAsked(dir, card, deps));
       const known = still ? { gone: last.gone, wasGone: last.wasGone, asked: last.asked } : { asked, wasGone: asked };
-      read.set(key, { url: card.pr, status: pr.status, head: pr.head, base: pr.base, ...known });
+      const verdict = last?.url === card.pr && last.head === pr.head ? last.verdict : undefined;
+      read.set(key, { url: card.pr, status: pr.status, head: pr.head, base: pr.base, verdict, ...known });
       // It takes no commits any more, so why they weren't sent is no news. Reopened, it is the story's PR again, so why
       // no other opened in its place isn't either.
       const reopened = prIsOpen(pr.status) && last?.url === card.pr && last.status.state === "closed";
       if (prIsOpen(pr.status) && (first || reopened)) await forgetAsked(dir, card, deps);
       if (!prIsOpen(pr.status) || reopened) changed = settled(dir, card.id, reopened) || changed;
-      if (pr.status.state === "merged" && (unsettled || isMerged(card))) {
+      if ((closed && isMerged(card)) || (pr.status.state === "merged" && (unsettled || isMerged(card)))) {
         const judge = async () => judges && (await judged(dir, card, config, pr));
         changed = (unsettled ? await merged(dir, card.id, judge) : await judge()) || changed;
         continue;
@@ -162,7 +176,14 @@ export function createPrReads(deps: PrReadsDeps) {
       // What it proved was read when it was found closed.
       if (still) continue;
       if (judges) {
-        const outcome = await ciRead(dir, card, pr, last?.url === card.pr ? last.head : undefined, deps);
+        const { outcome, verdict: now } = await ciRead(
+          dir,
+          card,
+          pr,
+          last?.url === card.pr ? last.head : undefined,
+          deps,
+        );
+        changed = said(dir, card.id, now) || changed;
         // A pass counts only for the commit it was read for, checked again in the lane (STORY-98).
         await evidence(dir, card.id, outcome, outcome.passed === true ? (pr.head ?? undefined) : undefined);
         changed = (await proven.read(dir, card, config, pr)) || changed;

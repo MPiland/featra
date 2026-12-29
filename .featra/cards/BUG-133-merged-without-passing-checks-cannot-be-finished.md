@@ -55,3 +55,7 @@ The user chose "Mark done anyway" (decisions.md, 2026-12-29).
   itself. Or check out the feature's branch and set the story to Cancelled, which is misleading, as its work stays in the
   feature. Abandon isn't possible, as the story is merged.
 - Found while fixing BUG-131, and older than it.
+- **Built:** the rules are in `done-anyway.ts`, the write in `mark-done.ts`; ADR 0076 says when it is offered. With checks
+  on this computer, a story whose folder is still there and whose last run didn't fail offers Run checks instead.
+- **Proof:** `mark-done-anyway.test.ts` and `mark-done-local.test.ts` (server), `ws-mark-done.test.ts` (the journey over
+  the socket), `mark-done-anyway.test.tsx` (the card) and `mark-done-anyway.spec.ts` (the app, in CI).

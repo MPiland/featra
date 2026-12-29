@@ -3,6 +3,7 @@
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
 import { acceptedUnverified, acceptsOnBranch, awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
+import { doneAnywayWhy, unverifiedStory } from "./done-anyway.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
@@ -112,6 +113,7 @@ export function buildCardView(
     prState,
     hasPr: card.pr !== null,
     awaiting,
+    doneAnyway: doneAnywayWhy(card, ctx.config),
     canSendBack,
     readOnly: readOnly !== null,
     // A bug's checks run, and its Accept is made, on its branch wherever it is (STORY-98, STORY-100).
@@ -135,7 +137,7 @@ export function buildCardView(
     parentOptions: parentChoices(card, ctx),
     description: card.description,
     evidence: marks,
-    ladder: evidenceLadder(marks, proofs),
+    ladder: evidenceLadder(marks, proofs, unverifiedStory(card, ctx.config)),
     gaps,
     acs: card.acs.map((ac, i) => {
       const p = proof(i);
