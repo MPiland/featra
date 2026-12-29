@@ -1,8 +1,8 @@
 ---
 id: BUG-117
 type: bug
-title: "A story's own deleted branch comes back on GitHub with its next commits"
-status: New
+title: A story's own deleted branch comes back on GitHub with its next commits
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-29T14:37:25Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-29T14:37:25Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,6 +43,8 @@ when someone deleted that branch on GitHub.
 - [x] A story's branch that was deleted on GitHub isn't sent again without a click when the story gets new commits
 - [x] The story's card says so, and what to do
 - [x] A regression test fails before the fix
+
+## Tasks
 
 ## Notes
 

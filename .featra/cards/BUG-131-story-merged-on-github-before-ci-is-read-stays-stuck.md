@@ -1,0 +1,47 @@
+---
+id: BUG-131
+type: bug
+title: "A story whose PR was merged on GitHub before CI was read never becomes Done"
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: null
+pr: null
+created: 2026-12-29T07:25:00Z
+history:
+  - at: 2026-12-29T07:25:00Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+**Medium priority.** An accepted story stays in Acceptance for good when its PR is merged on GitHub before Featra has read
+that CI passed. The story is merged and accepted, but not Verified and not Done. More reads, a restart and another Accept
+don't change it, and its feature can't be approved.
+
+## Acceptance criteria
+
+- [ ] An accepted story whose PR was merged on GitHub before Featra read CI's pass becomes Done by itself
+- [ ] It doesn't become Done when CI failed, or didn't run, for the commit that was merged
+- [ ] A story that is already stuck this way becomes Done after a restart
+- [ ] Regression tests fail before the fix
+
+## Tasks
+
+## Notes
+
+- **Steps:** take a card that is Verified but names no commit, restart with GitHub unreachable, and Accept. Merge the PR
+  on GitHub, then let Featra reach GitHub again.
+- **Second way in, older than PR #201:** accept after a failed check; the PR then passes and is merged between two reads.
+- **Cause:** `readPrs` in `packages/server/src/story-prs-read.ts` settles a merged PR and skips the CI read, and later
+  reads leave that PR out.
+- Found by the review of PR #201.

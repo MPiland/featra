@@ -1,8 +1,8 @@
 ---
 id: BUG-128
 type: bug
-title: "Accept after a restart can keep Verified for a commit CI never saw"
-status: New
+title: Accept after a restart can keep Verified for a commit CI never saw
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-29T14:37:25Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-29T14:37:25Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -38,8 +48,7 @@ To reproduce, with a story whose PR is open and whose checks passed in CI:
 
 - [x] Accept with the PR's head unknown never keeps Verified for a commit that CI didn't pass
 - [x] A story with nothing unsent keeps Verified in that case and becomes Done, when its card names the commit CI passed
-- [x] A story verified before its card named that commit waits in Acceptance, its card says why, and it becomes Done by
-      itself once CI's pass is read, without a second Accept
+- [x] A story verified before its card named that commit waits in Acceptance, its card says why, and it becomes Done by itself once CI's pass is read, without a second Accept
 - [x] A pass from CI doesn't count as a run on this computer when the project's checks move here
 - [x] The commit on the card is the one the pass is for, and recording it starts no new checks
 - [x] Regression tests fail before the fix

@@ -1,8 +1,8 @@
 ---
 id: BUG-121
 type: bug
-title: "Accept never reads the commit a story's upstream is at"
-status: New
+title: Accept never reads the commit a story's upstream is at
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-29T14:37:25Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-29T14:37:25Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,6 +43,8 @@ lookup is dead code.
 - [x] Accept either reads the commit the story's own branch on GitHub was last pushed at, or doesn't ask git for it
 - [x] A story whose upstream is its feature's branch keeps its Verified on Accept
 - [x] Tests on real git cover both
+
+## Tasks
 
 ## Notes
 
