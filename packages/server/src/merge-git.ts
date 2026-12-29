@@ -7,6 +7,7 @@
  */
 import { CARDS_DIR, idFromFileName, MERGE_MESSAGES } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
+import { isTempFile } from "./atomic-write.ts";
 import { place as placeBranch } from "./branch-place.ts";
 import { commitWithCard, type CardWriteGuard, type CommitFile, type Must } from "./card-commit.ts";
 import { checkoutOf as checkoutIn } from "./git-checkout.ts";
@@ -58,7 +59,10 @@ interface Change {
   missing: boolean;
 }
 
-/** `git status -z` entries: a rename or copy carries its old path as the next entry, which is skipped. */
+/**
+ * `git status -z` entries: a rename or copy carries its old path as the next entry, which is skipped. Featra's own
+ * temporary files aren't anyone's work (BUG-134).
+ */
 function statusChanges(out: string): Change[] {
   const entries = out.split("\0").filter(Boolean);
   const changes: Change[] = [];
@@ -66,8 +70,12 @@ function statusChanges(out: string): Change[] {
     const entry = entries[i] ?? "";
     // The second letter tells the folder from the index, the first the index from the commit: one only added or renamed
     // there isn't in the commit, and `DD` and `UD` are a merge's.
-    changes.push({ path: entry.slice(3), missing: /^[ MT]D/.test(entry) });
-    if (entry[0] === "R" || entry[0] === "C") i++;
+    const path = entry.slice(3);
+    if (!isTempFile(path)) changes.push({ path, missing: /^[ MT]D/.test(entry) });
+    if (entry[0] !== "R" && entry[0] !== "C") continue;
+    const from = entries[++i];
+    // A file of the user's that is gone, and that git takes for renamed to the temporary one.
+    if (from && entry[0] === "R" && isTempFile(path) && !isTempFile(from)) changes.push({ path: from, missing: false });
   }
   return changes;
 }

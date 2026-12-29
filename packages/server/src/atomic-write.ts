@@ -17,11 +17,19 @@ export interface AtomicIo {
 /** How the names `tempFor` gives end. */
 export const TEMP_SUFFIX = ".featra-tmp";
 
-/** The names `tempFor` gives, for git to leave out (`excludeInGit`). */
-export const TEMP_FILES = `.*${TEMP_SUFFIX}`;
+/** The names `tempFor` gives, and no others, for git to leave out (`excludeTempFiles`). */
+export const TEMP_FILES = `.${"[0-9a-f]".repeat(12)}${TEMP_SUFFIX}`;
 
 /** The temporary file `writeAtomic` writes before it replaces `file`. */
 export const tempFor = (file: string) => join(dirname(file), `.${randomBytes(6).toString("hex")}${TEMP_SUFFIX}`);
+
+const TEMP_NAME = /^\.[0-9a-f]{12}\.featra-tmp$/;
+
+/**
+ * Whether `path`, as git gives it, is a temporary file of Featra's or in such a folder (`restoreFile`): there while a
+ * save runs or after a crash, and never someone's work (BUG-134). A name only like it is the user's.
+ */
+export const isTempFile = (path: string) => path.split("/").some((name) => TEMP_NAME.test(name));
 
 /**
  * Writes `text` (as UTF-8) to `file` through a temporary file in the same folder. A rename that Windows refuses because a scan

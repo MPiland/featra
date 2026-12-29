@@ -46,6 +46,16 @@ per rev, then a `cat-file --batch` per rev).
    git reads the file rather than go by its size, which line endings change. The temporary folder is in the
    repository's `info/exclude`, so one a crash leaves is never listed or committed.
 
+   **What Featra writes to `info/exclude`** (amended 2026-12-29, BUG-134). Every save goes through a temporary file
+   beside the one it replaces, named `.<12 hex digits>.featra-tmp` (ADR 0017). For that moment, and after a crash, git
+   listed it as a new file: Merge was refused over it, and an agent's `git add -A` could commit it. So the start of a
+   feature or a story, and Discard, add one line with that exact name to the `.git/info/exclude` of the clone. It is
+   the clone's own file, so nothing the user commits changes. The line is added once, no other line changes, and when
+   the file can't be written that is logged and the work goes on. Stories that already run don't have the line, and git
+   lists a file that was once committed whatever the line says, so Featra also leaves these names out of what it counts
+   as uncommitted work (`isTempFile`). A name only like it, such as `.notes.featra-tmp`, is the user's file. Start also
+   adds the provider's worktree folder there (ADR 0025).
+
 **Index.** `<git-common-dir>/featra/index.sqlite`, shared by every worktree of the repository, through `node:sqlite`.
 
 | Table    | Columns                                                | Holds                                 |

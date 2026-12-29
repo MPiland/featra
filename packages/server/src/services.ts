@@ -152,7 +152,7 @@ export function createServices({
     gitCommand,
   });
   const starts = createFeatureStart({ ...at, scan: watches.scan, gitCommand, log });
-  const spawns = createStorySpawn({ scan: watches.read, now, lane, chats, gitCommand, knowledge });
+  const spawns = createStorySpawn({ scan: watches.read, now, lane, chats, gitCommand, knowledge, log });
   const outside = createOutsideMerges(watched);
   const ends = createStoryEndServices({
     ...at,

@@ -33,7 +33,7 @@ import type { StoryPrep } from "./chat-stories.ts";
 import { FolderMissing, inAgentWords, needFolder } from "./folder-missing.ts";
 import { checkoutOf } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
-import { excludeInGit } from "./info-exclude.ts";
+import { excludeInGit, excludeTempFiles } from "./info-exclude.ts";
 import { REMOVE_NOTES } from "./merge-git.ts";
 import { moveRefs, mustMove } from "./own-commits.ts";
 import { plainError } from "./plain-error.ts";
@@ -61,6 +61,8 @@ export interface StorySpawnDeps {
   gitRun?: typeof runGit;
   /** The project's knowledge setting, which says what the first message tells the story about its hand-in. */
   knowledge?: (dir: string) => Promise<KnowledgePermission>;
+  /** The host's log. */
+  log?: (message: string) => void;
 }
 
 export interface SpawnResult {
@@ -102,6 +104,7 @@ export function createStorySpawn({
   gitCommand = "git",
   gitRun = runGit,
   knowledge = async () => "propose",
+  log = () => {},
 }: StorySpawnDeps) {
   const git = (root: string, args: string[], options?: GitOptions) => gitRun(gitCommand, root, args, options);
   const must = async (root: string, args: string[], options?: GitOptions): Promise<Run> => {
@@ -166,6 +169,7 @@ export function createStorySpawn({
         remains.push(SPAWN_MESSAGES.cardAdded(featureBranch));
       }
       if (spot.ignore) await excludeInGit(must, top, spot.ignore);
+      await excludeTempFiles(must, top, log);
       // A branch left from an earlier start is reused when no worktree has it; otherwise it is cut from the feature's.
       const left = await hasBranch(top, branch);
       const held = left ? await checkoutOf(git, top, branch) : null;
