@@ -11,6 +11,7 @@ export interface Closing {
   stopListening: () => void;
   proof: { browser: { close: () => Promise<void> }; servers: { stopAll: () => void } };
   checks: { close: () => void };
+  markDone: { close: () => void };
   /** In the order they are closed and waited for. */
   followers: readonly Follower[];
   needs: { close: () => void; ready: () => Promise<unknown> };
@@ -27,6 +28,7 @@ export async function closeServices(on: Closing): Promise<void> {
   await on.proof.browser.close();
   on.proof.servers.stopAll();
   on.checks.close();
+  on.markDone.close();
   for (const follower of on.followers) follower.close();
   on.needs.close();
   // A project watch still starting finishes against open watches, then stops itself.

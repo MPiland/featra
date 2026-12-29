@@ -41,11 +41,13 @@ too.
 ## Notes
 
 - **Reproduced, on real git:** the Accept is lost. Steps: lock the folder of a story in Acceptance with `git worktree
-  lock`. Merge its PR on GitHub, accept the story in Featra, then unlock the folder and let Featra remove it. The card on
-  the feature's branch isn't accepted.
+  lock`. Merge its PR on GitHub, accept the story in Featra, then unlock and remove the folder. The card on the feature's
+  branch isn't accepted. Featra tries to remove the folder only when it settles the merge, so the user removes it later.
 - **Only read in the code, not tried:** the knowledge changes. They seem to be committed on the story's own branch, after
   its merge, so the feature wouldn't get them.
 - **Way on today:** accept the story again once its folder is gone (BUG-135). Knowledge changes may need writing again.
 - **Where:** `story-acceptance.ts` writes only to the card's owner, which is the story's folder while it exists.
-  `mark-done.ts` already writes to the feature's copy too, through `landedOf`.
+  `mark-done.ts` finds the feature's copy with `landedOf`, but marks it only when that copy has the Accept too. Without it,
+  Mark done anyway is refused: it names the folder and says to remove it, then to accept the story again. Once Accept
+  reaches the feature's copy, that refusal (`MARK_DONE_MESSAGES.folder`) isn't needed any more.
 - Planned for its own PR, after 0.2.0-alpha.2. Found while fixing BUG-135, and older than it.

@@ -10,7 +10,7 @@ import { parseCard, type CardView } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import { createServices } from "../src/services.ts";
 import { startServer, type RunningServer } from "../src/ws-server.ts";
-import { FAIL } from "./accepted-world.ts";
+import { FAIL, PASS } from "./accepted-world.ts";
 import { bareRemote } from "./bare-remote.ts";
 import { card, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh } from "./fake-gh.ts";
@@ -73,14 +73,14 @@ afterAll(async () => {
 function windowOn(socket: FrameSocket<CardView>) {
   let calls = 0;
   let shown: CardView | null = null;
-  const call = async (method: string, params: object = { dir: repo.main, id }) => {
+  const call = async (method: string, of = id) => {
     const n = ++calls;
-    socket.send({ id: n, method, params });
+    socket.send({ id: n, method, params: { dir: repo.main, id: of } });
     return await socket.next((f) => f.id === n);
   };
   return {
     call,
-    openCard: async () => void (shown = (await call("card.watch")).result as CardView),
+    openCard: async (of = id) => void (shown = (await call("card.watch", of)).result as CardView),
     /** The card once it is as `match` says, with the PR interval passing meanwhile. */
     shows: async (match: (view: CardView) => boolean): Promise<CardView> => {
       await until(() => {
@@ -94,6 +94,8 @@ function windowOn(socket: FrameSocket<CardView>) {
   };
 }
 export const onFeature = () => parseCard(repo.show(repo.main, FEATURE_BRANCH, id));
+/** Card `of` as main has it. */
+export const onMain = (of: string) => parseCard(repo.show(repo.main, "main", of));
 export const verified = (view: CardView) => view.ladder.steps.find((s) => s.step === "verified")!.held;
 
 /** Someone merges the PR on GitHub; the head it was merged at. */
@@ -105,6 +107,9 @@ export async function mergedOnGithub(): Promise<string> {
 }
 /** CI's checks of the PR become `checks`. */
 export const checksBecome = (checks: unknown[]) => gh.change((s) => void (s.prs[0]!.checks = checks));
+
+/** CI passes on the PR at `url`. */
+export const checksPass = (url: string) => gh.change((s) => void (s.prs.find((p) => p.url === url)!.checks = PASS));
 
 /** Runs `then` with a window connected to the server, and closes it. */
 export async function withWindow(then: (win: ReturnType<typeof windowOn>) => Promise<void>): Promise<void> {

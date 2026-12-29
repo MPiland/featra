@@ -24,15 +24,17 @@ test("An accepted story merged on GitHub with a failed check is marked done anyw
       });
     const focus = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-    // Its check fails after all, and the user accepts it from its card.
+    // Its check fails after all, and the user accepts it from its card. Its report proved it, and the ladder is
+    // cumulative (ADR 0054), so until it is merged only the line below the ladder says that it isn't Verified.
+    const gaps = card.getByRole("group", { name: "Missing evidence" });
     await checksFail();
     await focus();
-    await expect(evidence).toContainText("Verified: no", { timeout: 30_000 });
+    await expect(gaps).toContainText("Not verified: the PR's checks failed.", { timeout: 30_000 });
+    await uxShot(page, "bug-133-card-in-review-failed", gaps);
     await card.getByRole("button", { name: "Status: In Review" }).click();
     await page.getByRole("listbox", { name: "Status" }).getByRole("option", { name: "Acceptance" }).click();
     await card.getByRole("button", { name: `Accept ${id}` }).click();
     await expect(evidence).toContainText("Accepted: yes", { timeout: 30_000 });
-    const gaps = card.getByRole("group", { name: "Missing evidence" });
     // Its feature's branch has the card once merged, which isn't checked out: its status is then plain text.
     const status = card.locator(".card-prop-status");
     const mark = gaps.getByRole("button", { name: "Mark done anyway" });
@@ -49,6 +51,7 @@ test("An accepted story merged on GitHub with a failed check is marked done anyw
     await focus();
     await expect(mark).toBeVisible({ timeout: 30_000 });
     await expect(gaps).toContainText("Not verified: the PR's checks failed.");
+    await expect(evidence).toContainText("Verified: no");
     await uxShot(page, "bug-133-card-not-verified", gaps);
 
     // It asks once; Cancel leaves the story as it is.

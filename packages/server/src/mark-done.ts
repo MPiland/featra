@@ -6,6 +6,7 @@
  * does it by itself.
  */
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import {
   checksFailedLast,
   checksWhere,
@@ -32,6 +33,7 @@ import type { CardLane } from "./card-lane.ts";
 import { recordEvidence, recordOnBranch } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import { locationKey } from "./collect.ts";
+import { forgetFolder } from "./folder-missing.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import { landedOf } from "./knowledge-branch.ts";
 import { createMergeGit } from "./merge-git.ts";
@@ -62,6 +64,12 @@ export function createMarkDone(deps: MarkDoneDeps) {
   const git = createMergeGit(deps.gitCommand);
   /** Where each project's checks run by default, as last found. */
   const places = new Map<string, ChecksWhere | null>();
+  let closed = false;
+
+  /** Stops a mark that waited while Featra closed: a scan now would open the project's index again. */
+  function goOn(id: string) {
+    if (closed) throw new ApiError(MARK_DONE_MESSAGES.closing(id));
+  }
 
   /** Finds out where `dir`'s checks run, and shows its cards again when that is news. */
   async function learn(dir: string, config: ProjectConfig) {
@@ -99,6 +107,7 @@ export function createMarkDone(deps: MarkDoneDeps) {
     const { owned, config } = await fresh(dir, id);
     const { card } = owned;
     const where = checksWhere(config, await settings.github(dir));
+    goOn(id);
     if (where === null) throw new ApiError(MARK_DONE_MESSAGES.unknown(id));
     if (where === "local" || card.pr === null) {
       const why = whyOf(dir, owned, where);
@@ -108,6 +117,7 @@ export function createMarkDone(deps: MarkDoneDeps) {
     }
     const pr = await readPrAt(dir, card.pr, deps);
     const ci = pr && (await ciRead(dir, card, pr, undefined, deps));
+    goOn(id);
     if (ci?.outcome.passed === true) {
       const readAt = pr?.status.state === "merged" ? null : undefined;
       if (!(await recordEvidence({ ...deps, git }, dir, id, ci.outcome, readAt)))
@@ -158,22 +168,29 @@ export function createMarkDone(deps: MarkDoneDeps) {
       if (why !== null)
         await lane.exclusive(async () => {
           for (let i = 0; i < TRIES; i++) {
-            const { scan, owned, config } = await fresh(dir, id);
+            goOn(id);
+            const { scan, owned, root, config } = await fresh(dir, id);
             const at = toIso(now());
             const change = (card: Card) =>
               markDoneRefusal(card, id, config) === null ? markedDoneAnyway(card, config, why, at) : null;
             // A folder that outlived the merge still owns the card: the copy in the feature is to say it too once it goes.
             const landed = landedOf(owned);
             const both = landed && landed !== owned ? await write(scan, landed, change) : true;
+            // It can't while it lacks the Accept (BUG-136): the mark would go with the folder, so it isn't made there either.
+            if (both === false && root)
+              throw new ApiError(MARK_DONE_MESSAGES.folder(id, resolve(root), forgetFolder(root)));
             const made = both === "again" ? both : await write(scan, owned, change);
             if (made === true) return;
             if (made === false) throw new ApiError(MARK_DONE_MESSAGES.readOnly);
           }
           throw new ApiError(MARK_DONE_MESSAGES.moved(id));
         });
-      await scanDir(dir);
+      if (!closed) await scanDir(dir);
       return null;
     },
+
+    /** A mark still waiting for GitHub then stops. */
+    close: () => void (closed = true),
   };
 }
 

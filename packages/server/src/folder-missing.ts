@@ -25,11 +25,12 @@ export function shellPath(path: string, platform = process.platform): string {
   return `'${windows ? path.replace(/['‘’‚‛]/g, "$&$&") : path.replaceAll("'", String.raw`'\''`)}'`;
 }
 
+/** The user's command that has git forget the worktree at `folder` once that is gone, for a terminal here. */
+export const forgetFolder = (folder: string) => `git worktree remove ${shellPath(resolve(folder))}`;
+
 /** What the user is told, whatever they asked for. */
-export const folderMissing = (folder: string) => {
-  const path = resolve(folder);
-  return `The folder ${path} is missing. Bring it back, or if it's gone for good, run: git worktree remove ${shellPath(path)}`;
-};
+export const folderMissing = (folder: string) =>
+  `The folder ${resolve(folder)} is missing. Bring it back, or if it's gone for good, run: ${forgetFolder(folder)}`;
 
 /** What an agent is told: not the command that has git forget the worktree, which is the user's to decide (BUG-102). */
 const folderMissingAgent = (folder: string) =>

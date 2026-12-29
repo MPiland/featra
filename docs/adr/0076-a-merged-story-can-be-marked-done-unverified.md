@@ -24,7 +24,9 @@ finish (BUG-133). Cancelled would be untrue, and Abandon is refused, as the stor
 - **A later pass still counts.** Featra goes on asking CI about the merged commit, less and less often. Once it passes,
   the story is Verified, and the card no longer mentions the decision; the history keeps it.
 - **The write goes where the card is**: the checkout of the feature's branch, or a commit of the card alone when that
-  branch isn't checked out (`doneAnywayMessage`).
+  branch isn't checked out (`doneAnywayMessage`). Where the story's folder outlived the merge, both copies get it. It is
+  refused, and nothing written, while the feature's copy lacks the user's Accept (BUG-136): the mark would go with the
+  folder.
 
 ## Consequences
 

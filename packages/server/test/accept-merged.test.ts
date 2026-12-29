@@ -3,7 +3,7 @@
  * feature's branch is. The real acceptance, PRs, poller, merge, Mark done anyway, scanner and card lane on a real
  * repository and bare remote; `gh`, the clock and the chats are stood in for.
  */
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -36,6 +36,12 @@ async function merged(checks: unknown[]) {
   expect(onFeature().status).toBe("Acceptance");
   expect(evidenceState(onFeature()).accepted).toBe(false);
   return head;
+}
+const note = { kind: "note", topic: "Focus", note: "The composer takes focus back." } satisfies KnowledgeChange;
+/** What STORY-1's session learned waits for the user's Accept. */
+async function knowledgeWaits() {
+  const pending = [{ id: changeId(note), change: note, markers: [], removed: [] }];
+  await w.repo.write(w.tree, withHandIn(await w.read(), nextHandIn(null, "pending", pending)));
 }
 const offered = async () => {
   const card = await view();
@@ -88,10 +94,8 @@ describe("a story merged on GitHub before the user accepted it", () => {
   });
 
   it("writes the knowledge changes the user keeps with it, and stays Verified for what was merged", async () => {
-    const note: KnowledgeChange = { kind: "note", topic: "Focus", note: "The composer takes focus back." };
     await inAcceptance(PASS);
-    const pending = [{ id: changeId(note), change: note, markers: [], removed: [] }];
-    await w.repo.write(w.tree, withHandIn(await w.read(), nextHandIn(null, "pending", pending)));
+    await knowledgeWaits();
     const head = await mergedOnGithub();
     await nextPoll();
     expect(await offered()).toEqual([true, true, "accept"]);
@@ -112,5 +116,28 @@ describe("a story merged on GitHub before the user accepted it", () => {
     await accept();
     expect(parseCard(await w.repo.read(tree, "STORY-1")).status).toBe("Done");
     expect(m.tip(FEATURE_BRANCH)).toBe(tip);
+    expect(await readFile(join(tree, "mine.txt"), "utf8")).toBe("mine\n");
+  });
+
+  it("commits the knowledge the user keeps alone where its feature's branch is checked out", async () => {
+    await inAcceptance(PASS);
+    await knowledgeWaits();
+    await mergedOnGithub();
+    await nextPoll();
+    const tree = join(w.repo.root, "feature");
+    w.repo.git(w.repo.main, "worktree", "add", "-q", tree, FEATURE_BRANCH);
+    const before = m.tip(FEATURE_BRANCH);
+    await writeFile(join(tree, "mine.txt"), "mine\n");
+    await w.settle();
+    await accept([{ id: changeId(note), keep: true }]);
+    expect(m.parents(w.repo.main, FEATURE_BRANCH)).toEqual([before]);
+    expect(w.repo.git(w.repo.main, "show", `${FEATURE_BRANCH}:NOTES.md`)).toContain(note.note);
+    expect(w.repo.git(w.repo.main, "show", "--format=", "--name-only", FEATURE_BRANCH)).not.toContain("mine.txt");
+    expect(await readFile(join(tree, "NOTES.md"), "utf8")).toContain(note.note);
+    expect(await readFile(join(tree, "mine.txt"), "utf8")).toBe("mine\n");
+    const card = parseCard(await w.repo.read(tree, "STORY-1"));
+    expect(card.status).toBe("Done");
+    expect(evidenceState(card)).toMatchObject({ accepted: true, verified: true });
+    expect(handInOf(card)?.pending).toEqual([]);
   });
 });

@@ -3,8 +3,8 @@
  * Featra saves through, so an agent's `git add -A` never commits it. The real starts and scanner on real repositories;
  * only the chat manager and the clock are faked.
  */
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TEMP_FILES, tempFor } from "../src/atomic-write.ts";
 import { card } from "./card-repo.ts";
@@ -17,10 +17,13 @@ const linesOf = async (main: string) => (await readFile(excludeOf(main), "utf8")
 /** The user's own lines, one of them wider than Featra's. */
 const MINE = ["# mine", "/notes/", ".*.featra-tmp"];
 const writeMine = (main: string) => writeFile(excludeOf(main), `${MINE.join("\n")}\n`);
-/** Makes `info/exclude` a folder, which can't be read or written as a file. */
+/**
+ * Has a file where the `info` folder goes, so `info/exclude` can't be written, whoever runs this (root too). Git takes it
+ * as having none, and works on; one it finds but can't read, such as a folder, makes git itself fail on Linux.
+ */
 async function block(main: string) {
-  await rm(excludeOf(main), { force: true });
-  await mkdir(excludeOf(main));
+  await rm(dirname(excludeOf(main)), { recursive: true, force: true });
+  await writeFile(dirname(excludeOf(main)), "");
 }
 const LOGGED = /^Git couldn't be told to leave out Featra's temporary files: \S/;
 

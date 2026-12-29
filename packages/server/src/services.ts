@@ -309,6 +309,7 @@ export function createServices({
         stopListening: stopClosing,
         proof,
         checks,
+        markDone,
         followers: [prs, features, uat, knowledgeInbox, outside, autoMerges, diffs],
         needs,
         settingsChanges,

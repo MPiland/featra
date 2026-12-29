@@ -28,6 +28,10 @@ export const MARK_DONE_MESSAGES = {
   notOver: (id: string) => `The checks of ${id} can still pass. Run them again on its card first.`,
   unknown: (id: string) => `Couldn't tell where the checks of ${id} run. Try again.`,
   moved: (id: string) => `The branch of ${id} changed meanwhile. Try again.`,
+  /** The Accept is in the story's folder alone, which git still has after the merge (BUG-136). */
+  folder: (id: string, path: string, command: string) =>
+    `The feature doesn't have your Accept of ${id} yet, as the story's folder ${path} is still there. Save what you need from it and delete it, then accept ${id} again once you've run: ${command}`,
+  closing: (id: string) => `Featra is closing, so ${id} wasn't marked done.`,
 } as const;
 
 /** Why a story isn't Verified, as its card says it and its history keeps it. */
