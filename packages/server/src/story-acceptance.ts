@@ -6,7 +6,8 @@
  * story's session as a message first and only then writes the history, the stage and the optional criterion, as for a
  * draft (send-then-record.ts). A bug takes Accept too (STORY-98). Accept first writes the knowledge changes its hand-in
  * left waiting that the user's review keeps (knowledge-accept.ts), so a change that no longer fits leaves it unaccepted.
- * A bug whose feature's branch no checkout has is accepted by one commit on that branch, with its knowledge. A bug's
+ * A bug whose feature's branch no checkout has is accepted by one commit on that branch, with its knowledge; so is a
+ * story merged on GitHub before the user accepted it (BUG-135), whose Verified is for what was merged and stands. A bug's
  * Verified is for its own commit (STORY-100, ADR 0068): knowledge its Accept commits withdraws it, as a story's.
  */
 import {
@@ -79,7 +80,7 @@ export function createStoryAcceptance({
   ) => marks.mark(dir, id, (card, config) => refusalOf(card, id, config), MESSAGES, change);
 
   /**
-   * Accepts a bug whose feature's branch no checkout has (STORY-98): the Accept and the knowledge kept are one commit on
+   * Accepts a bug or merged story whose feature's branch no checkout has (STORY-98, BUG-135): the Accept and the knowledge kept are one commit on
    * the branch, made from its card there, which the same refusals as any Accept are checked on.
    */
   async function acceptOnBranch(dir: string, id: string, review: unknown) {
@@ -88,15 +89,17 @@ export function createStoryAcceptance({
     if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
     const { config } = scan.collected;
     const at = toIso(now());
-    // Verified for a commit before its own is already behind; knowledge written with the Accept moves its own commit.
-    const tip = await knowledge.ownCommit(scan, found.owned);
+    // A bug's Verified for a commit before its own is already behind; knowledge written with the Accept moves its own
+    // commit. A merged story's is for what was merged.
+    const bug = found.owned.card.type === "bug";
+    const tip = bug ? await knowledge.ownCommit(scan, found.owned) : null;
     await knowledge.acceptOnBranch(
       scan,
       found.owned,
       review,
       (card) => acceptanceRefusal(card, id, config),
       (card, stored, writes) => {
-        const behind = verifiedBehind(card, { tip, pushed: null }) ? "already" : writes ? "moved" : "no";
+        const behind = verifiedBehind(card, { tip, pushed: null }) ? "already" : bug && writes ? "moved" : "no";
         return acceptedWithKnowledge(card, config, stored, behind, at);
       },
     );

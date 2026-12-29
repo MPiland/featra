@@ -44,7 +44,8 @@ export interface CardStageActionsProps {
 export function CardStageActions(props: CardStageActionsProps) {
   const { work, dir, id, view, readOnly, abandon, merge, moreRef, children } = props;
   const isStory = view.type === "story";
-  // Accept where the card can be edited, and on a bug whose feature's branch has no checkout, which it commits onto.
+  // Accept where the card can be edited, and on a bug or merged story whose feature's branch has no checkout, which it
+  // commits onto.
   const accepting = view.awaiting === true && (!readOnly || view.acceptOnBranch === true);
   // The hand-in's waiting knowledge changes, ticked and reworded here, go with Accept (STORY-98).
   const knowledge = useKnowledgeReview(id, accepting ? view.review : undefined);
@@ -83,7 +84,7 @@ export function CardStageActions(props: CardStageActionsProps) {
           <AcceptStory
             key={`accept-${id}`}
             id={id}
-            sendBack={view.type !== "bug"}
+            sendBack={view.type !== "bug" && view.merged !== true}
             actions={{
               accept: (story) => work.acceptStory(dir, story, knowledge.review),
               sendBack: (story, reason, addCriterion) => work.sendBackStory(dir, story, reason, addCriterion),

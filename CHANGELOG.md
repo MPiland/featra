@@ -96,6 +96,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When GitHub refused the new pull request that Create PR opens in place of a closed one, the card no longer offered Create PR after Featra restarted. It now still does, and says that the pull request is still closed.
 - A story you accepted could never be finished, nor its feature, when its pull request was merged on GitHub though its checks had failed or could no longer run. Its card now says why it isn't verified and offers Mark done anyway. The story keeps showing Not verified, and becomes Verified if its checks on GitHub pass later.
 - Merging a story could be refused over an uncommitted file that wasn't yours: a temporary file that Featra makes for a moment while it saves a card, or that a crash left behind. An agent could commit such a file too. Featra no longer counts these files as unsaved work, and git leaves them out in every project folder where you start a feature or story.
+- When a story's pull request was merged on GitHub before you accepted the story, Accept said "Can't edit it here." unless its feature's branch was checked out, so the feature couldn't finish. You can now accept it from its card or its row in Work, wherever the branch is.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

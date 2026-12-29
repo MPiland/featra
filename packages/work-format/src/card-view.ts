@@ -116,10 +116,9 @@ export function buildCardView(
     doneAnyway: doneAnywayWhy(card, ctx.config),
     canSendBack,
     readOnly: readOnly !== null,
-    // A bug's checks run, and its Accept is made, on its branch wherever it is (STORY-98, STORY-100).
-    ...(card.type === "bug"
-      ? { still: onBranch ? (["run-checks", "accept"] as const) : (["run-checks"] as const) }
-      : {}),
+    // A bug's checks run, and its Accept is made, on its branch wherever it is (STORY-98, STORY-100); so is a merged
+    // story's Accept (BUG-135).
+    still: [...(card.type === "bug" ? (["run-checks"] as const) : []), ...(onBranch ? (["accept"] as const) : [])],
   });
   const held = holdOf(owned, ctx.config, readOnly === null);
   const notMerged = card.type === "story" ? notMergedOf(card) : null;

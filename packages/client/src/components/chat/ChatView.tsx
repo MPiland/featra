@@ -145,7 +145,9 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
       />
       {chat.story && story && (
         <div className="chat-accept" data-actions="story">
-          {story.awaiting && <AcceptStory id={chat.story} actions={story.acceptance} review={story.review} />}
+          {story.awaiting && (
+            <AcceptStory id={chat.story} actions={story.acceptance} sendBack={!story.merged} review={story.review} />
+          )}
           {story.notMerged && <NotMerged reason={story.notMerged} />}
           <MergeStory
             id={chat.story}

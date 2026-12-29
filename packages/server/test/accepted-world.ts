@@ -23,7 +23,7 @@ export function acceptedWorld(m: MergeWorld) {
     await w.settle();
     await w.settle();
   };
-  const accept = async () => {
+  const accept = async (review?: unknown) => {
     const acceptance = createStoryAcceptance({
       scan: w.watches.scan,
       now: w.clock.now,
@@ -31,7 +31,7 @@ export function acceptedWorld(m: MergeWorld) {
       pushAgain: (dir, id) => w.prs.pushAgain(dir, id),
       prHead: (dir, id, url) => w.prs.headOf(dir, id, url),
     });
-    await acceptance.accept(w.repo.main, "STORY-1");
+    await acceptance.accept(w.repo.main, "STORY-1", review);
     await w.settle();
     await w.settle();
   };

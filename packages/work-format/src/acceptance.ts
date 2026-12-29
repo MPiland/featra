@@ -11,7 +11,7 @@ import { recorded } from "./card-edit.ts";
 import { stageCeiling } from "./card-report.ts";
 import { designReviewState } from "./design-review.ts";
 import { checkTransition, evidenceState, UNVERIFIED } from "./evidence.ts";
-import { recordAcceptance, recordSentBack, SEND_BACK_REFUSALS, setStatus } from "./history.ts";
+import { isMerged, recordAcceptance, recordSentBack, SEND_BACK_REFUSALS, setStatus } from "./history.ts";
 import { sameLocation } from "./ownership.ts";
 import type { OwnedCard } from "./owner-copies.ts";
 import { resumedStory } from "./story-stop.ts";
@@ -42,10 +42,10 @@ export function awaitingAcceptance(card: Card, config: ProjectConfig): boolean {
 /**
  * Whether `owned` is a bug its feature's branch owns, whose Accept is committed onto that branch (STORY-98): the Dev
  * Lead hands in for a bug only while no checkout has the branch, so the user accepts it from anywhere, not only where
- * the branch is checked out.
+ * the branch is checked out. So is a story merged on GitHub before the user accepted it, whose folder is gone (BUG-135).
  */
 export const acceptsOnBranch = (owned: OwnedCard): boolean =>
-  owned.card.type === "bug" &&
+  (owned.card.type === "bug" || (owned.card.type === "story" && isMerged(owned.card))) &&
   owned.owner.kind === "feature" &&
   !owned.ownerUnread &&
   sameLocation(owned.shownFrom, owned.owner);

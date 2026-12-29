@@ -16,6 +16,7 @@ import {
   evidenceState,
   handedIn,
   MAIN,
+  mergedStory,
   nextHandIn,
   normalizeCardView,
   recordEvidence,
@@ -26,7 +27,7 @@ import {
   type KnowledgeChange,
   type ProjectConfig,
 } from "../src/index.ts";
-import { at, config, moves, story } from "./fixtures.ts";
+import { at, config, feature as featureCard, moves, story } from "./fixtures.ts";
 
 const waiting = (): Card => moves(story("STORY-1", "FEAT-1"), [1, "In Progress"], [2, "In Review"], [3, "Acceptance"]);
 const verified = (card: Card) => recordEvidence(card, "verified", "system", at(4));
@@ -129,5 +130,25 @@ describe("Accept on a bug its feature's branch owns (STORY-98)", () => {
     const list = buildWorkList({ cards: [owned(feature)], stale: [], problems: [] }, config, () => false);
     const rows = [...list.epics.flatMap((e) => e.features.flatMap((f) => f.stories)), ...(list.bugs ?? [])];
     expect(rows.map((s) => [s.id, s.awaiting])).toEqual([["BUG-1", true]]);
+  });
+
+  it("is so for a story merged before its Accept, which its card and its row offer (BUG-135)", () => {
+    const owner = { kind: "feature" as const, branch: "feature/FEAT-1-a" };
+    const merged = mergedStory(waiting(), owner.branch, "system", at(5));
+    const owned = { card: merged, owner, shownFrom: owner, path: "STORY-1.md" };
+    expect(acceptsOnBranch(owned)).toBe(true);
+    expect(acceptsOnBranch({ ...owned, owner: MAIN })).toBe(false);
+
+    const view = buildCardView(owned, false, { config, cards: [merged] });
+    expect([view.awaiting, view.acceptOnBranch, view.merged]).toEqual([true, true, true]);
+    const accepted = acceptedStory(merged, config, "user", at(6));
+    const after = buildCardView({ ...owned, card: accepted }, false, { config, cards: [accepted] });
+    expect([after.awaiting, after.acceptOnBranch]).toEqual([undefined, undefined]);
+    // It has no folder to run its checks in, so Accept is all its card offers.
+    expect(view.gaps.flatMap((g) => g.action ?? [])).toEqual(["accept"]);
+    const parent = { ...owned, card: featureCard("FEAT-1", "active", null), path: "FEAT-1.md" };
+    const list = buildWorkList({ cards: [parent, owned], stale: [], problems: [] }, config, () => false);
+    const rows = list.epics.flatMap((e) => e.features.flatMap((f) => f.stories));
+    expect(rows.map((s) => [s.id, s.awaiting])).toEqual([["STORY-1", true]]);
   });
 });
