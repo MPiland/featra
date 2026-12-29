@@ -116,8 +116,9 @@ export const FEATURE_END_MESSAGES = {
   revertedHere: (base: string) => `${base} on GitHub still has its work. Bring ${base} up to date there first.`,
   bringBackBusy: (branch: string) => `${branch} has local changes. Commit or stash them, then create the PR again.`,
   bringBackMoved: (branch: string) => `${branch} moved meanwhile, so nothing was sent. Create the PR again.`,
+  /** Why Create PR and the merge refuse a branch that would delete the base's files. */
   bringBackUndone: (branch: string) =>
-    `A later commit on ${branch} took out what Create PR brought back. Revert that commit, then create the PR again.`,
+    `A later commit on ${branch} took out what Create PR brought back. Revert that commit first.`,
   bringBackConflicts: (base: string, files: string) =>
     `Bringing it back conflicts with ${base} in ${files}. Its Dev Lead was told to resolve it. Then create the PR again.`,
   remoteAhead: (branch: string) =>

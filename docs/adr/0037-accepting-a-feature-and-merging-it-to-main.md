@@ -151,8 +151,11 @@ its history, but not the work.
   got into the branch before Featra saw it. The commit on the base that turned the feature's card active or done brought
   the feature. A merge commit's second parent is what it had; a squash commit is its own, as it has all of the work. Both are
   judged from there, and remembered again. After a fast-forward or a rebase, what the feature had can't be told. Then it only
-  _seems_ reverted, Create PR and Approve refuse, and the reason says to revert the revert on the base. That isn't
-  remembered, and the Dev Lead isn't told.
+  _seems_ reverted, when all of its files are as they were before it, or when a commit that says it reverts another put one
+  of them back and that never returned (`revert-doubt.ts`). One file alone says nothing: the feature may have tried and
+  dropped it. Create PR and Approve refuse, and the reason says to revert the revert on the base, or to set the card to Done
+  if there was none. A refused Approve records the Accept that this needs. That isn't remembered, and the Dev Lead isn't
+  told.
 - **Unclear is never "reverted".** More than 20 such commits (`REVERT_LOOKS`) or a git error leave the feature as it would
   be without this check, with one line in the log.
 - **Cost:** only a merged feature whose card isn't Done is looked at. One `git log` first tells whether anything on the
@@ -175,13 +178,19 @@ its history, but not the work.
   and keeps one side's whole. The notice names such files with whose they are, and Create PR refuses until a later commit
   changes or names each of them. The ref goes with the record.
 - **Taking the prepared commit out again isn't a way back.** The branch would then have the base's history without its files,
-  and a merge would delete them there. So Create PR refuses while a later commit reverts that commit, or took out everything
-  it brought.
+  and a merge would delete them there. So Create PR and the merge refuse while a later commit reverts that commit, or took
+  out everything it brought (`feature-undone.ts`). When it is merged on GitHub all the same, the feature stays open unless
+  the base has its work.
 - **After that nothing merges by itself**, also not after UAT or a restart: the merge waits for the user's click.
 - **When the base is right as it is**, the user clicks Create PR, the Dev Lead then takes the changes out on the feature's
   branch, not by reverting the commit that brought them back, and the user merges that PR. Changes taken out before the
-  click don't count as merged: that would look the same as a branch that got the revert.
-- **Limits.** Without GitHub there is no Create PR: the card and the notice say to revert the revert on the base. There, a
+  click don't count as merged: that would look the same as a branch that got the revert. When the revert was in the branch and
+  the base got nothing else, taking all of it out is refused as above; there the user sets the card to Done instead.
+- **Limits.** Taking only some of the base's files out by hand while resolving deletes them on the base. After a rebase or a
+  fast-forward by hand, a revert in someone's own words isn't seen once one of the feature's files is there again, and a
+  revert within the feature's own commits can read as one of it. A squash whose revert is followed by a commit that adds one
+  of the same files again isn't seen. Undoing Featra's own "PR opened" commit reads as reverted until the next Create PR.
+  Without GitHub there is no Create PR: the card and the notice say to revert the revert on the base. There, a
   merge that Featra made has the Done card in it, so reverting that merge opens a Done feature again. The revert of an
   earlier merge than the last is found only through the record. An edit to the base's own active card can stop the
   automatic PR, and can make a feature _seem_ reverted when that same commit also changed work files that were undone

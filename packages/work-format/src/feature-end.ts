@@ -110,8 +110,11 @@ export interface FeatureMergeFacts {
    * work and reverted it, with or without a PR (BUG-124). Null in local mode.
    */
   pr: "none" | "open" | "closed" | "merged" | "landed" | "retargeted" | "elsewhere" | "reverted" | null;
-  /** Whether a `reverted` one is only likely to be, and whether Create PR can bring it back: GitHub is usable. */
-  revert?: { seems: boolean; create: boolean };
+  /**
+   * Whether a `reverted` one is only likely to be, whether Create PR can bring it back: GitHub is usable, and whether it
+   * did and the branch took that out again (`undone`).
+   */
+  revert?: { seems: boolean; create: boolean; undone?: true };
   /** The other branch a `retargeted` PR goes into, or an `elsewhere` one was merged into. */
   prInto?: string;
   /** The feature branch on GitHub has commits the local one doesn't. */
@@ -131,6 +134,7 @@ export function featureMergeBlock(f: FeatureMergeFacts): string | null {
   if (f.pr === "merged") return m.prMergedBehind;
   if (f.pr === "elsewhere") return m.prElsewhere(f.prInto ?? "", f.base);
   if (f.pr === "retargeted") return m.prBase(f.prInto ?? "", f.base);
+  if (f.pr === "reverted" && f.revert?.undone) return m.bringBackUndone(f.branch);
   if (f.pr === "reverted") return m.reverted(f.base, f.revert?.seems ?? true, f.revert?.create ?? false);
   if (f.conflicts) return m.conflicts(f.base);
   if (f.behind) return m.behind(f.base);

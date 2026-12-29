@@ -14,6 +14,9 @@ import { FEATURE_BRANCH, PR, type FeatureStartOptions, type FeatureWorld } from 
 export const ID = "FEAT-1";
 export const PR2 = "https://github.com/acme/app/pull/2";
 
+/** `startOnly`: the feature's first commit changes its card alone, as Start does. */
+type BeginOptions = FeatureStartOptions & { accepted?: boolean; startOnly?: boolean };
+
 export function revertedWorld(w: FeatureWorld) {
   const dir = () => w.repo.main;
   const git = (...args: string[]) => w.repo.git(dir(), ...args).trim();
@@ -36,12 +39,18 @@ export function revertedWorld(w: FeatureWorld) {
      * FEAT-1 is finished and accepted, its PR open into main with CI passing; it adds feature.txt and more.txt. All of
      * that was so before Featra started: how Featra opens a PR is tested elsewhere (feature-end-github.test.ts).
      */
-    async begin({ accepted = true, ...options }: FeatureStartOptions & { accepted?: boolean } = {}) {
+    async begin({ accepted = true, startOnly = false, ...options }: BeginOptions = {}) {
       const sent = options.remote !== false && !options.yaml?.includes("openFeaturePrs: false");
       const before = async () => {
         const at: Card = { ...w.onFeature(), status: "active", ...(sent ? { pr: PR } : {}) };
         const now = accepted ? withFeatureAccepted(at, "user", toIso(w.clock.now())) : at;
         const files = { "more.txt": "one\ntwo\nthree\n", [cardPath(ID)]: serializeCard(now) };
+        if (startOnly) {
+          const started = { [cardPath(ID)]: serializeCard({ ...at, pr: null }) };
+          git("branch", "-f", FEATURE_BRANCH, "main");
+          fastCommit(dir(), { branch: FEATURE_BRANCH, files: started, message: "Start" });
+          Object.assign(files, { "feature.txt": "feature\n" });
+        }
         fastCommit(dir(), { branch: FEATURE_BRANCH, files });
         if (!sent) return;
         git("push", "-q", "origin", FEATURE_BRANCH);
@@ -56,6 +65,18 @@ export function revertedWorld(w: FeatureWorld) {
       const [base, headSha] = [w.remoteGit("rev-parse", "main"), w.remoteGit("rev-parse", FEATURE_BRANCH)];
       const tree = w.remoteGit("merge-tree", "--write-tree", base, headSha).split("\n")[0]!;
       const mergeSha = onGithubMain(tree, "Ship it (#1)");
+      await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha, mergeSha }));
+      return mergeSha;
+    },
+
+    /** Someone uses "Rebase and merge" on GitHub: each commit of the branch again on main; the last of them. */
+    rebasedOnGithub: async (): Promise<string> => {
+      const headSha = w.remoteGit("rev-parse", FEATURE_BRANCH);
+      let mergeSha = "";
+      for (const c of w.remoteGit("rev-list", "--reverse", `main..${FEATURE_BRANCH}`).split("\n")) {
+        const tree = w.remoteGit("merge-tree", "--write-tree", `--merge-base=${c}^`, "main", c).split("\n")[0]!;
+        mergeSha = onGithubMain(tree, w.remoteGit("log", "-1", "--format=%s", c));
+      }
       await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha, mergeSha }));
       return mergeSha;
     },

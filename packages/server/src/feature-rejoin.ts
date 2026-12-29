@@ -26,6 +26,7 @@ import { REVERTED_TRAILER } from "./feature-landing.ts";
 import { needLanded, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { backRef, type FeatureReverts } from "./feature-reverted.ts";
+import { undone } from "./feature-undone.ts";
 import { failed } from "./git-run.ts";
 import { githubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -48,6 +49,13 @@ export interface FeatureRejoinDeps {
 /** What names each file that conflicted in the message of the commit made for the Dev Lead: with marks in it, or not. */
 const CONFLICT_TRAILER = "Conflict-in: ";
 const KEPT_TRAILER = "Kept-in: ";
+
+/** Whether `text` names `file` itself, not another file whose name has it as a part. */
+const names = (text: string, file: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}_./-])${file.replace(/[\\^$.|?*+()[\]{}/]/g, "\\$&")}(?![\\p{L}\\p{N}_/-]|\\.[\\p{L}\\p{N}])`,
+    "u",
+  ).test(text);
 
 /** The id of the card whose file is at `path`. */
 const idOf = (path: string) => idFromFileName(path.slice(CARDS_DIR.length + 1)) ?? "";
@@ -106,36 +114,14 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     const [conflicts, kept] = [named(CONFLICT_TRAILER), named(KEPT_TRAILER)];
     if (made === tip) return [...conflicts, ...kept];
     const left = await marked(top, tip, conflicts);
-    const later = ["rev-list", "-1", "--ancestry-path", `${made}..${tip}`];
+    if (kept.length === 0) return left;
+    const later = ["--ancestry-path", `${made}..${tip}`];
+    const says = (await git.must(top, ["log", "--format=%B", ...later])).stdout;
     for (const file of kept) {
-      const says = await git.must(top, [...later, "--fixed-strings", `--grep=${file}`]);
-      const changes = await git.must(top, ["--literal-pathspecs", ...later, "--", file]);
-      if (`${says.stdout}${changes.stdout}`.trim() === "") left.push(file);
+      const changes = await git.must(top, ["--literal-pathspecs", "rev-list", "-1", ...later, "--", file]);
+      if (!names(says, file) && changes.stdout.trim() === "") left.push(file);
     }
     return left;
-  }
-
-  /** Whether `look`'s branch took out again what the commit `made` brought: by a revert of it, or file by file. */
-  async function undone({ top, tip }: FeatureLook, made: string): Promise<boolean> {
-    const log = (await git.must(top, ["log", "--format=%H %P%n%B%x00", `${made}..${tip}`])).stdout;
-    const reverted = new Set<string>();
-    // The newest first: a revert that was itself reverted takes nothing out.
-    for (const commit of log.split("\0").map((c) => c.trim())) {
-      const [ids = "", ...body] = commit.split("\n");
-      const [id = "", ...parents] = ids.trim().split(" ");
-      if (!reverted.has(id))
-        for (const [, was = ""] of body.join("\n").matchAll(/This reverts commit ([0-9a-f]{40,64})/g))
-          reverted.add(was);
-      // The merge that took it into the branch was.
-      else if (parents.length > 1 && parents.includes(made)) return true;
-    }
-    if (reverted.has(made)) return true;
-    const changed = async (to: string) =>
-      (await git.must(top, ["diff-tree", "-r", "--name-only", "--no-renames", "-z", `${made}^1`, to])).stdout
-        .split("\0")
-        .filter((f) => f !== "" && !f.startsWith(`${CARDS_DIR}/`));
-    const [brought, left] = [await changed(made), new Set(await changed(tip))];
-    return brought.length > 0 && !brought.some((f) => left.has(f));
   }
 
   /** `bringBack` with the branch and the base read fresh, in the lane. */
@@ -158,7 +144,7 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     const search = ["rev-list", "-1", `--grep=^${REVERTED_TRAILER}${gone.merge}`, `${main}..${tip}`];
     const made = (await git.must(top, search)).stdout.trim();
     if (made !== "") {
-      if (await undone(look, made)) throw new ApiError(m.bringBackUndone(branch));
+      if (await undone(git, look, made)) throw new ApiError(m.bringBackUndone(branch));
       const left = await unresolved(look, made);
       if (left.length > 0) throw conflicting(left);
       return made;

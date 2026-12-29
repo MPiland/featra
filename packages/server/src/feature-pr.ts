@@ -167,8 +167,9 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   /** The commits of feature `look`'s PR, once it was read as merged into the base; else null. */
   const mergedAs = (dir: string, { card }: FeatureLook) => lastOf(dir, card.id, card.pr)?.merged ?? null;
 
+  // With what Create PR brought back taken out, its new PR is there: only the merge says so.
   const keepGone = (dir: string, { card }: FeatureLook, by: Reverted | null) =>
-    by ? gone.set(keyOf(dir, card.id), by) : gone.delete(keyOf(dir, card.id));
+    by && !by.undone ? gone.set(keyOf(dir, card.id), by) : gone.delete(keyOf(dir, card.id));
 
   /** Where feature `look`'s PR, just read as `pr`, stands for its base; kept for the card when it went elsewhere. */
   async function landing(dir: string, look: FeatureLook, remote: string, pr: FoundPr): Promise<Landing> {

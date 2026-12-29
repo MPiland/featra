@@ -199,7 +199,7 @@ describe("Merge to main waits (AC3, AC4)", () => {
     expect(block(false, true)).toBe(sure + next);
     expect(block(false, false)).toBe(sure + byHand);
     expect(block(true, true)).toBe(likely + next);
-    expect(featureMergeBlock(all)).toBe(likely + byHand);
+    expect(featureMergeBlock(all)).toBe(`${likely}${byHand} If it didn't, set the card to Done.`);
     expect(mergeStateOf(all).mergeable).toBe(false);
   });
 

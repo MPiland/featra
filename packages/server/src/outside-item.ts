@@ -121,7 +121,10 @@ export function seenOf(scan: Scan | null) {
   const { paths, trees, branches } = scan.collected.git;
   const stories: Record<string, { pr: string | null; merged: boolean; cancelled: boolean } | undefined> = {};
   for (const { card, ownerUnread } of scan.resolution.cards)
-    if ((card.type === "story" || card.type === "feature") && !ownerUnread)
-      stories[card.id] = { pr: card.pr, merged: isMerged(card), cancelled: card.status === CANCELLED };
+    if ((card.type === "story" || card.type === "feature") && !ownerUnread) {
+      // The user can set a feature to Done by hand, which leaves no merge on its card (BUG-124).
+      const merged = isMerged(card) || (card.type === "feature" && card.status === "done");
+      stories[card.id] = { pr: card.pr, merged, cancelled: card.status === CANCELLED };
+    }
   return { common: paths.common, trees, branches: branches.map((b) => b.name), stories };
 }

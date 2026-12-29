@@ -77,6 +77,11 @@ main before Featra next reads the pull request. The feature stays active, no rea
   send less than the whole feature when the revert got into the branch before Featra saw it. Main's history of the
   feature's card now tells what it had. Where that can't be told, Create PR and Approve refuse and say what to do. The tests
   in `revert-judge.test.ts`, `feature-reverts-kept.test.ts` and `feature-rejoin-whole.test.ts` failed before that.
+- The fourth review found a false Done after a restart, Merge refused for good after GitHub's "Rebase and merge", a healthy
+  feature that seemed reverted because one file was gone, and a merge that deleted main's files after the prepared commit
+  was reverted. Each has a test that failed first, in `feature-reverts-kept.test.ts`, `feature-rejoin-whole.test.ts` and
+  `feature-reverts-doubt.test.ts`. `feature-not-reverted.test.ts` follows the way out that the reason names, setting the card
+  to Done. That showed that its Inbox item stayed, which is fixed too.
 - When files conflict, the Dev Lead resolves them in a merge that Featra prepared. The test does what the notice says.
 - **Limits:** without GitHub there is no Create PR, so the revert is reverted by hand; there, reverting a merge that Featra
   made opens a Done feature again. After more than 20 later commits to the feature's files, Featra doesn't say "reverted"

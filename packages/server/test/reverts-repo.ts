@@ -40,6 +40,8 @@ export function revertsRepo() {
       if (!look) throw new Error("FEAT-1 isn't in progress.");
       return look;
     },
+    /** Featra starts again: only what is in files is known. */
+    restart: () => void (r.reverts = createFeatureReverts(r.mergeGit, (line) => void r.logs.push(line))),
     /** How the base reverted FEAT-1, as a read of it says and remembers. */
     of: async (pr: MergedInto | null = null, remote: string | null = null) =>
       r.reverts.of(await r.look(), remote, pr, remote !== null),
@@ -69,7 +71,7 @@ export function revertsRepo() {
     repo.git(repo.main, "checkout", "-q", "--detach");
     r.logs = [];
     r.mergeGit = createMergeGit("git");
-    r.reverts = createFeatureReverts(r.mergeGit, (line) => void r.logs.push(line));
+    r.restart();
     scanner = createScanner(createRepoGit(), { reverts: { here: (at, main) => r.reverts.here(at, main) } });
   });
   afterEach(async () => {

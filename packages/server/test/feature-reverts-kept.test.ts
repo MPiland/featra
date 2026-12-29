@@ -107,6 +107,23 @@ async function reverted() {
 }
 
 describe("what is remembered", () => {
+  it.each(["merged", "squash-merged"])(
+    "holds after a restart, with main's own file like one of the feature's: %s",
+    async (how) => {
+      const head = r.started({ "new.txt": "n\nq\nr\n" });
+      r.commit({ branch: "main", files: { "own2.txt": "p\nq\nr\n" } });
+      const parents = [r.git("rev-parse", "main"), ...(how === "merged" ? [head] : [])];
+      const merge = r.commit({ branch: "main", parents, files: { "new.txt": "n\nq\nr\n", ...cardAt("active") } });
+      const words = 'Revert "Ship it (#1)"\n\nReverts acme/app#1';
+      r.commit({ branch: "main", files: { "new.txt": null, ...cardAt("approved") }, message: words });
+      const found = { merge, head, seems: false };
+      expect(await r.of({ merge, head })).toEqual(found);
+      r.restart();
+      expect(await r.of({ merge, head })).toEqual(found);
+      expect(r.recorded()).toEqual({ ...found, branch: BRANCH });
+    },
+  );
+
   it("goes once main brings the work back, also when it changed a line since, with the commit kept", async () => {
     await reverted();
     r.commit({ branch: "main", files: { ...WORK, ...cardAt("active") } });

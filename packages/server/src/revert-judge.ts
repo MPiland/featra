@@ -9,6 +9,7 @@
  */
 import { CARDS_DIR, errorMessage } from "@featra/work-format";
 import { failed, type GitOptions, type Run } from "./git-run.ts";
+import { createRevertDoubt } from "./revert-doubt.ts";
 import { remembering } from "./remembering.ts";
 
 /** What was merged: its `head`, the commit `merge` that put it on the base, where that is known, and its branch's `tip`. */
@@ -25,6 +26,8 @@ export interface Reverted {
   head: string;
   /** What the base had of the feature can't be told, so Create PR can't bring it back: only a commit on the base can. */
   unsure?: true;
+  /** Create PR brought it back, and the branch took that out again since: merging it would delete the base's files. */
+  undone?: true;
 }
 
 /** A merge's tree, and the files outside the cards that conflict in it, which hold git's conflict marks there. */
@@ -205,7 +208,9 @@ export function createRevertJudge(
     // As they all were just before the merge: whatever a merge makes of a file renamed or binary, it was taken out.
     const was = own[at] ? await before(top, own[at], work, base, head) : null;
     const same = was !== null && !(await changed(top, was, main)).some((f) => mine.has(f));
-    const has = await presence(hasKey(merge, landed, main), async () => !same && hasWork(top, base, landed, main));
+    const key = hasKey(merge, landed, main);
+    // Also when `still` asked first and got no clear answer, as with a file that git takes for one of the feature's.
+    const has = same ? presence.know(key, false) : await presence(key, () => hasWork(top, base, landed, main));
     if (has === true) return null;
     const reverted = has === false || (await likely(top, base, landed, merge, later, main));
     return reverted === true ? { seems: has === null, merge, head } : reverted === false ? null : reverted;
@@ -241,6 +246,14 @@ export function createRevertJudge(
     return undefined;
   }
 
+  const doubted = createRevertDoubt({
+    must,
+    changed,
+    since: async (top, from, main) => (await stepsOf(top, from, main)).flatMap((s) => s.files),
+    has: (top, without, work, at) => hasWork(top, without, { head: work, tip: work }, at),
+    looks: REVERT_LOOKS,
+  });
+
   const forked = (top: string, { merge, head }: Pick<Reverted, "merge" | "head">) => baseOf(top, head, `${merge}^1`);
 
   return {
@@ -267,17 +280,14 @@ export function createRevertJudge(
 
     /**
      * How `main` reverted `had`, which its history says it got, up to the commit `to` where that is known. When that
-     * isn't clear, it is `unsure` once a file is in `main` as it was before: something took that out. Of a commit that
-     * only changed cards, as the first of a rebase, every file that the base changed since counts.
+     * isn't clear, it is `unsure` once something says that it may have (revert-doubt.ts).
      */
     async lost(top: string, had: Reverted, tip: string, to: string | null, main: string): Promise<Reverted | null> {
       const { merge, head } = had;
       const found = had.unsure ? undefined : await ask(top, { merge, head, tip }, main);
       if (found !== undefined) return found;
-      const own = await changed(top, `${merge}^1`, to ?? merge);
-      const files = own.length || to ? own : (await stepsOf(top, merge, main)).flatMap((s) => s.files);
-      const differ = new Set(await changed(top, `${merge}^1`, main));
-      return files.some((f) => !differ.has(f)) ? { merge, head, seems: true, unsure: true } : null;
+      const doubt = await doubted(top, { merge, to: to ?? (had.unsure ? null : merge), tip, main });
+      return doubt ? { merge, head, seems: true, unsure: true } : null;
     },
     /**
      * `main` and the branch at `tip` brought together with the whole feature in them. A plain merge of a base that has

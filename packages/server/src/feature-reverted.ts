@@ -9,6 +9,7 @@
 import { CANCELLED, errorMessage, parseCard } from "@featra/work-format";
 import { lastWork, REVERTED_TRAILER, type Landing } from "./feature-landing.ts";
 import type { FeatureLook } from "./feature-look.ts";
+import { undone } from "./feature-undone.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { cardOn } from "./merge-settle.ts";
 import { createRevertJudge, type Joined, type Landed, type Reverted } from "./revert-judge.ts";
@@ -46,6 +47,7 @@ export function createFeatureReverts(git: MergeGit, log: (message: string) => vo
   const judge = createRevertJudge(git.git, log);
   const records = createRevertRecords(log);
   const came = remembering<Reverted | null>();
+  const tookBack = remembering<boolean>();
 
   /**
    * Changes what is remembered of feature `id`, in the repository at `top`; a file that can't be read is logged. With
@@ -156,15 +158,21 @@ export function createFeatureReverts(git: MergeGit, log: (message: string) => vo
     mains: string[],
     sent: boolean,
   ): Promise<Reverted | null> {
-    if (record && !(record.back && (await git.isAncestor(at.top, record.back, at.tip))))
-      return stands(at, record, mains);
+    const { top, tip } = at;
+    const back = record?.back && (await git.isAncestor(top, record.back, tip)) ? record.back : null;
+    if (record && back === null) return stands(at, record, mains);
+    if (record && back !== null && (await tookBack(`${back} ${tip}`, () => undone(git, at, back)))) {
+      const found = await stands(at, record, mains);
+      const merged = await Promise.all(mains.map((main) => git.isAncestor(top, back, main)));
+      return found && { ...found, ...(merged.includes(true) ? {} : { undone: true as const }) };
+    }
     const work = await landed();
     for (const main of mains) {
       const found = await judge.of(at.top, work, main);
       if (found) return found;
     }
-    // GitHub says which merge it is: there is no other to look for.
-    return work.merge ? null : forgotten(at, mains, sent);
+    // GitHub says which merge it is, or the record had an earlier one that is back: there is no other to look for.
+    return work.merge || back !== null ? null : forgotten(at, mains, sent);
   }
   /** What was merged of feature `look`: its PR's commits, `pr`, else its branch's own work. */
   const landedOf = (look: FeatureLook, pr: MergedInto | null) => async (): Promise<Landed> => ({

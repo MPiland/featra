@@ -149,7 +149,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     const key = keyOf(dir, card.id);
     const create = use && !at.unsure;
     const why = PR_STAGE_COPY.featureReverted(base, at.seems, create);
-    if (card.pr)
+    if (card.pr && !at.undone)
       await sayLacks(look, dir, card.pr, { notes: [why], kind: OUTSIDE_COPY.reverted(card.id, base, at.seems) });
     const summary = revertedNotice(base, at.seems, create);
     await reverts.tellOnce(look, () => read.tell(dir, look, { outcome: "reverted", summary }));

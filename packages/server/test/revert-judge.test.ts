@@ -96,6 +96,15 @@ describe("what the base's files say", () => {
     expect(await of({ head, merge }, main)).toEqual({ seems: false, merge, head });
   });
 
+  it("is as sure when asked first whether main still lacks it", async () => {
+    const { base, first: head } = alike();
+    const merge = commit([base, head], { "new.txt": "n\nq\nr\n" });
+    const main = commit([merge], { "new.txt": null });
+    const sure = { seems: false, merge, head };
+    expect(await j.judge.still(j.dir, { ...sure, seems: false }, head, main)).toEqual(sure);
+    expect(await of({ head, merge }, main)).toEqual(sure);
+  });
+
   it("is no revert of a rebased feature when only its last commit is taken out", async () => {
     const { base, first } = alike();
     const head = commit([first], { "b.txt": "b\n" });

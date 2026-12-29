@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { FEATURE_END_MESSAGES, revertedNotice } from "@featra/work-format";
-import { featureWorld } from "./feature-end-world.ts";
+import { cardViewIn, createCardActions } from "../src/card-actions.ts";
+import { card } from "./card-repo.ts";
+import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
 import { ID, revertedWorld } from "./feature-reverted-world.ts";
 
 const w = featureWorld();
@@ -76,5 +78,49 @@ describe("what isn't a revert", () => {
     await w.poll();
     expect(blocked() ?? "").not.toMatch(/reverted/);
     expect(w.logs.filter((l) => /Couldn't tell whether .* reverted .*git is out of order/.test(l))).toHaveLength(1);
+  });
+});
+
+describe.each(["rebased", "fast-forwarded"])("a finished feature that someone %s onto main by hand", (how) => {
+  it("is Done once the user does what the reason says, when main didn't revert it", async () => {
+    await w.repo.write(r.dir(), card(ID, "feature", null, "approved", { title: "Ship it" }));
+    w.repo.commit(r.dir(), "approved");
+    await r.begin({
+      accepted: false,
+      startOnly: true,
+      ...(how === "rebased" ? {} : { yaml: "openFeaturePrs: false\n" }),
+    });
+    await r.inBranch((run) => {
+      const tip = run("rev-parse", "HEAD").trim();
+      const from = run("merge-base", "main", tip).trim();
+      if (how === "rebased") {
+        run("checkout", "-q", "--detach", "main");
+        run("commit", "-q", "--allow-empty", "-m", "Main's own");
+        run("cherry-pick", `${from}..${tip}`);
+      } else run("checkout", "-q", "--detach");
+      // Main took the feature's files out in other words: maybe on purpose, so Featra can't tell.
+      run("push", "-q", "origin", "HEAD:main");
+      run("rm", "-q", "feature.txt", "more.txt");
+      run("commit", "-q", "-m", "Move them to another repository");
+      run("push", "-q", "origin", "HEAD:main");
+    });
+    r.git("pull", "-q", "--ff-only", "origin", "main");
+    await w.poll();
+    const why = m.reverted("main", true, false);
+    expect(why).toMatch(/If it didn't, .*set the card to Done\.$/);
+    expect(blocked()).toBe(why);
+    await expect(w.features.approve(r.dir(), ID)).rejects.toThrow(why);
+    const cards = createCardActions({ scan: w.watches.scan, now: w.clock.now });
+    const set = () => cards.update(r.dir(), ID, { field: "status", from: "active", to: "done" });
+    // Its card says where it can be edited.
+    expect(await set()).toMatchObject({ error: expect.stringContaining(`Switch the project to ${FEATURE_BRANCH}`) });
+    r.git("switch", "-q", FEATURE_BRANCH);
+    await w.poll();
+    expect(await set()).toMatchObject({ ok: true });
+    await w.poll();
+    const shown = cardViewIn(await w.watches.scan(r.dir()), ID, undefined, w.features.prState(r.dir(), ID));
+    expect(shown).toMatchObject({ status: "done" });
+    expect(shown?.prState?.stageNote).toBeUndefined();
+    expect(r.items()).toEqual([]);
   });
 });

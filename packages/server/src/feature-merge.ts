@@ -93,8 +93,10 @@ const notForBase = (at: { pr: "retargeted" | "elsewhere"; into: string }, base: 
 };
 
 /** A merge refused because the base reverted feature `look` (BUG-124). */
-const revertedRefusal = ({ base }: FeatureLook, { seems, unsure }: Reverted) =>
-  new ApiError(FEATURE_END_MESSAGES.reverted(base, seems, !unsure));
+const revertedRefusal = ({ base, branch }: FeatureLook, { seems, unsure, undone }: Reverted) => {
+  const m = FEATURE_END_MESSAGES;
+  return new ApiError(undone ? m.bringBackUndone(branch) : m.reverted(base, seems, !unsure));
+};
 
 /** Whether only the checks stop the merge `facts` are of: as passed, nothing else would. */
 const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, checks: "passed" }).mergeable;

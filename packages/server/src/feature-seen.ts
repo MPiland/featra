@@ -51,7 +51,9 @@ export const landingFacts = (
   conflicts: false,
   pr: at.pr,
   ...("into" in at ? { prInto: at.into } : {}),
-  ...(at.pr === "reverted" ? { revert: { seems: at.seems, create: create && !at.unsure } } : {}),
+  ...(at.pr === "reverted"
+    ? { revert: { seems: at.seems, create: create && !at.unsure, ...(at.undone ? { undone: true } : {}) } }
+    : {}),
   remoteAhead: false,
   baseBusy: false,
   checks: at.pr === "landed" ? "passed" : "pending",

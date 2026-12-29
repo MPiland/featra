@@ -22,7 +22,8 @@ export const PR_STAGE_COPY = {
   /** `base` reverted the feature after its merge, or `seems` to have (BUG-124); `create`: Create PR is offered. */
   featureReverted: (base: string, seems: boolean, create: boolean) =>
     (seems ? `${base} seems to have reverted this feature.` : `${base} reverted this feature after it was merged.`) +
-    (create ? " Create PR brings it back." : ` To bring it back, revert that on ${base}.`),
+    (create ? " Create PR brings it back." : ` To bring it back, revert that on ${base}.`) +
+    (seems && !create ? ` If it didn't, set the card to Done.` : ""),
   closedUnmerged: "The PR was closed without merging.",
   closedMerged: "The PR was closed; the story was merged in Featra.",
   openCancelled: "The story is cancelled, but its PR is still open.",

@@ -77,7 +77,7 @@ describe("the commit that brings the feature back", () => {
     const told = w.notices.filter((n) => n.notice.outcome === "behind main").map((n) => n.notice.summary);
     expect(told.at(-1)).toBe(bringBackNotice("", backRef(ID), [{ files: "old.txt, older.txt", of: "main" }]));
     await r.inBranch((run) => void run("merge", "-q", backRef(ID)));
-    onBranch({ "late.txt": "late\n" });
+    onBranch({ "late.txt": "late\n" }, "Change bold.txt, old.txt.bak and src/older.txt");
     await w.settle();
     await expect(r.createPr()).rejects.toThrow(both);
     onBranch({ "old.txt": null });
@@ -117,4 +117,68 @@ describe("the commit that brings the feature back", () => {
     expect(await r.prs()).toHaveLength(2);
     expect(r.files(w.remote, FEATURE_BRANCH)).toEqual(["feature.txt", "main.txt", "more.txt"]);
   });
+});
+
+/**
+ * The new PR is open with CI passing, and the Dev Lead reverted the commit that brought the feature back: against the
+ * branch, which takes out main's files, or against `main`, which takes out the feature's.
+ */
+async function takenOut(from: "branch" | "main"): Promise<string> {
+  await r.begin();
+  await r.reverted();
+  r.commitOnGithub("main.txt", "main's own\n");
+  await w.poll();
+  await r.createPr();
+  const made = r.git("rev-list", "-1", `--grep=^${REVERTED_TRAILER}`, FEATURE_BRANCH);
+  await r.inBranch((run) => void run("revert", "--no-edit", "-X", "ours", "-m", from === "branch" ? "1" : "2", made));
+  await r.pass();
+  await w.settle();
+  await w.poll();
+  return w.tip(FEATURE_BRANCH);
+}
+
+describe("a branch that took the feature out again once its new PR is open", () => {
+  it("isn't merged, as that would delete main's files, until that is reverted", async () => {
+    const revert = await takenOut("branch");
+    expect(r.blocked()).toBe(m.bringBackUndone(FEATURE_BRANCH));
+    await expect(r.merge()).rejects.toThrow(m.bringBackUndone(FEATURE_BRANCH));
+    expect(r.files(w.remote, "main")).toEqual(["main.txt"]);
+    await r.inBranch((run) => void run("revert", "--no-edit", "-X", "ours", revert));
+    await w.settle();
+    await w.poll();
+    await r.pass();
+    await w.poll();
+    await r.merge();
+    expect(w.onMain().status).toBe("done");
+    expect(r.files(r.dir(), "main")).toEqual(["feature.txt", "main.txt", "more.txt"]);
+  });
+
+  it("isn't Done when someone merges it on GitHub all the same", async () => {
+    await takenOut("main");
+    r.git("push", "-q", "origin", FEATURE_BRANCH);
+    await w.mergedOnGithub(1);
+    await w.poll();
+    r.stillOpen();
+    expect(r.blocked()).toBe(m.reverted("main", false, true));
+  });
+});
+
+it("is sent and merged after GitHub's Rebase and merge, whose first commit has only the card", async () => {
+  await w.repo.write(r.dir(), card("FEAT-1", "feature", null, "approved", { title: "Ship it" }));
+  w.repo.commit(r.dir(), "approved");
+  await r.begin({ startOnly: true });
+  const before = w.remoteGit("rev-parse", "main");
+  await r.rebasedOnGithub();
+  r.onGithubMain(before, 'Revert "Ship it (#1)"\n\nReverts acme/app#1');
+  await w.poll();
+  expect(r.blocked()).toBe(m.reverted("main", false, true));
+  await r.createPr();
+  expect(w.onFeature().pr).toBe(PR2);
+  await r.pass();
+  await w.poll();
+  expect(r.blocked()).toBeNull();
+  expect(w.features.prState(r.dir(), ID)).not.toHaveProperty("reverted");
+  await r.merge();
+  expect(w.onMain().status).toBe("done");
+  expect(r.files(r.dir(), "main")).toEqual(["feature.txt", "more.txt"]);
 });
