@@ -170,7 +170,7 @@ export function prWorld({
         ending: w.ending,
         limits,
         lane: w.prLane,
-        onMerged: async (dir, id, pr) => w.onMerged?.(dir, id, pr),
+        onMerged: async (...merged) => w.onMerged?.(...merged),
         ...deps,
       });
     w.prs = watchPrs();

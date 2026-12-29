@@ -1,0 +1,57 @@
+---
+id: BUG-133
+type: bug
+title: "A story merged on GitHub without passing checks can never be finished"
+status: New
+parent: null
+order: 0
+origin: bug
+role: null
+agent: null
+model: null
+reasoning: null
+sessions: []
+branch: null
+pr: null
+created: 2026-12-29T15:51:29Z
+history:
+  - at: 2026-12-29T15:51:29Z
+    field: status
+    from: null
+    to: New
+    by: dev-lead
+---
+
+## Description
+
+**Medium priority.** An accepted story whose PR was merged on GitHub stays in Acceptance, and its feature can't finish,
+when its checks failed or can't run any more. It happens in two ways:
+
+- **Checks run on this computer:** the story was accepted and its PR merged before the local checks passed. Its folder is
+  removed with the merge, so they have nowhere to run.
+- **Checks run in CI:** the PR was merged though a check failed, or none ran.
+
+## Acceptance criteria
+
+The user chose "Mark done anyway" (decisions.md, 2026-12-29).
+
+- [ ] The card of a story that is accepted and merged, but not Verified because its checks failed or can't run any more,
+  says why it isn't Verified and offers Mark done anyway, with checks in CI and on this computer
+- [ ] After one confirmation by the user, the story becomes Done and its feature can finish
+- [ ] Only the user can do it: no agent, and never Featra by itself
+- [ ] The story keeps showing Not verified, and its history says who decided it and why it wasn't Verified
+- [ ] It isn't offered while the checks still run or while GitHub just hasn't been read: such a story becomes Done by
+  itself once CI has passed
+- [ ] When CI passes for the merged commit later, the story becomes Verified as usual
+- [ ] A regression test fails before the fix, and a journey test goes through the whole flow
+
+## Tasks
+
+## Notes
+
+- **Steps, local checks:** set checks to run on this computer. Accept a story before its checks have passed, then merge
+  its PR on GitHub. The story is merged and accepted, and stays in Acceptance, also after a restart.
+- **Ways on today, after a failed check in CI:** re-run the check on GitHub; once it passes, the story becomes Done by
+  itself. Or check out the feature's branch and set the story to Cancelled, which is misleading, as its work stays in the
+  feature. Abandon isn't possible, as the story is merged.
+- Found while fixing BUG-131, and older than it.

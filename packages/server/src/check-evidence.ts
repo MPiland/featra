@@ -11,6 +11,7 @@ import {
   bugChecksApply,
   checksApply,
   evidenceState,
+  isMerged,
   checksRecordedMessage,
   codeCommitArgs,
   laterCommitsArgs,
@@ -41,31 +42,74 @@ export interface EvidenceDeps {
   lane: CardLane;
   now: () => Date;
   gitCommand?: string;
+  /** Records it on a merged story too where no checkout has its feature's branch (BUG-131). */
+  git?: MergeGit;
+}
+
+/** How often a record is tried again when its branch moved, or was checked out, while it was written. */
+const TRIES = 3;
+
+/**
+ * Commits `change` of `owned`'s card, as its branch's tip has it, on that branch, which no checkout has:
+ * `<id>: checks recorded`, of its card alone. False when it can't be, or `change` answers null; "again" when the branch
+ * moved, was checked out, or was held meanwhile.
+ */
+async function recordOnBranch(
+  git: MergeGit,
+  scan: Scan,
+  owned: OwnedCard,
+  change: (card: Card) => Card | null,
+): Promise<boolean | "again"> {
+  const top = scan.collected.paths.top;
+  const branch = branchOf(scan, owned);
+  const tip = await git.commitOf(top, `refs/heads/${branch}`);
+  const shown = tip && (await git.git(top, ["show", `${tip}:${owned.path}`]));
+  if (!tip || !shown || shown.code !== 0) return false;
+  const card = parseCard(shown.stdout);
+  const next = change(card);
+  if (next === null) return false;
+  if (next === card) return true;
+  const input = { path: owned.path, text: serializeCard(next), message: checksRecordedMessage(card.id) };
+  // A held lock that outlasted the wait is tried again by the caller, as a branch that moved is (BUG-34).
+  const made = await busyAs(git.commitCardOn(top, branch, input, { parent: tip, bare: true }), "busy");
+  return made === "made" || made === "same" || (made === "missing" ? false : "again");
 }
 
 /**
  * Records `outcome` on story `id`; false when the story isn't in review (or isn't there), or `readAt`, the commit the
- * outcome was read for (its `head` unless given), isn't its branch's tip now, and nothing is written.
+ * outcome was read for (its `head` unless given), isn't its branch's tip now, and nothing is written. With `readAt`
+ * null it is of what was merged, so where the branch is doesn't matter.
  */
 export function recordEvidence(
-  { scan, lane, now, gitCommand }: EvidenceDeps,
+  { scan, lane, now, gitCommand, git }: EvidenceDeps,
   dir: string,
   id: string,
   outcome: CheckOutcome,
-  readAt: string | undefined = outcome.head,
+  readAt: string | null | undefined = outcome.head,
 ) {
   return lane.exclusive(async () => {
-    const current = await scan(dir);
-    const found = ownedIn(current, id);
-    const config = current?.collected.config;
-    if (!found?.root || !config || !checksApply(found.owned.card, config)) return false;
-    if (readAt) {
-      const tip = await branchTip(dir, found.owned.card.branch, { gitCommand });
-      if (tip !== null && tip !== readAt) return false;
+    for (let i = 0; i < TRIES; i++) {
+      const current = await scan(dir);
+      const found = ownedIn(current, id);
+      const config = current?.collected.config;
+      if (!current || !found || !config || !checksApply(found.owned.card, config)) return false;
+      const { card, owner, ownerUnread } = found.owned;
+      if (readAt) {
+        const tip = await branchTip(dir, card.branch, { gitCommand });
+        if (tip !== null && tip !== readAt) return false;
+      }
+      const change = (from: Card) => withCheckEvidence(from, config, outcome, "system", toIso(now()));
+      if (found.root) {
+        const next = change(card);
+        if (next !== card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
+        return true;
+      }
+      if (!git || !isMerged(card) || owner.kind !== "feature" || ownerUnread) return false;
+      const applies = (from: Card) => isMerged(from) && checksApply(from, config);
+      const done = await recordOnBranch(git, current, found.owned, (from) => (applies(from) ? change(from) : null));
+      if (done !== "again") return done;
     }
-    const next = withCheckEvidence(found.owned.card, config, outcome, "system", toIso(now()));
-    if (next !== found.owned.card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
-    return true;
+    return false;
   });
 }
 
@@ -136,9 +180,6 @@ export async function sameCodeCommits(git: MergeGit, top: string, own: string, r
   return same;
 }
 
-/** How often a bug's record is tried again when its branch moved, or was checked out, while it was written. */
-const TRIES = 3;
-
 /**
  * Records `outcome` on bug `id` (ADR 0068): written where its branch is checked out, else committed on the branch as
  * `<id>: checks recorded`, of its card alone. False, writing nothing, when it isn't in review, or `readAt` (its
@@ -174,21 +215,9 @@ export function recordBugEvidence(
         if (next !== found.owned.card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
         return true;
       }
-      // No checkout has the branch: the card as its tip has it, which the commit is made on.
-      const top = current.collected.paths.top;
-      const branch = branchOf(current, found.owned);
-      const tip = await git.commitOf(top, `refs/heads/${branch}`);
-      const shown = tip && (await git.git(top, ["show", `${tip}:${found.owned.path}`]));
-      if (!tip || !shown || shown.code !== 0) return false;
-      const card = parseCard(shown.stdout);
-      if (!applies(card)) return false;
-      const next = change(card, config);
-      if (next === card) return true;
-      const input = { path: found.owned.path, text: serializeCard(next), message: checksRecordedMessage(id) };
-      // A held lock that outlasted the wait is tried again here, as a branch that moved is (BUG-34).
-      const made = await busyAs(git.commitCardOn(top, branch, input, { parent: tip, bare: true }), "busy");
-      if (made === "made" || made === "same") return true;
-      if (made === "missing") return false;
+      const recorded = (card: Card) => (applies(card) ? change(card, config) : null);
+      const made = await recordOnBranch(git, current, found.owned, recorded);
+      if (made !== "again") return made;
     }
     return false;
   });

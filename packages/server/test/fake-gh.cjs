@@ -100,8 +100,11 @@ function mergedTree(pr) {
   return r.code === 0 ? r.out.split(/\r?\n/)[0] : null;
 }
 
+/** The PR's head commit. A closed or merged PR keeps the head it had then, whatever its branch is at since. */
+const headOf = (pr) => (pr.state === "OPEN" ? null : pr.headSha) ?? tipOf(pr.head) ?? undefined;
+
 /** The PR's checks: those of its head commit when they are kept per commit, else its own. */
-const checksOf = (pr) => (pr.checksAt ? (pr.checksAt[tipOf(pr.head) ?? ""] ?? []) : (pr.checks ?? []));
+const checksOf = (pr) => (pr.checksAt ? (pr.checksAt[headOf(pr) ?? ""] ?? []) : (pr.checks ?? []));
 
 const view = (pr) => ({
   number: pr.number,
@@ -109,10 +112,7 @@ const view = (pr) => ({
   state: pr.state,
   isDraft: pr.isDraft === true,
   statusCheckRollup: checksOf(pr),
-  // A closed or merged PR keeps the head it had then, whatever its branch is at since.
-  headRefOid: reached(state.headlessFrom)
-    ? undefined
-    : ((pr.state === "OPEN" ? null : pr.headSha) ?? tipOf(pr.head) ?? undefined),
+  headRefOid: reached(state.headlessFrom) ? undefined : headOf(pr),
   headRepository: { name: REPO },
   headRepositoryOwner: { login: pr.headOwner ?? OWNER },
   baseRefName: state.baseless ? undefined : pr.base,

@@ -54,6 +54,8 @@ export const PR_NOTES = {
   /** The PR closed with its branch: what Create PR does then. */
   goneAndClosed: (branch: string) =>
     `${branch} isn't on GitHub any more. Create PR sends it again and opens a new PR in place of the closed one.`,
+  /** Create PR was clicked for that and opened none, and Featra started again since (BUG-130). */
+  stillClosed: "Its PR is still closed on GitHub. Create PR opens a new one in its place.",
 } as const;
 
 /** `what` and the tool's own line, for what isn't a PR's note (closing one). */

@@ -21,8 +21,11 @@ import { headIsStale } from "./pr-ci.ts";
 import { keyOf } from "./story-prs-seen.ts";
 
 export interface CiProvenDeps extends CiReportDeps {
-  /** Writes evidence to the story's owner copy; false when nothing could be written (it left review, say). */
-  record: (dir: string, id: string, outcome: CheckOutcome) => Promise<boolean> | boolean;
+  /**
+   * Writes evidence to the story's owner copy; false when nothing could be written (it left review, say). `readAt` as
+   * `recordEvidence` has it.
+   */
+  record: (dir: string, id: string, outcome: CheckOutcome, readAt?: null) => Promise<boolean> | boolean;
 }
 
 /** What is known of a story's PR head: whether its report was read since its checks last finished, and its proof. */
@@ -82,7 +85,8 @@ export function createCiProven(deps: CiProvenDeps) {
       return a.passed && run ? { ac: a.ac, passed: a.passed, run } : a;
     });
     // Proof is recorded with the commit the report ran on (STORY-59): auto-merge merges only what is proven at its tip.
-    if (!(await deps.record(dir, card.id, { passed: null, acs: linked, head: pr.head }))) return dropped;
+    const at = pr.status.state === "merged" ? null : undefined;
+    if (!(await deps.record(dir, card.id, { passed: null, acs: linked, head: pr.head }, at))) return dropped;
     known.read = true;
     known.proof = proof;
     return true;

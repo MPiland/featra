@@ -60,4 +60,4 @@ when someone deleted that branch on GitHub.
 - **After the review:** Merge isn't offered while the closed PR waits for a new one, and a story abandoned and started again
   gets its PR, though its branch has the name of the one that was deleted.
 - **Limit:** when Create PR sent the branch but GitHub then refused the PR, Create PR stays offered only until Featra
-  restarts. After that the branch is on GitHub and the PR is closed, which looks like a PR the user closed (BUG-130).
+  restarts. After that the branch is on GitHub and the PR is closed, which looks like a PR the user closed. Fixed since, in BUG-130.

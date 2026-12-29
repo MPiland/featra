@@ -270,7 +270,7 @@ export function mergeWorld(platform?: Parameters<typeof prWorld>[0]): MergeWorld
       },
       log: (line) => m.logs.push(line),
     });
-    w.onMerged = (dir, id, pr) => m.merges.merged(dir, id, pr);
+    w.onMerged = (...merged) => m.merges.merged(...merged);
   };
 
   m.verified = async (status = "In Review", file = "work.txt") => {
