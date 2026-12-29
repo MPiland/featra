@@ -26,6 +26,8 @@ export interface OutsideLeft {
   folder: string;
   branch: string;
   notes: string[];
+  /** What the Inbox calls it, where that isn't a merge on GitHub (BUG-124). */
+  kind?: string;
   /**
    * It isn't settled yet: it waits for what is unfinished in its folder, for the feature's, which is missing, or, with
    * `pr`, for its feature to have the work.

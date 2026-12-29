@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { prBesideStage, PR_STAGE_COPY } from "../src/pr-stage.ts";
 import { readPr, withPrStatus } from "../src/prs.ts";
-import { buildCardView, CANCELLED, mergedStory, setStatus, type Card } from "../src/index.ts";
+import {
+  bringBackNotice,
+  buildCardView,
+  CANCELLED,
+  mergedStory,
+  NOTICE_SUMMARY_MAX,
+  revertedNotice,
+  setStatus,
+  type Card,
+} from "../src/index.ts";
 import { normalizeCardPr, type CardPr, type PrState, type PrStatus } from "../src/prs-types.ts";
 import type { WorkList } from "../src/work-list-types.ts";
 import { at, config, feature, story } from "./fixtures.ts";
@@ -106,8 +115,8 @@ function featurePr(status: "active" | "done", read: CardPr) {
   return buildCardView(source, true, { config, cards: [card] }, undefined, read).prState;
 }
 
-const noteOf = (status: "active" | "done", reverted: "sure" | "seems") =>
-  featurePr(status, { ...cardPr("merged"), create: true, reverted })?.stageNote;
+const noteOf = (status: "active" | "done", reverted: "sure" | "seems", create = true) =>
+  featurePr(status, { ...cardPr("merged"), create, reverted })?.stageNote;
 
 describe("a feature's card whose merge main reverted (BUG-124)", () => {
   it("reads the commit its merge put on that branch, once it is merged (BUG-124)", () => {
@@ -124,8 +133,26 @@ describe("a feature's card whose merge main reverted (BUG-124)", () => {
   });
 
   it("says so, and only that it seems so when that isn't certain", () => {
-    expect(noteOf("active", "sure")).toBe("main reverted this feature after it was merged.");
-    expect(noteOf("active", "seems")).toBe("main seems to have reverted this feature.");
+    const sure = "main reverted this feature after it was merged.";
+    expect(noteOf("active", "sure")).toBe(`${sure} Create PR brings it back.`);
+    expect(noteOf("active", "seems")).toBe("main seems to have reverted this feature. Create PR brings it back.");
+    expect(noteOf("active", "sure", false)).toBe(`${sure} To bring it back, revert that on main.`);
+  });
+
+  it("tells the Dev Lead of a revert in a notice that fits, and to leave bringing it back to the user (BUG-124)", () => {
+    expect(revertedNotice("main", false, true)).toContain("Don't merge main into its branch");
+    expect(revertedNotice("main", true, true)).toContain(
+      "Change nothing and don't merge main in until the user decides",
+    );
+    for (const seems of [true, false]) {
+      expect(revertedNotice("main", seems, true)).toContain("with Create PR.");
+      expect(revertedNotice("main", seems, false)).toContain("by reverting that on main.");
+      for (const create of [true, false])
+        expect(revertedNotice("main", seems, create).length).toBeLessThanOrEqual(NOTICE_SUMMARY_MAX);
+    }
+    expect(bringBackNotice("feature.txt, more.txt", "featra/back/FEAT-1").length).toBeLessThanOrEqual(
+      NOTICE_SUMMARY_MAX,
+    );
   });
 
   it("crosses the socket checked", () => {

@@ -7,6 +7,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   branchStateOf,
+  CANCELLED,
   CARDS_DIR,
   CONFIG_FILE,
   configOverrides,
@@ -25,6 +26,7 @@ import {
   type ProjectConfig,
 } from "@featra/work-format";
 import type { CardIndex } from "./card-index.ts";
+import type { FeatureReverts } from "./feature-reverted.ts";
 import { besideRemovals, type KeptCards } from "./kept-cards.ts";
 import type { BranchInfo, RepoGit, RepoPaths, WorktreeInfo } from "./repo-git.ts";
 
@@ -91,6 +93,8 @@ export interface CollectDeps {
   defaults?: ProjectConfig;
   /** Told the repository's paths once known, before git is asked anything else (BUG-44). */
   onPaths?: (paths: RepoPaths) => void | Promise<void>;
+  /** Tells whether the base reverted a feature (BUG-124); without it, none counts as reverted. */
+  reverts?: Pick<FeatureReverts, "here"> | undefined;
 }
 
 /** One location to read: from disk with what its HEAD has, or the card files of a commit. */
@@ -113,7 +117,7 @@ export interface GitState {
   sources: Source[];
 }
 
-async function readGit(paths: RepoPaths, baseBranch: string, { git, index }: CollectDeps): Promise<GitState> {
+async function readGit(paths: RepoPaths, baseBranch: string, { git, index, reverts }: CollectDeps): Promise<GitState> {
   const { top } = paths;
   const idx = index(paths);
   const [trees, branches] = await Promise.all([git.worktrees(top), git.branches(top, baseBranch)]);
@@ -137,17 +141,14 @@ async function readGit(paths: RepoPaths, baseBranch: string, { git, index }: Col
   const revs = [...new Set(plan.flatMap((p) => (p.rev ? [p.rev] : [])))];
   const committed = await git.committedCards(top, revs, (shas, load) => idx.blobs(shas, load));
   // A feature the base has, and doesn't have as Done: one it reverted is its branch's again, with the Accept (BUG-124).
-  const onBase = new Map(
-    ((baseTip && committed.get(baseTip.head)) || []).map((f) => [
-      idFromFileName(f.path.slice(CARDS_DIR.length + 1)),
-      f,
-    ]),
-  );
-  for (const b of branches) {
-    const card = onBase.get(featureIdOfBranch(b.name));
-    if (!baseTip || !b.inBase || !card || treeOf(b.name) || b.head === baseTip.head) continue;
-    if (parsed({ kind: "main" }, card.path, card.text, false, false).card?.status !== "active") continue;
-    if (await git.reverted(top, b.head, baseTip.head, card.path)) b.inBase = false;
+  const onBase = (baseTip && committed.get(baseTip.head)) || [];
+  for (const b of reverts && baseTip ? branches.filter((x) => x.inBase && !treeOf(x.name)) : []) {
+    const id = featureIdOfBranch(b.name);
+    const file = onBase.find((f) => idFromFileName(f.path.slice(CARDS_DIR.length + 1)) === id);
+    const card = file && parsed({ kind: "main" }, file.path, file.text, false, false).card;
+    if (!id || !baseTip || !card || card.status === "done" || card.status === CANCELLED) continue;
+    if (await reverts?.here({ common: paths.common, top, id, branch: b.name, tip: b.head }, baseTip.head))
+      b.inBase = false;
   }
   const sources = plan.map(({ location, tree, rev }): Source => {
     const files = (rev && committed.get(rev)) || [];

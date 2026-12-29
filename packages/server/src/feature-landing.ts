@@ -2,7 +2,6 @@
  * Where a feature's PR stands for the base it is for (BUG-113): someone can change the PR's own base on GitHub, so
  * merged there isn't merged into main. What counts then is whether main has the feature's work, however it got there.
  */
-import { broughtBack } from "@featra/work-format";
 import type { FeatureLook } from "./feature-look.ts";
 import type { FoundPr } from "./github-prs.ts";
 import type { MergeGit } from "./merge-git.ts";
@@ -30,14 +29,13 @@ export const REVERTED_TRAILER = "Reverted-merge: ";
 
 /**
  * The last commit of the feature's work: its branch's last that changes anything but the feature's own card, as the
- * Accept of an Approve that was refused does; its branch's last when git can't tell.
+ * Accept of an Approve that was refused does; its branch's last when git can't tell. The commit that brought the work
+ * back after a revert may change no file of its branch, and is work all the same (BUG-124).
  */
-export async function lastWork(git: MergeGit, { top, tip, path, card }: FeatureLook): Promise<string> {
+export async function lastWork(git: MergeGit, { top, tip, path, base }: FeatureLook): Promise<string> {
   const newest = async (args: string[]) => (await git.git(top, ["rev-list", "-1", tip, ...args])).stdout.trim();
   const last = (await newest(["--", ".", `:(top,exclude,literal)${path}`])) || tip;
-  if (!broughtBack(card)) return last;
-  // The commit that brought the work back may change no file of its branch, and is work all the same (BUG-124).
-  const back = await newest([`--grep=^${REVERTED_TRAILER}`]);
+  const back = await newest([`--grep=^${REVERTED_TRAILER}`, "--not", `refs/heads/${base}`]);
   return back && !(await git.isAncestor(top, back, last)) ? back : last;
 }
 

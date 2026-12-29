@@ -201,6 +201,7 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       if (pushed.code !== 0) log(`${look.branch} couldn't be pushed: ${pushed.stderr.trim()}`);
     },
 
+    tell,
     tellOnce,
     sayOnce,
 

@@ -15,7 +15,7 @@ import { uxShot } from "./ux-shot.ts";
 test("A feature that main reverted stays open and says so, and Create PR brings the whole feature back", async () => {
   const { app, page, repo, remote, gh, dispose } = await finishedFeature();
   const onMain = () => parseCard(git(repo, "show", `main:${FEATURE_CARD}`));
-  const said = PR_STAGE_COPY.featureReverted("main", false);
+  const said = PR_STAGE_COPY.featureReverted("main", false, true);
   /** The window regains focus, so the app reads GitHub again. */
   const refocus = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
   try {
@@ -42,11 +42,11 @@ test("A feature that main reverted stays open and says so, and Create PR brings 
 
     await openView(page, "Inbox");
     await expect(page.getByText(said)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(OUTSIDE_COPY.elsewhereNext)).toBeVisible();
+    await expect(page.getByText(OUTSIDE_COPY.reverted("FEAT-2", "main", false))).toBeVisible();
     await uxShot(page, "feat9-inbox-reverted");
 
-    await openView(page, "Work");
-    await page.getByRole("button", { name: "Open FEAT-2" }).click();
+    // The item leads to the card, which has what to do next.
+    await page.getByRole("button", { name: OUTSIDE_COPY.openCardOf("FEAT-2") }).click();
     const card = page.getByRole("complementary", { name: "FEAT-2 card" });
     const section = card.getByRole("region", { name: "PR" });
     await expect(section).toContainText(said);

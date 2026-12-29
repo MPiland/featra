@@ -3,7 +3,10 @@
  * of the branch as it is would bring only what came after the merge, as the base has the rest in its history. So one
  * commit on the branch first joins the base as GitHub has it with the whole feature put back; the branch is never
  * rewritten. Card files are the base's but for the feature's own and its stories', so it takes back no other card. When
- * the branch or the base on GitHub moves meanwhile, or files conflict, nothing changes, and why is thrown.
+ * the branch or the base on GitHub moves meanwhile, nothing changes, and why is thrown. When files conflict, the branch
+ * doesn't change either: the same commit is kept at a ref of its own, with git's conflict marks in those files. The Dev
+ * Lead merges that into the branch and resolves them, so the branch never has the revert without the work, and the next
+ * click goes on from there.
  */
 import {
   bringBackNotice,
@@ -23,6 +26,7 @@ import { REVERTED_TRAILER } from "./feature-landing.ts";
 import { needLanded, type FeatureLook } from "./feature-look.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { FeatureReverts } from "./feature-reverted.ts";
+import { failed } from "./git-run.ts";
 import { githubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { githubNeeded } from "./merge-route.ts";
@@ -36,10 +40,15 @@ export interface FeatureRejoinDeps {
   gitCommand?: string | undefined;
   lane: CardLane;
   now: () => Date;
-  reverts: FeatureReverts;
-  prs: Pick<FeaturePrs, "readNow" | "mergedAs">;
+  reverts: Pick<FeatureReverts, "onGithub" | "rejoin">;
+  prs: Pick<FeaturePrs, "readNow" | "mergedAs" | "sentAgain">;
   facts: Pick<ReturnType<typeof createFeatureFacts>, "landing" | "reverted" | "tellOnce">;
 }
+
+/** What names each file that conflicted in the message of the commit made for the Dev Lead. */
+const CONFLICT_TRAILER = "Conflict-in: ";
+/** Where that commit of feature `id` is, as `git merge` takes it. */
+export const backRef = (id: string) => `featra/back/${id}`;
 
 /** The id of the card whose file is at `path`. */
 const idOf = (path: string) => idFromFileName(path.slice(CARDS_DIR.length + 1)) ?? "";
@@ -75,8 +84,18 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     };
   }
 
+  /** The files that conflicted in the commit `made` and that nobody resolved yet in `look`'s branch. */
+  async function unresolved({ top, tip }: FeatureLook, made: string): Promise<string[]> {
+    const message = (await git.must(top, ["show", "-s", "--format=%B", made])).stdout.split(/\r?\n/);
+    const files = message.flatMap((l) => (l.startsWith(CONFLICT_TRAILER) ? l.slice(CONFLICT_TRAILER.length) : []));
+    if (files.length === 0 || made === tip) return files;
+    const marked = await git.git(top, ["--literal-pathspecs", "grep", "-lz", "-e", "^<<<<<<< ", tip, "--", ...files]);
+    if (marked.code > 1) throw failed("git grep", marked);
+    return marked.stdout.split("\0").flatMap((at) => (at === "" ? [] : at.slice(tip.length + 1)));
+  }
+
   /** `bringBack` with the branch and the base read fresh, in the lane. */
-  async function joinBase(dir: string, id: string): Promise<void> {
+  async function joinBase(dir: string, id: string): Promise<string> {
     const look = await needLanded(git, await read(dir), id);
     const { top, tip, base, branch, root } = look;
     const remote = await githubRemote(dir, deps.gitCommand);
@@ -87,39 +106,56 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
       const fetched = await git.fetchTip(top, remote.name, branch);
       if (!fetched || !(await git.isAncestor(top, fetched, tip))) throw new ApiError(m.remoteAhead(branch));
     }
-    // An earlier click made the commit, and then the PR couldn't open.
-    const made = ["rev-list", "-1", `--grep=^${REVERTED_TRAILER}`, `${main}..${tip}`];
-    if ((await git.must(top, made)).stdout.trim() !== "") return;
-    const verdict = await reverts.judge.of(top, await reverts.landedOf(look, prs.mergedAs(dir, look)), main);
-    if (typeof verdict !== "object") throw new ApiError(m.revertedHere(base));
+    const gone = await reverts.onGithub(look, prs.mergedAs(dir, look), main);
+    if (!gone) throw new ApiError(m.revertedHere(base));
+    const conflicting = (files: string[]) => new ApiError(m.bringBackConflicts(base, namedFiles(files)));
+    // An earlier click made the commit: then the PR couldn't open, or the Dev Lead resolved what conflicted.
+    const search = ["rev-list", "-1", `--grep=^${REVERTED_TRAILER}${gone.merge}`, `${main}..${tip}`];
+    const made = (await git.must(top, search)).stdout.trim();
+    if (made !== "") {
+      const left = await unresolved(look, made);
+      if (left.length > 0) throw conflicting(left);
+      return made;
+    }
     if (root && (await git.uncommitted(root, "")).length > 0) throw new ApiError(m.bringBackBusy(branch));
 
-    const { tree, conflicts } = await reverts.judge.rejoin(top, { ...verdict, tip }, main);
-    if (conflicts.length > 0) {
-      const files = namedFiles(conflicts);
-      facts.tellOnce(dir, look, { outcome: "behind main", summary: bringBackNotice(base, verdict.merge, files) });
-      throw new ApiError(m.bringBackConflicts(base, files));
-    }
+    const { tree, conflicts } = await reverts.rejoin(look, gone, main);
     const { path = look.path, drop, blobs } = await cardChanges(look, main, tree);
-    const card = withBroughtBack((await cardOn(git, top, branch, path)) ?? look.card, verdict.merge, toIso(now()));
+    const card = withBroughtBack((await cardOn(git, top, branch, path)) ?? look.card, gone.merge, toIso(now()));
+    const trailers = [`${REVERTED_TRAILER}${gone.merge}`, ...conflicts.map((file) => `${CONFLICT_TRAILER}${file}`)];
     const commit = await commitWithCard(git.must, top, {
       tree,
       parents: (await git.isAncestor(top, main, tip)) ? [tip] : [tip, main],
       path,
       text: serializeCard(card),
-      message: `${id}: brought back after ${base} reverted it\n\n${REVERTED_TRAILER}${verdict.merge}`,
+      message: `${id}: brought back after ${base} reverted it\n\n${trailers.join("\n")}`,
       drop,
       blobs,
     });
+    if (conflicts.length > 0) {
+      const kept = await git.move(top, ["update-ref", `refs/${backRef(id)}`, commit]);
+      if (kept.code !== 0) throw failed("git update-ref", kept);
+      const summary = bringBackNotice(namedFiles(conflicts), backRef(id));
+      facts.tellOnce(dir, look, { outcome: "behind main", summary }, `${summary}\0${gone.merge}`);
+      throw conflicting(conflicts);
+    }
     let moved = branch;
     const still = async () => {
       if ((await git.remoteTip(top, remote.name, base)) !== main) moved = base;
       return moved === branch && (await git.remoteTip(top, remote.name, branch)) === there;
     };
     if (!(await git.publish(top, branch, commit, tip, still))) throw new ApiError(m.bringBackMoved(moved));
+    return commit;
   }
 
   return {
+    /** Feature `look`'s new PR is on its card, with the work `commit` brought back. */
+    async sent(dir: string, look: FeatureLook, commit: string): Promise<void> {
+      await prs.sentAgain(dir, look, commit);
+      // Only for the Dev Lead, and only until now; one that stays is replaced by the next.
+      await git.move(look.top, ["update-ref", "-d", `refs/${backRef(look.card.id)}`]);
+    },
+
     /** Whether feature `look`'s base reverted it, with its PR read fresh. */
     async needed(dir: string, look: FeatureLook): Promise<boolean> {
       const { id, pr } = look.card;
@@ -129,9 +165,9 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     },
 
     /**
-     * Puts the commit that brings feature `id` back on its branch here, unless an earlier click did; throws why it
-     * can't, with nothing changed. Nothing is pushed.
+     * Puts the commit that brings feature `id` back on its branch here, unless an earlier click or the Dev Lead did;
+     * that commit. Throws why it can't, with the branch as it was. Nothing is pushed.
      */
-    bringBack: (dir: string, id: string): Promise<void> => lane.exclusive(() => joinBase(dir, id)),
+    bringBack: (dir: string, id: string): Promise<string> => lane.exclusive(() => joinBase(dir, id)),
   };
 }

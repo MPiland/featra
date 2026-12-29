@@ -57,9 +57,8 @@ interface LastRead {
   status: PrStatus;
   /** The branch it was merged into in place of the base (BUG-113). */
   elsewhere?: string;
-  /** Its commits, once it was merged into the base, and that the base reverted them (BUG-124). */
+  /** Its commits, once it was merged into the base. */
   merged?: MergedInto | null;
-  reverted?: Reverted;
 }
 
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
@@ -70,6 +69,8 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   const { scan: scanDir, git, lane, now, reverts } = deps;
   /** Each feature's PR as last read, and what the card says of where it went. */
   const read = new Map<string, LastRead>();
+  /** How the base reverted each feature, as last read, with or without a PR (BUG-124). */
+  const gone = new Map<string, Reverted>();
   const notes = new Map<string, string>();
   const opening = new Set<string>();
 
@@ -137,13 +138,15 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
 
   /**
    * Whether Featra may open the PR of the feature `look` has by itself: no try failed yet, or it failed for a branch
-   * that was gone from GitHub and is there again (BUG-109).
+   * that was gone from GitHub and is there again (BUG-109). Never one that was merged before (BUG-124).
    */
   async function mayOpen(dir: string, look: FeatureLook): Promise<boolean> {
     const note = notes.get(keyOf(dir, look.card.id));
-    if (note === undefined) return true;
     const branch = [look.base, look.branch].find((name) => note === PR_NOTES.gone(name));
-    const remote = branch === undefined ? null : await readGithubRemote(dir, deps.gitCommand);
+    if (note !== undefined && branch === undefined) return false;
+    const remote = await readGithubRemote(dir, deps.gitCommand);
+    if (await reverts.sentBefore(look, remote?.name ?? null)) return false;
+    if (note === undefined) return true;
     if (!remote) return false;
     const args = ["ls-remote", "--exit-code", remote.name, `refs/heads/${branch}`];
     return runGit(deps.gitCommand ?? "git", look.top, args).then(
@@ -164,6 +167,9 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
   /** The commits of feature `look`'s PR, once it was read as merged into the base; else null. */
   const mergedAs = (dir: string, { card }: FeatureLook) => lastOf(dir, card.id, card.pr)?.merged ?? null;
 
+  const keepGone = (dir: string, { card }: FeatureLook, by: Reverted | null) =>
+    by ? gone.set(keyOf(dir, card.id), by) : gone.delete(keyOf(dir, card.id));
+
   /** Where feature `look`'s PR, just read as `pr`, stands for its base; kept for the card when it went elsewhere. */
   async function landing(dir: string, look: FeatureLook, remote: string, pr: FoundPr): Promise<Landing> {
     const { head, base, merge } = pr;
@@ -171,8 +177,9 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     const at = await reverts.landing(look, remote, merged, await landingOf(git, look, remote, pr));
     // Not known: what the card says stays.
     if (at.pr === "unread") return at;
-    const into = at.pr === "elsewhere" ? { elsewhere: at.into } : at.pr === "reverted" ? { reverted: at } : {};
+    const into = at.pr === "elsewhere" ? { elsewhere: at.into } : {};
     read.set(keyOf(dir, look.card.id), { url: pr.url, status: pr.status, merged, ...into });
+    keepGone(dir, look, at.pr === "reverted" ? at : null);
     return at;
   }
 
@@ -181,13 +188,21 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
    * GitHub, so also for a feature with no PR.
    */
   async function reverted(dir: string, look: FeatureLook, remote: string | null): Promise<Reverted | null> {
-    const verdict = await reverts.of(look, remote, mergedAs(dir, look));
-    return typeof verdict === "object" ? verdict : null;
+    const by = await reverts.of(look, remote, mergedAs(dir, look));
+    keepGone(dir, look, by);
+    return by;
+  }
+
+  /** Feature `look`'s new PR is on its card, with the work that `commit` brought back: it isn't reverted any more. */
+  async function sentAgain(dir: string, look: FeatureLook, commit: string): Promise<void> {
+    await reverts.sent(look, commit);
+    keepGone(dir, look, null);
   }
 
   return {
     open,
     mayOpen,
+    sentAgain,
     record,
     readNow,
     landing,
@@ -204,11 +219,12 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
       const last = read.get(key);
       const status = shown.pr && last?.url === shown.pr ? last.status : null;
       const isOpening = opening.has(key);
-      const { elsewhere, reverted: by } = lastOf(dir, id, shown.pr) ?? {};
+      const elsewhere = elsewhereOf(dir, id, shown.pr);
+      const by = gone.get(key);
       const lacks = !shown.pr || elsewhere !== undefined || by !== undefined;
       const create = shown.usable && shown.finished && lacks && !isOpening;
       const note = lacks ? (notes.get(key) ?? null) : null;
-      if (!status && !create && !isOpening && !note) return undefined;
+      if (!status && !create && !isOpening && !note && !by) return undefined;
       const went = {
         ...(elsewhere ? { elsewhere } : {}),
         ...(by ? { reverted: by.seems ? ("seems" as const) : ("sure" as const) } : {}),
@@ -217,7 +233,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     },
 
     forget(dir: string) {
-      for (const map of [read, notes])
+      for (const map of [read, notes, gone])
         for (const key of map.keys()) if (key.startsWith(keyOf(dir, ""))) map.delete(key);
     },
   };

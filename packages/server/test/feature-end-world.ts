@@ -15,6 +15,8 @@ import { createCardLane } from "../src/card-lane.ts";
 import type { ChatManager } from "../src/chat-manager-types.ts";
 import { createCheckSettings, type CheckSettings } from "../src/check-settings.ts";
 import { createFeatureEnd, type FeatureEnd } from "../src/feature-end.ts";
+import { createFeatureReverts, type FeatureReverts } from "../src/feature-reverted.ts";
+import { createMergeGit } from "../src/merge-git.ts";
 import type { Timers } from "../src/inbox.ts";
 import { createOutsideMerges, type OutsideMerges } from "../src/outside-merges.ts";
 import { runGit } from "../src/git-run.ts";
@@ -102,8 +104,8 @@ export interface FeatureWorld {
    * `ghTimeoutMs` to answer, no limit by default (BUG-28).
    */
   restart: (ghTimeoutMs?: number) => Promise<void>;
-  /** The feature's PR merged on GitHub by someone else, at the branch's tip there; the merge commit. */
-  mergedOnGithub: () => Promise<string>;
+  /** The feature's PR, or its later one at `pr`, merged on GitHub by someone else at the branch's tip; the merge. */
+  mergedOnGithub: (pr?: number) => Promise<string>;
   /** The check runs from now wait, after they start, until `releaseChecks`. */
   holdChecks: () => Promise<void>;
   releaseChecks: () => Promise<void>;
@@ -116,6 +118,7 @@ export interface FeatureWorld {
 /** With `watchFolder`, the watches' file watcher: one that never fires stands in for a system that reports late. */
 export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}): FeatureWorld {
   let scanner: ReturnType<typeof createScanner>;
+  let reverts: FeatureReverts;
   let lead = true;
   const w = {} as FeatureWorld;
   /** Outside the repository, so no scan or commit sees it. */
@@ -147,16 +150,17 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
   let checkTimeoutMs = TEST_PROCESS_LIMIT_MS;
   let checkTimers: Timers | undefined;
   const log = (message: string) => void w.logs.push(message);
+  const gitRun: typeof runGit = async (command, dir, args, options) => {
+    await w.onGit?.(args);
+    return runGit(command, dir, args, options);
+  };
   const build = (ghTimeoutMs = FAKE_GH_TIMEOUT_MS) => {
     const { observe } = w.watches;
     w.outside = createOutsideMerges({ observe, allowed: w.allowed, now: w.clock.now, log });
     return createFeatureEnd({
       scan: w.watches.scan,
       read: w.watches.read,
-      gitRun: async (command, dir, args, options) => {
-        await w.onGit?.(args);
-        return runGit(command, dir, args, options);
-      },
+      gitRun,
       observe: w.watches.observe,
       allowed: w.allowed,
       settings: w.settings,
@@ -166,6 +170,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
       lane,
       log,
       outside: w.outside,
+      reverts,
       ghCommand: w.gh.command,
       ghTimeoutMs,
       checkTimeoutMs,
@@ -188,13 +193,13 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
   w.onMain = () => parseCard(w.repo.show(w.repo.main, "main", "FEAT-1"));
   w.commitOn = (branch, file, text) =>
     w.repo.commitOn(branch, (tree) => writeFile(join(tree, file), text), `${branch}: ${file}`);
-  w.mergedOnGithub = async () => {
+  w.mergedOnGithub = async (pr = 0) => {
     const base = w.remoteGit("rev-parse", "main");
     const head = w.remoteGit("rev-parse", FEATURE_BRANCH);
     const tree = w.remoteGit("merge-tree", "--write-tree", base, head).split("\n")[0]!;
     const merge = w.remoteGit("commit-tree", tree, "-p", base, "-p", head, "-m", "Merge pull request #1");
     w.remoteGit("update-ref", "refs/heads/main", merge, base);
-    await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha: head, mergeSha: merge }));
+    await w.gh.change((s) => void Object.assign(s.prs[pr]!, { state: "MERGED", headSha: head, mergeSha: merge }));
     return merge;
   };
   w.acceptOnBranch = () => {
@@ -244,6 +249,7 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     await w.features.idle();
     w.outside.close();
     await w.outside.idle();
+    reverts = createFeatureReverts(createMergeGit("git", gitRun), log);
     w.features = build(ghTimeoutMs);
     await w.settle();
   };
@@ -263,7 +269,9 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     w.repo.commit(w.repo.main, "plan");
     w.allowed = createAllowedProjects();
     w.clock = manualClock(Date.parse("2026-11-12T10:00:00Z"));
-    scanner = createScanner(createRepoGit());
+    reverts = createFeatureReverts(createMergeGit("git", gitRun), log);
+    // The scan and the feature end ask the same judge, also after a restart.
+    scanner = createScanner(createRepoGit(), { log, reverts: { here: (at, main) => reverts.here(at, main) } });
     w.watches = createWorkWatches(scanner, () => {}, watchFolder);
   });
   afterEach(async () => {

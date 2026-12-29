@@ -31,6 +31,11 @@ export const MERGE_RETRYING = {
 /** The Inbox item of a story whose PR was merged on GitHub outside Featra (BUG-94, BUG-100). */
 export const OUTSIDE_COPY = {
   kind: (id: string) => `${id} was merged on GitHub`,
+  /** In its place once `base` reverted feature `id` after that, or `seems` to have (BUG-124). */
+  reverted: (id: string, base: string, seems: boolean) => `${base} ${seems ? "seems to have " : ""}reverted ${id}`,
+  /** To the card of what it says, in the Inbox. */
+  openCard: "Open card",
+  openCardOf: (id: string) => `Open ${id}'s card`,
   /** After what is unfinished in the story's folder. */
   notYet: "Until then, it isn't shown as merged here.",
   /**

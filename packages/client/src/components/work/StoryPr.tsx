@@ -9,7 +9,7 @@ import { Button } from "../controls/Button.tsx";
  * try failed; and what CI's test report didn't prove for the PR's head (STORY-57). `action` is Create PR's state when the
  * card shares it with a gap (STORY-79); while the gap offers it (`offer` false), the button and its refusal show there.
  * A PR that went into another branch than the feature's stays shown, beside what a story without one gets (BUG-104);
- * so does a feature's that main reverted since (BUG-124).
+ * so does a feature's that main reverted since, which is said without a PR too (BUG-124).
  */
 export function StoryPr({
   view,
@@ -43,9 +43,9 @@ export function StoryPr({
         </p>
       )}
       {lacksPr && opening && <p role="status">{PR_COPY.opening}</p>}
-      {!view.pr && !opening && <p className="meta">{CARD_COPY.none}</p>}
+      {!view.pr && !opening && !pr?.reverted && <p className="meta">{CARD_COPY.none}</p>}
       {/* Why the PR's state and the story's stage differ, so they never contradict each other (STORY-79). */}
-      {view.pr && pr?.stageNote && <p className="meta">{pr.stageNote}</p>}
+      {(view.pr || pr?.reverted) && pr?.stageNote && <p className="meta">{pr.stageNote}</p>}
       {lacksPr && pr?.note && <p className="meta">{pr.note}</p>}
       {view.pr && pr?.report && (pr.report.note || pr.report.reasons.length > 0) && (
         <div role="group" aria-label={PR_COPY.report}>

@@ -10,7 +10,6 @@
  * checked out, its card there still In Progress, so the Work list and the card say what stays to do.
  */
 import {
-  broughtBack,
   checksUnknown,
   mergeStateOf,
   needPasses,
@@ -27,11 +26,13 @@ import type { Landing } from "./feature-landing.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
 import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
+import type { FeatureReverts } from "./feature-reverted.ts";
 import { forAgent } from "./folder-missing.ts";
 import { landingFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { MergeWait, mergeRoutes } from "./merge-route.ts";
 import { toldAgent } from "./merge-settle.ts";
+import type { OutsideLeft } from "./outside-item.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { loggedError, plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
@@ -58,8 +59,9 @@ export interface FeatureRefreshDeps {
   prs: Pick<FeaturePrs, "open" | "mayOpen" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
   read: Pick<
     ReturnType<typeof createFeatureFacts>,
-    "factsOf" | "pushBehind" | "tellOnce" | "sayOnce" | "landing" | "reverted"
+    "factsOf" | "pushBehind" | "tell" | "tellOnce" | "sayOnce" | "landing" | "reverted"
   >;
+  reverts: Pick<FeatureReverts, "recordOf" | "tellOnce" | "prune">;
   /** The Inbox's items of what merged on GitHub (BUG-113). */
   outside?: Pick<OutsideMerges, "set" | "drop">;
   approvals: Pick<FeatureApprovals, "has" | "prune">;
@@ -76,7 +78,7 @@ export interface FeatureRefreshDeps {
 
 export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   const { scan: scanDir, git, settings, log, merges, prs, read, approvals, facts, notes, usable, closed, push } = deps;
-  const { outside } = deps;
+  const { outside, reverts } = deps;
 
   /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told once what stays to do. */
   async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean, also?: string) {
@@ -98,8 +100,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
    * accepted at UAT gets its PR either way: its merge waits on it (STORY-94).
    */
   async function openPr(dir: string, look: FeatureLook): Promise<FeatureLook> {
-    // Brought back after a revert: only the user's click opens its PR (BUG-124).
-    if (look.card.pr || broughtBack(look.card) || !(look.config.openFeaturePrs || uatMerges(look.card))) return look;
+    if (look.card.pr || !(look.config.openFeaturePrs || uatMerges(look.card))) return look;
     if (!(await prs.mayOpen(dir, look)) || closed()) return look;
     const url = await prs.open(dir, look, true);
     // Closed meanwhile: nothing more is read or written (a scan now would open the project's index again).
@@ -131,15 +132,13 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   const mergedNote = (key: string, look: FeatureLook) =>
     setNote(key, look.root && uatMerges(look.card) ? { merged: MERGE_NOTES.checkedOut(look.branch, look.base) } : null);
 
-  /** Says in the Inbox why the base hasn't the work of feature `look`, whose PR at `url` is merged: `why`. */
-  const sayLacks = ({ scan, card, root, top, branch }: FeatureLook, dir: string, url: string, why: string) =>
-    outside?.set(dir, scan, card, {
-      folder: root ?? top,
-      branch,
-      notes: [why, OUTSIDE_COPY.elsewhereNext],
-      waits: true,
-      pr: url,
-    });
+  /** Says in the Inbox why the base hasn't the work of feature `look`, whose PR at `url` is merged. */
+  const sayLacks = (
+    { scan, card, root, top, branch }: FeatureLook,
+    dir: string,
+    url: string,
+    said: Pick<OutsideLeft, "notes" | "kind">,
+  ) => outside?.set(dir, scan, card, { folder: root ?? top, branch, ...said, waits: true, pr: url });
 
   /**
    * Feature `look`'s base reverted it (BUG-124): it waits for the user, who can bring it back with Create PR, and its
@@ -148,9 +147,11 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   async function reverted(dir: string, look: FeatureLook, at: Extract<Landing, { pr: "reverted" }>, use: boolean) {
     const { card, base } = look;
     const key = keyOf(dir, card.id);
-    const why = PR_STAGE_COPY.featureReverted(base, at.seems);
-    if (card.pr) await sayLacks(look, dir, card.pr, why);
-    read.tellOnce(dir, look, { outcome: "reverted", summary: revertedNotice(base, at.seems) }, at.merge);
+    const why = PR_STAGE_COPY.featureReverted(base, at.seems, use);
+    if (card.pr)
+      await sayLacks(look, dir, card.pr, { notes: [why], kind: OUTSIDE_COPY.reverted(card.id, base, at.seems) });
+    const summary = revertedNotice(base, at.seems, use);
+    await reverts.tellOnce(look, () => read.tell(dir, look, { outcome: "reverted", summary }));
     const cleared = setNote(key, null);
     return keep(key, landingFacts(look, at, use)) || cleared;
   }
@@ -170,7 +171,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   ) {
     const key = keyOf(dir, look.card.id);
     if (at.pr === "elsewhere") {
-      await sayLacks(look, dir, url, PR_STAGE_COPY.featureElsewhere(at.into, look.base));
+      const why = PR_STAGE_COPY.featureElsewhere(at.into, look.base);
+      await sayLacks(look, dir, url, { notes: [why, OUTSIDE_COPY.elsewhereNext] });
       const cleared = setNote(key, null);
       return keep(key, landingFacts(look, at)) || cleared;
     }
@@ -216,6 +218,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     const scan = await scanDir(dir);
     if (!scan || closed()) return;
     await approvals.prune(dir, scan, waitingIn(scan));
+    await reverts.prune(scan);
     let changed = false;
     let unread = false;
     for (const { id, accepted } of seenOf(scan).features) {
@@ -253,7 +256,9 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       if (use) await read.pushBehind(dir, look);
       const next = (await read.factsOf(dir, look, routes)).facts;
       if (closed()) return;
-      const tried = uatMerges(look.card) && mergeStateOf(next).mergeable;
+      // One that was reverted before merges only on the user's click, whatever its card says (BUG-124).
+      const ready = uatMerges(look.card) && mergeStateOf(next).mergeable;
+      const tried = ready && (await reverts.recordOf(look)) === null;
       const before = JSON.stringify(notes.get(key) ?? null);
       const outcome = tried ? await mergeAfterUat(dir, id) : null;
       if (outcome === "merged") {

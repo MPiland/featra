@@ -71,8 +71,10 @@ function prBeside(card: Card, prState: CardPr | undefined, base: string): CardPr
     const stageNote = PR_STAGE_COPY.featureElsewhere(elsewhere, base);
     return { ...prState, status: { ...status, elsewhere }, stageNote };
   }
-  if (card.type === "feature" && card.status !== "done" && prState.reverted)
-    return { ...prState, stageNote: PR_STAGE_COPY.featureReverted(base, prState.reverted === "seems") };
+  if (card.type === "feature" && card.status !== "done" && prState.reverted) {
+    const { reverted, create, opening } = prState;
+    return { ...prState, stageNote: PR_STAGE_COPY.featureReverted(base, reverted === "seems", create || opening) };
+  }
   if (card.type !== "story") return prState;
   const stage = { merged: isMerged(card), cancelled: card.status === CANCELLED };
   const read = prState.status && { ...prState.status, elsewhere: prState.elsewhere };

@@ -8,7 +8,6 @@ import {
   behindMessage,
   FEATURE_END_COPY,
   NAMED_FILES,
-  NOTICE_SUMMARY_MAX,
   buildCardView,
   buildWorkList,
   checksSetParams,
@@ -27,7 +26,6 @@ import {
   normalizeWorkList,
   parseCard,
   parseConfig,
-  revertedNotice,
   serializeCard,
   setConfigValue,
   setStatus,
@@ -195,20 +193,14 @@ describe("Merge to main waits (AC3, AC4)", () => {
     const all = facts({ pr: "reverted", conflicts: true, behind: true, checks: "passed" });
     const sure = "main reverted this feature after it was merged.";
     const likely = "main seems to have reverted this feature.";
-    const next = " Create a PR to bring it back.";
+    const next = " Create PR brings it back.";
+    const byHand = " To bring it back, revert that on main.";
     const block = (seems: boolean, create: boolean) => featureMergeBlock({ ...all, revert: { seems, create } });
     expect(block(false, true)).toBe(sure + next);
-    expect(block(false, false)).toBe(sure);
+    expect(block(false, false)).toBe(sure + byHand);
     expect(block(true, true)).toBe(likely + next);
-    expect(featureMergeBlock(all)).toBe(likely);
+    expect(featureMergeBlock(all)).toBe(likely + byHand);
     expect(mergeStateOf(all).mergeable).toBe(false);
-  });
-
-  it("tells the Dev Lead of a revert in a notice that fits, with what to do when main is right (BUG-124)", () => {
-    expect(revertedNotice("main", false)).toContain("Don't merge main into its branch");
-    expect(revertedNotice("main", true)).toContain("If main is right, take the changes out on its branch");
-    for (const seems of [true, false])
-      expect(revertedNotice("main", seems).length).toBeLessThanOrEqual(NOTICE_SUMMARY_MAX);
   });
 
   it("tells the Dev Lead to merge main in with a merge commit, never a rebase, naming conflicting files", () => {

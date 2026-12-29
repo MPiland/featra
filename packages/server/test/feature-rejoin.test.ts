@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bringBackNotice, evidenceState, FEATURE_END_MESSAGES, parseCard, serializeCard } from "@featra/work-format";
 import { REVERTED_TRAILER } from "../src/feature-landing.ts";
+import { backRef } from "../src/feature-rejoin.ts";
 import { card, cardPath } from "./card-repo.ts";
 import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
 import { ID, PR2, revertedWorld } from "./feature-reverted-world.ts";
@@ -86,6 +87,9 @@ describe("Create PR for a feature main reverted", () => {
     const merge = await w.mergedOnGithub();
     const other = serializeCard(card("FEAT-9", "feature", null, "approved", { title: "Changed on main" }));
     await r.commitOnGithub(cardPath("FEAT-9"), other);
+    // Main has the story's card by another file name as well: the branch keeps one card of it.
+    const renamed = cardPath("STORY-1").replace(/\.md$/, "-renamed.md");
+    await r.commitOnGithub(renamed, serializeCard({ ...story, title: "As main has it" }));
     r.onGithubMain(w.remoteGit("merge-tree", "--write-tree", "main", "main").split("\n")[0]!, "Nothing");
     // The revert takes out the work, and main keeps the card it changed.
     w.repo.git(r.dir(), "fetch", "-q", w.remote, "+refs/heads/main:refs/heads/theirs");
@@ -102,6 +106,8 @@ describe("Create PR for a feature main reverted", () => {
     await r.createPr();
     expect(w.repo.show(r.dir(), FEATURE_BRANCH, "FEAT-9")).toBe(other);
     expect(parseCard(w.repo.show(r.dir(), FEATURE_BRANCH, "STORY-1")).title).toBe("As the branch has it");
+    const cards = r.git("ls-tree", "-r", "--name-only", FEATURE_BRANCH, "--", ".featra/cards/").split("\n");
+    expect(cards.filter((path) => path.includes("STORY-1"))).toEqual([cardPath("STORY-1")]);
     expect(r.files(r.dir(), FEATURE_BRANCH)).toEqual(["feature.txt", "more.txt"]);
   });
 
@@ -157,9 +163,9 @@ describe("Create PR for a feature main reverted", () => {
     expect(w.repo.git(tree, "status", "--porcelain", "--", "more.txt", "feature.txt")).toBe("");
   });
 
-  it("names the files that conflict, changes nothing, and tells the Dev Lead once", async () => {
+  it("names the files that conflict, keeps the branch, and goes on once the Dev Lead did as told", async () => {
     await r.begin();
-    const merge = await reverted();
+    await reverted();
     await r.commitOnGithub("feature.txt", "something else\n");
     await w.poll();
     const tip = w.tip(FEATURE_BRANCH);
@@ -169,7 +175,28 @@ describe("Create PR for a feature main reverted", () => {
     expect(there(FEATURE_BRANCH)).toBe(tip);
     expect(await prs()).toHaveLength(1);
     const told = w.notices.filter((n) => n.notice.outcome === "behind main").map((n) => n.notice.summary);
-    expect(told).toEqual([bringBackNotice("main", merge, "feature.txt")]);
+    expect(told).toEqual([bringBackNotice("feature.txt", backRef(ID))]);
+
+    // What the notice says, step by step: never does the branch have less than the whole feature.
+    await r.inBranch((run) => void run(...told[0]!.match(/run git (merge [^ ,]+)/)![1]!.split(" ")));
+    await w.settle();
+    expect(r.files(r.dir(), FEATURE_BRANCH)).toEqual(["feature.txt", "more.txt"]);
+    await expect(r.createPr()).rejects.toThrow(m.bringBackConflicts("main", "feature.txt"));
+    expect(r.git("show", `${FEATURE_BRANCH}:feature.txt`)).toMatch(/^<<<<<<< /);
+    await w.commitOn(FEATURE_BRANCH, "feature.txt", "both\n");
+    await w.settle();
+    await w.poll();
+    expect(await prs()).toHaveLength(1);
+    await r.createPr();
+    expect(w.onFeature().pr).toBe(PR2);
+    expect(r.git("for-each-ref", "refs/featra")).toBe("");
+    await r.pass();
+    await w.poll();
+    r.stillOpen();
+    await r.merge();
+    expect(w.onMain().status).toBe("done");
+    expect(r.files(r.dir(), "main")).toEqual(["feature.txt", "more.txt"]);
+    expect(r.git("show", "main:feature.txt")).toBe("both");
   });
 
   it("isn't needed while main on GitHub has the work, and says so", async () => {
@@ -197,16 +224,16 @@ const takeOut = () =>
   );
 
 describe("main is right as it is", () => {
-  it("is Done, with main's files as they are, once its branch has none of the changes", async () => {
+  it("isn't taken as Done by itself when its branch has none of the changes", async () => {
     await r.begin();
     await reverted();
     await takeOut();
     await w.poll();
-    expect(w.onMain().status).toBe("done");
-    expect(r.files(r.dir(), "main")).toEqual([]);
+    r.stillOpen();
+    expect(blocked()).toBe(m.reverted("main", false, true));
   });
 
-  it("is so too by the new PR, once the user merges it", async () => {
+  it("is Done by the new PR, with main's files as they are, once the user merges it", async () => {
     await r.begin();
     await reverted();
     await r.createPr();

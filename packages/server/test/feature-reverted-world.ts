@@ -2,7 +2,11 @@
  * A feature whose PR merged on GitHub and whose merge main then reverted (BUG-124), over a feature end's world: what
  * other people do on GitHub, made with git in its bare repository, and what the tests ask of the outcome.
  */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect } from "vitest";
+import { serializeCard } from "@featra/work-format";
+import { cardPath } from "./card-repo.ts";
 import { checkRun } from "./fake-gh.ts";
 import { FEATURE_BRANCH, type FeatureStartOptions, type FeatureWorld } from "./feature-end-world.ts";
 
@@ -27,9 +31,20 @@ export function revertedWorld(w: FeatureWorld) {
     pass,
     onGithubMain,
 
-    /** FEAT-1 is finished and accepted, its PR open into main with CI passing; it adds feature.txt and more.txt. */
-    async begin({ accepted = true, ...options }: FeatureStartOptions & { accepted?: boolean } = {}) {
+    /**
+     * FEAT-1 is finished and accepted, its PR open into main with CI passing; it adds feature.txt and more.txt. With
+     * `started`, only its branch has it in progress, as Start commits it.
+     */
+    async begin({
+      accepted = true,
+      started = false,
+      ...options
+    }: FeatureStartOptions & { accepted?: boolean; started?: boolean } = {}) {
       await w.start({ gh: { prs: [], next: 1 }, checks: "ci", ...options });
+      if (started) {
+        const inProgress = serializeCard({ ...w.onFeature(), status: "active" });
+        await w.commitOn(FEATURE_BRANCH, cardPath(ID), inProgress);
+      }
       await w.commitOn(FEATURE_BRANCH, "more.txt", "one\ntwo\nthree\n");
       if (accepted) await w.acceptOnBranch();
       await w.settle();
@@ -58,6 +73,30 @@ export function revertedWorld(w: FeatureWorld) {
       await w.commitOn("theirs", file, text);
       git("push", "-q", w.remote, "theirs:main");
       git("branch", "-q", "-D", "theirs");
+    },
+
+    /**
+     * The Dev Lead has the feature branch checked out, as in a worktree, does `work` in it, and lets go of it. `work`
+     * runs git there.
+     */
+    async inBranch(work: (run: (...args: string[]) => string, tree: string) => Promise<void> | void) {
+      const tree = join(w.repo.root, "lead-tree");
+      git("worktree", "add", "-q", tree, FEATURE_BRANCH);
+      await work((...args) => w.repo.git(tree, ...args), tree);
+      git("worktree", "remove", "--force", tree);
+    },
+
+    /** The Dev Lead merges GitHub's main into the feature branch, and with `card` puts the feature's card back. */
+    async mergeMainIn({ card = false } = {}) {
+      const path = `${FEATURE_BRANCH}:${cardPath(ID)}`;
+      const before = w.repo.git(dir(), "show", path);
+      await this.inBranch(async (run, tree) => {
+        run("fetch", "-q", "origin");
+        run("merge", "-q", "--no-edit", "origin/main");
+        if (!card) return;
+        await writeFile(join(tree, cardPath(ID)), before);
+        run("commit", "-q", "-a", "-m", "Keep the card");
+      });
     },
 
     /** The files outside the cards that `ref` has in the repository at `cwd`. */

@@ -88,7 +88,7 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A feature you'd accepted and merged on GitHub was marked Done even if a story had been added to it since. It now waits until that story is finished, and the Dev Lead is told.
 - When a merged feature can't be marked Done yet, the Dev Lead is now told each new reason, not only the first, and is no longer told to merge it again when local changes are in the way.
 - When a story merged into a feature whose folder was missing, the Dev Lead was given the command that makes git forget the folder. The Dev Lead is now told to ask you to bring it back.
-- If someone reverted a feature on main after its pull request was merged, Featra could mark the feature Done anyway, or leave it in progress without saying why. The feature now stays open and its card says that main reverted it. Create PR brings the whole feature back in a new pull request, and it merges only when you click Merge to main.
+- If someone reverted a feature on main after its pull request was merged, Featra could mark the feature Done anyway, or leave it in progress without saying why. The feature now stays open and its card says that main reverted it. Create PR brings the whole feature back in a new pull request, and it merges only when you click Merge to main. If files conflict, the Dev Lead gets a prepared merge to resolve.
 
 ## [0.2.0-alpha.1] - 2026-12-07
 

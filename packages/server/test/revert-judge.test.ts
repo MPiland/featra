@@ -69,7 +69,7 @@ describe("what the base's files say", () => {
     const head = commit([first], { "b.txt": FEATURE["b.txt"] });
     const own = commit([start()], { "own.txt": "own\\n" });
     const merge = commit([commit([own], { "a.txt": FEATURE["a.txt"] })], { "b.txt": FEATURE["b.txt"] });
-    expect(await of({ head, merge }, merge)).toBe("kept");
+    expect(await of({ head, merge }, merge)).toBeNull();
     expect(await of({ head, merge }, commit([merge], GONE))).toEqual({ seems: false, merge, head });
   });
 
@@ -91,28 +91,30 @@ describe("what the base's files say", () => {
     let main = merge;
     for (const [i, files] of later.entries())
       main = commit([main], files, i === 0 && later.length > 1 ? `This reverts commit ${merge}.` : "work");
-    expect(await of({ head }, main)).toBe("kept");
+    expect(await of({ head }, main)).toBeNull();
     expect(logs).toEqual([]);
   });
 
-  it("finds the revert of an earlier merge once late commits were merged, but not of a branch it was made on", async () => {
-    const card = ".featra/cards/FEAT-1-ship.md";
-    const late = async (first: Files) => {
-      const head = commit([start()], first);
-      const merge = commit([commit([start()], { "own.txt": "own\\n" }), head], first);
-      const tip = commit([head], { "late.txt": "late\\n", [card]: "now\\n" });
-      const main = commit([commit([merge], GONE), tip], { "late.txt": "late\\n" });
-      return { head, merge, found: await of({ head: tip, card }, main) };
-    };
-    const { head, merge, found } = await late({ ...FEATURE, [card]: "card\\n" });
-    expect(found).toEqual({ seems: false, merge, head });
-    expect((await late(FEATURE)).found).toBe("kept");
+  it("is no revert of a feature made on a branch that was merged and reverted", async () => {
+    const { head, merge } = merged();
+    const tip = commit([head], { "late.txt": "late\\n" });
+    const main = commit([commit([merge], GONE), tip], { "late.txt": "late\\n" });
+    expect(await of({ head: tip }, main)).toBeNull();
   });
 
+  it("is sure when each file is as just before the merge, also a small binary one that was renamed", async () => {
+    const [before, after] = ["\\0one\\0", "\\0two\\0"];
+    const base = commit([start()], { "old.bin": before });
+    const head = commit([base], { "old.bin": null, "new.bin": before, "a.txt": "a\\n" });
+    const own = commit([base], { "old.bin": after });
+    const merge = commit([own, head], { "old.bin": null, "new.bin": after, "a.txt": "a\\n" });
+    const main = commit([merge], { "old.bin": after, "new.bin": null, "a.txt": null });
+    expect(await of({ head }, commit([main], { "own.txt": "own\\n" }))).toEqual({ seems: false, merge, head });
+  });
   it("says nothing of a feature that isn't merged, or is the base's last commit", async () => {
     const { head, merge } = merged();
-    expect(await of({ head }, start())).toBe("kept");
-    expect(await of({ head }, merge)).toBe("kept");
+    expect(await of({ head }, start())).toBeNull();
+    expect(await of({ head }, merge)).toBeNull();
   });
 });
 
@@ -121,8 +123,8 @@ describe("an answer that isn't clear", () => {
     const { head, merge } = merged();
     let main = commit([merge], GONE);
     for (let i = 0; i <= REVERT_LOOKS; i++) main = commit([main], { "a.txt": `other ${i}\\n` });
-    expect(await of({ head }, main)).toBe("kept");
-    expect(await of({ head }, main)).toBe("kept");
+    expect(await of({ head }, main)).toBeNull();
+    expect(await of({ head }, main)).toBeNull();
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain(`more than ${REVERT_LOOKS} later commits`);
   });
@@ -130,12 +132,22 @@ describe("an answer that isn't clear", () => {
   it("is no revert when git fails, and asks again", async () => {
     const { merge } = merged();
     const head = "1".repeat(40);
-    expect(await of({ head, merge }, commit([merge], GONE))).toBe("kept");
+    expect(await of({ head, merge }, commit([merge], GONE))).toBeNull();
     expect(logs).toHaveLength(1);
     const before = starts;
-    expect(await of({ head, merge }, commit([merge], GONE))).toBe("kept");
+    expect(await of({ head, merge }, commit([merge], GONE))).toBeNull();
     expect(starts).toBeGreaterThan(before);
   });
+});
+
+it("merges nothing to tell while nothing on the base touched what the merge brought", async () => {
+  const { head, merge } = merged();
+  let main = merge;
+  for (let i = 0; i < 30; i++) main = commit([main], { "own.txt": `own ${i}\\n` });
+  const before = starts;
+  expect(await of({ head }, main)).toBeNull();
+  // Whether it is in the base's history, where, and what the commits after it touched.
+  expect(starts - before).toBeLessThanOrEqual(3);
 });
 
 it("asks git once for the same commits", async () => {

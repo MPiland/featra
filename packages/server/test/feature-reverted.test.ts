@@ -35,10 +35,10 @@ describe("a merged feature that main reverted before it was Done", () => {
     expect(blocked()).toBe(m.reverted("main", false, true));
     await expect(r.merge()).rejects.toThrow(m.reverted("main", false, true));
     expect(w.features.prState(r.dir(), ID)).toMatchObject({ create: true, reverted: "sure" });
-    const notes = [PR_STAGE_COPY.featureReverted("main", false), OUTSIDE_COPY.elsewhereNext];
-    expect(r.items()).toMatchObject([{ story: ID, notes }]);
+    const notes = [PR_STAGE_COPY.featureReverted("main", false, true)];
+    expect(r.items()).toMatchObject([{ story: ID, kind: OUTSIDE_COPY.reverted(ID, "main", false), notes }]);
     expect(w.notices.filter((n) => n.notice.outcome === "reverted")).toEqual([
-      { chat: LEAD, notice: { story: ID, outcome: "reverted", summary: revertedNotice("main", false) } },
+      { chat: LEAD, notice: { story: ID, outcome: "reverted", summary: revertedNotice("main", false, true) } },
     ]);
   });
 
@@ -49,6 +49,7 @@ describe("a merged feature that main reverted before it was Done", () => {
     await w.restart();
     await w.poll();
     r.stillOpen();
+    expect(r.told()).toHaveLength(1);
     expect(blocked()).toBe(m.reverted("main", false, true));
     expect(await w.callsOf("pr merge")).toEqual([]);
     expect((await w.gh.load()).prs).toHaveLength(1);
@@ -96,6 +97,9 @@ describe("a merged feature that main reverted before it was Done", () => {
     await w.poll();
     expect(blocked()).toBe(m.reverted("main", false, false));
     await expect(r.merge()).rejects.toThrow(m.reverted("main", false, false));
+    // It has no PR, and its card says so too, with the way that works here.
+    expect(w.features.prState(r.dir(), ID)).toMatchObject({ create: false, reverted: "sure" });
+    expect(r.told()).toEqual([revertedNotice("main", false, false)]);
     expect(w.tip("main")).toBe(main);
     r.stillOpen();
   });
@@ -154,7 +158,7 @@ describe("a revert that is only likely", () => {
     expect(blocked()).toBe(m.reverted("main", true, true));
     expect(blocked()).toMatch(/seems to have/);
     expect(w.features.prState(r.dir(), ID)).toMatchObject({ create: true, reverted: "seems" });
-    expect(r.told()).toEqual([revertedNotice("main", true)]);
+    expect(r.told()).toEqual([revertedNotice("main", true, true)]);
   });
 });
 
@@ -193,7 +197,7 @@ describe("what isn't a revert", () => {
     await r.begin();
     r.revertOnGithub(await w.mergedOnGithub());
     w.onGit = async (args) => {
-      if (args[0] === "merge-tree") throw new Error("git is out of order");
+      if (/^(merge|diff)-tree$/.test(args[0] ?? "")) throw new Error("git is out of order");
     };
     await w.poll();
     expect(blocked() ?? "").not.toMatch(/reverted/);

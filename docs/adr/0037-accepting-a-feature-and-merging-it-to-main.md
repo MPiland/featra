@@ -141,23 +141,34 @@ its history, but not the work.
   the feature's files are looked at, newest first, for the last one that is certain. When that one lacks the work, or a
   later commit says "This reverts commit" of the merge, the feature only _seems_ reverted, and every message says so. A
   later change that takes out some of the feature's lines is no revert, and doesn't hold it up.
-- **An earlier merge counts too.** When late commits were merged by hand after the revert, the merge before that one is
-  judged as well, but only when it changed the feature's own card: else it was of a branch this one was made on.
+- **What was reverted is remembered outside the branch** (`revert-records.ts`, `featra/reverted.json` in the repository's
+  git directory): the merge, and the feature's last commit in it. The revert can get into the feature's branch, as when
+  someone merges main in, and it takes the feature's card back with it. So nothing on the branch is asked once a revert is
+  found: the feature waits until its base has all of the work, or its new PR is open. That the Dev Lead was told is kept
+  there too, so a restart doesn't tell it again. The record goes once the feature is Done or Cancelled. If the file is
+  lost, a merge of the feature in the base's history still stops Featra from opening a PR by itself.
 - **Unclear is never "reverted".** More than 20 such commits (`REVERT_LOOKS`), a fast-forward merge, or a git error leave the
   feature as it would be without this check, with one line in the log.
-- **Cost:** only commits after the merge are looked at, only for a merged feature whose card isn't Done. The answer is
-  remembered per head, merge, branch tip and base tip, so a normal scan starts no git process for it.
+- **Cost:** only a merged feature whose card isn't Done is looked at. One `git log` first tells whether anything on the base
+  after the merge touched the merge's files; when nothing did, it is kept. When each of those files is as it was just before
+  the merge, it is reverted, also a renamed or binary one that a merge can't tell. Only else are merges made to compare.
+  Each answer is remembered, so a normal scan starts no git process for it. The scan and the feature end ask one judge.
 - **Create PR brings it back, on the user's click only** (`feature-rejoin.ts`). A second PR of the same branch would lack
   what the base already has in its history. So one commit is added to the branch, with the branch and the base on GitHub as
-  parents and the whole feature put back; nothing is rewritten. Card files are the base's, but for the feature's own and its
-  stories'. The commit isn't pushed when either branch moved on GitHub, and isn't made while files conflict or the branch is
-  checked out with local changes. Its message names the reverted merge (`Reverted-merge:`), so a click after a failed
-  attempt to open the PR adds no second one.
-- **After that nothing merges by itself**, also not after UAT or a restart: the card's history has a `reverted` entry, and
-  the merge waits for the user's click.
-- **When the base is right as it is**, as after a wrong guess, there is a way on. Once bringing the branch back would change
-  nothing in the base, the feature counts as merged. So the Dev Lead takes the changes out on the feature's branch; then it
-  is Done, or, when Create PR was clicked before, the user merges that PR.
-- **Limits.** Without GitHub there is no Create PR: the revert is reverted by hand. A revert that the Dev Lead merged into
-  the feature's branch can't be told from the feature's own change when it had no PR. GitHub's Revert button is taken to
-  make an ordinary revert commit; it wasn't tried on a real repository.
+  parents and the whole feature put back; nothing is rewritten. A plain merge of the base is made only when the branch has
+  all of the work: with only some of it, the rest would be missing and nothing would say so. Card files are the base's, but
+  for the feature's own and its stories'. The commit isn't pushed when either branch moved on GitHub, and isn't made while
+  the branch is checked out with local changes. Its message names the reverted merge (`Reverted-merge:`), so a click after a
+  failed attempt to open the PR adds no second one.
+- **When files conflict, the branch stays as it is.** Merging the base by hand would bring the revert into the branch alone.
+  So Featra makes the same commit, with git's conflict marks in the files that conflict, and keeps it at
+  `refs/featra/back/<ID>`. The Dev Lead is told to merge that into the feature's branch and to resolve the marks. Create PR
+  goes on from there, and refuses while one of the files still has marks.
+- **After that nothing merges by itself**, also not after UAT or a restart: the merge waits for the user's click.
+- **When the base is right as it is**, the user clicks Create PR, the Dev Lead then takes the changes out on the feature's
+  branch, and the user merges that PR. Changes taken out before the click don't count as merged: that would look the same
+  as a branch that got the revert.
+- **Limits.** Without GitHub there is no Create PR: the card and the notice say to revert the revert on the base. There, a
+  merge that Featra made has the Done card in it, so reverting that merge opens a Done feature again. A revert that was made
+  and merged into the feature's branch while Featra was closed, or whose record was lost, isn't said; only the automatic PR
+  is stopped. GitHub's Revert button is taken to make an ordinary revert commit; it wasn't tried on a real repository.

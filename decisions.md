@@ -5867,5 +5867,7 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Abandon waits for the roadmap entry "Abandon a feature".** Featra has no Abandon for features, so the message names only
   Create PR.
 - **What isn't certain is said as likely:** "main seems to have reverted this feature." A later change that takes out some
-  of its lines is no revert and holds nothing up. When main is right as it is, the Dev Lead takes the changes out on the
-  feature's branch, and the user merges the PR.
+  of its lines is no revert and holds nothing up. When main is right as it is, the user clicks Create PR, the Dev Lead then takes
+  the changes out on the feature's branch, and the user merges the PR.
+- **Create PR never brings back less than the whole feature.** What was reverted is remembered outside the feature's branch,
+  as the revert can get into the branch. When files conflict, Featra prepares the merge and the Dev Lead only resolves it.
