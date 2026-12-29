@@ -3,10 +3,16 @@
  * feature end, PRs, merge, poller, Inbox item, scanner and git over a bare remote; GitHub, the chats and the clock are
  * faked (feature-end-world.ts). What tells a revert from other work is in revert-judge.test.ts.
  */
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FEATURE_END_MESSAGES, revertedNotice } from "@featra/work-format";
+import { evidenceState, FEATURE_END_MESSAGES, revertedNotice, type FeatureReview } from "@featra/work-format";
+import type { Connection } from "../src/api-types.ts";
+import { createFeatureApi } from "../src/api-feature.ts";
+import { createWatchApi } from "../src/api-watch.ts";
 import { cardViewIn, createCardActions } from "../src/card-actions.ts";
 import { card } from "./card-repo.ts";
+import { fastCommit, type Files } from "./fast-commit.ts";
 import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
 import { ID, revertedWorld } from "./feature-reverted-world.ts";
 
@@ -14,6 +20,21 @@ const w = featureWorld();
 const r = revertedWorld(w);
 const m = FEATURE_END_MESSAGES;
 const { blocked } = r;
+const at = () => ({ features: w.features, card: (): [string, string] => [r.dir(), ID] });
+const connection: Connection = { push: () => {}, keep: (_watch, stop) => stop(), unwatch: () => false };
+
+/** Where FEAT-1's approval stands on its review screen, as the local API sends it. */
+async function approval() {
+  const none = { checksFor: () => undefined, prState: () => undefined, decorate: <T>(_dir: string, list: T) => list };
+  const watch = createWatchApi({ watches: w.watches, allowed: w.allowed, checks: none, prs: none, ...at() });
+  return ((await watch("review.watch", {}, 1, connection)) as FeatureReview | null)?.approval;
+}
+
+/** The review screen's Approve, clicked while it is on. */
+async function clickApprove() {
+  expect(await approval()).toMatchObject({ step: "approve", ready: true });
+  return createFeatureApi(at())("feature.approve", {});
+}
 it("starts no git for the answer again while nothing moved", async () => {
   await r.begin();
   r.revertOnGithub(await w.mergedOnGithub());
@@ -109,7 +130,28 @@ describe.each(["rebased", "fast-forwarded"])("a finished feature that someone %s
     const why = m.reverted("main", true, false);
     expect(why).toMatch(/If it didn't, .*set the card to Done\.$/);
     expect(blocked()).toBe(why);
-    await expect(w.features.approve(r.dir(), ID)).rejects.toThrow(why);
+    // The Inbox names a PR that was merged; the other has none.
+    expect(r.items()).toHaveLength(how === "rebased" ? 1 : 0);
+    expect(evidenceState(w.onFeature()).accepted).toBe(false);
+    const main = [w.tip("main"), w.remoteGit("rev-parse", "main")];
+    // An Accept that can't be recorded is the failure, and nothing of it is kept.
+    const tip = w.tip(FEATURE_BRANCH);
+    w.beforeLane = async () => void fastCommit(r.dir(), { branch: FEATURE_BRANCH, files: { "late.txt": "late\n" } });
+    await expect(clickApprove()).rejects.toThrow(m.moved(FEATURE_BRANCH));
+    expect(JSON.parse(await readFile(join(r.dir(), ".git", "featra", "approved.json"), "utf8"))).toEqual([]);
+    r.git("branch", "-f", FEATURE_BRANCH, tip);
+    await w.poll();
+    // Only the Accept is recorded, which the screen then says, with the way to Done.
+    expect(await clickApprove()).toEqual({ remains: [] });
+    await w.poll();
+    expect(evidenceState(w.onFeature()).accepted).toBe(true);
+    expect(await approval()).toMatchObject({
+      step: "merge",
+      ready: false,
+      reason: m.acceptedSeems("main", FEATURE_BRANCH),
+    });
+    r.stillOpen();
+    expect([w.tip("main"), w.remoteGit("rev-parse", "main")]).toEqual(main);
     const cards = createCardActions({ scan: w.watches.scan, now: w.clock.now });
     const set = () => cards.update(r.dir(), ID, { field: "status", from: "active", to: "done" });
     // Its card says where it can be edited.
@@ -123,4 +165,35 @@ describe.each(["rebased", "fast-forwarded"])("a finished feature that someone %s
     expect(shown?.prState?.stageNote).toBeUndefined();
     expect(r.items()).toEqual([]);
   });
+});
+
+it("isn't Done, nor sent again, when git reverted one that main was moved up to and then changed", async () => {
+  const main = (files: Files, message = "Main's own") => fastCommit(r.dir(), { branch: "main", files, message });
+  await w.repo.write(r.dir(), card(ID, "feature", null, "approved", { title: "Ship it" }));
+  await writeFile(join(r.dir(), "feature.txt"), "one\ntwo\nthree\n");
+  await writeFile(join(r.dir(), "more.txt"), "ONE\ntwo\nthree\n");
+  w.repo.commit(r.dir(), "approved");
+  await r.begin({ yaml: "openFeaturePrs: false\n", startOnly: true, accepted: false });
+  await w.acceptOnBranch();
+  r.git("checkout", "-q", "--detach");
+  const work = r.git("log", "-1", "--format=%H", FEATURE_BRANCH, "--", "more.txt");
+  r.git("branch", "-f", "main", FEATURE_BRANCH);
+  main({ "feature.txt": "feature\nlast\n", "more.txt": "one\ntwo\nthree\nlast\n" });
+  r.git("checkout", "-q", "main");
+  await writeFile(join(r.dir(), "feature.txt"), "one\ntwo\nthree\nlast\n");
+  await writeFile(join(r.dir(), "more.txt"), "ONE\ntwo\nthree\nlast\n");
+  w.repo.commit(r.dir(), `Revert "work"\n\nThis reverts commit ${work}.`);
+  r.git("push", "-q", "origin", "main");
+  const refused = async () => {
+    await w.settle();
+    await w.poll();
+    expect(blocked()).toBe(m.reverted("main", true, false));
+    await expect(r.createPr()).rejects.toThrow(m.reverted("main", true, false));
+    await expect(r.merge()).rejects.toThrow(m.reverted("main", true, false));
+    expect(await r.prs()).toEqual([]);
+    r.stillOpen();
+  };
+  await refused();
+  await r.mergeMainIn();
+  await refused();
 });

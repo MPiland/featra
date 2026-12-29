@@ -152,7 +152,13 @@ export function featureMergeBlock(f: FeatureMergeFacts): string | null {
 
 export const mergeStateOf = (facts: FeatureMergeFacts): FeatureMergeState => {
   const blocked = featureMergeBlock(facts);
-  return { mergeable: blocked === null, blocked, ...(facts.pr === "landed" ? { landed: true as const } : {}) };
+  const { seems, create, undone } = facts.pr === "reverted" && facts.revert ? facts.revert : {};
+  return {
+    mergeable: blocked === null,
+    blocked,
+    ...(facts.pr === "landed" ? { landed: true as const } : {}),
+    ...(seems && !create && !undone ? { acceptOnly: facts.branch } : {}),
+  };
 };
 
 /** Whether `card` is a feature in progress that the user accepted or could approve now: the server reads its merge. */
@@ -163,7 +169,9 @@ export const finishedFeature = (card: Card, cards: readonly Card[], config: Proj
  * The review screen's Approve (STORY-70): one click that accepts and merges; once accepted without the merge, Merge to
  * main again; once merged, Merged. Either button is off with the first reason that stops it: unfinished stories, then
  * the merge's own reasons in ADR 0037's order, or "Checking…" before the server's first read. A PR merged on GitHub at
- * the branch's commit says so beside the button that finishes it. Null for a feature not in progress nor merged.
+ * the branch's commit says so beside the button that finishes it. One the base only seems to have reverted, and Create PR
+ * can't bring back, keeps Approve on, for the Accept that setting it to Done needs (BUG-124); once accepted, it says so.
+ * Null for a feature not in progress nor merged.
  */
 export function featureApprovalOf(
   card: Card,
@@ -177,12 +185,15 @@ export function featureApprovalOf(
     return { step: "merged", ready: false, reason: null, base };
   }
   if (card.status !== "active") return null;
-  const step = evidenceState(card).accepted ? "merge" : "approve";
-  const reason =
-    featureItemsRefusal(card.id, cards, config) ??
-    (step === "approve" ? uatWait(card, config) : null) ??
-    (state ? state.blocked : FEATURE_END_MESSAGES.checking);
   const m = FEATURE_END_MESSAGES;
+  const step = evidenceState(card).accepted ? "merge" : "approve";
+  const waits = featureItemsRefusal(card.id, cards, config) ?? (step === "approve" ? uatWait(card, config) : null);
+  if (waits === null && state?.acceptOnly) {
+    return step === "approve"
+      ? { step, ready: true, reason: null, base, note: m.approveSeems(base), acceptOnly: true }
+      : { step, ready: false, reason: m.acceptedSeems(base, state.acceptOnly), base, acceptOnly: true };
+  }
+  const reason = waits ?? (state ? state.blocked : m.checking);
   const note = reason === null && state?.landed ? (step === "approve" ? m.landed : m.settleLater(base)) : null;
   return { step, ready: reason === null, reason, base, ...(note ? { note } : {}) };
 }

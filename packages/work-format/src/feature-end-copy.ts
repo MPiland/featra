@@ -2,7 +2,7 @@
  * Ending a feature (STORY-14, ADR 0037): what the card and the review screen show of it, and what Approve, Accept and
  * Merge to main say (STORY-70). Copy and socket shapes only, so the client can import it without the card parser.
  */
-import { PR_STAGE_COPY } from "./pr-stage.ts";
+import { PR_STAGE_COPY, seemsReverted } from "./pr-stage.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 /** What the server knows of a finished feature beyond its card: whether it can merge, and why not. */
@@ -11,6 +11,11 @@ export interface FeatureMergeState {
   blocked: string | null;
   /** Its PR merged on GitHub at the commit its branch is at, and the feature isn't Done yet: the click finishes it. */
   landed?: true;
+  /**
+   * Its base only seems to have reverted it, and Create PR can't bring it back (BUG-124): Approve records the Accept
+   * alone, which setting the card to Done needs, on this branch.
+   */
+  acceptOnly?: string;
 }
 
 /**
@@ -29,8 +34,10 @@ export interface FeatureApproval {
   reason: string | null;
   /** The branch it merges into: the project's base branch. */
   base: string;
-  /** What the screen says beside the button while it is on: its PR merged on GitHub, and the click finishes it. */
+  /** What the screen says beside the button while it is on: what the click does when it doesn't merge. */
   note?: string;
+  /** Approve records, or recorded, the Accept and merges nothing (BUG-124). */
+  acceptOnly?: true;
 }
 
 export function normalizeFeatureApproval(raw: unknown): FeatureApproval | null {
@@ -42,6 +49,7 @@ export function normalizeFeatureApproval(raw: unknown): FeatureApproval | null {
     reason,
     base: typeof raw.base === "string" && raw.base ? raw.base : "main",
     ...(reason === null && typeof raw.note === "string" && raw.note ? { note: raw.note } : {}),
+    ...(raw.acceptOnly === true ? { acceptOnly: true } : {}),
   };
 }
 
@@ -50,6 +58,7 @@ export const FEATURE_END_COPY = {
   mergeOf: (id: string, base: string) => `Merge ${id} to ${base}`,
   merging: "Merging…",
   approve: "Approve",
+  approving: "Approving…",
   approveOf: (id: string) => `Approve ${id}`,
   merged: (base: string) => `Merged to ${base}`,
 } as const;
@@ -112,6 +121,11 @@ export const FEATURE_END_MESSAGES = {
     `Its PR was merged into ${branch}, so ${base} doesn't have its work. Create a PR into ${base} first.`,
   /** The base reverted its merge, or `seems` to have (BUG-124), as its card says it. */
   reverted: PR_STAGE_COPY.featureReverted,
+  /** The review screen's, when only the user can say whether it did: before the Accept that Done needs, and after. */
+  approveSeems: (base: string) =>
+    seemsReverted(base, "approve it, which only records your Accept, then set the card to Done"),
+  acceptedSeems: (base: string, branch: string) =>
+    `Your Accept is recorded. ${seemsReverted(base, `switch the project to ${branch} and set the card to Done`)}`,
   /** Why Create PR didn't bring it back: nothing was changed or sent. */
   revertedHere: (base: string) => `${base} on GitHub still has its work. Bring ${base} up to date there first.`,
   bringBackBusy: (branch: string) => `${branch} has local changes. Commit or stash them, then create the PR again.`,

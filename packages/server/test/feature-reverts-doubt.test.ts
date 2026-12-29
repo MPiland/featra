@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { applyCardEdit, PR_STAGE_COPY, serializeCard, withFeatureAccepted } from "@featra/work-format";
 import type { Files } from "./fast-commit.ts";
-import { BRANCH, NO_WORK, revertsRepo, WORK } from "./reverts-repo.ts";
+import { BRANCH, cardAt, NO_WORK, revertsRepo, WORK } from "./reverts-repo.ts";
 
 const r = revertsRepo();
 const HOWS = ["rebased", "fast-forwarded"];
@@ -26,6 +26,9 @@ function broughtToMain(how: string): string {
   }
   return r.git("rev-parse", "main");
 }
+
+/** What git writes in its revert of `commit`. */
+const reverts = (commit: string) => `Revert "work"\n\nThis reverts commit ${commit}.`;
 
 describe.each(HOWS)("a feature that was %s by hand", (how) => {
   it("is kept when it dropped a file that it tried", async () => {
@@ -77,6 +80,73 @@ describe.each(HOWS)("a feature that was %s by hand", (how) => {
     onMain({ "feature.txt": "one\n" }, "Back\n\nReverts acme/app#2");
     onMain({ "feature.txt": "changed\n" });
     expect(await r.of()).toBeNull();
+  });
+
+  /** What Featra says of it now, and once its Dev Lead has main in the branch too. */
+  async function both() {
+    const before = await r.of();
+    if (how === "fast-forwarded") r.git("update-ref", `refs/heads/${BRANCH}`, "main");
+    else {
+      const made = r.git("commit-tree", "main^{tree}", "-p", BRANCH, "-p", "main", "-m", "Merge main");
+      r.git("update-ref", `refs/heads/${BRANCH}`, made);
+    }
+    return [before, await r.of()];
+  }
+
+  describe("and that edited files main has", () => {
+    const [OLD, NEW] = [
+      { "feature.txt": "one\ntwo\nthree\n", "more.txt": "a\nb\nc\n" },
+      { "feature.txt": "ONE\ntwo\nthree\n", "more.txt": "A\nb\nc\n" },
+    ];
+    const LATER = { "feature.txt": "ONE\ntwo\nTHREE\n", "more.txt": "A\nb\nC\n" };
+    const OUT = { "feature.txt": "one\ntwo\nTHREE\n", "more.txt": "a\nb\nC\n" };
+
+    /** Main gets the feature: its work, then the commit of its card with the PR; the commit of main that is the work. */
+    function edited(more: () => void = () => {}): string {
+      onMain(OLD);
+      r.started(NEW);
+      more();
+      onBranch(cardAt("active", "https://github.com/acme/app/pull/1"));
+      broughtToMain(how);
+      return r.git("log", "-1", "--format=%H", "--grep=^Work$", "main");
+    }
+
+    it("seems reverted when git reverted its commit after main changed the same files", async () => {
+      const work = edited();
+      onMain(LATER);
+      onMain(OUT, reverts(work));
+      const unsure = { seems: true, unsure: true };
+      expect(await both()).toMatchObject([unsure, unsure]);
+    });
+
+    it("is kept when that revert was reverted, also after a change", async () => {
+      const work = edited();
+      onMain(LATER);
+      onMain(LATER, reverts(onMain(OUT, reverts(work))));
+      onMain({ "feature.txt": "ONE\n2\nTHREE\n" });
+      expect(await both()).toEqual([null, null]);
+    });
+
+    it("is kept when main reverted a later change of its own", async () => {
+      edited();
+      const own = onMain(LATER);
+      onMain({ "own.txt": "own\n" });
+      onMain(NEW, reverts(own));
+      expect(await both()).toEqual([null, null]);
+    });
+
+    it("is kept when it reverted a commit of its own before it was merged", async () => {
+      edited(() => {
+        const tried = onBranch(LATER);
+        onBranch({ "own.txt": "own\n" });
+        r.commit({
+          branch: BRANCH,
+          files: { "feature.txt": "ONE\n2\nthree\n", "more.txt": "A\n2\nc\n" },
+          message: reverts(tried),
+        });
+      });
+      expect(await both()).toEqual([null, null]);
+    });
   });
 
   it("is Done once the user sets its card so, as the reason says", async () => {

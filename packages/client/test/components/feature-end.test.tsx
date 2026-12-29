@@ -16,6 +16,7 @@ import {
   type CardChecks,
   type CardPr,
   type FeatureMergeState,
+  mergeStateOf,
   withFeatureAccepted,
 } from "@featra/work-format";
 import { CARD_COPY } from "../../src/card-pane.ts";
@@ -112,6 +113,42 @@ describe("AC2: Approve waits, with the reason beside it", () => {
     const button = await waitFor(() => approve(shown) as HTMLButtonElement);
     expect(button.disabled).toBe(false);
     expect(describedBy(button)).toBe(FEATURE_END_MESSAGES.landed);
+  });
+
+  it("is on when main only seems to have reverted it, and then says the Accept is recorded, not a failure", async () => {
+    const seems = mergeStateOf({
+      base: "main",
+      branch: "feature/2-delegation",
+      behind: false,
+      conflicts: false,
+      pr: "reverted",
+      revert: { seems: true, create: false },
+      remoteAhead: false,
+      baseBusy: false,
+      checks: "pending",
+    });
+    let answer: (() => void) | undefined;
+    const answered = new Promise<{ ok: true; remains: string[] }>((done) => {
+      answer = () => done({ ok: true, remains: [] });
+    });
+    const app = await openReview(ready(), {
+      cardMerges: { [ID]: seems },
+      review: { approveFeature: () => answered },
+    });
+    const button = await waitFor(() => approve(app.shown) as HTMLButtonElement);
+    expect(button.disabled).toBe(false);
+    expect(describedBy(button)).toBe(FEATURE_END_MESSAGES.approveSeems("main"));
+    await app.user.click(button);
+    expect(button.textContent).toBe("Approving…");
+    // The server pushes the recorded Accept before it answers.
+    app.pushCard(PROJECT.dir, acceptedCards()[0] as Card);
+    await waitFor(() => expect(merge(app.shown)?.textContent).toBe("Approving…"));
+    answer?.();
+    const said = FEATURE_END_MESSAGES.acceptedSeems("main", "feature/2-delegation");
+    expect(await within(app.shown).findByText(said)).toBeTruthy();
+    expect(merge(app.shown)?.disabled).toBe(true);
+    expect(within(app.shown).queryByRole("alert")).toBeNull();
+    expect(feature(app).status).toBe("active");
   });
 
   it("waits with a reason before the server's first read of the merge", async () => {

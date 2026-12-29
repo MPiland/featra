@@ -62,6 +62,45 @@ describe("Approve (AC1, AC2)", () => {
     expect(approvalOf(cards)?.reason).toBe(unfinished);
   });
 
+  // BUG-124: whether main reverted it is the user's to say, and Done needs their Accept.
+  it("is on for a feature that only seems reverted and Create PR can't bring back, and says it records the Accept", () => {
+    const seems = { pr: "reverted" as const, revert: { seems: true, create: false } };
+    const said = "main seems to have reverted this feature. To bring it back, revert that on main. If it didn't, ";
+    const approve = {
+      step: "approve",
+      ready: true,
+      reason: null,
+      base: "main",
+      note: `${said}approve it, which only records your Accept, then set the card to Done.`,
+      acceptOnly: true,
+    };
+    expect(approvalOf(ready(), seems)).toEqual(approve);
+    expect(normalizeFeatureApproval(JSON.parse(JSON.stringify(approve)))).toEqual(approve);
+    expect(approvalOf([...ready(), doing("STORY-2")], seems)?.reason).toBe(m.unfinished(ID, 1));
+    expect(approvalOf([withFeatureAccepted(feature(ID), "user", at(5)), done("STORY-1")], seems)).toEqual({
+      step: "merge",
+      ready: false,
+      reason: `Your Accept is recorded. ${said}switch the project to feature/1-ship and set the card to Done.`,
+      base: "main",
+      acceptOnly: true,
+    });
+  });
+
+  it.each([
+    { seems: false, create: false },
+    { seems: false, create: true },
+    { seems: true, create: true },
+    { seems: true, create: false, undone: true as const },
+  ])("stays off for any other revert: %o", (revert) => {
+    const { blocked } = mergeStateOf(facts({ pr: "reverted", revert }));
+    expect(approvalOf(ready(), { pr: "reverted", revert })).toEqual({
+      step: "approve",
+      ready: false,
+      reason: blocked,
+      base: "main",
+    });
+  });
+
   // Each reason the merge has, with every later one also true: the first in ADR 0037's order is the one shown. The PR
   // has one state, so the earlier reason's wins (assigned last).
   const order: [string, Partial<FeatureMergeFacts>, string][] = [

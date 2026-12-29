@@ -132,8 +132,8 @@ A PR can be merged into the base and reverted there before Featra marks the feat
 its history, but not the work.
 
 - **The feature stays open, with its Accept**, until the base has the work again. Its card and an Inbox item say that the
-  base reverted it, and the Dev Lead is told once per reverted merge. Merge to main and Approve refuse with that reason. A
-  feature that is already Done isn't looked at again.
+  base reverted it, and the Dev Lead is told once per reverted merge. Merge to main and Approve refuse with that reason (but
+  see "Without the record" for Approve). A feature that is already Done isn't looked at again.
 - **The files decide, not the commit's message** (`revert-judge.ts`). The base has the work when merging it once more would
   change nothing, and lacks it when taking it out once more would change nothing. Both are certain, for a merge, a squash
   and a rebase alike. Card files don't count.
@@ -152,9 +152,14 @@ its history, but not the work.
   the feature. A merge commit's second parent is what it had; a squash commit is its own, as it has all of the work. Both are
   judged from there, and remembered again. After a fast-forward or a rebase, what the feature had can't be told. Then it only
   _seems_ reverted, when all of its files are as they were before it, or when a commit that says it reverts another put one
-  of them back and that never returned (`revert-doubt.ts`). One file alone says nothing: the feature may have tried and
-  dropped it. Create PR and Approve refuse, and the reason says to revert the revert on the base, or to set the card to Done
-  if there was none. A refused Approve records the Accept that this needs. That isn't remembered, and the Dev Lead isn't
+  of them back and that never returned (`revert-doubt.ts`). A revert that names one of the feature's own commits by its full
+  id says so too, also when the base changed the files in between. Which commits came with the feature is told by its card:
+  all up to the last one that changed it, but for a revert. One file alone says nothing: the feature may have tried and
+  dropped it. Create PR refuses, and the reason says to revert the revert on the base, or to set the card to Done if there
+  was none. Done needs the user's Accept, so the review screen keeps Approve on, also when it only seems reverted and
+  GitHub can't be used. The click records the Accept on the feature's branch and merges nothing. The screen then says that
+  it is recorded and how to set the card to Done; Featra never does that by itself here. An Accept that can't be recorded
+  is an error, and the click leaves nothing behind. That the feature seems reverted isn't remembered, and the Dev Lead isn't
   told.
 - **Unclear is never "reverted".** More than 20 such commits (`REVERT_LOOKS`) or a git error leave the feature as it would
   be without this check, with one line in the log.
@@ -180,7 +185,8 @@ its history, but not the work.
 - **Taking the prepared commit out again isn't a way back.** The branch would then have the base's history without its files,
   and a merge would delete them there. So Create PR and the merge refuse while a later commit reverts that commit, or took
   out everything it brought (`feature-undone.ts`). When it is merged on GitHub all the same, the feature stays open unless
-  the base has its work.
+  the base has its work. A file that came from the base with that commit, and that the base itself put back or deleted since,
+  isn't counted: merging the branch deletes nothing there.
 - **After that nothing merges by itself**, also not after UAT or a restart: the merge waits for the user's click.
 - **When the base is right as it is**, the user clicks Create PR, the Dev Lead then takes the changes out on the feature's
   branch, not by reverting the commit that brought them back, and the user merges that PR. Changes taken out before the
@@ -195,5 +201,10 @@ its history, but not the work.
   earlier merge than the last is found only through the record. An edit to the base's own active card can stop the
   automatic PR, and can make a feature _seem_ reverted when that same commit also changed work files that were undone
   later. A hand-made rebase whose files came and went can, too. A branch without changes no longer becomes Done by itself.
-  Two processes on one git directory overwrite each other's records; the single-instance lock prevents that. GitHub's
-  Revert button is taken to make an ordinary revert commit; it wasn't tried on a real repository.
+  Two processes on one git directory overwrite each other's records; the single-instance lock prevents that. A feature
+  that was reverted and then brought back with a change, in one commit without git's words for a revert, _seems_ reverted. So
+  does one of which a single bad commit was reverted and the rest kept, after a rebase or a fast-forward by hand. There, work
+  that was committed after the last commit of the card isn't known as the feature's. A second PR that was brought to the
+  base by hand and reverted before Featra reads it can be missed. The Inbox item can say "Create PR brings
+  it back." for a short time after the second PR is open. GitHub's Revert button is taken to make an ordinary revert commit;
+  it wasn't tried on a real repository.

@@ -153,6 +153,24 @@ describe("a branch that took the feature out again once its new PR is open", () 
     expect(r.files(r.dir(), "main")).toEqual(["feature.txt", "main.txt", "more.txt"]);
   });
 
+  it("is merged when it was main that deleted what the commit brought, not the branch", async () => {
+    await r.begin();
+    await r.reverted();
+    r.commitOnGithub("main.txt", "main's own\n");
+    await w.poll();
+    await r.createPr();
+    fastCommit(w.remote, { branch: "main", files: { "main.txt": null } });
+    await r.mergeMainIn();
+    await w.settle();
+    await w.poll();
+    await r.pass();
+    await w.poll();
+    expect(r.blocked()).toBeNull();
+    await r.merge();
+    expect(w.onMain().status).toBe("done");
+    expect(r.files(r.dir(), "main")).toEqual(["feature.txt", "more.txt"]);
+  });
+
   it("isn't Done when someone merges it on GitHub all the same", async () => {
     await takenOut("main");
     r.git("push", "-q", "origin", FEATURE_BRANCH);

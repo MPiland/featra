@@ -72,6 +72,9 @@ export class ChecksStillRunning extends ApiError {
   }
 }
 
+/** A merge refused because only the user can say whether the base reverted the feature (BUG-124): Approve is their Accept. */
+export class AcceptOnly extends ApiError {}
+
 /** A merge refused because GitHub didn't give the PR, or `checksOnly` its checks: it says nothing of them (BUG-88). */
 const githubUnread = (checksOnly = false) => {
   const m = FEATURE_END_MESSAGES;
@@ -300,6 +303,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
         const judged = await deps.check(dir, await ready(dir, id, approve));
         const state = mergeStateOf(judged.facts);
         if (!state.mergeable) {
+          if (state.acceptOnly) throw new AcceptOnly(state.blocked ?? undefined);
           const { checks, github } = judged.facts;
           if (github && state.blocked === GITHUB_NEEDS[github].waiting) throw githubNeeded(github);
           if (checks === "running" && waitsOnChecks(judged.facts)) throw new ChecksStillRunning(state.blocked);

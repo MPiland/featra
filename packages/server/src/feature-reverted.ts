@@ -142,7 +142,7 @@ export function createFeatureReverts(git: MergeGit, log: (message: string) => vo
       if (sent && (await git.must(top, back)).stdout.trim() !== "") continue;
       // Merged by moving the base up to the branch.
       const whole = had.unsure && (await git.isAncestor(top, tip, main)) && (await started(top, tip, path));
-      const found = await judge.lost(top, had, tip, whole ? tip : null, main);
+      const found = await judge.lost(top, had, { tip, to: whole ? tip : null, main, path });
       if (found) return found;
     }
     return null;
@@ -161,7 +161,11 @@ export function createFeatureReverts(git: MergeGit, log: (message: string) => vo
     const { top, tip } = at;
     const back = record?.back && (await git.isAncestor(top, record.back, tip)) ? record.back : null;
     if (record && back === null) return stands(at, record, mains);
-    if (record && back !== null && (await tookBack(`${back} ${tip}`, () => undone(git, at, back)))) {
+    if (
+      record &&
+      back !== null &&
+      (await tookBack([back, tip, ...mains].join(" "), () => undone(git, at, back, mains)))
+    ) {
       const found = await stands(at, record, mains);
       const merged = await Promise.all(mains.map((main) => git.isAncestor(top, back, main)));
       return found && { ...found, ...(merged.includes(true) ? {} : { undone: true as const }) };

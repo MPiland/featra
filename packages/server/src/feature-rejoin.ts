@@ -144,7 +144,7 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
     const search = ["rev-list", "-1", `--grep=^${REVERTED_TRAILER}${gone.merge}`, `${main}..${tip}`];
     const made = (await git.must(top, search)).stdout.trim();
     if (made !== "") {
-      if (await undone(git, look, made)) throw new ApiError(m.bringBackUndone(branch));
+      if (await undone(git, look, made, [main])) throw new ApiError(m.bringBackUndone(branch));
       const left = await unresolved(look, made);
       if (left.length > 0) throw conflicting(left);
       return made;

@@ -9,7 +9,7 @@
  */
 import { CARDS_DIR, errorMessage } from "@featra/work-format";
 import { failed, type GitOptions, type Run } from "./git-run.ts";
-import { createRevertDoubt } from "./revert-doubt.ts";
+import { createRevertDoubt, type Brought } from "./revert-doubt.ts";
 import { remembering } from "./remembering.ts";
 
 /** What was merged: its `head`, the commit `merge` that put it on the base, where that is known, and its branch's `tip`. */
@@ -279,14 +279,14 @@ export function createRevertJudge(
       (await changed(top, `${commit}^1`, commit)).length > 0,
 
     /**
-     * How `main` reverted `had`, which its history says it got, up to the commit `to` where that is known. When that
+     * How `main` reverted `had`, which its history says it got with the card at `path`, up to `to` if known. When that
      * isn't clear, it is `unsure` once something says that it may have (revert-doubt.ts).
      */
-    async lost(top: string, had: Reverted, tip: string, to: string | null, main: string): Promise<Reverted | null> {
-      const { merge, head } = had;
+    async lost(top: string, had: Reverted, at: Omit<Brought, "merge">): Promise<Reverted | null> {
+      const [{ merge, head }, { tip, to, main }] = [had, at];
       const found = had.unsure ? undefined : await ask(top, { merge, head, tip }, main);
       if (found !== undefined) return found;
-      const doubt = await doubted(top, { merge, to: to ?? (had.unsure ? null : merge), tip, main });
+      const doubt = await doubted(top, { ...at, merge, to: to ?? (had.unsure ? null : merge) });
       return doubt ? { merge, head, seems: true, unsure: true } : null;
     },
     /**
