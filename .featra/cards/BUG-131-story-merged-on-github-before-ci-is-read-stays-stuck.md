@@ -1,8 +1,8 @@
 ---
 id: BUG-131
 type: bug
-title: "A story whose PR was merged on GitHub before CI was read never becomes Done"
-status: New
+title: A story whose PR was merged on GitHub before CI was read never becomes Done
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-29T17:44:05Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-29T17:44:05Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

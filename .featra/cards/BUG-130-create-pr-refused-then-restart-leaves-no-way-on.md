@@ -1,8 +1,8 @@
 ---
 id: BUG-130
 type: bug
-title: "After Create PR is refused and Featra restarts, the card offers no new PR"
-status: New
+title: After Create PR is refused and Featra restarts, the card offers no new PR
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-29T17:44:05Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-29T17:44:05Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

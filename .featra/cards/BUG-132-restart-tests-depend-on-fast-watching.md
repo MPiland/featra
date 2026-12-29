@@ -1,8 +1,8 @@
 ---
 id: BUG-132
 type: bug
-title: "Two restart tests fail when file watching is slow"
-status: New
+title: Two restart tests fail when file watching is slow
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-29T17:44:05Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-29T17:44:05Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
