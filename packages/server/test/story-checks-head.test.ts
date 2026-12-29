@@ -5,7 +5,7 @@
  */
 import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { evidenceState } from "@featra/work-format";
+import { ciVerdict, evidenceState, withCheckEvidence } from "@featra/work-format";
 import { checksWorld } from "./story-checks-world.ts";
 import { until } from "./until.ts";
 
@@ -36,6 +36,19 @@ describe("the commit the checks settled on", () => {
     await until(() => w.checks.settledHead(w.repo.main, "STORY-1", null) === head());
     await w.checks.idle();
     expect(await settled()).toBe(head());
+    expect(await stored()).toBe(head());
+  });
+
+  it("is this computer's again after a run here of a commit that CI passed (BUG-128)", async () => {
+    await w.start();
+    await w.toReview();
+    const { config } = (await w.watches.scan(w.repo.main))!.collected;
+    const ci = { passed: true, acs: [], head: head(), source: "ci" as const };
+    await w.repo.write(w.tree, withCheckEvidence(await w.read(), config, ci, "system", "2026-11-12T11:00:00Z"));
+    expect(ciVerdict(await w.read())).toBe(true);
+    await w.checks.rerun(w.repo.main, "STORY-1");
+    await w.checks.idle();
+    expect(ciVerdict(await w.read())).toBe(false);
     expect(await stored()).toBe(head());
   });
 

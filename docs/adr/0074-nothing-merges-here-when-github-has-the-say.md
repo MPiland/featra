@@ -63,6 +63,8 @@ when it can't reach GitHub. Only its "not logged in" is a clear no.
   review, or accepted and not merged; the offer goes once the branch is back. When the click sent the branch but no PR
   opened, the offer stays, until Featra restarts. A PR closed with its branch still there is the user's own decision,
   so nothing is offered or said. Once a PR is merged its branch is meant to be gone, so nothing is said either.
+  While a closed PR gives way to a new one, Merge isn't offered. The note counts only for the repository it names, and
+  goes when Featra deletes the branch here, so a story started again gets its PR.
 - **A failure waits longer each time (BUG-97).** After a try that opened no PR, the next for the same commit waits 1
   minute, then 2, 4 and so on up to 30, in memory only. A new commit, Create PR, the story leaving review or being
   put on hold, or GitHub becoming usable again starts afresh.

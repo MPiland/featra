@@ -100,6 +100,51 @@ describe("the note that a story's branch was on GitHub (BUG-117)", () => {
   });
 });
 
+describe("a branch Featra has no note of", () => {
+  const deleted = () => repo.git(remote, "update-ref", "-d", `refs/heads/${STORY}`);
+
+  it("isn't sent again when git read it there and hasn't looked since", async () => {
+    git("push", "-q", "origin", STORY);
+    deleted();
+    expect([all(STORY, "featraSent"), all(STORY, "merge")]).toEqual(["", ""]);
+    expect(await sendAgain()).toBe(PR_NOTES.gone(STORY));
+    expect(onRemote()).toEqual([]);
+  });
+
+  it("isn't sent again when it follows its own there, though git forgot it", async () => {
+    git("push", "-q", "-u", "origin", STORY);
+    deletedAndForgotten(STORY);
+    expect(all(STORY, "featraSent")).toBe("");
+    expect(await sendAgain()).toBe(PR_NOTES.gone(STORY));
+    expect(onRemote()).toEqual([]);
+  });
+
+  it.each([
+    ["the feature's branch", "origin", `refs/heads/${FEATURE}`],
+    ["a branch of its name elsewhere", "fork", `refs/heads/${STORY}`],
+  ])("is sent when it follows %s: that says nothing of it", async (_, follows, merge) => {
+    git("config", setting(STORY, "remote"), follows);
+    git("config", setting(STORY, "merge"), merge);
+    expect(await sendAgain()).toBeNull();
+    expect(onRemote()).toEqual([STORY]);
+  });
+});
+
+describe("a project whose origin points at another repository since", () => {
+  it("has its story's branch sent there: it was never on that one", async () => {
+    expect(await sendStory()).toBeNull();
+    const other = bareRemote(join(repo.root, "other.git"));
+    git("remote", "set-url", "origin", other);
+    // What git knew of the old one is still here: its copy, and what the branch follows.
+    expect(git("branch", "-r")).toContain(`origin/${STORY}`);
+    expect([all(STORY, "remote"), all(STORY, "merge")]).toEqual(["origin", `refs/heads/${STORY}`]);
+    const there = { name: "origin", repo: "Acme/Other" };
+    expect(await pushStory(repo.main, there, null, STORY, {}, { keepGone: [STORY] })).toBeNull();
+    expect(repo.git(other, "branch", "--format=%(refname:short)").trim()).toBe(STORY);
+    expect(all(STORY, "featraSent")).toBe(`acme/other:refs/heads/${STORY}`);
+  });
+});
+
 describe("the note that a feature's branch was on GitHub", () => {
   const SENT = `acme/app:refs/heads/${FEATURE}`;
 

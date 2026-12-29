@@ -4,7 +4,8 @@
  * keeps which it holds: a `ci:<commit>` evidence event after the `checked:<commit>` it is for says the verdict is CI's,
  * and a later `checked:` (even for the same commit) says it is this computer's again. A `ci-later:<commit>` says CI
  * reported on a later commit only, so this computer's verdict stands for good. Kept on the card, not in memory, so a
- * restart knows a verdict still waiting on CI.
+ * restart knows a verdict still waiting on CI. A story's pass from CI is kept the same way (BUG-128), so an Accept
+ * knows its commit while GitHub can't be read, and a merge on this computer still asks for a run here.
  *
  * A bug Done on this computer's verdict that CI then fails is reopened (the user's decision, PR #140 re-review): back
  * to Acceptance, its Accept withdrawn, by the system with a reason.

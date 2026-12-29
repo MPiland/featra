@@ -98,12 +98,18 @@ async function noteSent(
   if (kept.code !== 0) log?.(`Couldn't note that ${branch} is on GitHub: ${withoutSignIns(kept.stderr.trim())}`);
 }
 
-/** Whether git here knows that `branch` was on the remote: it read it there, follows it there, or Featra sent it. */
+/**
+ * Whether git here knows that `branch` was on the remote: Featra sent it, or git read it there or follows it there. The
+ * last two don't say which repository that was, so they don't count for a branch Featra last knew on another one:
+ * `origin` points elsewhere since.
+ */
 async function wasThere(dir: string, { name, repo }: GithubRemote, branch: string, gitCommand: string) {
   const setting = (key: string) => says(gitCommand, dir, "config", "--get", key);
+  const sent = await setting(sentKey(branch));
+  if (sent === sentTo(repo, branch)) return true;
+  if (sent?.endsWith(sentTo("", branch))) return false;
   if ((await says(gitCommand, dir, "rev-parse", "--verify", "--quiet", `refs/remotes/${name}/${branch}`)) !== null)
     return true;
-  if ((await setting(sentKey(branch))) === sentTo(repo, branch)) return true;
   return (
     (await setting(`branch.${branch}.remote`)) === name &&
     (await setting(`branch.${branch}.merge`)) === `refs/heads/${branch}`

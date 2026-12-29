@@ -27,7 +27,7 @@ import { createPrPoller } from "./pr-poller.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { StoryEnding } from "./story-ending.ts";
 import { PR_REFUSALS } from "./story-pr-open.ts";
-import { givesWay } from "./story-prs-off-branch.ts";
+import { closedOff, givesWay } from "./story-prs-off-branch.ts";
 import { createPrPush } from "./story-pr-push.ts";
 import { createPrsGithub } from "./story-prs-github.ts";
 import { createPrOpening } from "./story-prs-opening.ts";
@@ -217,16 +217,21 @@ export function createStoryPrs(deps: StoryPrsDeps) {
         opening: isOpening,
         note,
         ...(went ? { elsewhere: went } : {}),
+        ...(closedOff(last) ? { closedOff: true as const } : {}),
         ...(report ? { report } : {}),
       };
     },
 
     /** The Work list with each story's PR state as last read. */
     decorate: (dir: string, list: WorkList): WorkList =>
-      withPrStatus(list, (id, pr) => {
-        const last = reads.lastOf(dir, id, pr);
-        return last && { ...last.status, elsewhere: last.elsewhere };
-      }),
+      withPrStatus(
+        list,
+        (id, pr) => {
+          const last = reads.lastOf(dir, id, pr);
+          return last && { ...last.status, elsewhere: last.elsewhere };
+        },
+        (id, pr) => closedOff(reads.lastOf(dir, id, pr)),
+      ),
 
     /**
      * The card's Create PR: refused in local mode, outside review, or when it has one; a failure shows on the card. A PR

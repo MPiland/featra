@@ -30,6 +30,9 @@ export interface ReadPr {
 export const givesWay = (pr: ReadPr | undefined): boolean =>
   pr?.elsewhere !== undefined || pr?.gone !== undefined || pr?.asked === true;
 
+/** Whether `pr` is closed and gives way to a new one: Merge refuses it. It is read again, so one reopened is seen. */
+export const closedOff = (pr: ReadPr | undefined): boolean => pr?.status.state === "closed" && givesWay(pr);
+
 /** Of those stories of `dir`, not merged or abandoned here, the ones whose PR is merged on GitHub now; `read` is each story's PR as last read. */
 export async function mergedOffBranch(
   dir: string,

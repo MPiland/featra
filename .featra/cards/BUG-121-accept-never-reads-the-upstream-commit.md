@@ -45,6 +45,6 @@ lookup is dead code.
   branch on the project's GitHub remote.
 - Confirmed on real git 2.55: the full ref fails, the short name works, and `autoSetupMerge=always` gives the feature's
   branch.
-- **Fix:** Accept no longer asks git. It compares with the head of the story's PR as last read, which is what its CI
-  verdict is for (ADR 0067).
+- **Fix:** Accept no longer asks git. It compares with the commit the story's Verified was recorded for, or without one
+  with the head of its PR as last read (ADR 0067, BUG-128).
 - Found by the second review of PR #198.

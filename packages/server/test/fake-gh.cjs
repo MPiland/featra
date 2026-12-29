@@ -226,6 +226,8 @@ if (first === "--version") {
   if (state.checksFail) fail(state.checksFail);
   const pr = state.prs.find((p) => p.url === args[2]);
   if (!pr) fail("GraphQL: Could not resolve to a PullRequest");
+  // A push to the PR's branch between the read of its head and that of its checks (BUG-128).
+  if (state.atChecks) remoteGit("update-ref", `refs/heads/${state.atChecks.branch}`, state.atChecks.to);
   const required = args.includes("--required");
   const all = checksOf(pr);
   const checks = all.filter((c) => !required || (pr.required ?? []).includes(c.name));

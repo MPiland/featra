@@ -64,8 +64,9 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   `checked:<commit>` by `system` (ADR 0004's history, next to `verified`). The checks' own memory comes first; after a
   restart, the card's commit stands in for it. Merge works when the tip is that commit and refuses otherwise. A commit
   Featra only saw on start is never taken as checked. A verdict with no known commit records a bare `checked:`, so
-  an older commit never stands beside a newer verdict. The stored commit has the same trust as `verified`: both are
-  card history written by `system`, and Merge takes the card's word for them.
+  an older commit never stands beside a newer verdict. A pass from CI names its commit too, with `ci:<commit>` after it
+  (BUG-128). It is no run on this computer, so a merge checked here still asks for one. The stored commit
+  has the same trust as `verified`: both are card history written by `system`, and Merge takes the card's word for them.
 - **Nothing is lost.** The story's worktree must have no uncommitted changes except its own card, and its session must
   not be running or queued. Both refuse with one sentence naming the problem. While a story merges, a message to its
   session and Resume are refused, so no turn starts mid-merge. Once the session has ended, the worktree is checked
@@ -90,8 +91,8 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
 - **What was ready is kept over a restart.** (Amended 2026-12-28, BUG-123.) That a story was ready is in its card in its
   folder, usually not committed, so it can't be read while that folder is missing or in the middle of a rebase.
   Featra keeps the stories it last saw ready in `<dataDir>/auto-merge.json`, by `projectKey`: `id`, `into`, `head` and
-  the length of the card's history, and nothing else. It is written only when that changes. A missing or damaged file
-  means none. After a restart those stories are tried again, so the Dev Lead is told what they wait for. The file never
+  the length of the card's history, and nothing else. It is written only when that changes, or when the last write
+  failed. A missing or damaged file means none. After a restart those stories are tried again, so the Dev Lead is told what they wait for. The file never
   lets a story merge: auto-merge's try reads the card and the commit then, and is refused unless the story would still
   merge on its own. A story goes from the file when it merges, stops being ready, was refused at that commit, or no
   branch is at that commit any more; a project's stories go when it is removed from Featra. Two limits: each restart

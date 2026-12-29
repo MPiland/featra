@@ -110,6 +110,7 @@ export const GAP_COPY = {
   prFailing: "Not verified: the PR's checks failed.",
   prPending: "Not verified: the PR's checks are running.",
   prPassing: "Not verified yet: the PR's checks passed and are being recorded.",
+  prUnread: "Not verified: the PR's checks haven't been read from GitHub yet.",
   noCi: "Not verified: no checks have passed.",
   notProven: (parts: string) => `Not proven: ${parts}.`,
   proofParts: {
@@ -132,6 +133,8 @@ export interface GapFacts {
   /** Its checks on this computer (local mode); absent when CI runs them. */
   checks?: CardChecks;
   prState?: CardPr;
+  /** Its card names a PR, whether or not GitHub could be read. */
+  hasPr?: boolean;
   awaiting: boolean;
   /** Send back is open to it (waiting on the user, no design review pending): the Proven gap can point to it. */
   canSendBack?: boolean;
@@ -143,7 +146,7 @@ export interface GapFacts {
 
 const gap = (text: string, action: GapAction | null = null): EvidenceGap => ({ step: "verified", text, action });
 
-function verifiedGap({ checks, prState }: GapFacts): EvidenceGap {
+function verifiedGap({ checks, prState, hasPr }: GapFacts): EvidenceGap {
   if (checks) {
     if (checks.running) return gap(GAP_COPY.checksRunning);
     if (checks.idle) return gap(GAP_COPY.checksIdle(checks.idle));
@@ -157,7 +160,7 @@ function verifiedGap({ checks, prState }: GapFacts): EvidenceGap {
   if (prState?.status?.checks === "failing") return gap(GAP_COPY.prFailing);
   if (prState?.status?.checks === "pending") return gap(GAP_COPY.prPending);
   if (prState?.status?.checks === "passing") return gap(GAP_COPY.prPassing);
-  return gap(GAP_COPY.noCi);
+  return gap(hasPr && !prState?.status ? GAP_COPY.prUnread : GAP_COPY.noCi);
 }
 
 const PROOF_ORDER = ["failed", "missing", "linked", "none"] as const;

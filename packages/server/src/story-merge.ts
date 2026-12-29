@@ -9,6 +9,7 @@
  * GitHub outside Featra settles the same way (`merged`, which the PR poller calls).
  */
 import {
+  ciVerdict,
   evidenceState,
   isHeld,
   isMerged,
@@ -145,9 +146,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const readAgain = async (dir: string, id: string) =>
     deps.onGithubMerge?.(dir, id).catch((err: unknown) => log(`${id}'s PR couldn't be read again: ${String(err)}`));
 
-  /** Whether the local checks settled on `r`'s tip, here or (before a restart) as its card recorded. */
-  const checkedTip = (dir: string, id: string, r: Ready) =>
-    checkedHead(dir, id, evidenceState(r.card).checkedHead) === r.tip;
+  /** Whether the local checks settled on `r`'s tip, here or (before a restart) as its card recorded: CI's pass is no run here. */
+  const checkedTip = (dir: string, id: string, { card, tip }: Ready) =>
+    checkedHead(dir, id, ciVerdict(card) ? null : evidenceState(card).checkedHead) === tip;
 
   /**
    * The merge commit into the feature branch, made and published in the lane on the card as it is then: refused unless

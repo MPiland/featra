@@ -189,6 +189,14 @@ describe("evidenceGaps", () => {
     it("says no checks have passed when nothing is known", () => {
       expect(verifiedGap({})).toMatchObject({ text: GAP_COPY.noCi, action: null });
     });
+
+    it("says that its PR hasn't been read, until it is (BUG-128)", () => {
+      const unread = { text: GAP_COPY.prUnread, action: null };
+      expect(verifiedGap({ hasPr: true })).toMatchObject(unread);
+      expect(verifiedGap({ hasPr: true, prState: { ...pr, note: "Couldn't send it." } })).toMatchObject(unread);
+      const status = { state: "open" as const, checks: "none" as const };
+      expect(verifiedGap({ hasPr: true, prState: { ...pr, status } })).toMatchObject({ text: GAP_COPY.noCi });
+    });
   });
 
   describe("Proven", () => {

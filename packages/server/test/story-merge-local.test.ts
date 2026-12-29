@@ -7,7 +7,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isMerged, MERGE_MESSAGES, parseCard, stoppedStory } from "@featra/work-format";
+import { isMerged, MERGE_MESSAGES, parseCard, stoppedStory, withCheckEvidence } from "@featra/work-format";
 import { runGit } from "../src/git-run.ts";
 import { createChatApi } from "../src/api-chat.ts";
 import { REMOVE_NOTES } from "../src/merge-git.ts";
@@ -98,6 +98,23 @@ describe("after a restart (review fix)", () => {
     const feature = m.tip(FEATURE_BRANCH);
     await expect(merge()).rejects.toThrow(MERGE_MESSAGES.stale("STORY-1"));
     expect(m.tip(FEATURE_BRANCH)).toBe(feature);
+  });
+
+  it("asks for a run here of a commit CI passed: once checks moved to this computer, CI's pass doesn't count (BUG-128)", async () => {
+    await local();
+    await m.verified();
+    const { config } = (await w.watches.scan(w.repo.main))!.collected;
+    const passedBy = async (source: "ci" | "local") => {
+      const outcome = { passed: true, acs: [], head: m.tip(STORY_BRANCH), source };
+      const at = w.clock.now().toISOString();
+      await w.repo.write(w.tree, withCheckEvidence(await w.read(), config, outcome, "system", at));
+      await w.settle();
+    };
+    await passedBy("ci");
+    await expect(merge()).rejects.toThrow(MERGE_MESSAGES.stale("STORY-1"));
+    await passedBy("local");
+    await expect(merge()).resolves.toEqual({ remains: [] });
+    expect(isMerged(onFeature())).toBe(true);
   });
 
   it("merges the commit the card says the checks passed, a Done story too", async () => {

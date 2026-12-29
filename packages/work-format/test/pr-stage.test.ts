@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { prBesideStage, PR_STAGE_COPY } from "../src/pr-stage.ts";
 import { withPrStatus } from "../src/prs.ts";
-import { buildCardView, CANCELLED, mergedStory, setStatus, type Card } from "../src/index.ts";
+import { buildCardView, CANCELLED, mergedStory, recordEvidence, setStatus, type Card } from "../src/index.ts";
+import { VERIFIED } from "../src/evidence.ts";
 import type { PrState, PrStatus } from "../src/prs-types.ts";
 import type { WorkList } from "../src/work-list-types.ts";
 import { at, config, feature, story } from "./fixtures.ts";
@@ -89,6 +90,29 @@ describe("a story's card never contradicts its PR (STORY-79)", () => {
     };
     expect(rowOf(false)).toBe("release/1");
     expect(rowOf(true)).toBeUndefined();
+  });
+
+  it("offers no Merge while its closed PR gives way to a new one, on the card and its Work row (BUG-117)", () => {
+    const ready = recordEvidence(setStatus(base, "Done", "user", at(3)), VERIFIED, "system", at(4));
+    const seen = (closedOff: boolean) => {
+      const source = { card: ready, owner: worktree, shownFrom: worktree, path: "x.md" };
+      const state = { ...cardPr("closed"), ...(closedOff ? { closedOff: true as const } : {}) };
+      return buildCardView(source, true, { config, cards: [feature("FEAT-2"), ready] }, undefined, state).mergeable;
+    };
+    expect(seen(false)).toBe(true);
+    expect(seen(true)).toBeUndefined();
+    const rowOf = (closedOff: boolean) => {
+      const row = { id: "STORY-4", pr: base.pr, merged: false, mergeable: true, tone: "done" };
+      const list = { epics: [{ features: [{ stories: [row] }] }], stale: [], problems: [] } as unknown as WorkList;
+      const out = withPrStatus(
+        list,
+        () => pr("closed"),
+        () => closedOff,
+      );
+      return out.epics[0]?.features[0]?.stories[0]?.mergeable;
+    };
+    expect(rowOf(false)).toBe(true);
+    expect(rowOf(true)).toBe(false);
   });
 
   it("shows a merged story's stale open PR as merged in its Work row too", () => {

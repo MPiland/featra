@@ -103,6 +103,8 @@ export function createPrReads(deps: PrReadsDeps) {
         !prIsOpen(last.status) &&
         !(unsettled && (last.status.state === "merged" ? !last.elsewhere : needsPr && last.wasGone))
       ) {
+        // One that went into another branch isn't read again, so a push that failed while GitHub couldn't be read is no news.
+        if (last.elsewhere !== undefined) changed = settled(dir, card.id) || changed;
         if (last.status.state === "closed" && unsettled && needsPr)
           changed = (await lookForBranch(dir, card)) || changed;
         continue;
@@ -114,8 +116,10 @@ export function createPrReads(deps: PrReadsDeps) {
       const still = closed && last?.url === card.pr && last.status.state === "closed";
       const known = still ? { gone: last.gone, wasGone: last.wasGone, asked: last.asked } : {};
       read.set(key, { url: card.pr, status: pr.status, head: pr.head, base: pr.base, ...known });
-      // It takes no commits any more, so why they weren't sent is no news.
-      if (!prIsOpen(pr.status)) changed = settled(dir, card.id) || changed;
+      // It takes no commits any more, so why they weren't sent is no news. Reopened, it is the story's PR again, so why
+      // no other opened in its place isn't either.
+      const reopened = prIsOpen(pr.status) && last?.url === card.pr && last.status.state === "closed";
+      if (!prIsOpen(pr.status) || reopened) changed = settled(dir, card.id, reopened) || changed;
       if (pr.status.state === "merged" && unsettled) {
         changed = (await merged(dir, card.id)) || changed;
         continue;

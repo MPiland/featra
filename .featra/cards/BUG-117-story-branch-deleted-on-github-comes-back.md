@@ -45,5 +45,7 @@ when someone deleted that branch on GitHub.
 - **Fixed with it:** once a story had a PR, its card never showed why a push to that PR failed. Now it does, and the
   message goes once the PR has the branch's commits, whoever sent them. A closed PR whose branch was
   gone is read again, so one reopened once the branch is back is noticed.
+- **After the review:** Merge isn't offered while the closed PR waits for a new one, and a story abandoned and started again
+  gets its PR, though its branch has the name of the one that was deleted.
 - **Limit:** when Create PR sent the branch but GitHub then refused the PR, Create PR stays offered only until Featra
-  restarts. After that the branch is on GitHub and the PR is closed, which looks like a PR the user closed.
+  restarts. After that the branch is on GitHub and the PR is closed, which looks like a PR the user closed (BUG-130).

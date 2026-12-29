@@ -218,6 +218,9 @@ test("STORY-79 AC6: a PR merged on GitHub shows as merged beside a story Featra 
     const closed = section.getByText(`${head} isn't on GitHub any more. Create PR sends it again`);
     await expect(closed).toBeVisible({ timeout: 30_000 });
     await expect(create).toBeVisible();
+    // Merge would only refuse a closed PR, so neither the card nor its row offers it.
+    await expect(card.getByRole("button", { name: /^Merge STORY-/ })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: /^Merge STORY-/ })).toHaveCount(0);
     await shots(page, "pr-branch-gone", closed);
     expect(git(remote!, "for-each-ref", "--format=%(refname)", `refs/heads/${head}`).trim()).toBe("");
     await create.click();

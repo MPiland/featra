@@ -40,17 +40,20 @@ export function createKnownStories(
   let loading: Promise<Projects> | undefined;
   const all = (): Promise<Projects> => (loading ??= store?.load() ?? Promise.resolve<Projects>({}));
 
-  /** Keeps `stories` for `dir`, writing only when that changes something. */
+  /** Why the last save failed: what is on disk is older than `all` then, so the next one is made whatever changed. */
+  let unsaved: string | null = null;
+
+  /** Keeps `stories` for `dir`, writing only when that changes something or the last save failed. */
   async function save(dir: string, stories: Kept[]) {
     if (!store) return;
     const projects = await all();
     const key = projectKey(dir);
-    if (JSON.stringify(projects[key] ?? []) === JSON.stringify(stories)) return;
+    if (unsaved === null && JSON.stringify(projects[key] ?? []) === JSON.stringify(stories)) return;
     if (stories.length > 0) projects[key] = stories;
     else delete projects[key];
-    await store
-      .save(projects)
-      .catch((err: unknown) => log(`The stories ready to merge weren't saved: ${loggedError(err)}`));
+    const before = unsaved;
+    unsaved = await store.save(projects).then(() => null, loggedError);
+    if (unsaved !== null && unsaved !== before) log(`The stories ready to merge weren't saved: ${unsaved}`);
   }
 
   return {

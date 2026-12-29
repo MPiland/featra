@@ -35,6 +35,8 @@ export interface CardPr {
   note: string | null;
   /** The branch the PR was merged into in place of the feature's, which doesn't have the work (BUG-104). */
   elsewhere?: string;
+  /** The PR is closed and gives way to a new one (BUG-117): Merge would only refuse it, so it isn't offered. */
+  closedOff?: true;
   /** What CI's test report proved for the PR's head (STORY-57), once read; absent until then. */
   report?: CiProof;
   /** Why the PR's state and the story's stage differ (STORY-79, pr-stage.ts); absent when they agree. */

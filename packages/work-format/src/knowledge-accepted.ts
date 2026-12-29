@@ -14,21 +14,22 @@ import type { Card, ProjectConfig } from "./types.ts";
 export interface BranchAt {
   /** The branch's tip; null when unknown. */
   tip: string | null;
-  /** Its PR's head as last read; null when unknown. */
+  /** Its PR's head as last read; null when unknown, or when it has no PR. */
   pushed: string | null;
 }
 
 /**
- * Whether `card`'s Verified is for a commit its branch has moved past (STORY-98). Local checks record the commit they
- * ran on; a CI verdict is for what was pushed. Decided from the branch as it is, not from whether this Accept made the
- * commit, so an Accept retried after its card write failed still sees the move. False when it isn't Verified or
- * nothing is known of its commit.
+ * Whether `card`'s Verified is for a commit its branch has moved past, or may have (STORY-98). A verdict records the
+ * commit it is for. A CI verdict of an older version names none and is for what was pushed: with that unknown too, as
+ * after a restart while GitHub can't be read, it may be for a commit the branch has left, so it counts as behind
+ * (BUG-128). Decided from the branch as it is, not from whether this Accept made the commit, so an Accept retried after
+ * its card write failed still sees the move. False when it isn't Verified, or nothing was pushed as it has no PR.
  */
 export function verifiedBehind(card: Card, { tip, pushed }: BranchAt): boolean {
   const { verified, checkedHead } = evidenceState(card);
   if (!verified || tip === null) return false;
   if (checkedHead !== null) return checkedHead !== tip;
-  return pushed !== null && pushed !== tip;
+  return pushed === null ? card.pr !== null : pushed !== tip;
 }
 
 /**

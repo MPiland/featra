@@ -218,9 +218,15 @@ describe("CI evidence (AC5)", () => {
     await w.settle();
     const verified = await w.read();
     expect(evidenceState(verified).verified).toBe(true);
+    // Each verdict of CI names its commit (BUG-128).
     expect(verified.history.filter((e) => e.field === "evidence").map((e) => e.to)).toEqual([
+      `checked:${a}`,
+      `ci:${a}`,
       "verified",
+      "checked:",
       "unverified",
+      `checked:${b}`,
+      `ci:${b}`,
       "verified",
     ]);
   });

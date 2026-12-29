@@ -1,8 +1,9 @@
 /**
  * STORY-98 review fix: the push of a story's branch after Accept runs in the background. Accept neither waits for the
- * network nor fails with it; a push that fails is the PR poller's to try again (story-prs-open.test.ts). A branch with
- * no upstream (an adopted PR) has its Verified judged against the PR's head as last read. Real
- * repository, worktree, scanner, card lane and work-format rules; the push (GitHub) and the clock are faked.
+ * network nor fails with it; a push that fails is the PR poller's to try again (story-prs-open.test.ts). Accept
+ * judges Verified by the commit its verdict was recorded for, or without one by the PR's head as last read, whatever
+ * upstream the branch has. Real repository, worktree, scanner, card lane and work-format rules; the push (GitHub) and
+ * the clock are faked.
  */
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

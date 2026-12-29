@@ -2,7 +2,10 @@
  * BUG-117: a story's own branch that was deleted on GitHub isn't sent again without a click. Real git over a bare
  * remote, the real PRs, scanner and card lane; only `gh` and the clock are stood in for.
  */
+import { rename } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { withCheckEvidence } from "@featra/work-format";
+import { cardViewIn } from "../src/card-actions.ts";
 import { PR_NOTES } from "../src/github-prs.ts";
 import { PR_REFUSALS } from "../src/story-prs.ts";
 import { FEATURE_BRANCH, prWorld, STORY_BRANCH } from "./story-prs-world.ts";
@@ -69,6 +72,14 @@ describe("a story's own branch deleted on GitHub (BUG-117)", () => {
     await w.settle();
     expect(w.remoteBranches()).toContain(STORY_BRANCH);
     expect(state()).toMatchObject({ note: null, status: { state: "open" } });
+  });
+
+  it("isn't spoken of by the push itself once its PR was merged", async () => {
+    await deleted("MERGED");
+    w.repo.commit(w.tree, "Late");
+    await w.prs.pushAgain(w.repo.main, "STORY-1");
+    expect(state()?.note ?? null).toBeNull();
+    expect(w.remoteBranches()).toEqual([FEATURE_BRANCH]);
   });
 
   it("isn't sent or spoken of once its PR was merged", async () => {
@@ -160,6 +171,94 @@ describe("a story's own branch deleted on GitHub (BUG-117)", () => {
     await nextPoll();
     expect(state()).toMatchObject({ create: false, note: null, status: { state: "closed" } });
     await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow(PR_REFUSALS.hasPr);
+  });
+
+  it("offers Create PR once the branch of a PR read as closed before is deleted", async () => {
+    await w.start();
+    await w.move("In Review");
+    await w.gh.change((s) => void (s.prs[0]!.state = "CLOSED"));
+    await nextPoll();
+    expect(state()?.create).toBe(false);
+    deleteBranch();
+    await nextPoll();
+    expect(state()).toMatchObject({ create: true, note: PR_NOTES.goneAndClosed(STORY_BRANCH) });
+  });
+
+  it("isn't taken for gone while GitHub can't say", async () => {
+    await w.start();
+    await w.move("In Review");
+    await w.gh.change((s) => void (s.prs[0]!.state = "CLOSED"));
+    await nextPoll();
+    await rename(w.remote, `${w.remote}-away`);
+    await nextPoll();
+    expect(state()).toMatchObject({ create: false, note: null, status: { state: "closed" } });
+    await rename(`${w.remote}-away`, w.remote);
+  });
+
+  it("has the checks of its closed PR read once, though the PR is read again", async () => {
+    await w.start({ yaml: "checksWhere: ci\n" });
+    await w.move("In Review");
+    const headSha = w.repo.git(w.tree, "rev-parse", "HEAD").trim();
+    deleteBranch();
+    await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "CLOSED", headSha }));
+    await nextPoll();
+    const [views, checks] = [(await w.callsOf("pr view")).length, (await w.callsOf("pr checks")).length];
+    await nextPoll();
+    expect((await w.callsOf("pr view")).length).toBeGreaterThan(views);
+    expect((await w.callsOf("pr checks")).length).toBe(checks);
+  });
+
+  it("isn't spoken of once GitHub can be read again, when its PR went into another branch", async () => {
+    w.onMerged = async () => "release/1";
+    await deleted("MERGED");
+    await nextPoll();
+    expect(state()?.elsewhere).toBe("release/1");
+    await w.gh.change((s) => void (s.viewFails = "error connecting to api.github.com"));
+    await newCommits();
+    await w.gh.change((s) => void delete s.viewFails);
+    await nextPoll();
+    expect(state()).toMatchObject({ create: true, elsewhere: "release/1", note: null });
+  });
+
+  it("no longer says why Create PR failed once the PR is reopened on GitHub, also with commits not sent yet", async () => {
+    await deleted();
+    await nextPoll();
+    await w.gh.change((s) => void (s.createFails = "HTTP 502"));
+    await expect(w.prs.createPr(w.repo.main, "STORY-1")).rejects.toThrow(PR_NOTES.open);
+    expect(state()?.note).toContain(PR_NOTES.open);
+    w.repo.commit(w.tree, "Not sent yet");
+    await w.gh.change((s) => {
+      s.prs[0]!.state = "OPEN";
+      delete s.prs[0]!.headSha;
+    });
+    await nextPoll();
+    expect(state()).toMatchObject({ create: false, note: null, status: { state: "open" } });
+  });
+
+  it("takes Merge off the card and the row while the PR is closed for it, and brings it back once it is reopened", async () => {
+    const merge = async () => {
+      const scan = (await w.watches.scan(w.repo.main))!;
+      const rows = w.prs.decorate(w.repo.main, scan.list).epics.flatMap((e) => e.features.flatMap((f) => f.stories));
+      const card = cardViewIn(scan, "STORY-1", undefined, state());
+      return [card?.mergeable === true, rows.find((r) => r.id === "STORY-1")?.mergeable];
+    };
+    await deleted();
+    const { config } = (await w.watches.scan(w.repo.main))!.collected;
+    const passed = { passed: true, acs: [], head: w.repo.git(w.tree, "rev-parse", "HEAD").trim() };
+    await w.repo.write(
+      w.tree,
+      withCheckEvidence(await w.read(), config, passed, "system", w.clock.now().toISOString()),
+    );
+    await w.settle();
+    expect(await merge()).toEqual([true, true]);
+    await nextPoll();
+    expect(state()?.create).toBe(true);
+    expect(await merge()).toEqual([false, false]);
+    w.repo.git(w.tree, "push", "-q", "origin", STORY_BRANCH);
+    await w.gh.change((s) => void (s.prs[0]!.state = "OPEN"));
+    await nextPoll();
+    expect(state()?.status?.state).toBe("open");
+    expect(await merge()).toEqual([true, true]);
   });
 
   it("takes a failed push off the card once the PR has the branch's commits, whoever sent them", async () => {
