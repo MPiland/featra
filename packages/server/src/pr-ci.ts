@@ -3,9 +3,9 @@
  * when it requires none), and they count only for the commit the story's branch is at. Checks for a commit the
  * branch has moved past remove Verified and never grant it.
  */
-import { prCiOutcome, type Card, type CheckOutcome, type PrRead } from "@featra/work-format";
+import { ciVerdict, evidenceState, prCiOutcome, type Card, type CheckOutcome, type PrRead } from "@featra/work-format";
 import { runGit } from "./git-run.ts";
-import { branchTip, requiredChecks, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
+import { branchTip, readPrAt, requiredChecks, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
 
 /** Whether `pr`'s head isn't the commit the story's branch is at in the repository at `dir`; false when unknown. */
 export async function headIsStale(dir: string, card: Card, pr: FoundPr, deps: GithubPrDeps = {}): Promise<boolean> {
@@ -17,12 +17,13 @@ export async function headIsStale(dir: string, card: Card, pr: FoundPr, deps: Gi
 /**
  * What a push of the story's branch would do for `pr` (STORY-98): "push" when the branch has commits past the PR's head,
  * "behind" when the PR has commits the branch lacks (GitHub's Update branch, say), which a push can't take and only the
- * user can bring in; "none" when they are at the same commit or either is unknown.
+ * user can bring in; "sent" when they are at the same commit; "none" when either is unknown.
  */
 export async function pushNeed(dir: string, card: Card, pr: FoundPr, deps: GithubPrDeps = {}) {
   if (pr.head === null || !/^[0-9a-f]{7,64}$/i.test(pr.head)) return "none";
   const tip = await branchTip(dir, card.branch, deps);
-  if (tip === null || tip === pr.head) return "none";
+  if (tip === null) return "none";
+  if (tip === pr.head) return "sent";
   const ahead = await runGit(deps.gitCommand ?? "git", dir, ["merge-base", "--is-ancestor", pr.head, tip]);
   return ahead.code === 0 ? "push" : "behind";
 }
@@ -44,9 +45,25 @@ export async function readChecks(
 /** Whether `gh` couldn't read the checks `read` was for, which says nothing of whether they passed (BUG-88). */
 export const checksUnread = (read: PrRead): boolean => !read.stale && read.verdict === null;
 
-/** The evidence of a read of `pr`'s checks (`readChecks`). */
-export const ciRead = async (...args: Parameters<typeof readChecks>): Promise<CheckOutcome> =>
-  prCiOutcome(await readChecks(...args));
+/**
+ * The evidence of a read of `pr`'s checks (`readChecks`). A pass names the PR's head (BUG-128), so an Accept knows which
+ * commit CI saw while GitHub can't be read. The checks are asked for after the head: before a pass is recorded for a
+ * head, the PR is read again, and says nothing until the next read when it has moved meanwhile, or can't be read.
+ */
+export async function ciRead(
+  dir: string,
+  card: Card,
+  pr: FoundPr,
+  lastHead: string | null | undefined,
+  deps: GithubPrDeps = {},
+): Promise<CheckOutcome> {
+  const outcome = prCiOutcome(await readChecks(dir, card, pr, lastHead, deps));
+  if (outcome.passed !== true || pr.head === null) return outcome;
+  const { verified, checkedHead } = evidenceState(card);
+  const recorded = verified && checkedHead === pr.head && ciVerdict(card);
+  if (!recorded && (await readPrAt(dir, pr.url, deps))?.head !== pr.head) return { passed: null, acs: [] };
+  return { ...outcome, head: pr.head, source: "ci" };
+}
 
 /** Removes Verified, and records nothing when it isn't set. */
 export const UNVERIFY: CheckOutcome = { passed: false, acs: [] };

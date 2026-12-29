@@ -99,6 +99,15 @@ describe("a pr recorded as the number alone, as older cards have it", () => {
 // it while it offers it (one action, one place); the PR section leaves its own copy out then.
 const missing = (pane: HTMLElement) => within(pane).getByRole("group", { name: "Missing evidence" });
 
+describe("why the story's branch wasn't sent to the PR it has (BUG-117)", () => {
+  it("is on its card, beside the PR", async () => {
+    const note = "The PR has commits the story's branch doesn't. Bring them into the branch to send it again.";
+    const { section } = await openCard(URL, { ...OPEN_FAILING, note });
+    expect(within(section).getByRole("link", { name: "#14" })).toBeTruthy();
+    expect(within(section).getByText(note)).toBeTruthy();
+  });
+});
+
 describe("AC2: Create PR", () => {
   it("is offered when the server says so, and asks the server to open the PR", async () => {
     const { pane, section, user, calls } = await openCard(null, {
@@ -175,6 +184,34 @@ describe("a PR merged into another branch than the feature's (BUG-104)", () => {
     cleanup();
     const failed = await openCard(URL, { ...gone, note: "Couldn't open the PR: HTTP 403" });
     expect(within(failed.section).getByText("Couldn't open the PR: HTTP 403")).toBeTruthy();
+  });
+});
+
+describe("a PR closed with its branch deleted on GitHub (BUG-117)", () => {
+  const note =
+    "featra/story-1 isn't on GitHub any more. Create PR sends it again and opens a new PR in place of the closed one.";
+  const closed: CardPr = { status: { state: "closed", checks: "passing" }, create: true, opening: false, note };
+
+  it("stays shown, with what Create PR does, and it is offered once, in the missing evidence", async () => {
+    const { pane, section, user, calls } = await openCard(URL, closed);
+    expect(within(section).getByRole("link", { name: "#14" })).toBeTruthy();
+    expect(within(section).getByText(note)).toBeTruthy();
+    expect(within(section).queryByRole("button", { name: "Create PR" })).toBeNull();
+    expect(missing(pane).textContent).toContain("Not verified: the PR was closed.");
+    await user.click(within(missing(pane)).getByRole("button", { name: "Create PR" }));
+    await waitFor(() => expect(calls).toContain(`createPr:${PROJECT.dir}:${STORY}`));
+  });
+
+  it("says that the new one is opening, beside the closed one", async () => {
+    const { section } = await openCard(URL, { ...closed, create: false, opening: true, note: null });
+    expect(within(section).getByRole("status").textContent).toBe("Opening PR…");
+    expect(within(section).getByRole("link", { name: "#14" })).toBeTruthy();
+  });
+
+  it("offers nothing when the server doesn't, as when its branch is still there", async () => {
+    const { pane, section } = await openCard(URL, { ...closed, create: false, note: null });
+    expect(within(section).getByRole("link", { name: "#14" })).toBeTruthy();
+    expect(within(pane).queryByRole("button", { name: "Create PR" })).toBeNull();
   });
 });
 

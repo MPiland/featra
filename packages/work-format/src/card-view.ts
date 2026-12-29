@@ -110,6 +110,7 @@ export function buildCardView(
     proofs,
     checks,
     prState,
+    hasPr: card.pr !== null,
     awaiting,
     canSendBack,
     readOnly: readOnly !== null,
@@ -158,7 +159,9 @@ export function buildCardView(
     ...(review ? { review } : {}),
     ...(waitsForInbox(card, ctx.config) ? { inboxWaits: handInOf(card)?.pending.length ?? 0 } : {}),
     ...(notStartableReason(card, card.id) === null ? { startable: true as const } : {}),
-    ...(mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { mergeable: true as const } : {}),
+    ...(!prState?.closedOff && mergeRefusal(owned, card.id, ctx.config, readOnly === null) === null
+      ? { mergeable: true as const }
+      : {}),
     ...(abandonRefusal(owned, card.id, ctx.config, readOnly === null) === null ? { abandonable: true as const } : {}),
     ...(isMerged(card) && card.type === "story" ? { merged: true as const } : {}),
     ...(mergedInto && card.type === "story" ? { mergedInto } : {}),

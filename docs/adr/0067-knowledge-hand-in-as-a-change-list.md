@@ -122,7 +122,14 @@ instead (`StoryRow.review`).
   write failed still withdraws it. The story stays accepted in Acceptance until its checks pass on the new tip. A check
   result read before the commit (a local run, or CI read for the PR head) is dropped, in the lane, when its head is not
   the branch's tip now (`recordEvidence`), so it can't restore Verified for the old commit.
-- A CI verdict is for the commit pushed: the branch's upstream, or with none (an adopted PR) the PR's head as last read.
+- A CI pass records the PR's head it is for (`checked:` and `ci:`, amended 2026-12-28, BUG-128), once for each head, so
+  an Accept knows it after a restart while GitHub can't be read. The checks are asked for after the head, so the PR is
+  read again before a pass is recorded for a head, and it isn't recorded when the head moved meanwhile. The record is
+  written to the card in the story's folder and committed by no one, so it makes no commit to send or check. It is no
+  run on this computer: a project switched to checks here still asks for one before a merge.
+- A CI verdict of an older version names no commit: it is for the PR's head as last read. With that unknown too, it
+  never keeps Verified: the story waits in Acceptance, accepted, and moves to Done by itself once CI's pass is read. The
+  branch's upstream isn't asked, as it may be the feature's branch (`branch.autoSetupMerge=always`, BUG-121).
 - With GitHub, the branch is pushed to its PR (never forced) when its local tip is past the head its PR was read at
   (`pushNeed`: that head is an ancestor of the tip). The push runs in the background after the lane, so Accept doesn't
   wait on the network or show an error for an Accept that was recorded; the PR poller pushes again, at each read, an

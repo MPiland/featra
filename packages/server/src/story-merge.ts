@@ -9,6 +9,7 @@
  * GitHub outside Featra settles the same way (`merged`, which the PR poller calls).
  */
 import {
+  ciVerdict,
   evidenceState,
   isHeld,
   isMerged,
@@ -24,6 +25,7 @@ import {
   type ProjectConfig,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
+import { readyOf } from "./auto-merge-ready.ts";
 import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
@@ -135,6 +137,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (missing.length > 0) throw incomplete(id, missing);
     const dirty = changes.map((c) => c.path);
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
+    // Tried as it was before its folder was away (BUG-123): it merges on its own only if it still would.
+    if (auto && !readyOf(scan).stories.some((s) => s.id === id)) throw new ApiError(MERGE_MESSAGES.notOnItsOwn(id));
     return { card, config, top, path, root: found.root, into, tip };
   }
 
@@ -142,9 +146,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const readAgain = async (dir: string, id: string) =>
     deps.onGithubMerge?.(dir, id).catch((err: unknown) => log(`${id}'s PR couldn't be read again: ${String(err)}`));
 
-  /** Whether the local checks settled on `r`'s tip, here or (before a restart) as its card recorded. */
-  const checkedTip = (dir: string, id: string, r: Ready) =>
-    checkedHead(dir, id, evidenceState(r.card).checkedHead) === r.tip;
+  /** Whether the local checks settled on `r`'s tip, here or (before a restart) as its card recorded: CI's pass is no run here. */
+  const checkedTip = (dir: string, id: string, { card, tip }: Ready) =>
+    checkedHead(dir, id, ciVerdict(card) ? null : evidenceState(card).checkedHead) === tip;
 
   /**
    * The merge commit into the feature branch, made and published in the lane on the card as it is then: refused unless

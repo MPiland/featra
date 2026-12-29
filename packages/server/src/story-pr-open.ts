@@ -99,7 +99,7 @@ export async function openStoryPr(
   };
   const pushed = await pushStory(found.root, remote, base, card.branch, deps, {
     remotely: send,
-    keepGone: own ? [base] : [],
+    keepGone: own ? [base, card.branch] : [],
   });
   if (gone || stopped()) return STOPPED;
   if (pushed !== null) return pushed;

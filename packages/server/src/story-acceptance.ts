@@ -46,7 +46,7 @@ export interface StoryAcceptanceDeps extends Pick<KnowledgeAcceptDeps, "newId" |
   busy?: (dir: string, id: string) => string | null;
   /** A story's branch took the accepted knowledge's commit: pushed to its PR, when it has one (STORY-98). */
   pushAgain?: (dir: string, id: string) => Promise<void>;
-  /** The head commit a story's PR had when last read, null when unknown: what an adopted PR's CI verdict is for. */
+  /** The head commit a story's PR had when last read, null when unknown: what its CI verdict is for. */
   prHead?: (dir: string, id: string, url: string) => string | null;
 }
 
@@ -126,11 +126,10 @@ export function createStoryAcceptance({
         const bug = found.owned.card.type === "bug";
         const branchNow = async () => {
           if (bug) return { tip: await knowledge.ownCommit(scan, found.owned), pushed: null };
-          const where = own ? await knowledge.branchAt(scan, found.owned) : { tip: null, pushed: null };
-          // With no upstream (an adopted PR), what CI verified is the PR's head.
+          if (!own) return { tip: null, pushed: null };
+          // What CI verified is the PR's head. The branch's upstream isn't asked: it may be the feature's branch (BUG-121).
           const { pr } = found.owned.card;
-          if (own && where.pushed === null && pr !== null) where.pushed = prHead(dir, id, pr);
-          return where;
+          return { tip: await knowledge.tip(scan, found.owned), pushed: pr === null ? null : prHead(dir, id, pr) };
         };
         // Behind before this Accept: accepted while its checks re-run, not Verified lost by accepting (ADR 0067).
         const already = verifiedBehind(found.owned.card, await branchNow());

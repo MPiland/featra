@@ -10,6 +10,7 @@ import { isOneOf } from "./utils/guards.ts";
  * - `checked:<commit>`: the commit the latest verdict was for, recorded when it changes (STORY-12), so a merge after a
  *   restart knows whether Verified is for the branch's current head; `checked:` alone when a verdict's commit wasn't
  *   known, so an older commit never stands beside a newer verdict
+ * - `ci:<commit>`: that verdict is CI's, not this computer's (bug-verdict.ts)
  * Acceptance uses field `accepted` with `accepted` / `withdrawn`.
  */
 export const VERIFIED = "verified";

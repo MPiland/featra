@@ -34,6 +34,8 @@ export const refusedHere = ({ head, tip, refusal }: Candidate) =>
  * `autoMerge`, else the app default, as the scan's config carries it), which a change to re-checks them.
  */
 export interface Ready {
+  /** Whether the project could be read: else what was known of it stands (BUG-123). */
+  read: boolean;
   own: boolean;
   stories: Candidate[];
   /**
@@ -42,11 +44,13 @@ export interface Ready {
    * off its branch, which may be theirs, or in one that is missing (BUG-102).
    */
   others: { id: string; history: number; off: boolean }[];
+  /** The commits its branches are at, while one of `others` is off. */
+  tips: string[];
 }
 
 /** The stories of `scan` that merge on their own when the setting is on. */
 export function readyOf(scan: Scan | null): Ready {
-  if (!scan) return { own: false, stories: [], others: [] };
+  if (!scan) return { read: false, own: false, stories: [], others: [], tips: [] };
   const { config } = scan.collected;
   const cards = scan.resolution.cards;
   const stories = cards.flatMap(({ card }): Candidate[] => {
@@ -72,19 +76,23 @@ export function readyOf(scan: Scan | null): Ready {
   });
   const away = [...scan.away.keys()].map((id) => ({ id, history: 0, off: true }));
   const lost = [...scan.lost].filter((id) => !scan.away.has(id)).map((id) => ({ id, history: 0, off: false }));
-  return { own: config.autoMerge, stories, others: [...others, ...away, ...lost] };
+  const all = [...others, ...away, ...lost];
+  const tips = all.some((o) => o.off) ? scan.collected.git.branches.map((b) => b.head) : [];
+  return { read: true, own: config.autoMerge, stories, others: all, tips };
 }
 
 /**
  * The stories of `last`, as last picked, that `ready` doesn't pick only because their folder is missing, or something is
  * unfinished in it. While that takes the folder off the story's branch the card can't be read (`off`). Just before that
  * git puts the card's changes aside, so for a moment it is as it was committed, with less history than it had. One whose
- * folder has lost its card, as while the folder is deleted file by file, is only remembered (BUG-120).
+ * folder has lost its card, as while the folder is deleted file by file, is only remembered (BUG-120). One that is off is
+ * forgotten once no branch is at the commit it was ready at: its branch is gone, or moved on (BUG-123).
  */
 export function stillKnown(ready: Ready, last: ReadonlyMap<string, Candidate>): Candidate[] {
   return ready.others.flatMap(({ id, history, off }): Candidate[] => {
     const story = last.get(id);
     if (!story || (!off && history >= story.history)) return [];
+    if (off && !ready.tips.some((tip) => tip === story.head)) return [];
     const { off: _, ...known } = story;
     return [off ? { ...known, off } : known];
   });

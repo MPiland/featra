@@ -57,6 +57,16 @@ describe("Verified given for a commit the branch has left (review fix 3)", () =>
     expect(verifiedBehind(ci, { tip: "aaa", pushed: null })).toBe(false);
   });
 
+  it("is behind when CI gave it and its PR's head isn't known: CI may not have seen the tip (BUG-128)", () => {
+    const pr = "https://github.com/acme/app/pull/1";
+    const ci = { ...verified(inAcceptance()), pr };
+    expect(verifiedBehind(ci, { tip: "aaa", pushed: null })).toBe(true);
+    // The commit it was for is on the card, so the PR's head isn't needed.
+    const named = { ...checkedAt("aaa"), pr };
+    expect(verifiedBehind(named, { tip: "aaa", pushed: null })).toBe(false);
+    expect(verifiedBehind(named, { tip: "bbb", pushed: null })).toBe(true);
+  });
+
   it("is never behind when not Verified, or when the branch is gone", () => {
     expect(verifiedBehind(inAcceptance(), { tip: "bbb", pushed: "aaa" })).toBe(false);
     expect(verifiedBehind(checkedAt("aaa"), { tip: null, pushed: null })).toBe(false);
