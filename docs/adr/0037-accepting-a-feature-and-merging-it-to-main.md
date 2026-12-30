@@ -157,7 +157,7 @@ its history, but not the work.
   all up to the last one that changed it, but for a revert. After a fast-forward the feature's files are those of the
   commits that the base and the branch have on the line of both, first those up to the card's last commit. So a later commit
   on the branch, such as the Accept, or the base's changes to other files never end it: only the work back on the base does,
-  or the user who sets the card to Done. One file alone says nothing: the feature may have tried and
+  or the user who sets the card to Done, but for the limits below. One file alone says nothing: the feature may have tried and
   dropped it. Create PR refuses, and the reason says to revert the revert on the base, or to set the card to Done if there
   was none. Done needs the user's Accept, so the review screen keeps Approve on, also when it only seems reverted and
   GitHub can't be used. The click records the Accept on the feature's branch and merges nothing. The screen then says that
@@ -212,7 +212,8 @@ its history, but not the work.
   feature reverted its own commit after the card's last commit, or when it dropped all that it had up to that commit. One
   that had the base merged into its branch before the fast-forward has the base's own files among its files: taking it
   out in someone's own words isn't seen then. Nor is it when the branch was moved up to the base after that, and its card's
-  commits had no files before. A second PR that was brought to the
+  commits had no files before. A later edit on the base to one of the feature's files ends the doubt as well, when the work
+  was taken out in someone's own words and no PR of the feature is known as merged (BUG-138). A second PR that was brought to the
   base by hand and reverted before Featra reads it can be missed. The Inbox item can say "Create PR brings
   it back." for a short time after the second PR is open. GitHub's Revert button is taken to make an ordinary revert commit;
   it wasn't tried on a real repository.
