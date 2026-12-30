@@ -2,7 +2,14 @@
  * A card as the card pane shows it (ADR 0017): its text, evidence marks, each AC's proof, and the status and parent
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
-import { acceptedUnverified, acceptsOnBranch, awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
+import {
+  acceptedUnverified,
+  acceptsOnBranch,
+  awaitingAcceptance,
+  movesOnBranch,
+  sendBackRefusal,
+} from "./acceptance.ts";
+import { mergedNext } from "./merged-review.ts";
 import { unverifiedStory, verifiedFacts } from "./done-anyway.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
@@ -106,6 +113,10 @@ export function buildCardView(
   const readOnly = readOnlyReason(owned, checkedOut, ctx.config.baseBranch);
   const canSendBack = readOnly === null && sendBackRefusal(card, card.id, ctx.config) === null;
   const onBranch = awaiting && readOnly !== null && acceptsOnBranch(owned);
+  const moves = readOnly !== null && movesOnBranch(owned, ctx.config);
+  // Said only where the user can do it: a card read-only for another reason just says that it is merged.
+  const next = readOnly === null || moves ? mergedNext(card, ctx.config) : null;
+  const statuses = statusChoices(card, ctx);
   const gaps = evidenceGaps({
     ...verifiedFacts(card, ctx.config),
     proofs,
@@ -130,7 +141,7 @@ export function buildCardView(
     type: card.type,
     title: card.title,
     status: card.status,
-    statusOptions: statusChoices(card, ctx),
+    statusOptions: moves ? statuses.filter((o) => o.value === card.status || o.value === next?.stage) : statuses,
     parent: card.parent,
     parentOptions: parentChoices(card, ctx),
     description: card.description,
@@ -154,6 +165,8 @@ export function buildCardView(
     ...(prState ? { prState } : {}),
     ...(awaiting ? { awaiting: true as const } : {}),
     ...(onBranch ? { acceptOnBranch: true as const } : {}),
+    ...(moves ? { moveOnBranch: true as const } : {}),
+    ...(next ? { mergedNext: next } : {}),
     ...(canSendBack && acceptedUnverified(card, ctx.config) ? { sendBack: true as const } : {}),
     ...(knowledge ? { knowledge } : {}),
     ...(review ? { review } : {}),

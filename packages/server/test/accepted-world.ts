@@ -4,8 +4,15 @@
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { featureItemsRefusal, parseCard } from "@featra/work-format";
-import { createStoryAcceptance } from "../src/story-acceptance.ts";
+import {
+  changeId,
+  featureItemsRefusal,
+  nextHandIn,
+  parseCard,
+  withHandIn,
+  type KnowledgeChange,
+} from "@featra/work-format";
+import { createStoryAcceptance, type StoryAcceptanceDeps } from "../src/story-acceptance.ts";
 import { checkRun } from "./fake-gh.ts";
 import { MERGES, type MergeKind } from "./merge-outside.ts";
 import { FEATURE_BRANCH, STORY_BRANCH, type MergeWorld } from "./story-merge-world.ts";
@@ -15,6 +22,9 @@ export const PASS = [checkRun("SUCCESS")];
 export const FAIL = [checkRun("FAILURE")];
 export const RUNNING = [{ ...checkRun("SUCCESS"), status: "IN_PROGRESS", conclusion: "" }];
 export const OFFLINE = "error connecting to api.github.com";
+export const NOTE = { kind: "note", topic: "Focus", note: "The composer takes focus back." } satisfies KnowledgeChange;
+/** The user's review that keeps `NOTE`. */
+export const KEEP_NOTE = [{ id: changeId(NOTE), keep: true }];
 
 export function acceptedWorld(m: MergeWorld) {
   const { w } = m;
@@ -23,13 +33,15 @@ export function acceptedWorld(m: MergeWorld) {
     await w.settle();
     await w.settle();
   };
-  const accept = async (review?: unknown) => {
+  /** The user's Accept, whose card reaches the disk by `write`, else as the server writes it. */
+  const accept = async (review?: unknown, write?: StoryAcceptanceDeps["write"]) => {
     const acceptance = createStoryAcceptance({
       scan: w.watches.scan,
       now: w.clock.now,
       chats: { storySession: () => null, open: async () => {}, send: () => {} },
       pushAgain: (dir, id) => w.prs.pushAgain(dir, id),
       prHead: (dir, id, url) => w.prs.headOf(dir, id, url),
+      ...(write ? { write } : {}),
     });
     await acceptance.accept(w.repo.main, "STORY-1", review);
     await w.settle();
@@ -67,6 +79,25 @@ export function acceptedWorld(m: MergeWorld) {
       MERGES[kind](w.repo.git, w.remote);
       await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha }));
       return headSha;
+    },
+    /** What STORY-1's session learned (`NOTE`) waits for the user's Accept. */
+    knowledgeWaits: async () => {
+      const pending = [{ id: changeId(NOTE), change: NOTE, markers: [], removed: [] }];
+      await w.repo.write(w.tree, withHandIn(await w.read(), nextHandIn(null, "pending", pending)));
+    },
+    /** STORY-1's folder is locked, so git keeps it after the merge. */
+    lockFolder: () => void w.repo.git(w.repo.main, "worktree", "lock", w.tree),
+    /** The user removes the folder that outlived the merge. */
+    removeFolder: async () => {
+      w.repo.git(w.repo.main, "worktree", "unlock", w.tree);
+      w.repo.git(w.repo.main, "worktree", "remove", "--force", w.tree);
+      await w.settle();
+    },
+    /** FEAT-1's branch checked out in a folder of its own. */
+    featureFolder: () => {
+      const tree = join(w.repo.root, "feature");
+      w.repo.git(w.repo.main, "worktree", "add", "-q", tree, FEATURE_BRANCH);
+      return tree;
     },
     onFeature: () => parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1")),
     /** Why FEAT-1 isn't finished, as Approve says it; null once it can be approved. */

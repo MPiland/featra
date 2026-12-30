@@ -12,6 +12,9 @@ import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness
 import { cardOf } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
+/** A story merged while in review, with no design review: the user moves it on (BUG-136). */
+const NEXT = { do: "move", stage: "Acceptance" } as const;
+
 afterEach(cleanup);
 
 const cards = () => ({
@@ -133,7 +136,7 @@ describe("Merging (AC2, AC5)", () => {
     });
     const pane = await openPane(app);
     await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
-    await within(pane).findByText(MERGE_COPY.mergedInto("feature/2-delegation"));
+    await within(pane).findByText(MERGE_COPY.mergedInReview("feature/2-delegation", NEXT, false));
     expect((await within(pane).findByRole("status")).textContent).toBe(remains[0]);
     expect(merge(pane)).toBeNull();
   });
@@ -232,12 +235,12 @@ describe("AC3: the Dev Lead's request_merge card", () => {
 });
 
 describe("FEAT-8 design review: a merged story's card", () => {
-  it("says which feature branch it merged into", async () => {
+  it("says which feature branch it merged into, and what to do next while it is in review (BUG-136)", async () => {
     const app = await reviewed();
     const pane = await openPane(app);
     await app.user.click(await within(pane).findByRole("button", { name: "Merge STORY-5" }));
     const into = story(app).history.findLast((e) => e.field === "merged")?.to ?? "";
     expect(into).not.toBe("");
-    await within(pane).findByText(MERGE_COPY.mergedInto(into));
+    await within(pane).findByText(MERGE_COPY.mergedInReview(into, NEXT, false));
   });
 });

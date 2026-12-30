@@ -11,20 +11,30 @@ import { recorded } from "./card-edit.ts";
 import { stageCeiling } from "./card-report.ts";
 import { designReviewState } from "./design-review.ts";
 import { checkTransition, evidenceState, UNVERIFIED } from "./evidence.ts";
-import { isMerged, recordAcceptance, recordSentBack, SEND_BACK_REFUSALS, setStatus } from "./history.ts";
+import { appendHistory, isMerged, recordAcceptance, recordSentBack, SEND_BACK_REFUSALS, setStatus } from "./history.ts";
+import { mergedNext } from "./merged-review.ts";
 import { sameLocation } from "./ownership.ts";
 import type { OwnedCard } from "./owner-copies.ts";
+import { doneStage, movedPastReview } from "./review-stages.ts";
 import { resumedStory } from "./story-stop.ts";
 import type { Card, ProjectConfig } from "./types.ts";
+
+export { doneStage } from "./review-stages.ts";
 
 export const ACCEPT_MESSAGES = {
   ...SEND_BACK_REFUSALS,
   notStory: (id: string) => `${id} isn't a story.`,
   notWaiting: (id: string, status: string) => `${id} is ${status}, not waiting for acceptance.`,
   accepted: (id: string) => `${id} is already accepted.`,
+  /** No Send back once merged: the story's work is in its feature already (BUG-135, BUG-136). */
+  merged: (id: string) =>
+    `${id} is already merged, so it can't be sent back. If something is still wrong, file a bug for it.`,
   noSession: (id: string) => `The session of ${id} is gone.`,
   /** Accept committed the knowledge changes, and then couldn't write the card; before why (BUG-115). */
   knowledgeSaved: (id: string) => `${id}'s knowledge changes are saved, but it isn't accepted yet.`,
+  /** The Accept is on the feature's branch, but not on the card in the folder that outlived the merge; before why (BUG-136). */
+  savedInFeature: (id: string) =>
+    `Your Accept of ${id} is saved in its feature, but not in its own folder yet. Accept it again to finish.`,
 } as const;
 
 /** The first stage in the active category: where a story sent back returns to. */
@@ -75,18 +85,15 @@ export function acceptedUnverified(card: Card, config: ProjectConfig): boolean {
 /**
  * Why Send back can't be used on card, or null when it can: as for Accept, and also while it waits in review for its
  * design review (STORY-73), so the user can send it back when the Dev Lead that reviews it is gone, and once accepted
- * while it isn't Verified (STORY-98).
+ * while it isn't Verified (STORY-98). Never once it is merged: what is still wrong then is a bug (BUG-136).
  */
 export function sendBackRefusal(card: Card | undefined, id: string, config: ProjectConfig): string | null {
   if (card && card.type !== "story") return ACCEPT_MESSAGES.notStory(id);
+  if (card && isMerged(card)) return ACCEPT_MESSAGES.merged(id);
   if (card && acceptedUnverified(card, config)) return null;
   const review = card ? designReviewState(card, config) : null;
   return review !== null && review.status !== "cleared" ? null : acceptanceRefusal(card, id, config);
 }
-
-/** The first stage whose category is done: where an accepted, verified story goes. */
-export const doneStage = (config: ProjectConfig): string | null =>
-  config.stages.find((s) => s.category === "done")?.name ?? null;
 
 /**
  * The story moved to Done by `by` when it is waiting in Acceptance, the user has accepted it and nothing else is
@@ -106,6 +113,38 @@ export function settleDone(card: Card, config: ProjectConfig, by: string, at: st
 /** The card with the user's Accept recorded (once) and, if it is ready, moved to Done. */
 export function acceptedStory(card: Card, config: ProjectConfig, by: string, at: string): Card {
   return settleDone(recordAcceptance(card, true, by, at), config, by, at);
+}
+
+/**
+ * Whether `owned` is a merged story waiting for the user to move it on, which is committed onto its feature's branch when
+ * no checkout has that branch (BUG-136), as its Accept is.
+ */
+export const movesOnBranch = (owned: OwnedCard, config: ProjectConfig): boolean =>
+  mergedNext(owned.card, config) !== null && acceptsOnBranch(owned);
+
+/**
+ * Merged `card` as the user's move from the stage `from` left it: Done at once when it was accepted before and lacks
+ * nothing else. Moved back to Acceptance from Done, it stays there.
+ */
+export const settledMove = (card: Card, from: string, config: ProjectConfig, at: string): Card =>
+  movedPastReview(from, config) ? card : settleDone(card, config, "user", at);
+
+/**
+ * Merged `card`, which its feature's branch has, as the user's move from `from` to `to` leaves it when an earlier try
+ * reached that branch only (BUG-136): Done, when its checks passed since. Null when it hasn't moved there.
+ */
+export function movedAlready(card: Card, from: string, to: string, config: ProjectConfig, at: string): Card | null {
+  if (card.status === from) return null;
+  const now = settledMove(card, from, config, at);
+  const there = now.status === to || (to === stageCeiling(config) && movedPastReview(now.status, config));
+  return there ? now : null;
+}
+
+/** `card` with its design review cleared by the user, which moves it on to Acceptance. */
+export function reviewCleared(card: Card, config: ProjectConfig, at: string): Card {
+  const cleared = appendHistory(card, { at, field: "design-review", from: null, to: "cleared", by: "user" });
+  const moved = setStatus(cleared, stageCeiling(config) ?? card.status, "user", at);
+  return isMerged(card) ? settledMove(moved, card.status, config, at) : moved;
 }
 
 /** A reason as one line, which is how it reads as a criterion. */

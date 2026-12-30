@@ -25,9 +25,22 @@ finish (BUG-133). Cancelled would be untrue, and Abandon is refused, as the stor
 - **A later pass still counts.** Featra goes on asking CI about the merged commit, less and less often. Once it passes,
   the story is Verified, and the card no longer mentions the decision; the history keeps it.
 - **The write goes where the card is**: the checkout of the feature's branch, or a commit of the card alone when that
-  branch isn't checked out (`doneAnywayMessage`). Where the story's folder outlived the merge, both copies get it. It is
-  refused, and nothing written, while the feature's copy lacks the user's Accept (BUG-136): the mark would go with the
-  folder.
+  branch isn't checked out (`doneAnywayMessage`).
+- **Where the story's folder outlived the merge, both cards count** (BUG-136). They are joined from the last version they
+  share, item by item, so what only one of them changed is kept. That card is committed on the feature's branch first and
+  then written in the folder, so nothing goes with the folder. When both changed the same thing, nothing is written and
+  the user is told what to make the same. Accept, the Inbox's review and the move below are written the same way. When
+  only the first half was written, the user is told so, and doing it again finishes it.
+- **A story merged while still In Review is moved on by the user** (the user, 2026-12-30). Its card says that it is already
+  merged and what to do next. The move to Acceptance is the one edit such a card takes when its feature's branch isn't
+  checked out; it is a commit of the card there. An open design review is cleared by the user first, which makes the move.
+  Featra doesn't move it by itself, and no agent can, with or without its folder: a report that moves it to Acceptance or
+  clears its design review is refused with what to ask the user. Reports of evidence, tasks and notes are still taken.
+- **A merged story reaches Acceptance or Done only with its design review cleared**, whatever stage it comes from. Those
+  moves are written the same way as an Accept. One that waits in Acceptance with nothing missing for Done, because a save
+  was cut short, is moved to Done by the user on its card.
+- **A merged story isn't sent back.** Its work is in the feature, so what is still wrong is a bug. A failed UAT still
+  reopens a finished story (ADR 0064).
 
 ## Consequences
 

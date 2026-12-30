@@ -109,6 +109,7 @@ export function createServices({
   const cards = createCardActions({
     ...at,
     log,
+    gitCommand,
     checks: (dir, id) => checks.checksFor(dir, id) ?? features.checksFor(dir, id),
     prState: (dir, id) => prs.prState(dir, id) ?? features.prState(dir, id),
   });
@@ -205,7 +206,7 @@ export function createServices({
   // "Not yet" on a feature's review screen and the Dev Lead's reply to it (STORY-71).
   const changes = createFeatureChanges({ ...at, chats, gitCommand });
   // The Dev Lead's design review of a story's screenshots (STORY-73).
-  const design = createDesignReviews({ ...at, chats, busy });
+  const design = createDesignReviews({ ...at, chats, busy, gitCommand });
   const leads = (dir: string, story: string) =>
     chats.list(dir).flatMap((c) => (c.story?.id === story && c.story.parent ? [c.story.parent] : []));
   const reports = createCardReport({ ...at, leads, proof: proof.capture, review: design });

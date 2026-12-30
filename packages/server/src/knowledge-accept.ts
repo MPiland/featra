@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import {
   appliedIds,
   changeName,
+  evidenceState,
   handInOf,
   namedProblems,
   nextHandIn,
@@ -29,6 +30,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { ownCommitOf } from "./check-evidence.ts";
 import type { runGit } from "./git-run.ts";
+import { cardTip, joinedCard } from "./kept-folder.ts";
 import {
   branchTip,
   sessionOf,
@@ -46,6 +48,11 @@ export const ACCEPT_KNOWLEDGE_ERRORS = {
   noBranch: (branch: string) => `The branch ${branch} is gone, so nothing was accepted.`,
   busy: (branch: string) =>
     `${branch} changed, or its checkout has changes to the knowledge files, so nothing was accepted. Try again.`,
+  /** The card where the branch is checked out has changes not in the branch: writing would lose them (BUG-136). */
+  edited: (id: string) =>
+    `${id}'s card has changes that aren't committed yet where its feature's branch is open, so nothing was accepted. Commit or undo them, then try again.`,
+  noCard: (id: string, branch: string) => `${id}'s card isn't on ${branch}, so nothing was accepted.`,
+  undone: "Nothing was accepted.",
   outside: outsideOnBranch,
 } as const;
 
@@ -93,6 +100,14 @@ export function createKnowledgeAccept({
 
   /** The branch `owned`'s knowledge lands on, at its tip now, and a copy of it there to plan on. */
   const tipNow = (scan: Scan, owned: OwnedCard) => branchTip(git, scan, owned, ACCEPT_KNOWLEDGE_ERRORS.noBranch);
+
+  /** `tipNow` with the card there. */
+  async function cardNow(scan: Scan, owned: OwnedCard) {
+    const at = await tipNow(scan, owned);
+    const text = await at.copy.read(owned.path);
+    if (text === null) throw new ApiError(ACCEPT_KNOWLEDGE_ERRORS.noCard(owned.card.id, at.branch));
+    return { ...at, path: owned.path, text };
+  }
 
   /**
    * The files the changes waiting on `card` that `review` keeps write on `copy`, and what its hand-in becomes; null when
@@ -153,6 +168,9 @@ export function createKnowledgeAccept({
     /**
      * Accepts bug or merged story `owned` on its feature's branch, which no checkout has (STORY-98, BUG-135): its card as `accepted` leaves it,
      * read at the branch's tip, and the waiting changes `review` keeps, as one commit, so neither lands without the other.
+     * With `kept`, the card as the folder that outlived the merge has it (BUG-136), the two are joined and accepted as
+     * one, and a checkout of the branch follows. One the branch has accepted already, as the folder's card couldn't be
+     * written then, is joined and only `settled`: Done, when its checks passed since. Answers the card's text as committed.
      * `refusal` is checked on that card first, so a card already accepted is told so, not that its review is stale.
      * `accepted` is told whether knowledge files are written with it, which moves the bug's own commit (STORY-100).
      */
@@ -162,18 +180,24 @@ export function createKnowledgeAccept({
       review: unknown,
       refusal: (card: Card) => string | null,
       accepted: (card: Card, stored: StoredHandIn | null, writes: boolean) => Card,
-    ): Promise<void> {
-      const at = await tipNow(scan, owned);
-      const text = await at.copy.read(owned.path);
-      if (text === null) throw new ApiError(ACCEPT_KNOWLEDGE_ERRORS.noBranch(at.branch));
-      const card = parseCard(text);
+      kept?: { card: Card; settled: (card: Card) => Card },
+    ): Promise<string> {
+      const at = kept ? await cardTip(git, scan, owned, ACCEPT_KNOWLEDGE_ERRORS) : await cardNow(scan, owned);
+      const card = kept ? await joinedCard(git, at, kept.card, ACCEPT_KNOWLEDGE_ERRORS) : parseCard(at.text);
+      const save = async (next: string, message: string, files: CommitFile[]) => {
+        const input = { path: at.path, text: next, message, files };
+        settled(at.branch, await git.commitCardOn(at.top, at.branch, input, { parent: at.tip, bare: !kept }));
+        return next;
+      };
+      if (kept && evidenceState(card).accepted) {
+        return save(serializeCard(kept.settled(card)), acceptedMessage(card.id), []);
+      }
       const refused = refusal(card);
       if (refused !== null) throw new ApiError(refused);
       const plan = await planned(card, review, at.copy);
-      const next = serializeCard(accepted(card, plan?.stored ?? null, (plan?.list.length ?? 0) > 0));
-      const message = plan?.list.length ? acceptKnowledgeMessage(card.id) : acceptedMessage(card.id);
-      const input = { path: owned.path, text: next, message, files: plan?.list ?? [] };
-      settled(at.branch, await git.commitCardOn(at.top, at.branch, input, { parent: at.tip, bare: true }));
+      const files = plan?.list ?? [];
+      const next = serializeCard(accepted(card, plan?.stored ?? null, files.length > 0));
+      return save(next, files.length > 0 ? acceptKnowledgeMessage(card.id) : acceptedMessage(card.id), files);
     },
   };
 }

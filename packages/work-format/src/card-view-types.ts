@@ -6,6 +6,7 @@ import { normalizeCardChecks, type CardChecks } from "./checks-types.ts";
 import { isCiRunOf, isCommitChecksOf, normalizeCardPr, type CardPr } from "./prs-types.ts";
 import { normalizeDesignReview, type DesignReviewView } from "./design-review-types.ts";
 import { normalizeReviewItems, type KnowledgeReviewItem } from "./knowledge-review-types.ts";
+import type { MergedNext } from "./merge-copy.ts";
 import { normalizeProofNote, type ProofNote } from "./proof-types.ts";
 import {
   AC_PROOFS,
@@ -122,6 +123,10 @@ export interface CardView {
    * onto that branch.
    */
   acceptOnBranch?: true;
+  /** True on a merged story that waits for its move on and has no checkout (BUG-136): its move on is committed onto its feature's branch. */
+  moveOnBranch?: true;
+  /** What the user does next with a merged story that waits for its move on (BUG-136); absent on any other card. */
+  mergedNext?: MergedNext;
   /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
   knowledge?: KnowledgeGroup[];
   /** On a story or bug waiting in Acceptance, its hand-in's changes waiting for review (STORY-98); absent when none. */
@@ -207,6 +212,12 @@ function designReviewOf(raw: unknown): { designReview?: DesignReviewView } {
   return review ? { designReview: review } : {};
 }
 
+/** What to do next with a merged story, when there is something (BUG-136). */
+function mergedNextOf(raw: unknown): { mergedNext?: MergedNext } {
+  if (!isRecord(raw) || (raw.do !== "move" && raw.do !== "clear") || typeof raw.stage !== "string") return {};
+  return { mergedNext: { do: raw.do, stage: raw.stage } };
+}
+
 function uatViewOf(raw: unknown): { uat?: FeatureUat } {
   const uat = normalizeFeatureUat(raw);
   return uat ? { uat } : {};
@@ -256,6 +267,8 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...(raw.awaiting === true ? { awaiting: true as const } : {}),
     ...(raw.sendBack === true ? { sendBack: true as const } : {}),
     ...(raw.acceptOnBranch === true ? { acceptOnBranch: true as const } : {}),
+    ...(raw.moveOnBranch === true ? { moveOnBranch: true as const } : {}),
+    ...mergedNextOf(raw.mergedNext),
     ...(raw.startable === true ? { startable: true as const } : {}),
     ...(raw.mergeable === true ? { mergeable: true as const } : {}),
     ...(raw.abandonable === true ? { abandonable: true as const } : {}),

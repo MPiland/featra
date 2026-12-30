@@ -6,25 +6,15 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  ACCEPT_MESSAGES,
-  changeId,
-  evidenceState,
-  handInOf,
-  isMerged,
-  nextHandIn,
-  parseCard,
-  UNVERIFIED_WHY,
-  withHandIn,
-  type KnowledgeChange,
-} from "@featra/work-format";
-import { acceptedWorld, FAIL, PASS, RUNNING } from "./accepted-world.ts";
+import { ACCEPT_MESSAGES, evidenceState, handInOf, isMerged, parseCard, UNVERIFIED_WHY } from "@featra/work-format";
+import { acceptedWorld, FAIL, KEEP_NOTE, NOTE, PASS, RUNNING } from "./accepted-world.ts";
 import { markDoneWorld } from "./mark-done-world.ts";
 import { FEATURE_BRANCH, mergeWorld } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
-const { nextPoll, accept, checksAre, inAcceptance, mergedOnGithub, onFeature, unfinished } = acceptedWorld(m);
+const { nextPoll, accept, checksAre, inAcceptance, knowledgeWaits, mergedOnGithub, onFeature, unfinished } =
+  acceptedWorld(m);
 const { view, gap, mark } = markDoneWorld(m);
 
 /** STORY-1 merged on GitHub with CI saying `checks` of it, waiting for the user's Accept. */
@@ -36,12 +26,6 @@ async function merged(checks: unknown[]) {
   expect(onFeature().status).toBe("Acceptance");
   expect(evidenceState(onFeature()).accepted).toBe(false);
   return head;
-}
-const note = { kind: "note", topic: "Focus", note: "The composer takes focus back." } satisfies KnowledgeChange;
-/** What STORY-1's session learned waits for the user's Accept. */
-async function knowledgeWaits() {
-  const pending = [{ id: changeId(note), change: note, markers: [], removed: [] }];
-  await w.repo.write(w.tree, withHandIn(await w.read(), nextHandIn(null, "pending", pending)));
 }
 const offered = async () => {
   const card = await view();
@@ -99,7 +83,7 @@ describe("a story merged on GitHub before the user accepted it", () => {
     const head = await mergedOnGithub();
     await nextPoll();
     expect(await offered()).toEqual([true, true, "accept"]);
-    await accept([{ id: changeId(note), keep: true }]);
+    await accept(KEEP_NOTE);
     expect(w.repo.git(w.repo.main, "show", `${FEATURE_BRANCH}:NOTES.md`)).toContain("The composer takes focus back.");
     expect(handInOf(onFeature())?.pending).toEqual([]);
     expect(evidenceState(onFeature())).toMatchObject({ accepted: true, verified: true, checkedHead: head });
@@ -129,11 +113,11 @@ describe("a story merged on GitHub before the user accepted it", () => {
     const before = m.tip(FEATURE_BRANCH);
     await writeFile(join(tree, "mine.txt"), "mine\n");
     await w.settle();
-    await accept([{ id: changeId(note), keep: true }]);
+    await accept(KEEP_NOTE);
     expect(m.parents(w.repo.main, FEATURE_BRANCH)).toEqual([before]);
-    expect(w.repo.git(w.repo.main, "show", `${FEATURE_BRANCH}:NOTES.md`)).toContain(note.note);
+    expect(w.repo.git(w.repo.main, "show", `${FEATURE_BRANCH}:NOTES.md`)).toContain(NOTE.note);
     expect(w.repo.git(w.repo.main, "show", "--format=", "--name-only", FEATURE_BRANCH)).not.toContain("mine.txt");
-    expect(await readFile(join(tree, "NOTES.md"), "utf8")).toContain(note.note);
+    expect(await readFile(join(tree, "NOTES.md"), "utf8")).toContain(NOTE.note);
     expect(await readFile(join(tree, "mine.txt"), "utf8")).toBe("mine\n");
     const card = parseCard(await w.repo.read(tree, "STORY-1"));
     expect(card.status).toBe("Done");

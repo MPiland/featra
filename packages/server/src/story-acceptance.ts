@@ -8,7 +8,8 @@
  * left waiting that the user's review keeps (knowledge-accept.ts), so a change that no longer fits leaves it unaccepted.
  * A bug whose feature's branch no checkout has is accepted by one commit on that branch, with its knowledge; so is a
  * story merged on GitHub before the user accepted it (BUG-135), whose Verified is for what was merged and stands. A bug's
- * Verified is for its own commit (STORY-100, ADR 0068): knowledge its Accept commits withdraws it, as a story's.
+ * Verified is for its own commit (STORY-100, ADR 0068): knowledge its Accept commits withdraws it, as a story's. A merged
+ * story whose folder is still there is accepted by one such commit too, and then in that folder (BUG-136, kept-folder.ts).
  */
 import {
   acceptanceRefusal,
@@ -19,6 +20,7 @@ import {
   SEND_BACK_MAX,
   sendBackMessage,
   sentBackStory,
+  settleDone,
   toIso,
   verifiedBehind,
   type Card,
@@ -29,9 +31,12 @@ import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardMark } from "./card-mark.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { keptAfterMerge, writeKept } from "./kept-folder.ts";
 import { createKnowledgeAccept, type KnowledgeAcceptDeps } from "./knowledge-accept.ts";
 import { sendThenRecord, type SendBackResult } from "./send-then-record.ts";
 import type { Scan } from "./work-scan.ts";
+
+type Found = NonNullable<ReturnType<typeof ownedIn>>;
 
 export interface StoryAcceptanceDeps extends Pick<KnowledgeAcceptDeps, "newId" | "gitCommand" | "gitRun"> {
   scan: (dir: string) => Promise<Scan | null>;
@@ -81,28 +86,30 @@ export function createStoryAcceptance({
 
   /**
    * Accepts a bug or merged story whose feature's branch no checkout has (STORY-98, BUG-135): the Accept and the knowledge kept are one commit on
-   * the branch, made from its card there, which the same refusals as any Accept are checked on.
+   * the branch, made from its card there, which the same refusals as any Accept are checked on. One whose folder outlived
+   * the merge is accepted there as that folder has it, which then gets the same card (BUG-136).
    */
-  async function acceptOnBranch(dir: string, id: string, review: unknown) {
-    const scan = await read(dir);
-    const found = ownedIn(scan, id);
-    if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
+  async function acceptOnBranch(dir: string, scan: Scan, found: Found, review: unknown) {
+    const { id } = found.owned.card;
+    const kept = keptAfterMerge(found);
     const { config } = scan.collected;
     const at = toIso(now());
     // A bug's Verified for a commit before its own is already behind; knowledge written with the Accept moves its own
     // commit. A merged story's is for what was merged.
     const bug = found.owned.card.type === "bug";
     const tip = bug ? await knowledge.ownCommit(scan, found.owned) : null;
-    await knowledge.acceptOnBranch(
+    const text = await knowledge.acceptOnBranch(
       scan,
-      found.owned,
+      kept?.landed ?? found.owned,
       review,
       (card) => acceptanceRefusal(card, id, config),
       (card, stored, writes) => {
         const behind = verifiedBehind(card, { tip, pushed: null }) ? "already" : bug && writes ? "moved" : "no";
         return acceptedWithKnowledge(card, config, stored, behind, at);
       },
+      kept ? { card: found.owned.card, settled: (card) => settleDone(card, config, "user", at) } : undefined,
     );
+    if (kept) await writeKept(kept.file, text, ACCEPT_MESSAGES.savedInFeature(id), write);
     await scanDir(dir);
   }
 
@@ -113,15 +120,20 @@ export function createStoryAcceptance({
      */
     async accept(dir: string, id: string, review?: unknown): Promise<null> {
       const unpushed = await lane.exclusive(async () => {
-        const onBranch = ownedIn(await read(dir), id);
-        if (onBranch && !onBranch.root && acceptsOnBranch(onBranch.owned)) {
-          await acceptOnBranch(dir, id, review);
+        const first = await read(dir);
+        const onBranch = ownedIn(first, id);
+        if (first && onBranch && !onBranch.root && acceptsOnBranch(onBranch.owned)) {
+          await acceptOnBranch(dir, first, onBranch, review);
           return false;
         }
         await fresh(dir, id);
         const scan = await read(dir);
         const found = ownedIn(scan, id);
         if (!scan || !found) throw new ApiError(ACCEPT_MESSAGES.gone);
+        if (keptAfterMerge(found)) {
+          await acceptOnBranch(dir, scan, found, review);
+          return false;
+        }
         // A story's own branch is verified at its tip; a bug at its own commit on its branch (ADR 0068), which its
         // knowledge commit moves. What is decided from the branch as it is, so a retry after a failed card write still
         // sees the commit.

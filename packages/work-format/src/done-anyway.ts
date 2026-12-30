@@ -4,7 +4,7 @@
  * Verified: its history keeps who decided it and why it wasn't. Pure rules over the card; what the checks said is read by
  * the server. `checkTransition` still refuses Done without Verified, so this is no way for an agent.
  */
-import { ACCEPT_MESSAGES, doneStage } from "./acceptance.ts";
+import { ACCEPT_MESSAGES } from "./acceptance.ts";
 import type { CardView } from "./card-view-types.ts";
 import type { CardChecks, ChecksWhere } from "./checks-types.ts";
 import { stageCategory } from "./config.ts";
@@ -12,7 +12,7 @@ import { checkedEvent, evidenceState, UNVERIFIED, VERIFIED } from "./evidence.ts
 import { GAP_COPY, saysNotVerified, type EvidenceGap, type VerifiedFacts } from "./evidence-ladder.ts";
 import { appendHistory, isMerged, setStatus } from "./history.ts";
 import type { PrChecks } from "./prs-types.ts";
-import { stageCeiling } from "./review-stages.ts";
+import { doneStage, stageCeiling } from "./review-stages.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 import { stageTone } from "./work-tones.ts";
 
@@ -29,9 +29,15 @@ export const MARK_DONE_MESSAGES = {
   notOver: (id: string) => `The checks of ${id} can still pass. Run them again on its card first.`,
   unknown: (id: string) => `Couldn't tell where the checks of ${id} run. Try again.`,
   moved: (id: string) => `The branch of ${id} changed meanwhile. Try again.`,
-  /** The Accept is in the story's folder alone, which git still has after the merge (BUG-136). */
-  folder: (id: string, path: string, command: string) =>
-    `The feature doesn't have your Accept of ${id} yet, as the story's folder ${path} is still there. Save what you need from it and delete it, then accept ${id} again once you've run: ${command}`,
+  noBranch: (branch: string) => `The branch ${branch} is gone, so nothing was marked done.`,
+  noCard: (id: string, branch: string) => `${id}'s card isn't on ${branch}, so it wasn't marked done.`,
+  undone: "It wasn't marked done.",
+  /** The card where the feature's branch is checked out has changes not in the branch: writing would lose them. */
+  edited: (id: string) =>
+    `${id}'s card has changes that aren't committed yet where its feature's branch is open, so it wasn't marked done. Commit or undo them, then try again.`,
+  /** Done on the feature's branch, but not on the card in the folder that outlived the merge; before why (BUG-136). */
+  savedInFeature: (id: string) =>
+    `${id} is marked done in its feature, but not in its own folder yet. Mark it done again to finish.`,
   closing: (id: string) => `Featra is closing, so ${id} wasn't marked done.`,
 } as const;
 

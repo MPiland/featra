@@ -14,7 +14,9 @@ import {
 import { checkTransition } from "./evidence.ts";
 import { needsReview } from "./card-draft-guard.ts";
 import { appendHistory, setParent, setStatus } from "./history.ts";
+import { mergedMoveRefusal } from "./merged-review.ts";
 import { CANCELLED, CONTAINER_STATUSES, type Card, type ProjectConfig } from "./types.ts";
+import { canonical } from "./utils/canonical.ts";
 
 export type CardEditResult = { ok: true; card: Card } | { ok: false; error: string };
 
@@ -34,7 +36,11 @@ export function statusChoices(card: Card, { config, cards }: CardEditContext): C
   const all = work ? [...config.stages.map((s) => s.name), CANCELLED] : [...CONTAINER_STATUSES];
   if (!all.includes(card.status)) all.unshift(card.status);
   return all
-    .filter((s) => s === card.status || checkTransition(card, s, config, cards).ok)
+    .filter(
+      (s) =>
+        s === card.status ||
+        (checkTransition(card, s, config, cards).ok && mergedMoveRefusal(card, s, config) === null),
+    )
     .map((s) => ({ value: s, label: work ? s : (CONTAINER_STATUS_LABELS[s] ?? s) }));
 }
 
@@ -83,14 +89,6 @@ function withItem(card: Card, edit: ItemEdit): CardEditResult {
   if (error !== null || !item) return refuse(error ?? CHANGED_ELSEWHERE);
   return { ok: true, card: { ...card, tasks: card.tasks.with(edit.index, { ...item, text }) } };
 }
-
-/** JSON with object keys sorted, so two values compare by content, not by key order. */
-const canonical = (value: unknown) =>
-  JSON.stringify(value, (_k, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => a.localeCompare(b)))
-      : v,
-  );
 
 const KEY_OF = { title: "title", description: "description", notes: "notes", ac: "acs", task: "tasks" } as const;
 
@@ -149,6 +147,8 @@ export function applyCardEdit(
     // A draft waiting on review leaves draft only by Approve or Reject (STORY-51), never by a status edit.
     if (needsReview(card))
       return refuse(`Can't move to ${edit.to}: a draft is approved or rejected with Approve and Reject.`);
+    const waits = mergedMoveRefusal(card, edit.to, ctx.config);
+    if (waits !== null) return refuse(`Can't move to ${edit.to}: ${waits}.`);
     const check = checkTransition(card, edit.to, ctx.config, ctx.cards);
     if (!check.ok) return refuse(`Can't move to ${edit.to}: ${check.reason}.`);
     result = { ok: true, card: setStatus(card, edit.to, by, at) };

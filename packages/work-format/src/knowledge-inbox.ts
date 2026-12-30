@@ -46,6 +46,11 @@ export const KNOWLEDGE_INBOX_MESSAGES = {
   /** The card's copy where its branch is open has changes not in the branch: writing would lose them. */
   edited: (id: string) =>
     `${id}'s card has changes that aren't committed yet, so nothing was written. Commit or undo them, then try again.`,
+  noCard: (id: string, branch: string) => `${id}'s card isn't on ${branch}, so nothing was written.`,
+  undone: "Nothing was written.",
+  /** Done on the feature's branch, but not on the card in the folder that outlived the merge; before why (BUG-136). */
+  savedInFeature: (id: string) =>
+    `Your review of ${id}'s knowledge is saved in its feature, but not in its own folder yet. Do it again to finish.`,
   taken: (name: string, file: string) => `${file} already has "${name}". Give it another name.`,
   /** The plan refused the changes without saying why. */
   unplanned: "The knowledge changes couldn't be written. Try again.",

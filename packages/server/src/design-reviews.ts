@@ -2,14 +2,14 @@
  * The design review of a story's screenshots (STORY-73, ADR 0045), wired: Featra's part is deterministic and costs no
  * model call. The Dev Lead that delegated the story reviews; Featra tells it the story waits (a notice naming the
  * screenshots), puts its findings in the story's session as a message from it, and shows where the review stands on
- * the card. When that Dev Lead chat is gone, the card says so and the user clears the review, or sends the story back.
+ * the card. When that Dev Lead chat is gone, the card says so and the user clears the review, or sends the story back. A
+ * merged story's is the user's to clear whether or not that chat is there (BUG-136).
  */
 import {
-  appendHistory,
   DESIGN_REVIEW_COPY,
   designReviewState,
   evidenceFolder,
-  setStatus,
+  reviewCleared,
   stageCeiling,
   toIso,
   type Card,
@@ -17,10 +17,12 @@ import {
   type Notice,
   type ProjectConfig,
 } from "@featra/work-format";
-import { ownedIn, writeAtomic } from "./card-actions.ts";
+import { ApiError } from "./api-error.ts";
+import { awayFor, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { createCardMark } from "./card-mark.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { createMergedMove, type MergedMoveDeps } from "./merged-move.ts";
 import { createStoryMessage } from "./story-message.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -29,7 +31,7 @@ export const DESIGN_REVIEW_MESSAGES = {
   readOnly: "Can't edit it here.",
 } as const;
 
-export interface DesignReviewDeps {
+export interface DesignReviewDeps extends Pick<MergedMoveDeps, "gitCommand" | "gitRun"> {
   scan: (dir: string) => Promise<Scan | null>;
   /** The scan an action decides on, which throws why the project can't be read (BUG-115); `scan` by default. */
   read?: (dir: string) => Promise<Scan | null>;
@@ -59,9 +61,13 @@ export function createDesignReviews({
   chats,
   busy,
   write = writeAtomic,
+  gitCommand,
+  gitRun,
 }: DesignReviewDeps) {
+  const merged = createMergedMove({ now, gitCommand, gitRun, write });
   const messages = createStoryMessage({ scan: read, chats, busy });
   const marks = createCardMark({ scan: scanDir, read, write });
+  const change = (card: Card, config: ProjectConfig) => reviewCleared(card, config, toIso(now()));
 
   /**
    * Whether no Dev Lead chat can review story `id`: its session has none its notices reach (gone, closed or unable to
@@ -106,21 +112,27 @@ export function createDesignReviews({
       return { ...view, designReview: { ...state, ...(gone ? { leadGone: true } : {}) } };
     },
 
-    /** The user clears story `id`'s design review, and it moves on to Acceptance. */
+    /**
+     * The user clears story `id`'s design review, and it moves on to Acceptance: on its feature's branch when it is
+     * merged with no checkout, or in a folder that outlived the merge (BUG-136).
+     */
     clear: (dir: string, id: string): Promise<null> =>
       lane.exclusive(async () => {
         const none = DESIGN_REVIEW_MESSAGES.none(id);
-        await marks.mark(
-          dir,
-          id,
-          waits(id),
-          { gone: none, readOnly: DESIGN_REVIEW_MESSAGES.readOnly },
-          (card, config) => {
-            const at = toIso(now());
-            const cleared = appendHistory(card, { at, field: "design-review", from: null, to: "cleared", by: "user" });
-            return setStatus(cleared, stageCeiling(config) ?? card.status, "user", at);
-          },
-        );
+        const scan = await read(dir);
+        const found = ownedIn(scan, id);
+        const to = scan ? stageCeiling(scan.collected.config) : null;
+        if (scan && found && to !== null && awayFor(scan, id) === null && merged.onBranch(scan, found, to)) {
+          const { config } = scan.collected;
+          await merged.move(scan, found, to, (card) => {
+            const why = waits(id)(card, config);
+            if (why !== null) throw new ApiError(why);
+            return change(card, config);
+          });
+          await scanDir(dir);
+          return null;
+        }
+        await marks.mark(dir, id, waits(id), { gone: none, readOnly: DESIGN_REVIEW_MESSAGES.readOnly }, change);
         return null;
       }),
   };

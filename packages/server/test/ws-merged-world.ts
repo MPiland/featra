@@ -25,6 +25,7 @@ const URL_1 = "https://github.com/acme/app/pull/1";
 export const id = "STORY-1";
 const clock = manualClock(Date.parse("2026-12-29T10:00:00Z"));
 let repo: CardRepo;
+let folder: string;
 let remote: string;
 let gh: FakeGh;
 let services: ReturnType<typeof createServices>;
@@ -43,6 +44,7 @@ beforeAll(async () => {
   // The feature has work of its own, so its branch is active (one with no commits reads as merged).
   await repo.commitOn(FEATURE_BRANCH, (tree) => writeFile(join(tree, "feature.txt"), "base\n"), "feature work");
   const tree = repo.worktree(STORY_BRANCH, "story-1", FEATURE_BRANCH);
+  folder = tree;
   await repo.write(tree, storyCard("Acceptance", { pr: URL_1 }));
   await writeFile(join(tree, "work.txt"), "story\n");
   repo.commit(tree, "work");
@@ -104,6 +106,13 @@ export async function mergedOnGithub(): Promise<string> {
   mergeOutside(repo, remote);
   await gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha }));
   return headSha;
+}
+/** STORY-1's folder is locked, so the merge leaves it. */
+export const lockFolder = () => void repo.git(repo.main, "worktree", "lock", folder);
+/** The user removes that folder. */
+export function removeFolder() {
+  repo.git(repo.main, "worktree", "unlock", folder);
+  repo.git(repo.main, "worktree", "remove", "--force", folder);
 }
 /** CI's checks of the PR become `checks`. */
 export const checksBecome = (checks: unknown[]) => gh.change((s) => void (s.prs[0]!.checks = checks));

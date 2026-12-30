@@ -58,6 +58,10 @@ on every stage change (would also gate the user's own edits in the card pane), o
   closed or can't run, the same test notices go by), the card says so. The user clears the review there, which records `cleared` by the user and moves the story to Acceptance,
   or sends the story back, which is allowed while the review waits, as from Acceptance.
 
+- **Once the story is merged, its review is the user's** (BUG-136, ADR 0076; the user, 2026-12-30). A story merged while in
+  review is cleared by the user on its card, whether or not the Dev Lead chat is there. Until then the user's own move to
+  Acceptance is refused too, and the story isn't sent back.
+
 ## Consequences
 
 - The review costs only the Dev Lead's turn on the notice; there are no new sessions.

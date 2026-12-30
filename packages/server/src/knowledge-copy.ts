@@ -14,7 +14,7 @@ import {
   type KnowledgeTexts,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { fileIn } from "./card-actions.ts";
+import { fileIn } from "./owned-card.ts";
 import type { MergeGit } from "./merge-git.ts";
 
 /** A copy's files: "/" separated paths from its top, "" for the top itself. */

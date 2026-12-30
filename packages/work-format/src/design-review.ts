@@ -80,6 +80,17 @@ export function designReviewState(card: Card, config: ProjectConfig): DesignRevi
   return last === "fixed" ? { status: "waiting", shots, fixed: true } : { status: "waiting", shots };
 }
 
+/**
+ * Whether `card` has screenshots whose design review isn't cleared, whatever stage it is in: what a merged story has to
+ * get cleared before it moves on (BUG-136).
+ */
+export const openDesignReview = (card: Card, config: ProjectConfig): boolean =>
+  card.type === "story" &&
+  designReviewOn(config) &&
+  separateReview(config) &&
+  proofShots(card).length > 0 &&
+  round(card, config).at(-1)?.to !== "cleared";
+
 /** The `designReview` input of a report, or why it isn't one; undefined when it has none. */
 export function parseDesignReview(
   raw: unknown,

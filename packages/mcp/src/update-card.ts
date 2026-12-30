@@ -29,7 +29,7 @@ export const UPDATE_CARD: Tool = {
     "When the story moves to review, Featra starts the dev server in your worktree, captures each listed page and links it as that criterion's evidence, at no cost to you; the result says where, so commit those files too.",
     "Design review: when a story with screenshots Featra attached reaches review, Featra tells the Dev Lead that started it that it waits for design review, naming the screenshots.",
     "The Dev Lead opens them and checks them for layout and design problems (overlapping or clipped text, misalignment, uneven spacing, poor contrast, broken or empty states),",
-    "then answers with `designReview`: {findings: what to fix} sends them to the story's session and keeps the story in review; {clear: true} lets it move on, and can go with `stage` Acceptance in one call.",
+    "then answers with `designReview`: {findings: what to fix} sends them to the story's session and keeps the story in review; {clear: true} lets it move on, and can go with `stage` Acceptance in one call. Once a story is merged, only the user clears its review and moves it to Acceptance, on its card.",
     "A story waiting for its design review can't move to Acceptance. Its session, once it has fixed the findings, reports {fixed: true}: Featra captures the screenshots again for another review.",
     "This does not commit: commit the card and its evidence with your work. The input is checked, and a call that is refused changes nothing.",
   ].join(" "),
