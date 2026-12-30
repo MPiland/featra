@@ -1,8 +1,8 @@
 ---
 id: BUG-126
 type: bug
-title: "A story waits in silence while its feature's folder is missing"
-status: New
+title: A story waits in silence while its feature's folder is missing
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-30T16:40:39Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-30T16:40:39Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
