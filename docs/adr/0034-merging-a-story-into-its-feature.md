@@ -45,7 +45,8 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   card says which (`not-merged` from `<commit>@waiting`). That doesn't stop the next try, and a `not-merged` to null takes
   it off at the next try once the files are back; with auto-merge off, the story held or its session working, it stays
   until then. Right after a wait for the folder, other uncommitted changes wait for one more try too, as the last file
-  may be half written.
+  may be half written. (Amended 2026-12-29, BUG-127.) A try refused before it looked at the folder, as by a Stop, changes
+  none of this: the wait goes on and the card keeps what it says, until a try has seen every file there.
 - **Merge, by hand.** Merge is offered in the story's card pane, Work row and session when it is Verified, from
   review on (or Done), with a live worktree, and not merged yet. The Dev Lead can only ask with `request_merge`: an
   approval card in its chat and the Inbox, with Merge and Decline. The call answers once the user is asked. How it ends
@@ -87,7 +88,9 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   The path is quoted so that a shell doesn't change it (BUG-107). An agent is told the folder and to ask the user, never
   the command, and Featra never runs it itself. Only a folder that isn't there counts, not one that can't be read. With
   auto-merge on the Dev Lead is told once, for the feature's folder and the story's own. A story merged on GitHub while
-  the feature's folder is missing isn't settled yet, and an Inbox item says why.
+  the feature's folder is missing isn't settled yet, and an Inbox item says why. (Amended 2026-12-29, BUG-126.) While the
+  feature's folder is missing its card can't be read, so auto-merge takes the feature as still being built and tries its
+  stories. A try asks for the story's PR first: one merged already is settled as merged. Any other waits for the folder.
 - **What was ready is kept over a restart.** (Amended 2026-12-28, BUG-123.) That a story was ready is in its card in its
   folder, usually not committed, so it can't be read while that folder is missing or in the middle of a rebase.
   Featra keeps the stories it last saw ready in `<dataDir>/auto-merge.json`, by `projectKey`: `id`, `into`, `head` and

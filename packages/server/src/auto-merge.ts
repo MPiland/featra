@@ -108,15 +108,15 @@ export function createAutoMerge(deps: AutoMergeDeps) {
 
   /**
    * Says on `story`'s card that files of its commit stay missing from its folder, which someone may really have deleted
-   * (BUG-118), and takes that off once something else stops it. While its folder is missing, or in the middle of
+   * (BUG-118), and takes that off once a try saw its folder `whole`. While its folder is missing, or in the middle of
    * something git hasn't finished, nothing is written there.
    */
-  async function noteMissing(dir: string, story: Candidate, err: ApiError) {
+  async function noteMissing(dir: string, story: Candidate, err: ApiError, whole: boolean) {
     if (story.head === null || story.off) return;
     const where = { head: story.head, tip: MERGE_WAITS };
     if (err instanceof IncompleteWait) {
       if (waits.lasts(dir, story.id, story.head)) await saved(dir, story.id, where, err.message);
-    } else if (story.refusal?.tip === MERGE_WAITS && !(err instanceof FolderWait)) {
+    } else if (story.refusal?.tip === MERGE_WAITS && whole) {
       await saved(dir, story.id, where, null);
     }
   }
@@ -124,9 +124,10 @@ export function createAutoMerge(deps: AutoMergeDeps) {
   /**
    * A merge of `story` that failed. The story's own refusal is told to the Dev Lead `lead` and recorded on the card. Any
    * other refusal forgets the try, and the story is tried again later; one that waits for its folder, or its PR's base,
-   * is told too. Anything else thrown is a bug, only logged.
+   * is told too. Anything else thrown is a bug, only logged. `whole` says that the try saw every file of the story's
+   * commit in its folder.
    */
-  async function failed(dir: string, story: Candidate, lead: string | null, err: unknown, mine: Try) {
+  async function failed(dir: string, story: Candidate, lead: string | null, err: unknown, mine: Try, whole: boolean) {
     // Right after a wait for its folder, a file may be only partly back: changes there are final at the next try (BUG-118).
     const arriving =
       err instanceof StoryRefusal && err.kind === "dirty" && waits.waitedForFolder(dir, story.id, story.head);
@@ -141,7 +142,7 @@ export function createAutoMerge(deps: AutoMergeDeps) {
       const why = err instanceof MergeWait ? err : { message: err.message, retrying: err.message, passes: true };
       // It has no folder at all, or its folder is back: nothing to say, and the next try or scan tells which.
       const quiet = story.off && !(err instanceof MergeWait);
-      if (waits.stopped(dir, story.id, why, story.head) && !quiet) {
+      if (waits.stopped(dir, story.id, why, story.head, whole) && !quiet) {
         log(`${story.id} didn't merge on its own: ${why.retrying}`);
         const told = err instanceof FolderWait ? err.forAgent : err instanceof BaseWait ? err.retrying : null;
         if (told !== null && lead) {
@@ -149,7 +150,7 @@ export function createAutoMerge(deps: AutoMergeDeps) {
           tellLead(chats, log, lead, { story: story.id, outcome: "not merged", summary });
         }
       }
-      await noteMissing(dir, story, err);
+      await noteMissing(dir, story, err, whole);
       return;
     }
     // Its folder is back: it is tried as the scan has it now, which says this.
@@ -181,8 +182,10 @@ export function createAutoMerge(deps: AutoMergeDeps) {
       const lead = leadOf(dir, story.id);
       // As auto-merge's own try: a story held since it was picked is refused inside the merge (`HeldRefusal`), a
       // race that `failed` only logs.
-      const merged = await merge(dir, story.id, { auto: true }).catch((err: unknown) => ({ err }));
-      if ("err" in merged) return await failed(dir, story, lead, merged.err, mine);
+      let whole = false;
+      const options = { auto: true, whole: () => void (whole = true) };
+      const merged = await merge(dir, story.id, options).catch((err: unknown) => ({ err }));
+      if ("err" in merged) return await failed(dir, story, lead, merged.err, mine, whole);
       waits.answered(dir);
       const summary = autoMergedSummary(story.into, toldAgent(merged));
       if (lead) tellLead(chats, log, lead, { story: story.id, outcome: "merged", summary });

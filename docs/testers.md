@@ -43,8 +43,6 @@ shows. On a Mac, download it from the Releases page. Coming from 0.1.0, install 
   on "Checking…", and if it's later taken out of main again, its card can still become Done.
 - If a story's folder can't be removed after its pull request was merged on GitHub, for example because a terminal is
   open in it, your Accept can be lost. Accept the story again once the folder is gone.
-- If you delete the folder where a feature's branch is checked out, stories that merge on their own wait without saying
-  why. Bring the folder back and they go on.
 - A story in review can show Verified while its checks failed or are still running. The line below it is right.
 - On macOS the mic's Dictation start isn't verified on a real Mac yet. If nothing happens, check that Dictation is on
   in Keyboard settings and tell us.

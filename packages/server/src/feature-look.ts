@@ -103,10 +103,17 @@ export const needLanded = async (git: MergeGit, scan: Scan | null, id: string): 
  * out too (ADR 0063). A record that must be on the feature's branch goes this way: its checks run on it, its merge has
  * it, the checkout has nothing in the way of switching to the base, and removing the checkout loses nothing. What is
  * committed is `text` itself, never what the file holds by then (BUG-99, ADR 0075). Throws `CommitRefused`, with the
- * card put back unless another program wrote it since, and the branch where it was, when it can't be.
+ * card put back unless another program wrote it since, and the branch where it was, when it can't be. `moved` says that
+ * the branch isn't where `look` read it any more.
  */
-export async function commitFeature(git: MergeGit, look: FeatureLook, text: string, message: string): Promise<void> {
-  if (!look.root) return writeFeature(git, look, text, message);
+export async function commitFeature(
+  git: MergeGit,
+  look: FeatureLook,
+  text: string,
+  message: string,
+  moved?: (branch: string) => string,
+): Promise<void> {
+  if (!look.root) return writeFeature(git, look, text, message, moved);
   const { root, path, branch, card } = look;
   const file = fileIn(root, path);
   let before = "";
@@ -141,12 +148,18 @@ export class CommitRefused extends ApiError {
 }
 
 /** Writes `text` as the feature's card, as `look` read it; throws, with nothing changed, when the branch can't take it. */
-export async function writeFeature(git: MergeGit, look: FeatureLook, text: string, message: string): Promise<void> {
+export async function writeFeature(
+  git: MergeGit,
+  look: FeatureLook,
+  text: string,
+  message: string,
+  moved: (branch: string) => string = FEATURE_END_MESSAGES.moved,
+): Promise<void> {
   if (look.root) return writeAtomic(fileIn(look.root, look.path), text);
   const owner = { kind: "feature" as const, branch: look.branch };
   const parent = look.scan.collected.heads.get(locationKey(owner)) ?? null;
   const done = await git.commitCardOn(look.top, look.branch, { path: look.path, text, message }, { parent });
   if (done === "missing") throw new ApiError(FEATURE_END_MESSAGES.noBranch(look.card.id));
   if (done === "busy") throw new ApiError(FEATURE_END_MESSAGES.baseBusy(look.branch));
-  if (done === "moved") throw new ApiError(FEATURE_END_MESSAGES.moved(look.branch));
+  if (done === "moved") throw new ApiError(moved(look.branch));
 }

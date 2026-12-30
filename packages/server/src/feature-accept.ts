@@ -51,14 +51,14 @@ export function acceptRefusal(scan: Scan | null, id: string): string | null {
 export function createFeatureAccept(deps: FeatureAcceptDeps) {
   const { scan: scanDir, read = scanDir, git, lane, now, merges, approving, withdrawn, log } = deps;
 
-  /** Records the user's Accept on the feature branch, read fresh in the lane. */
-  const record = (dir: string, id: string) =>
+  /** Records the user's Accept on the feature branch, read fresh in the lane; `moved` as `commitFeature` takes it. */
+  const record = (dir: string, id: string, moved?: (branch: string) => string) =>
     lane.exclusive(async () => {
       const fresh = await needLook(git, await read(dir), id);
       const why = acceptRefusal(fresh.scan, id);
       if (why !== null) throw new ApiError(why);
       const accepted = withFeatureAccepted(fresh.card, "user", toIso(now()));
-      await commitFeature(git, fresh, serializeCard(accepted), `${id}: accepted`);
+      await commitFeature(git, fresh, serializeCard(accepted), `${id}: accepted`, moved);
     });
 
   return {
@@ -84,7 +84,7 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
         // The Accept was all there was to do (BUG-124): one that isn't recorded is the failure, and nothing is kept of it.
         if (err instanceof AcceptOnly) {
           if (added) await withdrawn(dir, scan, id);
-          await record(dir, id);
+          await record(dir, id, FEATURE_END_MESSAGES.approveMoved);
           throw err;
         }
         await record(dir, id).catch((e: unknown) =>

@@ -40,6 +40,7 @@ test("Approve on a feature that main only seems to have reverted records the Acc
     await expect(decision).toContainText(FEATURE_END_MESSAGES.approveSeems("main"), { timeout: 30_000 });
     const approve = screen.getByRole("button", { name: "Approve FEAT-2" });
     await expect(approve).toBeEnabled();
+    await expect(screen.getByText(/seems to have reverted/)).toHaveCount(1);
     await uxShot(page, "feat9-approve-seems-reverted", decision);
 
     await approve.click();

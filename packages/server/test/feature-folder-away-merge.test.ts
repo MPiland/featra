@@ -7,9 +7,11 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { isMerged } from "@featra/work-format";
+import { isMerged, notMergedOf } from "@featra/work-format";
 import { autoMergeWorld } from "./auto-merge-world.ts";
-import { missing, missingForAgent } from "./missing-folder.ts";
+import { MINUTE } from "./manual-clock.ts";
+import { mergeOutside } from "./merge-outside.ts";
+import { bringBack, missing, missingForAgent, move } from "./missing-folder.ts";
 import { FEATURE_BRANCH, LEAD } from "./story-merge-world.ts";
 
 const { m, w, autoMerge, proven, onFeature, settled, stopAll } = autoMergeWorld();
@@ -58,5 +60,68 @@ describe("a story merged into a feature whose folder is missing", () => {
     await settled(autoMerge());
     const summary = `${FEATURE_BRANCH}, on its own. ${missingForAgent(folder)}`;
     expect(m.notices).toEqual([{ chat: LEAD, notice: { story: ID, outcome: "merged", summary } }]);
+  });
+});
+
+const aside = () => join(w.repo.root, "aside");
+const waiting = (folder: string) => {
+  const summary = `${FEATURE_BRANCH}, on its own. ${missingForAgent(folder)}`;
+  return { chat: LEAD, notice: { story: ID, outcome: "not merged", summary } };
+};
+const outcomes = () => m.notices.map((n) => n.notice.outcome);
+/** Auto-merge's tries over a few rounds of its timer. */
+async function tries(auto: ReturnType<typeof autoMerge>) {
+  for (let i = 0; i < 3; i++) {
+    await settled(auto);
+    w.clock.advance(2 * MINUTE);
+  }
+  await settled(auto);
+}
+
+describe("a story that would merge on its own while its feature's folder is missing (BUG-126)", () => {
+  it.each([
+    ["on GitHub", true, ["OPEN"]],
+    ["on this computer", false, []],
+  ])("waits, tells the Dev Lead once, and merges once the folder is back: %s", async (_, remote, prs) => {
+    await m.start({ remote });
+    const folder = join(w.repo.root, "away");
+    w.repo.git(w.repo.main, "worktree", "add", "-q", folder, FEATURE_BRANCH);
+    await w.settle();
+    await move(folder, aside());
+    // It gets ready only then, so auto-merge never saw it ready with the folder there.
+    const auto = autoMerge();
+    await settled(auto);
+    await proven();
+    await tries(auto);
+    expect(m.notices).toEqual([waiting(folder)]);
+    expect(notMergedOf(await w.read())).toBeNull();
+    expect((await w.gh.load()).prs.map((pr) => pr.state)).toEqual(prs);
+
+    await bringBack(aside(), folder);
+    await tries(auto);
+    expect(isMerged(onFeature())).toBe(true);
+    expect(outcomes()).toEqual(["not merged", "merged"]);
+  });
+
+  it("isn't said to be not merged when it did merge while the folder went missing", async () => {
+    const { lose } = await apart();
+    loseMidMerge(lose);
+    const auto = autoMerge();
+    await tries(auto);
+    expect(outcomes()).toEqual(["merged"]);
+    auto.close();
+    await tries(autoMerge());
+    expect(outcomes()).not.toContain("not merged");
+  });
+
+  it("isn't said to be not merged when its PR was merged on GitHub meanwhile", async () => {
+    const { lose } = await apart();
+    await lose();
+    mergeOutside(w.repo, w.remote);
+    await w.gh.change((s) => void (s.prs[0]!.state = "MERGED"));
+    expect(m.treeExists()).toBe(true);
+    await tries(autoMerge());
+    expect(outcomes()).toEqual(["merged"]);
+    expect(isMerged(onFeature())).toBe(false);
   });
 });

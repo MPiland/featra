@@ -16,7 +16,7 @@ import type { Card, ProjectConfig } from "./types.ts";
 export interface AutoMergeTarget {
   /** The tip of the story's branch, which Merge merges; null when unknown. */
   head: string | null;
-  feature: Card | undefined;
+  feature: Pick<Card, "status"> | undefined;
 }
 
 /**

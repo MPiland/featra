@@ -137,7 +137,7 @@ describe.each(["rebased", "fast-forwarded"])("a finished feature that someone %s
     // An Accept that can't be recorded is the failure, and nothing of it is kept.
     const tip = w.tip(FEATURE_BRANCH);
     w.beforeLane = async () => void fastCommit(r.dir(), { branch: FEATURE_BRANCH, files: { "late.txt": "late\n" } });
-    await expect(clickApprove()).rejects.toThrow(m.moved(FEATURE_BRANCH));
+    await expect(clickApprove()).rejects.toThrow(m.approveMoved(FEATURE_BRANCH));
     expect(JSON.parse(await readFile(join(r.dir(), ".git", "featra", "approved.json"), "utf8"))).toEqual([]);
     r.git("branch", "-f", FEATURE_BRANCH, tip);
     await w.poll();

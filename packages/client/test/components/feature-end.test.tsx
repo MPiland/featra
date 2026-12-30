@@ -32,6 +32,18 @@ const ready = () => [
   cardOf({ id: "STORY-6", type: "story", parent: ID, status: "Cancelled", title: "Spawn six" }),
 ];
 const CLEAR: FeatureMergeState = { mergeable: true, blocked: null };
+/** Main only seems to have reverted it, and Create PR can't bring it back. */
+const SEEMS = mergeStateOf({
+  base: "main",
+  branch: "feature/2-delegation",
+  behind: false,
+  conflicts: false,
+  pr: "reverted",
+  revert: { seems: true, create: false },
+  remoteAhead: false,
+  baseBusy: false,
+  checks: "pending",
+});
 type Host = Parameters<typeof renderApp>[0];
 type App = ReturnType<typeof renderApp>;
 
@@ -116,23 +128,12 @@ describe("AC2: Approve waits, with the reason beside it", () => {
   });
 
   it("is on when main only seems to have reverted it, and then says the Accept is recorded, not a failure", async () => {
-    const seems = mergeStateOf({
-      base: "main",
-      branch: "feature/2-delegation",
-      behind: false,
-      conflicts: false,
-      pr: "reverted",
-      revert: { seems: true, create: false },
-      remoteAhead: false,
-      baseBusy: false,
-      checks: "pending",
-    });
     let answer: (() => void) | undefined;
     const answered = new Promise<{ ok: true; remains: string[] }>((done) => {
       answer = () => done({ ok: true, remains: [] });
     });
     const app = await openReview(ready(), {
-      cardMerges: { [ID]: seems },
+      cardMerges: { [ID]: SEEMS },
       review: { approveFeature: () => answered },
     });
     const button = await waitFor(() => approve(app.shown) as HTMLButtonElement);
@@ -149,6 +150,22 @@ describe("AC2: Approve waits, with the reason beside it", () => {
     expect(merge(app.shown)?.disabled).toBe(true);
     expect(within(app.shown).queryByRole("alert")).toBeNull();
     expect(feature(app).status).toBe("active");
+  });
+
+  it.each([
+    ["https://github.com/o/r/pull/4", "Open"],
+    [null, CARD_COPY.none],
+  ])("says once that main seems to have reverted it, and its card says it too: PR %s", async (pr, shows) => {
+    const cards = ready().map((c) => (c.id === ID ? Object.assign(c, { pr }) : c));
+    const status = pr === null ? null : ({ state: "open", checks: "passing" } as const);
+    const read: CardPr = { status, create: false, opening: false, note: null, reverted: "seems" };
+    const host = { cardMerges: { [ID]: SEEMS }, cardPrs: { [ID]: read } };
+    const { shown } = await openReview(cards, host);
+    expect((await within(shown).findByRole("region", { name: "PR" })).textContent).toContain(shows);
+    expect(within(shown).getAllByText(/seems to have reverted/)).toHaveLength(1);
+    cleanup();
+    const { pane } = await openCard(cards, host);
+    expect(await within(pane).findByText(FEATURE_END_MESSAGES.reverted("main", true, false))).toBeTruthy();
   });
 
   it("waits with a reason before the server's first read of the merge", async () => {

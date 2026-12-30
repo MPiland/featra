@@ -59,7 +59,9 @@ export function readyOf(scan: Scan | null): Ready {
     const into = featureBranchOf(scan, card);
     if (!found || !into) return [];
     const head = scan.collected.heads.get(locationKey(found.owned.owner)) ?? null;
-    const feature = cards.find((c) => c.card.id === card.parent)?.card;
+    // A feature whose folder is missing can't be read: its story is tried, and says what it waits for (BUG-126).
+    const away = card.parent !== null && scan.away.has(card.parent);
+    const feature = away ? { status: "active" } : cards.find((c) => c.card.id === card.parent)?.card;
     if (!mergesOnItsOwn(found.owned, config, found.root !== null, true, { head, feature })) return [];
     const tip = scan.collected.git.branches.find((b) => b.name === into)?.head ?? null;
     const refusal = notMergedOf(card);

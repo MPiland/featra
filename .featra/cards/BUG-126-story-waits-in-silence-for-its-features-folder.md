@@ -36,10 +36,10 @@ To reproduce, with a story that can merge on its own:
 
 ## Acceptance criteria
 
-- [ ] The Dev Lead is told once that the story waits, and that its feature's folder is missing
-- [ ] The story merges by itself once the folder is back
-- [ ] A story that did merge while the folder went missing isn't said to be not merged
-- [ ] A regression test fails before the fix
+- [x] The Dev Lead is told once that the story waits, and that its feature's folder is missing
+- [x] The story merges by itself once the folder is back
+- [x] A story that did merge while the folder went missing isn't said to be not merged
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -49,3 +49,6 @@ To reproduce, with a story that can merge on its own:
 - Cause: with the folder gone, the feature's card isn't in the scan, so auto-merge doesn't pick the story.
 - Picking such a story and saying that it waits was tried, and isn't enough: a story that did merge while the folder went
   missing is then also reported as "not merged". The scan can't tell the two apart, so the pull request has to be asked first.
+- The criteria are proved by `feature-folder-away-merge.test.ts`, with GitHub and without. The test that the Dev Lead is told
+  failed before the fix. Auto-merge now tries a story whose feature's folder is missing, and asks for its PR before it says
+  that it waits.

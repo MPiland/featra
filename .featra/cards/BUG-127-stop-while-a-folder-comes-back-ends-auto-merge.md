@@ -37,10 +37,10 @@ To reproduce, with a story that can merge on its own:
 
 ## Acceptance criteria
 
-- [ ] A refusal that isn't about the folder, at the same commit, doesn't make Featra forget that it waits for the folder
-- [ ] The story merges on its own once its files are whole again
-- [ ] A Stop doesn't take a note about missing files off the card
-- [ ] A regression test fails before the fix
+- [x] A refusal that isn't about the folder, at the same commit, doesn't make Featra forget that it waits for the folder
+- [x] The story merges on its own once its files are whole again
+- [x] A Stop doesn't take a note about missing files off the card
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -48,3 +48,6 @@ To reproduce, with a story that can merge on its own:
 
 - Found by the review of PR #200, in `auto-merge.ts` (`failed`, `noteMissing`) with `merge-retry.ts` (`folder`).
 - By reading, any other passing refusal does the same.
+- The criteria are proved by `auto-merge-partly-back.test.ts` and `merge-retry.test.ts`, whose new tests failed before the
+  fix. The merge now tells auto-merge when it has seen every file of the commit in the folder. Only that ends the wait and
+  takes the note off the card.
