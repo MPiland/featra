@@ -6,12 +6,13 @@ import type { FeatureLook } from "./feature-look.ts";
 import type { FoundPr } from "./github-prs.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { whereWent } from "./merged-elsewhere.ts";
+import type { Reverted } from "./revert-judge.ts";
 
 /**
  * `landed`: the base has the feature's work, all but the commit `also`, when only the feature's card was committed
  * since. `merged`: its PR went into the base without all of the branch's work here. `elsewhere`: it was merged into
- * the branch `into`, and the base lacks the work. `retargeted`: it is open and goes into `into`. `unread`: GitHub
- * didn't say enough to tell.
+ * the branch `into`, and the base lacks the work. `retargeted`: it is open and goes into `into`. `reverted`: the base
+ * had the work, and reverted it since (BUG-124). `unread`: GitHub didn't say enough to tell.
  */
 export type Landing =
   | { pr: "landed"; also?: string }
@@ -20,15 +21,22 @@ export type Landing =
   | { pr: "closed" }
   | { pr: "unread" }
   | { pr: "elsewhere"; into: string }
-  | { pr: "retargeted"; into: string };
+  | { pr: "retargeted"; into: string }
+  | ({ pr: "reverted" } & Reverted);
+
+/** What names the reverted merge in the message of the commit that brings its work back (feature-rejoin.ts). */
+export const REVERTED_TRAILER = "Reverted-merge: ";
 
 /**
  * The last commit of the feature's work: its branch's last that changes anything but the feature's own card, as the
- * Accept of an Approve that was refused does; its branch's last when git can't tell.
+ * Accept of an Approve that was refused does; its branch's last when git can't tell. The commit that brought the work
+ * back after a revert may change no file of its branch, and is work all the same (BUG-124).
  */
-async function lastWork(git: MergeGit, { top, tip, path }: FeatureLook): Promise<string> {
-  const found = await git.git(top, ["rev-list", "-1", tip, "--", ".", `:(top,exclude,literal)${path}`]);
-  return (found.code === 0 && found.stdout.trim()) || tip;
+export async function lastWork(git: MergeGit, { top, tip, path, base }: FeatureLook): Promise<string> {
+  const newest = async (args: string[]) => (await git.git(top, ["rev-list", "-1", tip, ...args])).stdout.trim();
+  const last = (await newest(["--", ".", `:(top,exclude,literal)${path}`])) || tip;
+  const back = await newest([`--grep=^${REVERTED_TRAILER}`, "--not", `refs/heads/${base}`]);
+  return back && !(await git.isAncestor(top, back, last)) ? back : last;
 }
 
 /** Where `pr`, feature `look`'s as GitHub has it now, stands. */

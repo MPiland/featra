@@ -43,6 +43,8 @@ export interface FakePr {
   head: string;
   /** Its head commit, where no `remote` has its branch (STORY-100), or the one it was closed or merged at (BUG-97, BUG-113). */
   headSha?: string;
+  /** The commit its merge, squash or rebase put last on its base (BUG-124). */
+  mergeSha?: string;
   base?: string;
   title?: string;
   body?: string;

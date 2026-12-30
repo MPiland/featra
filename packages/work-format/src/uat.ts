@@ -7,7 +7,7 @@
  * could start, until the user writes the scenarios again.
  */
 import { evidenceState } from "./evidence.ts";
-import { acceptedFeature, featureFinishRefusal } from "./feature-end.ts";
+import { acceptedFeature, broughtBack, featureFinishRefusal } from "./feature-end.ts";
 import { appendHistory } from "./history.ts";
 import { parseId } from "./ids.ts";
 import { itemsOf } from "./rollup.ts";
@@ -228,14 +228,15 @@ export const newChatRoles = <R extends { id: string }>(roles: readonly R[], uat:
 
 /**
  * Whether the user accepted the feature by passing every one of its scenarios, and it is still in progress: it merges to
- * the base on its own once nothing stops it (STORY-94).
+ * the base on its own once nothing stops it (STORY-94). Not one the user brought back after a revert (BUG-124).
  */
-export const uatMerges = (card: Card): boolean => acceptedFeature(card) && allPassed(scenariosOf(card));
+export const uatMerges = (card: Card): boolean =>
+  acceptedFeature(card) && !broughtBack(card) && allPassed(scenariosOf(card));
 
 /** The merge of a feature whose every scenario passed, as its card says it: merging, or merged; else undefined. */
 export function uatMergeOf(card: Card, scenarios: readonly Scenario[], base: string): UatMerge | undefined {
   if (card.type !== "feature" || !evidenceState(card).accepted || !allPassed(scenarios)) return undefined;
-  if (card.status === "active") return { state: "merging", base };
+  if (card.status === "active") return broughtBack(card) ? undefined : { state: "merging", base };
   const merged = card.status === "done" && card.history.some((e) => e.field === "merged");
   return merged ? { state: "merged", base } : undefined;
 }

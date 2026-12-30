@@ -22,6 +22,7 @@ import {
   UAT_COPY,
   uatLabel,
   uatMerges,
+  withBroughtBack,
   uatMergeWith,
   uatOf,
   uatProgress,
@@ -172,6 +173,15 @@ describe("the all-passed rule (AC4)", () => {
     expect(all.history.at(-1)).toMatchObject({ by: "user", at: at(10) });
     expect(allPassed(scenariosOf(all))).toBe(true);
     expect(uatMerges(all)).toBe(true);
+  });
+
+  it("doesn't merge a feature by itself that the user brought back after main reverted it (BUG-124)", () => {
+    const all = run(ready(), [0, "passed"], [1, "passed"]);
+    const back = parseCard(serializeCard(withBroughtBack(all, "0123abc", at(12))), "FEAT-1.md");
+    expect(back.history.at(-1)).toMatchObject({ field: "reverted", from: "0123abc", by: "user" });
+    expect(evidenceState(back).accepted).toBe(true);
+    expect(uatMerges(back)).toBe(false);
+    expect(uatOf(back, cardsOf(back), on)?.merge).toBeUndefined();
   });
 
   it("doesn't accept while any scenario failed or wasn't run, nor with none", () => {

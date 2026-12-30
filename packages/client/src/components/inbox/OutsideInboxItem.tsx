@@ -9,18 +9,20 @@ interface OutsideInboxItemProps {
   /** The project's name, as the Inbox shows it. */
   project: string;
   onDismiss: InboxBridge["dismissOutside"];
+  /** Opens card `id` of `project` in Work; without it, the item offers no way there. */
+  onOpenCard?: ((id: string, project: string) => void) | undefined;
 }
 
 /**
  * A story whose PR was merged on GitHub outside Featra: what couldn't be removed after that (BUG-94), or what it waits
- * for before it shows as merged here (BUG-100). It goes on Dismiss, or once nothing it says is still so.
+ * for before it shows as merged here (BUG-100), or a feature its base reverted since (BUG-124). It goes on Dismiss, or once nothing it says is still so.
  */
-export function OutsideInboxItem({ item, project, onDismiss }: OutsideInboxItemProps) {
+export function OutsideInboxItem({ item, project, onDismiss, onOpenCard }: OutsideInboxItemProps) {
   const action = useAction();
   return (
     <li className="inbox-item" data-outside={item.story}>
       <div className="inbox-head">
-        <span className="inbox-kind">{OUTSIDE_COPY.kind(item.story)}</span>
+        <span className="inbox-kind">{item.kind ?? OUTSIDE_COPY.kind(item.story)}</span>
         <span className="inbox-tool">{item.title}</span>
         <span className="inbox-project">{project}</span>
       </div>
@@ -38,6 +40,15 @@ export function OutsideInboxItem({ item, project, onDismiss }: OutsideInboxItemP
         >
           {OUTSIDE_COPY.dismiss}
         </Button>
+        {onOpenCard && (
+          <Button
+            className="inbox-chat"
+            label={OUTSIDE_COPY.openCardOf(item.story)}
+            onClick={() => onOpenCard(item.story, item.project)}
+          >
+            {OUTSIDE_COPY.openCard}
+          </Button>
+        )}
       </div>
       {action.error && (
         <p className="card-error" role="alert">

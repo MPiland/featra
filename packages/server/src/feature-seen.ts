@@ -37,11 +37,13 @@ export const unfinished = (look: FeatureLook): string | null =>
 
 /**
  * Facts of a feature whose PR alone decides: landed, so the click finishes it; or it waits, as its PR was merged without
- * this computer's latest commits, was merged into another branch, or goes into one (BUG-113).
+ * this computer's latest commits, was merged into another branch, or goes into one (BUG-113), or the base reverted it
+ * (BUG-124), which Create PR can bring back while GitHub is usable (`create`).
  */
 export const landingFacts = (
   look: FeatureLook,
-  at: Extract<Landing, { pr: "landed" | "merged" | "elsewhere" | "retargeted" }>,
+  at: Extract<Landing, { pr: "landed" | "merged" | "elsewhere" | "retargeted" | "reverted" }>,
+  create = true,
 ): FeatureMergeFacts => ({
   base: look.base,
   branch: look.branch,
@@ -49,6 +51,9 @@ export const landingFacts = (
   conflicts: false,
   pr: at.pr,
   ...("into" in at ? { prInto: at.into } : {}),
+  ...(at.pr === "reverted"
+    ? { revert: { seems: at.seems, create: create && !at.unsure, ...(at.undone ? { undone: true } : {}) } }
+    : {}),
   remoteAhead: false,
   baseBusy: false,
   checks: at.pr === "landed" ? "passed" : "pending",

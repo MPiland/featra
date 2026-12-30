@@ -116,6 +116,7 @@ const view = (pr) => ({
   headRepository: { name: REPO },
   headRepositoryOwner: { login: pr.headOwner ?? OWNER },
   baseRefName: state.baseless ? undefined : pr.base,
+  mergeCommit: pr.mergeSha ? { oid: pr.mergeSha } : null,
 });
 
 /** GitHub's bucket for a check run or a commit status. */
@@ -210,6 +211,7 @@ if (first === "--version") {
   remoteGit("update-ref", `refs/heads/${pr.base}`, commit, base);
   pr.state = "MERGED";
   pr.headSha = head;
+  pr.mergeSha = commit;
   write(state);
   if (state.mergeLost) fail(state.mergeLost);
 } else if (first === "pr" && second === "close") {

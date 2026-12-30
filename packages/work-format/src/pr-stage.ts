@@ -12,6 +12,10 @@ export interface StageFacts {
   cancelled: boolean;
 }
 
+/** `base` seems to have reverted a feature, and Create PR can't bring it back (BUG-124); `then`: what to do if it didn't. */
+export const seemsReverted = (base: string, then: string) =>
+  `${base} seems to have reverted this feature. To bring it back, revert that on ${base}. If it didn't, ${then}.`;
+
 export const PR_STAGE_COPY = {
   mergedOutside: "The PR was merged outside Featra; the story isn't merged here yet.",
   /** Someone changed its base on GitHub (BUG-104). */
@@ -19,6 +23,14 @@ export const PR_STAGE_COPY = {
   /** The same of a feature's PR, which goes into the project's `base` (BUG-113). */
   featureElsewhere: (branch: string, base: string) =>
     `The PR was merged into ${branch}, so ${base} doesn't have the work.`,
+  /** `base` reverted the feature after its merge, or `seems` to have (BUG-124); `create`: Create PR is offered. */
+  featureReverted: (base: string, seems: boolean, create: boolean) =>
+    seems && !create
+      ? seemsReverted(base, "set the card to Done")
+      : (seems
+          ? `${base} seems to have reverted this feature.`
+          : `${base} reverted this feature after it was merged.`) +
+        (create ? " Create PR brings it back." : ` To bring it back, revert that on ${base}.`),
   closedUnmerged: "The PR was closed without merging.",
   closedMerged: "The PR was closed; the story was merged in Featra.",
   openCancelled: "The story is cancelled, but its PR is still open.",

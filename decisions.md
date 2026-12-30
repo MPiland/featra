@@ -5865,3 +5865,19 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   says who decided it and why it wasn't Verified. If CI passes for that commit later, it becomes Verified as usual.
 - **Not offered while waiting is enough:** while checks still run, or while GitHub just hasn't been read, the story becomes
   Done by itself after CI's pass.
+
+## 2026-12-28 — BUG-124: a merged feature that main reverted (user decision)
+
+- **It stays open; the user can send it again or abandon it.** When main reverted a feature's merge before it was marked
+  Done, its card says so, and the Dev Lead is told once. This also holds when Featra reads the PR before main is pulled. A
+  feature that is already Done stays Done.
+- **Send it again:** Create PR adds one commit to the feature's branch that brings the whole feature back beside what main
+  got since, and opens a new PR. Only the user's click does that. The Accept stays, but nothing merges by itself any more:
+  the user clicks Merge to main.
+- **Abandon waits for the roadmap entry "Abandon a feature".** Featra has no Abandon for features, so the message names only
+  Create PR.
+- **What isn't certain is said as likely:** "main seems to have reverted this feature." A later change that takes out some
+  of its lines is no revert and holds nothing up. When main is right as it is, the user clicks Create PR, the Dev Lead then takes
+  the changes out on the feature's branch, and the user merges the PR.
+- **Create PR never brings back less than the whole feature.** What was reverted is remembered outside the feature's branch,
+  as the revert can get into the branch. When files conflict, Featra prepares the merge and the Dev Lead only resolves it.

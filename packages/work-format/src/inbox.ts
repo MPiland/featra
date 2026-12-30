@@ -80,6 +80,8 @@ export interface OutsideItem {
   title: string;
   since: string;
   notes: string[];
+  /** What it is, where that isn't a merge on GitHub: a feature's that its base reverted since (BUG-124). */
+  kind?: string;
 }
 
 /**
@@ -208,10 +210,10 @@ export function normalizeKnowledgeItem(raw: unknown): KnowledgeItem | null {
 /** A story merged outside Featra read from the socket, or null when it isn't one or says nothing. */
 export function normalizeOutsideItem(raw: unknown): OutsideItem | null {
   if (!isRecord(raw)) return null;
-  const { project, story, title, since } = raw;
+  const { project, story, title, since, kind } = raw;
   const notes = Array.isArray(raw.notes) ? raw.notes.filter(filled) : [];
   return filled(project) && filled(story) && typeof title === "string" && filled(since) && notes.length
-    ? { project, story, title, since, notes }
+    ? { project, story, title, since, notes, ...(filled(kind) ? { kind } : {}) }
     : null;
 }
 

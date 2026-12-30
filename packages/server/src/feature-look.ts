@@ -94,6 +94,10 @@ export async function lookAtLanded(git: MergeGit, scan: Scan | null, id: string)
   };
 }
 
+/** Feature `id` as `lookAtLanded` has it; throws why there is none, as `needLook` does. */
+export const needLanded = async (git: MergeGit, scan: Scan | null, id: string): Promise<FeatureLook> =>
+  (scan && (await lookAtLanded(git, scan, id))) ?? needLook(git, scan, id);
+
 /**
  * Writes `text` as the feature's card and commits it, with only that file in the commit, where its branch is checked
  * out too (ADR 0063). A record that must be on the feature's branch goes this way: its checks run on it, its merge has

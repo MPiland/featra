@@ -94,5 +94,14 @@ export function useUatApp(
     },
     [dir, switchTo, nav],
   );
-  return { nav, on: update?.list.uat === true, list: update?.list ?? null, run, setRun, card, cardOpened, openRunIn };
+  // The Inbox's Open card (BUG-124), the same way.
+  const openCardIn = useCallback(
+    (id: string, project: string) => {
+      if (project !== dir) switchTo(project);
+      nav.openCard(id);
+    },
+    [dir, switchTo, nav],
+  );
+  const list = update?.list ?? null;
+  return { nav, on: list?.uat === true, list, run, setRun, card, cardOpened, openRunIn, openCardIn };
 }

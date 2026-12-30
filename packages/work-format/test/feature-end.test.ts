@@ -189,6 +189,20 @@ describe("Merge to main waits (AC3, AC4)", () => {
     expect(mergeStateOf({ ...passed, pr: "elsewhere" })).toEqual({ mergeable: false, blocked: gone });
   });
 
+  it("says that main reverted it, or only seems to have, and never merges then (BUG-124)", () => {
+    const all = facts({ pr: "reverted", conflicts: true, behind: true, checks: "passed" });
+    const sure = "main reverted this feature after it was merged.";
+    const likely = "main seems to have reverted this feature.";
+    const next = " Create PR brings it back.";
+    const byHand = " To bring it back, revert that on main.";
+    const block = (seems: boolean, create: boolean) => featureMergeBlock({ ...all, revert: { seems, create } });
+    expect(block(false, true)).toBe(sure + next);
+    expect(block(false, false)).toBe(sure + byHand);
+    expect(block(true, true)).toBe(likely + next);
+    expect(featureMergeBlock(all)).toBe(`${likely}${byHand} If it didn't, set the card to Done.`);
+    expect(mergeStateOf(all).mergeable).toBe(false);
+  });
+
   it("tells the Dev Lead to merge main in with a merge commit, never a rebase, naming conflicting files", () => {
     const ask = behindMessage("feature/1-ship", "main", []);
     expect(ask).toBe(

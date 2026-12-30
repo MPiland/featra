@@ -63,7 +63,9 @@ export function createOutsideMerges({ observe, allowed, now, log, gitCommand }: 
       .flatMap(([common, project]) =>
         (known.get(common)?.list ?? [])
           .filter((k) => !k.hidden)
-          .map(({ story, title, since, notes }) => ({ project, story, title, since, notes })),
+          .map(({ story, title, since, notes, kind }) =>
+            Object.assign({ project, story, title, since, notes }, kind ? { kind } : {}),
+          ),
       )
       .toSorted((a, b) => a.since.localeCompare(b.since) || a.story.localeCompare(b.story));
   }

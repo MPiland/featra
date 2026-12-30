@@ -2,6 +2,7 @@
  * Ending a feature (STORY-14, ADR 0037): what the card and the review screen show of it, and what Approve, Accept and
  * Merge to main say (STORY-70). Copy and socket shapes only, so the client can import it without the card parser.
  */
+import { PR_STAGE_COPY, seemsReverted } from "./pr-stage.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
 /** What the server knows of a finished feature beyond its card: whether it can merge, and why not. */
@@ -10,6 +11,11 @@ export interface FeatureMergeState {
   blocked: string | null;
   /** Its PR merged on GitHub at the commit its branch is at, and the feature isn't Done yet: the click finishes it. */
   landed?: true;
+  /**
+   * Its base only seems to have reverted it, and Create PR can't bring it back (BUG-124): Approve records the Accept
+   * alone, which setting the card to Done needs, on this branch.
+   */
+  acceptOnly?: string;
 }
 
 /**
@@ -28,8 +34,10 @@ export interface FeatureApproval {
   reason: string | null;
   /** The branch it merges into: the project's base branch. */
   base: string;
-  /** What the screen says beside the button while it is on: its PR merged on GitHub, and the click finishes it. */
+  /** What the screen says beside the button while it is on: what the click does when it doesn't merge. */
   note?: string;
+  /** Approve records, or recorded, the Accept and merges nothing (BUG-124). */
+  acceptOnly?: true;
 }
 
 export function normalizeFeatureApproval(raw: unknown): FeatureApproval | null {
@@ -41,6 +49,7 @@ export function normalizeFeatureApproval(raw: unknown): FeatureApproval | null {
     reason,
     base: typeof raw.base === "string" && raw.base ? raw.base : "main",
     ...(reason === null && typeof raw.note === "string" && raw.note ? { note: raw.note } : {}),
+    ...(raw.acceptOnly === true ? { acceptOnly: true } : {}),
   };
 }
 
@@ -49,10 +58,40 @@ export const FEATURE_END_COPY = {
   mergeOf: (id: string, base: string) => `Merge ${id} to ${base}`,
   merging: "Merging…",
   approve: "Approve",
+  approving: "Approving…",
   approveOf: (id: string) => `Approve ${id}`,
   merged: (base: string) => `Merged to ${base}`,
 } as const;
 
+/**
+ * What the Dev Lead hears once when `base` reverted a feature, or `seems` to have (BUG-124): only the user brings it
+ * back. A merge of the base would bring the revert into its branch. `create`: Create PR does it.
+ */
+export function revertedNotice(base: string, seems: boolean, create: boolean): string {
+  const how = create ? "with Create PR" : `by reverting that on ${base}`;
+  return seems
+    ? `${base} seems to have reverted this feature. Change nothing and don't merge ${base} in ` +
+        `until the user decides: they bring it back ${how}.`
+    : `${base} reverted this feature after it was merged. Don't merge ${base} into its branch: ` +
+        `the user brings it back ${how}.`;
+}
+
+/**
+ * The same when Create PR couldn't, for conflicts: what the Dev Lead does on its branch with the commit at `ref`. Git
+ * leaves marks in the files `marked`; of one that a side deleted, say, it keeps a side's whole: `kept`, by whose it is.
+ */
+export function bringBackNotice(
+  marked: string,
+  ref: string,
+  kept: readonly { files: string; of: string }[] = [],
+): string {
+  const whole = kept.map(({ files, of }) => ` Files kept as ${of} has them, without marks: ${files}.`).join("");
+  return (
+    `On its branch, run git merge ${ref}, ${marked ? "resolve the conflict marks" : "settle the files below"} and ` +
+    `commit. Then the user creates its PR.${marked ? ` Files: ${marked}.` : ""}${whole}` +
+    (whole ? " Change or delete each of those, or name it in a commit message to keep it so." : "")
+  );
+}
 export const FEATURE_END_MESSAGES = {
   gone: "That card is gone.",
   notFeature: (id: string) => `${id} isn't a feature.`,
@@ -80,6 +119,22 @@ export const FEATURE_END_MESSAGES = {
   /** Its PR was merged into another branch than the base. */
   prElsewhere: (branch: string, base: string) =>
     `Its PR was merged into ${branch}, so ${base} doesn't have its work. Create a PR into ${base} first.`,
+  /** The base reverted its merge, or `seems` to have (BUG-124), as its card says it. */
+  reverted: PR_STAGE_COPY.featureReverted,
+  /** The review screen's, when only the user can say whether it did: before the Accept that Done needs, and after. */
+  approveSeems: (base: string) =>
+    seemsReverted(base, "approve it, which only records your Accept, then set the card to Done"),
+  acceptedSeems: (base: string, branch: string) =>
+    `Your Accept is recorded. ${seemsReverted(base, `switch the project to ${branch} and set the card to Done`)}`,
+  /** Why Create PR didn't bring it back: nothing was changed or sent. */
+  revertedHere: (base: string) => `${base} on GitHub still has its work. Bring ${base} up to date there first.`,
+  bringBackBusy: (branch: string) => `${branch} has local changes. Commit or stash them, then create the PR again.`,
+  bringBackMoved: (branch: string) => `${branch} moved meanwhile, so nothing was sent. Create the PR again.`,
+  /** Why Create PR and the merge refuse a branch that would delete the base's files. */
+  bringBackUndone: (branch: string) =>
+    `A later commit on ${branch} took out what Create PR brought back. Revert that commit first.`,
+  bringBackConflicts: (base: string, files: string) =>
+    `Bringing it back conflicts with ${base} in ${files}. Its Dev Lead was told to resolve it. Then create the PR again.`,
   remoteAhead: (branch: string) =>
     `${branch} has commits on GitHub that this computer doesn't. Bring it up to date from GitHub first.`,
   running: "Checks are running.",
