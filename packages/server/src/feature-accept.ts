@@ -18,7 +18,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { awayFor, ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
-import { commitFeature, needLook } from "./feature-look.ts";
+import { commitFeature, needLook, type WriteRefused } from "./feature-look.ts";
 import { AcceptOnly, ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { AskedWait } from "./merge-route.ts";
@@ -51,14 +51,14 @@ export function acceptRefusal(scan: Scan | null, id: string): string | null {
 export function createFeatureAccept(deps: FeatureAcceptDeps) {
   const { scan: scanDir, read = scanDir, git, lane, now, merges, approving, withdrawn, log } = deps;
 
-  /** Records the user's Accept on the feature branch, read fresh in the lane. */
-  const record = (dir: string, id: string) =>
+  /** Records the user's Accept on the feature branch, read fresh in the lane; `refused` as `commitFeature` takes it. */
+  const record = (dir: string, id: string, refused?: WriteRefused) =>
     lane.exclusive(async () => {
       const fresh = await needLook(git, await read(dir), id);
       const why = acceptRefusal(fresh.scan, id);
       if (why !== null) throw new ApiError(why);
       const accepted = withFeatureAccepted(fresh.card, "user", toIso(now()));
-      await commitFeature(git, fresh, serializeCard(accepted), `${id}: accepted`);
+      await commitFeature(git, fresh, serializeCard(accepted), `${id}: accepted`, refused);
     });
 
   return {
@@ -84,7 +84,7 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
         // The Accept was all there was to do (BUG-124): one that isn't recorded is the failure, and nothing is kept of it.
         if (err instanceof AcceptOnly) {
           if (added) await withdrawn(dir, scan, id);
-          await record(dir, id);
+          await record(dir, id, { moved: FEATURE_END_MESSAGES.approveMoved, busy: FEATURE_END_MESSAGES.approveBusy });
           throw err;
         }
         await record(dir, id).catch((e: unknown) =>

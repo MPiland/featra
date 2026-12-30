@@ -7,6 +7,9 @@ What changed in each release, in plain words. New changes go under Unreleased un
 ### Fixed
 
 - When a story or bug in review had proof for every criterion but its checks had failed, were still running or weren't known yet, its card and its row in Work showed Verified as reached, though the card said "Not verified". Verified now stays empty until the checks pass; Proven keeps its tick.
+- When main only seemed to have reverted a feature, the review screen said so twice. It now says it once, under Approve. If the feature's branch changes or gets local changes while you approve, Featra now asks you to approve again, not to merge.
+- When a story was waiting for missing files in its folder and you pressed Stop, Featra forgot that it was waiting. A file that was only half back at the next try then ended automatic merging for that story. Featra now keeps waiting and merges the story once its files are whole.
+- When a story was ready to merge on its own but its feature's folder was missing, it waited and nobody was told. The Dev Lead is now told once which folder is missing, and the story merges once the folder is back.
 
 ## [0.2.0-alpha.2] - 2026-12-30
 

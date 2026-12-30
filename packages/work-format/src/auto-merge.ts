@@ -16,7 +16,7 @@ import type { Card, ProjectConfig } from "./types.ts";
 export interface AutoMergeTarget {
   /** The tip of the story's branch, which Merge merges; null when unknown. */
   head: string | null;
-  feature: Card | undefined;
+  feature: Pick<Card, "status"> | undefined;
 }
 
 /**
@@ -42,9 +42,9 @@ export function mergesOnItsOwn(
   return mergeRefusal(owned, owned.card.id, config, writable) === null && provenAt(owned.card, target.head);
 }
 
-/** The summary of the Dev Lead's "merged" notice for a story that merged on its own into `into`. */
-export const autoMergedSummary = (into: string, remains: readonly string[]): string =>
-  [`${into}, on its own.`, ...remains].join(" ");
+/** The summary of the Dev Lead's "merged" notice for a story that merged into `into` on its own, or `onGithub` before that. */
+export const autoMergedSummary = (into: string, remains: readonly string[], onGithub = false): string =>
+  [`${into}, on ${onGithub ? "GitHub" : "its own"}.`, ...remains].join(" ");
 
 /**
  * In place of a feature tip in a `not-merged` event: the merge only waits, and has for some time (BUG-118). No branch's

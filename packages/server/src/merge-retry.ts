@@ -45,20 +45,26 @@ export function createMergeRetry(timers: Timers, again: (dir: string) => void) {
   };
 
   return {
-    /** Story `id`'s merge waits: it is tried again later. Whether `why` is news at commit `at`. */
+    /**
+     * Story `id`'s merge waits: it is tried again later. Whether `why` is news at commit `at`. A try that never `looked`
+     * at the story's folder, as one refused by a Stop, says nothing of it: a wait for it goes on (BUG-127).
+     */
     stopped(
       dir: string,
       id: string,
       why: Pick<MergeWait, "message" | "retrying" | "passes">,
       at: string | null,
+      looked = true,
     ): boolean {
       const key = keyOf(dir, id);
       const before = said.get(key);
       const reasons = before?.at === at ? before.reasons : new Set<string>();
       const news = !reasons.has(why.retrying);
-      const since = before?.at === at && before.now === why.message ? before.since : (rounds.get(dir) ?? 0);
       const folder = why instanceof FolderWait;
-      said.set(key, { at, reasons: reasons.add(why.retrying), folder, now: why.message, since });
+      const goesOn = before?.at === at && before.folder && !folder && !looked;
+      const now = goesOn ? before.now : why.message;
+      const since = before?.at === at && before.now === now ? before.since : (rounds.get(dir) ?? 0);
+      said.set(key, { at, reasons: reasons.add(why.retrying), folder: folder || goesOn, now, since });
       if (!waiting.has(dir)) {
         const missed = misses.get(dir) ?? 0;
         misses.set(dir, missed + 1);
@@ -73,7 +79,7 @@ export function createMergeRetry(timers: Timers, again: (dir: string) => void) {
       return news;
     },
 
-    /** Whether story `id`'s last try at commit `at` waited for its folder. */
+    /** Whether story `id`'s last try at commit `at` that looked at its folder waited for it. */
     waitedForFolder(dir: string, id: string, at: string | null): boolean {
       const last = said.get(keyOf(dir, id));
       return last?.at === at && last.folder;

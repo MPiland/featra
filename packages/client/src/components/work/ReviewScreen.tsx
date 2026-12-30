@@ -41,10 +41,15 @@ function Items({ title, items, empty }: { title: string; items: ReviewItem[]; em
 
 /**
  * The feature as its PR section shows it: once the feature merged, its PR reads Merged, as the card's merge record says,
- * since the server stops reading the PR of a merged feature.
+ * since the server stops reading the PR of a merged feature. That its base only seems to have reverted it is said once,
+ * by Approve.
  */
 function prView(review: FeatureReview): CardView {
   const { feature, approval } = review;
+  if (approval?.acceptOnly && feature.prState) {
+    const { reverted: _, stageNote: __, ...pr } = feature.prState;
+    return { ...feature, prState: pr };
+  }
   if (approval?.step !== "merged" || !feature.pr) return feature;
   const pr = feature.prState ?? { status: null, create: false, opening: false, note: null };
   return { ...feature, prState: { ...pr, status: { state: "merged", checks: pr.status?.checks ?? "none" } } };

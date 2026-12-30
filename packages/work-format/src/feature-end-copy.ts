@@ -155,6 +155,9 @@ export const FEATURE_END_MESSAGES = {
   /** The same when its PR merged on GitHub already: Featra settles it by itself, so nobody merges again (BUG-122). */
   settleBusy: (base: string) => `${base} has local changes. Commit or stash them; Featra then marks the feature Done.`,
   moved: (branch: string) => `${branch} moved meanwhile. Merge again.`,
+  /** The same two for an Approve that only records the Accept (BUG-124). */
+  approveMoved: (branch: string) => `${branch} moved meanwhile. Approve again.`,
+  approveBusy: (branch: string) => `${branch} has local changes. Commit or stash them, then approve again.`,
   /** Git refused to commit the feature's card where its branch is checked out; `why` is git's reason. */
   notCommitted: (id: string, why: string) => `Couldn't commit ${id}'s card, so nothing was saved. ${why}`,
 } as const;

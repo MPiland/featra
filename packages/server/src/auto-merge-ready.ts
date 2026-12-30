@@ -1,5 +1,15 @@
 /** What auto-merge (auto-merge.ts) reads of a project's scan: the stories that would merge on their own, and where they are. */
-import { evidenceState, isMerged, mergesOnItsOwn, notMergedOf, type NotMerged } from "@featra/work-format";
+import {
+  CARDS_DIR,
+  evidenceState,
+  idFromFileName,
+  isMerged,
+  mergesOnItsOwn,
+  notMergedOf,
+  parseCard,
+  type Card,
+  type NotMerged,
+} from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import { locationKey } from "./collect.ts";
 import { featureBranchOf } from "./merge-settle.ts";
@@ -48,6 +58,21 @@ export interface Ready {
   tips: string[];
 }
 
+/** Card `id` as the last commit of `branch`, which a folder has or had checked out, has it; undefined when it can't be read. */
+function committedOn(scan: Scan, branch: string, id: string | null): Card | undefined {
+  const source = scan.collected.git.sources.find((s) => s.location.kind === "feature" && s.location.branch === branch);
+  if (!source || !("inHead" in source)) return undefined;
+  for (const [path, text] of source.inHead) {
+    if (idFromFileName(path.slice(CARDS_DIR.length + 1)) !== id) continue;
+    try {
+      return parseCard(text, path);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
 /** The stories of `scan` that merge on their own when the setting is on. */
 export function readyOf(scan: Scan | null): Ready {
   if (!scan) return { read: false, own: false, stories: [], others: [], tips: [] };
@@ -59,7 +84,9 @@ export function readyOf(scan: Scan | null): Ready {
     const into = featureBranchOf(scan, card);
     if (!found || !into) return [];
     const head = scan.collected.heads.get(locationKey(found.owned.owner)) ?? null;
-    const feature = cards.find((c) => c.card.id === card.parent)?.card;
+    // A feature whose folder is missing is as its branch has it: its story is tried, and says what it waits for (BUG-126).
+    const away = card.parent !== null && scan.away.has(card.parent);
+    const feature = away ? committedOn(scan, into, card.parent) : cards.find((c) => c.card.id === card.parent)?.card;
     if (!mergesOnItsOwn(found.owned, config, found.root !== null, true, { head, feature })) return [];
     const tip = scan.collected.git.branches.find((b) => b.name === into)?.head ?? null;
     const refusal = notMergedOf(card);

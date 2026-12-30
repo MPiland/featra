@@ -30,6 +30,7 @@ import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CheckSettings } from "./check-settings.ts";
+import { FolderMissing } from "./folder-missing.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
@@ -76,9 +77,15 @@ export interface StoryMergeDeps extends GithubPrDeps {
   outside?: Pick<OutsideMerges, "set">;
 }
 
-/** How a merge is asked for: `auto` is auto-merge's own try (STORY-59), which a held story refuses (STORY-61). */
+/**
+ * How a merge is asked for: `auto` is auto-merge's own try (STORY-59), which a held story refuses (STORY-61). `whole` is
+ * called once the merge has seen that the story's folder has every file of its commit (BUG-127),
+ * `before` when GitHub had merged the story's PR before this merge asked (BUG-126).
+ */
 export interface MergeOptions {
   auto?: boolean;
+  whole?: () => void;
+  before?: () => void;
 }
 
 /** How an attempt ended: merged into `into` (through `remote` on GitHub), or stopped on the conflicting `files`. */
@@ -101,6 +108,8 @@ interface Ready {
   root: string;
   into: string;
   tip: string;
+  /** Its feature's folder, when auto-merge tries it while that is missing: it waits, unless it is merged already (BUG-126). */
+  away: string | undefined;
 }
 
 export function createStoryMerge(deps: StoryMergeDeps) {
@@ -111,7 +120,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const { settle } = createMergeSettle({ scan: scanDir, read: readDir, now, lane, chats, git, write, log });
   const ending = deps.ending ?? createStoryEnding();
 
-  async function ready(dir: string, id: string, { auto = false }: MergeOptions): Promise<Ready> {
+  async function ready(dir: string, id: string, { auto = false, whole }: MergeOptions): Promise<Ready> {
     const scan = await readDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
@@ -135,11 +144,13 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     const changes = await git.changes(found.root, path);
     const missing = changes.filter((c) => c.missing).map((c) => c.path);
     if (missing.length > 0) throw incomplete(id, missing);
+    whole?.();
     const dirty = changes.map((c) => c.path);
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
     // Tried as it was before its folder was away (BUG-123): it merges on its own only if it still would.
     if (auto && !readyOf(scan).stories.some((s) => s.id === id)) throw new ApiError(MERGE_MESSAGES.notOnItsOwn(id));
-    return { card, config, top, path, root: found.root, into, tip };
+    const away = auto && card.parent ? scan.away.get(card.parent) : undefined;
+    return { card, config, top, path, root: found.root, into, tip, away };
   }
 
   /** Has the PR state of story `id` read again soon. */
@@ -165,6 +176,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       // Merged already, and only not settled, as the project couldn't be read then (BUG-115): no second merge commit.
       const there = (await git.isAncestor(r.top, r.tip, old)) ? await cardOn(git, r.top, r.into, r.path) : null;
       if (there && isMerged(there)) return { kind: "merged", into: r.into, remote: null };
+      if (r.away !== undefined) throw new FolderMissing(r.away);
       const text = serializeCard(mergedStory(r.card, r.into, "system", toIso(now())));
       const message = mergeCommitMessage(r.card);
       const made = await git.mergeCommit(r.top, { parents: [old, r.tip], path: r.path, text, message });
@@ -207,7 +219,11 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (!remote) throw githubNeeded("unchecked");
     const pr = await readPrAt(dir, r.card.pr, deps);
     if (!pr) throw waits("prUnread", id);
-    if (pr.status.state === "merged") return landed(r, id, pr, remote);
+    if (pr.status.state === "merged") {
+      options.before?.();
+      return landed(r, id, pr, remote);
+    }
+    if (r.away !== undefined) throw new FolderMissing(r.away);
     const stops = prStops(id, pr, r.into);
     if (stops) throw stops;
     if (pr.head === null) throw waits("prUnread", id);

@@ -6,7 +6,7 @@
 import { rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isMerged, MERGE_MESSAGES, MERGE_RETRYING, notMergedOf } from "@featra/work-format";
+import { isMerged, MERGE_MESSAGES, MERGE_RETRYING, notMergedOf, STOP_MESSAGES } from "@featra/work-format";
 import { ApiError } from "../src/api-error.ts";
 import { FolderWait } from "../src/merge-route.ts";
 import { autoMergeWorld } from "./auto-merge-world.ts";
@@ -80,6 +80,27 @@ describe("a story whose folder is only partly back", () => {
     stopAll();
   });
 
+  it("merges by itself also when a Stop was in the way before its last file was half written", async () => {
+    const auto = await partlyBack();
+    const stopped = w.ending.stopping(w.repo.main, "STORY-1");
+    w.clock.advance(LATER);
+    await settled(auto);
+    expect(m.logs.at(-1)).toBe(`STORY-1 didn't merge on its own: ${STOP_MESSAGES.stopping("STORY-1")}`);
+    stopped();
+    await writeFile(file(), "");
+    w.clock.advance(LATER);
+    await settled(auto);
+    expect(isMerged(onFeature())).toBe(false);
+    expect(notMergedOf(await w.read())).toBeNull();
+    await rm(file());
+    await rename(away(), file());
+    w.clock.advance(LATER);
+    await settled(auto);
+    expect(isMerged(onFeature())).toBe(true);
+    expect(m.notices.map((n) => n.notice.outcome)).toEqual(["not merged", "merged"]);
+    stopAll();
+  });
+
   it("still waits when some files are missing while another is half written", async () => {
     const auto = await partlyBack();
     await writeFile(join(w.tree, "more.txt"), "mo");
@@ -121,6 +142,31 @@ describe("a story whose folder is only partly back", () => {
       await w.settle();
       await auto.idle();
       expect((await said()).slice(0, 2)).toEqual([missing, null]);
+      stopAll();
+    });
+
+    it("still says so on its card after a Stop was in the way", async () => {
+      const auto = await stillMissing();
+      const stopped = w.ending.stopping(w.repo.main, "STORY-1");
+      w.clock.advance(LATER);
+      await settled(auto);
+      expect(m.logs.at(-1)).toContain(STOP_MESSAGES.stopping("STORY-1"));
+      expect(notMergedOf(await w.read())?.reason).toBe(missing);
+      stopped();
+      w.clock.advance(LATER);
+      await settled(auto);
+      expect(await said()).toEqual([missing]);
+      stopAll();
+    });
+
+    it("no longer says so once they are back, also when its commit wasn't checked yet", async () => {
+      const auto = await stillMissing();
+      await rename(away(), file());
+      m.checked = "another commit";
+      w.clock.advance(LATER);
+      await settled(auto);
+      expect(m.logs.at(-1)).toContain(MERGE_MESSAGES.stale("STORY-1"));
+      expect(await said()).toEqual([missing, null]);
       stopAll();
     });
 
