@@ -1,8 +1,8 @@
 ---
 id: BUG-135
 type: bug
-title: "A story merged on GitHub before the user accepted it can't be accepted"
-status: New
+title: A story merged on GitHub before the user accepted it can't be accepted
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-30T01:58:33Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-30T01:58:33Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -30,13 +40,11 @@ Acceptance, so its feature can't finish.
 
 ## Acceptance criteria
 
-- [ ] The card of a merged story that waits for the user offers Accept wherever its feature's branch is, and so does its
-  row in Work; neither offers Send back, as the story's work is in its feature already
-- [ ] Accept is saved by one commit of the card, with the knowledge changes the user keeps, on the feature's branch; in
-  the folder that has that branch, when one does
-- [ ] The story becomes Done when its checks passed for the merged commit, and stays Verified for that commit
-- [ ] Otherwise BUG-133's rules apply: it becomes Done by itself once the checks pass, or the user marks it done anyway
-- [ ] A regression test fails before the fix, and a journey test goes through the whole flow
+- [x] The card of a merged story that waits for the user offers Accept wherever its feature's branch is, and so does its row in Work; neither offers Send back, as the story's work is in its feature already
+- [x] Accept is saved by one commit of the card, with the knowledge changes the user keeps, on the feature's branch; in the folder that has that branch, when one does
+- [x] The story becomes Done when its checks passed for the merged commit, and stays Verified for that commit
+- [x] Otherwise BUG-133's rules apply: it becomes Done by itself once the checks pass, or the user marks it done anyway
+- [x] A regression test fails before the fix, and a journey test goes through the whole flow
 
 ## Tasks
 

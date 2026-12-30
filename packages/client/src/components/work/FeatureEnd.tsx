@@ -13,6 +13,7 @@ export interface FeatureEndActions {
  * A feature's end on its review screen (STORY-70): Approve accepts it and merges it to main in one click, off with the
  * first reason that stops it beside it, and as its description. Once accepted without the merge (it failed), Merge to
  * main is the retry, with the same reasons. A PR merged on GitHub that the click finishes says so in the reason's place.
+ * One that main only seems to have reverted takes the Accept alone, and then says how it gets Done (BUG-124).
  * Both are the user's own action, with no confirmation. A failure shows in one sentence; once merged, the screen says
  * so, with what stays to do. `children` ("Not yet", STORY-71) sit beside the button until the feature is merged.
  */
@@ -39,6 +40,7 @@ export function FeatureEnd({
   const { step, base } = approval;
   const reason = step !== "merged" && !action.busy ? (approval.reason ?? approval.note ?? null) : null;
   const approving = step === "approve";
+  const busy = approval.acceptOnly ? FEATURE_END_COPY.approving : FEATURE_END_COPY.merging;
   return (
     <div className="rv-end" data-actions="review" role="group" aria-label={FEATURE_END_COPY.approve}>
       {step === "merged" ? (
@@ -53,7 +55,7 @@ export function FeatureEnd({
           aria-describedby={reason ? reasonId : undefined}
           onClick={() => void action.run(run(approving ? actions.approve : actions.merge))}
         >
-          {action.busy ? FEATURE_END_COPY.merging : approving ? FEATURE_END_COPY.approve : FEATURE_END_COPY.merge(base)}
+          {action.busy ? busy : approving ? FEATURE_END_COPY.approve : FEATURE_END_COPY.merge(base)}
         </Button>
       )}
       {step !== "merged" && children}

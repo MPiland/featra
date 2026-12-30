@@ -50,3 +50,15 @@ it("says why when Dismiss is refused, and keeps the item", async () => {
   expect((await within(li).findByRole("alert")).textContent).toBe("Featra isn't answering.");
   expect(within(li).getByText(NOTES[0]!)).toBeTruthy();
 });
+
+it("says that main reverted a feature, and opens its card (BUG-124)", async () => {
+  const kind = OUTSIDE_COPY.reverted("STORY-5", "main", false);
+  const app = renderApp();
+  app.chats.inbox.outside([{ ...ITEM, kind }]);
+  await app.user.click(within(sidebar()).getByRole("button", { name: /^Inbox/ }));
+  const inbox = screen.getByRole("region", { name: INBOX_COPY.title });
+  expect(await within(inbox).findByText(kind)).toBeTruthy();
+  expect(within(inbox).queryByText(KIND)).toBeNull();
+  await app.user.click(within(inbox).getByRole("button", { name: OUTSIDE_COPY.openCardOf("STORY-5") }));
+  expect(await screen.findByRole("complementary", { name: "STORY-5 card" })).toBeTruthy();
+});

@@ -117,5 +117,8 @@ describe("the protocol's reading", () => {
     expect(normalizeInbox({ outside: [left, ...bad] })).toEqual({ items: [], outside: [left] });
     expect(normalizeInbox({ outside: [{ ...left, notes: ["One.", 2, ""] }] }).outside).toEqual([left]);
     expect(normalizeInbox({ outside: bad })).toEqual({ items: [] });
+    // What it is, where that isn't a merge on GitHub (BUG-124).
+    const named = { ...left, kind: "main reverted FEAT-2" };
+    expect(normalizeInbox({ outside: [named, { ...left, kind: "" }] }).outside).toEqual([named, left]);
   });
 });

@@ -8,6 +8,7 @@ import { sendBackParams, UAT_MESSAGES, uatFeedbackParams, uatResultParams } from
 import { ApiError } from "./api-error.ts";
 import type { ChangesService } from "./feature-changes.ts";
 import type { FeatureEnd } from "./feature-end.ts";
+import { AcceptOnly } from "./feature-merge.ts";
 import type { UatService } from "./uat-service.ts";
 
 export interface FeatureApiDeps {
@@ -59,7 +60,13 @@ export function createFeatureApi({ features, changes, uat, card }: FeatureApiDep
       return changes.ask(dir, id, p.reason);
     }
     if (!features) throw new ApiError("Ending features isn't available.");
-    if (method === "feature.approve") return features.approve(dir, id);
+    if (method === "feature.approve") {
+      return features.approve(dir, id).catch((err: unknown) => {
+        // Not a failure (BUG-124): the Accept is recorded, and the review screen says what is next.
+        if (err instanceof AcceptOnly) return { remains: [] };
+        throw err;
+      });
+    }
     if (method === "feature.createPr") return features.createPr(dir, id);
     if (method === "feature.rerunChecks") return features.rerunChecks(dir, id);
     return features.merge(dir, id);

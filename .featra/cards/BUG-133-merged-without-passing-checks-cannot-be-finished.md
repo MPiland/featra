@@ -1,8 +1,8 @@
 ---
 id: BUG-133
 type: bug
-title: "A story merged on GitHub without passing checks can never be finished"
-status: New
+title: A story merged on GitHub without passing checks can never be finished
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-30T01:58:33Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-30T01:58:33Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,17 +43,13 @@ when its checks failed or can't run any more. It happens in two ways:
 
 ## Acceptance criteria
 
-The user chose "Mark done anyway" (decisions.md, 2026-12-29).
-
-- [ ] The card of a story that is accepted and merged, but not Verified because its checks failed or can't run any more,
-  says why it isn't Verified and offers Mark done anyway, with checks in CI and on this computer
-- [ ] After one confirmation by the user, the story becomes Done and its feature can finish
-- [ ] Only the user can do it: no agent, and never Featra by itself
-- [ ] The story keeps showing Not verified, and its history says who decided it and why it wasn't Verified
-- [ ] It isn't offered while the checks still run or while GitHub just hasn't been read: such a story becomes Done by
-  itself once CI has passed
-- [ ] When CI passes for the merged commit later, the story becomes Verified as usual
-- [ ] A regression test fails before the fix, and a journey test goes through the whole flow
+- [x] The card of a story that is accepted and merged, but not Verified because its checks failed or can't run any more, says why it isn't Verified and offers Mark done anyway, with checks in CI and on this computer
+- [x] After one confirmation by the user, the story becomes Done and its feature can finish
+- [x] Only the user can do it: no agent, and never Featra by itself
+- [x] The story keeps showing Not verified, and its history says who decided it and why it wasn't Verified
+- [x] It isn't offered while the checks still run or while GitHub just hasn't been read: such a story becomes Done by itself once CI has passed
+- [x] When CI passes for the merged commit later, the story becomes Verified as usual
+- [x] A regression test fails before the fix, and a journey test goes through the whole flow
 
 ## Tasks
 

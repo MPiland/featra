@@ -37,6 +37,8 @@ interface InboxViewProps {
   /** What merges on GitHub outside Featra left to say (BUG-94), and its Dismiss; listed only with it. */
   outside?: readonly OutsideItem[];
   onDismissOutside?: InboxBridge["dismissOutside"];
+  /** Opens the card such a merge is about, in its project (BUG-124). */
+  onOpenCard?: (id: string, project: string) => void;
 }
 
 const NONE_READY: readonly ReadyItem[] = [];
@@ -98,6 +100,7 @@ export function InboxView({
   knowledgeActions,
   outside = NONE_OUTSIDE,
   onDismissOutside,
+  onOpenCard,
 }: InboxViewProps) {
   const shownKnowledge = knowledgeActions ? knowledge : NO_KNOWLEDGE;
   const shownStalled = onTryStart ? stalled : NONE_STALLED;
@@ -160,6 +163,7 @@ export function InboxView({
                   item={o}
                   project={projectName(projects, o.project)}
                   onDismiss={onDismissOutside}
+                  onOpenCard={onOpenCard}
                 />
               ))}
             {knowledgeActions &&

@@ -63,7 +63,7 @@ const storiesOf = (card: Card, cards: readonly Card[]) =>
 
 /**
  * The PR beside the story's stage (STORY-79): a stale state set right, or a note on why they differ. A feature's says
- * when it was merged into another branch than `base` (BUG-113).
+ * when it was merged into another branch than `base` (BUG-113), or `base` reverted it since (BUG-124).
  */
 function prBeside(card: Card, prState: CardPr | undefined, base: string): CardPr | undefined {
   if (!prState) return prState;
@@ -71,6 +71,10 @@ function prBeside(card: Card, prState: CardPr | undefined, base: string): CardPr
     const { elsewhere, status } = prState;
     const stageNote = PR_STAGE_COPY.featureElsewhere(elsewhere, base);
     return { ...prState, status: { ...status, elsewhere }, stageNote };
+  }
+  if (card.type === "feature" && card.status !== "done" && prState.reverted) {
+    const { reverted, create, opening } = prState;
+    return { ...prState, stageNote: PR_STAGE_COPY.featureReverted(base, reverted === "seems", create || opening) };
   }
   if (card.type !== "story") return prState;
   const stage = { merged: isMerged(card), cancelled: card.status === CANCELLED };

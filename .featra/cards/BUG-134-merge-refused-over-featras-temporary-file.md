@@ -1,8 +1,8 @@
 ---
 id: BUG-134
 type: bug
-title: "Merge can be refused over a temporary file of Featra's own"
-status: New
+title: Merge can be refused over a temporary file of Featra's own
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-30T01:58:33Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-30T01:58:33Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -30,14 +40,12 @@ of changes the user never made. A crash in the middle of a save leaves the file 
 
 ## Acceptance criteria
 
-- [ ] A temporary file of Featra's, during a save or left by a crash, doesn't stop Merge, automatic merge or Abandon,
-  isn't said to be unsaved work, and doesn't keep a story's folder from being removed
-- [ ] A file of the user's with a name only like it still counts as their work
-- [ ] One that was committed and is gone since doesn't stop Merge as a missing file
-- [ ] An agent's `git add -A` doesn't commit it in a feature or story started from now on: Start adds its exact name to
-  the clone's `.git/info/exclude`, once, and changes no other line there
-- [ ] When that file can't be written, Featra logs it, and the line doesn't stop Start
-- [ ] Regression tests fail before the fix
+- [x] A temporary file of Featra's, during a save or left by a crash, doesn't stop Merge, automatic merge or Abandon, isn't said to be unsaved work, and doesn't keep a story's folder from being removed
+- [x] A file of the user's with a name only like it still counts as their work
+- [x] One that was committed and is gone since doesn't stop Merge as a missing file
+- [x] An agent's `git add -A` doesn't commit it in a feature or story started from now on: Start adds its exact name to the clone's `.git/info/exclude`, once, and changes no other line there
+- [x] When that file can't be written, Featra logs it, and the line doesn't stop Start
+- [x] Regression tests fail before the fix
 
 ## Tasks
 

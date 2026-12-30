@@ -19,7 +19,7 @@ import { ApiError } from "./api-error.ts";
 import { awayFor, ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import { commitFeature, needLook } from "./feature-look.ts";
-import { ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
+import { AcceptOnly, ChecksStillRunning, type FeatureMerge } from "./feature-merge.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { AskedWait } from "./merge-route.ts";
 import type { Scan } from "./work-scan.ts";
@@ -81,6 +81,12 @@ export function createFeatureAccept(deps: FeatureAcceptDeps) {
         // GitHub took the merge (BUG-113), made or still to make: the kept Approve settles it then. A commit now would come
         // after what it merged, or change what is queued.
         if (err instanceof AskedWait) throw err;
+        // The Accept was all there was to do (BUG-124): one that isn't recorded is the failure, and nothing is kept of it.
+        if (err instanceof AcceptOnly) {
+          if (added) await withdrawn(dir, scan, id);
+          await record(dir, id);
+          throw err;
+        }
         await record(dir, id).catch((e: unknown) =>
           log(`${id}'s Accept couldn't be recorded: ${e instanceof Error ? e.message : String(e)}`),
         );

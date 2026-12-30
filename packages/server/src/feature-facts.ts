@@ -35,7 +35,7 @@ export interface FeatureFactsDeps extends GithubPrDeps {
   git: MergeGit;
   chats: Pick<ChatManager, "notify" | "list">;
   checks: Pick<FeatureChecksRunner, "verdict" | "request">;
-  prs: Pick<FeaturePrs, "readNow" | "landing">;
+  prs: Pick<FeaturePrs, "readNow" | "landing" | "reverted">;
   log: (message: string) => void;
 }
 
@@ -134,8 +134,19 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     return remote ? prs.landing(dir, look, remote.name, pr) : { pr: "unread" };
   }
 
+  /**
+   * That feature `look`'s base reverted it, whatever GitHub says of its PR (BUG-124); null when it didn't. So a merge
+   * made by hand, or one GitHub doesn't tell of now, isn't taken for work that is still to merge.
+   */
+  async function reverted(dir: string, look: FeatureLook, usable: boolean) {
+    const remote = usable ? await githubRemote(dir, deps.gitCommand) : null;
+    const found = await prs.reverted(dir, look, remote?.name ?? null);
+    return found && { pr: "reverted" as const, ...found };
+  }
+
   return {
     landing,
+    reverted,
 
     /** What Merge to main waits on, read fresh, with GitHub when `routes` says it is usable. Pushes nothing. */
     async factsOf(dir: string, look: FeatureLook, routes: MergeRoutes): Promise<Judged> {
@@ -144,14 +155,15 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       const lost: MergeRoute | null = routes.usable && !remote ? { via: "none", need: "unchecked" } : null;
       const route = lost ?? routes.of(look.config, look.card.pr);
       const found = remote && look.card.pr ? await prs.readNow(dir, look.card.id, look.card.pr) : null;
-      const at: Landing = remote && found ? await prs.landing(dir, look, remote.name, found) : { pr: "unread" };
+      const said: Landing = remote && found ? await prs.landing(dir, look, remote.name, found) : { pr: "unread" };
+      const at = "into" in said || said.pr === "landed" ? said : ((await reverted(dir, look, routes.usable)) ?? said);
       // One GitHub said too little of is as one it didn't give: its checks say so.
       const pr = at.pr === "unread" ? null : found;
       const prFact = !remote ? null : !look.card.pr ? "none" : at.pr === "unread" ? "open" : at.pr;
       const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
-      // The base has it already, or its PR isn't for the base: nothing else counts (no notice to merge the base in).
-      if (at.pr === "landed" || at.pr === "elsewhere" || at.pr === "retargeted")
-        return { facts: landingFacts(look, at), tip: look.tip, baseTip: local, route };
+      // The base has it already, or reverted it, or its PR isn't for it: nothing else counts (no notice to merge the base in).
+      if (at.pr === "landed" || at.pr === "elsewhere" || at.pr === "retargeted" || at.pr === "reverted")
+        return { facts: landingFacts(look, at, routes.usable), tip: look.tip, baseTip: local, route };
       const baseTip = (remote ? await git.fetchTip(look.top, remote.name, look.base) : null) ?? local;
       const moved = baseTip !== null && !(await git.isAncestor(look.top, baseTip, look.tip));
       // A queued one GitHub brings together with the base itself, and a commit now would take it out (BUG-113).
@@ -189,6 +201,7 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       if (pushed.code !== 0) log(`${look.branch} couldn't be pushed: ${pushed.stderr.trim()}`);
     },
 
+    tell,
     tellOnce,
     sayOnce,
 

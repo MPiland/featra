@@ -10,6 +10,8 @@ import { createCheckSettings } from "./check-settings.ts";
 import { onLeftUncommitted } from "./checkout-files.ts";
 import { createWorkChecks } from "./work-checks.ts";
 import { createFeatureEnd } from "./feature-end.ts";
+import { createFeatureReverts } from "./feature-reverted.ts";
+import { createMergeGit } from "./merge-git.ts";
 import { createUatAnnotations } from "./uat-annotations.ts";
 import { createUat } from "./uat-service.ts";
 import { createStoryPrs } from "./story-prs.ts";
@@ -86,7 +88,9 @@ export function createServices({
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
   const appAutoMerge = readAppAutoMerge(dataDir);
   const stopHearingLeft = onLeftUncommitted(log);
-  const scanner = createScanner(repoGit, { appAutoMerge, log });
+  // The one judge of what the base reverted (BUG-124), for the scan and the feature end.
+  const reverts = createFeatureReverts(createMergeGit(gitCommand), log);
+  const scanner = createScanner(repoGit, { appAutoMerge, log, reverts });
   const watches = createWorkWatches(scanner, log);
   // One lane for every card write: a draft that allocates IDs and a card edit never interleave (ADR 0002).
   const lane = createCardLane();
@@ -184,6 +188,7 @@ export function createServices({
     ...at,
     chats,
     outside,
+    reverts,
     timers: prTimers,
     ...gh,
     checkTimeoutMs,

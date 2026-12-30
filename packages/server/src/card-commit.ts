@@ -50,6 +50,13 @@ export interface CardTree {
   drop?: readonly string[];
   /** Other files written in the same commit, so they land with the card or not at all (STORY-97's hand-in). */
   files?: readonly CommitFile[];
+  /** Files put in as the blobs git has already (BUG-124: cards taken from another commit). */
+  blobs?: readonly Blob[];
+}
+
+interface Blob {
+  path: string;
+  blob: string;
 }
 
 /** A file a card commit writes besides the card. */
@@ -64,13 +71,14 @@ export interface CommitFile {
  */
 export async function commitWithCard(must: Must, top: string, card: CardTree) {
   const written = [...(card.files ?? []), ...(card.text === null ? [] : [{ path: card.path, text: card.text }])];
-  return build(must, top, await prepare(must, top, written), card);
+  const { gitDir, blobs } = await prepare(must, top, written);
+  return build(must, top, { gitDir, blobs: [...(card.blobs ?? []), ...blobs] }, card);
 }
 
 /** What a commit needs before its index: the git folder its temporary index goes in, and each file written as a blob. */
 interface Prepared {
   gitDir: string;
-  blobs: { path: string; blob: string }[];
+  blobs: Blob[];
 }
 
 /** How many files' blobs are written at once, so a hand-in of many files doesn't start a git for each at the same time. */

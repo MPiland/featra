@@ -281,6 +281,7 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                   chats={bridge.chats}
                   onOpenChat={inbox.openChatIn}
                   onOpenRun={uat.openRunIn}
+                  onOpenCard={uat.openCardIn}
                 />
               ) : view.id === "uat" ? (
                 <UatView list={uat.list} dir={projectDir} run={uat.run} onRun={uat.setRun} />

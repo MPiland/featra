@@ -15,7 +15,7 @@ import {
   type WorkList,
 } from "@featra/work-format";
 import { indexFile, openCardIndex, type CardIndex } from "./card-index.ts";
-import { collect, locationKey, type Collected, type GitState } from "./collect.ts";
+import { collect, locationKey, type CollectDeps, type Collected, type GitState } from "./collect.ts";
 import { isMissing } from "./folder-missing.ts";
 import type { RepoGit, RepoPaths } from "./repo-git.ts";
 
@@ -79,9 +79,11 @@ export interface ScannerOptions {
   appAutoMerge?: () => Promise<boolean | undefined>;
   /** The host's log, told when the index can't use write-ahead logging on the project's file system. */
   log?: (message: string) => void;
+  /** Tells whether the base reverted a feature (BUG-124): the one judge the feature end asks too. */
+  reverts?: CollectDeps["reverts"];
 }
 
-export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOptions = {}): Scanner {
+export function createScanner(git: RepoGit, { appAutoMerge, log, reverts }: ScannerOptions = {}): Scanner {
   const deletions = new WeakMap<GitState, Map<string, Deleted>>();
   /** The copies resolved, leaving out the cards their owner deleted, and the cards whose owner's folder is missing. */
   const resolve = async (collected: Collected): Promise<Pick<Scan, "resolution" | "away" | "lost">> => {
@@ -124,7 +126,7 @@ export function createScanner(git: RepoGit, { appAutoMerge, log }: ScannerOption
   ): Promise<Scan | null> => {
     const fallback = await appAutoMerge?.();
     const defaults = fallback === undefined ? DEFAULT_CONFIG : { ...DEFAULT_CONFIG, autoMerge: fallback };
-    const collected = await collect(dir, { git, index: indexOf, defaults, onPaths }, reuse);
+    const collected = await collect(dir, { git, index: indexOf, defaults, onPaths, reverts }, reuse);
     if (!collected) return null;
     const { resolution, away, lost } = await resolve(collected);
     const { config } = collected;
