@@ -89,6 +89,21 @@ on while the feature waits, and only an agent working on the feature branch shou
   by Approve whose Done card couldn't reach main then settles on a later read, with the Accept: the approval is kept
   in the repository's git directory until then, so a restart doesn't lose it. When `gh` fails after GitHub merged, the
   PR is read again and its merge settles. Merge to main, the retry, waits for the stories as Approve does.
+- **A feature whose branch someone brought to the base by hand, without a PR, always waits for the user's click** (added
+  2026-12-30, BUG-139; it stayed at "Checking…"). The base here or on GitHub has all of the branch's commits, and its card
+  there is still in progress. The review screen says so and asks the user to check that the work is still there: part of it
+  can be gone again without a sign, and the click can't detect that. Approve then only commits the Done card to the base, with
+  the Accept. For a feature the user had accepted, also by passing UAT, Merge to main does the same. This changes on purpose
+  what an accepted one did before: it became Done by itself. Only an Approve that was clicked on this, and whose Done card
+  couldn't reach the base, settles on a later read; a Merge to main that fails so says to try again. No checks are waited
+  for, as with a PR merged on GitHub. A rebased or squashed branch isn't told this way: the base doesn't have its commits.
+  GitHub is asked first (`feature-by-hand.ts`), and Approve waits, saying why:
+  - while GitHub is needed and can't be used;
+  - while GitHub's branch has commits that this computer doesn't;
+  - while GitHub's base has the feature Done already: only the base here is behind, and nobody is told to merge it in.
+
+  While the feature has a PR and GitHub's base doesn't have the work, the PR's own rules hold, checks included. Nothing is
+  made Done, by a click or by a later read, on a base that doesn't have the branch once it is fetched: GitHub's can be set back.
 
 ## Amendment — A PR into another branch (BUG-113, 2026-12-27)
 
@@ -105,7 +120,8 @@ Someone can change the base of a feature's PR on GitHub, so its state alone does
   the base can change in between.
 - **Merged into another branch, the feature isn't Done.** Its card and an Inbox item name the branch, and Create PR, on
   the user's click only, opens a PR into the base that replaces the old one. An Accept already given stays.
-- **It settles once the base has the work**, however it got there, when the user accepted or approved it. When only the
+- **It settles once the base has the work**, however it got there, when the user accepted or approved it (without a PR,
+  only after a click, as above). When only the
   feature's card was committed since, as an Accept after a refused Approve is, that commit becomes a parent of the Done
   card's, and none of its files are merged in: the base may have them from a squash, or have changed them since. When the
   base here and on GitHub have diverged, they are merged first. While they conflict, or a local change is in the way, the
@@ -141,6 +157,14 @@ its history, but not the work.
   the feature's files are looked at, newest first, for the last one that is certain. When that one lacks the work, or a
   later commit says "This reverts commit" of the merge, the feature only _seems_ reverted, and every message says so. A
   later change that takes out some of the feature's lines is no revert, and doesn't hold it up.
+- **Where git can't tell of a commit, the lines do** (`revert-lines.ts`, added 2026-12-30, BUG-138). A changelog line of the
+  base right beside the feature's makes every merge conflict, before and after a removal. So for each file the lines that the
+  feature added and took out are looked up in what changed since. They are gone when each file is as it was before, or, where
+  the file is older than the feature, has lost all of the added lines and got back all that it took out. The base then lacks
+  the work, unless the commits that took the lines put most of them elsewhere, however indented, or put others in their
+  place: work that was moved, indented or rewritten goes on. For each file its newest such commit counts. The base has the
+  work too when none of its lines went and none came back. Lines that only moved, and blank ones, don't count. In between,
+  an older commit decides.
 - **What was reverted is remembered outside the branch** (`revert-records.ts`, `featra/reverted.json` in the repository's
   git directory): the merge, and the feature's last commit in it. The revert can get into the feature's branch, as when
   someone merges main in, and it takes the feature's card back with it. So nothing on the branch is asked once a revert is
@@ -151,11 +175,13 @@ its history, but not the work.
   got into the branch before Featra saw it. The commit on the base that turned the feature's card active or done brought
   the feature. A merge commit's second parent is what it had; a squash commit is its own, as it has all of the work. Both are
   judged from there, and remembered again. After a fast-forward or a rebase, what the feature had can't be told. Then it only
-  _seems_ reverted, when all of its files are as they were before it, or when a commit that says it reverts another put one
+  _seems_ reverted, when the newest commit since that is clear, by the lines as above, lacks its work (amended 2026-12-30,
+  BUG-138: an edit to one of its files, such as to a changelog, hid the removal), or when a commit that says it reverts another put one
   of them back and that never returned (`revert-doubt.ts`). A revert that names one of the feature's own commits by its full
   id says so too, also when the base changed the files in between. Which commits came with the feature is told by its card:
   all up to the last one that changed it, but for a revert. After a fast-forward the feature's files are those of the
-  commits that the base and the branch have on the line of both, first those up to the card's last commit. So a later commit
+  commits that the base and the branch have on the line of both, first those up to the card's last commit. The commits of the
+  branch itself aren't judged one by one: it may have dropped a file and written it anew. So a later commit
   on the branch, such as the Accept, or the base's changes to other files never end it: only the work back on the base does,
   or the user who sets the card to Done, but for the limits below. One file alone says nothing: the feature may have tried and
   dropped it. Create PR refuses, and the reason says to revert the revert on the base, or to set the card to Done if there
@@ -212,8 +238,18 @@ its history, but not the work.
   feature reverted its own commit after the card's last commit, or when it dropped all that it had up to that commit. One
   that had the base merged into its branch before the fast-forward has the base's own files among its files: taking it
   out in someone's own words isn't seen then. Nor is it when the branch was moved up to the base after that, and its card's
-  commits had no files before. A later edit on the base to one of the feature's files ends the doubt as well, when the work
-  was taken out in someone's own words and no PR of the feature is known as merged (BUG-138). A second PR that was brought to the
-  base by hand and reverted before Featra reads it can be missed. The Inbox item can say "Create PR brings
+  commits had no files before. Of the later commits on the base that changed the feature's
+  files, the newest 20 (`REVERT_LOOKS`) are looked at, so more of them end the doubt about work that was taken out in
+  someone's own words. A removal isn't seen when it left something of the feature: the line it added to the changelog, or a
+  new file that was emptied or written anew, not deleted. Nor is one that put as many other lines in the place of the
+  feature's, or one after the feature's files were moved or its lines rewritten. A feature whose work was replaced by half
+  as many lines or fewer, in another place, or bit by bit, can _seem_ reverted though it goes on; so can one of binary
+  files alone that were moved, or one merged by a PR whose files were all moved. A feature with a PR that was pushed to the
+  base by hand still settles by itself once GitHub marks the PR merged (BUG-113), also on a base without all of its work
+  when part of that was taken out before Featra's next read. Nor is a removal seen
+  when the feature's card on the base was in progress from the start.
+  A base that was set back on GitHub while the one here has the work looks the same as one that wasn't sent yet.
+  Such work that comes back with some of its lines changed _seems_ reverted until the user sets the card to Done. A second PR
+  that was brought to the base by hand and reverted before Featra reads it can be missed. The Inbox item can say "Create PR brings
   it back." for a short time after the second PR is open. GitHub's Revert button is taken to make an ordinary revert commit;
   it wasn't tried on a real repository.

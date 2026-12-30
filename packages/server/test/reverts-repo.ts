@@ -62,6 +62,20 @@ export function revertsRepo() {
       r.commit({ branch: BRANCH, files: cardAt("active"), message: "Start" });
       return r.commit({ branch: BRANCH, files, message: "Work" });
     },
+    /** Main gets each commit of FEAT-1's branch by hand, "rebased" or "fast-forwarded" as `how` says; the last of them. */
+    broughtToMain(how: string): string {
+      if (how === "fast-forwarded") r.git("update-ref", "refs/heads/main", BRANCH);
+      else {
+        const commits = r.git("rev-list", "--reverse", `main..${BRANCH}`).split("\n");
+        r.commit({ branch: "main", files: { "side.txt": "side\n" }, message: "work" });
+        for (const commit of commits) {
+          const tree = r.git("merge-tree", "--write-tree", `--merge-base=${commit}^`, "main", commit).split("\n")[0]!;
+          const made = r.git("commit-tree", tree, "-p", "main", "-m", r.git("log", "-1", "--format=%B", commit));
+          r.git("update-ref", "refs/heads/main", made);
+        }
+      }
+      return r.git("rev-parse", "main");
+    },
   };
   beforeEach(async () => {
     repo = await cardRepo();

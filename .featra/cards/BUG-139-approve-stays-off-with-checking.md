@@ -35,13 +35,20 @@ To reproduce:
 
 ## Acceptance criteria
 
-- [ ] The review screen offers a way to finish such a feature, and says what it does
-- [ ] The feature doesn't become Done without the user's Accept
-- [ ] A regression test fails before the fix
+- [x] The review screen offers a way to finish such a feature, and says what it does
+- [x] The feature doesn't become Done without the user's Accept
+- [x] A regression test fails before the fix
 
 ## Tasks
 
 ## Notes
 
 - Found by the last review of PR #202 (BUG-124). It is older than that PR.
-- Once an Accept is on the feature's branch, the feature can go on to Done.
+- Once an Accept is on the feature's branch, the feature can go on to Done. Changed on purpose since: it waits for one
+  click also then, as its work can be gone from main without a sign. The review screen asks the user to check.
+- Approve now says that main already has the work, and marks the feature Done. It doesn't wait for checks, as with a pull
+  request that was merged on GitHub.
+- Tests: `feature-main-by-hand.test.ts`.
+- Approve waits while GitHub is needed, has more commits on the branch, or has the feature Done already. A PR's own rules
+  hold until main on GitHub has the work. Main is fetched before the feature is marked Done, and must still have it.
+  Tests: `feature-main-by-hand-waits.test.ts`.

@@ -6,7 +6,7 @@
  */
 import { readSentAnnotations, type SentAnnotation } from "./annotation-page.ts";
 import { cardParams } from "./card-view-types.ts";
-import { FEATURE_END_MESSAGES } from "./feature-end-copy.ts";
+import { FEATURE_END_COPY, FEATURE_END_MESSAGES } from "./feature-end-copy.ts";
 import { featureMergeBlock, withFeatureAccepted, type FeatureMergeFacts } from "./feature-end.ts";
 import type { Card } from "./types.ts";
 import { scenariosOf, withScenariosSection } from "./uat.ts";
@@ -140,7 +140,9 @@ export function uatMergeWith(merge: UatMerge, read: UatMergeRead | undefined): U
   if (merge.state !== "merging" || !read) return merge;
   const blocked = read.facts ? featureMergeBlock(read.facts) : null;
   if (blocked === FEATURE_END_MESSAGES.failed) return { state: "failed", base, reason: blocked };
-  const reason = read.error ?? blocked;
+  // Its base got it by hand: only the user's click finishes it (BUG-139).
+  const click = read.facts?.byHand ? FEATURE_END_MESSAGES.onBase(base, FEATURE_END_COPY.merge(base)) : null;
+  const reason = read.error ?? blocked ?? click;
   return reason ? { state: "merging", base, reason } : { state: "merging", base };
 }
 

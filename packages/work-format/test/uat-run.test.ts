@@ -245,6 +245,16 @@ describe("the merge after UAT (AC4, AC5)", () => {
     expect(uatMergeWith(merging, { facts: { ...FACTS, checks: "failed" }, error }).state).toBe("failed");
   });
 
+  // BUG-139: Featra never finishes it by itself, so it says which click does.
+  it("says that it waits for the user's click when someone brought it to the base by hand", () => {
+    const merging = { state: "merging" as const, base: "main" };
+    expect(uatMergeWith(merging, { facts: { ...FACTS, pr: "landed", byHand: true } })).toEqual({
+      ...merging,
+      reason:
+        "main already has its commits. Check that its work is still there, then click Merge to main to mark it Done.",
+    });
+  });
+
   it("puts the merge as last read on the Work list's row", () => {
     const all = run(ready(), [0, "passed"], [1, "passed"]);
     const raw = buildWorkList({ cards: cardsOf(all).map(owned), stale: [], problems: [] }, on);

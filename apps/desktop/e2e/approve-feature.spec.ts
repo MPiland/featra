@@ -83,6 +83,44 @@ test("Approve a feature on its review screen: off until CI passes, then one clic
 });
 
 /**
+ * BUG-139: someone moved main up to FEAT-2's branch by hand and sent it to GitHub, with no PR. Approve says main has its
+ * commits already and to check its work, and one click marks it Done: no PR opens and nothing merges.
+ */
+test("Approve on a feature that main got by hand only marks it Done", async () => {
+  const { app, page, repo, remote, gh, dispose } = await finishedFeature("openFeaturePrs: false\n");
+  const onMain = () => parseCard(git(repo, "show", `main:${FEATURE_CARD}`));
+  try {
+    git(repo, "merge", "-q", "--ff-only", FEATURE);
+    git(repo, "push", "-q", "origin", "main");
+    const tip = git(repo, "rev-parse", FEATURE);
+
+    await openView(page, "Work");
+    await page.getByRole("button", { name: "Review FEAT-2" }).click();
+    const screen = page.getByRole("region", { name: "Review FEAT-2" });
+    const decision = screen.getByRole("group", { name: "Approve" });
+    await expect(decision).toContainText(FEATURE_END_MESSAGES.onBase("main", "Approve"), { timeout: 30_000 });
+    const approve = screen.getByRole("button", { name: "Approve FEAT-2" });
+    await expect(approve).toBeEnabled();
+    await uxShot(page, "feat9-approve-by-hand", decision);
+
+    await approve.click();
+    await expect.poll(() => onMain().status, { timeout: 30_000 }).toBe("done");
+    expect(evidenceState(onMain()).accepted).toBe(true);
+    await expect(screen.getByRole("status").filter({ hasText: "Merged to main" })).toBeVisible({ timeout: 30_000 });
+    await expect(approve).toHaveCount(0);
+    await uxShot(page, "feat9-approve-by-hand-done", decision);
+    // The Done card alone is new on main here.
+    expect(git(repo, "rev-list", "--parents", "-1", "main").split(" ").slice(1)).toEqual([tip]);
+    expect(git(repo, "diff", "--name-only", tip, "main")).toBe(FEATURE_CARD);
+    expect(git(remote, "rev-parse", "main")).toBe(tip);
+    expect((await gh.load()).prs).toEqual([]);
+    await app.close();
+  } finally {
+    await dispose();
+  }
+});
+
+/**
  * BUG-113: someone changes the base of FEAT-2's PR on GitHub. While it is open, Approve waits, saying to change it back.
  * Merged there, the feature isn't Done, though CI passed: its card and the Inbox say where the PR went, and Create PR
  * opens another into main, only on the click, which Approve then merges.

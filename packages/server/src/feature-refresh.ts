@@ -21,6 +21,7 @@ import {
 } from "@featra/work-format";
 import type { CheckSettings } from "./check-settings.ts";
 import type { FeatureApprovals } from "./feature-approvals.ts";
+import type { ByHand } from "./feature-by-hand.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
 import type { Landing } from "./feature-landing.ts";
 import { lookAt, lookAtLanded, type FeatureLook } from "./feature-look.ts";
@@ -28,10 +29,10 @@ import { MERGE_NOTES, type FeatureMerge } from "./feature-merge.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { FeatureReverts } from "./feature-reverted.ts";
 import { forAgent } from "./folder-missing.ts";
-import { landingFacts, seenOf } from "./feature-seen.ts";
+import { byHandFacts, landingFacts, seenOf } from "./feature-seen.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { MergeWait, mergeRoutes } from "./merge-route.ts";
-import { toldAgent } from "./merge-settle.ts";
+import { cardOn, toldAgent } from "./merge-settle.ts";
 import type { OutsideLeft } from "./outside-item.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { loggedError, plainError } from "./plain-error.ts";
@@ -47,6 +48,9 @@ export const waitingIn = (scan: Scan) =>
       .map((f) => f.id),
   );
 
+/** How a feature's work got to its base: `also` as in `cardOnBranch`, or `byHand`, without a PR. */
+type Arrived = { also?: string; byHand?: ByHand };
+
 /** What the merge of a feature accepted at UAT left to say: it merged, with what stays to do, or why it failed. */
 export type UatNote = { merged: string } | { error: string };
 
@@ -59,7 +63,7 @@ export interface FeatureRefreshDeps {
   prs: Pick<FeaturePrs, "open" | "mayOpen" | "record" | "readNow" | "noteOf" | "elsewhereOf">;
   read: Pick<
     ReturnType<typeof createFeatureFacts>,
-    "factsOf" | "pushBehind" | "tell" | "tellOnce" | "sayOnce" | "landing" | "reverted"
+    "factsOf" | "pushBehind" | "tell" | "tellOnce" | "sayOnce" | "landing" | "reverted" | "byHand"
   >;
   reverts: Pick<FeatureReverts, "tellOnce" | "prune">;
   /** The Inbox's items of what merged on GitHub (BUG-113). */
@@ -80,9 +84,9 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   const { scan: scanDir, git, settings, log, merges, prs, read, approvals, facts, notes, usable, closed, push } = deps;
   const { outside, reverts } = deps;
 
-  /** Settles feature `id`, whose PR merged on GitHub outside Featra; its Dev Lead is told once what stays to do. */
-  async function settleOutside(dir: string, look: FeatureLook, url: string, approve: boolean, also?: string) {
-    const result = await merges.merged(dir, look, url, approve, also);
+  /** Settles feature `look`, merged outside Featra; its Dev Lead is told once what stays to do. */
+  async function settleOutside(dir: string, look: FeatureLook, url: string | null, approve: boolean, how: Arrived) {
+    const result = await merges.merged(dir, look, url, approve, how);
     const { remains } = result;
     if (remains.length === 0) return;
     const { id } = look.card;
@@ -90,7 +94,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       dir,
       id,
       "merged",
-      remains.map((note) => `${id} merged on GitHub: ${note}`),
+      remains.map((note) => `${id} merged ${how.byHand ? "by hand" : "on GitHub"}: ${note}`),
     );
     read.tellOnce(dir, look, { outcome: "merged", summary: forAgent(toldAgent(result).join(" ")) });
   }
@@ -158,8 +162,28 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   }
 
   /**
-   * Feature `look`'s PR merged on GitHub, or its base has its work otherwise. Once it has all of it, the feature settles
-   * when the user accepted or approved it; until they do, it waits for Approve, saying so. Merged at another commit,
+   * Feature `look`'s base has all of its work, by its PR at `url` or as `how` says. It settles when the user accepted or
+   * approved it and nothing stops it; until then it waits, saying why. One that came by hand settles only by a click that
+   * was made on that, however it was accepted: nothing tells for sure that its work is still there (BUG-139). Whether
+   * what the review screen shows changed.
+   */
+  async function arrived(dir: string, look: FeatureLook, url: string | null, accepted: boolean, how: Arrived) {
+    const key = keyOf(dir, look.card.id);
+    // What the Inbox said of another branch isn't so any more.
+    if (facts.get(key)?.pr !== "landed") await outside?.drop(dir, look.scan, look.card.id);
+    const next = how.byHand ? byHandFacts(look, how.byHand) : landingFacts(look, { pr: "landed" });
+    const settles = accepted && !how.byHand;
+    if (mergeStateOf(next).mergeable && (settles || (await approvals.has(dir, look.scan, look.card.id)))) {
+      await settleOutside(dir, look, url, !accepted, how);
+      facts.delete(key);
+      mergedNote(key, look);
+      return true;
+    }
+    return keep(key, next);
+  }
+
+  /**
+   * Feature `look`'s PR merged on GitHub, or its base has its work otherwise (`arrived`). Merged at another commit,
    * settling would leave the branch's later commits out of the base, every time; merged into another branch, all of them
    * (BUG-113): it waits, saying why. Whether what the review screen shows changed.
    */
@@ -177,15 +201,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       const cleared = setNote(key, null);
       return keep(key, landingFacts(look, at)) || cleared;
     }
-    // What the Inbox said of another branch isn't so any more.
-    if (at.pr === "landed" && facts.get(key)?.pr !== "landed") await outside?.drop(dir, look.scan, look.card.id);
-    if (at.pr === "landed" && (accepted || (await approvals.has(dir, look.scan, look.card.id)))) {
-      await settleOutside(dir, look, url, !accepted, at.also);
-      facts.delete(key);
-      mergedNote(key, look);
-      return true;
-    }
-    return keep(key, landingFacts(look, at));
+    return at.pr === "landed" ? arrived(dir, look, url, accepted, at) : keep(key, landingFacts(look, at));
   }
 
   /**
@@ -246,8 +262,20 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
         changed = (await reverted(dir, found, back, use)) || changed;
         continue;
       }
+      const byHand = await read.byHand(dir, found, routes);
+      if (closed()) return;
+      if (byHand) {
+        changed = (await arrived(dir, found, null, accepted, { byHand })) || changed;
+        const { github } = byHand.waits;
+        unread ||= github !== undefined && needPasses(github);
+        continue;
+      }
       // Merged already, with its branch still checked out: its cards stay there until it isn't (merge's note).
-      if (await git.isAncestor(found.top, found.tip, `refs/heads/${found.base}`)) {
+      const { top, tip, base, path } = found;
+      if (
+        (await git.isAncestor(top, tip, `refs/heads/${base}`)) &&
+        (await cardOn(git, top, base, path))?.status !== "active"
+      ) {
         changed = facts.delete(key) || changed;
         changed = mergedNote(key, found) || changed;
         continue;

@@ -18,6 +18,9 @@ function alike() {
   return { base: commit([start()], own), first: commit([start()], { "new.txt": "n\nq\nr\n" }) };
 }
 
+/** The base's log with `lines` above what it had. */
+const log = (...lines: string[]) => ({ "log.md": [...lines, "old", ""].join("\n") });
+
 describe("what the base's files say", () => {
   it("is sure of a revert, by the merge found in the history or given", async () => {
     const { head, merge } = merged();
@@ -65,6 +68,37 @@ describe("what the base's files say", () => {
     expect(await of({ head }, main)).toBeNull();
     expect(j.logs).toEqual([]);
   });
+
+  it.each([false, true])(
+    "thinks so when the base took its work out after an edit of the same file (squashed: %s)",
+    async (squashed) => {
+      const base = commit([start()], log());
+      const head = commit([base], { ...FEATURE, ...log("feature") });
+      const merge = commit(squashed ? [base] : [base, head], { ...FEATURE, ...log("feature") });
+      const edited = commit([merge], log("own", "feature"));
+      expect(await of({ head, merge }, edited)).toBeNull();
+      const out = commit([edited], { ...GONE, ...log("own") }, "Move it to another repository");
+      const likely = { seems: true, merge, head };
+      expect(await of({ head, merge }, out)).toEqual(likely);
+      expect(await of({ head, merge }, commit([out], log("later", "own")))).toEqual(likely);
+      const back = commit([out], { ...FEATURE, ...log("later", "own", "feature") });
+      expect(await of({ head, merge }, back)).toBeNull();
+    },
+  );
+
+  it.each([false, true])(
+    "is no revert when later work indented or wrote anew all the lines it added (squashed: %s)",
+    async (squashed) => {
+      const base = commit([start()], log());
+      const work = log("one", "two");
+      const head = commit([base], work);
+      const merge = commit(squashed ? [base] : [base, head], work);
+      for (const later of [log("  one", "  two"), log("three", "four")])
+        expect(await of({ head, merge }, commit([merge], later))).toBeNull();
+      const out = commit([commit([merge], log("own", "one", "two"))], log("own"));
+      expect(await of({ head, merge }, out)).toEqual({ seems: true, merge, head });
+    },
+  );
 
   it("is no revert of a feature made on a branch that was merged and reverted", async () => {
     const { head, merge } = merged();
