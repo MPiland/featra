@@ -37,6 +37,7 @@ test("A story merged on GitHub while in review says so, and the user moves it to
     const { row, card, id, evidence } = await mergedInReview(world);
     const said = card.getByText("Already merged into feature/2-shaping. Move it to Acceptance, then accept it.");
     await expect(said).toBeVisible({ timeout: 30_000 });
+    await uxShot(page, "bug-136-card-says-merged", said);
     await card.getByRole("button", { name: "Status: In Review" }).click();
     const list = page.getByRole("listbox", { name: "Status" });
     await expect(list.getByRole("option")).toHaveText(["In Review", "Acceptance"]);
