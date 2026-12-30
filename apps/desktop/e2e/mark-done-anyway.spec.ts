@@ -24,12 +24,14 @@ test("An accepted story merged on GitHub with a failed check is marked done anyw
       });
     const focus = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-    // Its check fails after all, and the user accepts it from its card. Its report proved it, and the ladder is
-    // cumulative (ADR 0054), so until it is merged only the line below the ladder says that it isn't Verified.
+    // Its check fails after all, and the user accepts it from its card. Its report proved it, so
+    // Proven keeps its tick, but Verified is empty, as the line below the ladder says (BUG-140).
     const gaps = card.getByRole("group", { name: "Missing evidence" });
     await checksFail();
     await focus();
     await expect(gaps).toContainText("Not verified: the PR's checks failed.", { timeout: 30_000 });
+    await expect(evidence).toContainText("Verified: no");
+    await expect(evidence).toContainText("Proven: yes");
     await uxShot(page, "bug-133-card-in-review-failed", gaps);
     await card.getByRole("button", { name: "Status: In Review" }).click();
     await page.getByRole("listbox", { name: "Status" }).getByRole("option", { name: "Acceptance" }).click();

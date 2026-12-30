@@ -4,6 +4,10 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ## [Unreleased]
 
+### Fixed
+
+- When a story or bug in review had proof for every criterion but its checks had failed, were still running or weren't known yet, its card and its row in Work showed Verified as reached, though the card said "Not verified". Verified now stays empty until the checks pass; Proven keeps its tick.
+
 ## [0.2.0-alpha.2] - 2026-12-30
 
 ### Added

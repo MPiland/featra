@@ -103,6 +103,9 @@ epics in `.featra/cards/`.
 - **PR chip: required versus optional checks.** The chip reports every check while Verified uses only required checks,
   so a Verified story can show "Checks failing" from an optional check. Show which checks are required. From STORY-11.
 
+- **Verified on a Researcher story.** Done needs only the user's Accept there, so one without checks shows Verified as
+  reached once it is accepted and Done, though nothing was verified. From BUG-140.
+
 - **Say when no checks have run on a PR.** With checks on CI and no workflow that runs, a merge waits with "Checks haven't
   passed on its latest commit yet.", which doesn't tell the user it may wait forever. Say "No checks have run on its PR".
   From BUG-88.
