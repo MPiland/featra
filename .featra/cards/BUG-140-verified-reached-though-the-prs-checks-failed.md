@@ -1,8 +1,8 @@
 ---
 id: BUG-140
 type: bug
-title: "A card shows Verified as reached right above \"Not verified\""
-status: New
+title: A card shows Verified as reached right above "Not verified"
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-30T14:28:27Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-30T14:28:27Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -31,16 +41,12 @@ verified", such as checks that still run, and for bugs.
 
 ## Acceptance criteria
 
-The user chose an empty Verified while the PR's checks failed, and then whenever the card says "Not verified"
-(2026-12-29).
-
-- [ ] Verified is empty on a story or bug in review for as long as its card says "Not verified": its checks failed, run,
-  haven't run or can't run, on GitHub or on this computer, weren't read from GitHub yet, or there is no PR
-- [ ] It is so on its card and in its Work row, before and after the merge
-- [ ] Once the checks have passed and that is recorded, Verified is reached and the sentence is gone
-- [ ] Proven, and Accepted once the user accepted it, keep their ticks
-- [ ] Where the card doesn't say "Not verified" (in progress, Done as usual), the steps are as before
-- [ ] A regression test per state fails before the fix
+- [x] Verified is empty on a story or bug in review for as long as its card says "Not verified": its checks failed, run, haven't run or can't run, on GitHub or on this computer, weren't read from GitHub yet, or there is no PR
+- [x] It is so on its card and in its Work row, before and after the merge
+- [x] Once the checks have passed and that is recorded, Verified is reached and the sentence is gone
+- [x] Proven, and Accepted once the user accepted it, keep their ticks
+- [x] Where the card doesn't say "Not verified" (in progress, Done as usual), the steps are as before
+- [x] A regression test per state fails before the fix
 
 ## Tasks
 
