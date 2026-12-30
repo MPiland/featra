@@ -25,6 +25,14 @@ export function reviewStage(config: ProjectConfig): string | null {
   return before && before.category === "active" && at - 1 !== firstActive ? before.name : ceiling;
 }
 
+/** The first stage whose category is done: where an accepted, verified story goes. */
+export const doneStage = (config: ProjectConfig): string | null =>
+  config.stages.find((s) => s.category === "done")?.name ?? null;
+
+/** Whether `status` is Acceptance or a done stage: what a story reaches once its review is over. */
+export const movedPastReview = (status: string, config: ProjectConfig): boolean =>
+  status === stageCeiling(config) || stageCategory(status, config) === "done";
+
 /** Whether `status` is in review: from the review stage up to the ceiling, and still active. */
 export function inReview(status: string, config: ProjectConfig): boolean {
   const names = config.stages.map((s) => s.name);

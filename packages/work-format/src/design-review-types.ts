@@ -34,7 +34,9 @@ export const DESIGN_REVIEW_COPY = {
   >,
   setting: "Design review of screenshots",
   settingHint: "The Dev Lead checks a story's screenshots before it moves to Acceptance.",
-  leadGone: (id: string) => `The Dev Lead chat that started ${id} is gone. Clear the review or send ${id} back.`,
+  /** Once the story is merged there is no sending it back (BUG-136). */
+  leadGone: (id: string, merged = false) =>
+    `The Dev Lead chat that started ${id} is gone. Clear the review${merged ? "" : ` or send ${id} back`}.`,
   clear: "Clear review",
   cleared: "cleared the design review",
   sent: (id: string) => `sent the design findings to ${id}`,

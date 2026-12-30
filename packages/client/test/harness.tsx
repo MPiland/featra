@@ -78,6 +78,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
   const configOf = (dir: string) => ({
     ...DEFAULT_CONFIG,
     uat: uatIn(host, dir),
+    designReview: host.designReview ?? null,
     devServerCommand: host.preview ? "pnpm dev" : null,
   });
   const watchers = new Map<string, Set<(u: WorkUpdate) => void>>();

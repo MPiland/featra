@@ -26,14 +26,15 @@ import {
   type KnowledgeItem,
   type OwnedCard,
   type ProjectConfig,
+  type StoredHandIn,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
-import { awayFor, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
+import { awayFor, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { needFolder } from "./folder-missing.ts";
 import type { runGit } from "./git-run.ts";
-import { branchTip, sessionOf, landedOf, type BranchTip } from "./knowledge-branch.ts";
+import { cardTip, joinedCard, keptAfterMerge, writeKept, type CardTip } from "./kept-folder.ts";
+import { sessionOf, landedOf } from "./knowledge-branch.ts";
 import { readKnowledge } from "./knowledge-copy.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { aheadNote } from "./merge-settle.ts";
@@ -55,6 +56,8 @@ export interface KnowledgeInboxDeps {
   log: (message: string) => void;
   lane?: CardLane;
   newId?: () => string;
+  /** How a card reaches a story's own folder. Default: atomically. */
+  write?: (file: string, text: string) => Promise<void>;
   gitCommand?: string;
   /** The platform's git, which a test may stand in for. */
   gitRun?: typeof runGit;
@@ -77,16 +80,18 @@ function itemsOf(dir: string, scan: Scan | null): KnowledgeItem[] {
 }
 
 /** Card `id`'s waiting knowledge as its branch has it now: where it is, the card there, and a copy to plan on. */
-interface Waiting extends BranchTip {
+interface Waiting extends CardTip {
   dir: string;
-  path: string;
   card: Card;
-  /** The story worktree kept after the merge, whose copy of the card the scan still reads; null when there is none. */
+  /** The card's file in the folder kept after the merge, which the scan still reads (BUG-136); null when there is none. */
   kept: string | null;
+  /** The hand-in the Inbox listed, when that folder couldn't be written after a review that its branch has already. */
+  before: StoredHandIn | null;
 }
 
 export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
   const { scan: scanDir, read: readDir = scanDir, observe, allowed, now, log, lane = createCardLane() } = deps;
+  const write = deps.write ?? writeAtomic;
   const newId = deps.newId ?? (() => randomBytes(4).toString("hex"));
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const items = new Map<string, KnowledgeItem[]>();
@@ -124,7 +129,8 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
   /**
    * Card `id`'s waiting knowledge, read fresh from the tip of the branch its card is on. Throws when none waits there as
    * the Inbox lists it, or when the card has changes not committed where that branch is checked out, which a commit on
-   * the branch would leave behind or refuse.
+   * the branch would leave behind or refuse. A card whose folder outlived the merge is that folder's joined with the
+   * branch's, so what only one of them has stays.
    */
   async function waiting(dir: string, id: string): Promise<Waiting> {
     const scan = await readDir(dir);
@@ -133,31 +139,26 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
     if (!scan || !landed || !itemOf(dir, landed, scan.collected.config)) {
       throw new ApiError(awayFor(scan, id) ?? MESSAGES.gone(id));
     }
-    const { path } = landed;
-    const at = await branchTip(git, scan, landed, MESSAGES.noBranch);
-    const checkout = await git.checkoutOf(at.top, at.branch);
-    if (checkout !== null) needFolder(checkout);
-    if (checkout !== null && (await git.uncommitted(checkout, "")).includes(path)) {
-      throw new ApiError(MESSAGES.edited(id));
-    }
-    const text = await at.copy.read(path);
-    const card = text === null ? null : parseCard(text);
-    const same = card !== null && JSON.stringify(handInOf(card)) === JSON.stringify(handInOf(landed.card));
-    if (!card || !same || !knowledgeItemOf(dir, card, scan.collected.config)) throw new ApiError(MESSAGES.gone(id));
-    const kept = found?.owned.owner.kind === "worktree" ? found.root : null;
-    return { ...at, dir, path, card, kept };
+    const at = await cardTip(git, scan, landed, MESSAGES);
+    const kept = found && keptAfterMerge(found);
+    const card = kept ? await joinedCard(git, at, landed.card, MESSAGES) : parseCard(at.text);
+    const same = JSON.stringify(handInOf(card)) === JSON.stringify(handInOf(landed.card));
+    if (kept) return { ...at, dir, card, kept: kept.file, before: same ? null : handInOf(landed.card) };
+    if (!same || !knowledgeItemOf(dir, card, scan.collected.config)) throw new ApiError(MESSAGES.gone(id));
+    return { ...at, dir, card, kept: null, before: null };
   }
 
   /**
    * Commits the card, as `next`, and `files` on the branch `at` was read from; throws when git refused it. A kept
-   * worktree's copy of the card, which the scan reads, is written the same, as settle wrote the merged card there.
+   * worktree's copy of the card, which the scan reads, is written the same, as settle wrote the merged card there. When
+   * that fails, the same review again finishes it from the branch's card.
    */
   async function commit(at: Waiting, next: Card, message: string, files: { path: string; text: string }[]) {
     const input = { path: at.path, text: serializeCard(next), message, files };
     const done = await git.commitCardOn(at.top, at.branch, input, { parent: at.tip });
     if (done === "missing") throw new ApiError(MESSAGES.noBranch(at.branch));
     if (done !== "made" && done !== "same") throw new ApiError(MESSAGES.busy(at.branch));
-    if (at.kept !== null) await writeAtomic(fileIn(at.kept, at.path), input.text);
+    if (at.kept !== null) await writeKept(at.kept, input.text, MESSAGES.savedInFeature(next.id), write);
   }
 
   return {
@@ -171,6 +172,11 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
         const at = await waiting(dir, id);
         const stored = handInOf(at.card);
         if (!stored) throw new ApiError(MESSAGES.gone(id));
+        if (at.before !== null) {
+          await commit(at, at.card, approvedMessage(id), []);
+          const reviewed = new Set(at.before.pending.map((c) => c.id));
+          return { written: stored.written.filter((c) => reviewed.has(c.id)).length, unfit: stored.pending.length, at };
+        }
         const read = await readKnowledge(at.copy);
         const approved = approveHandIn(stored, review, read.files, {
           card: id,

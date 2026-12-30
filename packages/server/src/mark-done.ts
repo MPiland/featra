@@ -3,14 +3,15 @@
  * its checks failed or can't run any more. Its card offers it only when that is known: not while they run, nor while
  * GitHub or where they run couldn't be read. A click reads it again first, and when CI has passed meanwhile the story
  * becomes Verified and Done as any other. Only the window's API reaches this: no agent's tool does, and Featra never
- * does it by itself.
+ * does it by itself. While the story's folder outlived the merge, it is written as an Accept is then (BUG-136): the
+ * folder's card joined with the one on the feature's branch, there first and then in the folder.
  */
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import {
   checksFailedLast,
   checksWhere,
   doneAnywayMessage,
+  doneStage,
   errorMessage,
   MARK_DONE_MESSAGES,
   markDoneRefusal,
@@ -33,9 +34,8 @@ import type { CardLane } from "./card-lane.ts";
 import { recordEvidence, recordOnBranch } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import { locationKey } from "./collect.ts";
-import { forgetFolder } from "./folder-missing.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
-import { landedOf } from "./knowledge-branch.ts";
+import { cardTip, joinedCard, keptAfterMerge, writeKept } from "./kept-folder.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { ciRead } from "./pr-ci.ts";
 import type { StoryPrs } from "./story-prs.ts";
@@ -54,13 +54,15 @@ export interface MarkDoneDeps extends GithubPrDeps {
   /** Sends `dir`'s cards to the window again. */
   repush: (dir: string) => void;
   log: (message: string) => void;
+  /** How a card reaches disk. Default: atomically. */
+  write?: (file: string, text: string) => Promise<void>;
 }
 
 /** How often a mark is tried again when the feature's branch moved, or was checked out, while it was written. */
 const TRIES = 3;
 
 export function createMarkDone(deps: MarkDoneDeps) {
-  const { scan: scanDir, read, now, lane, settings, checks, prs, repush, log } = deps;
+  const { scan: scanDir, read, now, lane, settings, checks, prs, repush, log, write = writeAtomic } = deps;
   const git = createMergeGit(deps.gitCommand);
   /** Where each project's checks run by default, as last found. */
   const places = new Map<string, ChecksWhere | null>();
@@ -133,15 +135,46 @@ export function createMarkDone(deps: MarkDoneDeps) {
    * Writes `change` of the card of `owned` to that copy: in its checkout, or as a commit of the card alone on its
    * feature's branch where no checkout has it. False when it can't be, "again" when the branch moved meanwhile.
    */
-  async function write(scan: Scan, owned: OwnedCard, change: (card: Card) => Card | null): Promise<boolean | "again"> {
+  async function writeOwn(
+    scan: Scan,
+    owned: OwnedCard,
+    change: (card: Card) => Card | null,
+  ): Promise<boolean | "again"> {
     const root = scan.collected.roots.get(locationKey(owned.owner));
     if (root) {
       const file = fileIn(root, owned.path);
       const next = change(parseCard(await readFile(file, "utf8")));
-      if (next) await writeAtomic(file, serializeCard(next));
+      if (next) await write(file, serializeCard(next));
       return next !== null;
     }
     return owned.owner.kind === "feature" ? recordOnBranch(git, scan, owned, change, doneAnywayMessage) : false;
+  }
+
+  /**
+   * Writes `change` of the card in `file`, the folder that outlived the merge, joined with the one on the branch of
+   * `landed`, there first: so an Accept only that folder has gets there too, and what was committed there stays. One that
+   * is Done there already, as `file` couldn't be written then, gets there as it is. As `writeOwn` answers.
+   */
+  async function writeBoth(
+    scan: Scan,
+    landed: OwnedCard,
+    file: string,
+    change: (card: Card) => Card | null,
+    isDone: (card: Card) => boolean,
+  ) {
+    const { id } = landed.card;
+    const here = parseCard(await readFile(file, "utf8"));
+    if (change(here) === null) return false;
+    const at = await cardTip(git, scan, landed, MARK_DONE_MESSAGES);
+    const card = await joinedCard(git, at, here, MARK_DONE_MESSAGES);
+    const next = isDone(card) ? card : change(card);
+    if (next === null) return false;
+    const text = serializeCard(next);
+    const input = { path: at.path, text, message: doneAnywayMessage(id) };
+    const made = await git.commitCardOn(at.top, at.branch, input, { parent: at.tip });
+    if (made !== "made" && made !== "same") return "again";
+    await writeKept(file, text, MARK_DONE_MESSAGES.savedInFeature(id), write);
+    return true;
   }
 
   return {
@@ -170,16 +203,13 @@ export function createMarkDone(deps: MarkDoneDeps) {
           for (let i = 0; i < TRIES; i++) {
             goOn(id);
             const { scan, owned, root, config } = await fresh(dir, id);
+            const kept = keptAfterMerge({ owned, root });
             const at = toIso(now());
             const change = (card: Card) =>
               markDoneRefusal(card, id, config) === null ? markedDoneAnyway(card, config, why, at) : null;
-            // A folder that outlived the merge still owns the card: the copy in the feature is to say it too once it goes.
-            const landed = landedOf(owned);
-            const both = landed && landed !== owned ? await write(scan, landed, change) : true;
-            // It can't while it lacks the Accept (BUG-136): the mark would go with the folder, so it isn't made there either.
-            if (both === false && root)
-              throw new ApiError(MARK_DONE_MESSAGES.folder(id, resolve(root), forgetFolder(root)));
-            const made = both === "again" ? both : await write(scan, owned, change);
+            const made = kept
+              ? await writeBoth(scan, kept.landed, kept.file, change, (card) => card.status === doneStage(config))
+              : await writeOwn(scan, owned, change);
             if (made === true) return;
             if (made === false) throw new ApiError(MARK_DONE_MESSAGES.readOnly);
           }

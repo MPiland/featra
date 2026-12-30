@@ -51,6 +51,12 @@ export const OUTSIDE_COPY = {
 /** The approval the Dev Lead's `request_merge` puts in its chat: the tool row's name. */
 export const REQUEST_MERGE_TOOL = "request_merge";
 
+/** What the user does next with a merged story that waits for them to move it (merged-review.ts), and the stage that takes it to. */
+export interface MergedNext {
+  do: "move" | "clear";
+  stage: string;
+}
+
 export const MERGE_COPY = {
   merge: "Merge",
   merging: "Merging…",
@@ -58,6 +64,14 @@ export const MERGE_COPY = {
   merged: "Merged",
   /** On a merged story's card (STORY-12): where it went. */
   mergedInto: (branch: string) => `Merged into ${branch}.`,
+  /** In its place on one that waits for the user to move it (BUG-136): that it is, and what to do next. */
+  mergedInReview: (branch: string, next: MergedNext, accepted: boolean) => {
+    const does =
+      next.do === "clear"
+        ? `Clear its design review to move it to ${next.stage}.`
+        : `Move it to ${next.stage}${accepted ? "" : ", then accept it"}.`;
+    return `Already merged into ${branch}. ${does}`;
+  },
   /** The toggle that holds a story back from auto-merge (STORY-61), and the mark on a held story's row. */
   hold: "Hold",
   holdOf: (id: string) => `Hold ${id}`,

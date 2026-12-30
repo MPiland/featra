@@ -133,6 +133,8 @@ export function CardPane({
   else if (!view) body = <p className="meta">{card.loading ? CARD_COPY.loading : CARD_COPY.gone}</p>;
   else {
     const readOnly = view.readOnly !== null;
+    // A story merged in review moves on to Acceptance from here, though nothing else of it is edited (BUG-136).
+    const movable = view.moveOnBranch === true && view.statusOptions.length > 1;
     // A feature's end acts on its branch wherever it is: its checks and PR aren't edits to its card.
     const feature = view.type === "feature";
     const status = view.statusOptions.find((o) => o.value === view.status)?.label ?? view.status;
@@ -155,11 +157,11 @@ export function CardPane({
           <EvidenceGaps gaps={view.gaps} runners={gapRun.runners} />
           {/* Its properties, one row each: the name in a label column, the value (or its control) beside it. */}
           <div className="card-props">
-            <span className="card-prop-name" aria-hidden={!readOnly}>
+            <span className="card-prop-name" aria-hidden={!readOnly || movable}>
               {CARD_COPY.status}
             </span>
             <span className="card-prop-status">
-              {readOnly ? (
+              {readOnly && !movable ? (
                 <span className="card-prop-value">{status}</span>
               ) : (
                 <Dropdown
@@ -189,7 +191,13 @@ export function CardPane({
             )}
           </div>
           {view.notMerged && <NotMerged reason={view.notMerged} />}
-          {view.mergedInto && <p className="meta">{MERGE_COPY.mergedInto(view.mergedInto)}</p>}
+          {view.mergedInto && (
+            <p className="meta">
+              {view.mergedNext
+                ? MERGE_COPY.mergedInReview(view.mergedInto, view.mergedNext, view.evidence.accepted)
+                : MERGE_COPY.mergedInto(view.mergedInto)}
+            </p>
+          )}
           {/* Where the feature stands at UAT, and its run (STORY-93). */}
           {view.uat && <CardUat id={id} uat={view.uat} />}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>

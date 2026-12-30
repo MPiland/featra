@@ -12,11 +12,17 @@ import {
   REPORT_CARD_GONE,
   designReviewOn,
   draftAuthor,
+  movesMergedOn,
+  openDesignReview,
   reportAuthError,
+  reportStageError,
   serializeCard,
   stageCeiling,
   toIso,
+  type Card,
+  type ProjectConfig,
   type ReportInput,
+  type MergedNext,
   type Reporter,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
@@ -34,6 +40,9 @@ export const REPORT_MESSAGES = {
   gone: REPORT_CARD_GONE,
   /** The agent's words: the user's own "Check out ..." is for the card pane, which an agent can't act on. */
   noCopy: (id: string) => `${id} has no working copy yet. Start it with spawn_session.`,
+  /** On a merged story (BUG-136): its move on is the user's, with or without its folder. */
+  mergedInReview: (id: string, next: MergedNext) =>
+    `${id} is already merged. Ask the user to ${next.do === "clear" ? "clear its design review" : `move it to ${next.stage}`} on its card.`,
   /** Not the command that has git forget the worktree, as the user is given: that is theirs to decide (BUG-102). */
   folderMissing: (id: string, folder: string) => `${id}'s folder ${folder} is missing. Ask the user to bring it back.`,
   worktreeGone: (id: string) => `${id}'s worktree is gone, so this session can no longer update it.`,
@@ -110,8 +119,23 @@ export async function reportTarget(
   cwd: string | undefined,
 ) {
   const { id, scan, found, view } = await reportCard(deps, dir, who, card, cwd);
-  if (view?.readOnly || !found.root) throw new ApiError(REPORT_MESSAGES.noCopy(id));
+  if (view?.readOnly || !found.root) {
+    const next = found.root ? undefined : view?.mergedNext;
+    throw new ApiError(next ? REPORT_MESSAGES.mergedInReview(id, next) : REPORT_MESSAGES.noCopy(id));
+  }
   return { id, scan, found, root: found.root };
+}
+
+/** Why the report `input` can't be made on `card`, or null: a merged story's move on, and its design review, are the user's. */
+function mergedRefusal(card: Card, input: ReportInput, config: ProjectConfig): string | null {
+  const stage = stageCeiling(config);
+  const open = openDesignReview(card, config);
+  const moves = stage !== null && input.stage?.trim().toLowerCase() === stage.toLowerCase();
+  const clears = open && input.designReview !== undefined && "clear" in input.designReview;
+  if (stage === null || !(moves || clears)) return null;
+  // Past Acceptance, or Cancelled, the usual rules say so.
+  if (!movesMergedOn(card, stage, config) || reportStageError(card, stage, config) !== null) return null;
+  return REPORT_MESSAGES.mergedInReview(card.id, { do: open ? "clear" : "move", stage });
 }
 
 /** Whether a report says the design findings are fixed: the pages are captured again. */
@@ -144,6 +168,8 @@ export function createCardReport({
   ): Promise<{ card: string; changes: string[]; capture: boolean }> {
     const { id, scan, found, root } = await reportTarget({ scan: read, leads }, dir, who, input.card, cwd);
     const { config } = scan.collected;
+    const theirs = mergedRefusal(found.owned.card, input, config);
+    if (theirs !== null) throw new ApiError(theirs);
     // The Dev Lead that reviews is the chat the story's session nests under, which started it: not any other chat.
     const lead = who.story === null && (leads?.(dir, id) ?? []).includes(who.chat);
     if (capturing.has(keyOf(dir, id)) && input.stage === stageCeiling(config) && designReviewOn(config)) {

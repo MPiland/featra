@@ -232,7 +232,8 @@ test("STORY-79 AC6: a PR merged on GitHub shows as merged beside a story Featra 
       for (const pr of s.prs) pr.state = "MERGED";
     });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(card.getByText(/^Merged into /)).toBeVisible({ timeout: 30_000 });
+    const merged = card.getByText("Already merged into feature/2-shaping. Move it to Acceptance, then accept it.");
+    await expect(merged).toBeVisible({ timeout: 30_000 });
     await expect(section).toContainText("Merged");
     await expect(section).not.toContainText("Open");
     await expect(section).not.toContainText(PR_STAGE_COPY.mergedOutside);

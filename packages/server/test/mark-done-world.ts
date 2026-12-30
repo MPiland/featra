@@ -3,8 +3,9 @@ import { afterEach } from "vitest";
 import { waitingFor } from "@featra/tooling/waits";
 import type { CardView } from "@featra/work-format";
 import type { EvidenceGap } from "@featra/work-format/evidence-ladder";
+import { writeAtomic } from "../src/atomic-write.ts";
 import { cardViewIn } from "../src/card-actions.ts";
-import { createMarkDone, type MarkDone } from "../src/mark-done.ts";
+import { createMarkDone, type MarkDone, type MarkDoneDeps } from "../src/mark-done.ts";
 import { createWorkChecks, type WorkChecks } from "../src/work-checks.ts";
 import { FAKE_GH_TIMEOUT_MS } from "./fake-gh.ts";
 import type { MergeWorld } from "./story-merge-world.ts";
@@ -17,11 +18,13 @@ export function markDoneWorld(m: MergeWorld) {
   let marks: MarkDone | undefined;
   let onNews = noNews;
   let afterReads: (() => unknown)[] = [];
+  const writes: NonNullable<MarkDoneDeps["write"]>[] = [];
   afterEach(async () => {
     await checks?.idle();
     checks?.close();
     checks = marks = undefined;
     afterReads = [];
+    writes.length = 0;
   });
   /** The project as read for a mark, and then what a test does before the mark goes on. */
   const read = async (dir: string) => {
@@ -33,7 +36,7 @@ export function markDoneWorld(m: MergeWorld) {
   /** As a Featra that has just started has them: the checks watch the project once `watched`. */
   function services(watched = false) {
     const deps = {
-      scan: w.watches.scan,
+      scan: (dir: string) => w.watches.scan(dir),
       read: w.watches.read,
       now: w.clock.now,
       lane: m.lane,
@@ -53,6 +56,7 @@ export function markDoneWorld(m: MergeWorld) {
       ...deps,
       read,
       checks,
+      write: (file, text) => (writes.shift() ?? writeAtomic)(file, text),
       // The world's PRs are others after a restart.
       prs: { verdictOf: (dir, id, url) => w.prs.verdictOf(dir, id, url) },
       repush: (dir) => {
@@ -74,6 +78,8 @@ export function markDoneWorld(m: MergeWorld) {
 
   return {
     services,
+    /** What the next marks write a card to the disk with, one each, in place of the server's own write. */
+    writes,
     view,
     /** Once the cards are sent to the window again for what Mark done anyway learned. */
     shownAgain: () =>

@@ -1,7 +1,7 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { delimiter, dirname, join } from "node:path";
 import { expect, type ElectronApplication, type Page } from "@playwright/test";
-import { parseCard, serializeCard } from "@featra/work-format";
+import { evidenceFolder, parseCard, serializeCard } from "@featra/work-format";
 import { checkRun, fakeGh, junitXml, type FakeGhState } from "../../../packages/server/test/fake-gh.ts";
 import { FAKE_SDK, PATH_KEY, standInClaude } from "./agent.ts";
 import { tempDir } from "./temp-dirs.ts";
@@ -24,10 +24,22 @@ const ACS = [
   { text: "It saves", done: false, test: `${FILE}::open > saves` },
 ];
 
-/** The story's criteria, as a session working on it would write them in its worktree. */
-async function linkTests(file: string) {
+/** A picture of one pixel. */
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+/**
+ * The story's criteria, as a session working on it would write them in its worktree at `folder`; with `shot`, the first
+ * has the screenshot of its page that Featra attaches.
+ */
+async function linkTests(file: string, folder: string, shot = false) {
   const card = parseCard(await readFile(file, "utf8"));
-  await writeFile(file, serializeCard({ ...card, acs: ACS }), "utf8");
+  const evidence = `${evidenceFolder(card)}ac1-page.png`;
+  if (shot) {
+    await mkdir(dirname(join(folder, evidence)), { recursive: true });
+    await writeFile(join(folder, evidence), Buffer.from(PIXEL, "base64"));
+  }
+  const acs = ACS.map((ac, i) => Object.assign({}, ac, shot && i === 0 ? { evidence } : {}));
+  await writeFile(file, serializeCard({ ...card, acs }), "utf8");
 }
 
 /**
@@ -82,6 +94,8 @@ export async function githubApp(
 
 /** What a journey does at two points of `provenStory`: once its feature is started, and once its story's worktree is. */
 export interface ProvenHooks {
+  /** The story's first criterion has a screenshot of its page, committed with its work. */
+  shot?: boolean;
   featureStarted?: () => Promise<void>;
   storyStarted?: (story: { id: string; folder: string; file: string }) => Promise<void>;
 }
@@ -110,7 +124,7 @@ export async function provenStory(
   await hooks.storyStarted?.({ id, folder, file });
 
   // The story's work and its linked tests, committed in its worktree as its session would.
-  await linkTests(file);
+  await linkTests(file, folder, hooks.shot);
   await writeFile(join(folder, "work.txt"), "the story's work\n");
   git(folder, "add", "-A");
   git(folder, "commit", "-q", "-m", "Draft a feature");

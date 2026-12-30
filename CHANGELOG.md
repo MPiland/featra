@@ -10,6 +10,12 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When main only seemed to have reverted a feature, the review screen said so twice. It now says it once, under Approve. If the feature's branch changes or gets local changes while you approve, Featra now asks you to approve again, not to merge.
 - When a story was waiting for missing files in its folder and you pressed Stop, Featra forgot that it was waiting. A file that was only half back at the next try then ended automatic merging for that story. Featra now keeps waiting and merges the story once its files are whole.
 - When a story was ready to merge on its own but its feature's folder was missing, it waited and nobody was told. The Dev Lead is now told once which folder is missing, and the story merges once the folder is back.
+- If you accepted a story after its pull request was merged on GitHub while its folder was still there, for example because it was locked, your Accept and the knowledge changes you kept could be lost once the folder was removed. Both are now saved in the feature right away.
+- A story merged on GitHub while it was still In Review could get stuck when its folder was gone: it couldn't be moved on, accepted or sent back. Its card now says that it's already merged and what to do next, and you can clear its design review, move it to Acceptance and accept it from there.
+- A merged story could be moved past its design review, or to Acceptance by an agent. Now only you move it on, once its design review is cleared.
+- A merged story no longer offers Send back, as its work is in the feature already. If something is still wrong, file a bug for it.
+- If a story's card was changed in the feature while its folder was still there after the merge, that change is now kept when you accept the story, mark it done or review its knowledge changes.
+- Mark done anyway no longer refuses a merged story whose folder is still there, or asks you to remove the folder first. When it can't finish, it says why.
 
 ## [0.2.0-alpha.2] - 2026-12-30
 

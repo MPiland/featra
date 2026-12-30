@@ -48,7 +48,7 @@ It also found the card's header weak: the title was body size, and the actions w
   - Verified with checks in CI: while the PR's checks have passed and Verified isn't written yet, it says they are
     being recorded, not that none passed.
   - Proven: names each criterion without a pass, by why; Run checks when a linked test can run here, else Send back
-    where the card can send back (Acceptance, no design review pending).
+    where the card can send back (Acceptance, no design review pending, not merged: ADR 0076).
   - Accepted: Accept, while it waits on the user.
     Run checks comes once. A read-only card's gaps name no action. One action, one place, one busy state: while a gap
     offers Run checks or Create PR, the Checks or PR section leaves out its own button, and the gap and the section

@@ -1,15 +1,17 @@
 /**
  * The card pane's reads and writes (ADR 0017). A card is read from its owner copy, as the Work list resolved it, and
  * an edit is written to that copy only: never to a stale copy, and never to a location that isn't checked out. The
- * edit itself is work-format's `applyCardEdit`; the write is atomic (a temporary file, then a rename).
+ * edit itself is work-format's `applyCardEdit`; the write is atomic (a temporary file, then a rename). One move goes to
+ * the feature's branch: a merged story's on to Acceptance or Done (BUG-136, merged-move.ts).
  */
-import { join } from "node:path";
 import {
   applyCardEdit,
   buildCardView,
-  sameLocation,
+  movesMergedOn,
   serializeCard,
+  settledMove,
   toIso,
+  type Card,
   type CardEdit,
   type CardChecks,
   type CardPr,
@@ -19,14 +21,16 @@ import {
 } from "@featra/work-format";
 import { writeAtomic } from "./atomic-write.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
-import { locationKey } from "./collect.ts";
-import { folderMissing } from "./folder-missing.ts";
+import { ApiError } from "./api-error.ts";
+import { createMergedMove, type MergedMoveDeps } from "./merged-move.ts";
+import { awayFor, fileIn, ownedIn, type Found } from "./owned-card.ts";
 import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 
 export { writeAtomic, type AtomicIo } from "./atomic-write.ts";
+export { awayFor, fileIn, ownedIn } from "./owned-card.ts";
 
-export interface CardActionDeps {
+export interface CardActionDeps extends Omit<MergedMoveDeps, "now"> {
   /**
    * Scans a folder after the write, and before the edit too without `read`. The server passes the watches' scan, so the scan
    * after also pushes to every watcher, and neither runs git unless git changed (BUG-6).
@@ -50,31 +54,15 @@ const contextOf = (scan: Scan): CardEditContext => ({
   cards: scan.resolution.cards.map((c) => c.card),
 });
 
-/**
- * Card `id` as `scan` shows it, and the folder its owner's copy is written in: null when the owner isn't checked out,
- * or when the copy shown isn't the owner's (none, or one that can't be read: BUG-24). A writer that wrote the shown
- * copy there would put a stale card over the owner's (ADR 0002).
- */
-export function ownedIn(scan: Scan | null, id: string) {
-  const owned = scan?.resolution.cards.find((c) => c.card.id === id);
-  if (!scan || !owned) return null;
-  const own = sameLocation(owned.shownFrom, owned.owner);
-  return { owned, root: own ? (scan.collected.roots.get(locationKey(owned.owner)) ?? null) : null };
-}
-
-/** What the user is told of card `id` when its owner's folder is missing (BUG-102); null when it isn't. */
-export function awayFor(scan: Scan | null, id: string): string | null {
-  const folder = scan?.away.get(id);
-  return folder === undefined ? null : folderMissing(folder);
-}
-
 /** The pane's view of card `id` in `scan`, or null when there is no such card. */
 export function cardViewIn(scan: Scan | null, id: string, checks?: CardChecks, prState?: CardPr): CardView | null {
   const found = ownedIn(scan, id);
   return scan && found ? buildCardView(found.owned, found.root !== null, contextOf(scan), checks, prState) : null;
 }
 
-export const fileIn = (root: string, path: string) => join(root, ...path.split("/"));
+/** The stage `edit` takes `card` to, when it moves a merged story on to Acceptance or Done (BUG-136); null otherwise. */
+const goesOnTo = (card: Card, edit: CardEdit, { collected: { config } }: Scan): string | null =>
+  edit.field === "status" && movesMergedOn(card, edit.to, config) ? edit.to : null;
 
 export function createCardActions({
   scan: scanDir,
@@ -84,17 +72,33 @@ export function createCardActions({
   lane = createCardLane(),
   checks,
   prState,
+  ...moveDeps
 }: CardActionDeps) {
+  const merged = createMergedMove({ now, ...moveDeps });
   const viewOf = (scan: Scan | null, dir: string, id: string) =>
     cardViewIn(scan, id, checks?.(dir, id), prState?.(dir, id));
+
+  /** `edit` of `card`; a merged story moved on to Acceptance that was accepted before is Done with it (BUG-136). */
+  function edited(card: Card, edit: CardEdit, scan: Scan) {
+    const at = toIso(now());
+    const result = applyCardEdit(card, edit, contextOf(scan), "user", at);
+    return result.ok && goesOnTo(card, edit, scan) !== null
+      ? { ...result, card: settledMove(result.card, card.status, scan.collected.config, at) }
+      : result;
+  }
+
   async function apply(dir: string, id: string, edit: CardEdit): Promise<CardUpdateResult> {
     const scan = await read(dir);
     const found = ownedIn(scan, id);
     const view = viewOf(scan, dir, id);
     const away = awayFor(scan, id);
     if (!scan || !found || !view) return { ok: false, error: away ?? "That card is gone.", view: null };
+    const to = goesOnTo(found.owned.card, edit, scan);
+    if (away === null && to !== null && merged.onBranch(scan, found, to)) {
+      return move(dir, scan, found, { edit, to }, view);
+    }
     if (view.readOnly || !found.root) return { ok: false, error: away ?? view.readOnly ?? "Can't edit it here.", view };
-    const result = applyCardEdit(found.owned.card, edit, contextOf(scan), "user", toIso(now()));
+    const result = edited(found.owned.card, edit, scan);
     if (!result.ok) return { ...result, view };
     if (result.card === found.owned.card) return { ok: true, view };
     try {
@@ -104,13 +108,40 @@ export function createCardActions({
       if (detail) log?.(`${id} couldn't be saved: ${detail}`);
       return { ok: false, error: `Can't save the card: ${message}`, view };
     }
+    return saved(dir, scan, found, result.card);
+  }
+
+  /** The view once `card` is written. */
+  async function saved(dir: string, scan: Scan, found: Found, card: Card): Promise<CardUpdateResult> {
     const then = await scanDir(dir);
     // Saved, but the project can't be read just now (BUG-115): the card as it was written.
-    const written = { ...found.owned, card: result.card };
+    const written = { ...found.owned, card };
     const after = then
-      ? viewOf(then, dir, id)
-      : buildCardView(written, true, contextOf(scan), checks?.(dir, id), prState?.(dir, id));
+      ? viewOf(then, dir, card.id)
+      : buildCardView(written, found.root !== null, contextOf(scan), checks?.(dir, card.id), prState?.(dir, card.id));
     return after ? { ok: true, view: after } : { ok: false, error: "That card is gone.", view: null };
+  }
+
+  /** Moves a merged story on to `to` by `edit`, on its feature's branch. */
+  async function move(
+    dir: string,
+    scan: Scan,
+    found: Found,
+    { edit, to }: { edit: CardEdit; to: string },
+    view: CardView,
+  ): Promise<CardUpdateResult> {
+    try {
+      const card = await merged.move(scan, found, to, (from) => {
+        const result = edited(from, edit, scan);
+        if (!result.ok) throw new ApiError(result.error);
+        return result.card;
+      });
+      return await saved(dir, scan, found, card);
+    } catch (err) {
+      const { message, detail } = plainError(err);
+      if (detail) log?.(`${found.owned.card.id} couldn't be moved: ${detail}`);
+      return { ok: false, error: message, view };
+    }
   }
 
   return {

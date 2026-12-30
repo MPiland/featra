@@ -41,8 +41,6 @@ shows. On a Mac, download it from the Releases page. Coming from 0.1.0, install 
 
 - Merge a feature into main with its pull request. If someone pushes it to main by hand instead, its review screen can stay
   on "Checking…", and if it's later taken out of main again, its card can still become Done.
-- If a story's folder can't be removed after its pull request was merged on GitHub, for example because a terminal is
-  open in it, your Accept can be lost. Accept the story again once the folder is gone.
 - If the folder where a feature's branch is checked out is emptied but still there, stories that merge on their own wait
   without saying why. Put its files back and they go on.
 - On macOS the mic's Dictation start isn't verified on a real Mac yet. If nothing happens, check that Dictation is on

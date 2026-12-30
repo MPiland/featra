@@ -156,8 +156,9 @@ export function CardStageActions(props: CardStageActionsProps) {
             key={`design-${id}`}
             id={id}
             review={view.designReview}
+            merged={view.merged === true}
             actions={
-              readOnly
+              readOnly && !view.moveOnBranch
                 ? undefined
                 : {
                     clear: (story) => work.clearDesignReview(dir, story),

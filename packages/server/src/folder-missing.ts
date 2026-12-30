@@ -26,7 +26,7 @@ export function shellPath(path: string, platform = process.platform): string {
 }
 
 /** The user's command that has git forget the worktree at `folder` once that is gone, for a terminal here. */
-export const forgetFolder = (folder: string) => `git worktree remove ${shellPath(resolve(folder))}`;
+const forgetFolder = (folder: string) => `git worktree remove ${shellPath(resolve(folder))}`;
 
 /** What the user is told, whatever they asked for. */
 export const folderMissing = (folder: string) =>
