@@ -52,7 +52,7 @@ export const ACCEPT_KNOWLEDGE_ERRORS = {
 /** The knowledge commit's message. */
 export const acceptKnowledgeMessage = (id: string) => `${id}: knowledge accepted`;
 
-/** The message of a bug's Accept committed onto its feature's branch with no knowledge to write (STORY-98). */
+/** The message of an Accept committed onto its feature's branch with no knowledge to write (STORY-98). */
 export const acceptedMessage = (id: string) => `${id}: accepted by the user`;
 
 export interface KnowledgeAcceptDeps {
@@ -151,7 +151,7 @@ export function createKnowledgeAccept({
     },
 
     /**
-     * Accepts bug `owned` on its feature's branch, which no checkout has (STORY-98): its card as `accepted` leaves it,
+     * Accepts bug or merged story `owned` on its feature's branch, which no checkout has (STORY-98, BUG-135): its card as `accepted` leaves it,
      * read at the branch's tip, and the waiting changes `review` keeps, as one commit, so neither lands without the other.
      * `refusal` is checked on that card first, so a card already accepted is told so, not that its review is stale.
      * `accepted` is told whether knowledge files are written with it, which moves the bug's own commit (STORY-100).

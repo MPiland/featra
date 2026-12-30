@@ -40,6 +40,7 @@ export function createApi({
   merges,
   abandons,
   holds,
+  markDone,
   features,
   changes,
   bugs,
@@ -66,7 +67,7 @@ export function createApi({
   const workApi = createWorkApi({ watches, allowed, copies, prs, features, allow, project });
   const projectApi = createProjectApi({ git, allow, project });
   const roleApi = createRoleApi({ roles, roleWatches, allowed, allow, project });
-  const storyEnd = createStoryEndApi({ merges, abandons, holds, allow });
+  const storyEnd = createStoryEndApi({ merges, abandons, holds, markDone, allow });
   const bugApi = createBugApi({ bugs, allow });
   const featureApi = createFeatureApi({ features, changes, uat, card });
   const evidenceApi = createEvidenceApi({ evidence, allow });
@@ -81,6 +82,7 @@ export function createApi({
     card,
     proof: proof?.capture,
     design: proof?.design,
+    markDone,
   });
   const chatApi = createChatApi({
     chats,
@@ -149,6 +151,7 @@ export function createApi({
         return outside.dismiss(...card(params));
       }
       case "story.merge":
+      case "story.markDone":
       case "story.hold":
       case "story.abandonCheck":
       case "story.abandon":

@@ -23,6 +23,7 @@ import { ApiError } from "./api-error.ts";
 import { commitCard } from "./card-commit.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
+import { excludeTempFiles } from "./info-exclude.ts";
 import { mustMove } from "./own-commits.ts";
 import { plainError } from "./plain-error.ts";
 import { SLOW_MS, timed } from "./slow-log.ts";
@@ -127,8 +128,12 @@ export function createFeatureStart({
 
     const started = startedFeature(onBase, by, toIso(now()));
     try {
-      const { commit } = await step("making its commit", () =>
-        commitCard(must, top, `refs/heads/${base}`, owned.path, serializeCard(started), startMessage(started)),
+      const [{ commit }] = await step("making its commit", () =>
+        Promise.all([
+          commitCard(must, top, `refs/heads/${base}`, owned.path, serializeCard(started), startMessage(started)),
+          // Agents work on the feature's branch too, and may add everything they find (BUG-134).
+          excludeTempFiles(must, top, log),
+        ]),
       );
       await beforeBranch?.();
       // The empty old value makes this create-only: it fails if the branch exists by now, and then it isn't ours to touch.

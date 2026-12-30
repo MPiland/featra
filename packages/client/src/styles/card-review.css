@@ -70,6 +70,7 @@
 
 .draft-actions > form.send-back,
 .draft-actions > .draft-ask,
+.ev-gap > .draft-ask,
 .draft-actions > .card-error {
   flex-basis: 100%;
 }

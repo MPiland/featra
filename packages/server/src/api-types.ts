@@ -18,6 +18,7 @@ import type { FeatureStart } from "./feature-start.ts";
 import type { KnowledgeInbox } from "./knowledge-inbox.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import type { StorySpawn } from "./story-spawn.ts";
+import type { MarkDone } from "./mark-done.ts";
 import type { StoryAcceptance } from "./story-acceptance.ts";
 import type { StoryMerge } from "./story-merge.ts";
 import type { StoryAbandon } from "./story-abandon.ts";
@@ -48,6 +49,8 @@ export interface ApiDeps {
   abandons?: Pick<StoryAbandon, "check" | "abandon">;
   /** Holds stories back from auto-merge (STORY-61). Without it `story.hold` is refused. */
   holds?: Pick<StoryHold, "hold">;
+  /** Marks stories done that can't be Verified (BUG-133), and offers it on their cards. Without it `story.markDone` is refused. */
+  markDone?: Pick<MarkDone, "mark" | "decorate">;
   /** Accepts and merges features (STORY-14). Without it the `feature.*` ending methods are refused. */
   features?: FeatureApiDeps["features"] & WorkApiDeps["features"];
   /** Asks for changes on features before Approve (STORY-71). Without it `feature.askChanges` is refused. */

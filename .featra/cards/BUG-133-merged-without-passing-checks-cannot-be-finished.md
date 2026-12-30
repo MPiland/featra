@@ -1,8 +1,8 @@
 ---
 id: BUG-133
 type: bug
-title: "A story merged on GitHub without passing checks can never be finished"
-status: New
+title: A story merged on GitHub without passing checks can never be finished
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-30T01:58:33Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-30T01:58:33Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,17 +43,13 @@ when its checks failed or can't run any more. It happens in two ways:
 
 ## Acceptance criteria
 
-The user chose "Mark done anyway" (decisions.md, 2026-12-29).
-
-- [ ] The card of a story that is accepted and merged, but not Verified because its checks failed or can't run any more,
-  says why it isn't Verified and offers Mark done anyway, with checks in CI and on this computer
-- [ ] After one confirmation by the user, the story becomes Done and its feature can finish
-- [ ] Only the user can do it: no agent, and never Featra by itself
-- [ ] The story keeps showing Not verified, and its history says who decided it and why it wasn't Verified
-- [ ] It isn't offered while the checks still run or while GitHub just hasn't been read: such a story becomes Done by
-  itself once CI has passed
-- [ ] When CI passes for the merged commit later, the story becomes Verified as usual
-- [ ] A regression test fails before the fix, and a journey test goes through the whole flow
+- [x] The card of a story that is accepted and merged, but not Verified because its checks failed or can't run any more, says why it isn't Verified and offers Mark done anyway, with checks in CI and on this computer
+- [x] After one confirmation by the user, the story becomes Done and its feature can finish
+- [x] Only the user can do it: no agent, and never Featra by itself
+- [x] The story keeps showing Not verified, and its history says who decided it and why it wasn't Verified
+- [x] It isn't offered while the checks still run or while GitHub just hasn't been read: such a story becomes Done by itself once CI has passed
+- [x] When CI passes for the merged commit later, the story becomes Verified as usual
+- [x] A regression test fails before the fix, and a journey test goes through the whole flow
 
 ## Tasks
 
@@ -55,3 +61,9 @@ The user chose "Mark done anyway" (decisions.md, 2026-12-29).
   itself. Or check out the feature's branch and set the story to Cancelled, which is misleading, as its work stays in the
   feature. Abandon isn't possible, as the story is merged.
 - Found while fixing BUG-131, and older than it.
+- **Built:** the rules are in `done-anyway.ts`, the write in `mark-done.ts`; ADR 0076 says when it is offered. With checks
+  on this computer, a story whose folder is still there and whose last run didn't fail offers Run checks instead.
+- **Refused while the story's folder alone has the Accept** (BUG-136): the mark would be lost with the folder. The message
+  says what to do.
+- **Proof:** `mark-done-anyway.test.ts`, `mark-done-local.test.ts`, `mark-done-race.test.ts` and `mark-done-refused.test.ts`
+  (server), `ws-mark-done.test.ts` and `ws-mark-done-main.test.ts` (the journey over the socket, the second up to main), `mark-done-anyway.test.tsx` (the card) and `mark-done-anyway.spec.ts` (the app, in CI).

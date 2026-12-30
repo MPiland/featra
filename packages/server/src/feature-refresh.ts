@@ -216,6 +216,8 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     const routes = await mergeRoutes(settings, dir);
     const use = routes.usable;
     usable.set(dir, use);
+    // Closed while GitHub was asked: a scan now would open the project's index again.
+    if (closed()) return;
     const scan = await scanDir(dir);
     if (!scan || closed()) return;
     await approvals.prune(dir, scan, waitingIn(scan));

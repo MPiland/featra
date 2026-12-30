@@ -53,24 +53,28 @@ export interface EvidenceLadder {
   steps: { step: LadderStep; held: boolean }[];
   /** How many criteria are proven, of how many. */
   proven: { done: number; total: number };
+  /** Merged, and Done or waiting on the user, without its checks having passed (BUG-133): Verified reads as not reached. */
+  unverified?: true;
 }
 
-/** Every step, each reached when it is at or below `level`. */
-function stepsTo(level: LadderStep | null): EvidenceLadder["steps"] {
+/** Every step, each reached when it is at or below `level`, but for a Verified that is `unverified`. */
+function stepsTo(level: LadderStep | null, unverified: boolean): Pick<EvidenceLadder, "steps" | "unverified"> {
   const top = level === null ? -1 : LADDER_STEPS.indexOf(level);
-  return LADDER_STEPS.map((step, i) => ({ step, held: i <= top }));
+  const steps = LADDER_STEPS.map((step, i) => ({ step, held: i <= top && !(unverified && step === "verified") }));
+  return unverified ? { steps, unverified } : { steps };
 }
 
 /**
  * The ladder of a card with these marks and these criteria's proofs. The ladder is cumulative (ADR 0054): a card
  * Verified, Proven or Accepted has reached every step below it, even one whose own mark it lacks (a stage the user moved
- * isn't Reported, but a Verified card has passed that step).
+ * isn't Reported, but a Verified card has passed that step). Except for a story that can't be Verified any more by itself
+ * (`unverified`, BUG-133): the user finishes it knowing that, so it never reads as Verified.
  */
-export function evidenceLadder(marks: LadderMarks, proofs: readonly AcProof[]): EvidenceLadder {
+export function evidenceLadder(marks: LadderMarks, proofs: readonly AcProof[], unverified = false): EvidenceLadder {
   const level = LADDER_STEPS.findLast((step) => marks[step]) ?? null;
   return {
     level,
-    steps: stepsTo(level),
+    ...stepsTo(level, unverified && !marks.verified),
     proven: { done: proofs.filter((p) => p === "passed").length, total: proofs.length },
   };
 }
@@ -88,8 +92,8 @@ export function acStanding(done: boolean, proof: AcProof): AcStanding {
 }
 
 /** The actions a gap can offer: each is one the card already has elsewhere (checks, PR, acceptance). */
-export type GapAction = "run-checks" | "create-pr" | "accept" | "send-back";
-export const GAP_ACTIONS: readonly GapAction[] = ["run-checks", "create-pr", "accept", "send-back"];
+export type GapAction = "run-checks" | "create-pr" | "accept" | "send-back" | "mark-done";
+export const GAP_ACTIONS: readonly GapAction[] = ["run-checks", "create-pr", "accept", "send-back", "mark-done"];
 
 /** A step the card doesn't hold yet: what is missing, in one sentence, and the action that supplies it, if any. */
 export interface EvidenceGap {
@@ -112,6 +116,8 @@ export const GAP_COPY = {
   prPassing: "Not verified yet: the PR's checks passed and are being recorded.",
   prUnread: "Not verified: the PR's checks haven't been read from GitHub yet.",
   noCi: "Not verified: no checks have passed.",
+  /** After why it isn't verified, once the user finished it without (BUG-133). */
+  doneAnyway: "You marked it done anyway.",
   notProven: (parts: string) => `Not proven: ${parts}.`,
   proofParts: {
     failed: (n: number) => `${n} failed`,
@@ -120,7 +126,13 @@ export const GAP_COPY = {
     none: (n: number) => `${n} with no linked test`,
   },
   notAccepted: "Not accepted: it waits on your Accept.",
-  actions: { "run-checks": "Run checks", "create-pr": "Create PR", accept: "Accept", "send-back": "Send back" },
+  actions: {
+    "run-checks": "Run checks",
+    "create-pr": "Create PR",
+    accept: "Accept",
+    "send-back": "Send back",
+    "mark-done": "Mark done anyway",
+  },
 } as const;
 
 /** What the gaps are worked out from: the card's kind, whether it is in review, its marks, its proofs and checks. */
@@ -136,6 +148,8 @@ export interface GapFacts {
   /** Its card names a PR, whether or not GitHub could be read. */
   hasPr?: boolean;
   awaiting: boolean;
+  /** Why it wasn't Verified when the user marked it done anyway (BUG-133): its card keeps saying so. */
+  doneAnyway?: string | null;
   /** Send back is open to it (waiting on the user, no design review pending): the Proven gap can point to it. */
   canSendBack?: boolean;
   /** The card can't be edited where it is (read-only): its gaps still say what is missing, but offer no action... */
@@ -179,9 +193,10 @@ function provenGap(f: GapFacts): EvidenceGap {
  * What a story or bug in review is missing on the ladder, step by step: Verified (its checks), Proven (its criteria
  * without a passing test) and Accepted (while it waits on the user). Reported isn't asked for: it is an agent's word.
  * A run-checks action never comes twice; the first gap that offers it keeps it. A read-only card's gaps offer none but
- * those it `still` has.
+ * those it `still` has. A story the user marked done anyway says that and why, with nothing left to do.
  */
 export function evidenceGaps(f: GapFacts): EvidenceGap[] {
+  if (f.doneAnyway) return [gap(`${GAP_COPY.checksIdle(f.doneAnyway)} ${GAP_COPY.doneAnyway}`)];
   if ((f.type !== "story" && f.type !== "bug") || !f.inReview) return [];
   const gaps: EvidenceGap[] = [];
   if (!f.marks.verified) gaps.push(verifiedGap(f));
@@ -208,7 +223,7 @@ export function normalizeLadder(raw: unknown): EvidenceLadder {
   const proven = isRecord(r.proven) ? r.proven : {};
   return {
     level,
-    steps: stepsTo(level),
+    ...stepsTo(level, r.unverified === true && level !== "verified"),
     proven: { done: count(proven.done), total: count(proven.total) },
   };
 }

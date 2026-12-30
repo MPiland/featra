@@ -3,7 +3,7 @@
  * card, with its PR, is in that folder and can't be read until then, so only a PR read before that is read again: after
  * a restart in the middle of it, nothing is known of the PR until the card is back.
  */
-import { isMerged, stageCategory, type PrStatus } from "@featra/work-format";
+import { isMerged, stageCategory, type PrChecks, type PrStatus } from "@featra/work-format";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
 import { keyOf } from "./story-prs-seen.ts";
 import { foldersOffBranch } from "./story-unfinished.ts";
@@ -24,6 +24,8 @@ export interface ReadPr {
   wasGone?: boolean;
   /** Create PR was clicked for that, perhaps before a restart (BUG-130). Its branch may be back by that click, but it still needs its new PR. */
   asked?: boolean;
+  /** What CI said of `head` when its checks were last read (BUG-133); a read that failed leaves it as it was. */
+  verdict?: PrChecks;
 }
 
 /** Whether Create PR opens another in the place of `pr`: it went elsewhere, or was closed with its branch gone. */

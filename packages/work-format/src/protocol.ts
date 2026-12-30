@@ -108,6 +108,11 @@ export interface ServerMethods extends SettingsMethods, KnowledgeInboxMethods {
    */
   "story.accept": { params: { dir: string; id: string; review?: ReviewedChange[] }; result: null };
   /**
+   * Marks a story done that the user accepted and that is merged, though it isn't Verified, as its checks failed or can't
+   * run any more (BUG-133): the user's own decision, kept in its history. Refused while they may still pass.
+   */
+  "story.markDone": { params: { dir: string; id: string }; result: null };
+  /**
    * Merges a Verified story into its feature branch with a merge commit (STORY-12): through its PR when the project uses
    * GitHub, else in git. Afterwards its session stops, and its worktree and branches go. Refused with why when it can't
    * merge; a conflict merges nothing, returns the story to In Progress and is refused with the files. `remains` says

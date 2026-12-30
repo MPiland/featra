@@ -2,7 +2,8 @@
  * Work that would go with a story's folder though it is nobody's to delete (BUG-93): what a repository or worktree
  * inside the folder has that may exist nowhere else.
  *
- * - Files changed or untracked there. Those it ignores don't count, as the story's own don't.
+ * - Files changed or untracked there. Those it ignores don't count, as the story's own don't, nor does a temporary file
+ *   of Featra's (BUG-134).
  * - In a repository that goes with the folder: its stashes, and every commit that git hasn't recorded as received from a
  *   remote that stays (`received.ts`). A submodule's repository goes too: git keeps it in its worktree's registration.
  * - In a worktree of a repository that stays: the commits on its detached HEAD that no branch or tag there has.
@@ -17,6 +18,7 @@
 import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
+import { isTempFile } from "./atomic-write.ts";
 import { openForeign, type Ask, type Git } from "./foreign-git.ts";
 import { commonOf, gitDirOf, isThere, registrationOf, worktreesElsewhere } from "./git-dirs.ts";
 import { findRepos, stopped } from "./nested-repos.ts";
@@ -141,7 +143,7 @@ async function workIn(git: Git, place: Place, goes: (path: string) => boolean): 
     elsewhere === null
   )
     return unknown;
-  const files = status.split("\0").filter(Boolean);
+  const files = status.split("\0").filter((entry) => entry && !isTempFile(entry.slice(3)));
   const what = [
     ...count(files.length, "file", "files"),
     ...count(stashes.length, "stash", "stashes"),

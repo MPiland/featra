@@ -45,6 +45,7 @@ describe("an action on a card of a project that can't be read", () => {
     ["Resume", "story.resume", "STORY-6", {}],
     ["Hold", "story.hold", "STORY-6", { held: true }],
     ["Accept", "story.accept", "STORY-6", {}],
+    ["Mark done anyway", "story.markDone", "STORY-6", {}],
     ["Send back", "story.sendBack", "STORY-6", reason],
     ["Abandon, as it opens", "story.abandonCheck", "STORY-6", {}],
     ["Abandon", "story.abandon", "STORY-6", { keep: true, token: "seen" }],

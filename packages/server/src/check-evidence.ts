@@ -10,6 +10,7 @@
 import {
   bugChecksApply,
   checksApply,
+  doneAnywayWhy,
   evidenceState,
   isMerged,
   checksRecordedMessage,
@@ -50,15 +51,16 @@ export interface EvidenceDeps {
 const TRIES = 3;
 
 /**
- * Commits `change` of `owned`'s card, as its branch's tip has it, on that branch, which no checkout has:
- * `<id>: checks recorded`, of its card alone. False when it can't be, or `change` answers null; "again" when the branch
+ * Commits `change` of `owned`'s card, as its branch's tip has it, on that branch, which no checkout has, with `message`:
+ * `<id>: checks recorded` unless given, of its card alone. False when it can't be, or `change` answers null; "again" when the branch
  * moved, was checked out, or was held meanwhile.
  */
-async function recordOnBranch(
+export async function recordOnBranch(
   git: MergeGit,
   scan: Scan,
   owned: OwnedCard,
   change: (card: Card) => Card | null,
+  message: (id: string) => string = checksRecordedMessage,
 ): Promise<boolean | "again"> {
   const top = scan.collected.paths.top;
   const branch = branchOf(scan, owned);
@@ -69,7 +71,7 @@ async function recordOnBranch(
   const next = change(card);
   if (next === null) return false;
   if (next === card) return true;
-  const input = { path: owned.path, text: serializeCard(next), message: checksRecordedMessage(card.id) };
+  const input = { path: owned.path, text: serializeCard(next), message: message(card.id) };
   // A held lock that outlasted the wait is tried again by the caller, as a branch that moved is (BUG-34).
   const made = await busyAs(git.commitCardOn(top, branch, input, { parent: tip, bare: true }), "busy");
   return made === "made" || made === "same" || (made === "missing" ? false : "again");
@@ -78,7 +80,8 @@ async function recordOnBranch(
 /**
  * Records `outcome` on story `id`; false when the story isn't in review (or isn't there), or `readAt`, the commit the
  * outcome was read for (its `head` unless given), isn't its branch's tip now, and nothing is written. With `readAt`
- * null it is of what was merged, so where the branch is doesn't matter.
+ * null it is of what was merged, so where the branch is doesn't matter. A story the user marked done anyway (BUG-133)
+ * takes a pass and what is proven until its feature is on main; another failure is no news on it.
  */
 export function recordEvidence(
   { scan, lane, now, gitCommand, git }: EvidenceDeps,
@@ -92,20 +95,25 @@ export function recordEvidence(
       const current = await scan(dir);
       const found = ownedIn(current, id);
       const config = current?.collected.config;
-      if (!current || !found || !config || !checksApply(found.owned.card, config)) return false;
+      if (!current || !found || !config) return false;
       const { card, owner, ownerUnread } = found.owned;
+      const anyway = (of: Card) => owner.kind !== "main" && doneAnywayWhy(of, config) !== null;
+      if (!checksApply(card, config) && !anyway(card)) return false;
       if (readAt) {
         const tip = await branchTip(dir, card.branch, { gitCommand });
         if (tip !== null && tip !== readAt) return false;
       }
-      const change = (from: Card) => withCheckEvidence(from, config, outcome, "system", toIso(now()));
+      const change = (from: Card) => {
+        const news = outcome.passed === false && anyway(from) ? { ...outcome, passed: null } : outcome;
+        return withCheckEvidence(from, config, news, "system", toIso(now()));
+      };
       if (found.root) {
         const next = change(card);
         if (next !== card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
         return true;
       }
       if (!git || !isMerged(card) || owner.kind !== "feature" || ownerUnread) return false;
-      const applies = (from: Card) => isMerged(from) && checksApply(from, config);
+      const applies = (from: Card) => isMerged(from) && (checksApply(from, config) || anyway(from));
       const done = await recordOnBranch(git, current, found.owned, (from) => (applies(from) ? change(from) : null));
       if (done !== "again") return done;
     }

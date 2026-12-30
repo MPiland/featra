@@ -42,6 +42,7 @@ import { createOutsideMerges } from "./outside-merges.ts";
 import { createProjectNeeds } from "./project-needs.ts";
 import { createStoryHold } from "./story-hold.ts";
 import { readAgentTools, readAppAutoMerge, readMaxStoryAgents } from "./mcp-enabled.ts";
+import { createMarkDone } from "./mark-done.ts";
 import { createServiceAgents } from "./services-agents.ts";
 import { createRepoGit } from "./repo-git.ts";
 import { nodeRoleFs } from "./role-fs.ts";
@@ -155,7 +156,7 @@ export function createServices({
     gitCommand,
   });
   const starts = createFeatureStart({ ...at, scan: watches.scan, gitCommand, log });
-  const spawns = createStorySpawn({ scan: watches.read, now, lane, chats, gitCommand, knowledge });
+  const spawns = createStorySpawn({ scan: watches.read, now, lane, chats, gitCommand, knowledge, log });
   const outside = createOutsideMerges(watched);
   const ends = createStoryEndServices({
     ...at,
@@ -178,6 +179,7 @@ export function createServices({
   const { busy, merges, autoMerges, abandons } = ends;
   const stops = createStoryStop({ ...at, chats, busy, stopping: ending.stopping, interruptMs, markMs });
   const holds = createStoryHold(at);
+  const markDone = createMarkDone({ ...at, ...gh, settings: checkSettings, checks, prs, repush: watches.repush, log });
   // Accept writes the knowledge changes kept, on the story's branch, and pushes it to its PR (STORY-98).
   const { pushAgain, headOf: prHead } = prs;
   const acceptance = createStoryAcceptance({ ...at, chats, busy, gitCommand, pushAgain, prHead });
@@ -266,6 +268,7 @@ export function createServices({
     merges,
     abandons,
     holds,
+    markDone,
     features,
     changes,
     bugs,
@@ -311,6 +314,7 @@ export function createServices({
         stopListening: stopClosing,
         proof,
         checks,
+        markDone,
         followers: [prs, features, uat, knowledgeInbox, outside, autoMerges, diffs],
         needs,
         settingsChanges,

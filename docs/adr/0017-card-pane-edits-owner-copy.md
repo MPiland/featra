@@ -27,7 +27,7 @@ import them; neither re-implements them.
 **Server.** `card.update` scans the folder through its watch (from disk, reusing git's answers unless git changed; ADR
 0016), finds the owner copy and applies the edit there. When the owner has no copy, or isn't checked out in any
 worktree, the card is read-only and the refusal names why ("Check out feature/1 to edit it."). The write is atomic: a
-temporary file in the same folder, then a rename. The server then rescans through the watches, so every watcher gets the
+temporary file in the same folder, then a rename (what keeps git from listing it: ADR 0016, rule 5). The server then rescans through the watches, so every watcher gets the
 new card once; a watcher hears a card only when its JSON changed, so the events from the temporary file and the rename
 push nothing extra.
 

@@ -274,6 +274,9 @@ export function createStoryPrs(deps: StoryPrsDeps) {
     /** The head commit story `id`'s PR at `url` had when last read; null when unknown. */
     headOf: (dir: string, id: string, url: string): string | null => reads.lastOf(dir, id, url)?.head ?? null,
 
+    /** What CI said of story `id`'s PR at `url` when its checks were last read; undefined when that isn't known. */
+    verdictOf: (dir: string, id: string, url: string) => reads.lastOf(dir, id, url)?.verdict,
+
     /** The window regained focus: read every project's open PRs soon. */
     focus: () => poller.focus(),
 

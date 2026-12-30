@@ -21,7 +21,8 @@ import { EvidenceContext } from "./AcEvidence.tsx";
 import { AcSection, TaskSection, TextSection, type SaveEdit } from "./CardSections.tsx";
 import { LadderStepper } from "./EvidenceLadder.tsx";
 import { EvidenceWord } from "./EvidenceWord.tsx";
-import { EvidenceGaps, gapOffers, type GapRunners } from "./EvidenceGaps.tsx";
+import { EvidenceGaps, gapOffers } from "./EvidenceGaps.tsx";
+import { useGapRunners } from "./useGapRunners.ts";
 import { StoryAgent } from "./story-agents.tsx";
 import { CardUat } from "../uat/CardUat.tsx";
 
@@ -76,9 +77,8 @@ export function CardPane({
   const [left, setLeft] = useState<string[]>([]);
   // A draft's Approve and Reject, held here so they outlive their buttons (BUG-31).
   const review = useAction();
-  // Run checks and Create PR, shared by a gap and its section, so one run is in flight wherever it started (STORY-79).
-  const checksRun = useAction();
-  const prRun = useAction();
+  const focusPane = useCallback(() => pane.current?.focus(), []);
+  const gapRun = useGapRunners(work, dir, id, focusPane);
   const reviewAlert = useRef<HTMLParagraphElement>(null);
   const { view, setView } = card;
   const evidence = useMemo(() => ({ dir, work, revision: view }), [dir, work, view]);
@@ -136,12 +136,8 @@ export function CardPane({
     // A feature's end acts on its branch wherever it is: its checks and PR aren't edits to its card.
     const feature = view.type === "feature";
     const status = view.statusOptions.find((o) => o.value === view.status)?.label ?? view.status;
-    // A read-only card's gaps come with no action, so its runners are never offered there.
-    const runners: GapRunners = {
-      "run-checks": { action: checksRun, call: () => work.rerunChecks(dir, id) },
-      "create-pr": { action: prRun, call: () => work.createPr(dir, id) },
-    };
-    const offers = gapOffers(view.gaps, runners);
+    // A read-only card's gaps come with only the actions that work there, such as Mark done anyway.
+    const offers = gapOffers(view.gaps, gapRun.runners);
     body = (
       <>
         <div className="card-head">
@@ -156,7 +152,7 @@ export function CardPane({
           {/* Who works on it: its agent and model, its Session and Stop, on a line under the title, not in the bar. */}
           {view.type === "story" && <StoryAgent id={id} part="agent" />}
           <LadderStepper ladder={view.ladder} />
-          <EvidenceGaps gaps={view.gaps} runners={runners} />
+          <EvidenceGaps gaps={view.gaps} runners={gapRun.runners} />
           {/* Its properties, one row each: the name in a label column, the value (or its control) beside it. */}
           <div className="card-props">
             <span className="card-prop-name" aria-hidden={!readOnly}>
@@ -229,11 +225,7 @@ export function CardPane({
               </>
             )}
             {view.startable && (
-              <StartFeature
-                key={`start-${id}`}
-                onStart={() => work.start(dir, id)}
-                onStarted={() => pane.current?.focus()}
-              />
+              <StartFeature key={`start-${id}`} onStart={() => work.start(dir, id)} onStarted={focusPane} />
             )}
           </CardStageActions>
           {/* Outside the bar: it shows even when the card stopped being a draft while Approve ran (BUG-31). */}
@@ -262,7 +254,7 @@ export function CardPane({
             // A feature's checks and a bug's run on its branch wherever it is (STORY-100), so a read-only card offers them.
             readOnly={readOnly && !feature && view.type !== "bug"}
             onRerun={() => (feature ? work.rerunFeatureChecks(dir, id) : work.rerunChecks(dir, id))}
-            action={checksRun}
+            action={gapRun.checks}
             offer={!offers.has("run-checks")}
           />
         )}
@@ -272,7 +264,7 @@ export function CardPane({
         <StoryPr
           view={view}
           onCreate={() => (feature ? work.createFeaturePr(dir, id) : work.createPr(dir, id))}
-          action={prRun}
+          action={gapRun.pr}
           offer={!offers.has("create-pr")}
         />
       </>

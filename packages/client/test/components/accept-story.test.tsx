@@ -5,12 +5,14 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { evidenceState, recordEvidence, SEND_BACK_MAX, setStatus, type Card } from "@featra/work-format";
+import { evidenceState, mergedStory, recordEvidence, SEND_BACK_MAX, setStatus, type Card } from "@featra/work-format";
 import { PROJECT, findWorkList, renderApp, findCard, findChat } from "../harness.tsx";
 import { cardOf, workList, type CardSpec } from "../work-fixtures.ts";
 import { actionGroupProblems, variantOf } from "./action-groups.ts";
 
 afterEach(cleanup);
+
+const AT = "2026-11-12T10:00:00Z";
 
 const cards = () => ({
   [PROJECT.dir]: [
@@ -210,6 +212,25 @@ describe("AC4: after Accept", () => {
     expect(within(session).getByText("Ready for you.")).toBeTruthy();
     expect(sendBack(session)).toBeNull();
     expect(accept(session)).toBeNull();
+  });
+});
+
+describe("a story merged on GitHub before the user accepted it (BUG-135)", () => {
+  it("offers Accept without Send back in its row and its card, though no folder has its feature's branch", async () => {
+    const [feature, card] = cards()[PROJECT.dir] as [Card, Card];
+    const merged = mergedStory(setStatus(card, "Acceptance", "user", AT), "feature/FEAT-2", "system", AT);
+    const app = renderApp({ cards: { [PROJECT.dir]: [feature, merged] }, away: ["STORY-5"] });
+    await findWorkList();
+    await app.user.click(screen.getByRole("button", { name: "Delegation" }));
+    const pane = await openPane(app);
+    for (const scope of [rowOf(), pane]) {
+      expect(accept(scope)).toBeTruthy();
+      expect(sendBack(scope)).toBeNull();
+    }
+    await app.user.click(accept(pane) as HTMLElement);
+    await waitFor(() => expect(app.calls).toContain(`acceptStory:${PROJECT.dir}:STORY-5`));
+    await waitFor(() => expect(evidenceState(story(app)).accepted).toBe(true));
+    await waitFor(() => expect(accept(rowOf())).toBeNull());
   });
 });
 

@@ -117,7 +117,10 @@ export interface CardView {
   awaiting?: true;
   /** True on an accepted story still in Acceptance that isn't Verified, which Send back clears (STORY-98). */
   sendBack?: true;
-  /** True on a bug waiting while its feature's branch has no checkout (STORY-98): Accept commits onto that branch. */
+  /**
+   * True on a bug or merged story waiting while its feature's branch has no checkout (STORY-98, BUG-135): Accept commits
+   * onto that branch.
+   */
   acceptOnBranch?: true;
   /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
   knowledge?: KnowledgeGroup[];

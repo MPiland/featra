@@ -45,6 +45,8 @@ export interface CardBridge {
    * `review` says which waiting knowledge changes to write, as reworded (STORY-98); without it, all of them.
    */
   acceptStory: (dir: string, id: string, review?: ReviewedChange[]) => Promise<ReviewResult>;
+  /** Marks an accepted, merged story done though it isn't Verified, once its checks are over (BUG-133). */
+  markDone: (dir: string, id: string) => Promise<ReviewResult>;
   /** Sends a story in Acceptance back to its session with the reason, optionally as a new criterion (STORY-23). */
   sendBackStory: (dir: string, id: string, reason: string, addCriterion: boolean) => Promise<SendBackResult>;
   /** Clears a story's design review when its Dev Lead chat is gone: it moves on to Acceptance (STORY-73). */
@@ -207,6 +209,7 @@ export function serverCards(server: ServerClient): CardBridge {
         view: null,
       })),
     sendBack: (dir, id, reason) => server.call("draft.sendBack", { dir, id, reason }).then(sent, refused),
+    markDone: (dir, id) => review(server.call("story.markDone", { dir, id })),
     acceptStory: (dir, id, kept) =>
       review(server.call("story.accept", { dir, id, ...(kept === undefined ? {} : { review: kept }) })),
     sendBackStory: (dir, id, reason, addCriterion) =>
@@ -265,6 +268,7 @@ export function noCards(error: string): CardBridge {
     },
     updateCard: async () => ({ ok: false, error, view: null }),
     sendBack: async () => ({ ok: false, error }),
+    markDone: async () => ({ ok: false, error }),
     acceptStory: async () => ({ ok: false, error }),
     sendBackStory: async () => ({ ok: false, error }),
     approve: async () => ({ ok: false, error }),

@@ -96,7 +96,7 @@ export function Story({ story }: { story: StoryRow }) {
             id={story.id}
             actions={agents.acceptance}
             into={below}
-            sendBack={story.type !== "bug"}
+            sendBack={story.type !== "bug" && !story.merged}
             review={story.review ? () => open(story.id) : undefined}
           />
         )}

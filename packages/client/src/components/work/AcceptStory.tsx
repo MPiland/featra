@@ -7,8 +7,9 @@ import { Button } from "../controls/Button.tsx";
  * Accept and Send back for a story waiting in Acceptance (STORY-23): at the end of its session, in its card pane and in
  * its Work row, from the same state. Both are the user's own action; Accept has no confirmation. A refusal shows in one
  * sentence next to the button, which stays. Send back asks for a reason, and offers it as a new acceptance criterion.
- * A bug waiting in Acceptance (STORY-98) takes Accept only: it has no session to send it back to. While knowledge changes
- * wait for review, Accept away from the card opens the card, where they are reviewed and accepted (STORY-98).
+ * A bug waiting in Acceptance (STORY-98) takes Accept only: it has no session to send it back to. So does a story merged
+ * before its Accept (BUG-135): its work is in its feature already. While knowledge changes wait for review, Accept away from the card opens the card, where
+ * they are reviewed and accepted (STORY-98).
  */
 export function AcceptStory({
   id,
@@ -19,7 +20,7 @@ export function AcceptStory({
 }: {
   id: string;
   actions: AcceptActions;
-  /** False for a bug, which has no session to send it back to. */
+  /** False for a bug, which has no session to send it back to, and for a merged story, whose work is in its feature. */
   sendBack?: boolean;
   /** Opens the card to review the waiting knowledge changes: Accept does this instead, when given. */
   review?: (() => void) | undefined;

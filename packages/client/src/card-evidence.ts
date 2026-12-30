@@ -13,13 +13,20 @@ export const EVIDENCE_COPY = {
   /** A Work row's ladder, as a screen reader hears it: each step reached, in order, and the proven count. */
   rowHeld: (held: readonly LadderStep[], done: number, total: number) =>
     `Evidence: ${held.length ? held.map((s) => LADDER_LABELS[s]).join(", ") : "none"} · ${done} of ${total} proven`,
-  /** A Work row's ladder on hover: the highest step, and how many criteria are proven. */
-  rowTip: (level: LadderStep | null, done: number, total: number) =>
-    `${level ? LADDER_LABELS[level] : "No evidence"} · ${done} of ${total} proven`,
+  /** A Work row's ladder on hover: the highest step, whether it is there without Verified, and the criteria proven. */
+  rowTip: (level: LadderStep | null, done: number, total: number, unverified = false) =>
+    `${level ? LADDER_LABELS[level] : "No evidence"}${unverified ? ", not verified" : ""} · ${done} of ${total} proven`,
   proven: (done: number, total: number) => `${done} of ${total} proven`,
   gaps: "Missing evidence",
   /** What a gap whose action sits in the action bar points to. */
   sendBackHint: "Send back to ask for tests.",
+  cancel: "Cancel",
+  /** The question before Mark done anyway (BUG-133), and what comes of it. */
+  markDone: (id: string) => ({
+    ask: `Mark ${id} done though it isn't verified?`,
+    after: "It keeps showing Not verified. If its checks pass on GitHub later, it becomes Verified.",
+    go: "Mark done",
+  }),
   actions: "Actions",
   more: "More",
   moreOf: (id: string) => `More actions for ${id}`,

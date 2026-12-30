@@ -35,7 +35,7 @@ export function LadderStepper({ ladder }: { ladder: EvidenceLadder }) {
 export function LadderPips({ ladder, id }: { ladder: EvidenceLadder; id?: string }) {
   const { level, proven } = ladder;
   return (
-    <span className="ladder-pips" data-tip={EVIDENCE_COPY.rowTip(level, proven.done, proven.total)}>
+    <span className="ladder-pips" data-tip={EVIDENCE_COPY.rowTip(level, proven.done, proven.total, ladder.unverified)}>
       {ladder.steps.map(({ step }) => (
         <i key={step} className={`tone-${stepTone(ladder, step)}`} aria-hidden="true" />
       ))}
