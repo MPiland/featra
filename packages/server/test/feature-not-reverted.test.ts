@@ -6,7 +6,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { evidenceState, FEATURE_END_MESSAGES, revertedNotice, type FeatureReview } from "@featra/work-format";
+import {
+  evidenceState,
+  FEATURE_END_MESSAGES,
+  parseCard,
+  revertedNotice,
+  type FeatureReview,
+} from "@featra/work-format";
 import type { Connection } from "../src/api-types.ts";
 import { createFeatureApi } from "../src/api-feature.ts";
 import { createWatchApi } from "../src/api-watch.ts";
@@ -140,6 +146,17 @@ describe.each(["rebased", "fast-forwarded"])("a finished feature that someone %s
     await expect(clickApprove()).rejects.toThrow(m.approveMoved(FEATURE_BRANCH));
     expect(JSON.parse(await readFile(join(r.dir(), ".git", "featra", "approved.json"), "utf8"))).toEqual([]);
     r.git("branch", "-f", FEATURE_BRANCH, tip);
+    await w.poll();
+    // Nor is one whose branch someone checks out meanwhile, with the card changed there.
+    const late = join(w.repo.root, "late");
+    w.onGit = async ([command]) => {
+      if (command !== "commit-tree") return;
+      w.onGit = null;
+      r.git("worktree", "add", "-q", late, FEATURE_BRANCH);
+      await w.repo.write(late, { ...parseCard(await w.repo.read(late, ID)), title: "Changed there" });
+    };
+    await expect(clickApprove()).rejects.toThrow(m.approveBusy(FEATURE_BRANCH));
+    r.git("worktree", "remove", "--force", late);
     await w.poll();
     // Only the Accept is recorded, which the screen then says, with the way to Done.
     expect(await clickApprove()).toEqual({ remains: [] });

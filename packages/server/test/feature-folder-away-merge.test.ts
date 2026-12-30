@@ -4,10 +4,10 @@
  * told to ask them. The real merge, auto-merge, settle, watches and git on a real repository; only the chats, GitHub
  * and the clock are faked.
  */
-import { rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { isMerged, notMergedOf } from "@featra/work-format";
+import { isMerged, notMergedOf, parseCard, type ContainerStatus } from "@featra/work-format";
 import { autoMergeWorld } from "./auto-merge-world.ts";
 import { MINUTE } from "./manual-clock.ts";
 import { mergeOutside } from "./merge-outside.ts";
@@ -106,12 +106,14 @@ describe("a story that would merge on its own while its feature's folder is miss
   it("isn't said to be not merged when it did merge while the folder went missing", async () => {
     const { lose } = await apart();
     loseMidMerge(lose);
-    const auto = autoMerge();
+    const data = await mkdtemp(join(w.repo.root, "data-"));
+    const auto = autoMerge(undefined, data);
     await tries(auto);
     expect(outcomes()).toEqual(["merged"]);
     auto.close();
-    await tries(autoMerge());
+    await tries(autoMerge(undefined, data));
     expect(outcomes()).not.toContain("not merged");
+    expect(outcomes()).toEqual(["merged"]);
   });
 
   it("isn't said to be not merged when its PR was merged on GitHub meanwhile", async () => {
@@ -124,4 +126,37 @@ describe("a story that would merge on its own while its feature's folder is miss
     expect(outcomes()).toEqual(["merged"]);
     expect(isMerged(onFeature())).toBe(false);
   });
+
+  it("is said once to be merged on GitHub, not on its own, however often Featra starts again", async () => {
+    const { folder, lose } = await apart();
+    await lose();
+    mergeOutside(w.repo, w.remote);
+    await w.gh.change((s) => void (s.prs[0]!.state = "MERGED"));
+    const data = await mkdtemp(join(w.repo.root, "data-"));
+    for (let start = 0; start < 3; start++) {
+      const auto = autoMerge(undefined, data);
+      await tries(auto);
+      auto.close();
+    }
+    const summary = `${FEATURE_BRANCH}, on GitHub. ${missingForAgent(folder)}`;
+    expect(m.notices).toEqual([{ chat: LEAD, notice: { story: ID, outcome: "merged", summary } }]);
+  });
+
+  it.each<ContainerStatus>(["cancelled", "done"])(
+    "isn't tried when the feature was committed as %s",
+    async (status) => {
+      const { folder, lose } = await apart();
+      await w.repo.write(folder, { ...parseCard(await w.repo.read(folder, "FEAT-1")), status });
+      w.repo.commit(folder, "ended");
+      await lose();
+      await w.settle();
+      const asked: string[] = [];
+      const auto = autoMerge((dir, id, options) => {
+        asked.push(id);
+        return m.merges.merge(dir, id, options);
+      });
+      await tries(auto);
+      expect({ asked, notices: m.notices, logs: m.logs }).toEqual({ asked: [], notices: [], logs: [] });
+    },
+  );
 });

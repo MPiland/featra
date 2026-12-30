@@ -183,12 +183,15 @@ export function createAutoMerge(deps: AutoMergeDeps) {
       // As auto-merge's own try: a story held since it was picked is refused inside the merge (`HeldRefusal`), a
       // race that `failed` only logs.
       let whole = false;
-      const options = { auto: true, whole: () => void (whole = true) };
+      let onGithub = false;
+      const options = { auto: true, whole: () => void (whole = true), before: () => void (onGithub = true) };
       const merged = await merge(dir, story.id, options).catch((err: unknown) => ({ err }));
       if ("err" in merged) return await failed(dir, story, lead, merged.err, mine, whole);
       waits.answered(dir);
-      const summary = autoMergedSummary(story.into, toldAgent(merged));
-      if (lead) tellLead(chats, log, lead, { story: story.id, outcome: "merged", summary });
+      // One whose merge can't settle yet, as its feature's folder is missing, is found merged again after a restart.
+      if (!lead || !(await remembered.news(dir, story, toldAgent(merged).join(" ")))) return;
+      const summary = autoMergedSummary(story.into, toldAgent(merged), onGithub);
+      tellLead(chats, log, lead, { story: story.id, outcome: "merged", summary });
     } catch (err) {
       log(`${story.id} didn't merge on its own: ${loggedError(err)}`);
     } finally {

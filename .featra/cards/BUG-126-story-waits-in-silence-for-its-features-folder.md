@@ -52,3 +52,5 @@ To reproduce, with a story that can merge on its own:
 - The criteria are proved by `feature-folder-away-merge.test.ts`, with GitHub and without. The test that the Dev Lead is told
   failed before the fix. Auto-merge now tries a story whose feature's folder is missing, and asks for its PR before it says
   that it waits.
+- The review of PR #207 added two rules: the feature must be active as last committed on its branch, and a story merged on
+  GitHub is told of once, also over restarts, and not as merged on its own.

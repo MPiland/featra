@@ -9,11 +9,12 @@ import type { CardView } from "./card-view-types.ts";
 import type { CardChecks, ChecksWhere } from "./checks-types.ts";
 import { stageCategory } from "./config.ts";
 import { checkedEvent, evidenceState, UNVERIFIED, VERIFIED } from "./evidence.ts";
-import { GAP_COPY, type EvidenceGap } from "./evidence-ladder.ts";
+import { GAP_COPY, saysNotVerified, type EvidenceGap, type VerifiedFacts } from "./evidence-ladder.ts";
 import { appendHistory, isMerged, setStatus } from "./history.ts";
 import type { PrChecks } from "./prs-types.ts";
 import { stageCeiling } from "./review-stages.ts";
 import type { Card, ProjectConfig } from "./types.ts";
+import { stageTone } from "./work-tones.ts";
 
 export const MARK_DONE_MESSAGES = {
   gone: ACCEPT_MESSAGES.gone,
@@ -89,11 +90,22 @@ export function checksFailedLast(card: Card): boolean {
 }
 
 /**
- * Whether `card` says it isn't Verified though it is further on the ladder: a story merged without it that the user
- * accepted, until it is Verified after all.
+ * What `card` itself tells of its Verified step, for its gaps and its steps. A story that waits to be marked done counts
+ * as in review in any project, also where its stage is the only active one: its card has to say what it waits for.
  */
+export function verifiedFacts(card: Card, config: ProjectConfig): VerifiedFacts {
+  const { reported, verified, proven, accepted } = evidenceState(card);
+  return {
+    type: card.type,
+    inReview: stageTone(card.status, config) === "review" || markDoneRefusal(card, card.id, config) === null,
+    marks: { reported, verified, proven, accepted },
+    doneAnyway: doneAnywayWhy(card, config),
+  };
+}
+
+/** Whether `card` says it isn't Verified (`saysNotVerified`), so its steps show Verified empty, on it and its row. */
 export const unverifiedStory = (card: Card, config: ProjectConfig): boolean =>
-  doneAnywayWhy(card, config) !== null || markDoneRefusal(card, card.id, config) === null;
+  saysNotVerified(verifiedFacts(card, config));
 
 /** What is known of the checks of a story that is merged and not Verified. */
 export interface ChecksOver {

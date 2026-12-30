@@ -79,11 +79,13 @@ export interface StoryMergeDeps extends GithubPrDeps {
 
 /**
  * How a merge is asked for: `auto` is auto-merge's own try (STORY-59), which a held story refuses (STORY-61). `whole` is
- * called once the merge has seen that the story's folder has every file of its commit (BUG-127).
+ * called once the merge has seen that the story's folder has every file of its commit (BUG-127),
+ * `before` when GitHub had merged the story's PR before this merge asked (BUG-126).
  */
 export interface MergeOptions {
   auto?: boolean;
   whole?: () => void;
+  before?: () => void;
 }
 
 /** How an attempt ended: merged into `into` (through `remote` on GitHub), or stopped on the conflicting `files`. */
@@ -217,7 +219,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (!remote) throw githubNeeded("unchecked");
     const pr = await readPrAt(dir, r.card.pr, deps);
     if (!pr) throw waits("prUnread", id);
-    if (pr.status.state === "merged") return landed(r, id, pr, remote);
+    if (pr.status.state === "merged") {
+      options.before?.();
+      return landed(r, id, pr, remote);
+    }
     if (r.away !== undefined) throw new FolderMissing(r.away);
     const stops = prStops(id, pr, r.into);
     if (stops) throw stops;
