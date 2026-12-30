@@ -5881,3 +5881,12 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   the changes out on the feature's branch, and the user merges the PR.
 - **Create PR never brings back less than the whole feature.** What was reverted is remembered outside the feature's branch,
   as the revert can get into the branch. When files conflict, Featra prepares the merge and the Dev Lead only resolves it.
+
+## 2026-12-29 — BUG-140: Verified on a card that says "Not verified" (user decisions)
+
+- **In review, Verified is empty while the PR's checks failed.** Until then a story with every criterion proven showed a
+  tick at Verified, right above "Not verified: the PR's checks failed.", and lost it only once it was merged and accepted.
+- **Then widened: Verified is empty whenever the card says "Not verified".** That covers checks that still run, checks not
+  read from GitHub yet and failed checks on this computer, for stories and bugs, before and after the merge. With the
+  first choice alone, the tick would come back whenever failed checks ran again.
+- Proven keeps its tick, as its tests did pass. How it works: ADR 0054.

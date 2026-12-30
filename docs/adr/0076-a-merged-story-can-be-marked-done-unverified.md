@@ -20,7 +20,8 @@ finish (BUG-133). Cancelled would be untrue, and Abandon is refused, as the stor
   where the checks run, it isn't offered. The click reads all of it again before it writes.
 - **It never reads as verified.** The history gets `done-anyway`, with why it wasn't verified, just before the move to
   Done, both by the user. The ladder leaves Verified empty below Accepted. That is an exception to ADR 0054, in which a
-  step reaches every step below it, and it also holds while the story waits for the user.
+  step reaches every step below it, and it also holds while the story waits for the user, as for any story or bug in
+  review that isn't Verified (BUG-140, ADR 0054).
 - **A later pass still counts.** Featra goes on asking CI about the merged commit, less and less often. Once it passes,
   the story is Verified, and the card no longer mentions the decision; the history keeps it.
 - **The write goes where the card is**: the checkout of the feature's branch, or a commit of the card alone when that

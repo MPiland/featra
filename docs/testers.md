@@ -45,7 +45,6 @@ shows. On a Mac, download it from the Releases page. Coming from 0.1.0, install 
   open in it, your Accept can be lost. Accept the story again once the folder is gone.
 - If you delete the folder where a feature's branch is checked out, stories that merge on their own wait without saying
   why. Bring the folder back and they go on.
-- A story in review can show Verified while its checks failed or are still running. The line below it is right.
 - On macOS the mic's Dictation start isn't verified on a real Mac yet. If nothing happens, check that Dictation is on
   in Keyboard settings and tell us.
 

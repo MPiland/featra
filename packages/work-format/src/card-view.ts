@@ -3,7 +3,7 @@
  * moves the rules allow. Pure: built from the owner copies the server resolved.
  */
 import { acceptedUnverified, acceptsOnBranch, awaitingAcceptance, sendBackRefusal } from "./acceptance.ts";
-import { doneAnywayWhy, unverifiedStory } from "./done-anyway.ts";
+import { unverifiedStory, verifiedFacts } from "./done-anyway.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
 import { notMergedOf } from "./auto-merge.ts";
@@ -17,7 +17,6 @@ import { notStartableReason } from "./card-start.ts";
 import { evidenceState } from "./evidence.ts";
 import { acStanding, evidenceGaps, evidenceLadder } from "./evidence-ladder.ts";
 import { PR_STAGE_COPY, prBesideStage } from "./pr-stage.ts";
-import { stageTone } from "./work-tones.ts";
 import { locationLabel, sameLocation } from "./ownership.ts";
 import { provenRuns } from "./proof-run.ts";
 import type { OwnedCard } from "./owner-copies.ts";
@@ -102,22 +101,18 @@ export function buildCardView(
   const marks = { reported: ev.reported, verified: ev.verified, proven: ev.proven, accepted: ev.accepted };
   const proofs = card.acs.map((_, i) => proof(i));
   const awaiting = awaitingAcceptance(card, ctx.config);
-  const inReview = stageTone(card.status, ctx.config) === "review";
   const runs = provenRuns(card);
   const draftChat = card.type === "feature" && needsReview(card) ? draftedBy(card) : null;
   const readOnly = readOnlyReason(owned, checkedOut, ctx.config.baseBranch);
   const canSendBack = readOnly === null && sendBackRefusal(card, card.id, ctx.config) === null;
   const onBranch = awaiting && readOnly !== null && acceptsOnBranch(owned);
   const gaps = evidenceGaps({
-    type: card.type,
-    inReview,
-    marks,
+    ...verifiedFacts(card, ctx.config),
     proofs,
     checks,
     prState,
     hasPr: card.pr !== null,
     awaiting,
-    doneAnyway: doneAnywayWhy(card, ctx.config),
     canSendBack,
     readOnly: readOnly !== null,
     // A bug's checks run, and its Accept is made, on its branch wherever it is (STORY-98, STORY-100); so is a merged

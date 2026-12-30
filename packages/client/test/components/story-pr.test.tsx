@@ -6,7 +6,8 @@
  */
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Card, CardPr } from "@featra/work-format";
+import { provenEvent, recordEvidence, type Card, type CardPr } from "@featra/work-format";
+import { EVIDENCE_COPY } from "../../src/card-evidence.ts";
 import { PROJECT, findWorkList, renderApp, findCard } from "../harness.tsx";
 import { cardOf, LEGACY_PR, PLAN } from "../work-fixtures.ts";
 
@@ -105,6 +106,34 @@ describe("why the story's branch wasn't sent to the PR it has (BUG-117)", () => 
     const { section } = await openCard(URL, { ...OPEN_FAILING, note });
     expect(within(section).getByRole("link", { name: "#14" })).toBeTruthy();
     expect(within(section).getByText(note)).toBeTruthy();
+  });
+});
+
+describe("Verified on a proven story whose PR's checks failed (BUG-140)", () => {
+  it("is empty on its card and its Work row, as the line below the steps says", async () => {
+    const at = "2026-11-03T00:00:00Z";
+    const provenCards = cards(URL).map((c) =>
+      c.id === STORY
+        ? recordEvidence(
+            { ...c, acs: [{ text: "It opens", done: true, test: "test/a.test.ts" }] },
+            provenEvent(1),
+            "system",
+            at,
+          )
+        : c,
+    );
+    const app = renderApp({ cards: { [PROJECT.dir]: provenCards }, cardPrs: { [STORY]: OPEN_FAILING } });
+    await findWorkList();
+    await app.user.click(screen.getByRole("button", { name: "Cards and the feature list" }));
+    const open = screen.getByRole("button", { name: "Open a folder" });
+    const pips = open.closest('[role="row"]')!.querySelector<HTMLElement>(".ladder-pips")!;
+    expect(pips.dataset.tip).toBe(EVIDENCE_COPY.rowTip("proven", 1, 1, true));
+    expect(pips.textContent).not.toContain("Verified");
+    await app.user.click(open);
+    const pane = await findCard(`${STORY} card`);
+    const steps = within(within(pane).getByRole("list", { name: EVIDENCE_COPY.ladder })).getAllByRole("listitem");
+    expect(steps.map((s) => s.textContent)).toEqual(["Reported: yes", "Verified: no", "Proven: yes", "Accepted: no"]);
+    expect(missing(pane).textContent).toContain("Not verified: the PR's checks failed.");
   });
 });
 

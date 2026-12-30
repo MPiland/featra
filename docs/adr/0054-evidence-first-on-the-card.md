@@ -20,6 +20,20 @@ It also found the card's header weak: the title was body size, and the actions w
   - The ladder is cumulative: the level is the highest step whose mark is set (Reported, Verified, Proven, Accepted),
     and every step up to it is held. A story Verified without an agent's report still reaches Reported: a step higher
     up says more than the one below, and a ladder with a gap would read as a contradiction.
+  - Verified is the exception (BUG-140, decided by the user on 2026-12-29): it is empty whenever the card says "Not
+    verified" below the steps, though a higher step is held (`EvidenceLadder.unverified`). Proven keeps its tick, as its
+    tests did pass.
+    - One rule, `saysNotVerified`, decides both the sentence and the empty step, so they can't disagree: a story or bug
+      in review without the Verified mark, or a story marked done anyway (ADR 0076).
+    - The reason doesn't matter: checks that failed, run, haven't run or weren't read yet, on GitHub or on this
+      computer, or no PR. Nor does the merge.
+    - It takes only the card, so the Work row follows it without knowing the PR or the checks.
+    - Where the card says nothing of Verified (in progress, or Done as usual), the ladder is cumulative as above.
+    - In a project whose only active stage is the last one before Done (Todo, Doing, Done), a story counts as in review
+      only once it is accepted and merged; its card then says what it waits for (`verifiedFacts`).
+    - A known limit there: until the merge, a story in Doing with every criterion proven and failed PR checks shows
+      Verified as reached, without the sentence. Doing is also where a story is built, so it can't be told from one in
+      progress.
   - The ladder carries the proven count: criteria whose linked test passed, of all criteria.
   - `CardView.ladder` and `StoryRow.ladder` carry it. The client draws it and never works it out.
 - **A criterion's standing** (`acStanding`) is one of:
