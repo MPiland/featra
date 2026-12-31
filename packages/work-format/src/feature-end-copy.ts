@@ -13,6 +13,8 @@ export interface FeatureMergeState {
   landed?: true;
   /** Not by a PR: someone brought its branch to the base by hand (BUG-139). */
   byHand?: true;
+  /** It is merged and Done, and its card is in progress only on its branch, still open; `blocked` says so (BUG-147). */
+  merged?: true;
   /**
    * Its base only seems to have reverted it, and Create PR can't bring it back (BUG-124): Approve records the Accept
    * alone, which setting the card to Done needs, on this branch.
@@ -32,7 +34,10 @@ export interface FeatureApproval {
   step: ApprovalStep;
   /** Nothing stops the step's button now. */
   ready: boolean;
-  /** Why the button is off, in the order ADR 0037 gives (unfinished stories first); null when it is on. */
+  /**
+   * Why the button is off, in the order ADR 0037 gives (unfinished stories first); null when it is on. For `merged`, what
+   * is left to do, if anything (BUG-147).
+   */
   reason: string | null;
   /** The branch it merges into: the project's base branch. */
   base: string;

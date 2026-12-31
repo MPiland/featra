@@ -46,7 +46,8 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   it off at the next try once the files are back; with auto-merge off, the story held or its session working, it stays
   until then. Right after a wait for the folder, other uncommitted changes wait for one more try too, as the last file
   may be half written. (Amended 2026-12-29, BUG-127.) A try refused before it looked at the folder, as by a Stop, changes
-  none of this: the wait goes on and the card keeps what it says, until a try has seen every file there.
+  none of this: the wait goes on and the card keeps what it says, until a try has seen every file there. Nor does a hold
+  by the user, though a held story isn't tried (amended 2026-12-30, BUG-141).
 - **Merge, by hand.** Merge is offered in the story's card pane, Work row and session when it is Verified, from
   review on (or Done), with a live worktree, and not merged yet. The Dev Lead can only ask with `request_merge`: an
   approval card in its chat and the Inbox, with Merge and Decline. The call answers once the user is asked. How it ends
@@ -92,7 +93,12 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   feature's folder is missing, auto-merge reads its card as last committed on its branch, and tries its stories only if it
   is active there. A try asks for the story's PR first: one merged already is settled as merged. Any other waits for the
   folder. The Dev Lead is told once that a story merged at a commit, also over restarts, and again only when something else
-  is left behind. A PR that was merged before the try is told as merged on GitHub, not on its own.
+  is left behind. A PR that was merged before the try is told as merged on GitHub, not on its own, unless Featra had asked
+  GitHub to merge it at that commit, also before a restart (amended 2026-12-30, BUG-143).
+- **An emptied feature folder is like a missing one.** (Added 2026-12-30, BUG-142.) When the folder is there but the
+  feature's card isn't, though the last commit has it, its stories are tried by that commit and wait. The Dev Lead is told
+  once which folder is missing files, and to ask the user to put them back. When the card in that commit can't be read
+  either, the notice names it too (BUG-143): the stories then wait, unless another copy has the feature done or cancelled.
 - **What was ready is kept over a restart.** (Amended 2026-12-28, BUG-123.) That a story was ready is in its card in its
   folder, usually not committed, so it can't be read while that folder is missing or in the middle of a rebase.
   Featra keeps the stories it last saw ready in `<dataDir>/auto-merge.json`, by `projectKey`: `id`, `into`, `head` and
@@ -101,9 +107,16 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   failed. A missing or damaged file means none. After a restart those stories are tried again, so the Dev Lead is told what they wait for. The file never
   lets a story merge: auto-merge's try reads the card and the commit then, and is refused unless the story would still
   merge on its own. A story goes from the file when it merges, stops being ready, was refused at that commit, or no
-  branch is at that commit any more; a project's stories go when it is removed from Featra. Two limits: each restart
-  while the folder is away tells the Dev Lead once more, and a story that stopped being ready while Featra was closed,
-  whose folder then went missing, is still named.
+  branch is at that commit any more; a project's stories go when it is removed from Featra. It also keeps
+  what the Dev Lead was told that a story waits for at a commit, so that is told once over restarts too, and whether Featra
+  asked GitHub to merge the story there (amended 2026-12-30, BUG-143). What was told of a story stays while the user holds
+  it. That Featra asked is forgotten when GitHub clearly refused. Two limits: a story that stopped being ready while Featra
+  was closed, whose folder then went missing, is still named, and when GitHub gave no clear answer (a lost connection, a
+  timeout, an error of its own, a merge already in progress) and the user then merges that commit by hand, it is told as merged on its own.
+- **A merge made here that Featra was closed in the middle of settles at the next start.** (Added 2026-12-31, BUG-137.)
+  The feature's branch has the story as merged then, while the story's folder and branch are still there. Auto-merge's
+  first look settles it, also when auto-merge is off: then it settles only what is merged already, merges nothing, and
+  tells the Dev Lead nothing. A story put on hold since stays until the user clicks Merge again.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send

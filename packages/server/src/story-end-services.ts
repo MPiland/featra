@@ -17,6 +17,7 @@ export interface StoryEndServicesDeps {
   scan: StoryMergeDeps["scan"];
   read: StoryMergeDeps["read"];
   observe: AutoMergeDeps["observe"];
+  fresh: AutoMergeDeps["fresh"];
   allowed: AutoMergeDeps["allowed"];
   now: () => Date;
   lane: CardLane;
@@ -58,6 +59,7 @@ export function createStoryEndServices(deps: StoryEndServicesDeps) {
   });
   const autoMerges = createAutoMerge({
     observe: deps.observe,
+    fresh: deps.fresh,
     allowed: deps.allowed,
     enabled: readAutoMerge(deps.dataDir),
     merge: merges.merge,

@@ -104,4 +104,20 @@ describe("a scan of a watched project after a branch moved unheard", () => {
       watches.close();
     }
   });
+
+  it("reads git once more when asked to, also after a move nobody reported, and never for a folder not watched", async () => {
+    const watches = createWorkWatches(counted, () => {}, silentWatch);
+    await watches.fresh(repo.main);
+    const { stop } = await watches.watch(repo.main, () => {});
+    try {
+      const reads = gitReads;
+      commitUnheard("more work");
+      await watches.fresh(repo.main);
+      expect(headOf(await watches.scan(repo.main))).toBe(tipOf());
+      expect(gitReads).toBe(reads + 1);
+    } finally {
+      stop();
+      watches.close();
+    }
+  });
 });

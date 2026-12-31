@@ -107,3 +107,5 @@ export function createMergeRetry(timers: Timers, again: (dir: string) => void) {
     },
   };
 }
+
+export type MergeRetry = ReturnType<typeof createMergeRetry>;

@@ -18,6 +18,14 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - Mark done anyway no longer refuses a merged story whose folder is still there, or asks you to remove the folder first. When it can't finish, it says why.
 - When someone brought a finished feature to main by hand, without a pull request, its review screen stayed on "Checking…". It now says that main already has its commits and asks you to check that its work is still there. One click then marks it Done. That click is also needed when you had accepted the feature before.
 - When a feature was brought to main by hand and then taken out again, a later change on main to one of its files, such as the changelog, could still make it Done. Featra now goes on saying that main seems to have reverted it, as long as main's files show that. Without a pull request, it never marks such a feature Done by itself.
+- When your computer lost track of a file change, a story that was ready to merge on its own could wait until something else changed. Featra now checks again by itself while a story waits.
+- If you closed Featra while it was waiting for GitHub, for example during a merge, closing could hang. It now stops there, and finishes a merge that GitHub made when you start it again.
+- If you held a story while its folder was missing files, and released the hold when a file was only half back, automatic merging ended for that story. Featra now keeps waiting and merges the story once its files are whole.
+- When everything in a feature's folder was deleted but the folder itself was still there, its stories waited to merge and nobody was told. The Dev Lead is now told once which files to ask you for, and the stories merge once they're back. The same goes for a missing folder whose feature card can't be read.
+- After a restart, the Dev Lead could be told that a story was merged on GitHub when Featra had merged it on its own, or be told again about a folder it already knew was missing.
+- When a feature was Done on main but its branch was still open in the project, its review screen stayed on "Checking…". It now says that the feature is merged, and to switch the project to main. When the branch is open in another folder, it names that folder and says what to do there.
+- A feature that someone had already brought to main on GitHub by hand still offered Create PR, which then failed. It no longer does.
+- When only your computer's main had a finished feature, Create PR opened the pull request but then showed an error and didn't save it on the card. It now does.
 
 ## [0.2.0-alpha.2] - 2026-12-30
 

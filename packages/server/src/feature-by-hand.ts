@@ -13,6 +13,8 @@ import { cardAt } from "./merge-settle.ts";
 export interface ByHand {
   /** The remote the base is on too, while GitHub is usable. */
   remote: GithubRemote | null;
+  /** The base on GitHub has it too: a PR would have nothing in it (BUG-151). */
+  onRemote?: true;
   waits: Partial<Pick<FeatureMergeFacts, "github" | "doneOnGithub" | "remoteAhead">>;
 }
 
@@ -48,10 +50,20 @@ export async function byHandOf(
   const fetched = await git.fetchTip(top, remote.name, base);
   if (!fetched || !(await has(fetched))) return onHere && !card.pr ? { remote, waits: await ahead() } : null;
   const status = await statusIn(fetched);
-  if (status === "done") return { remote, waits: { doneOnGithub: true } };
-  return status === "active" ? { remote, waits: await ahead() } : null;
+  if (status === "done") return { remote, onRemote: true, waits: { doneOnGithub: true } };
+  return status === "active" ? { remote, onRemote: true, waits: await ahead() } : null;
 
   async function ahead(): Promise<ByHand["waits"]> {
     return remote && (await aheadOn(git, look, remote)) ? { remoteAhead: true } : {};
   }
+}
+
+/** Whether GitHub's base is known not to have feature `look`'s work: Create PR is how it gets there (BUG-151). */
+export async function onlyHereOf(git: MergeGit, dir: string, look: FeatureLook, gitCommand?: string): Promise<boolean> {
+  const { top, base, tip } = look;
+  const remote = await githubRemote(dir, gitCommand);
+  if (!remote) return false;
+  const there =
+    (await git.fetchTip(top, remote.name, base)) ?? (await git.commitOf(top, `refs/remotes/${remote.name}/${base}`));
+  return there !== null && !(await git.isAncestor(top, tip, there));
 }

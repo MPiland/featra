@@ -15,7 +15,8 @@ export interface FeatureEndActions {
  * main is the retry, with the same reasons. A PR merged on GitHub that the click finishes says so in the reason's place.
  * One that main only seems to have reverted takes the Accept alone, and then says how it gets Done (BUG-124).
  * Both are the user's own action, with no confirmation. A failure shows in one sentence; once merged, the screen says
- * so, with what stays to do. `children` ("Not yet", STORY-71) sit beside the button until the feature is merged.
+ * so, with what stays to do: said by the click, or with the approval while its branch is still open (BUG-147).
+ * `children` ("Not yet", STORY-71) sit beside the button until the feature is merged.
  */
 export function FeatureEnd({
   id,
@@ -38,7 +39,9 @@ export function FeatureEnd({
   };
   if (!approval) return null;
   const { step, base } = approval;
-  const reason = step !== "merged" && !action.busy ? (approval.reason ?? approval.note ?? null) : null;
+  const reason = !action.busy ? (approval.reason ?? approval.note ?? null) : null;
+  // The approval may say the same, once Featra has read the feature again.
+  const left = remains.filter((note) => note !== reason);
   const approving = step === "approve";
   const busy = approval.acceptOnly ? FEATURE_END_COPY.approving : FEATURE_END_COPY.merging;
   return (
@@ -69,7 +72,7 @@ export function FeatureEnd({
           {action.error}
         </span>
       )}
-      {remains.length > 0 && <span className="meta rv-remains">{remains.join(" ")}</span>}
+      {left.length > 0 && <span className="meta rv-remains">{left.join(" ")}</span>}
     </div>
   );
 }

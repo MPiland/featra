@@ -61,8 +61,9 @@ export const landingFacts = (
 });
 
 /** Facts of a feature whose base got its branch by hand (BUG-139): the click only marks it Done, once nothing it waits on is left. */
-export const byHandFacts = (look: FeatureLook, { waits }: ByHand): FeatureMergeFacts => ({
+export const byHandFacts = (look: FeatureLook, { waits, onRemote }: ByHand): FeatureMergeFacts => ({
   ...landingFacts(look, { pr: "landed" }),
   byHand: true,
+  ...(onRemote ? { onRemote } : {}),
   ...waits,
 });

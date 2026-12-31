@@ -20,6 +20,7 @@ export const REFUSED_COPY = {
   rule: "A rule on GitHub refused the branch. Check the repository's rules, then try again.",
   hook: "A git hook in the project stopped it. Run the hook yourself to see why.",
   newer: "The branch on GitHub has commits that the one here doesn't. Bring them in, then try again.",
+  nothing: "There is nothing left to merge on its branch.",
   noAnswer: "The GitHub CLI (gh) didn't answer. Check your connection, then try again.",
   other: "Git or GitHub refused it. To see why, use Help > Troubleshooting > Show Logs.",
 } as const;

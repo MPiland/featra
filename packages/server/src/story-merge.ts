@@ -30,7 +30,7 @@ import { ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { CheckSettings } from "./check-settings.ts";
-import { FolderMissing } from "./folder-missing.ts";
+import { featureFolderWait, folderWithoutCard } from "./feature-folder.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { mergePr, prMergeable } from "./github-merge.ts";
 import { readPrAt, type FoundPr, type GithubPrDeps } from "./github-prs.ts";
@@ -78,14 +78,18 @@ export interface StoryMergeDeps extends GithubPrDeps {
 }
 
 /**
- * How a merge is asked for: `auto` is auto-merge's own try (STORY-59), which a held story refuses (STORY-61). `whole` is
+ * How a merge is asked for: `auto` is auto-merge's own try (STORY-59), which a held story refuses (STORY-61). `landed`
+ * only settles a story that is merged already, and merges none (BUG-137). `whole` is
  * called once the merge has seen that the story's folder has every file of its commit (BUG-127),
- * `before` when GitHub had merged the story's PR before this merge asked (BUG-126).
+ * `before` when GitHub had merged the story's PR before this merge asked (BUG-126), and `asking` right before this merge
+ * asks GitHub to, then with false when GitHub refused, so nothing merged by that (BUG-143).
  */
 export interface MergeOptions {
   auto?: boolean;
+  landed?: boolean;
   whole?: () => void;
   before?: () => void;
+  asking?: (asked: boolean) => Promise<void>;
 }
 
 /** How an attempt ended: merged into `into` (through `remote` on GitHub), or stopped on the conflicting `files`. */
@@ -108,8 +112,8 @@ interface Ready {
   root: string;
   into: string;
   tip: string;
-  /** Its feature's folder, when auto-merge tries it while that is missing: it waits, unless it is merged already (BUG-126). */
-  away: string | undefined;
+  /** Why it doesn't merge unless it is merged already: its feature's folder is away (BUG-126), or it is only to settle. */
+  stop: ApiError | null;
 }
 
 export function createStoryMerge(deps: StoryMergeDeps) {
@@ -120,7 +124,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const { settle } = createMergeSettle({ scan: scanDir, read: readDir, now, lane, chats, git, write, log });
   const ending = deps.ending ?? createStoryEnding();
 
-  async function ready(dir: string, id: string, { auto = false, whole }: MergeOptions): Promise<Ready> {
+  async function ready(dir: string, id: string, { auto = false, whole, ...options }: MergeOptions): Promise<Ready> {
     const scan = await readDir(dir);
     const found = ownedIn(scan, id);
     const config = scan?.collected.config;
@@ -149,8 +153,10 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (dirty.length > 0) throw new StoryRefusal(MERGE_MESSAGES.dirty(id, dirty), "dirty");
     // Tried as it was before its folder was away (BUG-123): it merges on its own only if it still would.
     if (auto && !readyOf(scan).stories.some((s) => s.id === id)) throw new ApiError(MERGE_MESSAGES.notOnItsOwn(id));
-    const away = auto && card.parent ? scan.away.get(card.parent) : undefined;
-    return { card, config, top, path, root: found.root, into, tip, away };
+    const lost = auto ? folderWithoutCard(scan, into, card.parent) : null;
+    const stop =
+      (lost && featureFolderWait(lost)) ?? (options.landed ? new ApiError(MERGE_MESSAGES.notLanded(id)) : null);
+    return { card, config, top, path, root: found.root, into, tip, stop };
   }
 
   /** Has the PR state of story `id` read again soon. */
@@ -176,7 +182,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       // Merged already, and only not settled, as the project couldn't be read then (BUG-115): no second merge commit.
       const there = (await git.isAncestor(r.top, r.tip, old)) ? await cardOn(git, r.top, r.into, r.path) : null;
       if (there && isMerged(there)) return { kind: "merged", into: r.into, remote: null };
-      if (r.away !== undefined) throw new FolderMissing(r.away);
+      if (r.stop) throw r.stop;
       const text = serializeCard(mergedStory(r.card, r.into, "system", toIso(now())));
       const message = mergeCommitMessage(r.card);
       const made = await git.mergeCommit(r.top, { parents: [old, r.tip], path: r.path, text, message });
@@ -223,7 +229,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       options.before?.();
       return landed(r, id, pr, remote);
     }
-    if (r.away !== undefined) throw new FolderMissing(r.away);
+    if (r.stop) throw r.stop;
     const stops = prStops(id, pr, r.into);
     if (stops) throw stops;
     if (pr.head === null) throw waits("prUnread", id);
@@ -238,10 +244,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
       if (checksUnread(read)) throw waits("unread", id);
       if (prCiOutcome(read).passed !== true) throw new ApiError(MERGE_MESSAGES.stale(id));
     }
-    const outcome =
-      (await prMergeable(dir, pr.url, deps)) === "CONFLICTING"
-        ? { conflict: true as const }
-        : await mergePr(dir, pr.url, r.tip, deps);
+    const conflicts = (await prMergeable(dir, pr.url, deps)) === "CONFLICTING";
+    if (!conflicts) await options.asking?.(true);
+    const outcome = conflicts ? { conflict: true as const } : await mergePr(dir, pr.url, r.tip, deps);
     if (outcome === null) {
       // Read again, as its base may have been changed since. Where it went is then shown soon, not at the next poll.
       const after = await readPrAt(dir, pr.url, deps);
@@ -250,6 +255,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
         throw err;
       });
     }
+    if (!conflicts && ("conflict" in outcome || outcome.unmerged)) await options.asking?.(false);
     if ("error" in outcome)
       throw outcome.refused ? new StoryRefusal(outcome.error, "github", outcome.reason) : new ApiError(outcome.error);
     const files = await conflictsOnGithub(r.top, remote.name, r.into, r.tip);

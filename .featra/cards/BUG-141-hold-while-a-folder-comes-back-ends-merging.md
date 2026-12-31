@@ -38,9 +38,9 @@ To reproduce, with a story that can merge on its own:
 
 ## Acceptance criteria
 
-- [ ] Holding and releasing a story, at the same commit, doesn't make Featra forget that it waits for the folder
-- [ ] The story merges on its own once its files are whole again
-- [ ] A regression test fails before the fix
+- [x] Holding and releasing a story, at the same commit, doesn't make Featra forget that it waits for the folder
+- [x] The story merges on its own once its files are whole again
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -48,3 +48,6 @@ To reproduce, with a story that can merge on its own:
 
 - Found by the review of PR #207 (BUG-127). It is older than that PR.
 - In `auto-merge.ts`, `consider` drops the wait (`waits.only`) once a held story is no longer picked.
+- Fixed so: a story that only the user's hold keeps from merging still waits for what it waited for. One moved back to
+  work is forgotten, as before.
+- Tests: `auto-merge-held-away.test.ts`.

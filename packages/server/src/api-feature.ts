@@ -8,7 +8,7 @@ import { sendBackParams, UAT_MESSAGES, uatFeedbackParams, uatResultParams } from
 import { ApiError } from "./api-error.ts";
 import type { ChangesService } from "./feature-changes.ts";
 import type { FeatureEnd } from "./feature-end.ts";
-import { AcceptOnly } from "./feature-merge.ts";
+import { AcceptOnly } from "./feature-merge-notes.ts";
 import type { UatService } from "./uat-service.ts";
 
 export interface FeatureApiDeps {

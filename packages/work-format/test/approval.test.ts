@@ -221,6 +221,15 @@ describe("a PR merged on GitHub at the branch's commit before Approve (review it
     );
   });
 
+  it("says that it merged, and what stays to do, while its card is in progress on its open branch (BUG-147)", () => {
+    const blocked = "feature/1-ship is still open in the project, so its cards stay there. Switch the project to main.";
+    for (const cards of [ready(), accepted(), [...ready(), doing("STORY-2")]]) {
+      const approval = featureApprovalOf(cards[0] as Card, cards, config, { mergeable: false, blocked, merged: true });
+      expect(approval).toEqual({ step: "merged", ready: false, reason: blocked, base: "main" });
+      expect(normalizeFeatureApproval(approval)).toEqual(approval);
+    }
+  });
+
   it("says Featra finishes it once accepted, with Merge to main on as the retry", () => {
     expect(approvalOf(accepted(), { pr: "landed" })).toEqual({
       step: "merge",

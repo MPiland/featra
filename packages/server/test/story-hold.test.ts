@@ -37,6 +37,7 @@ const recorded: string[] = [];
 function autoMerge(merge = m.merges.merge, enabled = readAutoMerge(undefined)): AutoMerge {
   const auto = createAutoMerge({
     observe: w.watches.observe,
+    fresh: w.watches.fresh,
     allowed: w.allowed,
     enabled,
     merge,

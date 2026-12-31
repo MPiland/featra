@@ -36,6 +36,8 @@ export const MERGE_MESSAGES = {
   /** Knowledge changes wait for review (STORY-98): Accept writes them on the story's branch, so it merges after. */
   knowledgeWaits: (id: string) => `${id} has knowledge changes to review. Accept it first.`,
   merging: (id: string) => `${id} is already merging.`,
+  /** Only a merge made already was to be settled, and the story has more than that. */
+  notLanded: (id: string) => `Not all of ${id} is merged.`,
   /** A message or Resume asked while the story merges: its session is about to end. */
   busy: (id: string) => `${id} is merging. Try again once it's done.`,
   oldGit: "Merging needs git 2.38 or later.",

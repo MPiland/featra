@@ -128,6 +128,10 @@ export interface FakeGhState {
   viewStartDelayMs?: number;
   /** How long each `gh api` call takes to answer, as on a loaded CI runner (PR #140). */
   apiDelayMs?: number;
+  /** A call whose arguments have `call` in them is recorded, and answered once `file` is gone (BUG-137). */
+  hold?: { call: string; file: string };
+  /** Refuses a PR with no commits in it, as GitHub does (BUG-151); not by default, as many a test's story has none. */
+  refusesEmpty?: true;
   /** The repo's workflow runs (STORY-57). */
   runs?: FakeRun[];
   /** When set, downloading an artifact fails with this message. */

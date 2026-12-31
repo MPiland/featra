@@ -95,7 +95,7 @@ export function createServices({
   // One lane for every card write: a draft that allocates IDs and a card edit never interleave (ADR 0002).
   const lane = createCardLane();
   // How the services that reach GitHub run git and `gh`.
-  const gh = { gitCommand, ghCommand, ghTimeoutMs };
+  const gh = { gitCommand, ghCommand, ghTimeoutMs, ended: watches.closed };
   // The scan after a write: null when it fails, which is logged, as what was written stands (BUG-115).
   const rescan = (dir: string) =>
     watches.scan(dir).catch((err: unknown) => {
@@ -162,6 +162,7 @@ export function createServices({
   const ends = createStoryEndServices({
     ...at,
     observe: watches.observe,
+    fresh: watches.fresh,
     allowed,
     log,
     dataDir,

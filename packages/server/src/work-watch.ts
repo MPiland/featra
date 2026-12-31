@@ -38,11 +38,15 @@ export interface WorkWatches {
   read: (dir: string) => Promise<Scan | null>;
   /** The last good scan of a watched `dir`, after any in flight, scanning nothing (STORY-72); else a full scan. */
   shown: (dir: string) => Promise<Scan | null>;
+  /** Scans a watched `dir` with git read again, also when nothing reported a change there (BUG-129); else nothing. */
+  fresh: (dir: string) => Promise<void>;
   /**
    * Something a pick reads besides the scan changed (STORY-69): every listener of `dir` hears its last scan again, with
    * no new scan, after any scan in flight. Nothing for a folder nobody watches.
    */
   repush: (dir: string) => void;
+  /** Whether `close` was called. From then on `scan` and `shown` answer null and `read` refuses, scanning nothing (BUG-137). */
+  closed: () => boolean;
   close: () => void;
 }
 
@@ -51,6 +55,7 @@ export const SETTLE_MS = 50;
 
 /** What the user is told when a project couldn't be read, before why. */
 const CARDS_UNREAD = "Can't read the project's cards.";
+const CLOSING = new Error("Featra is closing.");
 
 /** `err`, which a scan failed with, as an action is refused with it: plain words, and the system's own for the log. */
 function unread(err: unknown): never {
@@ -112,6 +117,7 @@ export function createWorkWatches(
   recursive = RECURSIVE,
 ): WorkWatches {
   const entries = new Map<string, Entry>();
+  let closed = false;
 
   const { rewatch, watchGit } = watchTargets<Entry>(watchFolder, (e) => trigger(e), recursive);
 
@@ -247,6 +253,13 @@ export function createWorkWatches(
     };
   };
 
+  /** What an action decides on: a scan from now, failed once closed, also while it ran: the next would open the index again. */
+  const scanned = async (dir: string): Promise<Pick<Outcome, "scan" | "failed">> => {
+    const e = entries.get(dir);
+    const out = closed ? null : e ? await run(e) : { scan: await scanner.scan(dir), failed: null };
+    return closed || !out ? { scan: null, failed: { err: CLOSING } } : out;
+  };
+
   return {
     async watch(dir, listener) {
       const { value, stop } = await observe(dir, (_scan, list) => list, listener);
@@ -254,21 +267,23 @@ export function createWorkWatches(
     },
     observe,
     async scan(dir) {
-      const e = entries.get(dir);
-      if (!e) return scanner.scan(dir);
+      const out = await scanned(dir);
       // An action needs the cards as they are now: the last good scan kept for display won't do.
-      const out = await run(e);
       return out.failed ? null : out.scan;
     },
     async read(dir) {
-      const e = entries.get(dir);
-      if (!e) return scanner.scan(dir).catch(unread);
-      const out = await run(e);
+      const out = await scanned(dir).catch(unread);
       return out.failed ? unread(out.failed.err) : out.scan;
     },
-    shown(dir) {
+    async shown(dir) {
       const e = entries.get(dir);
-      return e ? e.queue.then(() => e.last) : scanner.scan(dir);
+      return closed ? null : e ? e.queue.then(() => e.last) : scanner.scan(dir);
+    },
+    async fresh(dir) {
+      const e = entries.get(dir);
+      if (!e) return;
+      e.gitChanged = true;
+      await run(e);
     },
     repush(dir) {
       const e = entries.get(dir);
@@ -279,7 +294,9 @@ export function createWorkWatches(
       };
       e.queue = e.queue.then(hear);
     },
+    closed: () => closed,
     close() {
+      closed = true;
       stopHearing();
       for (const e of entries.values()) end(e);
     },

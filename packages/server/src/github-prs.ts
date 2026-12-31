@@ -27,6 +27,8 @@ export interface GithubPrDeps {
   ghTimeoutMs?: number;
   /** Told what is wrong with a `gh` command, when that changes (BUG-88). */
   log?: (message: string) => void;
+  /** Whether Featra has closed: then `gh` is asked nothing more (BUG-137). */
+  ended?: () => boolean;
 }
 
 export type FoundPr = ReadPr;
@@ -70,6 +72,7 @@ export const ghOptions = (deps: GithubPrDeps): GhOptions => ({
   gh: deps.ghCommand,
   timeoutMs: deps.ghTimeoutMs,
   log: deps.log,
+  ended: deps.ended,
 });
 
 /** What git at `dir` answers to `args`; null when it says no. */
@@ -281,16 +284,24 @@ function errorsIn(body: string): string {
   }
 }
 
-/** Opens a PR from `head` into `base`; the PR, or why it couldn't. */
+/**
+ * Opens a PR from `head` into `base`; the PR, or why it couldn't. `empty` says why when `base` has every commit of
+ * `head`: GitHub says that only in its answer, not in the line that `gh` prints (BUG-151).
+ */
 export async function createPr(
   dir: string,
   pr: { base: string; head: string; title: string; body: string },
   deps: GithubPrDeps = {},
+  empty?: string,
 ): Promise<FoundPr | string> {
   const args = ["api", "repos/{owner}/{repo}/pulls", "--method", "POST", "--input", "-"];
   const r = await runGh(dir, args, { ...ghOptions(deps), input: JSON.stringify(pr) });
   if (!r) return `${PR_NOTES.open}. ${REFUSED_COPY.noAnswer}`;
-  if (r.code !== 0) return refusedNote(PR_NOTES.open, r.stderr || r.stdout, pr.head, deps.log, errorsIn(r.stdout));
+  if (r.code !== 0) {
+    const errors = errorsIn(r.stdout);
+    const note = refusedNote(PR_NOTES.open, r.stderr || r.stdout, pr.head, deps.log, errors);
+    return empty && /^No commits between /m.test(errors) ? `${PR_NOTES.open}. ${empty}` : note;
+  }
   try {
     return readPr(JSON.parse(r.stdout)) ?? `${PR_NOTES.open}.`;
   } catch {

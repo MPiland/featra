@@ -34,6 +34,11 @@ if (slowStart && args[0] === "pr" && args[1] === "view") {
 const apiDelay = JSON.parse(fs.readFileSync(statePath, "utf8")).apiDelayMs;
 if (apiDelay && args[0] === "api") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, apiDelay);
 fs.appendFileSync(`${statePath}.calls`, `${JSON.stringify({ args, input })}\n`);
+// A call that GitHub answers only once the test removes `hold.file` (BUG-137).
+const { hold } = JSON.parse(fs.readFileSync(statePath, "utf8"));
+if (hold && args.join(" ").includes(hold.call)) {
+  while (fs.existsSync(hold.file)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+}
 /** Whether this call is at or past call `from` of its command, counted from 1 (BUG-88). */
 const reached = (from) =>
   from !== undefined &&
@@ -245,6 +250,15 @@ if (first === "--version") {
   const same = (p) => p.head === body.head && p.base === body.base && p.state === "OPEN" && !p.headOwner;
   if (state.prs.some(same)) {
     fail(`gh: A pull request already exists for ${OWNER}:${body.head}. (HTTP 422)`);
+  }
+  // GitHub opens no PR for a branch with nothing that its base lacks (`refusesEmpty`); gh prints the body, then its message.
+  const [from, into] = [tipOf(body.head), tipOf(body.base)];
+  if (state.refusesEmpty && from && into && remoteGit("merge-base", "--is-ancestor", from, into).code === 0) {
+    const errors = [
+      { resource: "PullRequest", code: "custom", message: `No commits between ${body.base} and ${body.head}` },
+    ];
+    fs.writeSync(1, JSON.stringify({ message: "Validation Failed", errors, status: "422" }));
+    fail("gh: Validation Failed (HTTP 422)");
   }
   const number = state.next++;
   const pr = { number, url: `https://github.com/${OWNER}/${REPO}/pull/${number}`, state: "OPEN", ...body };

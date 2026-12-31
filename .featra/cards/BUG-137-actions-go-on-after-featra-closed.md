@@ -29,9 +29,9 @@ meanwhile. That read opens the project's index again, so closing Featra can hang
 
 ## Acceptance criteria
 
-- [ ] Once Featra closed, an action that waited for GitHub reads and writes nothing more, unless GitHub already did its part
-- [ ] A merge that GitHub made is still settled, at the latest when Featra starts again
-- [ ] A regression test fails before the fix
+- [x] Once Featra closed, an action that waited for GitHub reads and writes nothing more, unless GitHub already did its part
+- [x] A merge that GitHub made is still settled, at the latest when Featra starts again
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -42,3 +42,10 @@ meanwhile. That read opens the project's index again, so closing Featra can hang
 - **Seen elsewhere:** the same in the read of the features' PRs made a test hang about once in 20 runs. That one
   (`feature-refresh.ts`) and Mark done anyway (`mark-done.ts`) are fixed, and show how.
 - Found while fixing BUG-135, and older than it. Planned after 0.2.0-alpha.2.
+- Reproduced: git was started again after closing, for a merge, an abandon and the feature's merge.
+- Fixed in one place, not per action: once closed, `work-watch.ts` scans nothing and `gh-run.ts` starts no `gh`. Every
+  action reads the project again after it asked GitHub, so it stops there. The PR reads at the next start settle a merge
+  that GitHub made.
+- A merge made on this computer that closing cut off stayed unsettled when auto-merge was off. Auto-merge's first look now
+  settles it, and merges nothing else.
+- Tests: `close-github-wait.test.ts`, `close-local-merge.test.ts`.

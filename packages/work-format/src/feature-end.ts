@@ -122,6 +122,8 @@ export interface FeatureMergeFacts {
   revert?: { seems: boolean; create: boolean; undone?: true };
   /** A `landed` one that the base got by hand, without a PR (BUG-139). */
   byHand?: true;
+  /** The base on GitHub has it by hand too, so a PR would have nothing in it (BUG-151). */
+  onRemote?: true;
   /** One that the base got by hand is Done already on the base as GitHub has it: only the base here is behind. */
   doneOnGithub?: true;
   /** The other branch a `retargeted` PR goes into, or an `elsewhere` one was merged into. */
@@ -184,7 +186,8 @@ export const finishedFeature = (card: Card, cards: readonly Card[], config: Proj
  * the merge's own reasons in ADR 0037's order, or "Checking…" before the server's first read. A PR merged on GitHub at
  * the branch's commit, or a base that got it by hand, says so beside the button that finishes it. One the base only
  * seems to have reverted, and Create PR can't bring back, keeps Approve on, for the Accept that setting it to Done needs
- * (BUG-124); once accepted, it says so. Null for a feature not in progress nor merged.
+ * (BUG-124); once accepted, it says so. One that is Done while its branch is still open says that. Null for a feature
+ * not in progress nor merged.
  */
 export function featureApprovalOf(
   card: Card,
@@ -198,6 +201,7 @@ export function featureApprovalOf(
     return { step: "merged", ready: false, reason: null, base };
   }
   if (card.status !== "active") return null;
+  if (state?.merged) return { step: "merged", ready: false, reason: state.blocked, base };
   const m = FEATURE_END_MESSAGES;
   const step = evidenceState(card).accepted ? "merge" : "approve";
   const waits = featureItemsRefusal(card.id, cards, config) ?? (step === "approve" ? uatWait(card, config) : null);

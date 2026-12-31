@@ -28,7 +28,7 @@ import { createWatchApi } from "../src/api-watch.ts";
 import { createWorkApi } from "../src/api-work.ts";
 import { createCardLane } from "../src/card-lane.ts";
 import type { CopyActions } from "../src/copy-actions.ts";
-import { MERGE_NOTES } from "../src/feature-merge.ts";
+import { MERGE_NOTES } from "../src/feature-merge-notes.ts";
 import { createUat } from "../src/uat-service.ts";
 import { cardPath } from "./card-repo.ts";
 import { checkRun } from "./fake-gh.ts";

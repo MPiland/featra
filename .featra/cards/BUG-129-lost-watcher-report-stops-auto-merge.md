@@ -30,9 +30,9 @@ git gave, which is out of date.
 
 ## Acceptance criteria
 
-- [ ] After a lost report, a story that is ready merges on its own at one of the next timed tries, with no other change
-- [ ] A project where nothing changes doesn't make git work much more
-- [ ] A regression test fails before the fix
+- [x] After a lost report, a story that is ready merges on its own at one of the next timed tries, with no other change
+- [x] A project where nothing changes doesn't make git work much more
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -41,3 +41,7 @@ git gave, which is out of date.
 - **Where:** `packages/server/src/work-watch.ts`, about line 134; ADR 0016 says when git is asked again.
 - **Idea:** the retry timer asks git afresh.
 - Found by the review of PR #201.
+- Fixed so: each timed try reads git again (`fresh` in `work-watch.ts`). There is a timer only while a story waits, so an
+  idle project runs no extra git; the test counts the calls. A story that nothing is retrying still depends on the
+  system's reports.
+- Tests: `auto-merge-lost-report.test.ts`, `work-watch-git.test.ts`.

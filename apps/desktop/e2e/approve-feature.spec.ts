@@ -84,7 +84,9 @@ test("Approve a feature on its review screen: off until CI passes, then one clic
 
 /**
  * BUG-139: someone moved main up to FEAT-2's branch by hand and sent it to GitHub, with no PR. Approve says main has its
- * commits already and to check its work, and one click marks it Done: no PR opens and nothing merges.
+ * commits already and to check its work, and one click marks it Done: no PR opens and nothing merges. Create PR isn't
+ * offered, as a PR would have nothing in it (BUG-151). With its branch open in the project again, it says that it is merged
+ * and what stays to do (BUG-147).
  */
 test("Approve on a feature that main got by hand only marks it Done", async () => {
   const { app, page, repo, remote, gh, dispose } = await finishedFeature("openFeaturePrs: false\n");
@@ -101,6 +103,7 @@ test("Approve on a feature that main got by hand only marks it Done", async () =
     await expect(decision).toContainText(FEATURE_END_MESSAGES.onBase("main", "Approve"), { timeout: 30_000 });
     const approve = screen.getByRole("button", { name: "Approve FEAT-2" });
     await expect(approve).toBeEnabled();
+    await expect(screen.getByRole("button", { name: "Create PR" })).toHaveCount(0);
     await uxShot(page, "feat9-approve-by-hand", decision);
 
     await approve.click();
@@ -114,6 +117,16 @@ test("Approve on a feature that main got by hand only marks it Done", async () =
     expect(git(repo, "diff", "--name-only", tip, "main")).toBe(FEATURE_CARD);
     expect(git(remote, "rev-parse", "main")).toBe(tip);
     expect((await gh.load()).prs).toEqual([]);
+
+    git(repo, "checkout", "-q", FEATURE);
+    await expect(decision).toContainText(
+      `${FEATURE} is still open in the project, so its cards stay there. Switch the project to main.`,
+      { timeout: 30_000 },
+    );
+    await expect(screen.getByRole("status").filter({ hasText: "Merged to main" })).toBeVisible();
+    await expect(approve).toHaveCount(0);
+    await expect(screen.getByRole("button", { name: "Create PR" })).toHaveCount(0);
+    await uxShot(page, "feat9-approve-merged-still-open", decision);
     await app.close();
   } finally {
     await dispose();
