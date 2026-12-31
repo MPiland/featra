@@ -51,9 +51,13 @@ const cardOnly = async (tree: string) => {
   await appendFile(join(tree, card), "\nSeen.\n");
   save(tree, "Write on the card");
 };
+/** Who merges: git asks for a name even before a merge that it doesn't commit, and CI's computers have none set. */
+const SOMEONE = ["-c", "user.name=Someone", "-c", "user.email=someone@example.invalid"];
 /** Merges `ref` in `tree`, changes `file` before it is committed, and commits it as git words a clean merge. */
 const mergeWith = async (tree: string, ref: string, file: string) => {
-  await runGit("git", tree, ["merge", "-q", "--no-commit", "--no-ff", ref]);
+  // It may stop on a conflict, but the merge must have begun: only then is what is committed next a merge.
+  await runGit("git", tree, [...SOMEONE, "merge", "-q", "--no-commit", "--no-ff", ref]);
+  git(tree, "rev-parse", "--verify", "MERGE_HEAD");
   await writeFile(join(tree, file), "by hand\n");
   save(tree, `Merge branch '${FEATURE_BRANCH}' into ${STORY_BRANCH}`);
 };

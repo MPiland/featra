@@ -20,6 +20,8 @@ import {
 } from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import type { Connection } from "../src/api.ts";
+import type { Timers } from "../src/inbox.ts";
+import { FOCUS_SETTLE_MS } from "../src/pr-poller.ts";
 import { createServices } from "../src/services.ts";
 import { PASS } from "./accepted-world.ts";
 import { bareRemote } from "./bare-remote.ts";
@@ -39,9 +41,37 @@ let tree: string;
 let gh: FakeGh;
 let clock: ReturnType<typeof manualClock>;
 let services: ReturnType<typeof createServices>;
+/** The waits for the next read of the stories' PRs and of the features', the only ones without a name. */
+let nextReads: Set<unknown>;
 /** The reads of git the project's scans made. */
 let reads: string[];
 let logs: string[];
+
+/** The clock's timers, which keep `nextReads`. */
+function readTimers(): Timers {
+  const waits = new Set<unknown>();
+  nextReads = waits;
+  const { set, clear } = clock.timers;
+  return {
+    set(run, ms, what) {
+      const timer = set(() => {
+        waits.delete(timer);
+        return run();
+      }, ms);
+      if (what === undefined && ms > FOCUS_SETTLE_MS) waits.add(timer);
+      return timer;
+    },
+    clear(timer) {
+      waits.delete(timer);
+      clear(timer);
+    },
+  };
+}
+/**
+ * Whether no PR is being read: each of the two waits for its next read only once the last is over. Closing doesn't wait
+ * for one, so a `gh` it had started just before could write its call down only after.
+ */
+const nothingRead = () => nextReads.size === 2;
 
 function start() {
   logs = [];
@@ -57,7 +87,7 @@ function start() {
     repoGit: git,
     ghCommand: gh.command,
     ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
-    prTimers: clock.timers,
+    prTimers: readTimers(),
   });
 }
 
@@ -152,8 +182,8 @@ async function closedThenAnswered(file: string, call = "pr merge", name = call) 
 }
 
 /**
- * Closes Featra while `action` waits for `gh`'s answer to `held`, then lets GitHub answer: how the action ended, once it
- * is over, and that it asked GitHub for nothing more, and read nothing.
+ * Closes Featra while `action` alone waits for `gh`'s answer to `held`, then lets GitHub answer: how the action ended,
+ * once it is over, and that it asked GitHub for nothing more, and read nothing.
  */
 async function closedDuring(held: NonNullable<FakeGhState["hold"]>["call"], action: () => Promise<unknown>) {
   const file = await holding(held);
@@ -162,7 +192,7 @@ async function closedDuring(held: NonNullable<FakeGhState["hold"]>["call"], acti
     (value) => ({ value }),
     (err: Error) => ({ refused: err.message }),
   );
-  await until(async () => (await gh.calls()).length > before && (await isHeld(held)));
+  await until(async () => (await gh.calls()).length > before && (await isHeld(held)) && nothingRead());
   await services.close();
   const asked = (await gh.calls()).length;
   const read = reads.length;
@@ -231,6 +261,15 @@ describe("closing Featra while an action waits for GitHub (BUG-137)", () => {
     await closedThenAnswered(file, OPENS, "api");
     expect(await callsOf(OPENS)).toEqual([]);
     expect(onBranch(FEATURE_BRANCH, "FEAT-1").pr).toBeNull();
+  });
+
+  it("doesn't ask for the checks of a feature's PR any more", async () => {
+    await verified();
+    const file = await holding(`pr view ${urlOf(3)}`);
+    await ask("story.accept", "STORY-1");
+    await until(() => isHeld(`pr view ${urlOf(3)}`));
+    await closedThenAnswered(file, `pr checks ${urlOf(3)}`, "pr checks");
+    expect(await callsOf(`pr checks ${urlOf(3)}`)).toEqual([]);
   });
 
   it("doesn't merge a feature that UAT accepted any more", async () => {
