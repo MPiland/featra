@@ -4,7 +4,7 @@ type: story
 title: Terminal pane
 status: New
 parent: FEAT-14
-order: 2
+order: 3
 origin: planned
 role: developer
 agent: claude
@@ -24,16 +24,28 @@ history:
 
 ## Description
 
-As a builder, I open a terminal in the session's worktree without leaving the chat.
+As a builder, I use terminals in the chat's folder without leaving the chat.
 
 ## Acceptance criteria
 
-- [ ] The terminal opens in the session's working directory and keeps running while hidden
-- [ ] Ctrl+` toggles the terminal
-- [ ] The View menu toggles the Terminal pane and shows its shortcut
+- [ ] Terminal opens and closes as a strip under the chat, from the chat's header, from View > Terminal and with Ctrl+` (⌃` on macOS). Its height can be changed and is remembered
+- [ ] A terminal starts in the chat's folder with the user's own shell. A story whose folder isn't made yet says so
+- [ ] Each chat has its own terminals in tabs, which can be added and closed. They keep running while the strip is hidden or another chat is open
+- [ ] Keys go to the terminal, Escape and Ctrl+C included; copy and paste work, and Ctrl+` still hides the strip
+- [ ] Closing a tab or quitting Featra asks first when something still runs in it. After quitting, nothing it started is left running
+- [ ] When a story's folder would be removed after its merge, its idle terminals are closed first. With something still running, the folder is kept and the card says why
+- [ ] Agents can't read or type in the user's terminals
+- [ ] It works in the installed app on Windows, macOS and Linux
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [ ] First: prove that a terminal runs in the installed app on all three systems, and record the choice of library (ADR). If one can't, tell the user before going on
+- [ ] Terminals in the server: start, resize, output, end with their child processes
+- [ ] The strip, its tabs and its colours in light and dark
+- [ ] Quitting, updating and removing a story's folder with terminals open
+- [ ] An end-to-end journey, and a check in the installed app
 
 ## Notes
+
+- Decided with the user: a strip under the chat that can stay open with any pane, and several terminals in tabs.
+- node-pty has no ready-made Linux build in its stable version, so Linux needs its own build step or another package.

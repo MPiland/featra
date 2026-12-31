@@ -17,7 +17,8 @@ history:
 
 ## Description
 
-Marketplace plugins through each provider's own plugin mechanism.
+Marketplace plugins through each provider's own plugin mechanism. The Environment pane shows a chat's plugins too (moved
+here from STORY-28).
 
 ## Depends on
 
