@@ -4,7 +4,7 @@ type: story
 title: Find in a chat
 status: New
 parent: FEAT-14
-order: 4
+order: 7
 origin: planned
 role: developer
 agent: claude
@@ -24,16 +24,23 @@ history:
 
 ## Description
 
-As a builder, I search the open chat's transcript for text and jump between matches.
+As a builder, I search the open chat for text and jump between matches.
 
 ## Acceptance criteria
 
-- [ ] Edit > Find… (Ctrl+F) opens a find bar over the open chat
-- [ ] Matches are highlighted with a count; Find Next (F3) and Find Previous (Shift+F3) move between them
-- [ ] Escape closes the find bar and returns focus to the composer
+- [ ] Edit > Find… (Ctrl+F, ⌘F on macOS) opens a find bar over the open chat
+- [ ] It finds text in the user's and the agent's messages and in the folded details of what the agent's tools did, ignoring case
+- [ ] Matches are highlighted with a count. Find Next (F3, ⌘G on macOS) and Find Previous (Shift+F3, ⇧⌘G) move between them, and unfold the details a match is in
+- [ ] New messages don't move the view away from the match
+- [ ] Escape closes the find bar and returns focus to the message box
+- [ ] Typing stays quick in a long chat
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [ ] Search the chat's data, folded details included
+- [ ] The find bar, the highlights and unfolding
+- [ ] An end-to-end journey: find a command inside folded details
 
 ## Notes
+
+- Decided with the user: Find looks in the folded details too, and opens the match.

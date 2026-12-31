@@ -24,16 +24,25 @@ history:
 
 ## Description
 
-As a builder, I review what a session changed against its feature branch and comment on lines.
+As a builder, I see what a chat changed in its folder, file by file, without leaving the chat.
 
 ## Acceptance criteria
 
-- [ ] The pane lists changed files and shows each diff against the feature branch
-- [ ] A comment on a line is sent to the session as the user's message with file and line
-- [ ] The View menu toggles the Changes pane and shows its shortcut
+- [ ] Changes opens and closes from the chat's header, from View > Changes and with Ctrl+Shift+D (⇧⌘D on macOS). It takes the card's place on the right, and the Browser pane can stay beside it
+- [ ] In a story's chat it lists every file that differs from where the story left its feature's branch, committed or not, new files included, with lines added and removed per file and in total. What others changed on the feature since isn't listed
+- [ ] In any other chat it lists the uncommitted changes in the project folder, and says that other chats may use that folder too
+- [ ] Choosing a file shows its changes line by line. A binary or very large file says so instead
+- [ ] The list follows the agent's work without a click, and keeps the chosen file and the place in it
+- [ ] A merged story shows what was merged. A story whose folder isn't made yet, a folder with no changes and changes that can't be read each say so
+- [ ] Reading the changes never writes to the repository or makes the agent's git wait
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [ ] The Changes and Environment panes share the right slot with the card; toggles in the chat's header
+- [ ] Per-file lists and patches from git, and following the folder while the pane is open
+- [ ] The pane, its keyboard use and its states
+- [ ] An end-to-end journey: an agent changes a file and the user reads the change
 
 ## Notes
+
+- Decided with the user: one of card, Changes or Environment on the right at a time (decisions.md, FEAT-14).

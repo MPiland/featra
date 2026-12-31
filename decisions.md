@@ -5890,3 +5890,17 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   read from GitHub yet and failed checks on this computer, for stories and bugs, before and after the merge. With the
   first choice alone, the tick would come back whenever failed checks ran again.
 - Proven keeps its tick, as its tests did pass. How it works: ADR 0054.
+
+## 2026-12-31 — FEAT-14 Session panes: shaped with the user
+
+- **Layout:** Terminal is a strip under the chat. Changes and Environment share the right slot with the card, one at a
+  time, and the Browser pane can stay beside them. The user: like existing ADEs and Claude.
+- **Environment has no Commit, Push or Pull.** Agents commit and Featra pushes stories. A commit by a click could take an
+  agent's half-done files or make a story unverified again. The terminal is there for the rest.
+- **Changes in a chat without a story** shows the project folder's uncommitted changes, and says other chats share it.
+- **Only what Featra or the chat's agent started is listed and can be stopped.** No scan for other open ports.
+- **Terminals:** several per chat, in tabs. They run on while hidden; quitting ends them, after a warning when one is busy.
+- **Line comments collect in the message box and the user sends them**, as annotations do. The card had said each is sent.
+- **Find looks in the folded details of tool calls too**, and unfolds the match.
+- **Eight stories instead of five:** line comments, background tasks and servers, and context, connected tools and skills
+  became their own. Plugins in the Environment pane moved to FEAT-17.
