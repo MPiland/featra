@@ -63,6 +63,9 @@ const ran = (passed: boolean) => ({
   checks: { running: false, last: { passed } } as unknown as ChecksOver["checks"],
 });
 
+/** A pass in the folder that outlived the merge, on other work than was merged (BUG-145). */
+const uncounted = { checks: { ...ran(true).checks, uncounted: true } as ChecksOver["checks"] };
+
 describe("whyUnverified", () => {
   const over: ChecksOver = { where: "ci", hasPr: true, verdict: null, folder: false, failedLast: false };
   const running = { checks: { running: true, last: { passed: false } } as unknown as ChecksOver["checks"] };
@@ -77,8 +80,16 @@ describe("whyUnverified", () => {
     ["local checks run", { where: "local", ...running }, null],
     ["local checks failed", { where: "local", folder: true, ...ran(false) }, UNVERIFIED_WHY.failed],
     ["local checks can still run", { where: "local", folder: true, failedLast: true }, null],
+    ["local checks passed", { where: "local", folder: true, ...ran(true) }, null],
+    ["they passed on other work", { where: "local", folder: true, ...uncounted }, UNVERIFIED_WHY.mergedNotPassed],
     ["local checks have nowhere to run", { where: "local" }, UNVERIFIED_WHY.cantRun],
     ["local checks failed, then their folder went", { where: "local", failedLast: true }, UNVERIFIED_WHY.failed],
+    [
+      "they passed on another commit, then their folder went",
+      { where: "local", otherPassed: true },
+      UNVERIFIED_WHY.mergedNotPassed,
+    ],
+    ["what was merged failed since", { where: "local", otherPassed: true, failedLast: true }, UNVERIFIED_WHY.failed],
     ["they failed now, and their folder went", { where: "local", ...ran(false) }, UNVERIFIED_WHY.failed],
   ])("when %s", (_, facts, why) => {
     expect(whyUnverified({ ...over, ...facts })).toBe(why);

@@ -2,8 +2,9 @@
  * Where git keeps what belongs to a checkout: the repository's own folder, the registration of a worktree in it, and the
  * worktrees it has. Read from git's files, so no git is started (BUG-93, BUG-98).
  */
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { isGone } from "./nested-repos.ts";
 
 export const isThere = (path: string) =>
@@ -52,6 +53,39 @@ const nullIfGone = (err: unknown): null => {
 async function worktreeOf(registration: string): Promise<string | null> {
   const to = await readFile(join(registration, "gitdir"), "utf8").catch(nullIfGone);
   return to === null ? null : realpath(resolve(registration, to.trim())).catch(nullIfGone);
+}
+
+/** The repository's own folder of `checkout`, read at once; throws when it can't be told. */
+function commonNow(checkout: string): string {
+  const dotGit = join(checkout, ".git");
+  if (statSync(dotGit).isDirectory()) return dotGit;
+  const gitDir = resolve(
+    checkout,
+    readFileSync(dotGit, "utf8")
+      .replace(/^gitdir:/, "")
+      .trim(),
+  );
+  const file = join(gitDir, "commondir");
+  return existsSync(file) ? resolve(gitDir, readFileSync(file, "utf8").trim()) : gitDir;
+}
+
+/**
+ * Whether somebody locked the worktree at `folder`, which may be gone, in the repository `checkout` is of (BUG-144).
+ * Read at once, as a message is made of it; false when it can't be told.
+ */
+export function lockedWorktree(checkout: string, folder: string): boolean {
+  try {
+    const worktrees = join(commonNow(checkout), "worktrees");
+    return readdirSync(worktrees).some((name) => {
+      const registration = join(worktrees, name);
+      const file = join(registration, "gitdir");
+      if (!existsSync(join(registration, "locked")) || !existsSync(file)) return false;
+      // The same path as git lists it by, but for how each platform writes one.
+      return relative(dirname(resolve(registration, readFileSync(file, "utf8").trim())), resolve(folder)) === "";
+    });
+  } catch {
+    return false;
+  }
 }
 
 /**

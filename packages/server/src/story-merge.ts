@@ -38,11 +38,12 @@ import type { runGit } from "./git-run.ts";
 import { createMergeConflict, type Conflict } from "./merge-conflict.ts";
 import { whereWent } from "./merged-elsewhere.ts";
 import { createMergedOutside } from "./merged-outside.ts";
+import { mergedNow, passedElsewhere, type MergedNow } from "./merged-work.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { FolderWait, githubNeeded, mergeRoutes, QueuedWait, type MergeRoutes } from "./merge-route.ts";
 import { cardOn, createMergeSettle, featureBranchOf, type MergeResult } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
-import { checksUnread, readChecks } from "./pr-ci.ts";
+import { checksUnread, ciRead, readChecks } from "./pr-ci.ts";
 import { createStoryEnding, type StoryEnding } from "./story-ending.ts";
 import { HeldRefusal, incomplete, prStops, StoryRefusal, waits } from "./story-refusal.ts";
 import { storyMergeRefusal, unfinishedRefusal } from "./story-unfinished.ts";
@@ -92,8 +93,12 @@ export interface MergeOptions {
   asking?: (asked: boolean) => Promise<void>;
 }
 
-/** How an attempt ended: merged into `into` (through `remote` on GitHub), or stopped on the conflicting `files`. */
-type Attempt = { kind: "merged"; into: string; remote: GithubRemote | null } | ({ kind: "conflict" } & Conflict);
+/**
+ * How an attempt ended: merged into `into` (through `remote` on GitHub; `work` when someone else had merged it, so Featra
+ * didn't see the checks of that pass), or stopped on the conflicting `files`.
+ */
+type Merged = { kind: "merged"; into: string; remote: GithubRemote | null; work?: MergedNow };
+type Attempt = Merged | ({ kind: "conflict" } & Conflict);
 
 /** Whether story `id`'s session is running or waiting to run a turn, which Merge refuses (`MERGE_MESSAGES.working`). */
 export function sessionBusy(chats: Pick<ChatManager, "storySession" | "list">, dir: string, id: string): boolean {
@@ -121,7 +126,8 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const conflicted = createMergeConflict({ scan: scanDir, read: readDir, now, lane, log, chats, write });
-  const { settle } = createMergeSettle({ scan: scanDir, read: readDir, now, lane, chats, git, write, log });
+  const { ended } = deps;
+  const { settle } = createMergeSettle({ scan: scanDir, read: readDir, now, lane, chats, git, write, log, ended });
   const ending = deps.ending ?? createStoryEnding();
 
   async function ready(dir: string, id: string, { auto = false, whole, ...options }: MergeOptions): Promise<Ready> {
@@ -203,7 +209,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
    * has the work: the PR may have gone into another branch (BUG-104), or only wait in a merge queue (BUG-113). `pr` is
    * null when it couldn't be read.
    */
-  async function landed(r: Ready, id: string, pr: FoundPr | null, remote: GithubRemote): Promise<Attempt> {
+  async function landed(r: Ready, id: string, pr: FoundPr | null, remote: GithubRemote): Promise<Merged> {
     const merged = pr?.status.state === "merged";
     const went = await whereWent(git, r.top, remote.name, r.into, merged ? pr : null, r.tip);
     if (went === "arrived") return { kind: "merged", into: r.into, remote };
@@ -227,7 +233,12 @@ export function createStoryMerge(deps: StoryMergeDeps) {
     if (!pr) throw waits("prUnread", id);
     if (pr.status.state === "merged") {
       options.before?.();
-      return landed(r, id, pr, remote);
+      const there = await landed(r, id, pr, remote);
+      const how = routes.of(r.config, r.card.pr);
+      // As the poller reads it before it settles, so a story whose merged commit CI passed never leaves Done.
+      const asks = how.via === "github" && how.checks === "ci" && passedElsewhere(r.card, pr.head);
+      const verdict = asks ? (await ciRead(dir, r.card, pr, undefined, deps)).verdict : null;
+      return { ...there, work: mergedNow({ ...pr, verdict: verdict ?? undefined }) };
     }
     if (r.stop) throw r.stop;
     const stops = prStops(id, pr, r.into);
@@ -276,7 +287,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
         const { message, reason } = await conflicted(dir, id, attempt);
         throw new StoryRefusal(message, "conflict", reason);
       }
-      const { left: _, ...result } = await settle(dir, id, attempt.into, attempt.remote);
+      const { left: _, ...result } = await settle(dir, id, attempt.into, attempt.remote, attempt.work);
       if (attempt.remote) void readAgain(dir, id);
       return result;
     });

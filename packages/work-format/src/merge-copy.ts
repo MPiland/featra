@@ -51,10 +51,22 @@ export const OUTSIDE_COPY = {
 /** The approval the Dev Lead's `request_merge` puts in its chat: the tool row's name. */
 export const REQUEST_MERGE_TOOL = "request_merge";
 
-/** What the user does next with a merged story that waits for them to move it (merged-review.ts), and the stage that takes it to. */
+/**
+ * What the user does next with a card that waits for them to move it (merged-review.ts): move it to `stage`, clear its
+ * design review, which takes it to `stage`, or move it to `stage` to be reviewed there first.
+ */
 export interface MergedNext {
-  do: "move" | "clear";
+  do: "move" | "clear" | "review";
   stage: string;
+  /** The card needs no Accept after it: a bug where the project doesn't require one. */
+  noAccept?: true;
+}
+
+/** That, as a sentence. */
+function nextStep(next: MergedNext, accepted: boolean): string {
+  if (next.do === "clear") return `Clear its design review to move it to ${next.stage}.`;
+  if (next.do === "review") return `Move it to ${next.stage}, then clear its design review.`;
+  return `Move it to ${next.stage}${accepted || next.noAccept ? "" : ", then accept it"}.`;
 }
 
 export const MERGE_COPY = {
@@ -65,13 +77,10 @@ export const MERGE_COPY = {
   /** On a merged story's card (STORY-12): where it went. */
   mergedInto: (branch: string) => `Merged into ${branch}.`,
   /** In its place on one that waits for the user to move it (BUG-136): that it is, and what to do next. */
-  mergedInReview: (branch: string, next: MergedNext, accepted: boolean) => {
-    const does =
-      next.do === "clear"
-        ? `Clear its design review to move it to ${next.stage}.`
-        : `Move it to ${next.stage}${accepted ? "" : ", then accept it"}.`;
-    return `Already merged into ${branch}. ${does}`;
-  },
+  mergedInReview: (branch: string, next: MergedNext, accepted: boolean) =>
+    `Already merged into ${branch}. ${nextStep(next, accepted)}`,
+  /** On a bug that waits for the user to move it, where only that is done to it (BUG-146). */
+  nextStep,
   /** The toggle that holds a story back from auto-merge (STORY-61), and the mark on a held story's row. */
   hold: "Hold",
   holdOf: (id: string) => `Hold ${id}`,

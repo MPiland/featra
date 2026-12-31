@@ -20,6 +20,7 @@ import type { CiReportDeps } from "./ci-report.ts";
 import { branchGone, readPrAt, type FoundPr } from "./github-prs.ts";
 import { OPENING_LIMITS, runRemote } from "./git-remote.ts";
 import type { MergedPr } from "./merged-elsewhere.ts";
+import { passedElsewhere } from "./merged-work.ts";
 import { forgetAsked, wasAsked } from "./pr-asked.ts";
 import { ciRead, pushNeed, UNVERIFY, type CiRead } from "./pr-ci.ts";
 import type { createPrPush } from "./story-pr-push.ts";
@@ -88,11 +89,22 @@ export function createPrReads(deps: PrReadsDeps) {
     if (!verified || pr.head === null || checkedHead !== pr.head) {
       const { outcome, verdict } = await ciRead(dir, card, pr, undefined, deps);
       shows = said(dir, card.id, verdict) || shows;
+      // One that was kept from asking says nothing (BUG-137): it is asked when Featra starts again.
+      if (deps.ended?.()) return shows;
       const goes = landed && verified && outcome.passed === null && (checkedHead !== null || !isMerged(card));
       const recorded = await evidence(dir, card.id, goes ? UNVERIFY : outcome, landed ? null : undefined);
       if (outcome.passed !== true || !recorded) tries.failed(dir, card.id, pr.head);
     }
     return shows;
+  }
+
+  /**
+   * Reads what CI said of the commit that was merged with `pr`, for story `card`, Done on another one's pass, which takes
+   * no evidence any more: its merge settles by that (BUG-152). True when it is news.
+   */
+  async function passedSince(dir: string, card: Card, pr: FoundPr): Promise<boolean> {
+    if (!passedElsewhere(card, pr.head)) return false;
+    return said(dir, card.id, (await ciRead(dir, card, pr, undefined, deps)).verdict);
   }
 
   /** How git asks GitHub here, with a time limit and no question to the user. */
@@ -161,14 +173,16 @@ export function createPrReads(deps: PrReadsDeps) {
       const asked = first && closed && unsettled && (await wasAsked(dir, card, deps));
       const known = still ? { gone: last.gone, wasGone: last.wasGone, asked: last.asked } : { asked, wasGone: asked };
       const verdict = last?.url === card.pr && last.head === pr.head ? last.verdict : undefined;
-      read.set(key, { url: card.pr, status: pr.status, head: pr.head, base: pr.base, verdict, ...known });
+      const { status, head, base, merge } = pr;
+      read.set(key, { url: card.pr, status, head, base, merge, verdict, ...known });
       // It takes no commits any more, so why they weren't sent is no news. Reopened, it is the story's PR again, so why
       // no other opened in its place isn't either.
       const reopened = prIsOpen(pr.status) && last?.url === card.pr && last.status.state === "closed";
       if (prIsOpen(pr.status) && (first || reopened)) await forgetAsked(dir, card, deps);
       if (!prIsOpen(pr.status) || reopened) changed = settled(dir, card.id, reopened) || changed;
       if ((closed && isMerged(card)) || (pr.status.state === "merged" && (unsettled || isMerged(card)))) {
-        const judge = async () => judges && (await judged(dir, card, config, pr));
+        const judge = async () =>
+          judges ? await judged(dir, card, config, pr) : ci && unsettled && (await passedSince(dir, card, pr));
         changed = (unsettled ? await merged(dir, card.id, judge) : await judge()) || changed;
         continue;
       }

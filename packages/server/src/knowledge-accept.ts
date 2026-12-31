@@ -18,9 +18,14 @@ import {
   planHandIn,
   renamedOnto,
   reviewedChanges,
+  reviewedHandIn,
   reviewFile,
+  reviewLeft,
+  reviewStands,
   reviewWaits,
   serializeCard,
+  withHandIn,
+  KNOWLEDGE_INBOX_MESSAGES,
   KNOWLEDGE_REVIEW_MESSAGES,
   type Card,
   type ChangeRecord,
@@ -30,7 +35,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { ownCommitOf } from "./check-evidence.ts";
 import type { runGit } from "./git-run.ts";
-import { cardTip, joinedCard } from "./kept-folder.ts";
+import { cardTip, joinedCard, listKept } from "./kept-folder.ts";
 import {
   branchTip,
   sessionOf,
@@ -76,6 +81,29 @@ export interface AcceptedKnowledge {
   moved: boolean;
 }
 
+/** A merged story's card in the folder that outlived the merge (BUG-136), and what settles one accepted already. */
+interface KeptCard {
+  card: Card;
+  file: string;
+  write: (file: string, text: string) => Promise<void>;
+  settled: (card: Card) => Card;
+}
+
+/** `after`, what a review of the changes on a kept folder's `card` leaves, with what it was about (BUG-149). */
+const reviewed = (card: Card, after: StoredHandIn) => reviewedHandIn(handInOf(card) ?? after, after);
+
+/**
+ * Throws when `review`, of what the folder's card lists, says otherwise than the one an earlier Accept saved on the
+ * feature's, which `card` has: this one isn't used (BUG-149). The folder then lists what still waits.
+ */
+async function sameReview(card: Card, review: unknown, kept: KeptCard) {
+  const stored = handInOf(card);
+  const listed = reviewWaits(kept.card) ? (handInOf(kept.card)?.pending ?? []) : [];
+  if (!Array.isArray(review) || !stored || reviewStands(review, listed, stored)) return;
+  const why = reviewWaits(card) ? KNOWLEDGE_REVIEW_MESSAGES.stale : KNOWLEDGE_INBOX_MESSAGES.reviewed(card.id);
+  throw await listKept(kept.file, kept.card, card, why, kept.write);
+}
+
 export function createKnowledgeAccept({
   now,
   newId = () => randomBytes(4).toString("hex"),
@@ -106,7 +134,7 @@ export function createKnowledgeAccept({
     const at = await tipNow(scan, owned);
     const text = await at.copy.read(owned.path);
     if (text === null) throw new ApiError(ACCEPT_KNOWLEDGE_ERRORS.noCard(owned.card.id, at.branch));
-    return { ...at, path: owned.path, text };
+    return { ...at, path: owned.path, text, config: scan.collected.config };
   }
 
   /**
@@ -146,6 +174,20 @@ export function createKnowledgeAccept({
     return after(plan.records, list);
   }
 
+  /**
+   * What `planned` answers for `card`, a `kept` folder's joined with its branch's. When that has other changes than the
+   * folder's lists, they are listed there before the review is refused as stale, so the next one works (BUG-149).
+   */
+  async function plannedKept(card: Card, review: unknown, copy: TreeCopy, kept: KeptCard) {
+    try {
+      return await planned(card, review, copy);
+    } catch (err) {
+      const { stale } = KNOWLEDGE_REVIEW_MESSAGES;
+      if (!(err instanceof ApiError) || err.message !== stale) throw err;
+      throw await listKept(kept.file, kept.card, card, stale, kept.write);
+    }
+  }
+
   return {
     /** The commit `owned`'s branch is at now. */
     tip: (scan: Scan, owned: OwnedCard) => tipOf(git, scan, owned),
@@ -170,7 +212,8 @@ export function createKnowledgeAccept({
      * read at the branch's tip, and the waiting changes `review` keeps, as one commit, so neither lands without the other.
      * With `kept`, the card as the folder that outlived the merge has it (BUG-136), the two are joined and accepted as
      * one, and a checkout of the branch follows. One the branch has accepted already, as the folder's card couldn't be
-     * written then, is joined and only `settled`: Done, when its checks passed since. Answers the card's text as committed.
+     * written then, is joined and only `settled`: Done, when its checks passed since. Knowledge handed in after that is
+     * reviewed and written with it (BUG-149). Answers the card's text as committed.
      * `refusal` is checked on that card first, so a card already accepted is told so, not that its review is stale.
      * `accepted` is told whether knowledge files are written with it, which moves the bug's own commit (STORY-100).
      */
@@ -180,7 +223,7 @@ export function createKnowledgeAccept({
       review: unknown,
       refusal: (card: Card) => string | null,
       accepted: (card: Card, stored: StoredHandIn | null, writes: boolean) => Card,
-      kept?: { card: Card; settled: (card: Card) => Card },
+      kept?: KeptCard,
     ): Promise<string> {
       const at = kept ? await cardTip(git, scan, owned, ACCEPT_KNOWLEDGE_ERRORS) : await cardNow(scan, owned);
       const card = kept ? await joinedCard(git, at, kept.card, ACCEPT_KNOWLEDGE_ERRORS) : parseCard(at.text);
@@ -190,13 +233,21 @@ export function createKnowledgeAccept({
         return next;
       };
       if (kept && evidenceState(card).accepted) {
-        return save(serializeCard(kept.settled(card)), acceptedMessage(card.id), []);
+        await sameReview(card, review, kept);
+        if (!reviewWaits(card)) return save(serializeCard(kept.settled(card)), acceptedMessage(card.id), []);
+        const listed = handInOf(kept.card)?.pending ?? [];
+        const left = reviewLeft(review, listed, handInOf(card)?.pending ?? []);
+        const more = await plannedKept(card, left, at.copy, kept);
+        const settledCard = kept.settled(more ? withHandIn(card, reviewed(card, more.stored)) : card);
+        return save(serializeCard(settledCard), acceptKnowledgeMessage(card.id), more?.list ?? []);
       }
       const refused = refusal(card);
       if (refused !== null) throw new ApiError(refused);
-      const plan = await planned(card, review, at.copy);
+      const plan = kept ? await plannedKept(card, review, at.copy, kept) : await planned(card, review, at.copy);
       const files = plan?.list ?? [];
-      const next = serializeCard(accepted(card, plan?.stored ?? null, files.length > 0));
+      const next = serializeCard(
+        accepted(card, plan && (kept ? reviewed(card, plan.stored) : plan.stored), files.length > 0),
+      );
       return save(next, files.length > 0 ? acceptKnowledgeMessage(card.id) : acceptedMessage(card.id), files);
     },
   };

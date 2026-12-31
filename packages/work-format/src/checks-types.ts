@@ -97,6 +97,8 @@ export interface CardChecks {
   failedAcs: number[];
   /** The last run's own words about linked tests that couldn't run (no command set, file missing), else null. */
   note: string | null;
+  /** The last run, after the story's merge, wasn't of what was merged, so its card doesn't have it (BUG-145). */
+  uncounted?: true;
   /** Where a bug's checks run, when that depends on whether a PR includes its commit (STORY-100). */
   where?: string;
 }
@@ -158,6 +160,7 @@ export function normalizeCardChecks(raw: unknown): CardChecks | undefined {
     last,
     failedAcs: Array.isArray(raw.failedAcs) ? raw.failedAcs.filter((n): n is number => typeof n === "number") : [],
     note: textOrNull(raw.note),
+    ...(raw.uncounted === true ? { uncounted: true } : {}),
     ...(where ? { where } : {}),
   };
 }

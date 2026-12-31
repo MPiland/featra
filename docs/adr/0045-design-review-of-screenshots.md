@@ -59,8 +59,8 @@ on every stage change (would also gate the user's own edits in the card pane), o
   or sends the story back, which is allowed while the review waits, as from Acceptance.
 
 - **Once the story is merged, its review is the user's** (BUG-136, ADR 0076; the user, 2026-12-30). A story merged while in
-  review is cleared by the user on its card, whether or not the Dev Lead chat is there. Until then the user's own move to
-  Acceptance is refused too, and the story isn't sent back.
+  review, or moved there after it was merged earlier (BUG-148), is cleared by the user on its card, whether or not the Dev
+  Lead chat is there. Until then the user's own move to Acceptance is refused too, and the story isn't sent back.
 
 ## Consequences
 

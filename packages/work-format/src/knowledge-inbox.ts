@@ -51,6 +51,8 @@ export const KNOWLEDGE_INBOX_MESSAGES = {
   /** Done on the feature's branch, but not on the card in the folder that outlived the merge; before why (BUG-136). */
   savedInFeature: (id: string) =>
     `Your review of ${id}'s knowledge is saved in its feature, but not in its own folder yet. Do it again to finish.`,
+  /** The feature has another review, saved before the folder's card could be written (BUG-149). */
+  reviewed: (id: string) => `An earlier review of ${id}'s knowledge was already saved, so this one wasn't used.`,
   taken: (name: string, file: string) => `${file} already has "${name}". Give it another name.`,
   /** The plan refused the changes without saying why. */
   unplanned: "The knowledge changes couldn't be written. Try again.",

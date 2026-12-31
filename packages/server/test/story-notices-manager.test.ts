@@ -80,7 +80,7 @@ describe("a queued story that fails to start", () => {
   it("gives the Dev Lead no command meant for the user, whose own chat has it", async () => {
     const gone = join(tmpdir(), "featra-no-such-folder");
     const { seen, own } = await failsToStart(async () => {
-      needFolder(gone);
+      needFolder(gone, tmpdir());
       throw new Error("The folder is there.");
     });
     expect(seen.filter((e) => e.type === "user")).toEqual([

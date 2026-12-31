@@ -231,5 +231,8 @@ describe("what crosses the socket", () => {
     // Where a bug's checks run (STORY-100), only when it is text.
     expect(normalizeCardChecks({ where: "Checks run in CI." })?.where).toBe("Checks run in CI.");
     expect(normalizeCardChecks({ where: 3 })).not.toHaveProperty("where");
+    // A run that wasn't of what was merged (BUG-145), only when it is said so.
+    expect(normalizeCardChecks({ uncounted: true })?.uncounted).toBe(true);
+    expect(normalizeCardChecks({ uncounted: "yes" })).not.toHaveProperty("uncounted");
   });
 });

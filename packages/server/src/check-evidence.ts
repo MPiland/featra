@@ -34,6 +34,8 @@ import { doneReadFromCi } from "./bug-open.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import { branchTip } from "./github-prs.ts";
+import { recordKept, type KeptEvidenceDeps } from "./kept-evidence.ts";
+import { keptAfterMerge } from "./kept-folder.ts";
 import { branchOf } from "./knowledge-branch.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { Scan } from "./work-scan.ts";
@@ -45,6 +47,10 @@ export interface EvidenceDeps {
   gitCommand?: string;
   /** Records it on a merged story too where no checkout has its feature's branch (BUG-131). */
   git?: MergeGit;
+  /** Records it on both cards of a merged story whose folder is still there (BUG-145): of a run on this computer. */
+  both?: KeptEvidenceDeps;
+  /** With `both`: the run is known to be of what was merged (merged-run.ts). */
+  counts?: boolean;
 }
 
 /** How often a record is tried again when its branch moved, or was checked out, while it was written. */
@@ -83,13 +89,17 @@ export async function recordOnBranch(
  * null it is of what was merged, so where the branch is doesn't matter. A story the user marked done anyway (BUG-133)
  * takes a pass and what is proven until its feature is on main; another failure is no news on it.
  */
-export function recordEvidence(
-  { scan, lane, now, gitCommand, git }: EvidenceDeps,
+export const recordEvidence = async (...args: Parameters<typeof recordStory>): Promise<boolean> =>
+  (await recordStory(...args)) === true;
+
+/** `recordEvidence`; "unjudged", with nothing written, for a merged story's run in its folder that isn't known to count. */
+export function recordStory(
+  { scan, lane, now, gitCommand, git, both, counts = false }: EvidenceDeps,
   dir: string,
   id: string,
   outcome: CheckOutcome,
   readAt: string | null | undefined = outcome.head,
-) {
+): Promise<boolean | "unjudged"> {
   return lane.exclusive(async () => {
     for (let i = 0; i < TRIES; i++) {
       const current = await scan(dir);
@@ -103,17 +113,25 @@ export function recordEvidence(
         const tip = await branchTip(dir, card.branch, { gitCommand });
         if (tip !== null && tip !== readAt) return false;
       }
+      if (both && !counts && owner.kind === "worktree" && isMerged(card)) return "unjudged";
       const change = (from: Card) => {
         const news = outcome.passed === false && anyway(from) ? { ...outcome, passed: null } : outcome;
         return withCheckEvidence(from, config, news, "system", toIso(now()));
       };
+      const applies = (from: Card) => isMerged(from) && (checksApply(from, config) || anyway(from));
+      const kept = both ? keptAfterMerge(found) : null;
+      if (both && kept) {
+        // One further on in the feature takes no checks any more: the folder's card then becomes that one.
+        const joined = (from: Card) => (applies(from) ? change(from) : from);
+        if ((await recordKept(both, current, kept, card, joined, i === TRIES - 1)) === "again") continue;
+        return true;
+      }
       if (found.root) {
         const next = change(card);
         if (next !== card) await writeAtomic(fileIn(found.root, found.owned.path), serializeCard(next));
         return true;
       }
       if (!git || !isMerged(card) || owner.kind !== "feature" || ownerUnread) return false;
-      const applies = (from: Card) => isMerged(from) && (checksApply(from, config) || anyway(from));
       const done = await recordOnBranch(git, current, found.owned, (from) => (applies(from) ? change(from) : null));
       if (done !== "again") return done;
     }

@@ -6,8 +6,9 @@
  * and proofs did is read from them (ADR 0004). A list whose copies are as long as before is compared item by item, so a
  * proof ticked on one side and a criterion reworded on the other both stay.
  */
-import { KNOWLEDGE_KEY } from "./knowledge-card.ts";
-import type { Card, HistoryEvent } from "./types.ts";
+import { joinHandIns } from "./hand-in-merge.ts";
+import { handInOf, KNOWLEDGE_KEY, withHandIn } from "./knowledge-card.ts";
+import type { Card, HistoryEvent, ProjectConfig } from "./types.ts";
 import { canonical } from "./utils/canonical.ts";
 
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
@@ -20,10 +21,11 @@ export interface CardClash {
 
 export type CardMerge = { ok: true; card: Card } | { ok: false; clashes: CardClash[] };
 
+export const STAGE_NAME = "stage";
 /** The card's fields as a clash names them. The rest are "details". */
 const NAMES: Partial<Record<string, string>> = {
   title: "title",
-  status: "stage",
+  status: STAGE_NAME,
   description: "description",
   acs: "acceptance criteria",
   tasks: "tasks",
@@ -33,7 +35,7 @@ const NAMES: Partial<Record<string, string>> = {
 const KNOWLEDGE_NAME = "knowledge changes";
 const DETAILS = "details";
 /** The names that take "was"; the rest are plural. */
-const ONE = new Set(["title", "stage", "description", "feature"]);
+const ONE = new Set(["title", STAGE_NAME, "description", "feature"]);
 /** The fields a clash gives the feature's value of. */
 const SHORT = new Set(["title", "status", "parent"]);
 
@@ -104,15 +106,35 @@ function flat(card: Card): Fields {
 }
 
 /**
+ * Whether the user moved `here` on out of the stage `there` is in, after `there` came to it: set to Cancelled as in the
+ * feature, and back (BUG-149). Its stage may then be the one both had, but was chosen later than the feature's.
+ */
+function leftSince(here: Card, there: Card): boolean {
+  const theirs = moves(there.history);
+  const came = theirs.at(-1)?.at ?? "";
+  return moves(here.history).some((e) => e.from === there.status && e.at >= came && !has(theirs, [e]));
+}
+
+/**
  * The stage: one copy's when only it moved the card. Where both did, the copy that also has every move of the other is
  * the later one, such as the feature's once a mark reached it but not the folder.
  */
 function pickStatus(base: Card | null, here: Card, there: Card): unknown {
+  if (here.status !== there.status && leftSince(here, there)) return here.status;
   const value = pick(base?.status, here.status, there.status);
   if (value !== CLASH) return value;
   const [ours, theirs] = [moves(here.history), moves(there.history)];
   if (has(theirs, ours)) return there.status;
   return has(ours, theirs) ? here.status : CLASH;
+}
+
+/** The knowledge field of both when each changed it (BUG-149), or null when it can't be told, as without a `base`. */
+function pickKnowledge(base: Card | null, here: Card, there: Card): unknown {
+  const [ours, theirs] = [handInOf(here), handInOf(there)];
+  const from = base?.extra[KNOWLEDGE_KEY] === undefined ? undefined : handInOf(base);
+  if (base === null || from === null || !ours || !theirs) return null;
+  const joined = joinHandIns(from, ours, theirs);
+  return joined && withHandIn(there, joined).extra[KNOWLEDGE_KEY];
 }
 
 /**
@@ -128,9 +150,13 @@ export function mergeCards(base: Card | null, here: Card, there: Card): CardMerg
   const fields = pickEach(base ? flat(base) : {}, flat(here), theirs);
   for (const key of fields.clashes) clash(NAMES[key] ?? DETAILS, SHORT.has(key) ? theirs[key] : null);
   const extra = pickEach(base?.extra ?? {}, here.extra, there.extra);
-  for (const key of extra.clashes) clash(key === KNOWLEDGE_KEY ? KNOWLEDGE_NAME : DETAILS);
+  for (const key of extra.clashes) {
+    const knowledge = key === KNOWLEDGE_KEY ? pickKnowledge(base, here, there) : null;
+    if (knowledge !== null) extra.out[key] = knowledge;
+    else clash(key === KNOWLEDGE_KEY ? KNOWLEDGE_NAME : DETAILS);
+  }
   const status = pickStatus(base, here, there);
-  if (status === CLASH) clash("stage", there.status);
+  if (status === CLASH) clash(STAGE_NAME, there.status);
   const acs = base ? pickList(base.acs, here.acs, there.acs) : pick(null, here.acs, there.acs);
   if (acs === CLASH) clash("acceptance criteria");
   const tasks = base ? pickList(base.tasks, here.tasks, there.tasks) : pick(null, here.tasks, there.tasks);
@@ -139,6 +165,18 @@ export function mergeCards(base: Card | null, here: Card, there: Card): CardMerg
   const history = bothHistories(here.history, there.history);
   const lists = { status, acs, tasks, extra: extra.out, history };
   return { ok: true, card: Object.assign({ ...there }, fields.out, lists) };
+}
+
+/**
+ * `joined`, two copies as one, no earlier than `here`, the folder's card, which is the one the user sees: a merged story
+ * isn't moved back, so an earlier stage in the feature is one it has left (BUG-149). Null when `joined` is in no stage of
+ * the project while `here` is, as when it was cancelled there: that is for the user to settle.
+ */
+export function notBefore(joined: Card, here: Card, config: ProjectConfig): Card | null {
+  const order = config.stages.map((s) => s.name);
+  const [is, was] = [order.indexOf(joined.status), order.indexOf(here.status)];
+  if (is >= was) return joined;
+  return is < 0 ? null : { ...joined, status: here.status };
 }
 
 /**

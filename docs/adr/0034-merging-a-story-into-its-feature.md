@@ -86,6 +86,7 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
 - **A missing folder is named.** (Amended 2026-12-26, BUG-102.) Git keeps a worktree whose folder was deleted, or whose
   drive is away, and its branch stays taken. The merge waits and says which folder is missing and what to do: bring it
   back, or, if it is gone for good, run `git worktree remove` for it, which also drops what is staged or unfinished there.
+  Git refuses that for a locked worktree, so the user is then told to run `git worktree unlock` first (BUG-144).
   The path is quoted so that a shell doesn't change it (BUG-107). An agent is told the folder and to ask the user, never
   the command, and Featra never runs it itself. Only a folder that isn't there counts, not one that can't be read. With
   auto-merge on the Dev Lead is told once, for the feature's folder and the story's own. A story merged on GitHub while

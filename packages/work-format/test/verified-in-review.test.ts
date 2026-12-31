@@ -52,6 +52,11 @@ const REASONS: [why: string, says: string, known: Known][] = [
   ["it has no PR", GAP_COPY.noPr, pr({ create: true })],
   ["its PR was closed", GAP_COPY.prClosed, pr({ create: true, status: { state: "closed", checks: "none" } })],
   ["the last checks on this computer failed", GAP_COPY.checksFailed, here({ last })],
+  [
+    "the last checks on this computer passed on other work than was merged",
+    GAP_COPY.checksUncounted,
+    here({ last: { ...last, passed: true }, uncounted: true }),
+  ],
   ["checks run on this computer", GAP_COPY.checksRunning, here({ running: true })],
   ["checks haven't run on this computer", GAP_COPY.checksNotRun, here()],
   [

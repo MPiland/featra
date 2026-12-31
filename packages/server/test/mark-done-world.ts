@@ -44,6 +44,7 @@ export function markDoneWorld(m: MergeWorld) {
       log: (line: string) => void m.logs.push(line),
       ghCommand: w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
+      ended: () => w.closing,
     };
     checks?.close();
     checks = createWorkChecks({

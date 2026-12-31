@@ -3,14 +3,12 @@
  * without screenshots its design review waits on, and with its folder gone or still there. The user's move of its card,
  * Clear and Send back, and the agents' reports, are the real services'.
  */
-import { writeFile } from "node:fs/promises";
 import { expect } from "vitest";
 import {
   appendHistory,
   designReviewState,
   evidenceFolder,
   isMerged,
-  serializeCard,
   type Card,
   type ReportInput,
 } from "@featra/work-format";
@@ -19,7 +17,7 @@ import { createCardReport } from "../src/card-report.ts";
 import { createDesignReviews, type DesignReviewDeps } from "../src/design-reviews.ts";
 import { createStoryAcceptance } from "../src/story-acceptance.ts";
 import { acceptedWorld, PASS } from "./accepted-world.ts";
-import { FEATURE_BRANCH, LEAD, SESSION, type MergeWorld } from "./story-merge-world.ts";
+import { LEAD, SESSION, type MergeWorld } from "./story-merge-world.ts";
 
 export const FINDINGS = "The button is cut off.";
 /** Where the story's design review stands: none (no screenshots), waiting, or with findings. */
@@ -122,14 +120,5 @@ export function mergedInReviewWorld(m: MergeWorld) {
         input,
         w.tree,
       ),
-    /** `change` of the card committed on the feature's branch, by hand. */
-    committed: async (change: (card: Card) => Card) => {
-      await w.repo.commitOn(
-        FEATURE_BRANCH,
-        (tree) => writeFile(w.repo.file(tree, "STORY-1"), serializeCard(change(world.onFeature()))),
-        "Edit the card",
-      );
-      await w.settle();
-    },
   };
 }

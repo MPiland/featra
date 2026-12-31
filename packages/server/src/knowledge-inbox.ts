@@ -14,18 +14,25 @@ import { randomBytes } from "node:crypto";
 import {
   appliedIds,
   approveHandIn,
+  changeId,
   dismissedHandIn,
   handInOf,
   knowledgeItemOf,
   parseCard,
+  reviewedHandIn,
+  reviewedPending,
+  reviewLeft,
+  reviewStands,
   serializeCard,
   withHandIn,
   KNOWLEDGE_INBOX_MESSAGES as MESSAGES,
+  KNOWLEDGE_REVIEW_MESSAGES,
   type Card,
   type KnowledgeApproveResult,
   type KnowledgeItem,
   type OwnedCard,
   type ProjectConfig,
+  type StoredChange,
   type StoredHandIn,
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
@@ -33,7 +40,7 @@ import { ApiError } from "./api-error.ts";
 import { awayFor, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { runGit } from "./git-run.ts";
-import { cardTip, joinedCard, keptAfterMerge, writeKept, type CardTip } from "./kept-folder.ts";
+import { cardTip, joinedCard, keptAfterMerge, listKept, writeKept, type CardTip } from "./kept-folder.ts";
 import { sessionOf, landedOf } from "./knowledge-branch.ts";
 import { readKnowledge } from "./knowledge-copy.ts";
 import { createMergeGit } from "./merge-git.ts";
@@ -85,9 +92,16 @@ interface Waiting extends CardTip {
   card: Card;
   /** The card's file in the folder kept after the merge, which the scan still reads (BUG-136); null when there is none. */
   kept: string | null;
-  /** The hand-in the Inbox listed, when that folder couldn't be written after a review that its branch has already. */
-  before: StoredHandIn | null;
+  /**
+   * The folder's card the Inbox listed, when its hand-in isn't the joined one: the folder couldn't be written after a
+   * review that its branch has already, or the branch's was changed since.
+   */
+  before: Card | null;
 }
+
+/** The card of `at` once its hand-in `before` was reviewed: `after`, which says what that was about where a folder is left. */
+const reviewedCard = (at: Waiting, before: StoredHandIn, after: StoredHandIn) =>
+  withHandIn(at.card, at.kept === null ? after : reviewedHandIn(before, after));
 
 export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
   const { scan: scanDir, read: readDir = scanDir, observe, allowed, now, log, lane = createCardLane() } = deps;
@@ -143,7 +157,7 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
     const kept = found && keptAfterMerge(found);
     const card = kept ? await joinedCard(git, at, landed.card, MESSAGES) : parseCard(at.text);
     const same = JSON.stringify(handInOf(card)) === JSON.stringify(handInOf(landed.card));
-    if (kept) return { ...at, dir, card, kept: kept.file, before: same ? null : handInOf(landed.card) };
+    if (kept) return { ...at, dir, card, kept: kept.file, before: same ? null : landed.card };
     if (!same || !knowledgeItemOf(dir, card, scan.collected.config)) throw new ApiError(MESSAGES.gone(id));
     return { ...at, dir, card, kept: null, before: null };
   }
@@ -161,6 +175,31 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
     if (at.kept !== null) await writeKept(at.kept, input.text, MESSAGES.savedInFeature(next.id), write);
   }
 
+  /** The refusal `why` of a review of `at`, once the changes that do wait there are listed in the folder (BUG-149). */
+  const listed = async (at: Waiting, why: string) =>
+    at.kept !== null && at.before !== null ? listKept(at.kept, at.before, at.card, why, write) : new ApiError(why);
+
+  /**
+   * A review of what the folder's card listed `before`, now that the feature's has another hand-in, `stored`: how many
+   * changes an earlier try of it wrote, and what is left of it to write; null when that try did all of it. Throws when
+   * another review was saved: this one isn't used, and the folder then lists what still waits.
+   */
+  async function resumed(at: Waiting, before: StoredHandIn, stored: StoredHandIn, review: unknown) {
+    const { pending } = before;
+    if (!reviewStands(review, pending, stored)) {
+      const why = stored.pending.length > 0 ? KNOWLEDGE_REVIEW_MESSAGES.stale : MESSAGES.reviewed(at.card.id);
+      throw await listed(at, why);
+    }
+    const over = new Set(pending.filter((c) => !stored.pending.some((p) => p.id === c.id)).map((c) => c.id));
+    const kept = reviewedPending(pending, review);
+    const wrote = new Set(stored.written.map((c) => c.id));
+    const written = kept.ok ? kept.value.filter((k) => over.has(k.id) && wrote.has(changeId(k.change))).length : 0;
+    // One that waits with why it doesn't fit, which wasn't listed so, was tried by it too.
+    const tried = (p: StoredChange) => p.problem !== undefined && !pending.some((c) => c.id === p.id && c.problem);
+    const done = stored.pending.every(tried);
+    return { written, left: done ? null : reviewLeft(review, pending, stored.pending) };
+  }
+
   return {
     /**
      * Writes the waiting changes of card `id` that `review` keeps, as reworded, onto the branch its card is on. Refused
@@ -172,13 +211,14 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
         const at = await waiting(dir, id);
         const stored = handInOf(at.card);
         if (!stored) throw new ApiError(MESSAGES.gone(id));
-        if (at.before !== null) {
+        const before = at.before && handInOf(at.before);
+        const again = before && (await resumed(at, before, stored, review));
+        if (again?.left === null) {
           await commit(at, at.card, approvedMessage(id), []);
-          const reviewed = new Set(at.before.pending.map((c) => c.id));
-          return { written: stored.written.filter((c) => reviewed.has(c.id)).length, unfit: stored.pending.length, at };
+          return { written: again.written, unfit: stored.pending.length, at };
         }
         const read = await readKnowledge(at.copy);
-        const approved = approveHandIn(stored, review, read.files, {
+        const approved = approveHandIn(stored, again ? again.left : review, read.files, {
           card: id,
           date: now().toISOString().slice(0, 10),
           session: sessionOf(stored, "Reviewed"),
@@ -187,12 +227,12 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
           adrIndex: read.index,
           applied: appliedIds(stored),
         });
-        if (!approved.ok) throw new ApiError(approved.error);
+        if (!approved.ok) throw await listed(at, approved.error);
         const { texts, written, unfit } = approved.value;
         const files = Object.entries(texts).map(([path, text]) => ({ path: read.place(path).path, text }));
         for (const file of files) await at.copy.guard?.(file.path);
-        await commit(at, withHandIn(at.card, approved.value.stored), approvedMessage(id), files);
-        return { written, unfit, at };
+        await commit(at, reviewedCard(at, stored, approved.value.stored), approvedMessage(id), files);
+        return { written: written + (again?.written ?? 0), unfit, at };
       });
       await scanDir(dir).catch(() => null);
       // How far that left the branch ahead of GitHub, as Merge says it: a fetch, so outside the lane.
@@ -201,13 +241,16 @@ export function createKnowledgeInbox(deps: KnowledgeInboxDeps) {
       return note === null ? { written, unfit } : { written, unfit, note };
     },
 
-    /** Drops every change waiting on card `id`, writing none. */
+    /** Drops every change waiting on card `id`, writing none. Refused while one waits that the Inbox didn't list (BUG-149). */
     async dismiss(dir: string, id: string): Promise<null> {
       await lane.exclusive(async () => {
         const at = await waiting(dir, id);
         const stored = handInOf(at.card);
         if (!stored) throw new ApiError(MESSAGES.gone(id));
-        await commit(at, withHandIn(at.card, dismissedHandIn(stored)), dismissedMessage(id), []);
+        const shown = at.before && new Set(handInOf(at.before)?.pending.map((c) => c.id));
+        if (shown && stored.pending.some((c) => !shown.has(c.id)))
+          throw await listed(at, KNOWLEDGE_REVIEW_MESSAGES.stale);
+        await commit(at, reviewedCard(at, stored, dismissedHandIn(stored)), dismissedMessage(id), []);
       });
       await scanDir(dir).catch(() => null);
       return null;

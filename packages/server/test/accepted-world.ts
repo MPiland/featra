@@ -10,6 +10,7 @@ import {
   nextHandIn,
   parseCard,
   withHandIn,
+  type Card,
   type KnowledgeChange,
 } from "@featra/work-format";
 import { createStoryAcceptance, type StoryAcceptanceDeps } from "../src/story-acceptance.ts";
@@ -59,6 +60,8 @@ export function acceptedWorld(m: MergeWorld) {
     w.repo.commit(w.tree, "more work");
   }
 
+  const onFeature = () => parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1"));
+
   return {
     nextPoll,
     accept,
@@ -73,11 +76,12 @@ export function acceptedWorld(m: MergeWorld) {
       await nextPoll();
       await w.moveOn("Acceptance");
     },
-    /** Someone merges STORY-1's PR on GitHub, as `kind`; the head it was merged at. */
-    mergedOnGithub: async (kind: MergeKind = "merge") => {
+    /** Someone merges STORY-1's PR on GitHub, as `kind`, which says with which commit when `named`; the head it was merged at. */
+    mergedOnGithub: async (kind: MergeKind = "merge", named = false) => {
       const headSha = w.repo.git(w.remote, "rev-parse", STORY_BRANCH).trim();
       MERGES[kind](w.repo.git, w.remote);
-      await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha }));
+      const mergeSha = named ? w.repo.git(w.remote, "rev-parse", FEATURE_BRANCH).trim() : undefined;
+      await w.gh.change((s) => void Object.assign(s.prs[0]!, { state: "MERGED", headSha, mergeSha }));
       return headSha;
     },
     /** What STORY-1's session learned (`NOTE`) waits for the user's Accept. */
@@ -99,7 +103,12 @@ export function acceptedWorld(m: MergeWorld) {
       w.repo.git(w.repo.main, "worktree", "add", "-q", tree, FEATURE_BRANCH);
       return tree;
     },
-    onFeature: () => parseCard(w.repo.show(w.repo.main, FEATURE_BRANCH, "STORY-1")),
+    onFeature,
+    /** `change` of the card committed on the feature's branch, by hand. */
+    committed: async (change: (card: Card) => Card) => {
+      await w.repo.commitOn(FEATURE_BRANCH, (tree) => w.repo.write(tree, change(onFeature())), "Edit the card");
+      await w.settle();
+    },
     /** Why FEAT-1 isn't finished, as Approve says it; null once it can be approved. */
     unfinished: async () => {
       const scan = (await w.watches.scan(w.repo.main))!;

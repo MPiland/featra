@@ -15,6 +15,7 @@ import { githubRemote } from "./github-detect.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { featureBranchOf, type MergeSettle } from "./merge-settle.ts";
 import { whereWent, type MergedPr } from "./merged-elsewhere.ts";
+import { mergedNow } from "./merged-work.ts";
 import { waitingNotes, type OutsideMerges } from "./outside-merges.ts";
 import type { StoryEnding } from "./story-ending.ts";
 import { folderOffBranch, unfinishedRefusal } from "./story-unfinished.ts";
@@ -35,7 +36,8 @@ export function createMergedOutside(deps: MergedOutsideDeps) {
 
   /**
    * Settles story `id`, whose PR is `pr`; the branch that was merged into when it isn't the feature's, else nothing.
-   * `judge` runs just before it settles, while the story's folder still has its card: what CI said of `pr` (BUG-131).
+   * `judge` runs just before it settles, while the story's folder still has its card: what CI said of `pr` (BUG-131),
+   * which `pr` then has.
    */
   return async function merged(
     dir: string,
@@ -81,13 +83,13 @@ export function createMergedOutside(deps: MergedOutsideDeps) {
     }
     const held = scan.collected.git.trees.find((t) => t.branch === into)?.path;
     if (held !== undefined && isMissing(held)) {
-      await waits(held, into, folderMissing(held));
+      await waits(held, into, folderMissing(held, scan.collected.paths.top));
       return undefined;
     }
     try {
       const { remains, left } = await ending.hold(dir, id, "merge", async () => {
         await judge?.();
-        return settle(dir, id, into, remote);
+        return settle(dir, id, into, remote, mergedNow(pr));
       });
       for (const note of remains) log(`${id} merged on GitHub: ${note}`);
       if (left) await outside?.set(dir, scan, owned.card, left);

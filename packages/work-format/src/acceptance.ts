@@ -10,12 +10,12 @@
 import { recorded } from "./card-edit.ts";
 import { stageCeiling } from "./card-report.ts";
 import { designReviewState } from "./design-review.ts";
-import { checkTransition, evidenceState, UNVERIFIED } from "./evidence.ts";
+import { evidenceState, UNVERIFIED } from "./evidence.ts";
 import { appendHistory, isMerged, recordAcceptance, recordSentBack, SEND_BACK_REFUSALS, setStatus } from "./history.ts";
-import { mergedNext } from "./merged-review.ts";
+import { nextMove, readyForDone } from "./merged-review.ts";
 import { sameLocation } from "./ownership.ts";
 import type { OwnedCard } from "./owner-copies.ts";
-import { doneStage, movedPastReview } from "./review-stages.ts";
+import { movedPastReview } from "./review-stages.ts";
 import { resumedStory } from "./story-stop.ts";
 import type { Card, ProjectConfig } from "./types.ts";
 
@@ -103,11 +103,9 @@ export function sendBackRefusal(card: Card | undefined, id: string, config: Proj
  * (STORY-100, ADR 0068), as a story merges then without one (ADR 0067).
  */
 export function settleDone(card: Card, config: ProjectConfig, by: string, at: string): Card {
-  const done = doneStage(config);
-  if (done === null || !isAcceptable(card) || card.status !== stageCeiling(config)) return card;
-  const needsAccept = card.type === "story" || config.requireAccept;
-  if (needsAccept && !evidenceState(card).accepted) return card;
-  return checkTransition(card, done, config).ok ? setStatus(card, done, by, at) : card;
+  if (!isAcceptable(card) || card.status !== stageCeiling(config)) return card;
+  const done = readyForDone(card, config);
+  return done === null ? card : setStatus(card, done, by, at);
 }
 
 /** The card with the user's Accept recorded (once) and, if it is ready, moved to Done. */
@@ -116,28 +114,30 @@ export function acceptedStory(card: Card, config: ProjectConfig, by: string, at:
 }
 
 /**
- * Whether `owned` is a merged story waiting for the user to move it on, which is committed onto its feature's branch when
- * no checkout has that branch (BUG-136), as its Accept is.
+ * Whether `owned` is a merged story (BUG-136) or a bug (BUG-146) waiting for the user to move it on, which is committed
+ * onto its feature's branch when no checkout has that branch, as its Accept is.
  */
 export const movesOnBranch = (owned: OwnedCard, config: ProjectConfig): boolean =>
-  mergedNext(owned.card, config) !== null && acceptsOnBranch(owned);
+  nextMove(owned.card, config) !== null && acceptsOnBranch(owned);
 
 /**
- * Merged `card` as the user's move from the stage `from` left it: Done at once when it was accepted before and lacks
- * nothing else. Moved back to Acceptance from Done, it stays there.
+ * `card` as the user's move on from the stage `from` left it: Done at once when it lacks nothing else for that, as when
+ * it was accepted before. Moved back to Acceptance from Done, it stays there.
  */
 export const settledMove = (card: Card, from: string, config: ProjectConfig, at: string): Card =>
   movedPastReview(from, config) ? card : settleDone(card, config, "user", at);
 
 /**
  * Merged `card`, which its feature's branch has, as the user's move from `from` to `to` leaves it when an earlier try
- * reached that branch only (BUG-136): Done, when its checks passed since. Null when it hasn't moved there.
+ * reached that branch only (BUG-136), or the card there is further on (BUG-149): Done, when its checks passed since. Null
+ * when it hasn't moved there.
  */
 export function movedAlready(card: Card, from: string, to: string, config: ProjectConfig, at: string): Card | null {
   if (card.status === from) return null;
   const now = settledMove(card, from, config, at);
-  const there = now.status === to || (to === stageCeiling(config) && movedPastReview(now.status, config));
-  return there ? now : null;
+  const place = (stage: string) => config.stages.findIndex((s) => s.name === stage);
+  const further = place(to) > place(from) && place(now.status) > place(to);
+  return now.status === to || further ? now : null;
 }
 
 /** `card` with its design review cleared by the user, which moves it on to Acceptance. */

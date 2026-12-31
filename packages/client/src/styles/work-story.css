@@ -133,8 +133,10 @@
   margin-left: var(--space-2);
 }
 
-/* The container's gap spaces a story's actions; a chip adds no margin of its own. */
+/* The container's gap spaces a story's actions; a chip adds no margin of its own. The design review's are on a line of
+   their own, under its text (BUG-150). */
 .draft-actions > .story-action,
+.design-review > .story-action,
 .draft-actions > .story-agent {
   margin-left: 0;
 }

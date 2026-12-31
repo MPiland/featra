@@ -51,7 +51,7 @@ export async function folderOffBranch(scan: Scan, id: string): Promise<{ path: s
  */
 export async function storyMergeRefusal(scan: Scan, id: string): Promise<ApiError | null> {
   const away = scan.away.get(id);
-  if (away !== undefined) return new FolderMissing(away);
+  if (away !== undefined) return new FolderMissing(away, scan.collected.paths.top);
   const found = ownedIn(scan, id);
   const refusal = mergeRefusal(found?.owned, id, scan.collected.config, found?.root != null);
   if (refusal === null) return null;

@@ -65,6 +65,8 @@ export interface PrWorld {
   /** What the settings' detection of GitHub runs and logs (BUG-92). */
   detection: Detection;
   allowed: AllowedProjects;
+  /** Whether Featra is closing, for every service that asks GitHub (BUG-137); not until a test says so. */
+  closing: boolean;
   /** What the PRs logged. */
   logs: string[];
   start: (options?: PrStartOptions) => Promise<void>;
@@ -172,6 +174,7 @@ export function prWorld({
         lane: w.prLane,
         onMerged: async (...merged) => w.onMerged?.(...merged),
         ...deps,
+        ended: () => w.closing,
       });
     w.prs = watchPrs();
     w.restart = async () => {
@@ -193,6 +196,7 @@ export function prWorld({
     await w.repo.write(w.repo.main, storyCard("Ready"));
     w.repo.commit(w.repo.main, "plan");
     w.logs = [];
+    w.closing = false;
     w.allowed = createAllowedProjects();
     w.detection = newDetection();
     w.clock = manualClock(Date.parse("2026-11-12T10:00:00Z"));

@@ -188,8 +188,8 @@ describe("a merged feature that can't be marked Done yet", () => {
     await w.mergedOnGithub();
     await w.poll();
     expect(w.onMain().status).toBe("active");
-    expect(told()).toEqual([new FolderMissing(tree).forAgent]);
-    expect(logged()).toEqual([`${ID} merged on GitHub: ${folderMissing(tree)}`]);
+    expect(told()).toEqual([new FolderMissing(tree, w.repo.main).forAgent]);
+    expect(logged()).toEqual([`${ID} merged on GitHub: ${folderMissing(tree, w.repo.main)}`]);
   });
 
   it("says that the project can't be read, and tells the Dev Lead to leave it as it is", async () => {

@@ -91,8 +91,11 @@ function situation(scan: Scan | null, id: string) {
  * Why the story can't start: a stale copy shown while the owner's can't be read never makes it look startable (BUG-24).
  * Throws `FolderMissing` when its own copy's folder isn't there.
  */
-function refusalOf({ owned, feature, featureBranch, away }: ReturnType<typeof situation>, id: string): string | null {
-  if (away !== undefined) throw new FolderMissing(away);
+function refusalOf(
+  { top, owned, feature, featureBranch, away }: ReturnType<typeof situation>,
+  id: string,
+): string | null {
+  if (away !== undefined && top) throw new FolderMissing(away, top);
   return owned?.ownerUnread ? ownerUnreadReason(id) : notSpawnableReason(owned?.card, feature, featureBranch, id);
 }
 
@@ -174,7 +177,7 @@ export function createStorySpawn({
       const left = await hasBranch(top, branch);
       const held = left ? await checkoutOf(git, top, branch) : null;
       if (held !== null) {
-        needFolder(held);
+        needFolder(held, top);
         throw new ApiError(SPAWN_MESSAGES.inUse(input.story, branch));
       }
       // Made on its own, before the worktree: a `worktree add -b` that failed after making it, as on a registration that

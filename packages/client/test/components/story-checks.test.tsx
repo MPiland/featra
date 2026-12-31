@@ -56,6 +56,20 @@ describe("AC3, AC4: the card shows the checks", () => {
     expect(within(ac).getByText("Test failed")).toBeTruthy();
   });
 
+  it("says why a passing run wasn't saved on the card (BUG-145)", async () => {
+    const note = "Not saved on the card: this folder's commit isn't the one that was merged.";
+    const { pane } = await openStory({
+      ...FAILED,
+      last: { ...(FAILED.last as NonNullable<CardChecks["last"]>), passed: true },
+      failedAcs: [],
+      note,
+      uncounted: true,
+    });
+    const section = within(pane).getByRole("region", { name: "Checks" });
+    expect(within(section).getByRole("status").textContent).toContain("Checks passed");
+    expect(within(section).getByText(note)).toBeTruthy();
+  });
+
   it("shows a passing run without output, and a running one as running", async () => {
     const passed = {
       ...FAILED,

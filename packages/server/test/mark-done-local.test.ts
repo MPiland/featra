@@ -1,36 +1,19 @@
 /**
  * BUG-133 where checks run on this computer: the folder of a story merged on GitHub goes with its merge, so checks that
- * hadn't passed can't run any more, and the user finishes it. The real checks run the project's own command.
+ * hadn't passed can't run any more, and the user finishes it. While that folder stays, they can (kept-checks.test.ts).
+ * The real checks run the project's own command.
  */
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { evidenceState, isMerged, MARK_DONE_MESSAGES, UNVERIFIED_WHY } from "@featra/work-format";
-import { acceptedWorld } from "./accepted-world.ts";
-import { markDoneWorld } from "./mark-done-world.ts";
+import { localChecksWorld } from "./local-checks-world.ts";
 import { mergeWorld } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
-const { nextPoll, accept, working, mergedOnGithub, onFeature, unfinished } = acceptedWorld(m);
-const { services, view, gap, mark, checksIdle } = markDoneWorld(m);
+const world = localChecksWorld(m);
+const { accepted, nextPoll, mergedOnGithub, onFeature, unfinished, services, view, gap, mark, checksIdle } = world;
 const offers = (why: string) => ({ step: "verified", text: `Not verified: ${why}.`, action: "mark-done" });
 
-/** STORY-1 accepted with its checks run here by `command`, if any. */
-async function accepted(command: string | null) {
-  await m.start({ yaml: `checksWhere: local\n${command === null ? "" : `checkCommand: ${command}\n`}` });
-  await working();
-  if (command !== null) await writeFile(join(w.tree, "check.cjs"), "process.exit(1);\n");
-  w.repo.commit(w.tree, "Add the check");
-  await w.settings.set(w.repo.main, { confirm: ["command"] });
-  services(command !== null);
-  await checksIdle();
-  await w.moveOn("In Review");
-  await checksIdle();
-  await w.moveOn("Acceptance");
-  await checksIdle();
-  await accept();
-}
 async function merged() {
   await mergedOnGithub();
   await nextPoll();

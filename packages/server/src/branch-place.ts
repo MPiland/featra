@@ -87,7 +87,7 @@ export async function place(
     throw failed(`git update-ref (moving ${branch} back from under a checkout at ${late})`, back);
   }
   if (bare) return "checkedOut";
-  needFolder(checkout);
+  needFolder(checkout, top);
   if ((await g.commitOf(checkout, "HEAD")) !== old) return "busy";
   const ff = ["merge", "--ff-only", "--no-stat", "--quiet", commit];
   if (!(await still())) return refused;

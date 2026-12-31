@@ -15,7 +15,7 @@ import {
   OUTSIDE_COPY,
   type OutsideItem,
 } from "@featra/work-format";
-import { folderMissing, isMissing } from "./folder-missing.ts";
+import { folderMissing, isMissing, saysMissing } from "./folder-missing.ts";
 import { gitDirOf } from "./git-dirs.ts";
 import { REMOVE_NOTES, type MergeGit } from "./merge-git.ts";
 import { isGone } from "./nested-repos.ts";
@@ -91,14 +91,18 @@ async function committed({ folder, story }: Kept, git: Pick<MergeGit, "uncommitt
 /** `item` with what is still so of it, in a repository that has these; null when nothing is. */
 export async function stillSo(
   item: Kept,
-  { branches, trees, stories }: NonNullable<ReturnType<typeof seenOf>>,
+  { top, branches, trees, stories }: NonNullable<ReturnType<typeof seenOf>>,
   git: Pick<MergeGit, "uncommitted">,
 ): Promise<Kept | null> {
   const card = stories[item.story];
   if (item.waits && card?.cancelled) return null;
   if (item.pr !== undefined) return card?.merged || (card?.pr && card.pr !== item.pr) ? null : item;
-  if (item.waits && item.notes.includes(folderMissing(item.folder)))
-    return isMissing(item.folder) && trees.some((t) => t.path === item.folder) ? item : null;
+  if (item.waits && item.notes.some((note) => saysMissing(note, item.folder))) {
+    if (!isMissing(item.folder) || !trees.some((t) => t.path === item.folder)) return null;
+    // Locked or unlocked since: the steps are others (BUG-144).
+    const now = folderMissing(item.folder, top);
+    return item.notes.includes(now) ? item : { ...item, notes: waitingNotes(now) };
+  }
   const gone = await folderGone(item.folder);
   if (item.waits) {
     const why = gone ? null : await unfinishedRefusal(item.story, item.folder);
@@ -126,5 +130,5 @@ export function seenOf(scan: Scan | null) {
       const merged = isMerged(card) || (card.type === "feature" && card.status === "done");
       stories[card.id] = { pr: card.pr, merged, cancelled: card.status === CANCELLED };
     }
-  return { common: paths.common, trees, branches: branches.map((b) => b.name), stories };
+  return { common: paths.common, top: paths.top, trees, branches: branches.map((b) => b.name), stories };
 }

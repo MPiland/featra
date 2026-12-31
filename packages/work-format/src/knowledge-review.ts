@@ -5,9 +5,15 @@
  * names, and is read by the same rules as a session's input, so no marker or other path gets in. STORY-99's Inbox uses
  * the same list and the same rules. Pure.
  */
-import { changeName, parseChange, type KnowledgeChange } from "./knowledge-change.ts";
+import { changeId, changeName, parseChange, type KnowledgeChange } from "./knowledge-change.ts";
 import type { KnowledgeReviewItem, ReviewedChange, ReviewField } from "./knowledge-review-types.ts";
-import { describeChange, handInOf, KNOWLEDGE_FILE_ORDER, type StoredChange } from "./knowledge-card.ts";
+import {
+  describeChange,
+  handInOf,
+  KNOWLEDGE_FILE_ORDER,
+  type StoredChange,
+  type StoredHandIn,
+} from "./knowledge-card.ts";
 import type { Card } from "./types.ts";
 import type { Parsed } from "./knowledge-log.ts";
 import { assertNever, isRecord } from "./utils/guards.ts";
@@ -180,6 +186,35 @@ export function reviewedPending(pending: readonly StoredChange[], raw: unknown):
 export function reviewedChanges(pending: readonly StoredChange[], raw: unknown): Parsed<KnowledgeChange[]> {
   const kept = reviewedPending(pending, raw);
   return kept.ok ? { ok: true, value: kept.value.map((k) => k.change) } : kept;
+}
+
+/**
+ * The part of review `raw`, of the changes `listed` on the folder's card, that is about those still `waiting` once it is
+ * joined with the feature's, where an earlier review was saved already (BUG-149).
+ */
+export function reviewLeft(raw: unknown, listed: readonly StoredChange[], waiting: readonly StoredChange[]): unknown {
+  if (!Array.isArray(raw)) return raw;
+  const over = new Set(listed.filter((c) => !waiting.some((w) => w.id === c.id)).map((c) => c.id));
+  return (raw as unknown[]).filter((r) => !isRecord(r) || typeof r.id !== "string" || !over.has(r.id));
+}
+
+/**
+ * Whether `stored`, the feature's hand-in, is as review `raw` of the `listed` changes says, for those of them that no
+ * longer wait there under their own id: each one kept was written, or waits as reworded with why it doesn't fit, and no
+ * other was.
+ */
+export function reviewStands(raw: unknown, listed: readonly StoredChange[], stored: StoredHandIn): boolean {
+  const kept = reviewedPending(listed, raw);
+  if (!kept.ok) return false;
+  const written = new Set([...stored.applied, ...stored.written.map((w) => changeId(w.change))]);
+  const unfit = new Set(stored.pending.filter((p) => p.problem !== undefined).map((p) => p.id));
+  return listed
+    .filter((c) => !stored.pending.some((p) => p.id === c.id))
+    .every((c) => {
+      const as = kept.value.find((k) => k.id === c.id);
+      if (!as) return !written.has(changeId(c.change));
+      return written.has(changeId(as.change)) || unfit.has(changeId(as.change));
+    });
 }
 
 /** The file a waiting change is listed under: the first it touches. */

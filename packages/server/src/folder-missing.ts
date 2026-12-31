@@ -6,6 +6,7 @@
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { ApiError } from "./api-error.ts";
+import { lockedWorktree } from "./git-dirs.ts";
 import { namesRegistration } from "./git-run.ts";
 import { FolderWait } from "./merge-route.ts";
 import { isGone } from "./nested-repos.ts";
@@ -25,16 +26,28 @@ export function shellPath(path: string, platform = process.platform): string {
   return `'${windows ? path.replace(/['‘’‚‛]/g, "$&$&") : path.replaceAll("'", String.raw`'\''`)}'`;
 }
 
-/** The user's command that has git forget the worktree at `folder` once that is gone, for a terminal here. */
-const forgetFolder = (folder: string) => `git worktree remove ${shellPath(resolve(folder))}`;
+/** The user's command that does `what` to the worktree at `folder`, for a terminal here. */
+const worktreeCommand = (what: "unlock" | "remove", folder: string) =>
+  `git worktree ${what} ${shellPath(resolve(folder))}`;
 
-/** What the user is told, whatever they asked for. */
-export const folderMissing = (folder: string) =>
-  `The folder ${resolve(folder)} is missing. Bring it back, or if it's gone for good, run: ${forgetFolder(folder)}`;
+/** How each message on `folder` starts. */
+const missing = (folder: string) => `The folder ${resolve(folder)} is missing.`;
+
+/**
+ * What the user is told, whatever they asked for: the command that has git forget the worktree once its folder is gone.
+ * Git refuses it for one somebody locked in `repo`, a checkout of the repository, so that says to unlock it first
+ * (BUG-144): as two commands, since no way to join them works in each shell a terminal here may have.
+ */
+export function folderMissing(folder: string, repo: string): string {
+  const unlock = lockedWorktree(repo, folder) ? `${worktreeCommand("unlock", folder)}, then run: ` : "";
+  return `${missing(folder)} Bring it back, or if it's gone for good, run: ${unlock}${worktreeCommand("remove", folder)}`;
+}
+
+/** Whether `note` is what the user was told of `folder`, locked or not at the time. */
+export const saysMissing = (note: string, folder: string): boolean => note.startsWith(missing(folder));
 
 /** What an agent is told: not the command that has git forget the worktree, which is the user's to decide (BUG-102). */
-const folderMissingAgent = (folder: string) =>
-  `The folder ${resolve(folder)} is missing. Ask the user to bring it back.`;
+const folderMissingAgent = (folder: string) => `${missing(folder)} Ask the user to bring it back.`;
 
 /** Whether `folder` isn't there. One that only can't be read is: the message's command would have git forget it. */
 export function isMissing(folder: string): boolean {
@@ -48,8 +61,9 @@ export function isMissing(folder: string): boolean {
 
 /** A write or merge that needs that folder: it waits for it. */
 export class FolderMissing extends FolderWait {
-  constructor(folder: string) {
-    super(folderMissing(folder), folderMissingAgent(folder));
+  /** `folder` is a worktree of the repository that `repo` is a checkout of. */
+  constructor(folder: string, repo: string) {
+    super(folderMissing(folder, repo), folderMissingAgent(folder));
   }
 }
 
@@ -79,7 +93,7 @@ export function inAgentWords(err: unknown): never {
   throw words === null ? err : new ApiError(words, plainError(err).detail);
 }
 
-/** Throws `FolderMissing` when `folder`, a worktree git lists, isn't there. */
-export function needFolder(folder: string): void {
-  if (isMissing(folder)) throw new FolderMissing(folder);
+/** Throws `FolderMissing` when `folder`, a worktree git lists for the checkout `repo`, isn't there. */
+export function needFolder(folder: string, repo: string): void {
+  if (isMissing(folder)) throw new FolderMissing(folder, repo);
 }

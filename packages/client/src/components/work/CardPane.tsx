@@ -133,7 +133,7 @@ export function CardPane({
   else if (!view) body = <p className="meta">{card.loading ? CARD_COPY.loading : CARD_COPY.gone}</p>;
   else {
     const readOnly = view.readOnly !== null;
-    // A story merged in review moves on to Acceptance from here, though nothing else of it is edited (BUG-136).
+    // A merged story or a bug moves on to Acceptance from here, though nothing else of it is edited (BUG-136, BUG-146).
     const movable = view.moveOnBranch === true && view.statusOptions.length > 1;
     // A feature's end acts on its branch wherever it is: its checks and PR aren't edits to its card.
     const feature = view.type === "feature";
@@ -197,6 +197,9 @@ export function CardPane({
                 ? MERGE_COPY.mergedInReview(view.mergedInto, view.mergedNext, view.evidence.accepted)
                 : MERGE_COPY.mergedInto(view.mergedInto)}
             </p>
+          )}
+          {!view.mergedInto && view.mergedNext && (
+            <p className="meta">{MERGE_COPY.nextStep(view.mergedNext, view.evidence.accepted)}</p>
           )}
           {/* Where the feature stands at UAT, and its run (STORY-93). */}
           {view.uat && <CardUat id={id} uat={view.uat} />}
