@@ -1,8 +1,8 @@
 ---
 id: BUG-138
 type: bug
-title: "A later change on main can turn a removed feature into Done"
-status: New
+title: A later change on main can turn a removed feature into Done
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T00:13:48Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T00:13:48Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -40,8 +50,7 @@ To reproduce, with `openFeaturePrs: false` and a feature that adds its own files
 
 ## Acceptance criteria
 
-- [x] The feature stays open and "seems reverted" after main changes a file that the feature had changed too, also after a
-      restart
+- [x] The feature stays open and "seems reverted" after main changes a file that the feature had changed too, also after a restart
 - [x] It ends once the feature's work is back on main
 - [x] A healthy feature that was brought to main by hand doesn't become "seems reverted"
 - [x] A regression test fails before the fix

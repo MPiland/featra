@@ -1,8 +1,8 @@
 ---
 id: BUG-139
 type: bug
-title: 'Approve stays off with "Checking…" for a feature brought to main by hand'
-status: New
+title: Approve stays off with "Checking…" for a feature brought to main by hand
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T00:13:49Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T00:13:49Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
