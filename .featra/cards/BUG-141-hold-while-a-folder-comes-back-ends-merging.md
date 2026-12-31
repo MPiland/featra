@@ -1,8 +1,8 @@
 ---
 id: BUG-141
 type: bug
-title: "A Hold while a story's folder is coming back can end its merging on its own"
-status: New
+title: A Hold while a story's folder is coming back can end its merging on its own
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T14:49:18Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T14:49:18Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

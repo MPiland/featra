@@ -1,8 +1,8 @@
 ---
 id: BUG-129
 type: bug
-title: "A ready story never merges on its own when a file report is lost"
-status: New
+title: A ready story never merges on its own when a file report is lost
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T14:49:18Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T14:49:18Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

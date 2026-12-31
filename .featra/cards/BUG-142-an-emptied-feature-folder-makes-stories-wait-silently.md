@@ -1,8 +1,8 @@
 ---
 id: BUG-142
 type: bug
-title: "Stories wait without a word when their feature's folder is emptied"
-status: New
+title: Stories wait without a word when their feature's folder is emptied
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T14:49:19Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T14:49:19Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

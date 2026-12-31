@@ -1,8 +1,8 @@
 ---
 id: BUG-151
 type: bug
-title: "A feature brought to main by hand still offers Create PR"
-status: New
+title: A feature brought to main by hand still offers Create PR
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T14:49:20Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T14:49:20Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
