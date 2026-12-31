@@ -1,8 +1,8 @@
 ---
 id: BUG-144
 type: bug
-title: "The message for a missing folder doesn't say to unlock it first"
-status: New
+title: The message for a missing folder doesn't say to unlock it first
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T20:55:12Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T20:55:12Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -29,9 +39,9 @@ folder was locked, git refuses that until it's unlocked, and the message doesn't
 
 ## Acceptance criteria
 
-- [ ] For a locked folder, the message says to unlock it first, with a step that works
-- [ ] For a folder that isn't locked, the message stays as it is
-- [ ] A regression test fails before the fix
+- [x] For a locked folder, the message says to unlock it first, with a step that works
+- [x] For a folder that isn't locked, the message stays as it is
+- [x] A regression test fails before the fix
 
 ## Tasks
 

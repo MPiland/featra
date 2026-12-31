@@ -19,9 +19,11 @@ import type { ChatManager } from "./chat-manager.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { FolderMissing } from "./folder-missing.ts";
 import type { MergeGit } from "./merge-git.ts";
+import { checkedAsMerged, type MergedNow } from "./merged-work.ts";
 import type { OutsideLeft } from "./outside-merges.ts";
 import { logIfSlow, timed } from "./slow-log.ts";
 import type { Scan } from "./work-scan.ts";
+import { refuseClosing } from "./work-watch.ts";
 
 export interface MergeSettleDeps {
   scan: (dir: string) => Promise<Scan | null>;
@@ -34,6 +36,8 @@ export interface MergeSettleDeps {
   write?: (file: string, text: string) => Promise<void>;
   /** Where a slow step is logged (BUG-62); nowhere by default. */
   log?: (message: string) => void;
+  /** Whether Featra is closing: then GitHub is asked nothing more (BUG-137). */
+  ended?: () => boolean;
 }
 
 /** What a merge left behind, as the user is told it (empty when it all went), and an agent where that isn't the same. */
@@ -175,22 +179,29 @@ export async function cardOnBranch(
 const clock = () => performance.now();
 
 export function createMergeSettle(deps: MergeSettleDeps) {
-  const { scan: scanDir, read, now, lane, chats, git, write = writeAtomic, log = () => {} } = deps;
+  const { scan: scanDir, read, now, lane, chats, git, write = writeAtomic, log = () => {}, ended = () => false } = deps;
 
   /**
    * Settles story `id`, merged into `into`: on GitHub through `remote`, or locally (null), where the merge commit has
    * the card already. Does nothing for a story whose worktree is gone. Each step that is slow is logged by name, so a
-   * merge that answers late says where it waited (BUG-62).
+   * merge that answers late says where it waited (BUG-62). `landed` is what was merged, when Featra didn't see its checks
+   * pass itself just before: the Verified the card has must be of that (BUG-152).
    */
-  const settle = (dir: string, id: string, into: string, remote: GithubRemote | null): Promise<Settled> =>
-    settled(dir, id, into, remote).catch((err: unknown) => {
+  const settle = (...[dir, id, into, remote, landed]: Parameters<typeof settled>): Promise<Settled> =>
+    settled(dir, id, into, remote, landed).catch((err: unknown) => {
       if (!(err instanceof ProjectUnread)) throw err;
       log(`${id} merged, but the project couldn't be read: ${err.detail ?? err.message}`);
       const still = remote ? SETTLE_NOTES.unreadGithub(id) : SETTLE_NOTES.unreadHere(id);
       return { remains: [still, err.message], left: null };
     });
 
-  async function settled(dir: string, id: string, into: string, remote: GithubRemote | null): Promise<Settled> {
+  async function settled(
+    dir: string,
+    id: string,
+    into: string,
+    remote: GithubRemote | null,
+    landed?: MergedNow,
+  ): Promise<Settled> {
     const step = <T>(what: string, work: () => Promise<T>) => timed(log, `Settling ${id}: ${what}`, work, clock);
     const session = chats.storySession(dir, id);
     if (session !== null) await step("ending its session", () => chats.retire(session));
@@ -202,8 +213,17 @@ export function createMergeSettle(deps: MergeSettleDeps) {
       if (!scan || !found?.root || found.owned.owner.kind !== "worktree") return { remains: [], left: null };
       const { root } = found;
       const { card, path, owner } = found.owned;
-      const text = serializeCard(mergedStory(card, into, "system", toIso(now())));
       const top = scan.collected.paths.top;
+      const at = toIso(now());
+      const { config } = scan.collected;
+      const feature = {
+        tip: async () => (!remote ? `refs/heads/${into}` : ended() ? null : git.fetchTip(top, remote.name, into)),
+        remote: async () => (ended() ? null : (remote?.name ?? null)),
+      };
+      const checked = landed ? await checkedAsMerged(git, top, { card, config, at }, landed, feature) : card;
+      // What wasn't asked because Featra closes says nothing of those checks: it settles when Featra starts again.
+      if (landed && ended()) refuseClosing();
+      const text = serializeCard(mergedStory(checked, into, "system", at));
       const ahead: string[] = [];
       if (remote) {
         // The card is written only once the feature branch has it: until then the story reads as not merged yet.

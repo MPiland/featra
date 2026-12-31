@@ -60,9 +60,19 @@ describe("mergedNext", () => {
     expect(mergedNext(waiting, { ...config, designReview: false })?.do).toBe("move");
   });
 
-  it("is nothing for a story that isn't merged, or is in another stage", () => {
-    expect(mergedNext(inReview(), reviewed)).toBeNull();
-    for (const stage of ["In Progress", "Acceptance", "Done", "Cancelled"]) {
+  it("is the move from before its review too, by way of In Review while a design review is open (BUG-148)", () => {
+    for (const stage of ["New", "In Progress"]) {
+      const back = (card: Card) => merged(setStatus(card, stage, "user", at(5)));
+      expect(mergedNext(back(inReview()), reviewed)).toEqual({ do: "move", stage: "Acceptance" });
+      expect(mergedNext(back(withShot(inReview())), reviewed)).toEqual({ do: "review", stage: "In Review" });
+    }
+  });
+
+  it("is nothing for a story that isn't merged, or is past its review or Cancelled", () => {
+    for (const stage of ["In Progress", "In Review"]) {
+      expect(mergedNext(setStatus(inReview(), stage, "user", at(5)), reviewed)).toBeNull();
+    }
+    for (const stage of ["Acceptance", "Done", "Cancelled"]) {
       expect(mergedNext(merged(setStatus(inReview(), stage, "user", at(5))), reviewed)).toBeNull();
     }
   });

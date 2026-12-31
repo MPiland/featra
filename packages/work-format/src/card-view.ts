@@ -9,7 +9,7 @@ import {
   movesOnBranch,
   sendBackRefusal,
 } from "./acceptance.ts";
-import { mergedNext } from "./merged-review.ts";
+import { mergedNext, nextMove } from "./merged-review.ts";
 import { unverifiedStory, verifiedFacts } from "./done-anyway.ts";
 import { isMerged } from "./history.ts";
 import { mergeRefusal } from "./merge.ts";
@@ -115,7 +115,8 @@ export function buildCardView(
   const onBranch = awaiting && readOnly !== null && acceptsOnBranch(owned);
   const moves = readOnly !== null && movesOnBranch(owned, ctx.config);
   // Said only where the user can do it: a card read-only for another reason just says that it is merged.
-  const next = readOnly === null || moves ? mergedNext(card, ctx.config) : null;
+  const seeNext = moves ? nextMove : mergedNext;
+  const next = readOnly === null || moves ? seeNext(card, ctx.config) : null;
   const statuses = statusChoices(card, ctx);
   const gaps = evidenceGaps({
     ...verifiedFacts(card, ctx.config),

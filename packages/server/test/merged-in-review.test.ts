@@ -4,10 +4,10 @@
  * cleared first. The real services on a real repository and bare remote; `gh`, the clock and the chats are stood in for.
  */
 import { describe, expect, it } from "vitest";
-import { ACCEPT_MESSAGES, designReviewState, evidenceState, isMerged, MERGE_COPY } from "@featra/work-format";
+import { ACCEPT_MESSAGES, designReviewState, evidenceState, MERGE_COPY, parseCard } from "@featra/work-format";
 import { REPORT_MESSAGES } from "../src/card-report.ts";
 import { MERGED_MOVE_MESSAGES } from "../src/merged-move.ts";
-import { mergedInReviewWorld } from "./merged-in-review-world.ts";
+import { mergedInReviewWorld, type Review } from "./merged-in-review-world.ts";
 import { FEATURE_BRANCH, mergeWorld } from "./story-merge-world.ts";
 
 const m = mergeWorld();
@@ -177,26 +177,98 @@ describe("a story merged while in review, with its folder", () => {
   });
 });
 
-it("a story merged while still in progress, with its folder, keeps all its moves", async () => {
-  await world.inReview();
-  await w.moveOn("In Progress");
-  await world.merge(true);
-  expect(isMerged(onFeature())).toBe(true);
-  const card = await view();
-  expect(card).toMatchObject({ status: "In Progress", readOnly: null });
-  expect(card.mergedNext).toBeUndefined();
-  expect(card.statusOptions.map((o) => o.value)).toContain("In Review");
+const values = async () => (await view()).statusOptions.map((o) => o.value);
+
+async function mergedAt(kept: boolean, review: Review = "none", stage = "In Progress") {
+  await world.inReview(review);
+  await w.moveOn(stage);
+  await world.merge(kept);
+  expect(onFeature().status).toBe(stage);
+}
+
+describe("a story merged while still in progress is edited as before (BUG-148)", () => {
+  it("in its folder", async () => {
+    await mergedAt(true);
+    expect(await view()).toMatchObject({ status: "In Progress", readOnly: null });
+  });
+
+  it("not without one, but for the move that goes on", async () => {
+    await mergedAt(false);
+    const tip = m.tip(FEATURE_BRANCH);
+    expect(await move("In Review")).toMatchObject({
+      ok: false,
+      error: `Switch the project to ${FEATURE_BRANCH} to edit it.`,
+    });
+    expect(m.tip(FEATURE_BRANCH)).toBe(tip);
+  });
 });
 
-it("a story merged while still in progress, without its folder, is read-only: its card can't be moved", async () => {
-  await world.inReview();
-  await w.moveOn("In Progress");
-  await world.merge(false);
-  const card = await view();
-  expect(card.status).toBe("In Progress");
-  expect(card.moveOnBranch).toBeUndefined();
-  expect(await move("In Review")).toMatchObject({
-    ok: false,
-    error: `Switch the project to ${FEATURE_BRANCH} to edit it.`,
+describe.each(folder)("a story merged while still in progress, %s (BUG-148)", (_, kept) => {
+  const mergedInProgress = (review?: Review, stage?: string) => mergedAt(kept, review, stage);
+
+  it.each(["New", "Ready"])("says so in %s too, and is moved to Acceptance from there", async (stage) => {
+    await mergedInProgress("none", stage);
+    expect(said(await view())).toBe(`Already merged into ${FEATURE_BRANCH}. Move it to Acceptance, then accept it.`);
+    expect(await move()).toMatchObject({ ok: true, view: { status: "Acceptance" } });
+    expect(moves()).toMatchObject([{ from: stage, by: "user" }]);
+    expect(kept ? await w.read() : onFeature()).toEqual(onFeature());
+  });
+  it("says that it is merged, and is moved to Acceptance on its card, saved on its feature's branch, and accepted", async () => {
+    await mergedInProgress();
+    expect(said(await view())).toBe(`Already merged into ${FEATURE_BRANCH}. Move it to Acceptance, then accept it.`);
+    // With its folder, all its moves stay; without, only the one that goes on.
+    const all: unknown = expect.arrayContaining(["In Progress", "In Review", "Acceptance"]);
+    expect(await values()).toEqual(kept ? all : ["In Progress", "Acceptance"]);
+    expect(await move()).toMatchObject({ ok: true, view: { status: "Acceptance", awaiting: true } });
+    expect(moves()).toMatchObject([{ from: "In Progress", by: "user" }]);
+    await accept();
+    if (kept) await world.removeFolder();
+    expect(await view()).toMatchObject({ status: "Done", evidence: { accepted: true } });
+    expect(await world.unfinished()).toBeNull();
+  });
+
+  it("is moved to Acceptance where its feature is checked out, and accepted", async () => {
+    await mergedInProgress();
+    const tree = world.featureFolder();
+    await w.settle();
+    expect(await move()).toMatchObject({ ok: true, view: { status: "Acceptance", awaiting: true } });
+    const there = parseCard(await w.repo.read(tree, "STORY-1"));
+    expect(there.status).toBe("Acceptance");
+    expect(kept ? await w.read() : there).toEqual(there);
+    await accept();
+    expect(await view()).toMatchObject({ status: "Done", evidence: { accepted: true } });
+    expect(parseCard(await w.repo.read(tree, "STORY-1")).status).toBe("Done");
+  });
+
+  it("has its design review cleared first, in In Review", async () => {
+    await mergedInProgress("waiting");
+    const before = await view();
+    expect(before.mergedNext).toEqual({ do: "review", stage: "In Review" });
+    expect(said(before)).toBe(
+      `Already merged into ${FEATURE_BRANCH}. Move it to In Review, then clear its design review.`,
+    );
+    expect(await values()).not.toContain("Acceptance");
+    expect(await move()).toMatchObject({ ok: false });
+    await expect(clear()).rejects.toThrow("STORY-1 has no design review waiting.");
+    expect(onFeature().status).toBe("In Progress");
+    expect(await move("In Review")).toMatchObject({ ok: true, view: { status: "In Review" } });
+    expect(onFeature().status).toBe("In Review");
+    expect(said(await view())).toBe(
+      `Already merged into ${FEATURE_BRANCH}. Clear its design review to move it to Acceptance.`,
+    );
+    await clear();
+    expect(onFeature().status).toBe("Acceptance");
+    await accept();
+    expect(onFeature().status).toBe("Done");
+  });
+
+  it("isn't moved on by an agent, which is told to ask the user", async () => {
+    await mergedInProgress("waiting");
+    const tip = m.tip(FEATURE_BRANCH);
+    const ask = "STORY-1 is already merged. Ask the user to move it to In Review on its card.";
+    await expect(world.leadReports({ stage: "In Review" })).rejects.toThrow(ask);
+    await expect(world.leadReports({ stage: "Acceptance" })).rejects.toThrow(ask);
+    expect((await view()).status).toBe("In Progress");
+    expect(m.tip(FEATURE_BRANCH)).toBe(tip);
   });
 });

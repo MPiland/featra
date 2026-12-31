@@ -20,7 +20,7 @@ export function ownedIn(scan: Scan | null, id: string) {
 /** What the user is told of card `id` when its owner's folder is missing (BUG-102); null when it isn't. */
 export function awayFor(scan: Scan | null, id: string): string | null {
   const folder = scan?.away.get(id);
-  return folder === undefined ? null : folderMissing(folder);
+  return !scan || folder === undefined ? null : folderMissing(folder, scan.collected.paths.top);
 }
 
 export type Found = NonNullable<ReturnType<typeof ownedIn>>;

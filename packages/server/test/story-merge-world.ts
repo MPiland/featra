@@ -250,6 +250,7 @@ export function mergeWorld(platform?: Parameters<typeof prWorld>[0]): MergeWorld
       checkedHead: (dir, id, stored) => (m.checked === undefined ? checks.settledHead(dir, id, stored) : m.checked),
       ghCommand: options.noGh ? "gh-that-is-not-installed" : w.gh.command,
       ghTimeoutMs: FAKE_GH_TIMEOUT_MS,
+      ended: () => w.closing,
       gitRun: (...args) => (m.gitRun ?? runGit)(...args),
       ending: w.ending,
       prComing: (dir, id) => w.prs.prComing(dir, id),

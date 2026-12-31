@@ -3,11 +3,11 @@
  * base on GitHub: a story's feature (BUG-104), or a feature's base (BUG-113). It can have it all the same: that branch
  * was merged into it, or the user did it.
  */
-import type { FoundPr } from "./github-prs.ts";
 import type { MergeGit } from "./merge-git.ts";
+import type { ReadPr } from "./story-prs-off-branch.ts";
 
-/** A merged PR, as far as where its work went. */
-export type MergedPr = Pick<FoundPr, "url" | "head" | "base">;
+/** A merged PR, as far as where its work went, the commits it brought, and what CI said of them. */
+export type MergedPr = Pick<ReadPr, "url" | "head" | "base" | "merge" | "verdict">;
 
 /**
  * Whether branch `into`, here or on `remote`, has `commit`; null when git can't tell, as when GitHub is

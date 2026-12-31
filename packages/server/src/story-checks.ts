@@ -22,7 +22,6 @@ import {
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
-import { recordEvidence } from "./check-evidence.ts";
 import { locationKey } from "./collect.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { createHeldChecks } from "./checks-held.ts";
@@ -32,11 +31,14 @@ import { cardRuns, createCommandRunner, type CommandRunner } from "./check-runne
 import type { CheckSettings } from "./check-settings.ts";
 import { systemTimers, type Timers } from "./inbox.ts";
 import { LINKED_NOTES, runLinkedTests } from "./linked-tests.ts";
+import type { GithubPrDeps } from "./github-prs.ts";
+import { createMergeGit } from "./merge-git.ts";
+import { recordRun, uncounted, workIn, type CheckedWork } from "./merged-run.ts";
 import { watchProjects } from "./project-watch.ts";
 import type { Scan } from "./work-scan.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
-export interface StoryChecksDeps {
+export interface StoryChecksDeps extends Pick<GithubPrDeps, "ghCommand" | "ghTimeoutMs" | "ended"> {
   scan: (dir: string) => Promise<Scan | null>;
   observe: WorkWatches["observe"];
   allowed: Pick<AllowedProjects, "dirs" | "has" | "onChange">;
@@ -139,6 +141,9 @@ export function createStoryChecks({
   checkTimers,
   timers = systemTimers(),
   gitCommand,
+  ghCommand,
+  ghTimeoutMs,
+  ended,
   runner = createCommandRunner(limit, timeoutMs, checkTimers),
 }: StoryChecksDeps) {
   const requests = createCheckRequests(scanDir, log, "Checks");
@@ -147,9 +152,14 @@ export function createStoryChecks({
   /** The commit each story's last recorded run checked: what its evidence is for (STORY-12). */
   const checked = new Map<string, string>();
 
-  /** The evidence of `outcome` on the story's owner copy, read fresh in the lane; false when the story left review. */
-  const record = (dir: string, id: string, outcome: CheckOutcome) =>
-    recordEvidence({ scan: scanDir, lane, now, gitCommand }, dir, id, outcome);
+  const both = { git: createMergeGit(gitCommand), log };
+  const evidence = { scan: scanDir, lane, now, gitCommand, ghCommand, ghTimeoutMs, ended, both };
+  /**
+   * The evidence of `outcome` on the story's owner copy, and its feature's once merged, read fresh in the lane; false
+   * when the story left review, or why a run after its merge doesn't count.
+   */
+  const record = (dir: string, id: string, outcome: CheckOutcome, work: CheckedWork) =>
+    recordRun(evidence, dir, id, outcome, work);
 
   /** One run: null when it ran, else why not. The result is written only if nothing newer was asked for meanwhile. */
   const execute: Execute = async (dir, id, { stale, asked, signal, supersededWhen }) => {
@@ -180,18 +190,22 @@ export function createStoryChecks({
       return null;
     }
     const head = headIn(scan, found.owned.owner);
+    const work = await workIn(both.git, found.root, found.owned.path, head);
     const before = states.get(keyOf(dir, id)) ?? blank();
     await show(dir, id, { ...before, running: true, idle: null });
     const run = cardRuns(runner, keyOf(dir, id), config, signal);
     const ran = await runChecksIn(run, found.root, found.owned.card, config, trusted, stale);
     if (stale() || requests.isClosed()) return null;
-    if (!(await record(dir, id, { passed: ran.passed, acs: ran.acs, head: head || undefined, source: "local" }))) {
+    const outcome: CheckOutcome = { passed: ran.passed, acs: ran.acs, head: head || undefined, source: "local" };
+    const saved = await record(dir, id, outcome, work);
+    if (saved === false) {
       // The story left review while this ran: there is nothing to show for it.
       states.delete(keyOf(dir, id));
       return null;
     }
-    checked.set(keyOf(dir, id), head);
-    await show(dir, id, ran.shown(toIso(now())));
+    const shown = ran.shown(toIso(now()));
+    if (saved === true) checked.set(keyOf(dir, id), head);
+    await show(dir, id, saved === true ? shown : uncounted(shown, saved));
     return null;
   };
 

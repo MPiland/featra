@@ -47,6 +47,7 @@ export const UNVERIFIED_WHY = {
   noneRan: "no checks have passed",
   failed: "the last checks failed",
   cantRun: "checks can't run any more",
+  mergedNotPassed: "what was merged hasn't passed its checks",
 } as const;
 
 /** The message of the commit that marks `id` done, where its feature's branch isn't checked out. */
@@ -127,17 +128,24 @@ export interface ChecksOver {
   folder: boolean;
   /** The card says that they failed the last time (`checksFailedLast`). */
   failedLast: boolean;
+  /** The card says that they passed only on another commit than the merged one (`mergedWithoutPass`). */
+  otherPassed?: boolean;
 }
 
 /** Why the story isn't Verified, once its checks are over for good or failed; null while they may still pass by themselves. */
-export function whyUnverified({ where, hasPr, verdict, checks, folder, failedLast }: ChecksOver): string | null {
+export function whyUnverified(over: ChecksOver): string | null {
+  const { where, hasPr, verdict, checks, folder, failedLast, otherPassed } = over;
   if (where === "ci") {
     if (!hasPr || verdict === "none") return UNVERIFIED_WHY.noneRan;
     return verdict === "failing" ? UNVERIFIED_WHY.prFailed : null;
   }
   if (where === null || checks?.running) return null;
-  if (folder) return checks?.last?.passed === false ? UNVERIFIED_WHY.failed : null;
-  return failedLast || checks?.last?.passed === false ? UNVERIFIED_WHY.failed : UNVERIFIED_WHY.cantRun;
+  if (folder) {
+    if (checks?.last?.passed === false) return UNVERIFIED_WHY.failed;
+    return checks?.uncounted ? UNVERIFIED_WHY.mergedNotPassed : null;
+  }
+  if (failedLast || checks?.last?.passed === false) return UNVERIFIED_WHY.failed;
+  return otherPassed ? UNVERIFIED_WHY.mergedNotPassed : UNVERIFIED_WHY.cantRun;
 }
 
 /** `view` with Mark done anyway offered beside `why` its story isn't Verified, in the place of what else its gap said. */

@@ -107,7 +107,14 @@ export function createStoryAcceptance({
         const behind = verifiedBehind(card, { tip, pushed: null }) ? "already" : bug && writes ? "moved" : "no";
         return acceptedWithKnowledge(card, config, stored, behind, at);
       },
-      kept ? { card: found.owned.card, settled: (card) => settleDone(card, config, "user", at) } : undefined,
+      kept
+        ? {
+            card: found.owned.card,
+            file: kept.file,
+            write,
+            settled: (card) => settleDone(card, config, "user", at),
+          }
+        : undefined,
     );
     if (kept) await writeKept(kept.file, text, ACCEPT_MESSAGES.savedInFeature(id), write);
     await scanDir(dir);

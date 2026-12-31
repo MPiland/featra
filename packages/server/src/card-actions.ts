@@ -2,12 +2,13 @@
  * The card pane's reads and writes (ADR 0017). A card is read from its owner copy, as the Work list resolved it, and
  * an edit is written to that copy only: never to a stale copy, and never to a location that isn't checked out. The
  * edit itself is work-format's `applyCardEdit`; the write is atomic (a temporary file, then a rename). One move goes to
- * the feature's branch: a merged story's on to Acceptance or Done (BUG-136, merged-move.ts).
+ * the feature's branch: a merged story's or a bug's on to Acceptance or Done (BUG-136, BUG-146, merged-move.ts).
  */
 import {
   applyCardEdit,
   buildCardView,
   movesMergedOn,
+  nextMove,
   serializeCard,
   settledMove,
   toIso,
@@ -60,9 +61,16 @@ export function cardViewIn(scan: Scan | null, id: string, checks?: CardChecks, p
   return scan && found ? buildCardView(found.owned, found.root !== null, contextOf(scan), checks, prState) : null;
 }
 
-/** The stage `edit` takes `card` to, when it moves a merged story on to Acceptance or Done (BUG-136); null otherwise. */
-const goesOnTo = (card: Card, edit: CardEdit, { collected: { config } }: Scan): string | null =>
-  edit.field === "status" && movesMergedOn(card, edit.to, config) ? edit.to : null;
+/**
+ * The stage `edit` takes `card` to, when it moves a merged story on to Acceptance or Done (BUG-136), or is what the user
+ * does next with one still before its review (BUG-148) or with a bug (BUG-146); null otherwise.
+ */
+function goesOnTo(card: Card, edit: CardEdit, { collected: { config } }: Scan): string | null {
+  if (edit.field !== "status") return null;
+  const next = nextMove(card, config);
+  const isNext = next !== null && next.do !== "clear" && next.stage === edit.to;
+  return isNext || movesMergedOn(card, edit.to, config) ? edit.to : null;
+}
 
 export function createCardActions({
   scan: scanDir,
@@ -78,7 +86,7 @@ export function createCardActions({
   const viewOf = (scan: Scan | null, dir: string, id: string) =>
     cardViewIn(scan, id, checks?.(dir, id), prState?.(dir, id));
 
-  /** `edit` of `card`; a merged story moved on to Acceptance that was accepted before is Done with it (BUG-136). */
+  /** `edit` of `card`; one moved on to Acceptance that lacks nothing for Done is Done with it (BUG-136). */
   function edited(card: Card, edit: CardEdit, scan: Scan) {
     const at = toIso(now());
     const result = applyCardEdit(card, edit, contextOf(scan), "user", at);
@@ -122,7 +130,7 @@ export function createCardActions({
     return after ? { ok: true, view: after } : { ok: false, error: "That card is gone.", view: null };
   }
 
-  /** Moves a merged story on to `to` by `edit`, on its feature's branch. */
+  /** Moves a merged story or bug on to `to` by `edit`, on its feature's branch. */
   async function move(
     dir: string,
     scan: Scan,

@@ -131,6 +131,8 @@ export const GAP_COPY = {
   checksRunning: "Not verified: checks are running.",
   checksIdle: (why: string) => `Not verified: ${why.trim().replace(/\.+$/, "")}.`,
   checksFailed: "Not verified: the last checks failed.",
+  /** Its last checks passed in the folder that outlived its merge, on other work (BUG-145). */
+  checksUncounted: "Not verified: what was merged hasn't passed its checks.",
   checksNotRun: "Not verified: checks haven't run.",
   noPr: "Not verified: there's no PR yet.",
   prElsewhere: "Not verified: the PR was merged into another branch.",
@@ -183,7 +185,8 @@ function verifiedGap({ checks, prState, hasPr }: GapFacts): EvidenceGap {
   if (checks) {
     if (checks.running) return gap(GAP_COPY.checksRunning);
     if (checks.idle) return gap(GAP_COPY.checksIdle(checks.idle));
-    return gap(checks.last ? GAP_COPY.checksFailed : GAP_COPY.checksNotRun, "run-checks");
+    const passed = checks.last?.passed && checks.uncounted ? GAP_COPY.checksUncounted : GAP_COPY.checksFailed;
+    return gap(checks.last ? passed : GAP_COPY.checksNotRun, "run-checks");
   }
   if (prState?.opening) return gap(GAP_COPY.prOpening);
   if (prState?.create) {

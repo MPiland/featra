@@ -26,6 +26,13 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - When a feature was Done on main but its branch was still open in the project, its review screen stayed on "Checking…". It now says that the feature is merged, and to switch the project to main. When the branch is open in another folder, it names that folder and says what to do there.
 - A feature that someone had already brought to main on GitHub by hand still offered Create PR, which then failed. It no longer does.
 - When only your computer's main had a finished feature, Create PR opened the pull request but then showed an error and didn't save it on the card. It now does.
+- A story merged on GitHub while it was still in progress could get stuck there. Its card now says what to do next, and you can move it on from there.
+- A bug in review couldn't be moved to Acceptance on its card while its feature's branch wasn't open on your computer. Now it can, and the card says so.
+- When checks on your computer passed after a story was merged, that result was lost once the story's folder was removed. It's now saved in the feature too, if they ran on the work that was merged. If not, the card says so.
+- A story merged on GitHub could become Done though its checks had passed on other code than what was merged. It now stays in Acceptance until the merged work passes, or you mark it done anyway.
+- When a merged story's card was changed both in its feature and in its own folder, some changes left you with an error and no way on. Featra now joins the two where it can and lists any knowledge changes you still have to review. If both changed the same thing, it says what, and what to do.
+- For a missing folder that is locked in git, Featra gave a command that git refused. It now gives the one to unlock it first.
+- Clear review now lines up with the text above it on a story's card.
 
 ## [0.2.0-alpha.2] - 2026-12-30
 

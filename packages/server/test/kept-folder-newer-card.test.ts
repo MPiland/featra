@@ -12,26 +12,24 @@ import {
   changeId,
   evidenceState,
   handInOf,
-  isMerged,
   KNOWLEDGE_INBOX_MESSAGES,
   MARK_DONE_MESSAGES,
   nextHandIn,
   parseCard,
-  serializeCard,
   withHandIn,
   type Card,
   type KnowledgeChange,
 } from "@featra/work-format";
 import { ACCEPT_KNOWLEDGE_ERRORS } from "../src/knowledge-accept.ts";
-import { createKnowledgeInbox, type KnowledgeInboxDeps } from "../src/knowledge-inbox.ts";
-import { acceptedWorld, FAIL, KEEP_NOTE, NOTE, PASS } from "./accepted-world.ts";
+import { FAIL, KEEP_NOTE, NOTE, PASS } from "./accepted-world.ts";
+import { keptFolderWorld } from "./kept-folder-world.ts";
 import { markDoneWorld } from "./mark-done-world.ts";
 import { FEATURE_BRANCH, mergeWorld } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
-const world = acceptedWorld(m);
-const { accept, featureFolder, onFeature } = world;
+const world = keptFolderWorld(m);
+const { accept, committed, featureFolder, inbox, kept, onFeature } = world;
 const { mark, view, writes } = markDoneWorld(m);
 
 const git = (...args: string[]): string => w.repo.git(w.repo.main, ...args);
@@ -41,25 +39,6 @@ const failing = async () => {
 };
 const accepts = (card: Card) => card.history.filter((e) => e.field === "accepted").length;
 
-/** STORY-1 in Acceptance with `checks`, merged on GitHub while its folder stays. `before` runs first. */
-async function kept(checks: unknown[], before: () => unknown = () => {}) {
-  await world.inAcceptance(checks);
-  await before();
-  world.lockFolder();
-  await world.mergedOnGithub();
-  await world.nextPoll();
-  expect(m.treeExists()).toBe(true);
-  expect(isMerged(onFeature())).toBe(true);
-}
-/** `change` of the card committed on the feature's branch, by hand. */
-async function committed(change: (card: Card) => Card) {
-  await w.repo.commitOn(
-    FEATURE_BRANCH,
-    (tree) => writeFile(w.repo.file(tree, "STORY-1"), serializeCard(change(onFeature()))),
-    "Edit the card",
-  );
-  await w.settle();
-}
 /** The card's file has another name on the feature's branch. */
 async function renamed() {
   await w.repo.commitOn(
@@ -85,21 +64,7 @@ async function twice(review: unknown) {
   expect(accepts(first)).toBe(1);
   return first;
 }
-const inbox = (write?: KnowledgeInboxDeps["write"]) =>
-  createKnowledgeInbox({
-    scan: w.watches.scan,
-    read: w.watches.read,
-    observe: w.watches.observe,
-    allowed: { dirs: () => [], has: () => false, onChange: () => () => {} },
-    now: w.clock.now,
-    log: (line) => void m.logs.push(line),
-    lane: m.lane,
-    ...(write ? { write } : {}),
-  });
-const waits = async () => {
-  const pending = [{ id: changeId(NOTE), change: NOTE, markers: [], removed: [] }];
-  await w.repo.write(w.tree, withHandIn(await w.read(), nextHandIn(null, "inbox", pending)));
-};
+const waits = () => world.handsIn("inbox", [NOTE]);
 /** STORY-1's card files on the feature's branch. */
 const files = () =>
   git("ls-tree", "--name-only", FEATURE_BRANCH, ".featra/cards/")

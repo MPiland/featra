@@ -62,6 +62,9 @@ function unread(err: unknown): never {
   throw new ProjectUnread(`${CARDS_UNREAD} ${message}`, detail);
 }
 
+/** Refuses what would go on while Featra closes, as a read of the project is refused from then on. */
+export const refuseClosing = (): never => unread(CLOSING);
+
 /** What a scan is called in the host's log when it is slow: one that reads git, or one that reuses the last. */
 export const scanName = (withGit: boolean) => `Work scan ${withGit ? "with" : "without"} git`;
 

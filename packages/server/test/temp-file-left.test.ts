@@ -126,7 +126,7 @@ describe("git's list of what isn't committed", () => {
   it("doesn't keep the Inbox saying that a folder still has changes", async () => {
     const notes = [REMOVE_NOTES.kept(folder)];
     const item = { story: "STORY-1", title: "One", since: "2026-12-29T00:00:00Z", folder, branch: "story", notes };
-    const seen = { common: repo.main, trees: [], branches: ["story"], stories: {} };
+    const seen = { common: repo.main, top: repo.main, trees: [], branches: ["story"], stories: {} };
     const now = () => stillSo(item, seen, git);
     await leave(folder);
     expect((await now())?.notes).toEqual([REMOVE_NOTES.folder(folder)]);

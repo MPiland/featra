@@ -1,22 +1,15 @@
 /**
- * The user's move of a merged story on to Acceptance or Done (BUG-136): by its card's status, or by clearing its design
+ * The user's move of a merged story on to Acceptance or Done (BUG-136), by way of its review when that is still open
+ * (BUG-148), and of a bug from review (BUG-146): by its card's status, or by clearing its design
  * review. Where the card would otherwise be read-only, or is still in a folder that outlived the merge, the move
  * is one commit of the card on the feature's branch, as the Accept that follows is, so it doesn't go with the folder
  * (kept-folder.ts). Where the feature is checked out and the folder is gone, the card is edited there as any card is.
  */
-import {
-  mergedNext,
-  movedAlready,
-  movesOnBranch,
-  parseCard,
-  serializeCard,
-  toIso,
-  type Card,
-} from "@featra/work-format";
+import { movedAlready, movesOnBranch, nextMove, parseCard, serializeCard, toIso, type Card } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { Found } from "./owned-card.ts";
 import { writeAtomic } from "./atomic-write.ts";
-import { cardTip, joinedCard, keptAfterMerge, writeKept, type TipMessages } from "./kept-folder.ts";
+import { cardTip, joinCopies, keepStage, keptAfterMerge, writeKept, type TipMessages } from "./kept-folder.ts";
 import { createMergeGit } from "./merge-git.ts";
 import type { runGit } from "./git-run.ts";
 import type { Scan } from "./work-scan.ts";
@@ -50,15 +43,14 @@ export function createMergedMove({ now, gitCommand, gitRun, write = writeAtomic 
 
   return {
     /**
-     * Whether the move of merged story `found` to `to` is written on its feature's branch: with a kept folder, or with no
+     * Whether the move of merged story or bug `found` to `to` is written on its feature's branch: with a kept folder, or with no
      * checkout, where only the move its card offers is made.
      */
     onBranch: (scan: Scan, found: Found, to: string | null): boolean => {
       if (keptAfterMerge(found) !== null) return true;
       const { config } = scan.collected;
-      return (
-        found.root === null && movesOnBranch(found.owned, config) && mergedNext(found.owned.card, config)?.stage === to
-      );
+      const { owned, root } = found;
+      return root === null && movesOnBranch(owned, config) && nextMove(owned.card, config)?.stage === to;
     },
 
     /**
@@ -70,10 +62,12 @@ export function createMergedMove({ now, gitCommand, gitRun, write = writeAtomic 
       const { owned } = found;
       const kept = keptAfterMerge(found);
       const at = await cardTip(git, scan, kept?.landed ?? owned, MERGED_MOVE_MESSAGES);
-      const card = kept ? await joinedCard(git, at, owned.card, MERGED_MOVE_MESSAGES) : parseCard(at.text);
+      const card = kept ? await joinCopies(git, at, owned.card, MERGED_MOVE_MESSAGES) : parseCard(at.text);
       const { config } = scan.collected;
       const moved = kept && movedAlready(card, owned.card.status, to, config, toIso(now()));
-      const next = moved ?? change(card);
+      // The move is from the stage the user sees, whichever the feature's card is still in (BUG-149).
+      const from = () => ({ ...keepStage(at, card, owned.card, MERGED_MOVE_MESSAGES), status: owned.card.status });
+      const next = moved ?? change(kept ? from() : card);
       const text = serializeCard(next);
       const input = { path: at.path, text, message: movedMessage(card.id, next.status) };
       const made = await git.commitCardOn(at.top, at.branch, input, { parent: at.tip, bare: kept === null });

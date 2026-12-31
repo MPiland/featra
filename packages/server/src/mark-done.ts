@@ -16,6 +16,7 @@ import {
   MARK_DONE_MESSAGES,
   markDoneRefusal,
   markedDoneAnyway,
+  mergedWithoutPass,
   offerMarkDone,
   parseCard,
   serializeCard,
@@ -35,7 +36,7 @@ import { recordEvidence, recordOnBranch } from "./check-evidence.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import { locationKey } from "./collect.ts";
 import { readPrAt, type GithubPrDeps } from "./github-prs.ts";
-import { cardTip, joinedCard, keptAfterMerge, writeKept } from "./kept-folder.ts";
+import { keptAfterMerge, saveKept } from "./kept-folder.ts";
 import { createMergeGit } from "./merge-git.ts";
 import { ciRead } from "./pr-ci.ts";
 import type { StoryPrs } from "./story-prs.ts";
@@ -90,6 +91,7 @@ export function createMarkDone(deps: MarkDoneDeps) {
       checks: checks.checksFor(dir, card.id),
       folder: owner.kind === "worktree",
       failedLast: checksFailedLast(card),
+      otherPassed: mergedWithoutPass(card),
     });
 
   /** The story as it is now with its config; throws why it can't be marked done. */
@@ -151,30 +153,25 @@ export function createMarkDone(deps: MarkDoneDeps) {
   }
 
   /**
-   * Writes `change` of the card in `file`, the folder that outlived the merge, joined with the one on the branch of
-   * `landed`, there first: so an Accept only that folder has gets there too, and what was committed there stays. One that
-   * is Done there already, as `file` couldn't be written then, gets there as it is. As `writeOwn` answers.
+   * Writes `change` of the card in the folder `kept` after the merge, joined with the one on its feature's branch,
+   * there first: so an Accept only that folder has gets there too, and what was committed there stays. One that
+   * is Done there already, as the folder couldn't be written then, gets there as it is. As `writeOwn` answers.
    */
   async function writeBoth(
     scan: Scan,
-    landed: OwnedCard,
-    file: string,
+    kept: NonNullable<ReturnType<typeof keptAfterMerge>>,
     change: (card: Card) => Card | null,
     isDone: (card: Card) => boolean,
   ) {
-    const { id } = landed.card;
-    const here = parseCard(await readFile(file, "utf8"));
+    const { id } = kept.landed.card;
+    const here = parseCard(await readFile(kept.file, "utf8"));
     if (change(here) === null) return false;
-    const at = await cardTip(git, scan, landed, MARK_DONE_MESSAGES);
-    const card = await joinedCard(git, at, here, MARK_DONE_MESSAGES);
-    const next = isDone(card) ? card : change(card);
-    if (next === null) return false;
-    const text = serializeCard(next);
-    const input = { path: at.path, text, message: doneAnywayMessage(id) };
-    const made = await git.commitCardOn(at.top, at.branch, input, { parent: at.tip });
-    if (made !== "made" && made !== "same") return "again";
-    await writeKept(file, text, MARK_DONE_MESSAGES.savedInFeature(id), write);
-    return true;
+    return saveKept(git, scan, kept, here, (card) => (isDone(card) ? card : change(card)), {
+      says: MARK_DONE_MESSAGES,
+      message: doneAnywayMessage(id),
+      saved: MARK_DONE_MESSAGES.savedInFeature(id),
+      write,
+    });
   }
 
   return {
@@ -208,7 +205,7 @@ export function createMarkDone(deps: MarkDoneDeps) {
             const change = (card: Card) =>
               markDoneRefusal(card, id, config) === null ? markedDoneAnyway(card, config, why, at) : null;
             const made = kept
-              ? await writeBoth(scan, kept.landed, kept.file, change, (card) => card.status === doneStage(config))
+              ? await writeBoth(scan, kept, change, (card) => card.status === doneStage(config))
               : await writeOwn(scan, owned, change);
             if (made === true) return;
             if (made === false) throw new ApiError(MARK_DONE_MESSAGES.readOnly);

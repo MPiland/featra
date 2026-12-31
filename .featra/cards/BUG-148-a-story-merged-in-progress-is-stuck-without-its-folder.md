@@ -1,8 +1,8 @@
 ---
 id: BUG-148
 type: bug
-title: "A story merged while In Progress is stuck once its folder is gone"
-status: New
+title: A story merged while In Progress is stuck once its folder is gone
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T20:55:14Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T20:55:14Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -30,10 +40,10 @@ feature's branch is checked out.
 
 ## Acceptance criteria
 
-- [ ] The user can move such a story on from its card, whether or not its feature's branch is checked out
-- [ ] Its card says that it is already merged and what to do next
-- [ ] Its design review still has to be cleared before it reaches Acceptance
-- [ ] A regression test fails before the fix
+- [x] The user can move such a story on from its card, whether or not its feature's branch is checked out
+- [x] Its card says that it is already merged and what to do next
+- [x] Its design review still has to be cleared before it reaches Acceptance
+- [x] A regression test fails before the fix
 
 ## Tasks
 

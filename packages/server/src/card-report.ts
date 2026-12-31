@@ -12,7 +12,7 @@ import {
   REPORT_CARD_GONE,
   designReviewOn,
   draftAuthor,
-  movesMergedOn,
+  mergedNext,
   openDesignReview,
   reportAuthError,
   reportStageError,
@@ -120,7 +120,8 @@ export async function reportTarget(
 ) {
   const { id, scan, found, view } = await reportCard(deps, dir, who, card, cwd);
   if (view?.readOnly || !found.root) {
-    const next = found.root ? undefined : view?.mergedNext;
+    // A bug's next step is on its card too, but nothing merged it.
+    const next = found.root || found.owned.card.type !== "story" ? undefined : view?.mergedNext;
     throw new ApiError(next ? REPORT_MESSAGES.mergedInReview(id, next) : REPORT_MESSAGES.noCopy(id));
   }
   return { id, scan, found, root: found.root };
@@ -128,14 +129,13 @@ export async function reportTarget(
 
 /** Why the report `input` can't be made on `card`, or null: a merged story's move on, and its design review, are the user's. */
 function mergedRefusal(card: Card, input: ReportInput, config: ProjectConfig): string | null {
-  const stage = stageCeiling(config);
-  const open = openDesignReview(card, config);
-  const moves = stage !== null && input.stage?.trim().toLowerCase() === stage.toLowerCase();
-  const clears = open && input.designReview !== undefined && "clear" in input.designReview;
-  if (stage === null || !(moves || clears)) return null;
-  // Past Acceptance, or Cancelled, the usual rules say so.
-  if (!movesMergedOn(card, stage, config) || reportStageError(card, stage, config) !== null) return null;
-  return REPORT_MESSAGES.mergedInReview(card.id, { do: open ? "clear" : "move", stage });
+  const next = card.status === stageCeiling(config) ? null : mergedNext(card, config);
+  if (next === null) return null;
+  const to = input.stage?.trim() ?? card.status;
+  // A move back, or past Acceptance, is refused by the usual rules.
+  const moves = to.toLowerCase() !== card.status.toLowerCase() && reportStageError(card, to, config) === null;
+  const clears = openDesignReview(card, config) && input.designReview !== undefined && "clear" in input.designReview;
+  return moves || clears ? REPORT_MESSAGES.mergedInReview(card.id, next) : null;
 }
 
 /** Whether a report says the design findings are fixed: the pages are captured again. */

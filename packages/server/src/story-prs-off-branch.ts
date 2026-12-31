@@ -16,6 +16,8 @@ export interface ReadPr {
   head: string | null;
   /** The branch it went into, as GitHub gives it. */
   base?: string;
+  /** The commit GitHub merged it with, once it is merged. */
+  merge?: string;
   /** That branch, once it was merged there and the feature was seen to lack the work: it isn't read again (BUG-104). */
   elsewhere?: string;
   /** The story's branch, once this PR was closed and the branch isn't on GitHub any more (BUG-117). */
@@ -51,7 +53,7 @@ export async function mergedOffBranch(
     if (stageCategory(story.card.status, scan.collected.config) === null) continue;
     const pr = last.status.state === "merged" ? last : await readPrAt(dir, last.url, gh);
     if (pr?.status.state !== "merged") continue;
-    read.set(key, { url: last.url, status: pr.status, head: pr.head, base: pr.base });
+    read.set(key, { url: last.url, status: pr.status, head: pr.head, base: pr.base, merge: pr.merge });
     merged.push(id);
   }
   return merged;

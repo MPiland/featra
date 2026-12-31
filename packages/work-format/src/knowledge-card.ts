@@ -43,6 +43,11 @@ export interface StoredHandIn {
   pending: StoredChange[];
   /** The ids of the answers, supersedes, removals and ADRs written, so one handed in again is left out. */
   applied: string[];
+  /**
+   * The ids of the changes each review was about, kept or not, as they were handed in, once for each: where a merged
+   * story's folder is still there, its copy of the card may list them yet (BUG-149, hand-in-merge.ts).
+   */
+  reviewed?: string[];
   /** Who handed in the waiting changes, as a reader knows them: the entries name them when they are written. */
   from?: string;
   /** The waiting changes are reviewed in the Inbox once the work is finished, not at its Accept (STORY-99). */
@@ -82,9 +87,11 @@ export function handInOf(card: Pick<Card, "extra">): StoredHandIn | null {
   const written = storedList(raw.written ?? []);
   const pending = storedList(raw.pending ?? []);
   const applied = strings(raw.applied ?? []);
+  const reviewed = strings(raw.reviewed) ?? [];
+  const over = reviewed.length > 0 ? { reviewed } : {};
   const from = typeof raw.from === "string" ? { from: raw.from } : {};
   const inbox = raw.inbox === true ? { inbox: true as const } : {};
-  return written && pending && applied ? { written, pending, applied, ...from, ...inbox } : null;
+  return written && pending && applied ? { written, pending, applied, ...over, ...from, ...inbox } : null;
 }
 
 /** The card with `stored` as its hand-in. */
@@ -96,6 +103,7 @@ export const withHandIn = (card: Card, stored: StoredHandIn): Card => ({
       written: stored.written,
       pending: stored.pending,
       applied: stored.applied,
+      ...(stored.reviewed?.length ? { reviewed: stored.reviewed } : {}),
       ...(stored.pending.length > 0 && stored.from !== undefined ? { from: stored.from } : {}),
       ...(stored.pending.length > 0 && stored.inbox ? { inbox: true } : {}),
     },
@@ -127,6 +135,7 @@ export function nextHandIn(
   from?: string,
 ): StoredHandIn {
   const prior: StoredHandIn = before ?? { written: [], pending: [], applied: [] };
+  const reviewed = prior.reviewed ? { reviewed: prior.reviewed } : {};
   if (state !== "written") {
     const pending = records.map((r) => ({ id: r.id, change: r.change, markers: [] }));
     const inbox = state === "inbox" ? { inbox: true as const } : {};
@@ -134,6 +143,7 @@ export function nextHandIn(
       written: prior.written,
       pending,
       applied: prior.applied,
+      ...reviewed,
       ...(from === undefined ? {} : { from }),
       ...inbox,
     };
@@ -152,7 +162,7 @@ export function nextHandIn(
     written = [...written, { id: record.id, change: record.change, markers: record.markers }];
     if (judgedById(record.change)) applied.add(record.id);
   }
-  return { written, pending: [], applied: [...applied] };
+  return { written, pending: [], applied: [...applied], ...reviewed };
 }
 /** One line of the Accept view's list. */
 interface Described {

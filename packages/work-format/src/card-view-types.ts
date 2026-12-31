@@ -123,9 +123,15 @@ export interface CardView {
    * onto that branch.
    */
   acceptOnBranch?: true;
-  /** True on a merged story that waits for its move on and has no checkout (BUG-136): its move on is committed onto its feature's branch. */
+  /**
+   * True on a merged story or bug that waits for its move on and has no checkout (BUG-136, BUG-146): its move on is
+   * committed onto its feature's branch.
+   */
   moveOnBranch?: true;
-  /** What the user does next with a merged story that waits for its move on (BUG-136); absent on any other card. */
+  /**
+   * What the user does next with a merged story that waits for its move on (BUG-136), or with a bug that has no checkout
+   * (BUG-146); absent on any other card.
+   */
   mergedNext?: MergedNext;
   /** On a story waiting in Acceptance, the knowledge changes its hand-in wrote, by file (STORY-97); absent when none. */
   knowledge?: KnowledgeGroup[];
@@ -212,10 +218,13 @@ function designReviewOf(raw: unknown): { designReview?: DesignReviewView } {
   return review ? { designReview: review } : {};
 }
 
-/** What to do next with a merged story, when there is something (BUG-136). */
+/** What to do next with a merged story or a bug, when there is something (BUG-136, BUG-146). */
 function mergedNextOf(raw: unknown): { mergedNext?: MergedNext } {
-  if (!isRecord(raw) || (raw.do !== "move" && raw.do !== "clear") || typeof raw.stage !== "string") return {};
-  return { mergedNext: { do: raw.do, stage: raw.stage } };
+  if (!isRecord(raw) || !isOneOf(["move", "clear", "review"] as const, raw.do) || typeof raw.stage !== "string")
+    return {};
+  return {
+    mergedNext: { do: raw.do, stage: raw.stage, ...(raw.noAccept === true ? { noAccept: true as const } : {}) },
+  };
 }
 
 function uatViewOf(raw: unknown): { uat?: FeatureUat } {
