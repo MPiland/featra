@@ -1,8 +1,8 @@
 ---
 id: BUG-146
 type: bug
-title: "A bug In Review can't be moved on while its feature's branch isn't checked out"
-status: New
+title: A bug In Review can't be moved on while its feature's branch isn't checked out
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T20:55:13Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T20:55:13Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

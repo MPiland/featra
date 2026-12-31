@@ -1,8 +1,8 @@
 ---
 id: BUG-148
 type: bug
-title: "A story merged while In Progress is stuck once its folder is gone"
-status: New
+title: A story merged while In Progress is stuck once its folder is gone
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T20:55:14Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T20:55:14Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

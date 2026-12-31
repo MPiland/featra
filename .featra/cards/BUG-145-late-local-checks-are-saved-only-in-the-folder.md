@@ -1,8 +1,8 @@
 ---
 id: BUG-145
 type: bug
-title: "Checks that pass after a merge can be lost with the story's folder"
-status: New
+title: Checks that pass after a merge can be lost with the story's folder
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T20:55:13Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T20:55:13Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
