@@ -30,10 +30,10 @@ feature's branch is checked out.
 
 ## Acceptance criteria
 
-- [ ] The user can move such a story on from its card, whether or not its feature's branch is checked out
-- [ ] Its card says that it is already merged and what to do next
-- [ ] Its design review still has to be cleared before it reaches Acceptance
-- [ ] A regression test fails before the fix
+- [x] The user can move such a story on from its card, whether or not its feature's branch is checked out
+- [x] Its card says that it is already merged and what to do next
+- [x] Its design review still has to be cleared before it reaches Acceptance
+- [x] A regression test fails before the fix
 
 ## Tasks
 

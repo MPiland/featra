@@ -29,9 +29,9 @@ Acceptance, but can't move it there from In Review: the card is read-only and sa
 
 ## Acceptance criteria
 
-- [ ] The user can move a bug that is In Review on to Acceptance from its card, wherever its feature's branch is
-- [ ] The move is saved on the feature's branch, and Accept then works
-- [ ] A regression test fails before the fix
+- [x] The user can move a bug that is In Review on to Acceptance from its card, wherever its feature's branch is
+- [x] The move is saved on the feature's branch, and Accept then works
+- [x] A regression test fails before the fix
 
 ## Tasks
 

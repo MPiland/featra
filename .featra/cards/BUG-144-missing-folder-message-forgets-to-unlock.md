@@ -29,9 +29,9 @@ folder was locked, git refuses that until it's unlocked, and the message doesn't
 
 ## Acceptance criteria
 
-- [ ] For a locked folder, the message says to unlock it first, with a step that works
-- [ ] For a folder that isn't locked, the message stays as it is
-- [ ] A regression test fails before the fix
+- [x] For a locked folder, the message says to unlock it first, with a step that works
+- [x] For a folder that isn't locked, the message stays as it is
+- [x] A regression test fails before the fix
 
 ## Tasks
 

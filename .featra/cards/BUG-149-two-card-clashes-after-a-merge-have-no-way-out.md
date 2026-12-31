@@ -34,10 +34,10 @@ its feature. When both changed the same thing, Featra writes nothing and says wh
 
 ## Acceptance criteria
 
-- [ ] When the feature's card is at an earlier stage, the user can still move the story on, or is told what to do about it
-- [ ] When new knowledge changes came in after a half-saved Accept, the user can review and accept them
-- [ ] When the feature's knowledge changes differ from those the user reviewed in the Inbox, their choices aren't ignored
-- [ ] A regression test fails before the fix
+- [x] When the feature's card is at an earlier stage, the user can still move the story on, or is told what to do about it
+- [x] When new knowledge changes came in after a half-saved Accept, the user can review and accept them
+- [x] When the feature's knowledge changes differ from those the user reviewed in the Inbox, their choices aren't ignored
+- [x] A regression test fails before the fix
 
 ## Tasks
 

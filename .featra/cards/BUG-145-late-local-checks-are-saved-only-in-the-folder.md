@@ -30,9 +30,9 @@ The story reads as not verified again.
 
 ## Acceptance criteria
 
-- [ ] Checks that pass after the merge, while the story's folder is still there, are saved on its feature's branch too
-- [ ] The story stays Verified, or Done, once the folder is removed
-- [ ] A regression test fails before the fix
+- [x] Checks that pass after the merge, while the story's folder is still there, are saved on its feature's branch too
+- [x] The story stays Verified, or Done, once the folder is removed
+- [x] A regression test fails before the fix
 
 ## Tasks
 

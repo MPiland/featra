@@ -35,10 +35,10 @@ Main has it too: both ways give the same wrong Done there.
 
 ## Acceptance criteria
 
-- [ ] A pass of another commit than the merged one doesn't make the story Verified or Done in its feature
-- [ ] The card says so, and the user can mark the story done anyway
-- [ ] A story whose merged commit passed its checks stays Done after a merge, squash or rebase, whether the checks ran on this computer or in CI, and whether Featra or someone on GitHub merged it
-- [ ] A regression test fails before the fix
+- [x] A pass of another commit than the merged one doesn't make the story Verified or Done in its feature
+- [x] The card says so, and the user can mark the story done anyway
+- [x] A story whose merged commit passed its checks stays Done after a merge, squash or rebase, whether the checks ran on this computer or in CI, and whether Featra or someone on GitHub merged it
+- [x] A regression test fails before the fix
 
 ## Tasks
 

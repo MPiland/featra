@@ -32,8 +32,8 @@ Seen in the screenshots of BUG-136.
 
 ## Acceptance criteria
 
-- [ ] "Clear review" starts where the text above it starts
-- [ ] A regression test fails before the fix
+- [x] "Clear review" starts where the text above it starts
+- [x] A regression test fails before the fix
 
 ## Tasks
 
