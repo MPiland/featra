@@ -1,8 +1,8 @@
 ---
 id: BUG-136
 type: bug
-title: "An Accept can disappear when a story's folder outlives its merge on GitHub"
-status: New
+title: An Accept can disappear when a story's folder outlives its merge on GitHub
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-30T23:20:41Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-30T23:20:41Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -34,23 +44,15 @@ too.
 - [x] After a merge on GitHub, Accept is saved on the feature's branch even if the story's folder is still there
 - [x] The knowledge changes accepted with it reach the feature
 - [x] Nothing of the Accept is lost when the folder is removed
-- [x] When the mark is refused for another reason than a missing Accept, the message says that reason, and a retry can finish
-      a mark that was only half written
+- [x] When the mark is refused for another reason than a missing Accept, the message says that reason, and a retry can finish a mark that was only half written
 - [x] While a refusal tells the user to remove a locked folder, it says to unlock it first
-- [x] A story merged while In Review can be moved to Acceptance by the user on its card, with or without its folder. The move
-      is saved on its feature's branch, and Accept then works (the user, 2026-12-30)
-- [x] While it is still In Review, its card says in one sentence that it is already merged and what to do next (the user,
-      2026-12-30)
-- [x] With an open design review, the user can clear it on the card, which moves the story to Acceptance, and is never pointed
-      to a step that is refused (the user, 2026-12-30)
-- [x] An edit of the card committed on the feature's branch meanwhile is never lost: both cards' changes are kept, or nothing
-      is written and the user is told what clashes
-- [x] When its checks pass after an Accept or a move that was only half saved, doing it again takes the story to Done, and one
-      already left in Acceptance that way can be moved to Done on its card (second review)
-- [x] An agent's report never moves a merged story to Acceptance or clears its design review, with or without its folder (second
-      review)
-- [x] A merged story reaches Acceptance or Done only with its design review cleared, from any stage, and that move is saved on
-      its feature's branch too (second review)
+- [x] A story merged while In Review can be moved to Acceptance by the user on its card, with or without its folder. The move is saved on its feature's branch, and Accept then works (the user, 2026-12-30)
+- [x] While it is still In Review, its card says in one sentence that it is already merged and what to do next (the user, 2026-12-30)
+- [x] With an open design review, the user can clear it on the card, which moves the story to Acceptance, and is never pointed to a step that is refused (the user, 2026-12-30)
+- [x] An edit of the card committed on the feature's branch meanwhile is never lost: both cards' changes are kept, or nothing is written and the user is told what clashes
+- [x] When its checks pass after an Accept or a move that was only half saved, doing it again takes the story to Done, and one already left in Acceptance that way can be moved to Done on its card (second review)
+- [x] An agent's report never moves a merged story to Acceptance or clears its design review, with or without its folder (second review)
+- [x] A merged story reaches Acceptance or Done only with its design review cleared, from any stage, and that move is saved on its feature's branch too (second review)
 - [x] A regression test fails before the fix
 
 ## Tasks
