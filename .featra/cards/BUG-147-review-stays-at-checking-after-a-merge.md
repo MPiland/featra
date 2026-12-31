@@ -1,8 +1,8 @@
 ---
 id: BUG-147
 type: bug
-title: "Review stays at Checking when a merged feature's branch is open in the project"
-status: New
+title: Review stays at Checking when a merged feature's branch is open in the project
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T14:49:20Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T14:49:20Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -30,9 +40,9 @@ switched to main. Nothing merges wrongly.
 
 ## Acceptance criteria
 
-- [ ] The review screen of such a feature says that it is merged and what stays to do, not "Checking…"
-- [ ] The reason goes once the project is switched to main
-- [ ] A regression test fails before the fix
+- [x] The review screen of such a feature says that it is merged and what stays to do, not "Checking…"
+- [x] The reason goes once the project is switched to main
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -41,3 +51,5 @@ switched to main. Nothing merges wrongly.
 - Found by reading the code during BUG-139, not seen in the app: `feature-refresh.ts` drops the facts of a feature that is
   settled, and without facts `featureApprovalOf` says "Checking…".
 - Featra's own merge leaves a note on what stays to do; the review screen could show the same one.
+- Fixed as the note above says. The review screen shows "Merged to main" and the note that Featra's own merge leaves.
+- Tests: `feature-done-still-open.test.ts`, and `feature-end-still-open.test.tsx` for what the user sees.

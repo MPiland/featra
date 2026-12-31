@@ -4,7 +4,7 @@
  * a stand-in, and the clock is moved by hand.
  */
 import { describe, expect, it } from "vitest";
-import { detectGithubUse } from "../src/github-detect.ts";
+import { detectGithub, detectGithubUse } from "../src/github-detect.ts";
 import { FAKE_GH_TIMEOUT_MS, type FakeGhState } from "./fake-gh.ts";
 import { prWorld } from "./story-prs-world.ts";
 import { comeBack, goWrong, OFFLINE } from "./sign-in-trouble.ts";
@@ -38,6 +38,19 @@ describe("whether GitHub is usable (BUG-92)", () => {
     await startWith({ authFails: OFFLINE });
     expect(await use()).toEqual(UNKNOWN);
     expect(w.detection.logs).toEqual(["gh auth status exited 1"]);
+  });
+
+  it("asks gh nothing once Featra is closing, and can't tell then (BUG-137)", async () => {
+    await startWith({ visibility: "PUBLIC" });
+    const before = (await w.gh.calls()).length;
+    const ghTimeoutMs = FAKE_GH_TIMEOUT_MS;
+    const deps = { ghCommand: w.gh.command, ghTimeoutMs, ended: () => true };
+    expect(await detectGithubUse(w.repo.main, { ...deps, ghTimeoutMs })).toEqual(UNKNOWN);
+    expect(await detectGithub(w.repo.main, { ...deps, ghTimeoutMs })).toMatchObject({
+      remote: true,
+      public: null,
+    });
+    expect((await w.gh.calls()).slice(before)).toEqual([]);
   });
 
   it("goes by the account gh uses, not by another stored one that GitHub refuses", async () => {

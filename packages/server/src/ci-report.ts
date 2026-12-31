@@ -110,7 +110,7 @@ async function readFiles(
   deps: CiReportDeps,
 ): Promise<FileReports | null> {
   if (!isReportArtifact(setting.artifact)) return null;
-  const options: GhOptions = { gh: deps.ghCommand, timeoutMs: deps.ghTimeoutMs };
+  const options: GhOptions = { gh: deps.ghCommand, timeoutMs: deps.ghTimeoutMs, ended: deps.ended };
   const runs = await runsOf(dir, head, options);
   if (!runs) return null;
   if (!runs.finished) return { kind: "running" };

@@ -95,7 +95,8 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       if (!closed) void poller.now(dir);
     },
   });
-  const prs = createFeaturePrs({ ...deps, git });
+  // A PR being opened as Featra closes isn't asked for any more (BUG-137).
+  const prs = createFeaturePrs({ ...deps, git, ended: () => closed || deps.ended?.() === true });
   const read = createFeatureFacts({ ...deps, git, checks, prs });
   const merges = createFeatureMerge({
     ...deps,
@@ -160,6 +161,12 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
   }
 
   const projects = watchProjects(allowed, watchProject, log, "Features");
+
+  /** What stays to do of merged feature `id`, whose branch is still open. */
+  const leftOf = (dir: string, id: string) => {
+    const note = notes.get(keyOf(dir, id));
+    return note && "merged" in note ? note : undefined;
+  };
 
   /** Feature `id` in progress with its branch, read fresh; throws why not. */
   const featureOf = async (dir: string, id: string): Promise<FeatureLook> =>
@@ -242,7 +249,8 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     mergeState(dir: string, id: string): FeatureMergeState | undefined {
       if (merges.isMerging(dir, id)) return { mergeable: false, blocked: FEATURE_END_MESSAGES.merging(id) };
       const known = facts.get(keyOf(dir, id));
-      if (!known) return undefined;
+      const left = leftOf(dir, id)?.merged;
+      if (!known) return left === undefined ? undefined : { mergeable: false, blocked: left, merged: true };
       return mergeStateOf(checks.running(dir, id) ? { ...known, checks: "running" } : known);
     },
 
@@ -253,14 +261,17 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     uatRead(dir: string, id: string): UatMergeRead | undefined {
       const key = keyOf(dir, id);
       const [known, note] = [facts.get(key), notes.get(key)];
-      return known || note ? { ...(known ? { facts: known } : {}), ...note } : undefined;
+      const said = note && ("merged" in note ? { merged: note.merged } : note);
+      return known || said ? { ...(known ? { facts: known } : {}), ...said } : undefined;
     },
 
-    /** What the card pane shows of a finished feature's PR. */
+    /** What the card pane shows of a finished feature's PR; no Create PR while it would have nothing in it (BUG-151). */
     prState(dir: string, id: string): CardPr | undefined {
       const feature = seen.get(dir)?.features.find((f) => f.id === id);
       if (!feature) return undefined;
-      return prs.state(dir, id, { finished: true, pr: feature.pr, usable: usable.get(dir) === true });
+      const left = leftOf(dir, id);
+      const has = facts.get(keyOf(dir, id))?.onRemote || (left !== undefined && !left.onlyHere);
+      return prs.state(dir, id, { finished: true, pr: feature.pr, usable: usable.get(dir) === true && !has });
     },
 
     /** What the card pane shows of a finished feature's checks run here. */

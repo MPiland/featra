@@ -1,17 +1,16 @@
 /** What auto-merge (auto-merge.ts) reads of a project's scan: the stories that would merge on their own, and where they are. */
 import {
-  CARDS_DIR,
   evidenceState,
-  idFromFileName,
+  isHeld,
   isMerged,
+  mergeRefusal,
   mergesOnItsOwn,
   notMergedOf,
-  parseCard,
-  type Card,
   type NotMerged,
 } from "@featra/work-format";
 import { ownedIn } from "./card-actions.ts";
 import { locationKey } from "./collect.ts";
+import { folderWithoutCard, stillBuilt } from "./feature-folder.ts";
 import { featureBranchOf } from "./merge-settle.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -33,6 +32,8 @@ export interface Candidate {
   history: number;
   /** Its folder is off its branch, so this is the story as it was before that (`Ready.others`). */
   off?: true;
+  /** Its feature's branch has it as merged: all there is left is to settle it, whatever the setting (BUG-137). */
+  landed?: true;
 }
 
 /** Whether `story`'s card says it didn't merge on its own where it is now: its commit, and for a conflict its feature's tip. */
@@ -51,26 +52,12 @@ export interface Ready {
   /**
    * The other stories that may only look as if they no longer could (BUG-100, `stillKnown`): not merged yet, and in a
    * folder on their branch, also one that has lost their card (BUG-120), or (`off`) in none while git has some folder
-   * off its branch, which may be theirs, or in one that is missing (BUG-102).
+   * off its branch, which may be theirs, or in one that is missing (BUG-102). `held`: Merge would take it, and the user
+   * holds it back from merging on its own (BUG-141).
    */
-  others: { id: string; history: number; off: boolean }[];
+  others: { id: string; history: number; off: boolean; held?: true }[];
   /** The commits its branches are at, while one of `others` is off. */
   tips: string[];
-}
-
-/** Card `id` as the last commit of `branch`, which a folder has or had checked out, has it; undefined when it can't be read. */
-function committedOn(scan: Scan, branch: string, id: string | null): Card | undefined {
-  const source = scan.collected.git.sources.find((s) => s.location.kind === "feature" && s.location.branch === branch);
-  if (!source || !("inHead" in source)) return undefined;
-  for (const [path, text] of source.inHead) {
-    if (idFromFileName(path.slice(CARDS_DIR.length + 1)) !== id) continue;
-    try {
-      return parseCard(text, path);
-    } catch {
-      return undefined;
-    }
-  }
-  return undefined;
 }
 
 /** The stories of `scan` that merge on their own when the setting is on. */
@@ -84,22 +71,32 @@ export function readyOf(scan: Scan | null): Ready {
     const into = featureBranchOf(scan, card);
     if (!found || !into) return [];
     const head = scan.collected.heads.get(locationKey(found.owned.owner)) ?? null;
-    // A feature whose folder is missing is as its branch has it: its story is tried, and says what it waits for (BUG-126).
-    const away = card.parent !== null && scan.away.has(card.parent);
-    const feature = away ? committedOn(scan, into, card.parent) : cards.find((c) => c.card.id === card.parent)?.card;
+    // A feature whose folder is missing (BUG-126) or emptied (BUG-142) is as its branch has it: its story is tried, and
+    // says what it waits for.
+    const away = folderWithoutCard(scan, into, card.parent);
+    const built = away && stillBuilt(scan, away) ? { status: "active" as const } : undefined;
+    const feature = away ? built : cards.find((c) => c.card.id === card.parent)?.card;
     if (!mergesOnItsOwn(found.owned, config, found.root !== null, true, { head, feature })) return [];
     const tip = scan.collected.git.branches.find((b) => b.name === into)?.head ?? null;
     const refusal = notMergedOf(card);
     const checked = evidenceState(card).checkedHead;
     const history = card.history.length;
-    return [{ id: card.id, into, head, checked, tip, hasPr: card.pr !== null, refusal, history }];
+    const landed = scan.collected.copies.some(
+      ({ card: copy, location: at }) =>
+        copy?.id === card.id && at.kind === "feature" && at.branch === into && isMerged(copy),
+    );
+    const story = { id: card.id, into, head, checked, tip, hasPr: card.pr !== null, refusal, history };
+    return [landed ? { ...story, landed } : story];
   });
   const detached = scan.collected.git.trees.some((t) => t.branch === null);
   const picked = new Set(stories.map((c) => c.id));
-  const others = cards.flatMap(({ card, owner }) => {
+  const others = cards.flatMap((owned) => {
+    const { card, owner } = owned;
     const off = owner.kind !== "worktree";
     if (card.type !== "story" || picked.has(card.id) || isMerged(card) || (off && !detached)) return [];
-    return scan.away.has(card.id) ? [] : [{ id: card.id, history: card.history.length, off }];
+    if (scan.away.has(card.id)) return [];
+    const held = isHeld(card) && mergeRefusal(owned, card.id, config, true) === null;
+    return [{ id: card.id, history: card.history.length, off, ...(held ? { held } : {}) }];
   });
   const away = [...scan.away.keys()].map((id) => ({ id, history: 0, off: true }));
   const lost = [...scan.lost].filter((id) => !scan.away.has(id)).map((id) => ({ id, history: 0, off: false }));

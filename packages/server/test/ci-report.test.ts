@@ -147,6 +147,18 @@ describe("reading CI's test report for a commit", () => {
     expect(await read({ artifact: "test-report" })).toBeNull();
   });
 
+  it.each([
+    [0, []],
+    [1, ["run list"]],
+    [2, ["run list", "run download"]],
+  ])("starts no gh any more once Featra is closing, after %i of its calls (BUG-137)", async (allowed, started) => {
+    const artifacts = { "test-report": { "junit.xml": junitXml([[A, "works", "passed"]]) } };
+    await gh.change((s) => void (s.runs = [7, 8].map((id) => ({ id, headSha: HEAD, artifacts }))));
+    let asked = 0;
+    expect(await read({ artifact: "test-report" }, { ended: () => asked++ >= allowed })).toBeNull();
+    expect((await gh.calls()).map((c) => c.args.slice(0, 2).join(" "))).toEqual(started);
+  });
+
   it("reads no more than the size bound, and says part of the report was left out", async () => {
     const big = junitXml(Array.from({ length: 200 }, (_, i) => [A, `test ${i}`, "passed"] as const));
     const small = junitXml([[A, "works", "passed"]]);

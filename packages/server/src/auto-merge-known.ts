@@ -14,15 +14,30 @@ import { loggedError } from "./plain-error.ts";
 interface Kept extends Pick<Candidate, "id" | "into" | "head" | "history"> {
   /** What the Dev Lead was told it left behind, once told that it merged at `head`, while it can't settle (BUG-126). */
   merged?: string;
+  /** Whether Featra asked GitHub to merge it at `head`: if GitHub did, it merged on its own (BUG-143). */
+  asked?: true | undefined;
+  /** What the Dev Lead was told that its merge at `head` waits for. */
+  told?: string[];
 }
 type Projects = Record<string, Kept[]>;
 
 const keptOf = (raw: unknown): Kept[] => {
   if (!isRecord(raw)) return [];
-  const { id, into, head, history, merged } = raw;
+  const { id, into, head, history, merged, asked, told } = raw;
   if (typeof id !== "string" || typeof into !== "string" || typeof head !== "string") return [];
   if (typeof history !== "number") return [];
-  return [{ id, into, head, history, ...(typeof merged === "string" ? { merged } : {}) }];
+  const said = Array.isArray(told) ? told.filter((t) => typeof t === "string") : [];
+  return [
+    {
+      id,
+      into,
+      head,
+      history,
+      ...(typeof merged === "string" ? { merged } : {}),
+      ...(asked === true ? { asked } : {}),
+      ...(said.length > 0 ? { told: said } : {}),
+    },
+  ];
 };
 
 const normalize = (raw: unknown): Projects =>
@@ -38,9 +53,8 @@ const restored = ({ id, into, head, history }: Kept): Candidate => {
 };
 
 const sameAt = (k: Kept, { id, head }: Candidate) => k.id === id && k.head === head;
-/** What the Dev Lead was told that `story`, merged at its commit, left behind, as `now` has it. */
-const mergedOf = (now: Kept[], story: Candidate) => now.find((k) => sameAt(k, story))?.merged;
 
+/** What is kept over a restart of the stories ready to merge, of what was told of them, and of what GitHub was asked. */
 export function createKnownStories(
   dataDir: string | undefined,
   allowed: Pick<AllowedProjects, "has">,
@@ -67,27 +81,50 @@ export function createKnownStories(
     if (unsaved !== null && unsaved !== before) log(`The stories ready to merge weren't saved: ${unsaved}`);
   }
 
+  /** What is kept of `story` at the commit it is at. */
+  const at = async (dir: string, story: Candidate) =>
+    ((await all())[projectKey(dir)] ?? []).find((k) => sameAt(k, story));
+  /** Keeps `more` of `story` too, for as long as it is kept at that commit. */
+  const add = (dir: string, story: Candidate, more: Partial<Kept>) =>
+    save(dir, (now) => now.map((k) => (sameAt(k, story) ? { ...k, ...more } : k)));
+
   return {
     /** The stories of `dir` that were ready to merge when Featra last ran, by id. */
     last: async (dir: string) => new Map(((await all())[projectKey(dir)] ?? []).map((k) => [k.id, restored(k)])),
-    /** The stories of `dir` that are ready now. One whose card says it was refused where it is isn't tried again anyway. */
-    keep: (dir: string, stories: Iterable<Candidate>) =>
-      save(dir, (now) =>
-        [...stories].flatMap((s) => (refusedHere(s) ? [] : keptOf({ ...s, merged: mergedOf(now, s) }))),
-      ),
     /**
-     * Whether it is news to the Dev Lead that `story` merged at its commit, and left `remains` behind: told before, only
+     * The stories of `dir` that are ready now, and what is known of the ones the user holds (`held`): let go, they are
+     * told of no second time. One whose card says it was refused where it is isn't tried again anyway.
+     */
+    keep: (dir: string, stories: readonly Candidate[], held: readonly string[]) =>
+      save(dir, (now) => [
+        ...stories.flatMap((s) => (refusedHere(s) ? [] : keptOf({ ...now.find((k) => sameAt(k, s)), ...s }))),
+        ...now.filter(({ id }) => held.includes(id) && !stories.some((s) => s.id === id)),
+      ]),
+    /**
+     * Whether it is news to the Dev Lead that `story` merged at its commit, and left `remains` behind: `told` before, only
      * something else left behind is. It counts as told from then on, for as long as the story is kept.
      */
-    async news(dir: string, story: Candidate, remains: string): Promise<boolean> {
-      const told = mergedOf((await all())[projectKey(dir)] ?? [], story);
+    async news(dir: string, story: Candidate, remains: string, told?: string): Promise<boolean> {
       if (told !== undefined && (remains === "" || remains === told)) return false;
-      await save(dir, (now) => now.map((k) => (sameAt(k, story) ? { ...k, merged: remains } : k)));
+      await add(dir, story, { merged: remains });
       return true;
     },
+    /** Whether it is news to the Dev Lead that `story` waits for `what` at its commit: also not when told before a restart. */
+    async waiting(dir: string, story: Candidate, what: string): Promise<boolean> {
+      const told = (await at(dir, story))?.told ?? [];
+      if (told.includes(what)) return false;
+      await add(dir, story, { told: [...told, what] });
+      return true;
+    },
+    /** Featra is about to ask GitHub to merge `story` at its commit, or, not `asked`, GitHub refused to. */
+    asking: (dir: string, story: Candidate, asked: boolean) => add(dir, story, { asked: asked || undefined }),
+    /** What is kept of `story` at its commit. */
+    of: at,
     /** `dir` is no longer watched: its stories go once it is removed from Featra, and stay when Featra only closes. */
     stopped: async (dir: string) => {
       if (!allowed.has(dir)) await save(dir, () => []);
     },
   };
 }
+
+export type KnownStories = ReturnType<typeof createKnownStories>;

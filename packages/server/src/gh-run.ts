@@ -16,6 +16,8 @@ export interface GhOptions {
   input?: string;
   /** Told when what is wrong with a command changes: no answer, a failure, an unreadable answer, or none (BUG-88). */
   log?: (message: string) => void;
+  /** Whether Featra is closing: then `gh` is asked nothing more (BUG-137). */
+  ended?: () => boolean;
 }
 
 /** Characters cmd.exe reads even inside double quotes; an argument with one is not run on Windows. */
@@ -60,8 +62,9 @@ const note = (dir: string, args: readonly string[], log: GhOptions["log"], troub
   noteTrouble(log, [dir, ...args].join("\0"), nameOf(args), trouble);
 
 /** Runs `gh <args>` in `dir`: what it answered, or in fixed words why there is no answer. */
-function ask(dir: string, args: string[], { gh = "gh", timeoutMs = GH_TIMEOUT_MS, input }: GhOptions) {
+function ask(dir: string, args: string[], { gh = "gh", timeoutMs = GH_TIMEOUT_MS, input, ended }: GhOptions) {
   return new Promise<Run | string>((resolve) => {
+    if (ended?.()) return resolve("wasn't run: Featra is closing");
     const options = { cwd: dir, env: gitEnv(), timeout: timeoutMs, windowsHide: true, maxBuffer: MAX_OUTPUT };
     const done = (err: Error | null, stdout: string | Buffer, stderr: string | Buffer) => {
       const code = isRecord(err) ? err.code : 0;

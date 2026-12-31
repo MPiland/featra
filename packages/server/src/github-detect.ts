@@ -22,6 +22,8 @@ export interface GithubDeps {
   ghTimeoutMs?: number;
   /** Told why `gh` gave no clear answer, when that changes. */
   log?: GhOptions["log"];
+  /** Whether Featra is closing: then `gh` is asked nothing more, and what it would say is unknown (BUG-137). */
+  ended?: GhOptions["ended"];
 }
 
 /** A remote of the project on GitHub: its name, and the repository it is as `owner/name`. */
@@ -73,8 +75,9 @@ export const repoIsPublic = (
   gh = "gh",
   timeoutMs = GH_TIMEOUT_MS,
   log?: GhOptions["log"],
+  ended?: GhOptions["ended"],
 ): Promise<boolean | null> =>
-  ghJson(dir, ["repo", "view", "--json", "visibility"], { gh, timeoutMs, log }, (answer) => {
+  ghJson(dir, ["repo", "view", "--json", "visibility"], { gh, timeoutMs, log, ended }, (answer) => {
     const visibility = isRecord(answer) ? answer.visibility : undefined;
     return typeof visibility === "string" ? visibility.toUpperCase() === "PUBLIC" : null;
   });
@@ -99,11 +102,11 @@ async function isInstalled(dir: string, gh: string): Promise<boolean> {
 
 export async function detectGithub(
   dir: string,
-  { gitCommand = "git", ghCommand, ghTimeoutMs, log }: GithubDeps = {},
+  { gitCommand = "git", ghCommand, ghTimeoutMs, log, ended }: GithubDeps = {},
 ): Promise<GithubDetection> {
   const [remote, workflows] = await Promise.all([readGithubRemote(dir, gitCommand, log), hasWorkflows(dir)]);
   if (remote === undefined) return { remote: false, workflows, public: null, unknown: true };
-  const isPublic = remote ? await repoIsPublic(dir, ghCommand, ghTimeoutMs, log) : null;
+  const isPublic = remote ? await repoIsPublic(dir, ghCommand, ghTimeoutMs, log, ended) : null;
   return { remote: remote !== null, workflows, public: isPublic };
 }
 
@@ -115,9 +118,9 @@ export async function detectGithub(
  */
 export async function detectGithubUse(
   dir: string,
-  { gitCommand = "git", ghCommand = "gh", ghTimeoutMs, log }: GithubDeps = {},
+  { gitCommand = "git", ghCommand = "gh", ghTimeoutMs, log, ended }: GithubDeps = {},
 ): Promise<GithubUse> {
-  const options = { gh: ghCommand, timeoutMs: ghTimeoutMs };
+  const options = { gh: ghCommand, timeoutMs: ghTimeoutMs, ended };
   const found = await readGithubRemote(dir, gitCommand, log);
   const remote = found === undefined ? null : found !== null;
   if (!remote) return githubUse({ remote, gh: null, signedIn: null });

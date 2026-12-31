@@ -29,9 +29,10 @@ import {
 import type { CardLane } from "./card-lane.ts";
 import { landingOf, type Landing } from "./feature-landing.ts";
 import type { FeatureReverts, MergedInto } from "./feature-reverted.ts";
-import { commitFeature, lookAt, writeFeature, type FeatureLook } from "./feature-look.ts";
+import { commitFeature, lookAtLanded, writeFeature, type FeatureLook } from "./feature-look.ts";
 import { runGit } from "./git-run.ts";
 import type { MergeGit } from "./merge-git.ts";
+import { REFUSED_COPY } from "./remote-refusal.ts";
 import type { Reverted } from "./revert-judge.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -48,6 +49,7 @@ export interface PrShown {
   /** Accepted, or every story and bug under it Done or Cancelled (STORY-70): Create PR applies. */
   finished: boolean;
   pr: string | null;
+  /** GitHub is usable, and a new PR would have something in it. */
   usable: boolean;
 }
 
@@ -89,7 +91,12 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
     if (pushed !== null) return pushed;
     const pr =
       (await openPrFor(dir, { head: look.branch, base: look.base, repo: remote.repo }, deps)) ??
-      (await createPr(dir, { base: look.base, head: look.branch, ...prContent(look.card) }, deps));
+      (await createPr(
+        dir,
+        { base: look.base, head: look.branch, ...prContent(look.card) },
+        deps,
+        REFUSED_COPY.nothing,
+      ));
     if (typeof pr !== "string") read.set(keyOf(dir, look.card.id), { url: pr.url, status: pr.status });
     return pr;
   }
@@ -119,7 +126,7 @@ export function createFeaturePrs(deps: FeaturePrDeps) {
    */
   const record = (dir: string, id: string, url: string, replaces: string | null = null) =>
     lane.exclusive(async () => {
-      const look = await lookAt(git, await scanDir(dir), id);
+      const look = await lookAtLanded(git, await scanDir(dir), id);
       if (!look) return false;
       if (look.card.pr && look.card.pr !== url && look.card.pr !== replaces) return true;
       const next = setPr(look.card, url, "system", toIso(now()));

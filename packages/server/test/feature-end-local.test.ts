@@ -17,7 +17,7 @@ import {
   withFeatureAccepted,
 } from "@featra/work-format";
 import { cardViewIn, ownedIn } from "../src/card-actions.ts";
-import { MERGE_NOTES } from "../src/feature-merge.ts";
+import { MERGE_NOTES } from "../src/feature-merge-notes.ts";
 import { cardPath } from "./card-repo.ts";
 import { FEATURE_BRANCH, featureWorld, LEAD } from "./feature-end-world.ts";
 
@@ -166,7 +166,7 @@ describe("Merge to main without GitHub (AC3, AC5)", () => {
     await w.settle();
     w.repo.commit(tree, "accept");
     await w.settle();
-    await expect(merge()).resolves.toEqual({ remains: [MERGE_NOTES.checkedOut(FEATURE_BRANCH, "main")] });
+    await expect(merge()).resolves.toEqual({ remains: [MERGE_NOTES.openIn(FEATURE_BRANCH, tree)] });
     expect(w.onMain().status).toBe("done");
   });
 });

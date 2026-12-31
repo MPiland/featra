@@ -105,6 +105,15 @@ on while the feature waits, and only an agent working on the feature branch shou
   While the feature has a PR and GitHub's base doesn't have the work, the PR's own rules hold, checks included. Nothing is
   made Done, by a click or by a later read, on a base that doesn't have the branch once it is fetched: GitHub's can be set back.
 
+  Create PR isn't offered while GitHub's base has the branch's commits, as the PR would have nothing in it (added
+  2026-12-30, BUG-151). While only the base here has them, it is, also once the feature is Done: the PR is how they get to GitHub's.
+
+- **A feature that is Done on the base while its branch is still checked out says that it merged** (added 2026-12-30,
+  BUG-147). Its card on that branch is still in progress, so the review screen offered Approve, off at "Checking…". It now
+  shows "Merged to main" and what stays to do, as right after Featra's own merge: switch the project to the base. Is the
+  branch open in a folder of its own, where the base can't be open too, it names that folder and says to switch it to
+  another branch. Only a Done card on the base says so, not one that is cancelled, not started or gone there.
+
 ## Amendment — A PR into another branch (BUG-113, 2026-12-27)
 
 Someone can change the base of a feature's PR on GitHub, so its state alone doesn't say that main has the work.

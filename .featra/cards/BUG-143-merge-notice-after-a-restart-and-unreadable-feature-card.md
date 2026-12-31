@@ -1,8 +1,8 @@
 ---
 id: BUG-143
 type: bug
-title: "After a restart, a merge notice can name the wrong merger, and an unreadable feature card is silent"
-status: New
+title: After a restart, a merge notice can name the wrong merger, and an unreadable feature card is silent
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T14:49:19Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T14:49:19Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -33,10 +43,10 @@ history:
 
 ## Acceptance criteria
 
-- [ ] A story that Featra merged is said to be merged on its own, also after a restart
-- [ ] A PR that the user merged on GitHub is still said to be merged on GitHub
-- [ ] The Dev Lead is told once that a story waits because its feature's card can't be read, and which card
-- [ ] A regression test per case fails before the fix
+- [x] A story that Featra merged is said to be merged on its own, also after a restart
+- [x] A PR that the user merged on GitHub is still said to be merged on GitHub
+- [x] The Dev Lead is told once that a story waits because its feature's card can't be read, and which card
+- [x] A regression test per case fails before the fix
 
 ## Tasks
 
@@ -45,3 +55,7 @@ history:
 - Found by the second review of PR #207.
 - `before` in `story-merge.ts` only knows that the PR was already merged, not who merged it.
 - `auto-merge-ready.ts` doesn't try a story whose feature's committed card can't be read.
+- Fixed so: `auto-merge.json` keeps that Featra asked GitHub to merge the story, and what the Dev Lead was told. The
+  notice names the feature's card that can't be read.
+- Limit: when GitHub gave no clear answer to Featra's merge and the user then merges it by hand, the notice says "on its own".
+- Tests: `auto-merge-asked.test.ts`, `auto-merge-feature-folder.test.ts`.

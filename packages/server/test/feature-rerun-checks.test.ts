@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { evidenceState, FEATURE_END_MESSAGES, featureApprovalOf, type FeatureMergeState } from "@featra/work-format";
 import { ownedIn } from "../src/card-actions.ts";
-import { ChecksStillRunning } from "../src/feature-merge.ts";
+import { ChecksStillRunning } from "../src/feature-merge-notes.ts";
 import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
 
 const w = featureWorld();

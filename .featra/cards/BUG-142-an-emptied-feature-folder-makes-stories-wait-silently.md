@@ -1,8 +1,8 @@
 ---
 id: BUG-142
 type: bug
-title: "Stories wait without a word when their feature's folder is emptied"
-status: New
+title: Stories wait without a word when their feature's folder is emptied
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T14:49:19Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T14:49:19Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -36,10 +46,10 @@ To reproduce:
 
 ## Acceptance criteria
 
-- [ ] The Dev Lead is told once which folder is missing its files, and what to ask the user
-- [ ] The story merges on its own once the files are back
-- [ ] The known issue about it in `docs/testers.md` is taken out
-- [ ] A regression test fails before the fix
+- [x] The Dev Lead is told once which folder is missing its files, and what to ask the user
+- [x] The story merges on its own once the files are back
+- [x] The known issue about it in `docs/testers.md` is taken out
+- [x] A regression test fails before the fix
 
 ## Tasks
 
@@ -47,3 +57,5 @@ To reproduce:
 
 - Found by the review of PR #207 (BUG-126). It is older than that PR.
 - The scan has such a feature in `lost`, not in `away`, and `readyOf` in `auto-merge-ready.ts` only asks for `away`.
+- Fixed so: a feature's folder without the card that its last commit has counts as missing files (`feature-folder.ts`).
+- Tests: `auto-merge-feature-folder.test.ts`.

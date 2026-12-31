@@ -71,19 +71,30 @@ export function githubReason(said: string): string | null {
   return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
+/**
+ * Whether `said` is GitHub's own refusal, so the PR didn't merge by that request. A lost connection, a timeout or an
+ * error of GitHub's own leaves it open: it may have merged. So does an answer that a merge is made already or in progress.
+ * GitHub's exact words for that aren't known, so any mention of one counts, also in a refusal.
+ */
+const isRefusal = (said: string) =>
+  !/in progress|already (?:being )?merg|being merged/i.test(said) &&
+  (/^\s*(?:(?:X|✗|×)\s+)?Pull request \S+ is not mergeable\b/iu.test(said) ||
+    (/^\s*GraphQL: /.test(said) && !/something went wrong|timed? ?out/i.test(said)));
+
 /** A sentence as the end of another: its first word lowercased, unless that is a name such as GitHub. */
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
 /**
  * Merges the PR at `url` with a merge commit, at `head` only. Null once merged; else that it conflicts, or why not:
- * `refused` when GitHub answered and refused it (STORY-60), not when `gh` couldn't be asked, with GitHub's `reason`.
+ * `refused` when GitHub answered and refused it (STORY-60), not when `gh` couldn't be asked, with GitHub's `reason`. `unmerged`
+ * when it says for sure that this request merged nothing.
  */
 export async function mergePr(
   dir: string,
   url: string,
   head: string,
   deps: GithubPrDeps = {},
-): Promise<null | { conflict: true } | { error: string; refused: boolean; reason?: string }> {
+): Promise<null | { conflict: true } | { error: string; refused: boolean; reason?: string; unmerged?: true }> {
   const safe = githubPrUrl(url);
   if (!safe || !/^[0-9a-f]{7,64}$/.test(head)) return { error: "Couldn't merge the PR.", refused: false };
   const r = await runGh(dir, ["pr", "merge", safe, "--merge", "--match-head-commit", head], ghOptions(deps));
@@ -93,7 +104,12 @@ export async function mergePr(
   if (CONFLICT.test(said)) return { conflict: true };
   const reason = githubReason(said);
   if (!reason) return { error: "Couldn't merge the PR.", refused: true };
-  return { error: `Couldn't merge the PR: ${lowerFirst(reason)}`, refused: true, reason };
+  return {
+    error: `Couldn't merge the PR: ${lowerFirst(reason)}`,
+    refused: true,
+    reason,
+    ...(isRefusal(said) ? { unmerged: true } : {}),
+  };
 }
 
 /**

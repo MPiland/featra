@@ -36,9 +36,11 @@ export function autoMergeWorld(platform?: Parameters<typeof mergeWorld>[0]) {
     enabled = readAutoMerge(dataDir),
     record = recorded,
     observe: AutoMergeDeps["observe"] = w.watches.observe,
+    fresh: AutoMergeDeps["fresh"] = w.watches.fresh,
   ): AutoMerge {
     const auto = createAutoMerge({
       observe,
+      fresh,
       allowed: w.allowed,
       enabled,
       merge,

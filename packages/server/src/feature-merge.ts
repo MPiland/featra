@@ -38,10 +38,21 @@ import { mergePr, prMergeable, prQueued } from "./github-merge.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Landing } from "./feature-landing.ts";
 import { lookAtLanded, needLanded, type FeatureLook } from "./feature-look.ts";
+import {
+  AcceptOnly,
+  askedUnread,
+  ChecksStillRunning,
+  githubUnread,
+  leftover,
+  MERGE_NOTES,
+  notForBase,
+  queuedFor,
+  revertedRefusal,
+} from "./feature-merge-notes.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { whereWent } from "./merged-elsewhere.ts";
-import { AskedWait, BaseWait, githubNeeded, GithubWait, QueuedWait } from "./merge-route.ts";
+import { githubNeeded } from "./merge-route.ts";
 import { cardOn, cardOnBranch, SETTLE_NOTES, type MergeResult } from "./merge-settle.ts";
 import type { Reverted } from "./revert-judge.ts";
 import type { Scan } from "./work-scan.ts";
@@ -58,55 +69,10 @@ export interface FeatureMergeDeps extends GithubPrDeps {
   check: (dir: string, look: FeatureLook) => Promise<Judged>;
 }
 
-export const MERGE_NOTES = {
-  checkedOut: (branch: string, base: string) =>
-    `${branch} is still open in the project, so its cards stay there. Switch the project to ${base}.`,
-  failed: "Couldn't merge.",
-} as const;
-
-const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
-
-/** A merge refused only because the feature's checks still run: a wait, not a verdict (BUG-63). */
-export class ChecksStillRunning extends ApiError {
-  constructor(blocked: string | null) {
-    super(blocked ?? FEATURE_END_MESSAGES.running);
-  }
-}
-
-/** A merge refused because only the user can say whether the base reverted the feature (BUG-124): Approve is their Accept. */
-export class AcceptOnly extends ApiError {}
-
-/** A merge refused because GitHub didn't give the PR, or `checksOnly` its checks: it says nothing of them (BUG-88). */
-const githubUnread = (checksOnly = false) => {
-  const m = FEATURE_END_MESSAGES;
-  return checksOnly ? new GithubWait(m.unreadClick, m.unread) : new GithubWait(m.prUnreadClick, m.prUnread);
-};
-
-/** GitHub took the merge, and then didn't give the PR: it may be merged. */
-const askedUnread = () => new AskedWait(FEATURE_END_MESSAGES.prUnreadClick, FEATURE_END_MESSAGES.prUnread);
-
-/** GitHub took the merge into `base` and has it queued. */
-const queuedFor = (base: string) =>
-  new QueuedWait(FEATURE_END_MESSAGES.prQueuedClick(base), FEATURE_END_MESSAGES.prQueued);
-
-/** A merge refused because the feature's PR isn't for `base` (BUG-113): it goes into another branch, or went there. */
-const notForBase = (at: { pr: "retargeted" | "elsewhere"; into: string }, base: string) => {
-  const m = FEATURE_END_MESSAGES;
-  if (at.pr === "elsewhere") return new ApiError(m.prElsewhere(at.into, base));
-  return new BaseWait(m.prBase(at.into, base));
-};
-
-/** A merge refused because the base reverted feature `look` (BUG-124). */
-const revertedRefusal = ({ base, branch }: FeatureLook, { seems, unsure, undone }: Reverted) => {
-  const m = FEATURE_END_MESSAGES;
-  return new ApiError(undone ? m.bringBackUndone(branch) : m.reverted(base, seems, !unsure));
-};
-
 /** Whether only the checks stop the merge `facts` are of: as passed, nothing else would. */
 const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, checks: "passed" }).mergeable;
 
-/** What stays to do after the merge: a checkout of the feature branch keeps its cards there. */
-const leftover = (look: FeatureLook) => (look.root ? [MERGE_NOTES.checkedOut(look.branch, look.base)] : []);
+const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
 export function createFeatureMerge(deps: FeatureMergeDeps) {
   const { scan: scanDir, read = scanDir, git, lane, now } = deps;

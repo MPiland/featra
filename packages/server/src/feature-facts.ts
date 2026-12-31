@@ -18,7 +18,7 @@ import {
 } from "@featra/work-format";
 import type { ChatManager } from "./chat-manager.ts";
 import { baseInTheWay } from "./feature-base.ts";
-import { aheadOn, byHandOf, type ByHand } from "./feature-by-hand.ts";
+import { aheadOn, byHandOf, onlyHereOf, type ByHand } from "./feature-by-hand.ts";
 import { leadOf } from "./feature-lead.ts";
 import type { FeatureChecksRunner } from "./feature-checks.ts";
 import type { Landing } from "./feature-landing.ts";
@@ -149,11 +149,13 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
 
   const byHand = (dir: string, look: FeatureLook, routes: MergeRoutes) =>
     byHandOf(git, dir, look, routes, deps.gitCommand);
+  const onlyHere = (dir: string, look: FeatureLook) => onlyHereOf(git, dir, look, deps.gitCommand);
 
   return {
     landing,
     reverted,
     byHand,
+    onlyHere,
 
     /** What Merge to main waits on, read fresh, with GitHub when `routes` says it is usable. Pushes nothing. */
     async factsOf(dir: string, look: FeatureLook, routes: MergeRoutes): Promise<Judged> {
