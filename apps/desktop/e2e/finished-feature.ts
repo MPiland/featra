@@ -16,13 +16,13 @@ const AT = "2026-11-12T09:00:00Z";
 
 /**
  * The app on a project whose FEAT-2 is in progress on its branch, which has work of its own, with its one story Done:
- * finished, so its PR to main opens by itself. The real app, its real local server and real git; only the platform, the
- * agent (agent.ts) and GitHub are faked: `gh` is a stand-in on the PATH (fake-gh.cjs) and the remote is a bare
- * repository on disk whose path names github.com.
+ * finished, so its PR to main opens by itself, unless `yaml`, more of the project's config, says not. The real app, its
+ * real local server and real git; only the platform, the agent (agent.ts) and GitHub are faked: `gh` is a stand-in on
+ * the PATH (fake-gh.cjs) and the remote is a bare repository on disk whose path names github.com.
  */
-export async function finishedFeature() {
+export async function finishedFeature(yaml = "") {
   const userData = await tempUserData();
-  const repo = await project("version: 1\nchecksWhere: ci\n");
+  const repo = await project(`version: 1\nchecksWhere: ci\n${yaml}`);
   const github = await tempDir("featra-github-");
   const remote = bareRemote(join(github.dir, "github.com", "acme", "app.git"));
   git(repo.dir, "remote", "add", "origin", remote);

@@ -5,6 +5,7 @@
 import { acceptedFeature, finishedFeature, type FeatureMergeFacts } from "@featra/work-format";
 import { locationKey } from "./collect.ts";
 import { acceptRefusal } from "./feature-accept.ts";
+import type { ByHand } from "./feature-by-hand.ts";
 import type { Landing } from "./feature-landing.ts";
 import type { FeatureLook } from "./feature-look.ts";
 import type { Scan } from "./work-scan.ts";
@@ -57,4 +58,11 @@ export const landingFacts = (
   remoteAhead: false,
   baseBusy: false,
   checks: at.pr === "landed" ? "passed" : "pending",
+});
+
+/** Facts of a feature whose base got its branch by hand (BUG-139): the click only marks it Done, once nothing it waits on is left. */
+export const byHandFacts = (look: FeatureLook, { waits }: ByHand): FeatureMergeFacts => ({
+  ...landingFacts(look, { pr: "landed" }),
+  byHand: true,
+  ...waits,
 });

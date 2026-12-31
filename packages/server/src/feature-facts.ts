@@ -18,11 +18,12 @@ import {
 } from "@featra/work-format";
 import type { ChatManager } from "./chat-manager.ts";
 import { baseInTheWay } from "./feature-base.ts";
+import { aheadOn, byHandOf, type ByHand } from "./feature-by-hand.ts";
 import { leadOf } from "./feature-lead.ts";
 import type { FeatureChecksRunner } from "./feature-checks.ts";
 import type { Landing } from "./feature-landing.ts";
 import type { FeatureLook } from "./feature-look.ts";
-import { landingFacts } from "./feature-seen.ts";
+import { byHandFacts, landingFacts } from "./feature-seen.ts";
 import type { FeaturePrs } from "./feature-pr.ts";
 import { githubRemote } from "./github-detect.ts";
 import { prQueued } from "./github-merge.ts";
@@ -47,6 +48,8 @@ export interface Judged {
   route: MergeRoute;
   /** The base's tip the facts were read against: GitHub's when it is usable, else the local branch's. */
   baseTip: string | null;
+  /** The base got the branch by hand: all there is to do is the Done card. */
+  byHand?: ByHand;
 }
 
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
@@ -144,9 +147,13 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
     return found && { pr: "reverted" as const, ...found };
   }
 
+  const byHand = (dir: string, look: FeatureLook, routes: MergeRoutes) =>
+    byHandOf(git, dir, look, routes, deps.gitCommand);
+
   return {
     landing,
     reverted,
+    byHand,
 
     /** What Merge to main waits on, read fresh, with GitHub when `routes` says it is usable. Pushes nothing. */
     async factsOf(dir: string, look: FeatureLook, routes: MergeRoutes): Promise<Judged> {
@@ -165,6 +172,8 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       if (at.pr === "landed" || at.pr === "elsewhere" || at.pr === "retargeted" || at.pr === "reverted")
         return { facts: landingFacts(look, at, routes.usable), tip: look.tip, baseTip: local, route };
       const baseTip = (remote ? await git.fetchTip(look.top, remote.name, look.base) : null) ?? local;
+      const hand = await byHand(dir, look, routes);
+      if (hand) return { facts: byHandFacts(look, hand), tip: look.tip, baseTip, route, byHand: hand };
       const moved = baseTip !== null && !(await git.isAncestor(look.top, baseTip, look.tip));
       // A queued one GitHub brings together with the base itself, and a commit now would take it out (BUG-113).
       const queued = moved && at.pr === "open" && pr ? await prQueued(dir, pr.url, deps) : false;
@@ -173,8 +182,7 @@ export function createFeatureFacts(deps: FeatureFactsDeps) {
       const conflicts = "conflicts" in tree;
       // Not while GitHub doesn't say whether it is queued: the next read tells.
       if (behind && baseTip && queued !== null) tellBehind(dir, look, baseTip, conflicts ? tree.conflicts : []);
-      const there = remote ? await git.fetchTip(look.top, remote.name, look.branch) : null;
-      const remoteAhead = there !== null && there !== look.tip && !(await git.isAncestor(look.top, there, look.tip));
+      const remoteAhead = remote !== null && (await aheadOn(git, look, remote));
       const busy = local ? await baseInTheWay(git, look, local, [look.tip, ...(baseTip ? [baseTip] : [])]) : [];
       const facts: FeatureMergeFacts = {
         base: look.base,

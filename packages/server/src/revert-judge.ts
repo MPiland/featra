@@ -10,6 +10,7 @@
 import { CARDS_DIR, errorMessage } from "@featra/work-format";
 import { failed, type GitOptions, type Run } from "./git-run.ts";
 import { createRevertDoubt, type Brought } from "./revert-doubt.ts";
+import { createRevertLines, type Work } from "./revert-lines.ts";
 import { remembering } from "./remembering.ts";
 
 /** What was merged: its `head`, the commit `merge` that put it on the base, where that is known, and its branch's `tip`. */
@@ -78,6 +79,7 @@ export function createRevertJudge(
   const steps = remembering<Step[]>();
   const commits = remembering<string>();
   const presence = remembering<boolean | null>();
+  const differs = remembering<string[]>();
   const said = new Set<string>();
   /** Logs why it isn't known whether what `head` brought was reverted, once for each reason. */
   function unclear(head: string, why: string) {
@@ -117,8 +119,11 @@ export function createRevertJudge(
     join(top, await after(top, from, ours), await after(top, from, theirs));
 
   /** The files outside the cards that differ between two commits or trees. */
-  const changed = async (top: string, from: string, to: string) =>
-    names(await must(top, ["diff-tree", "-r", "--name-only", "--no-renames", "-z", from, to])).filter(isWork);
+  const changed = (top: string, from: string, to: string) =>
+    differs(`${from} ${to}`, async () =>
+      names(await must(top, ["diff-tree", "-r", "--name-only", "--no-renames", "-z", from, to])).filter(isWork),
+    );
+  const linesHave = createRevertLines({ must, changed, looks: REVERT_LOOKS });
 
   /** Whether `merged` leaves the files of `commit` as they are, but for cards. */
   const changesNothing = async (top: string, { tree, conflicts }: Joined, commit: string) =>
@@ -155,14 +160,18 @@ export function createRevertJudge(
     );
   }
 
-  /** Whether the base, neither with all of the work nor without, reverted `merge`; a string says why that isn't clear. */
-  async function likely(top: string, base: string, landed: Landed, merge: string, later: string[], main: string) {
+  /**
+   * Whether the base, neither with all of the `work` nor without, reverted `merge`; a string says why that isn't clear.
+   * Where git can't tell of a commit, the lines do (revert-lines.ts).
+   */
+  async function likely(top: string, landed: Landed, merge: string, later: string[], main: string, work: Work) {
     let whole = later.length > REVERT_LOOKS ? null : merge;
-    // The newest has the files as `main` has them, which is what isn't clear.
-    for (const commit of later.slice(1, REVERT_LOOKS)) {
-      const has = await hasWork(top, base, landed, commit);
-      if (has === false) return true;
-      if (has === null) continue;
+    for (const commit of later.slice(0, REVERT_LOOKS)) {
+      const key = hasKey(merge, landed, commit);
+      const merged = await presence(key, () => hasWork(top, work.without, landed, commit));
+      const there = merged ?? (await linesHave(top, work, commit));
+      if (there === false) return true;
+      if (there === null) continue;
       whole = commit;
       break;
     }
@@ -212,7 +221,9 @@ export function createRevertJudge(
     // Also when `still` asked first and got no clear answer, as with a file that git takes for one of the feature's.
     const has = same ? presence.know(key, false) : await presence(key, () => hasWork(top, base, landed, main));
     if (has === true) return null;
-    const reverted = has === false || (await likely(top, base, landed, merge, later, main));
+    const reverted =
+      has === false ||
+      (await likely(top, landed, merge, later, main, { before: was ?? base, without: base, work: head, files: work }));
     return reverted === true ? { seems: has === null, merge, head } : reverted === false ? null : reverted;
   }
 
@@ -249,8 +260,11 @@ export function createRevertJudge(
   const doubted = createRevertDoubt({
     must,
     changed,
-    since: async (top, from, main) => (await stepsOf(top, from, main)).flatMap((s) => s.files),
-    has: (top, without, work, at) => hasWork(top, without, { head: work, tip: work }, at),
+    steps: stepsOf,
+    baseOf,
+    has: (top, without, work, at) =>
+      presence([without, work, at].join(" "), () => hasWork(top, without, { head: work, tip: work }, at)),
+    lines: linesHave,
     looks: REVERT_LOOKS,
   });
 

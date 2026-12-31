@@ -11,6 +11,7 @@ import {
   featureAcceptRefusal,
   featureApprovalOf,
   finishedFeature,
+  GITHUB_NEEDS,
   mergeStateOf,
   normalizeFeatureApproval,
   setStatus,
@@ -39,6 +40,10 @@ const ready = () => [feature(ID), done("STORY-1")];
 /** The feature is the first card. */
 const approvalOf = (cards: Card[] = ready(), over?: Partial<FeatureMergeFacts>) =>
   featureApprovalOf(cards[0] as Card, cards, config, over === undefined ? undefined : mergeStateOf(facts(over)));
+
+/** Of a feature that the base got by hand, with commits of its branch only on GitHub. */
+const byHand = (over: Partial<FeatureMergeFacts>) =>
+  approvalOf(ready(), { pr: "landed", byHand: true, remoteAhead: true, ...over });
 
 describe("Approve (AC1, AC2)", () => {
   it("is on once every story is finished and nothing stops the merge", () => {
@@ -186,6 +191,34 @@ describe("a PR merged on GitHub at the branch's commit before Approve (review it
       base: "main",
       note: m.landed,
     });
+  });
+
+  // BUG-139
+  it("says that the base already has the work when someone brought it there by hand", () => {
+    expect(approvalOf(ready(), { pr: "landed", byHand: true })).toEqual({
+      step: "approve",
+      ready: true,
+      reason: null,
+      base: "main",
+      note: "main already has its commits. Check that its work is still there, then click Approve to mark it Done.",
+    });
+    // Featra never marks it Done by itself, so an accepted one waits for a click too.
+    expect(approvalOf(accepted(), { pr: "landed", byHand: true })).toEqual({
+      step: "merge",
+      ready: true,
+      reason: null,
+      base: "main",
+      note: "main already has its commits. Check that its work is still there, then click Merge to main to mark it Done.",
+    });
+  });
+
+  it("waits, saying why, while GitHub is needed or knows more of one that the base got by hand", () => {
+    const waits = { step: "approve", ready: false, base: "main" };
+    expect(byHand({})).toEqual({ ...waits, reason: m.remoteAhead("feature/1-ship") });
+    expect(byHand({ github: "signIn" })).toEqual({ ...waits, reason: GITHUB_NEEDS.signIn.waiting });
+    expect(byHand({ doneOnGithub: true })?.reason).toBe(
+      "main on GitHub already has it Done. Bring main up to date here.",
+    );
   });
 
   it("says Featra finishes it once accepted, with Merge to main on as the retry", () => {

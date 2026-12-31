@@ -3,6 +3,8 @@
  * Main got the feature by moving up to its branch by hand, and took its files out in other words. Real feature end,
  * Approve, PRs, merge, poller, scanner and git over a bare remote; GitHub, the chats and the clock are faked.
  */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   evidenceState,
@@ -84,6 +86,45 @@ describe("a feature that seems reverted, once the user approved it", () => {
     expect(await r.prs()).toEqual([]);
   });
 });
+
+it("stays open when main then changes a file that the feature had changed too, also after a restart", async () => {
+  const log = "CHANGELOG.md";
+  await writeFile(join(r.dir(), log), "old\n");
+  w.repo.commit(r.dir(), "changelog");
+  await begin({ yaml: "openFeaturePrs: false\n" });
+  await w.commitOn(FEATURE_BRANCH, log, "feature\nold\n");
+  await movedOut(() => r.commitOnGithub(log, "old\n"));
+  expect(r.blocked()).toBe(SEEMS);
+  await approve();
+  r.commitOnGithub(log, "later\nold\n");
+  const refused = await goOn();
+  r.stillOpen();
+  expect(refused).toEqual([SEEMS, SEEMS]);
+  expect(await r.prs()).toEqual([]);
+  expect(w.notices.map((n) => n.notice.outcome)).not.toContain("behind main");
+  await w.restart();
+  expect(r.blocked()).toBe(SEEMS);
+  r.stillOpen();
+});
+
+it.each([false, true])(
+  "stays open when main changed that file before it took the feature out (accepted: %s)",
+  async (accepted) => {
+    const log = "CHANGELOG.md";
+    await writeFile(join(r.dir(), log), "old\n");
+    w.repo.commit(r.dir(), "changelog");
+    await begin({ yaml: "openFeaturePrs: false\n" });
+    await w.commitOn(FEATURE_BRANCH, log, "feature\nold\n");
+    if (accepted) await w.acceptOnBranch();
+    await movedOut(() => {
+      r.commitOnGithub(log, "own\nfeature\nold\n");
+      r.commitOnGithub(log, "own\nold\n");
+    });
+    await w.poll();
+    r.stillOpen();
+    expect(r.blocked()).toBe(SEEMS);
+  },
+);
 
 it("doesn't merge by itself after UAT", async () => {
   await begin({ yaml: "uat: true\n" });

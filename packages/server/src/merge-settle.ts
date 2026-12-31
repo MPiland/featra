@@ -91,8 +91,12 @@ export function featureBranchOf(scan: Scan | null, card: Card | undefined): stri
 }
 
 /** The card at `path` as `branch` has it on this computer; null when it has none that can be read. */
-export async function cardOn(git: MergeGit, top: string, branch: string, path: string): Promise<Card | null> {
-  const shown = await git.git(top, ["show", `refs/heads/${branch}:${path}`]);
+export const cardOn = (git: MergeGit, top: string, branch: string, path: string) =>
+  cardAt(git, top, `refs/heads/${branch}`, path);
+
+/** The same as `ref` has it. */
+export async function cardAt(git: MergeGit, top: string, ref: string, path: string): Promise<Card | null> {
+  const shown = await git.git(top, ["show", `${ref}:${path}`]);
   if (shown.code !== 0) return null;
   try {
     return parseCard(shown.stdout);
@@ -121,18 +125,20 @@ export type NotTaken =
  * leaves it (null when git couldn't count), else why not; nothing changes then. `also` is a commit of the feature's
  * branch to have in its history too, its card's last, when `into` got all of its work but that (BUG-113). None of its
  * files are merged in: a squash merge has them in other commits, and what was reverted since must stay so. `still` is
- * asked last, right before the command that moves `into`: whether what the card says is still so (BUG-122).
+ * asked last, right before the command that moves `into` to `made`: whether what the card says is still so (BUG-122). Without a
+ * `remote`, `into` here is all there is.
  */
 export async function cardOnBranch(
   git: MergeGit,
   top: string,
-  remote: string,
+  remote: string | null,
   into: string,
   card: { path: string; text: string; id: string },
-  { also, still }: { also?: string; still?: () => Promise<boolean> } = {},
+  { also, still }: { also?: string; still?: (made: string) => Promise<boolean> } = {},
 ): Promise<NotTaken | { ahead: number | null }> {
-  const remoteTip = await git.fetchTip(top, remote, into);
+  const fetched = remote === null ? null : await git.fetchTip(top, remote, into);
   const local = await git.commitOf(top, `refs/heads/${into}`);
+  const remoteTip = remote === null ? local : fetched;
   if (!remoteTip || !local) return { why: "later" };
   const message = cardMessage(card.id, into);
   const commit = (parents: string[], historyOnly = false) =>
@@ -149,7 +155,7 @@ export async function cardOnBranch(
   if ("conflicts" in made) return { why: "apart" };
   const { commit: tip } = made;
   let moved = false;
-  const asked = still && (async () => !(moved = !(await still())));
+  const asked = still && (async () => !(moved = !(await still(tip))));
   // A held lock that outlasted the wait is one more reason to settle later, as local changes in the way are (BUG-34);
   // so is a missing folder, which is named (BUG-102).
   const why = await busyAs(git.publish(top, into, tip, local, asked), false).catch((err: unknown) => {
@@ -159,6 +165,7 @@ export async function cardOnBranch(
   if (moved) return { why: "moved" };
   if (why instanceof FolderMissing) return { why: "missing", note: why.message, agent: why.forAgent };
   if (!why) return { why: "later", commit: tip };
+  if (remote === null) return { ahead: null };
   const ahead = await git.git(top, ["rev-list", "--count", `${remoteTip}..${tip}`]);
   const commits = Number(ahead.stdout.trim());
   return { ahead: ahead.code === 0 && commits > 0 ? commits : null };

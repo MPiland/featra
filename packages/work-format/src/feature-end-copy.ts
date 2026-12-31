@@ -11,6 +11,8 @@ export interface FeatureMergeState {
   blocked: string | null;
   /** Its PR merged on GitHub at the commit its branch is at, and the feature isn't Done yet: the click finishes it. */
   landed?: true;
+  /** Not by a PR: someone brought its branch to the base by hand (BUG-139). */
+  byHand?: true;
   /**
    * Its base only seems to have reverted it, and Create PR can't bring it back (BUG-124): Approve records the Accept
    * alone, which setting the card to Done needs, on this branch.
@@ -111,6 +113,16 @@ export const FEATURE_END_MESSAGES = {
   checking: "Checking…",
   prMergedBehind: "Its PR merged without this computer's latest commits.",
   landed: "Merged on GitHub. Approve to finish.",
+  /**
+   * The base got its branch by hand (BUG-139). Its work can be gone again without a sign, so the user checks before they
+   * click `button`.
+   */
+  onBase: (base: string, button: string) =>
+    `${base} already has its commits. Check that its work is still there, then click ${button} to mark it Done.`,
+  /** That click failed for an accepted feature, which no later read finishes. */
+  notDone: "Couldn't mark it Done. Try again.",
+  /** The same, and GitHub's base has it Done already, as when it was approved on another computer. */
+  doneOnGithub: (base: string) => `${base} on GitHub already has it Done. Bring ${base} up to date here.`,
   settleLater: (base: string) => `Merged. Featra will mark it Done on ${base}.`,
   prClosed: "Its PR is closed.",
   /** Someone changed its open PR's base on GitHub, and what to do (BUG-113). */

@@ -4,42 +4,52 @@
  */
 import { describe, expect, it } from "vitest";
 import { applyCardEdit, PR_STAGE_COPY, serializeCard, withFeatureAccepted } from "@featra/work-format";
+import { runGit } from "../src/git-run.ts";
+import { createMergeGit } from "../src/merge-git.ts";
 import type { Files } from "./fast-commit.ts";
 import { BRANCH, cardAt, NO_WORK, revertsRepo, WORK } from "./reverts-repo.ts";
 
 const r = revertsRepo();
 const HOWS = ["rebased", "fast-forwarded"];
+const broughtToMain = (how: string) => r.broughtToMain(how);
 const onMain = (files: Files, message = "work") => r.commit({ branch: "main", files, message });
 const onBranch = (files: Files) => r.commit({ branch: BRANCH, files, message: "work" });
 
-/** Main gets each commit of FEAT-1's branch, as `how` says; the last of them. */
-function broughtToMain(how: string): string {
-  if (how === "fast-forwarded") r.git("update-ref", "refs/heads/main", BRANCH);
-  else {
-    const commits = r.git("rev-list", "--reverse", `main..${BRANCH}`).split("\n");
-    onMain({ "side.txt": "side\n" });
-    for (const commit of commits) {
-      const tree = r.git("merge-tree", "--write-tree", `--merge-base=${commit}^`, "main", commit).split("\n")[0]!;
-      const made = r.git("commit-tree", tree, "-p", "main", "-m", r.git("log", "-1", "--format=%B", commit));
-      r.git("update-ref", "refs/heads/main", made);
-    }
-  }
-  return r.git("rev-parse", "main");
-}
-
 /** A commit of FEAT-1's card alone on its branch, as its Accept is. */
 const accept = () => onBranch(cardAt("active", "https://github.com/acme/app/pull/1"));
+
+/** Main's log with `added` above what it had before the feature. */
+const log = (...added: string[]): Files => ({ "log.md": [...added, "old", ""].join("\n") });
 
 /** What git writes in its revert of `commit`. */
 const reverts = (commit: string) => `Revert "work"\n\nThis reverts commit ${commit}.`;
 
 describe.each(HOWS)("a feature that was %s by hand", (how) => {
+  /** The feature brought its files and a line of main's log. */
+  function begun() {
+    onMain(log());
+    r.started({ ...WORK, ...log("feature") });
+    broughtToMain(how);
+  }
+
   it("is kept when it dropped a file that it tried", async () => {
     r.started({ "tried.txt": "x\n" });
     onBranch(WORK);
     onBranch({ "tried.txt": null });
     broughtToMain(how);
     onMain({ "own.txt": "later\n" });
+    expect(await r.of()).toBeNull();
+  });
+
+  it("is kept when it rewrote a file after its card's last commit", async () => {
+    r.started({ "feature.txt": "first\n" });
+    accept();
+    onBranch({ "feature.txt": null });
+    onBranch({ "feature.txt": "second\n" });
+    broughtToMain(how);
+    onMain({ "own.txt": "own\n" });
+    expect(await r.of()).toBeNull();
+    onMain({ "feature.txt": "third\n" });
     expect(await r.of()).toBeNull();
   });
 
@@ -65,6 +75,80 @@ describe.each(HOWS)("a feature that was %s by hand", (how) => {
     onMain(NO_WORK, "Take it out");
     onMain({ "own.txt": "later\n" });
     expect(await r.of()).toMatchObject({ seems: true, unsure: true });
+  });
+
+  describe("and that changed a file main goes on changing", () => {
+    const UNSURE = { seems: true, unsure: true };
+
+    it("still seems reverted after later changes to that file, also after a restart", async () => {
+      begun();
+      onMain({ ...NO_WORK, ...log() }, "Take it out");
+      expect(await r.of()).toMatchObject(UNSURE);
+      onMain(log("later"));
+      expect(await r.of()).toMatchObject(UNSURE);
+      accept();
+      onMain(log("last", "later"));
+      onMain({ "own.txt": "own\n" });
+      expect(await r.of()).toMatchObject(UNSURE);
+      r.restart();
+      expect(await r.of()).toMatchObject(UNSURE);
+    });
+
+    it("is kept once main has its work back, also when the file changed before and after", async () => {
+      begun();
+      onMain({ ...NO_WORK, ...log() }, "Take it out");
+      onMain(log("later"));
+      onMain({ "feature.txt": WORK["feature.txt"]! }, "Put it back");
+      expect(await r.of()).toMatchObject(UNSURE);
+      onMain({ "more.txt": WORK["more.txt"]!, ...log("later", "feature") }, "Put the rest back");
+      expect(await r.of()).toBeNull();
+      onMain({ "feature.txt": "changed\n", ...log("last", "later", "feature") });
+      expect(await r.of()).toBeNull();
+    });
+
+    it("seems reverted when that file had changed before main took the feature out", async () => {
+      onMain(log());
+      r.started({ ...WORK, ...log("feature") });
+      // Up to here the work is surely its own, also once the branch is moved up to main.
+      accept();
+      broughtToMain(how);
+      onMain(log("own", "feature"));
+      onMain({ ...NO_WORK, ...log("own") }, "Take it out");
+      expect(await r.of()).toMatchObject(UNSURE);
+      onMain(log("later", "own"));
+      expect(await r.of()).toMatchObject(UNSURE);
+      r.git("update-ref", `refs/heads/${BRANCH}`, "main");
+      expect(await r.of()).toMatchObject(UNSURE);
+    });
+
+    it("reads each later commit once, however many there are", async () => {
+      let calls = 0;
+      r.mergeGit = createMergeGit("git", (...args) => {
+        calls++;
+        return runGit(...args);
+      });
+      r.restart();
+      begun();
+      // Neither the feature's line nor without its work, so the commits before it are looked at too.
+      onMain({ "feature.txt": "changed\n", ...log("feature") });
+      for (let n = 0; n < 25; n++) onMain(log(`later ${n}`, "own"));
+      expect(await r.of()).toBeNull();
+      expect(calls).toBeLessThan(80);
+      calls = 0;
+      onMain({ "own.txt": "own\n" });
+      expect(await r.of()).toBeNull();
+      expect(calls).toBeLessThan(25);
+    });
+
+    it("is kept when main only goes on changing its files", async () => {
+      begun();
+      onMain(log("later", "feature"));
+      expect(await r.of()).toBeNull();
+      // Its line of the log is gone, and one of its files; the other is there.
+      onMain({ ...log(), "more.txt": null });
+      onMain({ "feature.txt": "changed\n" });
+      expect(await r.of()).toBeNull();
+    });
   });
 
   describe("and then accepted on its branch", () => {

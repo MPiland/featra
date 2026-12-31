@@ -16,6 +16,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A merged story no longer offers Send back, as its work is in the feature already. If something is still wrong, file a bug for it.
 - If a story's card was changed in the feature while its folder was still there after the merge, that change is now kept when you accept the story, mark it done or review its knowledge changes.
 - Mark done anyway no longer refuses a merged story whose folder is still there, or asks you to remove the folder first. When it can't finish, it says why.
+- When someone brought a finished feature to main by hand, without a pull request, its review screen stayed on "Checking…". It now says that main already has its commits and asks you to check that its work is still there. One click then marks it Done. That click is also needed when you had accepted the feature before.
+- When a feature was brought to main by hand and then taken out again, a later change on main to one of its files, such as the changelog, could still make it Done. Featra now goes on saying that main seems to have reverted it, as long as main's files show that. Without a pull request, it never marks such a feature Done by itself.
 
 ## [0.2.0-alpha.2] - 2026-12-30
 

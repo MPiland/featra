@@ -6,41 +6,20 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  evidenceState,
-  FEATURE_END_MESSAGES,
-  parseCard,
-  revertedNotice,
-  type FeatureReview,
-} from "@featra/work-format";
-import type { Connection } from "../src/api-types.ts";
-import { createFeatureApi } from "../src/api-feature.ts";
-import { createWatchApi } from "../src/api-watch.ts";
+import { evidenceState, FEATURE_END_MESSAGES, parseCard, revertedNotice } from "@featra/work-format";
 import { cardViewIn, createCardActions } from "../src/card-actions.ts";
 import { card } from "./card-repo.ts";
 import { fastCommit, type Files } from "./fast-commit.ts";
 import { FEATURE_BRANCH, featureWorld } from "./feature-end-world.ts";
 import { ID, revertedWorld } from "./feature-reverted-world.ts";
+import { reviewScreen } from "./feature-review-screen.ts";
 
 const w = featureWorld();
 const r = revertedWorld(w);
 const m = FEATURE_END_MESSAGES;
 const { blocked } = r;
-const at = () => ({ features: w.features, card: (): [string, string] => [r.dir(), ID] });
-const connection: Connection = { push: () => {}, keep: (_watch, stop) => stop(), unwatch: () => false };
+const { approval, clickApprove } = reviewScreen(w);
 
-/** Where FEAT-1's approval stands on its review screen, as the local API sends it. */
-async function approval() {
-  const none = { checksFor: () => undefined, prState: () => undefined, decorate: <T>(_dir: string, list: T) => list };
-  const watch = createWatchApi({ watches: w.watches, allowed: w.allowed, checks: none, prs: none, ...at() });
-  return ((await watch("review.watch", {}, 1, connection)) as FeatureReview | null)?.approval;
-}
-
-/** The review screen's Approve, clicked while it is on. */
-async function clickApprove() {
-  expect(await approval()).toMatchObject({ step: "approve", ready: true });
-  return createFeatureApi(at())("feature.approve", {});
-}
 it("starts no git for the answer again while nothing moved", async () => {
   await r.begin();
   r.revertOnGithub(await w.mergedOnGithub());

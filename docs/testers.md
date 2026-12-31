@@ -39,8 +39,9 @@ shows. On a Mac, download it from the Releases page. Coming from 0.1.0, install 
 
 ## Known issues
 
-- Merge a feature into main with its pull request. If someone pushes it to main by hand instead, its review screen can stay
-  on "Checking…", and if it's later taken out of main again, its card can still become Done.
+- If someone brings a feature to main by hand, without its pull request, and later takes it out again, Featra can miss that
+  when main's files don't show it clearly, for example when its line in the changelog was kept or a file was emptied, not
+  deleted. Featra never marks such a feature Done by itself: check main before you click Approve or Merge to main.
 - If the folder where a feature's branch is checked out is emptied but still there, stories that merge on their own wait
   without saying why. Put its files back and they go on.
 - On macOS the mic's Dictation start isn't verified on a real Mac yet. If nothing happens, check that Dictation is on

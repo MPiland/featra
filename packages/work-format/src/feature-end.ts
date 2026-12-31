@@ -7,7 +7,12 @@
  */
 import { stageCategory } from "./config.ts";
 import { evidenceState } from "./evidence.ts";
-import { FEATURE_END_MESSAGES, type FeatureApproval, type FeatureMergeState } from "./feature-end-copy.ts";
+import {
+  FEATURE_END_COPY,
+  FEATURE_END_MESSAGES,
+  type FeatureApproval,
+  type FeatureMergeState,
+} from "./feature-end-copy.ts";
 import { appendHistory, recordAcceptance, setPr, setStatus } from "./history.ts";
 import { GITHUB_NEEDS, type GithubNeed } from "./merge-route.ts";
 import { CANCELLED, type Card, type ProjectConfig } from "./types.ts";
@@ -115,6 +120,10 @@ export interface FeatureMergeFacts {
    * did and the branch took that out again (`undone`).
    */
   revert?: { seems: boolean; create: boolean; undone?: true };
+  /** A `landed` one that the base got by hand, without a PR (BUG-139). */
+  byHand?: true;
+  /** One that the base got by hand is Done already on the base as GitHub has it: only the base here is behind. */
+  doneOnGithub?: true;
   /** The other branch a `retargeted` PR goes into, or an `elsewhere` one was merged into. */
   prInto?: string;
   /** The feature branch on GitHub has commits the local one doesn't. */
@@ -130,7 +139,10 @@ export interface FeatureMergeFacts {
 export function featureMergeBlock(f: FeatureMergeFacts): string | null {
   const m = FEATURE_END_MESSAGES;
   // Merged on GitHub at the branch's commit: nothing else counts, the click only settles it.
-  if (f.pr === "landed") return null;
+  if (f.pr === "landed" && !f.byHand) return null;
+  if (f.pr === "landed" && f.doneOnGithub) return m.doneOnGithub(f.base);
+  if (f.pr === "landed" && f.github) return GITHUB_NEEDS[f.github].waiting;
+  if (f.pr === "landed") return f.remoteAhead ? m.remoteAhead(f.branch) : null;
   if (f.pr === "merged") return m.prMergedBehind;
   if (f.pr === "elsewhere") return m.prElsewhere(f.prInto ?? "", f.base);
   if (f.pr === "retargeted") return m.prBase(f.prInto ?? "", f.base);
@@ -157,6 +169,7 @@ export const mergeStateOf = (facts: FeatureMergeFacts): FeatureMergeState => {
     mergeable: blocked === null,
     blocked,
     ...(facts.pr === "landed" ? { landed: true as const } : {}),
+    ...(facts.byHand ? { byHand: true as const } : {}),
     ...(seems && !create && !undone ? { acceptOnly: facts.branch } : {}),
   };
 };
@@ -169,9 +182,9 @@ export const finishedFeature = (card: Card, cards: readonly Card[], config: Proj
  * The review screen's Approve (STORY-70): one click that accepts and merges; once accepted without the merge, Merge to
  * main again; once merged, Merged. Either button is off with the first reason that stops it: unfinished stories, then
  * the merge's own reasons in ADR 0037's order, or "Checking…" before the server's first read. A PR merged on GitHub at
- * the branch's commit says so beside the button that finishes it. One the base only seems to have reverted, and Create PR
- * can't bring back, keeps Approve on, for the Accept that setting it to Done needs (BUG-124); once accepted, it says so.
- * Null for a feature not in progress nor merged.
+ * the branch's commit, or a base that got it by hand, says so beside the button that finishes it. One the base only
+ * seems to have reverted, and Create PR can't bring back, keeps Approve on, for the Accept that setting it to Done needs
+ * (BUG-124); once accepted, it says so. Null for a feature not in progress nor merged.
  */
 export function featureApprovalOf(
   card: Card,
@@ -194,7 +207,9 @@ export function featureApprovalOf(
       : { step, ready: false, reason: m.acceptedSeems(base, state.acceptOnly), base, acceptOnly: true };
   }
   const reason = waits ?? (state ? state.blocked : m.checking);
-  const note = reason === null && state?.landed ? (step === "approve" ? m.landed : m.settleLater(base)) : null;
+  const onPr = step === "approve" ? m.landed : m.settleLater(base);
+  const button = step === "approve" ? FEATURE_END_COPY.approve : FEATURE_END_COPY.merge(base);
+  const note = reason === null && state?.landed ? (state.byHand ? m.onBase(base, button) : onPr) : null;
   return { step, ready: reason === null, reason, base, ...(note ? { note } : {}) };
 }
 
