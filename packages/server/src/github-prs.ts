@@ -27,7 +27,7 @@ export interface GithubPrDeps {
   ghTimeoutMs?: number;
   /** Told what is wrong with a `gh` command, when that changes (BUG-88). */
   log?: (message: string) => void;
-  /** Whether Featra has closed: then `gh` is asked nothing more (BUG-137). */
+  /** Whether Featra is closing: then `gh` is asked nothing more (BUG-137). */
   ended?: () => boolean;
 }
 

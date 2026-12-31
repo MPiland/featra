@@ -6,13 +6,24 @@
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { evidenceState, parseCard } from "@featra/work-format";
+import {
+  DEFAULT_CONFIG,
+  evidenceState,
+  parseCard,
+  serializeCard,
+  toIso,
+  withCheckEvidence,
+  withScenarios,
+  withUatResult,
+  withUatStarted,
+  type Card,
+} from "@featra/work-format";
 import { createAllowedProjects } from "../src/allowed-projects.ts";
 import type { Connection } from "../src/api.ts";
 import { createServices } from "../src/services.ts";
 import { PASS } from "./accepted-world.ts";
 import { bareRemote } from "./bare-remote.ts";
-import { card, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
+import { card, cardPath, cardRepo, withIdentity, type CardRepo } from "./card-repo.ts";
 import { countedGit } from "./counted-git.ts";
 import { FAKE_GH_TIMEOUT_MS, fakeGh, type FakeGh, type FakeGhState } from "./fake-gh.ts";
 import { manualClock } from "./manual-clock.ts";
@@ -30,15 +41,17 @@ let clock: ReturnType<typeof manualClock>;
 let services: ReturnType<typeof createServices>;
 /** The reads of git the project's scans made. */
 let reads: string[];
+let logs: string[];
 
 function start() {
+  logs = [];
   const { git, calls } = countedGit();
   reads = calls;
   const allowed = createAllowedProjects();
   allowed.set([repo.main]);
   services = createServices({
     allowed,
-    log: () => {},
+    log: (line) => void logs.push(line),
     now: clock.now,
     dataDir: join(repo.root, "data"),
     repoGit: git,
@@ -102,10 +115,40 @@ const verified = () =>
     return evidenceState(parseCard(await repo.read(tree, "STORY-1"))).verified;
   });
 
-/** The same, and accepted by the user. */
+/** The same, and accepted by the user, which opens its feature's PR. */
 async function accepted() {
   await verified();
   await ask("story.accept", "STORY-1");
+  await until(() => onBranch(FEATURE_BRANCH, "FEAT-1").pr !== null);
+}
+
+/** `gh` answers each call with `held` in it once the file returned is gone. */
+async function holding(held: string) {
+  const file = join(gh.bin, "hold");
+  await writeFile(file, "");
+  await gh.change((s) => void (s.hold = { call: held, file }));
+  return file;
+}
+const isHeld = async (held: string) => (await gh.calls()).some((c) => c.args.join(" ").includes(held));
+
+/** Featra started again with settings `yaml`, GitHub not answering yet whether a PR can merge: the file that holds it. */
+async function startHeld(yaml: string) {
+  await services.close();
+  await writeFile(join(repo.main, ".featra", "config.yaml"), `version: 1\nchecksWhere: ci\n${yaml}\n`);
+  const file = await holding("mergeable");
+  start();
+  await until(async () => {
+    clock.advance(120_000);
+    return isHeld("mergeable");
+  });
+  return file;
+}
+/** Closes Featra, lets GitHub answer once that began, and waits until `call` was run or kept from it, logged as `name`. */
+async function closedThenAnswered(file: string, call = "pr merge", name = call) {
+  const closing = services.close();
+  await rm(file);
+  await closing;
+  await until(async () => logs.includes(`gh ${name} wasn't run: Featra is closing`) || (await isHeld(call)));
 }
 
 /**
@@ -113,16 +156,13 @@ async function accepted() {
  * is over, and that it asked GitHub for nothing more, and read nothing.
  */
 async function closedDuring(held: NonNullable<FakeGhState["hold"]>["call"], action: () => Promise<unknown>) {
-  const file = join(gh.bin, "hold");
-  await writeFile(file, "");
-  await gh.change((s) => void (s.hold = { call: held, file }));
-  const isHeld = async () => (await gh.calls()).some((c) => c.args.join(" ").includes(held));
+  const file = await holding(held);
   const before = (await gh.calls()).length;
   const over = action().then(
     (value) => ({ value }),
     (err: Error) => ({ refused: err.message }),
   );
-  await until(async () => (await gh.calls()).length > before && (await isHeld()));
+  await until(async () => (await gh.calls()).length > before && (await isHeld(held)));
   await services.close();
   const asked = (await gh.calls()).length;
   const read = reads.length;
@@ -133,6 +173,8 @@ async function closedDuring(held: NonNullable<FakeGhState["hold"]>["call"], acti
   return ended;
 }
 
+/** The call that opens a PR. */
+const OPENS = "api repos/{owner}/{repo}/pulls";
 const CLOSED = "Can't read the project's cards. Featra is closing.";
 
 describe("closing Featra while an action waits for GitHub (BUG-137)", () => {
@@ -161,6 +203,47 @@ describe("closing Featra while an action waits for GitHub (BUG-137)", () => {
     const ended = await closedDuring("mergeable", () => ask("story.merge", "STORY-1"));
     expect(ended).toHaveProperty("refused");
     expect(await callsOf("pr merge")).toEqual([]);
+  });
+
+  it("merges a story on its own only once Featra starts again", async () => {
+    await accepted();
+    const head = repo.git(tree, "rev-parse", "HEAD").trim();
+    const proven = { passed: true, acs: [{ ac: 1, passed: true }], head };
+    const story = parseCard(await repo.read(tree, "STORY-1"));
+    await repo.write(tree, withCheckEvidence(story, DEFAULT_CONFIG, proven, "system", toIso(clock.now())));
+    const file = await startHeld("autoMerge: true");
+    const text = await repo.read(tree, "STORY-1");
+    await closedThenAnswered(file);
+    expect(await callsOf("pr merge")).toEqual([]);
+    expect(await repo.read(tree, "STORY-1")).toBe(text);
+    start();
+    await until(() => {
+      clock.advance(120_000);
+      return onBranch(FEATURE_BRANCH, "STORY-1").history.some((e) => e.field === "merged");
+    });
+  });
+
+  it("doesn't open a feature's PR any more", async () => {
+    await verified();
+    const file = await holding(`pr list --head ${FEATURE_BRANCH}`);
+    await ask("story.accept", "STORY-1");
+    await until(() => isHeld(`pr list --head ${FEATURE_BRANCH}`));
+    await closedThenAnswered(file, OPENS, "api");
+    expect(await callsOf(OPENS)).toEqual([]);
+    expect(onBranch(FEATURE_BRANCH, "FEAT-1").pr).toBeNull();
+  });
+
+  it("doesn't merge a feature that UAT accepted any more", async () => {
+    const at = toIso(clock.now());
+    const scenario = { title: "Sign in", steps: ["Sign in"], expected: "Home shows", story: "STORY-2" };
+    const ready = withScenarios(withUatStarted(onBranch(DONE_BRANCH, "FEAT-2"), at), [scenario], "session:chat-1", at);
+    const run = withUatResult(ready, 0, scenario.title, "passed", at) as Card;
+    await repo.commitOn(DONE_BRANCH, (on) => writeFile(join(on, cardPath("FEAT-2")), serializeCard(run)), "UAT");
+    repo.git(repo.main, "push", "-q", "origin", DONE_BRANCH);
+    const file = await startHeld("autoMerge: false\nuat: true");
+    await closedThenAnswered(file);
+    expect(await callsOf("pr merge")).toEqual([]);
+    expect(onBranch("main", "FEAT-2").status).toBe("active");
   });
 
   it("changes nothing of a story it was abandoning", async () => {

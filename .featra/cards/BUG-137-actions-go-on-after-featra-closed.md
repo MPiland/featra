@@ -48,4 +48,11 @@ meanwhile. That read opens the project's index again, so closing Featra can hang
   that GitHub made.
 - A merge made on this computer that closing cut off stayed unsettled when auto-merge was off. Auto-merge's first look now
   settles it, and merges nothing else.
-- Tests: `close-github-wait.test.ts`, `close-local-merge.test.ts`.
+- `gh` could still be started while closing waited for something: a feature's PR was opened then (CI caught it once), and a
+  merge that runs on its own was asked for. Now none is started from the moment closing begins (`services-close.ts`,
+  `feature-end.ts`). Closing doesn't wait for the reads of PRs under way: that could take as long as GitHub does.
+- The reads of CI's test report and the checks of the sign-in and of whether the repo is public (`ci-report.ts`,
+  `github-detect.ts`) didn't look at closing at all. Now they do.
+- Closing still waits for the one `gh` call that an auto-merge is in: BUG-153.
+- Tests: `close-github-wait.test.ts`, `close-local-merge.test.ts`, `feature-close.test.ts`, `ci-report.test.ts`,
+  `github-sign-in-detect.test.ts`.

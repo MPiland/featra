@@ -127,8 +127,8 @@ Four more rules keep the watch sound:
 - A scan queued before the watch ended doesn't run. It would start after the scanner closed and reopen the card index,
   and an open index can't be deleted on Windows. Nor does one asked for after Featra closed (amended 2026-12-30, BUG-137):
   an action that waited for GitHub meanwhile is refused with "Can't read the project's cards. Featra is closing.", also
-  when Featra closed during its scan, and `gh` isn't run again. This is one check, in `work-watch.ts` and `gh-run.ts`, as
-  every action reads the project again before it writes.
+  when Featra closed during its scan. `gh` isn't run again from the moment closing begins, also while closing waits for
+  something. This is one check, in `work-watch.ts` and `gh-run.ts`, as every action reads the project again before it writes.
 - Auto-merge's timed tries ask git again (added 2026-12-30, BUG-129), as the system can lose the report of a change
   without an error. There is a timer only while a story waits, so a project where nothing waits runs no extra git.
 - A scan that starts a watcher is followed by one more rescan (amended 2026-11-10, BUG-12). A new watcher hears nothing

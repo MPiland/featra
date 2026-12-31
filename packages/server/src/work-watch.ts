@@ -45,8 +45,7 @@ export interface WorkWatches {
    * no new scan, after any scan in flight. Nothing for a folder nobody watches.
    */
   repush: (dir: string) => void;
-  /** Whether `close` was called. From then on `scan` and `shown` answer null and `read` refuses, scanning nothing (BUG-137). */
-  closed: () => boolean;
+  /** From then on `scan` and `shown` answer null and `read` refuses, scanning nothing (BUG-137). */
   close: () => void;
 }
 
@@ -294,7 +293,6 @@ export function createWorkWatches(
       };
       e.queue = e.queue.then(hear);
     },
-    closed: () => closed,
     close() {
       closed = true;
       stopHearing();

@@ -95,7 +95,8 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
       if (!closed) void poller.now(dir);
     },
   });
-  const prs = createFeaturePrs({ ...deps, git });
+  // A PR being opened as Featra closes isn't asked for any more (BUG-137).
+  const prs = createFeaturePrs({ ...deps, git, ended: () => closed || deps.ended?.() === true });
   const read = createFeatureFacts({ ...deps, git, checks, prs });
   const merges = createFeatureMerge({
     ...deps,

@@ -41,3 +41,18 @@ export async function closeServices(on: Closing): Promise<void> {
   on.roleWatches.close();
   await on.scanner.close();
 }
+
+/**
+ * Closes the services, then calls `after`. `closing` is true from the moment that begins, so `gh` is asked nothing more
+ * while it waits for something (BUG-137).
+ */
+export function createClosing(after: () => void) {
+  let begun = false;
+  return {
+    closing: () => begun,
+    closeAll: (on: Closing): Promise<void> => {
+      begun = true;
+      return closeServices(on).finally(after);
+    },
+  };
+}

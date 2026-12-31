@@ -16,7 +16,7 @@ export interface GhOptions {
   input?: string;
   /** Told when what is wrong with a command changes: no answer, a failure, an unreadable answer, or none (BUG-88). */
   log?: (message: string) => void;
-  /** Whether Featra has closed: then `gh` is asked nothing more (BUG-137). */
+  /** Whether Featra is closing: then `gh` is asked nothing more (BUG-137). */
   ended?: () => boolean;
 }
 

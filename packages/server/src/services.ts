@@ -51,7 +51,7 @@ import { createWorkWatches } from "./work-watch.ts";
 import { createScanner } from "./work-scan.ts";
 import type { ServiceOptions, Services } from "./services-options.ts";
 import { createSettingsChanges } from "./settings-changes.ts";
-import { closeServices } from "./services-close.ts";
+import { createClosing } from "./services-close.ts";
 
 export type { ServiceOptions, Services };
 
@@ -87,7 +87,7 @@ export function createServices({
 }: ServiceOptions): Services {
   // A scan's config carries the auto-merge setting in effect, the app default included, for Hold (STORY-61).
   const appAutoMerge = readAppAutoMerge(dataDir);
-  const stopHearingLeft = onLeftUncommitted(log);
+  const { closing, closeAll } = createClosing(onLeftUncommitted(log));
   // The one judge of what the base reverted (BUG-124), for the scan and the feature end.
   const reverts = createFeatureReverts(createMergeGit(gitCommand), log);
   const scanner = createScanner(repoGit, { appAutoMerge, log, reverts });
@@ -95,7 +95,7 @@ export function createServices({
   // One lane for every card write: a draft that allocates IDs and a card edit never interleave (ADR 0002).
   const lane = createCardLane();
   // How the services that reach GitHub run git and `gh`.
-  const gh = { gitCommand, ghCommand, ghTimeoutMs, ended: watches.closed };
+  const gh = { gitCommand, ghCommand, ghTimeoutMs, ended: closing };
   // The scan after a write: null when it fails, which is logged, as what was written stands (BUG-115).
   const rescan = (dir: string) =>
     watches.scan(dir).catch((err: unknown) => {
@@ -312,7 +312,7 @@ export function createServices({
     },
     devServers: proof.servers,
     close: () =>
-      closeServices({
+      closeAll({
         stopListening: stopClosing,
         proof,
         checks,
@@ -324,6 +324,6 @@ export function createServices({
         watches,
         roleWatches,
         scanner,
-      }).finally(stopHearingLeft),
+      }),
   };
 }
