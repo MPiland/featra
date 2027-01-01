@@ -90,6 +90,8 @@ export function createPrPush({
     const remote = await githubRemote(dir, git.gitCommand);
     if (!card.pr || !card.branch || !remote) return;
     const pr = await readPrAt(dir, card.pr, git);
+    // Closing isn't held up by that read, and nothing is sent once it began (BUG-153).
+    if (git.ended?.()) return;
     const need = pr ? await pushNeed(dir, card, pr, git) : "none";
     if (need === "behind") {
       // A closed PR takes no commits, so there is nothing to bring in for it.

@@ -58,6 +58,7 @@ const closeFeatra = (markDone: MarkDone) =>
     proof: { browser: { close: async () => {} }, servers: { stopAll: () => {} } },
     checks: inert,
     markDone,
+    prs: inert,
     followers: [],
     needs: inert,
     settingsChanges: inert,

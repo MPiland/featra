@@ -65,6 +65,9 @@ test("A story merged with more than its checks passed on isn't Verified, and its
     await expect(gaps).toContainText("Not verified: what was merged hasn't passed its checks.", { timeout: 30_000 });
     await expect(gaps.getByRole("button", { name: "Mark done anyway" })).toBeVisible();
     await expect(evidence).toContainText("Verified: no");
+    // No criterion's test was reported, so Proven is empty too, though the user accepted it (BUG-154).
+    await expect(gaps).toContainText("Not proven: 2 not run yet.");
+    await expect(evidence).toContainText("Proven: no");
     await expect(evidence).toContainText("Accepted: yes");
     await uxShot(page, "bug-152-card-merged-unchecked", gaps);
     const checks = card.getByRole("region", { name: "Checks" });
