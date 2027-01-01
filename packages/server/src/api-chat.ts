@@ -5,7 +5,6 @@ import {
   chatAnswerParams,
   chatApproveParams,
   chatConfigureParams,
-  chatParams,
   chatSendParams,
   chatSnapshot,
   chatStartParams,
@@ -20,6 +19,7 @@ import { isRecord } from "@featra/work-format/guards";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import type { AgentBridge } from "./agent-bridge.ts";
 import { ApiError } from "./api-error.ts";
+import { chatGuard } from "./api-guards.ts";
 import { readFiles, type SentFile } from "./chat-files.ts";
 import { readAttachments, readImage } from "./chat-images.ts";
 import type { ChatManager } from "./chat-manager.ts";
@@ -90,14 +90,8 @@ export function createChatApi({
   files = (paths, rules, takes) => readFiles(undefined, paths, rules, takes),
 }: ChatApiDeps) {
   /** A chat in an open project, by the `{ id }` its method was sent. */
-  const chat = (params: unknown): string => {
-    const p = chatParams(params);
-    if (!p) throw new ApiError("Expected { id }.");
-    const dir = chats.dirOf(p.id);
-    if (dir === null) throw new ApiError(CHAT_MESSAGES.noChat);
-    allow(dir);
-    return p.id;
-  };
+  const named = chatGuard(chats, allow);
+  const chat = (params: unknown): string => named(params).id;
 
   return async (
     method: ChatApiMethod,

@@ -49,6 +49,7 @@
  * - a message with images (STORY-76: content blocks, text then base64 images): "Got N images.", whatever its text.
  *   With FEATRA_E2E_PROMPT_LOG set, each message's text blocks, joined, and its image count are appended to that file,
  *   one JSON line a message, so a journey can read what the agent was given.
+ * - "write_file ..." (STORY-26): writes a file in its folder (fake-agent-changes.mjs).
  * - a message with attached files (STORY-84: an attachments block in its text) reads the files it lists at their paths,
  *   where the session's hooks allow Read without asking, and says what it got (fake-agent-files.mjs). Its prompt log line adds
  *   each image block's media type (`media`) and each file read (`read`).
@@ -64,6 +65,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { browserTurn } from "./fake-agent-browser.mjs";
+import { writeFileTurn } from "./fake-agent-changes.mjs";
 import { designLeadTurn, designStoryTurn } from "./fake-agent-design.mjs";
 import { evidenceTurn } from "./fake-agent-evidence.mjs";
 import { filesTurn, listedFiles, readListed } from "./fake-agent-files.mjs";
@@ -240,6 +242,8 @@ export function query({ prompt, options }) {
         yield* slow(["The worktree is clean."], "Starting the story.");
       } else if (said.startsWith("plain words")) {
         yield* plainTurn(helpers);
+      } else if (said.startsWith("write_file")) {
+        yield* writeFileTurn(helpers, options, said);
       } else if (said.startsWith("drive_browser")) {
         yield* browserTurn(helpers, options, said, turn.signal);
       } else if (said.includes("design findings") || said.includes("design clear")) {

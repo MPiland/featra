@@ -25,7 +25,7 @@ import { createDraftActions } from "./draft-actions.ts";
 import { createDraftReview } from "./draft-review.ts";
 import { createFeatureStart } from "./feature-start.ts";
 import { createFeatureChanges } from "./feature-changes.ts";
-import { createReviewDiffs } from "./review-diffs.ts";
+import { createServiceReads } from "./services-reads.ts";
 import { createStorySpawn } from "./story-spawn.ts";
 import { createStoryAcceptance } from "./story-acceptance.ts";
 import { createProofServices } from "./proof-services.ts";
@@ -253,8 +253,8 @@ export function createServices({
   // What every open project needs from the user, for the project switcher (STORY-66) and the taskbar and Dock badge
   // (STORY-67); started by the first watch.
   const needs = createProjectNeeds({ allowed, watches, chats, log });
-  // What each story of a feature changed, read from git for its review screen; a read re-pushes it (STORY-69).
-  const diffs = createReviewDiffs({ changed: (dir) => watches.repush(dir), log, gitCommand });
+  // What git says changed: a feature's stories for its review screen, and a chat's folder for the Changes pane.
+  const reads = createServiceReads({ watches, allowed, chats, timers: prTimers, log, gitCommand });
   const api = createApi({
     git: createGit(gitCommand),
     allowed,
@@ -289,7 +289,7 @@ export function createServices({
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
     image: (path) => readImage(dataDir, path),
     files: (paths, rules, takes) => readFiles(dataDir, paths, rules, takes),
-    diffs,
+    ...reads,
     evidence: createEvidenceFiles({ scan: watches.shown, gitCommand, dataDir, log }),
     proof: { settings: proof.settings, capture: proof.capture, design, browser: proof.browser },
   });
@@ -317,7 +317,7 @@ export function createServices({
         proof,
         checks,
         markDone,
-        followers: [prs, features, uat, knowledgeInbox, outside, autoMerges, diffs],
+        followers: [prs, features, uat, knowledgeInbox, outside, autoMerges, reads.diffs, reads.folders],
         needs,
         settingsChanges,
         chats,

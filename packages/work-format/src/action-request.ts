@@ -5,6 +5,7 @@
  * same wait. Featra never runs a command: it only copies it. The rules and words here are shared by the MCP tool, the
  * server and the client.
  */
+import { hidesInCode, hidesInText } from "./hidden-characters.ts";
 import type { Parsed } from "./knowledge-log.ts";
 import { isRecord } from "./utils/guards.ts";
 
@@ -74,19 +75,15 @@ export const ACTION_COPY = {
 const oneLine = (text: string) => text.trim().replace(/\s+/g, " ");
 
 /**
- * Whether `text` has a character that could hide what it says from the user who reads it, or make a command run
- * other than it reads (review S2): a C0 or C1 control other than a new line or tab, DEL, a bidi embedding, override or
- * isolate, or a zero-width space. A command refuses the zero-width joiners too; text keeps them, as emoji and some
- * scripts need them.
+ * Whether `text` has a character that could hide what it says from the user who reads it, or make a command run other
+ * than it reads (review S2). A command refuses every one that nobody sees in code, and the zero-width joiners too; text
+ * keeps those, as some languages and emoji need them.
  */
 function hides(text: string, command: boolean): boolean {
   for (const ch of text) {
     const c = ch.codePointAt(0) ?? 0;
-    if (c === 0x09 || c === 0x0a) continue;
-    if (c < 0x20 || (c >= 0x7f && c <= 0x9f)) return true;
-    if ((c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069)) return true;
-    if (c === 0x200b || c === 0x2060 || c === 0xfeff) return true;
-    if (command && (c === 0x200c || c === 0x200d)) return true;
+    if (!command && hidesInText(c)) return true;
+    if (command && c !== 0x0a && (hidesInCode(c) || c === 0x200c || c === 0x200d)) return true;
   }
   return false;
 }

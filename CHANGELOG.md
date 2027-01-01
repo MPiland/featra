@@ -4,6 +4,14 @@ What changed in each release, in plain words. New changes go under Unreleased un
 
 ## [Unreleased]
 
+### Added
+
+- **See what an agent changed without leaving its chat.** Changes, at the top of every chat, lists the files with the lines added and removed, and shows a file's changes line by line. It keeps up while the agent works. You can also open it from the View menu, or with Ctrl+Shift+D (⇧⌘D on a Mac).
+
+### Changed
+
+- When an agent asks you to run a command, Featra now refuses more invisible characters in it, as they could hide what the command does. The agent is told to remove them and ask again.
+
 ### Fixed
 
 - When a story or bug in review had proof for every criterion but its checks had failed, were still running or weren't known yet, its card and its row in Work showed Verified as reached, though the card said "Not verified". Verified now stays empty until the checks pass; Proven keeps its tick.

@@ -51,6 +51,8 @@ describe("app shortcuts", () => {
   it("matches zoom, settings and sidebar with Ctrl on Windows and Linux", () => {
     for (const platform of ["win32", "linux"]) {
       expect(matchShortcut(ctrl("b", "KeyB"), platform)).toBe("toggleSidebar");
+      expect(matchShortcut(ctrl("D", "KeyD", { shiftKey: true }), platform)).toBe("toggleChanges");
+      expect(matchShortcut(ctrl("d", "KeyD"), platform)).toBeNull();
       expect(matchShortcut(ctrl("=", "Equal"), platform)).toBe("zoomIn");
       expect(matchShortcut(ctrl("+", "Equal", { shiftKey: true }), platform)).toBe("zoomIn");
       expect(matchShortcut(ctrl("+", "NumpadAdd"), platform)).toBe("zoomIn");
@@ -63,6 +65,8 @@ describe("app shortcuts", () => {
   });
 
   it("matches the same with Cmd on macOS, not Ctrl", () => {
+    expect(matchShortcut(cmd("D", "KeyD", { shiftKey: true }), "darwin")).toBe("toggleChanges");
+    expect(matchShortcut(ctrl("D", "KeyD", { shiftKey: true }), "darwin")).toBeNull();
     expect(matchShortcut(cmd("=", "Equal"), "darwin")).toBe("zoomIn");
     expect(matchShortcut(cmd(",", "Comma"), "darwin")).toBe("settings");
     expect(matchShortcut(ctrl("=", "Equal"), "darwin")).toBeNull();

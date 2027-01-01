@@ -17,6 +17,7 @@ const menuFor = (platform: string) =>
     fullScreen: false,
     canGoBack: true,
     canGoForward: true,
+    chatPane: null,
     actions: actionsStub,
   });
 
@@ -40,6 +41,7 @@ describe("AC7: Keyboard shortcuts page, by area and searchable; Help > Keyboard 
         "paste",
         "selectAll",
         "toggleSidebar",
+        "toggleChanges",
         "zoomReset",
         "zoomIn",
         "zoomOut",

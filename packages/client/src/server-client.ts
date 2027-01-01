@@ -44,6 +44,7 @@ export type WatchMethod =
   | "chat.watch"
   | "chat.list"
   | "chat.working"
+  | "changes.watch"
   | "roles.watch"
   | "inbox.watch"
   | "inbox.asked"

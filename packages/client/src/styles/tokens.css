@@ -38,6 +38,11 @@
   --scrim: rgba(0, 0, 0, 0.32);
   --av-bg: #dbe4fb;
   --av-tx: #2a3f86;
+  /* A line added to a file, and one removed from it (STORY-26): the row's colour and its text's. */
+  --add-bg: #e0f3e6;
+  --add-tx: #14522e;
+  --del-bg: #fbe5e3;
+  --del-tx: #8a1f18;
 }
 
 /*
@@ -75,6 +80,10 @@
     --scrim: rgba(0, 0, 0, 0.55);
     --av-bg: #33415f;
     --av-tx: #d3defc;
+    --add-bg: #16301f;
+    --add-tx: #a8e6bd;
+    --del-bg: #3a1c1c;
+    --del-tx: #f3b4ae;
   }
 }
 
@@ -108,6 +117,10 @@
   --scrim: rgba(0, 0, 0, 0.55);
   --av-bg: #33415f;
   --av-tx: #d3defc;
+  --add-bg: #16301f;
+  --add-tx: #a8e6bd;
+  --del-bg: #3a1c1c;
+  --del-tx: #f3b4ae;
 }
 
 /*

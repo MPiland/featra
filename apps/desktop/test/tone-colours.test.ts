@@ -45,6 +45,7 @@ const EXCEPTIONS: Record<string, string> = {
   'menus.css .mi[data-variant="danger"]:not([aria-disabled="true"])': "a destructive menu item",
   "card-pane.css .card-error": "an error message",
   "card-pane.css .inline-refusal": "a refused edit's message",
+  "changes.css .changes-error": "an error message",
   "chat-list.css .chat-error": "an error message",
   "controls.css .field-error": "a form's validation: why a Settings field's save was refused (STORY-80)",
   "dialog.css .dialog .form-error": "a form's validation",
