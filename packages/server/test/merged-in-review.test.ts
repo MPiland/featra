@@ -4,7 +4,7 @@
  * cleared first. The real services on a real repository and bare remote; `gh`, the clock and the chats are stood in for.
  */
 import { describe, expect, it } from "vitest";
-import { ACCEPT_MESSAGES, designReviewState, evidenceState, MERGE_COPY } from "@featra/work-format";
+import { ACCEPT_MESSAGES, designReviewState, evidenceState, MERGE_COPY, parseCard } from "@featra/work-format";
 import { REPORT_MESSAGES } from "../src/card-report.ts";
 import { MERGED_MOVE_MESSAGES } from "../src/merged-move.ts";
 import { mergedInReviewWorld, type Review } from "./merged-in-review-world.ts";
@@ -225,6 +225,19 @@ describe.each(folder)("a story merged while still in progress, %s (BUG-148)", (_
     if (kept) await world.removeFolder();
     expect(await view()).toMatchObject({ status: "Done", evidence: { accepted: true } });
     expect(await world.unfinished()).toBeNull();
+  });
+
+  it("is moved to Acceptance where its feature is checked out, and accepted", async () => {
+    await mergedInProgress();
+    const tree = world.featureFolder();
+    await w.settle();
+    expect(await move()).toMatchObject({ ok: true, view: { status: "Acceptance", awaiting: true } });
+    const there = parseCard(await w.repo.read(tree, "STORY-1"));
+    expect(there.status).toBe("Acceptance");
+    expect(kept ? await w.read() : there).toEqual(there);
+    await accept();
+    expect(await view()).toMatchObject({ status: "Done", evidence: { accepted: true } });
+    expect(parseCard(await w.repo.read(tree, "STORY-1")).status).toBe("Done");
   });
 
   it("has its design review cleared first, in In Review", async () => {

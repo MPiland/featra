@@ -6,12 +6,12 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { evidenceState, isMerged, UNVERIFIED_WHY, type Card } from "@featra/work-format";
+import { evidenceState, isMerged, MERGE_MESSAGES, UNVERIFIED_WHY, type Card } from "@featra/work-format";
 import { GAP_COPY } from "@featra/work-format/evidence-ladder";
 import { FAIL, OFFLINE, PASS, RUNNING } from "./accepted-world.ts";
 import { localChecksWorld, STAYED_DONE } from "./local-checks-world.ts";
 import type { MergeKind } from "./merge-outside.ts";
-import { mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
+import { FEATURE_BRANCH, mergeWorld, STORY_BRANCH } from "./story-merge-world.ts";
 
 const m = mergeWorld();
 const { w } = m;
@@ -89,6 +89,33 @@ describe("a pass of another commit than the merged one", () => {
     await nextPoll();
     await w.settle();
     expect([isMerged(onFeature()), ...state(onFeature())]).toEqual([true, "Acceptance", false]);
+  });
+});
+
+/** The user's Merge, and how Featra asked GitHub for it. */
+const merge = () => m.merges.merge(w.repo.main, "STORY-1");
+const asked = async () => (await w.gh.calls()).filter((c) => c.args.slice(0, 2).join(" ") === "pr merge");
+
+describe("a story checked on this computer whose PR Featra merges on GitHub", () => {
+  it("stays Done when its checks passed on the commit that is merged", async () => {
+    await done();
+    const head = m.tip(STORY_BRANCH);
+    await merge();
+    await w.settle();
+    expect((await asked()).map((c) => c.args.at(-1))).toEqual([head]);
+    expect(onTheWay()).toEqual(STAYED_DONE);
+    expect(evidenceState(onFeature()).checkedHead).toBe(head);
+  });
+
+  it("isn't merged when they passed on an earlier commit", async () => {
+    await done();
+    const tip = m.tip(FEATURE_BRANCH);
+    await commit("later.txt");
+    push();
+    await expect(merge()).rejects.toThrow(MERGE_MESSAGES.stale("STORY-1"));
+    expect(await asked()).toEqual([]);
+    expect(m.tip(FEATURE_BRANCH)).toBe(tip);
+    expect(isMerged(await w.read())).toBe(false);
   });
 });
 

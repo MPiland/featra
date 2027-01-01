@@ -4,7 +4,7 @@ type: story
 title: Environment pane
 status: New
 parent: FEAT-14
-order: 3
+order: 4
 origin: planned
 role: developer
 agent: claude
@@ -24,18 +24,24 @@ history:
 
 ## Description
 
-As a builder, I see and control the session's git state, background tasks and context in one pane.
+As a builder, I see where a chat's work stands in git and on GitHub in one pane.
 
 ## Acceptance criteria
 
-- [ ] Shows git status for the worktree with Commit, Push and Pull, which run only when the user clicks them
-- [ ] Shows the PR's state and checks
-- [ ] Lists background tasks and open ports, each stoppable
-- [ ] Shows the session's context use, MCP servers, skills and plugins
-- [ ] The View menu toggles the Environment pane and shows its shortcut
+- [ ] Environment opens and closes from the chat's header, from View > Environment and with Ctrl+Shift+E (⇧⌘E on macOS), in the same place as the card and Changes
+- [ ] It shows the chat's folder and branch, how many files aren't committed, and how many commits the branch is ahead and behind: of its feature's branch for a story, of its branch on GitHub otherwise
+- [ ] It shows the pull request with its state, its checks and a link to GitHub, or that there is none
+- [ ] It has no Commit, Push or Pull. The uncommitted files open Changes, and the folder opens a terminal there
+- [ ] What it shows follows the agent's work without a click, and it says when GitHub couldn't be read
+- [ ] A merged story and a story whose folder isn't made yet say so
 
 ## Tasks
 
-- [ ] Break down when picked up
+- [ ] Branch, uncommitted files, ahead and behind from the server, reusing the pull request state it has
+- [ ] The pane and its states
+- [ ] An end-to-end journey: an agent commits, and the pane shows it
 
 ## Notes
+
+- Decided with the user: the pane shows the state only. Agents commit and Featra pushes stories; the terminal is there for the rest.
+- Background tasks and servers are STORY-102; context use, connected tools and skills are STORY-103. Plugins are FEAT-17.

@@ -1,8 +1,8 @@
 ---
 id: BUG-152
 type: bug
-title: "A story becomes Done on checks of another commit than the merged one"
-status: New
+title: A story becomes Done on checks of another commit than the merged one
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2026-12-31T20:55:15Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2026-12-31T20:55:15Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
@@ -35,10 +45,10 @@ Main has it too: both ways give the same wrong Done there.
 
 ## Acceptance criteria
 
-- [ ] A pass of another commit than the merged one doesn't make the story Verified or Done in its feature
-- [ ] The card says so, and the user can mark the story done anyway
-- [ ] A story whose merged commit passed its checks stays Done after a merge, squash or rebase, whether the checks ran on this computer or in CI, and whether Featra or someone on GitHub merged it
-- [ ] A regression test fails before the fix
+- [x] A pass of another commit than the merged one doesn't make the story Verified or Done in its feature
+- [x] The card says so, and the user can mark the story done anyway
+- [x] A story whose merged commit passed its checks stays Done after a merge, squash or rebase, whether the checks ran on this computer or in CI, and whether Featra or someone on GitHub merged it
+- [x] A regression test fails before the fix
 
 ## Tasks
 
