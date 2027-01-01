@@ -263,10 +263,15 @@ describe("a file the user saves while an entry is being written", () => {
     const disk = carefulDisk(files);
     // Right after the entry's first read, the user saves a line of their own.
     disk.afterFirstRead = () => files.set(file, "# Decisions\nMy own line\n");
-    const writer = createLogWriter({ fs: disk, newId: () => "id1", platform: "linux" });
+    const writer = createLogWriter({
+      fs: disk,
+      now: () => new Date("2026-11-09T09:30:00Z"),
+      newId: () => "id1",
+      platform: "linux",
+    });
     await writer.append(DIR, "c1", decision("One"), SESSION);
     expect(files.get(file)).toContain("My own line");
-    expect(files.get(file)).toContain("- 2026-");
+    expect(files.get(file)).toContain("- 2026-11-09");
     expect(disk.writes).toBe(2);
   });
 

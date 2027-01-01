@@ -25,6 +25,8 @@ export interface FakeRun {
   onInterrupt: (() => Promise<void>) | null;
   /** True once Featra has closed its input: the session is over. */
   closed: boolean;
+  /** True once Featra has ended the agent's process, as the SDK's `Query.close` does (BUG-153). */
+  ended: boolean;
   /** The permission updates Featra returned with an allow, in order: Claude applies these. */
   updates: PermissionUpdate[];
   /**
@@ -61,6 +63,7 @@ export function fakeQuery() {
       stopFails: false,
       onInterrupt: null,
       closed: false,
+      ended: false,
       updates: [],
       ask: async (name, input, id, extra = {}) => {
         const canUseTool: CanUseTool | undefined = options.canUseTool;
@@ -105,6 +108,10 @@ export function fakeQuery() {
       stopTask: async (task: string) => {
         run.stopped.push(task);
         if (run.stopFails) throw new Error("No such task");
+      },
+      close: () => {
+        run.ended = true;
+        out.close();
       },
     });
     return q;

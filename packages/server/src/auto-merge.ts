@@ -77,6 +77,7 @@ export function createAutoMerge(deps: AutoMergeDeps) {
   /** The last merge queued for each feature branch of each project: the next one waits for it. */
   const lines = new Map<string, Promise<void>>();
   const watched = new Set<Watched>();
+  /** The looks and saves running. */
   const inFlight = new Set<Promise<unknown>>();
   /** The project's stories tried again on the timer, also when git couldn't be read again: their tries set the next one. */
   const retry = async (dir: string) => {
@@ -120,7 +121,10 @@ export function createAutoMerge(deps: AutoMergeDeps) {
         landed: !on,
         whole: () => void (whole = true),
         before: () => void (onGithub = true),
-        asking: (asked: boolean) => remembered.asking(dir, story, asked),
+        // Once Featra closes, GitHub isn't asked (BUG-137).
+        asking: async (asked: boolean) => {
+          if (!(asked && closed)) await remembered.asking(dir, story, asked);
+        },
       };
       // Read before the merge: once that settles the story, a scan forgets it.
       const before = await remembered.of(dir, story);
@@ -137,7 +141,8 @@ export function createAutoMerge(deps: AutoMergeDeps) {
       if ("err" in merged) return await failed(dir, story, { lead, err: merged.err, whole, again });
       waits.answered(dir);
       // One whose merge can't settle yet, as its feature's folder is missing, is found merged again after a restart.
-      if (!lead || !(await remembered.news(dir, story, toldAgent(merged).join(" "), before?.merged))) return;
+      // No chat hears it once Featra closes.
+      if (closed || !lead || !(await remembered.news(dir, story, toldAgent(merged).join(" "), before?.merged))) return;
       const outside = onGithub && !before?.asked;
       const summary = autoMergedSummary(story.into, toldAgent(merged), outside);
       tellLead(chats, log, lead, { story: story.id, outcome: "merged", summary });
@@ -151,15 +156,13 @@ export function createAutoMerge(deps: AutoMergeDeps) {
   /** Story `story` queued behind the merges of its feature in `dir`. */
   function queue(dir: string, story: Candidate, mine: Try) {
     const line = `${dir}\0${story.into}`;
-    const next = (lines.get(line) ?? Promise.resolve())
+    const next: Promise<void> = (lines.get(line) ?? Promise.resolve())
       .then(() => attempt(dir, story, mine))
       .catch((err: unknown) => log(`${story.id} didn't merge on its own: ${loggedError(err)}`));
     lines.set(line, next);
-    track(
-      next.finally(() => {
-        if (lines.get(line) === next) lines.delete(line);
-      }),
-    );
+    void next.then(() => {
+      if (lines.get(line) === next) lines.delete(line);
+    });
   }
 
   async function consider(w: Watched) {
@@ -233,13 +236,18 @@ export function createAutoMerge(deps: AutoMergeDeps) {
 
   const projects = watchProjects(allowed, watchProject, log, "Auto-merge");
 
+  const going = () => (closed ? [...inFlight] : [...inFlight, ...lines.values()]);
+
   return {
     /** Looks at every watched project's stories again: the app default may have changed (app settings saved). */
     recheck: () => recheck(),
-    /** Waits for the projects still starting and the merges queued or running. */
+    /**
+     * Waits for the projects still starting and the merges queued or running. Closed, not for the merges:
+     * GitHub's answer can take long, and what one does on this computer is waited for by story-merge.ts (BUG-153).
+     */
     async idle() {
       await projects.ready();
-      while (inFlight.size) await Promise.all(inFlight);
+      for (let now = going(); now.length > 0; now = going()) await Promise.all(now);
     },
     close() {
       closed = true;

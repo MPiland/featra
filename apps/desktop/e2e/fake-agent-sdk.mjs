@@ -282,5 +282,7 @@ export function query({ prompt, options }) {
     },
     // Ends the subagent's task, as the SDK's Query.stopTask does; the subagent turn then reports it stopped.
     stopTask: async () => releaseTask(),
+    // Ends the agent, as the SDK's Query.close does.
+    close: () => turn.abort(),
   });
 }

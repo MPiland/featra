@@ -32,6 +32,8 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - A story merged on GitHub could become Done though its checks had passed on other code than what was merged. It now stays in Acceptance until the merged work passes, or you mark it done anyway.
 - When a merged story's card was changed both in its feature and in its own folder, some changes left you with an error and no way on. Featra now joins the two where it can and lists any knowledge changes you still have to review. If both changed the same thing, it says what, and what to do.
 - For a missing folder that is locked in git, Featra gave a command that git refused. It now gives the one to unlock it first.
+- An accepted story or bug showed Proven as reached even when some of its criteria had no passing test, right above "Not proven". Proven now stays empty until every criterion's test has passed.
+- Closing Featra while it waited for GitHub could be cut off after a few seconds, and on macOS and Linux an agent could then keep running in the background. Featra now stops its agents first and no longer waits for GitHub's answer.
 - Clear review now lines up with the text above it on a story's card.
 
 ## [0.2.0-alpha.2] - 2026-12-30

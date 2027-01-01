@@ -46,6 +46,8 @@ export const REMOVE_NOTES = {
   ...FOLDER_NOTES,
   branch: (branch: string) => `The branch ${branch} is still there.`,
   remote: (branch: string) => `The remote branch ${branch} is still there.`,
+  /** Nobody looked whether it is still there (BUG-153). */
+  unasked: (branch: string) => `Featra closed before it could delete the remote branch ${branch}.`,
   unmerged: (branch: string) => `The remote branch ${branch} has commits that aren't merged, so it's still there.`,
   kept: (path: string) => `The story's folder ${path} has changes not committed yet, so it's still there.`,
 } as const;

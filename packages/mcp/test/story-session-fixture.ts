@@ -54,7 +54,7 @@ const claude: ClaudeDeps = {
       const stream = {
         [Symbol.asyncIterator]: () => ({ next: () => over.then(() => ({ done: true as const, value: undefined })) }),
       };
-      return Object.assign(stream, { interrupt: async () => {} });
+      return Object.assign(stream, { interrupt: async () => {}, close: () => {} });
     }) as never,
 };
 

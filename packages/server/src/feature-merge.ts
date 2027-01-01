@@ -53,7 +53,7 @@ import type { FeaturePrs } from "./feature-pr.ts";
 import type { MergeGit } from "./merge-git.ts";
 import { whereWent } from "./merged-elsewhere.ts";
 import { githubNeeded } from "./merge-route.ts";
-import { cardOn, cardOnBranch, SETTLE_NOTES, type MergeResult } from "./merge-settle.ts";
+import { cardOn, cardOnBranch, SETTLE_NOTES, type Locally, type MergeResult } from "./merge-settle.ts";
 import type { Reverted } from "./revert-judge.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -63,6 +63,8 @@ export interface FeatureMergeDeps extends GithubPrDeps {
   read?: (dir: string) => Promise<Scan | null>;
   git: MergeGit;
   lane: CardLane;
+  /** Runs what closing waits for (BUG-153). */
+  locally: Locally;
   now: () => Date;
   prs: Pick<FeaturePrs, "readNow" | "landing" | "reverted">;
   /** What the merge waits on, read fresh, the commits it was judged at, and how it merges. */
@@ -75,7 +77,7 @@ const waitsOnChecks = (facts: FeatureMergeFacts) => mergeStateOf({ ...facts, che
 const keyOf = (dir: string, id: string) => `${dir}\0${id}`;
 
 export function createFeatureMerge(deps: FeatureMergeDeps) {
-  const { scan: scanDir, read = scanDir, git, lane, now } = deps;
+  const { scan: scanDir, read = scanDir, git, lane, locally, now } = deps;
   const merging = new Set<string>();
 
   /**
@@ -114,9 +116,11 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
     return serializeCard(doneFeature(card, look.branch, look.base, pr ?? look.card.pr, "system", at));
   };
 
+  const inLane = <T>(work: () => Promise<T>) => lane.exclusive(() => locally(work));
+
   /** The merge commit into the base, with the Done card in it, made and published in the lane. */
   const mergeLocally = (dir: string, id: string, judged: Judged, approve: boolean) =>
-    lane.exclusive(async () => {
+    inLane(async () => {
       const look = await unmoved(dir, id, judged, approve);
       const old = await git.commitOf(look.top, `refs/heads/${look.base}`);
       if (!old) throw new ApiError(MERGE_NOTES.failed);
@@ -185,7 +189,10 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       (gone.by = await deps.prs.reverted(dir, look, remote?.name ?? null)) === null;
     const card = { path: look.path, text: done(look, pr, approve), id };
     const local = await git.commitOf(look.top, `refs/heads/${look.base}`);
-    const made = await cardOnBranch(git, look.top, remote?.name ?? null, look.base, card, { also, still });
+    const theirs = remote && (await git.fetchTip(look.top, remote.name, look.base));
+    const made = await locally(() =>
+      cardOnBranch(git, look.top, remote?.name ?? null, look.base, card, { also, still, theirs }),
+    );
     if ("why" in made) {
       // The base couldn't take the card now: Featra settles it on a later read (feature-end.ts), with the Accept.
       if (gone.by && click) throw revertedRefusal(look, gone.by);

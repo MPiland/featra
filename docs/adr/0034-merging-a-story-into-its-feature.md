@@ -118,6 +118,14 @@ on its own unless auto-merge is on. The card is owned by its worktree while the 
   The feature's branch has the story as merged then, while the story's folder and branch are still there. Auto-merge's
   first look settles it, also when auto-merge is off: then it settles only what is merged already, merges nothing, and
   tells the Dev Lead nothing. A story put on hold since stays until the user clicks Merge again.
+  Closing waits only for what a merge does on this computer, whoever made it: the merge commit, the card's commit, the
+  feature's folder brought up to date, and the story's folder and branch removed (BUG-153). Cut off, git would leave its
+  lock behind. None of these begins once Featra closes. GitHub isn't waited for, as its answer can take longer than the
+  app gives the server to close; neither are story PRs being opened or read. What GitHub did all the same is found at the
+  next start. Limit: when Featra closes as a story's folder is being removed, the story's branch on the remote stays; the
+  Inbox says Featra didn't delete it until git here no longer lists it. A clone
+  made with `--single-branch` or `--depth` lists no remote branch of a story, so there the note can go while the branch is still
+  on GitHub. A feature's merge into its base is waited for the same way.
 - **git 2.38 or later.** An older git, whose `merge-tree` has no `--write-tree`, refuses with one sentence.
 - **A conflict merges nothing.** The story goes back to the first active stage by `system`, and a Stopped mark is
   cleared. Its session is sent the conflicting files first and the card is recorded after (send-then-record, as Send

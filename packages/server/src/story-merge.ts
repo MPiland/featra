@@ -126,8 +126,9 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   const lane = deps.lane ?? createCardLane();
   const git = createMergeGit(deps.gitCommand, deps.gitRun);
   const conflicted = createMergeConflict({ scan: scanDir, read: readDir, now, lane, log, chats, write });
-  const { ended } = deps;
-  const { settle } = createMergeSettle({ scan: scanDir, read: readDir, now, lane, chats, git, write, log, ended });
+  const settling = { scan: scanDir, read: readDir, now, lane, chats, git, write, log, ended: deps.ended };
+  const { settle, locally, idle } = createMergeSettle(settling);
+  const inLane = <T>(work: () => Promise<T>) => lane.exclusive(() => locally(work));
   const ending = deps.ending ?? createStoryEnding();
 
   async function ready(dir: string, id: string, { auto = false, whole, ...options }: MergeOptions): Promise<Ready> {
@@ -178,7 +179,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
    * the story, with the PR and the setting it has then, merges on this computer (BUG-92).
    */
   const mergeLocally = (dir: string, id: string, options: MergeOptions, routes: MergeRoutes): Promise<Attempt> =>
-    lane.exclusive(async () => {
+    inLane(async () => {
       const r = await ready(dir, id, options);
       const route = routes.of(r.config, r.card.pr);
       if (route.via !== "local") throw githubNeeded(route.via === "none" ? route.need : "unchecked");
@@ -298,7 +299,7 @@ export function createStoryMerge(deps: StoryMergeDeps) {
   /** Why story `id`'s session takes no message, Send back or Resume now: it is merging or being abandoned. */
   const busy = (dir: string, id: string) => ending.busy(dir, id);
 
-  return { merge, merged, busy };
+  return { merge, merged, busy, idle };
 }
 
 export type StoryMerge = ReturnType<typeof createStoryMerge>;

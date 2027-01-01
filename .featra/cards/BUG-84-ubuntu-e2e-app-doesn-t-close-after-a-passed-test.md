@@ -114,3 +114,8 @@ quit. The cause is not known: something keeps the app from exiting, or the close
   ended. `main.log` has no "Quitting"; its last line is from 02:37:14.187, 6 s before the close. The inspector got no
   answer in 3 s, so main's thread wasn't running JavaScript, and no quit step or Windows stack was read. The cause is
   still not known.
+- **Fifth hang, second on Windows** (CI run 53048129358 attempt 1, job 164263643191, PR #212, cards only, so main's code
+  at 6e75b0ec, `discard-locked-story.spec.ts:18`, app 40): "The app didn't close within 15 s". The main process didn't
+  answer the inspector within 3 s, so its thread wasn't running JavaScript. `main.log` ends at 2026-12-31T22:29:04.902Z
+  with "Server: Page connected", with no "Quitting", and there are no stacks on Windows. The cause is still not known.
+- Not likely related to BUG-153: that was the server waiting as it closes, which doesn't block the main process.

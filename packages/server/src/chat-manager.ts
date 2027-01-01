@@ -78,6 +78,7 @@ export function createChatManager({
     same: (a, b) => same(a, b),
     log,
   });
+  let ended = false;
   const agentFor = createAgentFactory({
     mcp,
     decide,
@@ -87,6 +88,7 @@ export function createChatManager({
     asked: (c, request) => notices.asked(c, request),
     subagent: (c, event) => subagents.handle(c, event),
     ...(readable ? { readable } : {}),
+    ended: () => ended,
   });
   const mirror = createStoryMirror(chats, (c, event) => record(c, event, true));
   const provider = (id: ProviderId) => providers.find((p) => p.id === id);
@@ -289,7 +291,11 @@ export function createChatManager({
     },
     closeProjects: (keep) => closeProjects(chats, keep, end, listChanged),
     close() {
-      for (const c of chats.values()) end(c);
+      ended = true;
+      for (const c of chats.values()) {
+        end(c);
+        c.closed = true;
+      }
       lists.clear();
       working.clear();
       inbox.close();
