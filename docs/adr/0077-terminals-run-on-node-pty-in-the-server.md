@@ -88,3 +88,15 @@ build anything on the user's computer. And when a terminal or Featra closes, not
   closing one's, and be ended with it. It was never seen in 160 tries.
 - The installed-app check runs a terminal in each installer job: output, resizing, closing, quitting and a killed
   server, on macOS once for each processor.
+- **It works in the installed app on Windows, macOS and Linux:** all those checks passed in CI run 53098941626 (commit
+  45754297), on macOS as arm64 and, through Rosetta, as x86_64. They start the installed app's own program and server
+  without its window.
+- **Not checked:** a terminal under the AppImage's own start script, which sets variables of its own. On Linux the check
+  starts the program inside the unpacked AppImage.
+- **The installers grow by about 1% or less.** Sizes in bytes, before (CI run 53039952438) and after:
+
+  | Installer | Before      | After       | Added     |
+  | --------- | ----------- | ----------- | --------- |
+  | Windows   | 127,702,796 | 128,930,119 | 1,227,323 |
+  | macOS     | 455,625,249 | 455,775,676 | 150,427   |
+  | Ubuntu    | 132,499,953 | 132,576,936 | 76,983    |

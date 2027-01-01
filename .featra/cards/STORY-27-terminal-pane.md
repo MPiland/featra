@@ -39,7 +39,7 @@ As a builder, I use terminals in the chat's folder without leaving the chat.
 
 ## Tasks
 
-- [ ] First: prove that a terminal runs in the installed app on all three systems, and record the choice of library (ADR). If one can't, tell the user before going on
+- [x] First: prove that a terminal runs in the installed app on all three systems, and record the choice of library (ADR). If one can't, tell the user before going on
 - [ ] Terminals in the server: start, resize, output, end with their child processes
 - [ ] The strip, its tabs and its colours in light and dark
 - [ ] Quitting, updating and removing a story's folder with terminals open
@@ -52,4 +52,7 @@ As a builder, I use terminals in the chat's folder without leaving the chat.
 ## Notes
 
 - Decided with the user: a strip under the chat that can stay open with any pane, and several terminals in tabs.
-- node-pty has no ready-made Linux build in its stable version, so Linux needs its own build step or another package.
+- The library is node-pty 1.2.0-beta.19 (ADR 0077). Its stable version has no ready-made Linux build; this beta has.
+- A terminal runs in the installed app on Windows, macOS (arm64, and x86_64 through Rosetta) and Linux: proven by `apps/desktop/e2e/installed/terminal-tests.ts` in CI run 53098941626. It starts, resizes, closes and quits with everything it started, and a killed server takes what runs in front along. The criterion stays open until the pane itself works there.
+- Not checked yet: a terminal under the AppImage's own start script.
+- The installers grew by 1.2 MB on Windows, 0.15 MB on macOS and 0.08 MB on Ubuntu.
