@@ -43,6 +43,10 @@ As a builder, I use terminals in the chat's folder without leaving the chat.
 - [ ] Terminals in the server: start, resize, output, end with their child processes
 - [ ] The strip, its tabs and its colours in light and dark
 - [ ] Quitting, updating and removing a story's folder with terminals open
+- [ ] Hold a terminal's output back while the page can't keep up, with node-pty's pause and resume (a stalled reader took the server from 168 to 379 MB)
+- [ ] End a project's terminals when the project closes
+- [ ] Keep `FEATRA_*` and the AppImage's own variables out of the shell's environment
+- [ ] Run the installed check with the AppImage's own environment too
 - [ ] An end-to-end journey, and a check in the installed app
 
 ## Notes

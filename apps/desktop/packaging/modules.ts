@@ -53,9 +53,14 @@ export function findPackage(from: string, name: string): string | null {
   }
 }
 
+/** What a package names as a dependency though only building its binaries needs it. */
+const BUILD_ONLY: Readonly<Record<string, readonly string[]>> = { "node-pty": ["node-addon-api"] };
+
 /** What a package needs at run time: name, and whether it may be missing. */
 function needs(m: Manifest): { name: string; optional: boolean }[] {
-  const deps = Object.keys(m.dependencies ?? {}).map((name) => ({ name, optional: false }));
+  const deps = Object.keys(m.dependencies ?? {})
+    .filter((name) => !BUILD_ONLY[m.name]?.includes(name))
+    .map((name) => ({ name, optional: false }));
   const peers = Object.keys(m.peerDependencies ?? {}).map((name) => ({
     name,
     optional: m.peerDependenciesMeta?.[name]?.optional === true,
@@ -120,10 +125,22 @@ export const licenseFileOf = (m: Pick<Manifest, "license">) =>
 const UNSHIPPED_FILE = /(\.d\.[cm]?ts|\.map)$|^(readme|changelog|history)(\..*)?$/i;
 const UNSHIPPED_DIR = new Set(["test", "tests", "__tests__"]);
 
+/**
+ * node-pty's own rule (ADR 0077): its scripts, and the binaries of the system this is, for each processor. Its sources,
+ * debug symbols, install scripts and the other systems' binaries stay out. Null for any other package.
+ */
+function shippedOfPty(inside: string, m: Manifest): boolean | null {
+  if (m.name !== "node-pty") return null;
+  if (/^(lib(\/.*)?|package\.json|LICENSE|prebuilds)$/.test(inside)) return true;
+  return inside.startsWith(`prebuilds/${process.platform}-`) && !inside.endsWith(".pdb");
+}
+
 /** Whether `path`, in the package at `root`, is shipped (STORY-64): not a file the app never loads. */
 function shipped(root: string, path: string, m: Manifest): boolean {
   const inside = path.slice(root.length + 1).replaceAll("\\", "/");
   if (inside === "" || inside === licenseFileOf(m)) return true;
+  const pty = shippedOfPty(inside, m);
+  if (pty !== null) return pty;
   const name = basename(path);
   return statSync(path).isDirectory() ? !UNSHIPPED_DIR.has(name) : !UNSHIPPED_FILE.test(name);
 }

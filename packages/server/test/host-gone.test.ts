@@ -9,6 +9,7 @@ import { createHostCapture } from "../src/host-capture.ts";
 import { whenHostGone } from "../src/host-gone.ts";
 
 const noop = () => {};
+const noTerminals = { endAll: async () => {} };
 
 /** A dev server's process that runs until it is cancelled. */
 function devServerProcess() {
@@ -55,7 +56,13 @@ describe("the host going", () => {
     });
     let exited = 0;
 
-    const gone = whenHostGone({ capture, devServers, close: () => closing, exit: () => exited++ });
+    const gone = whenHostGone({
+      capture,
+      devServers,
+      terminals: noTerminals,
+      close: () => closing,
+      exit: () => exited++,
+    });
 
     expect(proc.cancelled).toBe(1);
     expect(devServers.running("/p", "STORY-1")).toBe(false);
@@ -65,5 +72,30 @@ describe("the host going", () => {
     await gone;
     expect(exited).toBe(1);
     expect(proc.cancelled).toBe(1);
+  });
+
+  it("ends the terminals at once too, and exits once they and the rest have ended, even if the close fails (STORY-27)", async () => {
+    let asked = false;
+    let ended: () => void = noop;
+    const terminals = {
+      endAll: () => {
+        asked = true;
+        return new Promise<void>((resolve) => (ended = resolve));
+      },
+    };
+    let exited = 0;
+    const gone = whenHostGone({
+      capture: { close: noop },
+      devServers: { stopAll: noop },
+      terminals,
+      close: () => Promise.reject(new Error("The sockets didn't close.")),
+      exit: () => exited++,
+    });
+    expect(asked).toBe(true);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(exited).toBe(0);
+    ended();
+    await gone;
+    expect(exited).toBe(1);
   });
 });

@@ -10,7 +10,7 @@ import { RUNTIME_PACKAGES } from "./runtime-packages.ts";
 /**
  * The app folder electron-builder packages (ADR 0040, STORY-64), built from the workspace's own build without changing
  * it: Vite's `dist/` (main, preload, server, MCP), the client's build in `client/`, the assets, a package.json, and
- * `node_modules` with only the Agent SDK and what it needs at run time, since everything else is bundled into `dist/`,
+ * `node_modules` with only the packages in runtime-packages.ts and what they need at run time, since everything else is bundled into `dist/`,
  * and the licences: Featra's own and the third-party notices for that `node_modules`.
  */
 
