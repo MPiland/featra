@@ -1,8 +1,8 @@
 ---
 id: BUG-154
 type: bug
-title: "Proven has a tick on an accepted story whose criteria aren't proven"
-status: New
+title: Proven has a tick on an accepted story whose criteria aren't proven
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2027-01-01T14:47:37Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2027-01-01T14:47:37Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

@@ -1,8 +1,8 @@
 ---
 id: BUG-156
 type: bug
-title: "A test fails since it is 2027"
-status: New
+title: A test fails since it is 2027
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2027-01-01T14:47:38Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2027-01-01T14:47:38Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
