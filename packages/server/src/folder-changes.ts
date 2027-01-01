@@ -162,7 +162,9 @@ export function createFolderChanges({
       return value;
     }
 
-    const next = () => (isOpen(dir) ? during(round()) : undefined);
+    const next = () => (isOpen(dir) && !signal.aborted ? during(round()) : undefined);
+    // The pane closed, or Featra does: the next read is taken back.
+    signal.addEventListener("abort", () => timers.clear(timer), { once: true });
     return {
       read: () => during(round()),
       retarget(to: ChangesTarget) {
@@ -171,10 +173,8 @@ export function createFolderChanges({
         failures = 0;
         // A read already running is of the old target: its answer is dropped for the new one's.
         if (reading) again = true;
-        else if (!signal.aborted) void next();
+        else void next();
       },
-      /** Takes back the next read, once the watch is over. */
-      end: () => timers.clear(timer),
     };
   }
 
@@ -187,15 +187,13 @@ export function createFolderChanges({
       const ended = new AbortController();
       const signal = AbortSignal.any([ended.signal, closing.signal]);
       let following: ReturnType<typeof follow> | undefined;
-      const stop = () => {
-        ended.abort();
-        following?.end();
-      };
+      const stop = () => ended.abort();
       keep?.(stop);
+      if (signal.aborted) return { value: WAITING, stop };
       try {
         let moved: ChangesTarget | undefined;
         const retarget = (to: ChangesTarget) => (following ? following.retarget(to) : void (moved = to));
-        const target = await targetOf(id, retarget, signal);
+        const target = await during(targetOf(id, retarget, signal));
         if (signal.aborted) return { value: WAITING, stop };
         following = follow(chats.dirOf(id) ?? "", moved ?? target, changed, signal);
         return { value: await following.read(), stop };
@@ -210,7 +208,10 @@ export function createFolderChanges({
     /** The changed lines of `path` in chat `id`'s folder. */
     async file(id: string, path: string): Promise<FilePatch> {
       const { signal } = closing;
-      const read = async () => reader.file(await targetIn(id, watches.shown, signal), path, signal);
+      const read = async () => {
+        signal.throwIfAborted();
+        return reader.file(await targetIn(id, watches.shown, signal), path, signal);
+      };
       return during(read());
     },
 

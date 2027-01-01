@@ -27,7 +27,8 @@ goes on after its commits and after its merge, so "what changed" isn't only what
 - **The folder is read again, not watched.** After a read that found a change, Featra waits a second. The wait grows to
   five seconds while nothing changes, and is always at least four times as long as the read took, so reading takes at
   most a fifth of the time however big the repository is. One read runs at a time. It starts when the pane opens and stops
-  when it closes, its window goes or the project closes, a read that is running too. A merge is read once, and
+  when it closes, its window goes, the project closes or Featra does, a read that is running too. From then on no git
+  starts, and closing Featra waits only for the one it just ended. A merge is read once, and
   again only while that fails. Watching instead (`fs.watch`) would take a handle for each folder
   on Linux, would hear every build and install, and would still need git to say what changed.
 - **Only what changed is sent.** A push goes out when the answer differs. Each file has a mark made from its size and

@@ -1,6 +1,7 @@
 /**
  * BUG-140: Verified is empty on a story or bug whenever its card says "Not verified", for every reason it can say, and
- * the card and its Work row agree. Every case is asked of both, as the window has them.
+ * the card and its Work row agree. Every case is asked of both, as the window has them. BUG-154: Proven likewise is empty
+ * on an accepted one until every criterion has a passing test.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -84,8 +85,8 @@ const merged = (card: Card) => mergedStory(card, "feature/x", "system", at(7));
 const held = (ladder: EvidenceLadder | undefined) => ladder?.steps.filter((s) => s.held).map((s) => s.step);
 const sent = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
-/** The steps the card and its row show as reached, and what the card says of Verified. */
-function shown(card: Card, known: Known, project: ProjectConfig = config) {
+/** The card and its Work row, as the window has them. */
+function seenBy(card: Card, known: Known, project: ProjectConfig = config) {
   const owned = { card, owner: worktree, shownFrom: worktree, path: "x.md" };
   const cards = [feature("FEAT-2"), card];
   const view = normalizeCardView(sent(buildCardView(owned, true, { config: project, cards }, known.here, known.pr)));
@@ -93,6 +94,12 @@ function shown(card: Card, known: Known, project: ProjectConfig = config) {
   const row = normalizeWorkList(sent(buildWorkList(scan, project)))
     .epics.flatMap((e) => e.features.flatMap((f) => [...f.stories]))
     .find((s) => s.id === card.id);
+  return { view, row };
+}
+
+/** The steps the card and its row show as reached, and what the card says of Verified. */
+function shown(...asked: Parameters<typeof seenBy>) {
+  const { view, row } = seenBy(...asked);
   return {
     card: held(view?.ladder),
     row: held(row?.ladder),
@@ -161,6 +168,63 @@ describe("Verified on other stories (BUG-140)", () => {
     const card = merged(recordAcceptance(proven("Doing"), true, "user", at(6)));
     expect(shown(card, prChecks("failing", "merged"), { ...config, stages })).toMatchObject({
       ...both("reported", "proven", "accepted"),
+      says: GAP_COPY.prFailing,
+    });
+  });
+});
+
+/** The steps, and what the card says and both count of Proven. */
+function proof(card: Card) {
+  const { view, row } = seenBy(card, {});
+  const says = view?.gaps.find((g) => g.step === "proven")?.text;
+  return { card: held(view?.ladder), row: held(row?.ladder), says, count: [view?.ladder.proven, row?.ladder.proven] };
+}
+
+describe.each(KINDS)("Proven on an accepted %s (BUG-154)", (type) => {
+  /** Accepted and Verified, with a criterion for each of `tests`, the first `passed` of them proven. */
+  function signedOff(tests: (string | null)[], passed: number): Card {
+    let card: Card = {
+      ...story("STORY-4", "FEAT-2", { status: "Acceptance", type }),
+      pr: "https://github.com/o/r/pull/4",
+      acs: tests.map((test, i) => ({ text: `Criterion ${i + 1}`, done: true, test })),
+    };
+    card = recordEvidence(card, VERIFIED, "system", at(4));
+    for (let ac = 1; ac <= passed; ac++) card = recordEvidence(card, provenEvent(ac), "system", at(5));
+    return recordAcceptance(card, true, "user", at(6));
+  }
+  const linked = ["test/a.test.ts", "test/b.test.ts"];
+  const lacks = both("reported", "verified", "accepted");
+
+  it.each<[string, (string | null)[], number, string]>([
+    ["no linked test has run", linked, 0, "Not proven: 2 not run yet."],
+    ["one of its tests hasn't run", linked, 1, "Not proven: 1 not run yet."],
+    ["no test is linked", [null, null], 0, "Not proven: 2 with no linked test."],
+  ])("is empty while %s, as its card says, and stays so once merged and Done", (_, tests, passed, says) => {
+    const card = signedOff(tests, passed);
+    const count = { done: passed, total: 2 };
+    expect(proof(card)).toMatchObject({ ...lacks, says, count: [count, count] });
+    expect(proof(merged(card))).toMatchObject({ ...lacks, count: [count, count] });
+    expect(proof(setStatus(merged(card), "Done", "system", at(8)))).toMatchObject({ ...lacks, count: [count, count] });
+  });
+
+  it("is reached once every criterion's test passed", () => {
+    expect(proof(signedOff(linked, 2))).toMatchObject({
+      ...both("reported", "verified", "proven", "accepted"),
+      says: undefined,
+    });
+  });
+
+  it("is reached on one without criteria, of which nothing says that it isn't proven", () => {
+    expect(proof(signedOff([], 0))).toMatchObject({
+      ...both("reported", "verified", "proven", "accepted"),
+      says: undefined,
+    });
+  });
+
+  it("is empty beside an empty Verified", () => {
+    const card = recordEvidence(signedOff(linked, 1), "unverified", "system", at(7));
+    expect(shown(card, prChecks("failing"))).toMatchObject({
+      ...both("reported", "accepted"),
       says: GAP_COPY.prFailing,
     });
   });

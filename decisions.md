@@ -5905,6 +5905,11 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Eight stories instead of five:** line comments, background tasks and servers, and context, connected tools and skills
   became their own. Plugins in the Environment pane moved to FEAT-17.
 
+## 2026-12-31 — BUG-154: Proven on an accepted card (user decision)
+
+- **Proven is empty until every criterion has a passing test, also once the user accepted the card.** Until then an accepted
+  story showed a tick at Proven, right above "Not proven: 2 not run yet". How it works: ADR 0054.
+
 ## 2026-12-31 — STORY-26 Changes pane (developer)
 
 - **View > Changes is left out while no chat is open**, and its shortcut then does nothing. The menu greys only Back and

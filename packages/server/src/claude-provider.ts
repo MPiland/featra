@@ -32,6 +32,8 @@ export type ClaudeQuery = AsyncIterable<unknown> & {
   interrupt: () => Promise<unknown>;
   /** Ends one background task, a subagent among them (STORY-55). */
   stopTask?: (task: string) => Promise<unknown>;
+  /** Ends the agent's process, which in the middle of a turn goes on after the end of its input (BUG-153). */
+  close: () => void;
 };
 
 /** The SDK's `query`, narrowed to how Featra calls it. Tests fake it here, at the package boundary. */
@@ -167,12 +169,17 @@ function startSession(
     emit(e);
   };
 
+  const endAgent = () => {
+    input?.close();
+    query?.close();
+    input = null;
+    query = null;
+  };
+
   const fail = (events: ChatEvent[], subagentsEnd: TurnOutcome = "failed") => {
     // The agent is gone: a request it was waiting on ends before the turn does.
     turn.abort();
-    input?.close();
-    input = null;
-    query = null;
+    endAgent();
     // Its subagents went with it.
     subagents.endAll(subagentsEnd);
     for (const e of events) relay(e);
@@ -248,9 +255,7 @@ function startSession(
       translator.newTurn();
       // The agent was started with other settings: end it quietly, and the next one resumes the same session.
       if (input && startedWith !== configKey()) {
-        input.close();
-        input = null;
-        query = null;
+        endAgent();
         subagents.endAll("stopped");
       }
       const queue = input ?? createInputQueue<SDKUserMessage>();
@@ -286,9 +291,7 @@ function startSession(
     close() {
       closed = true;
       turn.abort();
-      input?.close();
-      input = null;
-      query = null;
+      endAgent();
     },
     sessionId: () => translator.sessionId(),
   };

@@ -112,6 +112,14 @@ call. The question shows on its call's own row (`ChatItem.question`), so no new 
 next message starts afresh; after the turn has ended, Stop does nothing. A tool request that Stop or closing cut short
 shows as stopped, not Denied. A project the user closes ends its chats, and their events are no longer pushed.
 
+**An agent's process ends with its chat.** (Added 2026-12-31, BUG-153.) In the middle of a turn `claude` doesn't stop at
+the end of its input, so the adapter also closes the SDK's query, which ends the process: when the chat or its project
+closes, when the turn fails, and when the agent starts again with other settings. When Featra closes, `closeServices` ends
+the chats before it waits for anything, and no agent starts from then on (`noChat`). The desktop app ends the server after
+5 seconds (`STOP_TIMEOUT_MS`). Windows ends the agents with it; Linux doesn't, and macOS isn't expected to, so there an
+agent that wasn't told in time stayed behind. Limit: when the server itself hangs or crashes, it can't tell its agents, so
+on macOS and Linux they can still stay behind.
+
 **Chats survive a restart (STORY-44).** The manager saves each chat's project, session id and row (title, role,
 provider, start, waiting) to `chats.json` in the app's data folder (Electron's userData, passed to the server as
 `FEATRA_DATA_DIR`), never in the repo; `work-format/chat-saved` reads it defensively. It saves on each row or session

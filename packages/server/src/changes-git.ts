@@ -57,8 +57,11 @@ export interface ReaderDeps {
 }
 
 export function createChangesGit({ gitCommand = "git", gitRun = runGit }: ReaderDeps) {
-  const run = (dir: string, args: string[], signal?: AbortSignal, options: GitOptions = {}): Promise<Run> =>
-    gitRun(gitCommand, dir, [...NO_MONITOR, ...args], { ...options, env: READ_ONLY, signal });
+  const run = async (dir: string, args: string[], signal?: AbortSignal, options: GitOptions = {}): Promise<Run> => {
+    // Node starts a process even for a signal that has aborted, and ends it a moment later.
+    signal?.throwIfAborted();
+    return gitRun(gitCommand, dir, [...NO_MONITOR, ...args], { ...options, env: READ_ONLY, signal });
+  };
   /** What git printed; throws when it failed. */
   const must = async (dir: string, args: string[], signal?: AbortSignal, options?: GitOptions): Promise<string> => {
     const r = await run(dir, args, signal, options);

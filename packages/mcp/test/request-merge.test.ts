@@ -68,7 +68,7 @@ const claude: ClaudeDeps = {
           },
         }),
       };
-      return Object.assign(stream, { interrupt: async () => {} });
+      return Object.assign(stream, { interrupt: async () => {}, close: () => {} });
     }) as never,
 };
 

@@ -49,7 +49,7 @@ export const AC_PROOFS: readonly AcProof[] = ["passed", "failed", "missing", "li
 export interface EvidenceLadder {
   /** The highest step the card holds, or null when it holds none. */
   level: LadderStep | null;
-  /** Every step in order, and whether the card has reached it: each step up to the highest mark held counts as reached. */
+  /** Every step in order, and whether the card has reached it (`stepsTo`). */
   steps: { step: LadderStep; held: boolean }[];
   /** How many criteria are proven, of how many. */
   proven: { done: number; total: number };
@@ -57,30 +57,41 @@ export interface EvidenceLadder {
   unverified?: true;
 }
 
+type ProvenCount = EvidenceLadder["proven"];
+const provenCount = (proofs: readonly AcProof[]): ProvenCount => ({
+  done: proofs.filter((p) => p === "passed").length,
+  total: proofs.length,
+});
+
 /**
- * Every step, each reached when it is at or below `level`, but for a Verified below it that is `unverified`. A level up
- * to Verified says by itself whether the card is.
+ * Whether a criterion lacks a passing test. The one rule for the sentence "Not proven" (`evidenceGaps`) and for an empty
+ * Proven among the steps, so the two and the count can't disagree (BUG-154, the user's decision). None lacks one on a
+ * card without criteria.
  */
-function stepsTo(level: LadderStep | null, unverified: boolean): Pick<EvidenceLadder, "steps" | "unverified"> {
+const lacksProof = ({ done, total }: ProvenCount): boolean => done < total;
+
+/**
+ * Every step, each reached when it is at or below `level`, but for a Verified below it that is `unverified`, and a
+ * Proven below it that `proven` says isn't. A level up to Verified says by itself whether the card is.
+ */
+function stepsTo(level: LadderStep | null, unverified: boolean, proven: ProvenCount): Omit<EvidenceLadder, "level"> {
   const top = level === null ? -1 : LADDER_STEPS.indexOf(level);
-  const lacks = unverified && top > LADDER_STEPS.indexOf("verified");
-  const steps = LADDER_STEPS.map((step, i) => ({ step, held: i <= top && !(lacks && step === "verified") }));
-  return lacks ? { steps, unverified: true } : { steps };
+  const noVerified = unverified && top > LADDER_STEPS.indexOf("verified");
+  const empty = (step: LadderStep) =>
+    (step === "verified" && noVerified) || (step === "proven" && step !== level && lacksProof(proven));
+  const steps = LADDER_STEPS.map((step, i) => ({ step, held: i <= top && !empty(step) }));
+  return noVerified ? { steps, unverified: true, proven } : { steps, proven };
 }
 
 /**
  * The ladder of a card with these marks and these criteria's proofs. The ladder is cumulative (ADR 0054): a card
  * Verified, Proven or Accepted has reached every step below it, even one whose own mark it lacks (a stage the user moved
  * isn't Reported, but a Verified card has passed that step). Except for a Verified that the card says it lacks
- * (`unverified`, from `saysNotVerified`).
+ * (`unverified`, from `saysNotVerified`), and a Proven while a criterion has no passing test.
  */
 export function evidenceLadder(marks: LadderMarks, proofs: readonly AcProof[], unverified = false): EvidenceLadder {
   const level = LADDER_STEPS.findLast((step) => marks[step]) ?? null;
-  return {
-    level,
-    ...stepsTo(level, unverified && !marks.verified),
-    proven: { done: proofs.filter((p) => p === "passed").length, total: proofs.length },
-  };
+  return { level, ...stepsTo(level, unverified && !marks.verified, provenCount(proofs)) };
 }
 
 /** What tells whether a card says "Not verified": all of it is on the card, so its Work row knows it too. */
@@ -222,7 +233,7 @@ export function evidenceGaps(f: GapFacts): EvidenceGap[] {
   if ((f.type !== "story" && f.type !== "bug") || !f.inReview) return [];
   const gaps: EvidenceGap[] = [];
   if (saysNotVerified(f)) gaps.push(verifiedGap(f));
-  if (!f.marks.proven && f.proofs.some((p) => p !== "passed")) gaps.push(provenGap(f));
+  if (!f.marks.proven && lacksProof(provenCount(f.proofs))) gaps.push(provenGap(f));
   if (!f.marks.accepted && f.awaiting) gaps.push({ step: "accepted", text: GAP_COPY.notAccepted, action: "accept" });
   const runs = gaps.findIndex((g) => g.action === "run-checks");
   const held = (a: GapAction | null) => f.readOnly && !(a !== null && f.still?.includes(a));
@@ -243,11 +254,8 @@ export function normalizeLadder(raw: unknown): EvidenceLadder {
   );
   const level = isOneOf(LADDER_STEPS, r.level) && held.has(r.level) ? r.level : null;
   const proven = isRecord(r.proven) ? r.proven : {};
-  return {
-    level,
-    ...stepsTo(level, r.unverified === true && level !== "verified"),
-    proven: { done: count(proven.done), total: count(proven.total) },
-  };
+  const counted = { done: count(proven.done), total: count(proven.total) };
+  return { level, ...stepsTo(level, r.unverified === true && level !== "verified", counted) };
 }
 
 export function normalizeGaps(raw: unknown): EvidenceGap[] {

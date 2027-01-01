@@ -19,9 +19,10 @@ It also found the card's header weak: the title was body size, and the actions w
 - **The ladder is worked out in work-format** (`evidence-ladder.ts`), from ADR 0004's evidence state.
   - The ladder is cumulative: the level is the highest step whose mark is set (Reported, Verified, Proven, Accepted),
     and every step up to it is held. A story Verified without an agent's report still reaches Reported: a step higher
-    up says more than the one below, and a ladder with a gap would read as a contradiction.
-  - Verified is the exception (BUG-140, decided by the user on 2026-12-29): it is empty whenever the card says "Not
-    verified" below the steps, though a higher step is held (`EvidenceLadder.unverified`). Proven keeps its tick, as its
+    up says more than the one below, and a ladder with a gap would read as a contradiction. Verified and Proven are
+    the exceptions, as the card itself says when they are missing.
+  - Verified is the first exception (BUG-140, decided by the user on 2026-12-29): it is empty whenever the card says "Not
+    verified" below the steps, though a higher step is held (`EvidenceLadder.unverified`). Proven keeps its tick when its
     tests did pass.
     - One rule, `saysNotVerified`, decides both the sentence and the empty step, so they can't disagree: a story or bug
       in review without the Verified mark, or a story marked done anyway (ADR 0076).
@@ -34,6 +35,15 @@ It also found the card's header weak: the title was body size, and the actions w
     - A known limit there: until the merge, a story in Doing with every criterion proven and failed PR checks shows
       Verified as reached, without the sentence. Doing is also where a story is built, so it can't be told from one in
       progress.
+  - Proven is the second (BUG-154, decided by the user on 2026-12-31): it is empty as long as a criterion has no passing
+    test, though the user accepted the card. Accept is the user's word, not a test that passed.
+    - One rule, `lacksProof`, decides the sentence "Not proven" and the empty step from the same count the card shows
+      ("0 of 2 proven"), so the three can't disagree.
+    - The count shows at every stage, so this holds at every stage too: before and after the merge, and once Done.
+    - A criterion with no linked test counts as unproven, as the sentence says. A card without criteria has nothing
+      unproven, and the card says nothing of it: once accepted, Proven stays reached there, cumulative as above.
+    - Only what is shown changes: the marks, what makes a story Done and Mark done anyway don't follow it, and no card
+      on disk is rewritten.
   - The ladder carries the proven count: criteria whose linked test passed, of all criteria.
   - `CardView.ladder` and `StoryRow.ladder` carry it. The client draws it and never works it out.
 - **A criterion's standing** (`acStanding`) is one of:

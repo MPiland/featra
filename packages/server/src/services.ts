@@ -133,8 +133,6 @@ export function createServices({
   const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, ending, onMerged });
   const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());
-  // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
-  const attachments = readableAttachments(dataDir, log);
   // The bridge needs the chats and the chats need the bridge to give each agent the MCP, so the manager reaches it late.
   const chats = createChatManager({
     providers: [createClaudeProvider(claude)],
@@ -143,7 +141,8 @@ export function createServices({
     store,
     storyLimit: readMaxStoryAgents(dataDir),
     mcp: { attach: (chat) => agents.attach(chat), release: (chat) => agents.release(chat) },
-    readable: [attachments],
+    // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
+    readable: [readableAttachments(dataDir, log)],
   });
   // The project's proof: its dev servers, the screenshots a move to review attaches, the proof question (STORY-25).
   const proof = createProofServices({
@@ -317,7 +316,8 @@ export function createServices({
         proof,
         checks,
         markDone,
-        followers: [prs, features, uat, knowledgeInbox, outside, autoMerges, reads.diffs, reads.folders],
+        prs,
+        followers: [merges, features, uat, knowledgeInbox, outside, autoMerges, reads.diffs, reads.folders],
         needs,
         settingsChanges,
         chats,

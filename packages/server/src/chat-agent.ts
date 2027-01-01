@@ -1,7 +1,8 @@
-import type { ChatEvent, Role } from "@featra/work-format";
+import { CHAT_MESSAGES, type ChatEvent, type Role } from "@featra/work-format";
 import type { ApprovalDesk } from "./approval-desk.ts";
 import { applyState } from "./chat-composer.ts";
 import { restoredState } from "./chat-configure.ts";
+import { ChatError } from "./chat-error.ts";
 import type { ChatManagerDeps } from "./chat-manager-types.ts";
 import type { Chat } from "./chat-state.ts";
 import type {
@@ -25,17 +26,20 @@ export interface AgentFactoryHost {
   subagent: (c: Chat, event: SubagentEvent) => void;
   /** Folders outside the project every agent reads without asking, never changing them (STORY-84): the attachments folder. */
   readable?: readonly string[];
+  /** Whether the chats have ended because Featra closes: no agent starts then (BUG-153). */
+  ended: () => boolean;
 }
 
 /** Makes a chat's agent session, through its provider; the session starts its agent with the first message. */
 export function createAgentFactory(host: AgentFactoryHost) {
-  const { mcp, decide, desk, record, listChanged, asked, subagent, readable = [] } = host;
+  const { mcp, decide, desk, record, listChanged, asked, subagent, readable = [], ended } = host;
   return function agentFor(
     c: Chat,
     adapter: ProviderAdapter,
     role: Role,
     inherited: readonly unknown[] = [],
   ): ProviderSession {
+    if (ended()) throw new ChatError(CHAT_MESSAGES.noChat);
     // The session reaches the chat only through `emit`, so the chat's own fields are current when it is called.
     const emit = (event: ChatEvent) => record(c, event);
     // A reopened chat goes on with what the composer last set, while the provider still offers it.

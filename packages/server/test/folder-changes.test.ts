@@ -82,6 +82,25 @@ describe("changes.watch", () => {
     expect(held.waits).toEqual([]);
   });
 
+  it("ends with Featra: the agents are told first, then nothing is read or said, though panes are open (BUG-153)", async () => {
+    const lead = await w.runningLead();
+    const { chat, run } = await w.spawnAs(lead, "STORY-6");
+    const open = [await watch(lead.id), await watch(chat)];
+    await until(() => held.waits.length === 2);
+    const due = [...held.waits];
+    await writeFile(join(story().tree, "late.ts"), "late\n");
+    await writeFile(join(w.dir, "late.txt"), "late\n");
+
+    const closed = w.services.close();
+    expect([lead.run.ended, run.ended]).toEqual([true, true]);
+    expect(held.waits).toEqual([]);
+    for (const wait of due) await wait.run();
+    await closed;
+    expect(held.waits).toEqual([]);
+    expect(open.map((pane) => pane.pushed())).toEqual([[], []]);
+    expect(w.logged.filter((line) => line.startsWith("Couldn't"))).toEqual([]);
+  });
+
   it("shows a project chat what isn't committed in the project folder", async () => {
     const lead = await w.devLead();
     await writeFile(join(w.dir, "loose.txt"), "x\n");
@@ -239,10 +258,16 @@ describe("how often it reads", () => {
     expect([git.runs, held.waits.length]).toEqual([before, 0]);
     open.now = true;
     await service.watch("c", () => {});
+    const [due] = held.waits;
+    const ran = git.runs;
     service.close();
-    await held.tick();
-    await service.idle();
     expect(held.waits).toEqual([]);
+    // A wait that was over just then, and what the window had asked for just before.
+    await due?.run();
+    await service.watch("c", () => {});
+    await expect(service.file("c", "a.txt")).rejects.toThrow(/aborted/);
+    await service.idle();
+    expect([git.runs, held.waits]).toEqual([ran, []]);
   });
 
   it("stops the first read when the pane closes during it", async () => {

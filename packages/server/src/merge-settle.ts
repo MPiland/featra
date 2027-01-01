@@ -9,6 +9,9 @@
  * feature branch can't take the card (after a merge on GitHub), nothing changes, so merging again (or the PR poller)
  * settles it later. A project that can't be read then is as such: the merge stands, and what is still there is said
  * (BUG-115).
+ *
+ * What a merge does to this computer's branches and folders is never cut off by Featra closing (BUG-153): closing waits
+ * for it (`idle`), and none begins once Featra closes. What asks GitHub is neither waited for nor begun then.
  */
 import { mergedStory, parseCard, serializeCard, toIso, type Card } from "@featra/work-format";
 import { ProjectUnread } from "./api-error.ts";
@@ -18,7 +21,7 @@ import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import { githubRemote, type GithubRemote } from "./github-detect.ts";
 import { FolderMissing } from "./folder-missing.ts";
-import type { MergeGit } from "./merge-git.ts";
+import { REMOVE_NOTES, type MergeGit } from "./merge-git.ts";
 import { checkedAsMerged, type MergedNow } from "./merged-work.ts";
 import type { OutsideLeft } from "./outside-merges.ts";
 import { logIfSlow, timed } from "./slow-log.ts";
@@ -130,7 +133,7 @@ export type NotTaken =
  * branch to have in its history too, its card's last, when `into` got all of its work but that (BUG-113). None of its
  * files are merged in: a squash merge has them in other commits, and what was reverted since must stay so. `still` is
  * asked last, right before the command that moves `into` to `made`: whether what the card says is still so (BUG-122). Without a
- * `remote`, `into` here is all there is.
+ * `remote`, `into` here is all there is. `theirs` is the commit the `remote` has it at, when the caller fetched it.
  */
 export async function cardOnBranch(
   git: MergeGit,
@@ -138,9 +141,9 @@ export async function cardOnBranch(
   remote: string | null,
   into: string,
   card: { path: string; text: string; id: string },
-  { also, still }: { also?: string; still?: (made: string) => Promise<boolean> } = {},
+  { also, still, theirs }: { also?: string; still?: (made: string) => Promise<boolean>; theirs?: string | null } = {},
 ): Promise<NotTaken | { ahead: number | null }> {
-  const fetched = remote === null ? null : await git.fetchTip(top, remote, into);
+  const fetched = remote === null ? null : theirs === undefined ? await git.fetchTip(top, remote, into) : theirs;
   const local = await git.commitOf(top, `refs/heads/${into}`);
   const remoteTip = remote === null ? local : fetched;
   if (!remoteTip || !local) return { why: "later" };
@@ -153,8 +156,8 @@ export async function cardOnBranch(
       ? [local]
       : [local, remoteTip];
   // `into` alone needs no merge of its own before `also`.
-  const [only, theirs] = parents;
-  let made = also !== undefined && only && !theirs ? { commit: only } : await commit(parents);
+  const [only, other] = parents;
+  let made = also !== undefined && only && !other ? { commit: only } : await commit(parents);
   if (also !== undefined && !("conflicts" in made)) made = await commit([made.commit, also], true);
   if ("conflicts" in made) return { why: "apart" };
   const { commit: tip } = made;
@@ -178,8 +181,31 @@ export async function cardOnBranch(
 /** The platform clock, read at each step rather than bound once, so a test can stand in for it. */
 const clock = () => performance.now();
 
+/** What merges do to this computer's branches and folders, which closing waits for (BUG-153). */
+export function createLocally(ended: () => boolean) {
+  const going = new Set<Promise<unknown>>();
+  /** Runs `work`, which changes this computer's branches or folders and asks GitHub nothing; refused once closing. */
+  const locally = async <T>(work: () => Promise<T>): Promise<T> => {
+    if (ended()) refuseClosing();
+    const running = work();
+    going.add(running);
+    try {
+      return await running;
+    } finally {
+      going.delete(running);
+    }
+  };
+  /** Once Featra closes: waits for what runs `locally`. */
+  const idle = async () => void (await Promise.allSettled(going));
+  return { locally, idle };
+}
+
+export type Locally = ReturnType<typeof createLocally>["locally"];
+
 export function createMergeSettle(deps: MergeSettleDeps) {
   const { scan: scanDir, read, now, lane, chats, git, write = writeAtomic, log = () => {}, ended = () => false } = deps;
+
+  const { locally, idle } = createLocally(ended);
 
   /**
    * Settles story `id`, merged into `into`: on GitHub through `remote`, or locally (null), where the merge commit has
@@ -222,24 +248,33 @@ export function createMergeSettle(deps: MergeSettleDeps) {
       };
       const checked = landed ? await checkedAsMerged(git, top, { card, config, at }, landed, feature) : card;
       // What wasn't asked because Featra closes says nothing of those checks: it settles when Featra starts again.
-      if (landed && ended()) refuseClosing();
+      if (ended()) refuseClosing();
       const text = serializeCard(mergedStory(checked, into, "system", at));
+      const theirs = remote && (await step("fetching its feature", () => git.fetchTip(top, remote.name, into)));
       const ahead: string[] = [];
-      if (remote) {
-        // The card is written only once the feature branch has it: until then the story reads as not merged yet.
-        const merged = { path, text, id };
-        const made = await step("committing its card", () => cardOnBranch(git, top, remote.name, into, merged));
-        if ("why" in made) {
-          if (made.why === "missing") return { remains: [made.note], agent: [made.agent], left: null };
-          return { remains: [SETTLE_NOTES.feature(into)], left: null };
+      const removed = await locally(async () => {
+        if (remote) {
+          // The card is written only once the feature branch has it: until then the story reads as not merged yet.
+          const merged = { path, text, id };
+          const made = await step("committing its card", () =>
+            cardOnBranch(git, top, remote.name, into, merged, { theirs }),
+          );
+          if ("why" in made) return made;
+          if (made.ahead !== null) ahead.push(SETTLE_NOTES.ahead(into, made.ahead));
         }
-        if (made.ahead !== null) ahead.push(SETTLE_NOTES.ahead(into, made.ahead));
+        await step("writing its card", () => write(fileIn(root, path), text));
+        return step("removing its worktree and branch", () => git.removeStory(top, root, path, owner.branch, into));
+      });
+      if ("why" in removed) {
+        if (removed.why === "missing") return { remains: [removed.note], agent: [removed.agent], left: null };
+        return { remains: [SETTLE_NOTES.feature(into)], left: null };
       }
-      await step("writing its card", () => write(fileIn(root, path), text));
-      const removed = await step("removing its worktree and branch", () =>
-        git.removeStory(top, root, path, owner.branch, into),
-      );
       const notes = [...removed.remains];
+      if (ended()) {
+        log(`${id} settled as Featra closed. Its branch ${owner.branch} wasn't looked for on a remote.`);
+        if (remote) notes.push(REMOVE_NOTES.unasked(owner.branch));
+        return { remains: [...ahead, ...notes], left: { folder: root, branch: owner.branch, notes } };
+      }
       if (!removed.removed) {
         const branch = owner.branch;
         notes.push(...(await step("looking for its remote branch", () => git.stillOnRemotes(top, branch))));
@@ -259,7 +294,7 @@ export function createMergeSettle(deps: MergeSettleDeps) {
     });
   }
 
-  return { settle };
+  return { settle, locally, idle };
 }
 
 export type MergeSettle = ReturnType<typeof createMergeSettle>;
