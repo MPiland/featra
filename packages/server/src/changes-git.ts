@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { FOLDER_CHANGES_MESSAGES, parseRaw, parseRawNumstat, type DiffEntry } from "@featra/work-format";
+import { ApiError } from "./api-error.ts";
 import { isTempFile } from "./atomic-write.ts";
 import { heldAmong, type Inside } from "./changes-files.ts";
 import type { ChangesTarget } from "./changes-target.ts";
@@ -37,8 +38,8 @@ export const PATCH = ["-p", "-U3", ...DIFF];
 /** The longest list of files that can't be read to leave out by name: a command line has its limits, Windows' lowest. */
 const MOST_NAMED = 20_000;
 
-/** A list that can't be made, in words for the pane. */
-export class Unreadable extends Error {}
+/** A list or a file's lines that can't be made, in words for the pane. */
+export class Unreadable extends ApiError {}
 
 /**
  * Pathspecs are patterns; this one is exactly `path`, without what is or was under it as a folder. What is left out is

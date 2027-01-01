@@ -19,7 +19,7 @@ export const { ms: FOLLOW_MS, rest: REST } = FOLLOWING;
 const WAITING: FolderChanges = { state: "waiting" };
 
 export interface FolderChangesDeps extends ReaderDeps {
-  watches: Pick<WorkWatches, "observe" | "shown">;
+  watches: Pick<WorkWatches, "observe" | "shown" | "fresh">;
   chats: Pick<ChatManager, "dirOf" | "list" | "info">;
   timers: Timers;
   /** Whether `dir` is still an open project: once it isn't, nothing of it is read. */
@@ -205,14 +205,23 @@ export function createFolderChanges({
       }
     },
 
-    /** The changed lines of `path` in chat `id`'s folder. */
+    /**
+     * The changed lines of `path` in chat `id`'s folder. A story's folder is found with the last scan, which can be
+     * behind, as when the folder went with the story's merge: what can't be read is read once more with a scan from now.
+     */
     async file(id: string, path: string): Promise<FilePatch> {
       const { signal } = closing;
       const read = async () => {
         signal.throwIfAborted();
         return reader.file(await targetIn(id, watches.shown, signal), path, signal);
       };
-      return during(read());
+      const readAgain = async (err: unknown) => {
+        const dir = chats.dirOf(id) ?? "";
+        if (signal.aborted || !storyChatOf(chats.list(dir), id)) throw err;
+        await watches.fresh(dir);
+        return read();
+      };
+      return during(read().catch(readAgain));
     },
 
     /** Ends every watch, and the git each runs. */

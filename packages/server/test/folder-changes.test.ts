@@ -188,6 +188,10 @@ describe("changes.watch", () => {
   });
 });
 
+/** No scan is asked for: a chat without a story needs none. */
+const noScan = () => Promise.reject(new Error("not a story"));
+const notAStory = { observe: noScan, shown: noScan, fresh: noScan };
+
 describe("how often it reads", () => {
   let repo: CardRepo;
   beforeEach(async () => {
@@ -204,7 +208,7 @@ describe("how often it reads", () => {
     let time = 0;
     const git = { runs: 0, fail: 0 };
     const service = createFolderChanges({
-      watches: { observe: () => Promise.reject(new Error("not a story")), shown: () => Promise.resolve(null) },
+      watches: notAStory,
       chats: { dirOf: () => repo.main, list: () => [{ id: "c" }] as unknown as ChatSummary[], info: () => null },
       timers: held.timers,
       isOpen: () => open.now,
@@ -275,7 +279,7 @@ describe("how often it reads", () => {
     const running = gate();
     const signals: (AbortSignal | undefined)[] = [];
     const hung = createFolderChanges({
-      watches: { observe: () => Promise.reject(new Error("not a story")), shown: () => Promise.resolve(null) },
+      watches: notAStory,
       chats: { dirOf: () => repo.main, list: () => [{ id: "c" }] as unknown as ChatSummary[], info: () => null },
       timers: held.timers,
       isOpen: () => true,

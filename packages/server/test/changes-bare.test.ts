@@ -46,6 +46,7 @@ function panes(slow?: (signal: AbortSignal | undefined) => Promise<never> | unde
     watches: {
       observe: (_dir, pick) => Promise.resolve({ value: pick(scan, { state: "none" } as never), stop: () => {} }),
       shown: () => Promise.resolve(scan),
+      fresh: () => Promise.resolve(),
     },
     chats: {
       dirOf: () => repo.main,
@@ -103,7 +104,7 @@ it("searches the branches once for a commit, and again when one of them moved, a
   expect(asked.times).toBe(1);
   repo.git(tree, "update-ref", "refs/remotes/origin/other", "HEAD");
   expect(rows(await open())).toEqual([FOLDER_CHANGES_MESSAGES.offBranch]);
-  expect(await service.file("c", "on.txt")).toEqual({ state: "none" });
+  await expect(service.file("c", "on.txt")).rejects.toThrow(FOLDER_CHANGES_MESSAGES.offBranch);
   expect(asked.times).toBe(2);
 });
 

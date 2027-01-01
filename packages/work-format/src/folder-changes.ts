@@ -163,6 +163,7 @@ export const FOLDER_CHANGES_COPY = {
 /** Why a folder's changes can't be read, where Featra knows it. */
 export const FOLDER_CHANGES_MESSAGES = {
   noRepo: "The project folder isn't in a git repository, so there's nothing to compare.",
+  noFolder: "The story has no folder yet.",
   folderGone: "The story's folder is gone.",
   offBranch: "No folder is on the story's branch now.",
   noStory: "The story's card can't be found.",

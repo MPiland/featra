@@ -34,6 +34,9 @@ goes on after its commits and after its merge, so "what changed" isn't only what
 - **Only what changed is sent.** A push goes out when the answer differs. Each file has a mark made from its size and
   time, so an edit that keeps the counts is a change too. The pane asks for one file's lines, and again when that file's mark
   or its base differs. The lines of a new file are counted again only when its mark differs.
+- **Lines that can't be read are never "no changes".** A file's lines are looked for with the project's last scan, which is
+  behind for a moment after a merge: the folder is gone and the merge isn't seen yet. What can't be read is read once more
+  with a new scan, and the pane says why if that fails too.
 - **Reading never writes and takes no lock.** Every command is one that only reads (`diff-index`, `ls-files`,
   `merge-base`, `log`, `diff`), run with `GIT_OPTIONAL_LOCKS=0`, without the project's file monitor, external diff
   tools or text converters, and without fetching what a partial clone lacks.

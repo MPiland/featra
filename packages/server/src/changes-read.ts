@@ -196,16 +196,16 @@ export function createChangesReader(deps: ReaderDeps = {}) {
       }
     },
 
-    /** The changed lines of `path` in `target`. */
+    /** The changed lines of `path` in `target`; `Unreadable` when they can't be looked for, which isn't having none. */
     async file(target: ChangesTarget, path: string, signal?: AbortSignal): Promise<FilePatch> {
-      if (target.kind === "waiting" || target.kind === "unreadable") return { state: "none" };
+      if (target.kind === "waiting") throw new Unreadable(FOLDER_CHANGES_MESSAGES.noFolder);
+      if (target.kind === "unreadable") throw new Unreadable(target.reason);
       try {
         return target.kind === "merged"
           ? await mergedFile(target, path, signal)
           : await folderFile(target, path, signal);
       } catch (err) {
         if (isTooMuch(err)) return { state: "large" };
-        if (err instanceof Unreadable) return { state: "none" };
         throw err;
       }
     },
