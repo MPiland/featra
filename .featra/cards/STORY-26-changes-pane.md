@@ -2,7 +2,7 @@
 id: STORY-26
 type: story
 title: Changes pane
-status: New
+status: Done
 parent: FEAT-14
 order: 1
 origin: planned
@@ -19,6 +19,16 @@ history:
     field: status
     from: null
     to: New
+    by: user
+  - at: 2027-01-02T00:46:30Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2027-01-02T00:46:30Z
+    field: status
+    from: New
+    to: Done
     by: user
 ---
 
