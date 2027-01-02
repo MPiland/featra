@@ -202,6 +202,10 @@ export function createServerProcess({
             return browserOn(message.dir);
           case "browserDone":
             return browserDone(message.dir);
+          case "terminalOutput":
+          case "terminalExit":
+            // Nothing in the app opens a terminal yet: STORY-27's pane will.
+            return;
           default:
             return message satisfies never;
         }

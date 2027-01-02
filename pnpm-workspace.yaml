@@ -6,6 +6,8 @@ packages:
 # electron-builder depends on Squirrel.Windows' installer maker, which Featra doesn't use (it ships NSIS, ADR 0040).
 allowBuilds:
   electron-winstaller: false
+  # Its binaries come in the package (ADR 0077); the scripts would only build them from source or tidy up.
+  node-pty: false
 # Hold back releases younger than pnpm's minimumReleaseAge instead of excluding them from the check.
 overrides:
   vite: 8.3.5

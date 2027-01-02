@@ -12,6 +12,7 @@ import { icons, installerFiles } from "../../packaging/config.ts";
 import { DESKTOP } from "../../packaging/paths.ts";
 import { install, openDmg, sameBytes, startMenuShortcut, type Installed } from "./install.ts";
 import * as check from "./platform-checks.ts";
+import { terminalTests } from "./terminal-tests.ts";
 
 /**
  * STORY-64: the installer `pnpm package` built, installed as a tester would, and the installed app launched (never
@@ -287,3 +288,5 @@ test("the macOS app holds both Apple silicon and Intel code, runs as each, and i
   expect(signature.details).toContain("Signature=adhoc");
   expect(signature.details).toContain("TeamIdentifier=not set");
 });
+
+terminalTests(() => installed);

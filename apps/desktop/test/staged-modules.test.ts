@@ -1,9 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { NOTICES_FILE, REPO_NOTICES, TERMS } from "../packaging/notices.ts";
 import { LICENSE } from "../packaging/paths.ts";
 import { stageApp, type StagedApp } from "../packaging/stage.ts";
@@ -93,6 +94,30 @@ describe("the staged node_modules (STORY-64)", () => {
     );
     expect(named.filter(Boolean)).toEqual([]);
     expect(shipped.some((f) => /\/licen[cs]e(\.[^/]*)?$/i.test(f))).toBe(true);
+  });
+
+  it("holds the terminal library with only this system's binaries, and it runs a shell (STORY-27)", async () => {
+    const pty = join(out, "node_modules", "node-pty");
+    const shipped = (await filesUnder(pty)).filter((f) => !/^(lib\/.*\.js|package\.json|LICENSE)$/.test(f));
+    expect(shipped.length).toBeGreaterThan(0);
+    expect(shipped.filter((f) => !f.startsWith(`prebuilds/${process.platform}-`) || f.endsWith(".pdb"))).toEqual([]);
+    expect(staged.packages.map((p) => p.name)).not.toContain("node-addon-api");
+
+    // In a process of its own: Windows keeps a loaded binary's file, so the folder couldn't be removed.
+    const run = [
+      `const pty = require(${JSON.stringify(pty)});`,
+      `const windows = process.platform === "win32";`,
+      `const shell = pty.spawn(windows ? "cmd.exe" : "/bin/sh", [windows ? "/c" : "-c", "exit 7"], { useConptyDll: true });`,
+      // A Windows console asks what the terminal is before it goes on.
+      `shell.onData((data) => data.includes("\\u001b[c") && shell.write("\\u001b[?1;2c"));`,
+      `shell.onExit(({ exitCode }) => process.exit(exitCode));`,
+    ].join("\n");
+    const { status, stderr } = spawnSync(process.execPath, ["-e", run], {
+      encoding: "utf8",
+      // The hang guard can't end a call that blocks the test itself.
+      timeout: inject("hangGuardMs"),
+    });
+    expect(status, stderr).toBe(7);
   });
 
   it("drives the user's claude with the staged Agent SDK, which looks for none of its own", async () => {

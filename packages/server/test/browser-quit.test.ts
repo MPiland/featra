@@ -31,7 +31,14 @@ async function featureOpen() {
 async function quit(p: Awaited<ReturnType<typeof proofWorld>>) {
   let exited = 0;
   const capture = { close: () => {} };
-  await whenHostGone({ capture, devServers: p.w.services.devServers, close: () => p.w.close(), exit: () => exited++ });
+  const terminals = { endAll: async () => {} };
+  await whenHostGone({
+    capture,
+    devServers: p.w.services.devServers,
+    terminals,
+    close: () => p.w.close(),
+    exit: () => exited++,
+  });
   expect(exited).toBe(1);
 }
 

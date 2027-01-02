@@ -86,11 +86,13 @@ export function builderConfig({ app, output, assets, electronVersion }: ConfigIn
     electronVersion,
     directories: { app, output },
     // The server and the MCP run as their own processes from `dist/`, and the Agent SDK is imported from
-    // `node_modules` and spawns `claude`: all would have to be unpacked, leaving only the client in an archive.
+    // `node_modules` and spawns `claude`, and node-pty loads its binaries from there: all would have to be unpacked,
+    // leaving only the client in an archive.
     asar: false,
     npmRebuild: false,
     nodeGypRebuild: false,
-    // The staged folder is the app; its node_modules (only the Agent SDK and what it needs) is copied as it is.
+    // The staged folder is the app; its node_modules (the packages in runtime-packages.ts and what they need) is copied
+    // as it is.
     files: ["**/*", { from: "node_modules", to: "node_modules", filter: ["**/*"] }],
     // The update feed (STORY-89, ADR 0061): with a publisher named, electron-builder writes `latest*.yml`, the block
     // maps and the app's `app-update.yml`. `pnpm package` uploads nothing (publish: "never"); the release workflow
@@ -119,6 +121,9 @@ export function builderConfig({ app, output, assets, electronVersion }: ConfigIn
       identity: "-",
       hardenedRuntime: false,
       gatekeeperAssess: false,
+      // node-pty carries both processors' binaries in both builds, each in its own folder and chosen at run time, so
+      // they are the same in the two and are kept as they are, not joined (ADR 0077).
+      x64ArchFiles: "**/node_modules/node-pty/prebuilds/darwin-*/*",
       notarize: false,
       // The zip's name; the DMG has its own.
       artifactName: `${NAMED}.\${ext}`,

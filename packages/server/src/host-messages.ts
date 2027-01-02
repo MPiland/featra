@@ -6,6 +6,7 @@
  * across the open projects, for the taskbar and Dock badge (STORY-67). The server also asks the host to capture a page of a
  * story's dev server (`capture`), which Electron's own Chromium does, and the host answers `captured` (STORY-25). It asks
  * the host to carry out an agent's call on the Browser pane (`browser`), and the host answers `browsed` (STORY-40).
+ * The user's terminals have messages of their own (terminal-messages.ts, STORY-27).
  */
 import {
   isRecord,
@@ -15,6 +16,7 @@ import {
   type BrowserCall,
   type BrowserOutcome,
 } from "@featra/work-format";
+import { parseTerminalAsk, parseTerminalNews, type TerminalAsk, type TerminalNews } from "./terminal-messages.ts";
 
 /** `settings`: the host saved the app's settings, which the server reads from the data folder as it needs them. */
 export type HostMessage =
@@ -24,7 +26,8 @@ export type HostMessage =
   /** The page captured, as base64 png or jpg; or `error` when it couldn't be (it didn't load). */
   | { type: "captured"; seq: number; data: string; ext: "png" | "jpg" }
   | { type: "captured"; seq: number; error: string }
-  | { type: "browsed"; seq: number; outcome: BrowserOutcome };
+  | { type: "browsed"; seq: number; outcome: BrowserOutcome }
+  | TerminalAsk;
 
 export type ServerMessage =
   | { type: "listening"; port: number }
@@ -55,7 +58,8 @@ export type ServerMessage =
   /** Project `dir`'s browser tools, switched off, are on again: an off its pane hasn't shown yet is dropped. */
   | { type: "browserOn"; dir: string }
   /** The turns that drove project `dir`'s pane have ended (STORY-83): its agent bar clears once the pane is free. */
-  | { type: "browserDone"; dir: string };
+  | { type: "browserDone"; dir: string }
+  | TerminalNews;
 
 /** True for a whole number JavaScript holds exactly, narrowing it to a number. */
 const wholeNumber = (value: unknown): value is number => Number.isSafeInteger(value);
@@ -78,7 +82,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
   if (raw.type === "browsed" && wholeNumber(raw.seq)) {
     return { type: "browsed", seq: raw.seq, outcome: parseBrowserOutcome(raw.outcome) };
   }
-  return null;
+  return parseTerminalAsk(raw);
 }
 
 export function parseServerMessage(raw: unknown): ServerMessage | null {
@@ -93,7 +97,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
   if (raw.type === "capture" && wholeNumber(raw.seq) && typeof raw.url === "string" && typeof raw.origin === "string") {
     return { type: "capture", seq: raw.seq, url: raw.url, origin: raw.origin };
   }
-  return parseBrowserAsk(raw);
+  return parseTerminalNews(raw) ?? parseBrowserAsk(raw);
 }
 
 function parseBrowserAsk(raw: Record<string, unknown>): ServerMessage | null {

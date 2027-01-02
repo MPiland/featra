@@ -15,6 +15,8 @@ import { watchWaitingTotal } from "./project-needs.ts";
 import { nodeRoleFs } from "./role-fs.ts";
 import { createServices } from "./services.ts";
 import { processMeasure, watchStalls } from "./slow-log.ts";
+import { createTerminalHost } from "./terminal-host.ts";
+import { createTerminals } from "./terminal.ts";
 import { startServer, type RunningServer } from "./ws-server.ts";
 
 const send = hostSender(process);
@@ -45,6 +47,9 @@ const services = createServices({
 });
 const { api, agents } = services;
 let server: RunningServer | undefined;
+// The user's terminals (STORY-27): the host asks for them, never an agent.
+const terminals = createTerminals({ log });
+const askTerminal = createTerminalHost({ terminals, allowed, send });
 // The badge counts the same waiting agents as the switcher, across every open project (STORY-67).
 watchWaitingTotal(services.needs, (count) => send({ type: "waiting", count }));
 
@@ -79,6 +84,12 @@ process.on("message", (raw) => {
     case "browsed":
       browser.settle(message);
       return;
+    case "terminalOpen":
+    case "terminalInput":
+    case "terminalResize":
+    case "terminalClose":
+      askTerminal(message);
+      return;
     default:
       message satisfies never;
   }
@@ -93,6 +104,7 @@ process.on("disconnect", () => {
       },
     },
     devServers: services.devServers,
+    terminals,
     close: () => (server?.close() ?? Promise.resolve()).then(() => services.close()),
     exit: () => process.exit(0),
   });

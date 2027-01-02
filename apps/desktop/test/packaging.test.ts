@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -102,6 +102,15 @@ describe("the installers pnpm package builds (STORY-64)", () => {
     expect(config.mac).toMatchObject({ identity: "-", hardenedRuntime: false, notarize: false });
   });
 
+  it("keeps the terminal library's two macOS binaries apart in the universal app, and joins the rest (STORY-27)", () => {
+    // As @electron/universal matches a file's path in the app.
+    const pattern = config.mac?.x64ArchFiles ?? "";
+    const pty = "Contents/Resources/app/node_modules/node-pty/prebuilds";
+    for (const file of ["darwin-x64/pty.node", "darwin-x64/spawn-helper", "darwin-arm64/pty.node"])
+      expect(matchesGlob(`${pty}/${file}`, pattern), file).toBe(true);
+    expect(matchesGlob("Contents/MacOS/Featra", pattern)).toBe(false);
+  });
+
   it("names the app Featra and gives it, its installers and its shortcuts the Featra icon", () => {
     expect(config.productName).toBe("Featra");
     expect(config.appId).toBe(APP_ID);
@@ -154,7 +163,7 @@ describe("the staged app folder (STORY-64)", () => {
       version: desktopManifest.dependencies["@anthropic-ai/claude-agent-sdk"],
       at: "node_modules/@anthropic-ai/claude-agent-sdk",
     });
-    expect(RUNTIME_PACKAGES).toEqual(["@anthropic-ai/claude-agent-sdk"]);
+    expect(RUNTIME_PACKAGES).toEqual(["@anthropic-ai/claude-agent-sdk", "node-pty"]);
     expect(staged.packages.filter((p) => p.name.startsWith("@anthropic-ai/claude-agent-sdk-"))).toEqual([]);
     expect(await readdir(join(out, "node_modules", "@anthropic-ai"))).not.toContain("claude-agent-sdk-win32-x64");
 
