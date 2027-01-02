@@ -2,7 +2,7 @@
 id: STORY-101
 type: story
 title: Comment on changed lines
-status: New
+status: Done
 parent: FEAT-14
 order: 2
 origin: planned
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2027-01-02T10:44:39Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2027-01-02T10:44:39Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description

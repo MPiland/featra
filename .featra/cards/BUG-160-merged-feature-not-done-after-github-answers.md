@@ -1,8 +1,8 @@
 ---
 id: BUG-160
 type: bug
-title: "A merged feature isn't Done after GitHub answers again"
-status: New
+title: A merged feature isn't Done after GitHub answers again
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2027-01-02T10:44:39Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2027-01-02T10:44:39Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
