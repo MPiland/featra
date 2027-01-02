@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FULL_ACCESS_WARNING } from "@featra/work-format/modes";
 import { ANNOTATION_LIMITS, elementKind, elementText, type SentAnnotation } from "@featra/work-format/annotations";
+import { COMMENT_LIMITS, commentsRefusal, type LineComment } from "@featra/work-format/line-comments";
 import {
   nextNumber,
   sentAnnotations,
@@ -11,9 +12,10 @@ import {
 } from "../../annotation-draft.ts";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { CHAT_COPY } from "../../chats.ts";
+import { commentRow, editComment, removeComment, removeComments, sentComments } from "../../line-comment-draft.ts";
 import { SendIcon, StopIcon } from "../icons.tsx";
-import { AnnotationChip, type ChipRow } from "./AnnotationChip.tsx";
-import { EMPTY_DRAFT, joinDrafts, useComposerDraft } from "./composer-drafts.ts";
+import { AnnotationChip, COMMENT_WORDS, type ChipRow } from "./AnnotationChip.tsx";
+import { EMPTY_DRAFT, holdsAnything, joinDrafts, useComposerDraft } from "./composer-drafts.ts";
 import { sentFiles } from "./composer-attach.ts";
 import { AttachButton, AttachmentChips, useComposerFiles, type ComposerAttach } from "./ComposerFiles.tsx";
 import { DictateButton, DictationHint, useDictation } from "./ComposerDictation.tsx";
@@ -28,8 +30,16 @@ interface ComposerProps {
   running: boolean;
   /** A mode that lets the agent do anything without asking: marked beside the box, not only named in the header. */
   fullAccess?: boolean;
-  /** Sends the message, the annotations and the files going with it; resolves with why it wasn't sent, or null. */
-  onSend: (text: string, annotations: SentAnnotation[], files: string[]) => Promise<string | null>;
+  /**
+   * Sends the message, and the annotations, files and comments going with it; resolves with why it wasn't sent, or
+   * null.
+   */
+  onSend: (
+    text: string,
+    annotations: SentAnnotation[],
+    files: string[],
+    comments: LineComment[],
+  ) => Promise<string | null>;
   /** Attaching files (STORY-84): absent where the host can't save them or the chat's agent takes none. */
   attach?: ComposerAttach;
   onStop: () => void;
@@ -75,13 +85,17 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
   }, [landed, seen]);
   const { text, annotations } = draft;
   const attached = draft.files ?? [];
-  // Annotations and files go on their own: the box may be left empty.
-  const empty = !text.trim() && annotations.length === 0 && attached.length === 0;
+  const comments = draft.comments ?? [];
+  // Annotations, files and comments go on their own: the box may be left empty.
+  const empty = !holdsAnything({ ...draft, text: text.trim() });
   // The server takes no more in one message: Send waits until some are deleted.
-  const over = annotations.length > ANNOTATION_LIMITS.annotations;
+  const over =
+    annotations.length > ANNOTATION_LIMITS.annotations
+      ? SEND_COPY.tooMany(ANNOTATION_LIMITS.annotations)
+      : commentsRefusal(comments);
 
   async function send() {
-    if (running || empty || over) return;
+    if (running || empty || over !== null) return;
     const sent = draft;
     // While it is on its way, a Send that lands numbers on past it, so a refused message can come back beside it.
     setDraft(annotations.length ? { ...EMPTY_DRAFT, highest: nextNumber(sent) - 1 } : EMPTY_DRAFT);
@@ -90,11 +104,11 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
     dictation.clear();
     // Sent from the button or the keyboard, the user stays in the text to write the next message.
     field.current?.focus();
-    const why = await onSend(sent.text, sentAnnotations(sent), sentFiles(sent));
+    const why = await onSend(sent.text, sentAnnotations(sent), sentFiles(sent), sentComments(sent));
     setSending(false);
     setError(why);
     if (why) setDraft((now) => joinDrafts(sent, now));
-    else setDraft((now) => (now.text || now.annotations.length || now.files?.length ? now : EMPTY_DRAFT));
+    else setDraft((now) => (holdsAnything(now) ? now : EMPTY_DRAFT));
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -131,14 +145,24 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
           onClear: () => setDraft(withoutAllAnnotations),
         }}
       />
+      <AnnotationChip
+        rows={comments.map((c, i) => commentRow(c, i, c.key))}
+        words={COMMENT_WORDS}
+        max={COMMENT_LIMITS.comment}
+        edits={{
+          onComment: (n, comment) => setDraft((now) => editComment(now, comments[n - 1]?.key ?? "", comment)),
+          onDelete: (n) => setDraft((now) => removeComment(now, comments[n - 1]?.key ?? "")),
+          onClear: () => setDraft(removeComments),
+        }}
+      />
       {fullAccess && (
         <p className="chat-warning" role="status">
           <span aria-hidden="true">⚠</span> {FULL_ACCESS_WARNING}
         </p>
       )}
-      {over && (
+      {over !== null && (
         <p className="chat-warning" role="status">
-          {SEND_COPY.tooMany(ANNOTATION_LIMITS.annotations)}
+          {over}
         </p>
       )}
       {files.refused.map((r) => (
@@ -192,7 +216,7 @@ export function Composer({ chatId, running, fullAccess, onSend, onStop, below, d
                 className="composer-send tip-above tip-end"
                 icon={<SendIcon />}
                 label={CHAT_COPY.send}
-                disabled={empty || running || over}
+                disabled={empty || running || over !== null}
               />
             )}
           </div>

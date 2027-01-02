@@ -37,6 +37,7 @@ function Item({ item, actions }: { item: ChatItem; actions: TranscriptActions })
           text={item.text}
           annotations={item.annotations}
           attachments={item.attachments}
+          comments={item.comments}
           load={actions.loadImage}
         />
       );

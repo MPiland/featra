@@ -50,6 +50,8 @@ export interface ChatApiDeps {
   project: (params: unknown) => string;
   /** Why the story takes no message from the user now (STORY-12, STORY-58): it is merging or being abandoned, so its session is about to end. Null when it does. */
   busy?: (dir: string, id: string) => string | null;
+  /** Why the story's session takes no message any more (STORY-101): it is merged or cancelled. Null when it does. */
+  ended?: (dir: string, id: string) => Promise<string | null>;
   /** Watches what every open project needs (STORY-66). Without it `needs.watch` is refused. */
   needs?: (listener: (needs: NeedsList) => void) => Promise<{ needs: NeedsList; stop: () => void }>;
   /**
@@ -81,6 +83,7 @@ export function createChatApi({
   allow,
   project,
   busy = () => null,
+  ended = async () => null,
   needs,
   uat,
   knowledge,
@@ -129,17 +132,23 @@ export function createChatApi({
       }
       case "chat.send": {
         const p = chatSendParams(params);
-        if (!p) throw new ApiError("Expected { id, text, annotations?, attachments? }.");
+        if (!p) throw new ApiError("Expected { id, text, annotations?, attachments?, comments? }.");
         const chatId = chat(params);
         await chats.open(chatId);
         const story = chats.info(chatId)?.storyId;
-        const ending = story ? busy(chats.dirOf(chatId) ?? "", story) : null;
-        if (ending !== null) throw new ApiError(ending);
+        const dir = chats.dirOf(chatId) ?? "";
+        const merging = () => (story ? busy(dir, story) : null);
+        const now = merging();
+        if (now !== null) throw new ApiError(now);
         const sent = p.annotations ?? [];
         const shots = sent.flatMap((a) => (a.screenshot === null ? [] : [a.screenshot]));
         const takes = chats.imageLimits(chatId);
         const attached = await files(p.attachments ?? [], chats.attachmentRules(chatId), takes);
-        chats.send(chatId, p.text, await images(shots, takes), sent, attached);
+        const pictures = await images(shots, takes);
+        // Asked again last: nothing waits between this and the send, so a merge that began meanwhile isn't missed.
+        const ending = (story ? await ended(dir, story) : null) ?? merging();
+        if (ending !== null) throw new ApiError(ending);
+        chats.send(chatId, p.text, pictures, sent, attached, p.comments);
         return null;
       }
       case "chat.image": {

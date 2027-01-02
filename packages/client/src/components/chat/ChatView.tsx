@@ -35,6 +35,8 @@ export interface ChatViewProps {
   dir: string;
   /** A new chat started from this one's role. */
   onStarted: (id: string, role: ChatRoleRef) => void;
+  /** Hears whether the chat's history is gone, so that it takes no more messages (STORY-101). */
+  onGone?: (gone: boolean) => void;
   /** What the header offers beside the chat's settings (STORY-49: Review draft). */
   headerExtra?: ReactNode;
   /** A story session's Stop and Resume, and whether its story is Stopped (STORY-53). */
@@ -60,7 +62,7 @@ export interface ChatViewProps {
 const LOADING: ChatUpdate = { chat: EMPTY_CHAT, error: null };
 
 /** One chat: the role it runs as, its transcript, and the composer. A chat whose history is gone offers a new one. */
-export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: ChatViewProps) {
+export function ChatView({ chats, chat, dir, onStarted, onGone, headerExtra, story }: ChatViewProps) {
   const [update, setUpdate] = useState(LOADING);
   const [actionError, setActionError] = useState<string | null>(null);
   useEffect(() => chats.watch(chat.id, setUpdate), [chats, chat.id]);
@@ -78,6 +80,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
   const error = update.error ?? actionError;
   const readOnly = chat.story !== undefined || chat.subagent !== undefined;
   const gone = items.some((item) => item.kind === "notice" && item.notice.type === "gone");
+  useEffect(() => onGone?.(gone), [onGone, gone]);
   // + shows where the host saves files and the chat's agent takes them (STORY-84), checked by its provider's rules.
   const rules = controls.state?.attachments;
   const attach = useMemo<ComposerAttach | undefined>(
@@ -95,8 +98,10 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
         <span className="chat-role">{roleName}</span>
         {!chat.subagent && (
           <span className="chat-meta">
-            {labelOf(choices?.models, mine("model") ?? model ?? chat.role.model)} ·{" "}
-            {labelOf(choices?.efforts, mine("effort") ?? chat.role.effort)} ·{" "}
+            <span className="chat-settings">
+              {labelOf(choices?.models, mine("model") ?? model ?? chat.role.model)} ·{" "}
+              {labelOf(choices?.efforts, mine("effort") ?? chat.role.effort)} ·
+            </span>{" "}
             <span className="chat-mode" title={modeChoice ? undefined : (modeWhere(mode) ?? undefined)}>
               {modeChoice ? modeChoice.label : modeLabel(mode)}
             </span>
@@ -179,7 +184,7 @@ export function ChatView({ chats, chat, dir, onStarted, headerExtra, story }: Ch
             )
           }
           attach={attach}
-          onSend={(text, annotations, files) => chats.send(chat.id, text, annotations, files)}
+          onSend={(...message) => chats.send(chat.id, ...message)}
           onStop={() => {
             setActionError(null);
             void chats.stop(chat.id).then(setActionError);

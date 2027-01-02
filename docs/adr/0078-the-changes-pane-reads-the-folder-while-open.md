@@ -1,6 +1,6 @@
 # 0078 — The Changes pane reads a chat's folder again and again while it is open, and only reads
 
-Date: 2026-12-31 · Status: proposed
+Date: 2026-12-31 · Status: accepted
 
 ## Context
 
@@ -34,9 +34,10 @@ goes on after its commits and after its merge, so "what changed" isn't only what
 - **Only what changed is sent.** A push goes out when the answer differs. Each file has a mark made from its size and
   time, so an edit that keeps the counts is a change too. The pane asks for one file's lines, and again when that file's mark
   or its base differs. The lines of a new file are counted again only when its mark differs.
-- **Lines that can't be read are never "no changes".** A file's lines are looked for with the project's last scan, which is
-  behind for a moment after a merge: the folder is gone and the merge isn't seen yet. What can't be read is read once more
-  with a new scan, and the pane says why if that fails too.
+- **Lines that can't be read are never "no changes".** A file's lines are looked for with the project's last scan,
+  which is behind for a moment after a merge: the folder is gone and the merge isn't seen yet. In a story's chat, what
+  can't be read is read once more with a new scan; any other chat's folder is the project's own, which no scan moves.
+  When git fails twice in a row, the pane says why and stays so until the user chooses Try again, or the file changes.
 - **Reading never writes and takes no lock.** Every command is one that only reads (`diff-index`, `ls-files`,
   `merge-base`, `log`, `diff`), run with `GIT_OPTIONAL_LOCKS=0`, without the project's file monitor, external diff
   tools or text converters, and without fetching what a partial clone lacks.
@@ -73,4 +74,6 @@ goes on after its commits and after its merge, so "what changed" isn't only what
 - While a changed file can't be read, git makes the list twice, so a read of 20,000 changed files takes twice as long. When
   the names of such files together pass 20,000 characters, they don't fit in a command and the whole list can't be read.
 - On a bare commit that someone also gave another branch, such as a backup, the story's later work isn't listed.
+- Between a merge and the next scan, a file of the story whose folder still exists can briefly say it has no changes,
+  as the story is still compared as not merged. The next scan puts it right.
 - A squash whose subject lost the pull request's number can't be found, and the pane says so.

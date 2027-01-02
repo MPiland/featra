@@ -12,9 +12,11 @@ import { useDockedPane } from "../work/useDockedPane.ts";
 import { useWorkList } from "../work/useWorkList.ts";
 import { ChatPaneToggle, ChatToolPane } from "./ChatToolPane.tsx";
 import { ChatView, type ChatViewProps } from "./ChatView.tsx";
-import { useStoryTurn } from "./useStoryTurn.ts";
+import { messageRefused, useStoryTurn } from "./useStoryTurn.ts";
 import { chatDraft } from "./chat-draft.ts";
-import { Button } from "../controls/Button.tsx";
+import { HeadButton } from "./HeadButton.tsx";
+import { useCommentPlaces } from "../changes/useLineNotes.ts";
+import { ProgressIcon, ReviewIcon } from "../icons.tsx";
 
 export interface ChatDraftProps extends ChatViewProps {
   work: WorkBridge;
@@ -59,6 +61,8 @@ export function ChatDraft(props: ChatDraftProps) {
   const { splitRef, split, cardSplit, width, onMove, choose } = useDockedPane(paneWidth, browser.reserve);
   const browsable = view.chat.story ?? led;
   const storyTurn = useStoryTurn(work, view);
+  const [gone, setGone] = useState(false);
+  useCommentPlaces(view.chats.changes, view.chat.id);
   if (draft !== seen) {
     setSeen(draft);
     if (draft && review) setShown({ kind: "card", id: draft, focus: true });
@@ -96,20 +100,22 @@ export function ChatDraft(props: ChatDraftProps) {
   const progressShown = shown?.kind === "progress";
   const reviewButton =
     draft && shown?.kind !== "card" ? (
-      <Button ref={reopen} size="sm" onClick={() => setShown({ kind: "card", id: draft, focus: true })}>
-        {WORK_COPY.reviewDraft}
-      </Button>
+      <HeadButton
+        ref={reopen}
+        icon={<ReviewIcon />}
+        words={WORK_COPY.reviewDraft}
+        onClick={() => setShown({ kind: "card", id: draft, focus: true })}
+      />
     ) : null;
   const progress = led ? (
-    <Button
+    <HeadButton
       ref={progressButton}
-      size="sm"
+      icon={<ProgressIcon />}
+      words={PROGRESS_COPY.open}
       aria-expanded={progressShown}
       aria-controls={progressShown ? paneId : undefined}
       onClick={() => (progressShown ? close() : setShown({ kind: "progress", feature: led, focus: true }))}
-    >
-      {PROGRESS_COPY.open}
-    </Button>
+    />
   ) : null;
   const layout = { split: cardSplit, width, onMove, choose };
   return (
@@ -117,6 +123,7 @@ export function ChatDraft(props: ChatDraftProps) {
       <div ref={splitRef} className="work-split">
         <ChatView
           {...view}
+          onGone={setGone}
           headerExtra={
             <>
               {reviewButton}
@@ -156,6 +163,7 @@ export function ChatDraft(props: ChatDraftProps) {
             focus={shown.focus}
             chats={view.chats}
             chat={view.chat.id}
+            refusal={messageRefused(view.chat, gone, storyTurn)}
             layout={layout}
             paneId={paneId}
             onClose={close}

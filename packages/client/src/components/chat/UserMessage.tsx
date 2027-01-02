@@ -2,11 +2,13 @@ import { useState } from "react";
 import type { AnnotationSummary } from "@featra/work-format/annotations";
 import { ATTACHMENT_COPY } from "@featra/work-format/attachment-files";
 import type { SentAttachment } from "@featra/work-format/attachment-block";
+import type { LineComment } from "@featra/work-format/line-comments";
 import { SEND_COPY } from "../../annotation-send.ts";
+import { commentRow } from "../../line-comment-draft.ts";
 import { ShownParts } from "../MoreDetails.tsx";
 import { FileIcon } from "../icons.tsx";
 import { ImageViewer } from "../ImageViewer.tsx";
-import { AnnotationChip } from "./AnnotationChip.tsx";
+import { AnnotationChip, COMMENT_WORDS } from "./AnnotationChip.tsx";
 import { SavedThumb } from "./ComposerFiles.tsx";
 import { useSavedImage, type LoadImage } from "./sent-images.ts";
 import { Thumb } from "./Thumb.tsx";
@@ -81,19 +83,20 @@ function SentFiles({ files, load }: { files: readonly SentAttachment[]; load: Lo
 
 /**
  * The user's message in the thread (STORY-76, STORY-84): what they typed, the files attached to it, then the
- * screenshots of the annotations sent with it and their chip, whose card is read-only. The details the agent was given
- * are never shown as text. A story's notice comes this way too: machine detail is left out of it, with Details
- * (STORY-81).
+ * screenshots of the annotations sent with it and their chip, whose card is read-only, then the same for its comments
+ * on changed lines (STORY-101). The details the agent was given are never shown as text. A story's notice comes this
+ * way too: machine detail is left out of it, with Details (STORY-81).
  */
 export function UserMessage(props: {
   text: string;
   annotations?: readonly AnnotationSummary[];
   attachments?: readonly SentAttachment[];
+  comments?: readonly LineComment[];
   load: LoadImage;
 }) {
-  const { text, annotations = [], attachments = [], load } = props;
+  const { text, annotations = [], attachments = [], comments = [], load } = props;
   const shots = annotations.flatMap((a) => (a.screenshot ? [{ n: a.number, path: a.screenshot }] : []));
-  if (!annotations.length && !attachments.length) {
+  if (!annotations.length && !attachments.length && !comments.length) {
     return (
       <div className="chat-msg user">
         <ShownParts text={text} />
@@ -118,6 +121,7 @@ export function UserMessage(props: {
         </ul>
       )}
       {annotations.length > 0 && <AnnotationChip rows={annotations} />}
+      <AnnotationChip rows={comments.map((c, i) => commentRow(c, i))} words={COMMENT_WORDS} />
     </div>
   );
 }

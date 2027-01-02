@@ -4,7 +4,7 @@
  * messages are the agent's own, so they are read as `unknown` and turned into chat events with the same translator
  * as the live stream.
  */
-import { isRecord, type ChatEvent } from "@featra/work-format";
+import { isRecord, readCommentsBlock, type ChatEvent, type LineComment } from "@featra/work-format";
 import { readAttachmentsBlock, type SentAttachment } from "@featra/work-format/attachment-block";
 import { readDetailsBlock } from "@featra/work-format/annotation-details";
 import type { AnnotationSummary } from "@featra/work-format/annotations";
@@ -31,12 +31,17 @@ interface Prompt {
   text: string;
   annotations?: AnnotationSummary[];
   attachments?: SentAttachment[];
+  comments?: LineComment[];
 }
+
+/** The block after one that ended before `rest`; empty when it was the last. */
+const nextBlock = (rest: string) => (rest.startsWith("\n\n") ? rest.slice(2) : "");
 
 /**
  * What the user typed, when a user message is a prompt: text, not the tool results the agent is handed. Files and
- * annotations sent with it (STORY-84, STORY-76) come back from the last text block, which holds the attachments block
- * then the details block, as the live thread showed them, and never as text.
+ * annotations sent with it (STORY-84, STORY-76), and comments on changed lines (STORY-101), come back from the last
+ * text block, which holds the attachments, comments and details blocks, as the live thread showed them, and never as
+ * text.
  */
 function promptText(content: unknown): Prompt | null {
   if (typeof content === "string") return { text: content };
@@ -44,15 +49,16 @@ function promptText(content: unknown): Prompt | null {
   const blocks = content.filter(isRecord);
   if (blocks.length !== content.length || !blocks.every((b) => b.type === "text" || b.type === "image")) return null;
   const texts = blocks.filter((b) => b.type === "text").map((b) => (typeof b.text === "string" ? b.text : ""));
-  const last = texts.at(-1);
-  const files = last === undefined ? null : readAttachmentsBlock(last);
-  const details = files ? (files.rest.startsWith("\n\n") ? files.rest.slice(2) : null) : last;
-  const annotations = details === undefined || details === null ? null : readDetailsBlock(details);
-  if (files || annotations) {
+  const last = texts.at(-1) ?? "";
+  const files = readAttachmentsBlock(last);
+  const notes = readCommentsBlock(files ? nextBlock(files.rest) : last);
+  const annotations = readDetailsBlock(notes || files ? nextBlock((notes ?? files)?.rest ?? "") : last);
+  if (files || notes || annotations) {
     return {
       text: texts.slice(0, -1).join("\n"),
       ...(files ? { attachments: files.attachments } : {}),
       ...(annotations ? { annotations } : {}),
+      ...(notes ? { comments: notes.comments } : {}),
     };
   }
   return texts.length ? { text: texts.join("\n") } : null;

@@ -7,7 +7,7 @@ import type { ChatEvent, TurnOutcome } from "./chat-events.ts";
 import { shownText } from "./hidden-detail.ts";
 import { parseId } from "./ids.ts";
 import type { Answers, Question } from "./questions.ts";
-import { isMerged } from "./history.ts";
+import { cardSessionEnded, SESSION_ENDED } from "./session-ended.ts";
 import { stoppedIn } from "./story-stop.ts";
 import type { Card } from "./types.ts";
 import { isRecord } from "./utils/guards.ts";
@@ -68,7 +68,7 @@ export const MESSAGE_MESSAGES = {
   stopped: (id: string) => `${id} is stopped. Only the user can resume it.`,
   working: (id: string) => `${id} is working. Its next notice says when it can be messaged.`,
   queued: (id: string) => `${id} is waiting for a slot. Its next notice says when it can be messaged.`,
-  merged: (id: string) => `${id} is merged. Its session is history now.`,
+  merged: SESSION_ENDED.merged,
   sent: (id: string) => `Sent to ${id}. Its next notice tells you what it did.`,
 } as const;
 
@@ -111,7 +111,8 @@ export function messageRefusal(
 ): string | null {
   if (!card) return MESSAGE_MESSAGES.gone;
   if (card.type !== "story") return MESSAGE_MESSAGES.notStory(id);
-  if (isMerged(card)) return MESSAGE_MESSAGES.merged(id);
+  const ended = cardSessionEnded(card);
+  if (ended !== null) return ended;
   if (session === null) return MESSAGE_MESSAGES.noSession(id);
   if (session.lead !== lead) return MESSAGE_MESSAGES.notLead(id);
   if (stoppedIn(card, tone)) return MESSAGE_MESSAGES.stopped(id);

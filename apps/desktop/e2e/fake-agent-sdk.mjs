@@ -51,6 +51,7 @@
  *   one JSON line a message, so a journey can read what the agent was given.
  * - "write_file ..." from the Dev Lead (STORY-26): the story's agent writes a file in its folder. With
  *   FEATRA_E2E_LEAD_ORDERS set, the Dev Lead's turn on a notice sends the story that file's next line (fake-agent-changes.mjs).
+ * - a message with comments on changed lines (STORY-101): "Got N comments."
  * - a message with attached files (STORY-84: an attachments block in its text) reads the files it lists at their paths,
  *   where the session's hooks allow Read without asking, and says what it got (fake-agent-files.mjs). Its prompt log line adds
  *   each image block's media type (`media`) and each file read (`read`).
@@ -66,7 +67,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { browserTurn } from "./fake-agent-browser.mjs";
-import { orderTurn, writeFileAsked, writeFileTurn } from "./fake-agent-changes.mjs";
+import { commentCount, orderTurn, writeFileAsked, writeFileTurn } from "./fake-agent-changes.mjs";
 import { designLeadTurn, designStoryTurn } from "./fake-agent-design.mjs";
 import { evidenceTurn } from "./fake-agent-evidence.mjs";
 import { filesTurn, listedFiles, readListed } from "./fake-agent-files.mjs";
@@ -221,6 +222,9 @@ export function query({ prompt, options }) {
       } else if (images > 0) {
         yield* say(`Got ${images} images.`);
         yield success(`Got ${images} images.`);
+      } else if (commentCount(text) > 0) {
+        yield* say(`Got ${commentCount(text)} comments.`);
+        yield success(`Got ${commentCount(text)} comments.`);
       } else if (tester) {
         yield* testerTurn(helpers, options, text);
       } else if (failures) {

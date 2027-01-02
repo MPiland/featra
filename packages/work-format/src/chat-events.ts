@@ -9,6 +9,7 @@ import { readSentAttachments, type SentAttachment } from "./attachment-block.ts"
 import { normalizeUsage } from "./chat-controls.ts";
 import { LOG_FILES, type LogFile } from "./log-files.ts";
 import { normalizeMode, type ModeInfo } from "./modes.ts";
+import { readLineComments, type LineComment } from "./line-comments.ts";
 import { isStrings, normalizeQuestions, type Answers, type Question } from "./questions.ts";
 import { isOneOf, isRecord } from "./utils/guards.ts";
 
@@ -30,10 +31,16 @@ const LOGGED_FILES: readonly LogFile[] = Object.values(LOG_FILES);
 
 export type ChatEvent =
   /**
-   * The user sent a message: a turn starts. `annotations` (STORY-76) and `attachments` (STORY-84) went with it, apart
-   * from what they typed.
+   * The user sent a message: a turn starts. `annotations` (STORY-76), `attachments` (STORY-84) and `comments` on
+   * changed lines (STORY-101) went with it, apart from what they typed.
    */
-  | { type: "user"; text: string; annotations?: AnnotationSummary[]; attachments?: SentAttachment[] }
+  | {
+      type: "user";
+      text: string;
+      annotations?: AnnotationSummary[];
+      attachments?: SentAttachment[];
+      comments?: LineComment[];
+    }
   /** The agent's session is up, on this model. */
   | { type: "started"; model: string }
   /** More of the agent's reply. `block` names the reply block it belongs to, so a block's deltas join up. */
@@ -134,11 +141,13 @@ export function normalizeChatEvent(raw: unknown): ChatEvent | null {
       if (!str(raw.text)) return null;
       const annotations = raw.annotations === undefined ? null : readSummaries(raw.annotations);
       const attachments = raw.attachments === undefined ? null : readSentAttachments(raw.attachments);
+      const comments = raw.comments === undefined ? null : readLineComments(raw.comments);
       return {
         type: "user",
         text: raw.text,
         ...(attachments?.length ? { attachments } : {}),
         ...(annotations?.length ? { annotations } : {}),
+        ...(comments?.length ? { comments } : {}),
       };
     }
     case "started":

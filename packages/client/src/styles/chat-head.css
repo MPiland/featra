@@ -1,0 +1,100 @@
+/* A chat's header (STORY-40, STORY-101): its role, model and mode, its buttons, and the notes under it. */
+.chat-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2-5);
+  padding: var(--space-2-5) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+/* One row (STORY-40): nothing in the header wraps; only the model and effort give way, cut short with an ellipsis. The
+   mode stays whole, as it says what the agent may do unasked. */
+.chat-head > * {
+  flex: none;
+  white-space: nowrap;
+}
+.chat-head > .chat-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.chat-settings {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-mode {
+  flex: none;
+}
+
+/* With any pane beside the chat (STORY-101), its header's buttons show their icons, and their words as tooltips. The
+   header is a layer of its own, above the transcript, which a tooltip reaches over. */
+.chat-head {
+  container: chat-head / inline-size;
+  position: relative;
+  z-index: 10;
+}
+.head-button {
+  align-items: center;
+}
+.head-button-icon {
+  display: none;
+}
+@container chat-head (min-width: 720px) {
+  /* "Browser tools: Off" is one phrase. */
+  .browser-tools-switch {
+    gap: 0;
+  }
+  .head-button[data-tip]::after {
+    display: none;
+  }
+}
+@container chat-head (max-width: 719.98px) {
+  .head-button-icon {
+    display: inline-flex;
+  }
+  .head-button-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .browser-tools-state::before {
+    content: none;
+  }
+}
+
+.chat-role {
+  font-weight: var(--weight-semibold);
+}
+
+.chat-meta {
+  color: var(--tx3);
+  font-size: var(--text-sm);
+}
+
+.chat-note {
+  margin: 0;
+  padding: var(--space-1-5) var(--space-4);
+  color: var(--tx2);
+  font-size: var(--text-sm);
+}
+
+.chat-warning {
+  flex-basis: 100%;
+  order: -1;
+  margin: 0;
+  color: var(--tone);
+  font-size: var(--text-sm);
+}
+
+.chat-mode {
+  padding: var(--space-px) var(--space-2);
+  border-radius: var(--radius-xl);
+  background: var(--row);
+  color: var(--tx2);
+  font-size: var(--text-sm);
+}

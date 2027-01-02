@@ -5930,3 +5930,14 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
   are rare. Titles and texts may still have them, and ordinary emoji still work in commands.
 - **A file that can't be read is marked, and the others are listed.** Repositories inside the folder are named, not listed.
 - How it follows the folder, what it costs and what it never does: ADR 0078.
+
+## 2027-01-02 — STORY-101 Comment on changed lines (developer)
+
+- **Comments on a story's changes go in a draft in its session**, as annotations do. Only a chat that would refuse the
+  message offers none: a merged or cancelled story's, a subagent's, and one whose history is gone.
+- **A comment stays with the code it was made on.** It follows that code when it moves, and says so when it changed or
+  is no longer among the changes. A renamed file's comments say the latter, as git is asked for no renames.
+- **An unfinished comment isn't sent with the message.** It stays at its lines until the user adds or cancels it.
+- **With a pane beside the chat, the header's buttons are icons.** Their words are in the tooltips, and come back when
+  there is room. It is the same for every pane.
+- How it works, and the limits: ADR 0079.

@@ -9,6 +9,7 @@ import type { AllowScope } from "./approvals.ts";
 import type { ChatEvent, ChatProblem } from "./chat-events.ts";
 import type { ChatUsage } from "./chat-controls.ts";
 import type { LogFile } from "./knowledge-log.ts";
+import type { LineComment } from "./line-comments.ts";
 import type { Answers, Question } from "./questions.ts";
 import { assertNever } from "./utils/guards.ts";
 import { toolSummary } from "./tool-summary.ts";
@@ -32,7 +33,14 @@ export type ToolQuestion =
   | { status: "answered"; questions: Question[]; answers: Answers };
 
 export type ChatItem =
-  | { kind: "user"; key: string; text: string; annotations?: AnnotationSummary[]; attachments?: SentAttachment[] }
+  | {
+      kind: "user";
+      key: string;
+      text: string;
+      annotations?: AnnotationSummary[];
+      attachments?: SentAttachment[];
+      comments?: LineComment[];
+    }
   | { kind: "assistant"; key: string; block: string; text: string }
   /** The agent's thinking, where the provider exposes it (STORY-53). */
   | { kind: "thinking"; key: string; block: string; text: string }
@@ -168,6 +176,7 @@ export function reduceChat(state: ChatState, event: ChatEvent): ChatState {
           text: event.text,
           ...(event.annotations ? { annotations: event.annotations } : {}),
           ...(event.attachments ? { attachments: event.attachments } : {}),
+          ...(event.comments ? { comments: event.comments } : {}),
         }),
         running: true,
       };

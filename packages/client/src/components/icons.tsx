@@ -35,6 +35,18 @@ export const ChangesIcon = () => (
     <path d="M6 3v18M18 3v18M3 8h6M15 16h6M18 13v6" />
   </Icon>
 );
+/** The Browser pane (STORY-74), and an agent's use of it (STORY-40). */
+export const BrowserIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9s.5-6 3.5-9" />
+  </Icon>
+);
+export const BrowserToolsIcon = () => (
+  <Icon>
+    <path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4M4 8h16M4 10v6a2 2 0 0 0 2 2h4M13 12l7 3-3 1.5L15.5 20z" />
+  </Icon>
+);
 export const PlusIcon = () => (
   <Icon>
     <path d="M12 5v14M5 12h14" />

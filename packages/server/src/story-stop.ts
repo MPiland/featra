@@ -12,6 +12,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
+  cardSessionEnded,
   CHAT_MESSAGES,
   leftQueue,
   resumedStory,
@@ -49,6 +50,17 @@ export interface StoryStopDeps {
   /** Why the story takes no Resume now (STORY-12, STORY-58): it is merging or being abandoned, so its session is about to end. Null when it does. */
   busy?: (dir: string, id: string) => string | null;
 }
+
+/**
+ * Why a story's session takes no message any more, by the story's card (STORY-101); null when it does. Cards that
+ * can't be read refuse nothing: the user can still tell the agent, which may be what broke them.
+ */
+export const storyEndedIn =
+  (scan: StoryStopDeps["scan"]) =>
+  async (dir: string, id: string): Promise<string | null> => {
+    const { card } = storyCardIn(await scan(dir).catch(() => null), id);
+    return card ? cardSessionEnded(card) : null;
+  };
 
 /** What a card's write tells the Stop that asked for it. */
 interface Marking {

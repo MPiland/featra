@@ -1,20 +1,51 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import { LINE_COMMENT_COPY } from "@featra/work-format/line-comments";
 import { SEND_COPY } from "../../annotation-send.ts";
 import { CloseIcon } from "../icons.tsx";
 import { cardPlace, revealBelow, visibleSpan, type CardPlace } from "./chip-place.ts";
 import { Thumb } from "./Thumb.tsx";
 import { Button } from "../controls/Button.tsx";
 
-/** An annotation as its card shows it: its number, comment, the element's kind and text, and its screenshot. */
+/**
+ * An annotation, or a comment on changed lines (STORY-101), as its card shows it: its number, comment, and what it is
+ * on.
+ */
 export interface ChipRow {
   number: number;
+  /** What the row is known by while numbers shift; its number when left out. */
+  key?: string;
   comment: string;
   kind: string;
   /** The element's text, as text: never markup. Empty when the page's text wasn't kept. */
   text: string;
   /** The screenshot's picture, shown in the composer's card only. */
   preview?: string | null;
+  /** The code a comment is on, line by line. */
+  code?: readonly string[];
+  /** What became of that code since. */
+  said?: string;
 }
+
+/** What the chip and its rows are called. */
+export interface ChipWords {
+  list: string;
+  chip: (n: number) => string;
+  clear: string;
+  edit: (n: number) => string;
+  remove: (n: number) => string;
+  field: (n: number) => string;
+}
+
+const ANNOTATION_WORDS: ChipWords = {
+  list: SEND_COPY.annotations,
+  chip: SEND_COPY.chip,
+  clear: SEND_COPY.clear,
+  edit: SEND_COPY.edit,
+  remove: SEND_COPY.remove,
+  field: SEND_COPY.comment,
+};
+
+export const COMMENT_WORDS: ChipWords = { ...LINE_COMMENT_COPY, list: LINE_COMMENT_COPY.comments };
 
 /** What the composer's chip can change; without it the chip and card are read-only, as in the thread. */
 export interface ChipEdits {
@@ -23,8 +54,16 @@ export interface ChipEdits {
   onClear: () => void;
 }
 
-/** One annotation's row: in the composer with its screenshot, Edit and Delete; in the thread, only what was sent. */
-function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
+interface ChipItemProps {
+  row: ChipRow;
+  edits?: Omit<ChipEdits, "onClear">;
+  words?: ChipWords;
+  /** The longest text its comment takes. */
+  max?: number;
+}
+
+/** One annotation's or comment's row: where it can change with Edit and Delete; in the thread, only what was sent. */
+export function ChipItem({ row, edits, words = ANNOTATION_WORDS, max }: ChipItemProps) {
   const [editing, setEditing] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -47,16 +86,20 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
           <span className="annotation-kind">{row.kind}</span>
           {row.text && <span className="annotation-chip-text">{row.text}</span>}
         </span>
+        {row.said && <span className="annotation-chip-said">{row.said}</span>}
+        {row.code && <pre className="annotation-chip-code">{row.code.join("\n")}</pre>}
         {editing && edits ? (
           <textarea
             ref={field}
             className="text-field"
-            aria-label={SEND_COPY.comment(n)}
+            aria-label={words.field(n)}
+            maxLength={max}
             rows={2}
             defaultValue={row.comment}
             onChange={(e) => edits.onComment(n, e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== "Escape") return;
+              e.preventDefault();
               e.stopPropagation();
               setEditing(false);
             }}
@@ -72,11 +115,11 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
           {editing ? (
             <Button onClick={() => setEditing(false)}>{SEND_COPY.done}</Button>
           ) : (
-            <Button ref={editButton} label={SEND_COPY.edit(n)} onClick={() => setEditing(true)}>
+            <Button ref={editButton} label={words.edit(n)} onClick={() => setEditing(true)}>
               {SEND_COPY.editShort}
             </Button>
           )}
-          <Button variant="danger" label={SEND_COPY.remove(n)} onClick={() => edits.onDelete(n)}>
+          <Button variant="danger" label={words.remove(n)} onClick={() => edits.onDelete(n)}>
             {SEND_COPY.deleteShort}
           </Button>
         </span>
@@ -86,11 +129,18 @@ function Row({ row, edits }: { row: ChipRow; edits?: ChipEdits }) {
 }
 
 /**
- * The annotations going with a message, or sent with it (STORY-76, ADR 0049): one chip, "Annotations · N", whose card
+ * The annotations going with a message, or sent with it (STORY-76, ADR 0049), or its comments on changed lines
+ * (STORY-101), which `words` says: one chip, "Annotations · N", whose card
  * opens while the pointer or focus is on it and lists each annotation by its number. In the composer the card edits
  * and deletes them and the chip's ✕ removes them all; in the thread it is read-only. Escape closes the card.
  */
-export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edits?: ChipEdits }) {
+export function AnnotationChip(props: {
+  rows: readonly ChipRow[];
+  edits?: ChipEdits;
+  words?: ChipWords;
+  max?: number;
+}) {
+  const { rows, edits, words = ANNOTATION_WORDS, max } = props;
   const [open, setOpen] = useState(false);
   // The composer's card opens above its chip, and below it where it won't fit above. The thread's always opens below,
   // never over the message it describes, and the thread scrolls to show it whole.
@@ -158,7 +208,7 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
           aria-controls={card}
           onClick={() => setOpen(true)}
         >
-          {SEND_COPY.chip(rows.length)}
+          {words.chip(rows.length)}
         </button>
         {edits && (
           <Button
@@ -166,7 +216,7 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
             size="sm"
             className="annotation-chip-clear"
             icon={<CloseIcon />}
-            label={SEND_COPY.clear}
+            label={words.clear}
             onClick={edits.onClear}
           />
         )}
@@ -176,13 +226,13 @@ export function AnnotationChip({ rows, edits }: { rows: readonly ChipRow[]; edit
         id={card}
         className="annotation-chip-card"
         role="group"
-        aria-label={SEND_COPY.annotations}
+        aria-label={words.list}
         data-place={editable ? place : "below"}
         hidden={!open}
       >
         <ol>
           {rows.map((row) => (
-            <Row key={row.number} row={row} edits={edits} />
+            <ChipItem key={row.key ?? row.number} row={row} edits={edits} words={words} max={max} />
           ))}
         </ol>
       </div>

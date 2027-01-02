@@ -60,6 +60,8 @@ export interface ApiDeps {
   bugs?: Pick<BugFiling, "propose" | "file">;
   /** Why a story's session takes no message from the user now: it is merging or being abandoned. */
   busy?: (dir: string, id: string) => string | null;
+  /** Why it takes none any more: it is merged or cancelled (STORY-101). */
+  ended?: (dir: string, id: string) => Promise<string | null>;
   checks: Pick<WorkChecks, "checksFor" | "rerun" | "focus">;
   checkSettings: CheckSettings;
   prs: Pick<StoryPrs, "prState" | "decorate" | "createPr" | "focus">;

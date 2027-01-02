@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CHAT_COPY, type ChatBridge } from "../../chats.ts";
-import { Button } from "../controls/Button.tsx";
+import { BrowserToolsIcon } from "../icons.tsx";
+import { HeadButton } from "./HeadButton.tsx";
 
 /**
  * The chat header's switch for its agent's browser tools (STORY-40): pressed while the agent has them, and saying On or Off. It starts as the
@@ -30,18 +31,17 @@ export function BrowserToolsSwitch({
   }, [browserTools, id]);
   if (!browserTools || on === null) return null;
   return (
-    <Button
-      size="sm"
+    <HeadButton
       className="browser-tools-switch"
       aria-pressed={on}
-      label={CHAT_COPY.browserTools}
+      icon={<BrowserToolsIcon />}
+      words={CHAT_COPY.browserTools}
       onClick={() => {
         onError(null);
         void browserTools(id, !on).then((r) => (r.ok ? setSaid({ id, on: r.on }) : onError(r.error)));
       }}
     >
-      {CHAT_COPY.browserTools}
       <span className="browser-tools-state">{on ? CHAT_COPY.switchOn : CHAT_COPY.switchOff}</span>
-    </Button>
+    </HeadButton>
   );
 }

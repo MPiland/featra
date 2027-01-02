@@ -162,12 +162,14 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
       );
     },
     // What the server does with a message: records it, and the agent's turn starts.
-    send: async (id, text, annotations = [], files = []) => {
+    send: async (id, text, annotations = [], files = [], comments = []) => {
       calls.push(`chat.send:${id}:${text}`);
       // The annotations it went with (STORY-76), as sent, when it had any.
       if (annotations.length) calls.push(`chat.send.annotations:${id}:${JSON.stringify(annotations)}`);
       // The files attached to it (STORY-84), by their saved paths.
       if (files.length) calls.push(`chat.send.attachments:${id}:${JSON.stringify(files)}`);
+      // Its comments on changed lines (STORY-101).
+      if (comments.length) calls.push(`chat.send.comments:${id}:${JSON.stringify(comments)}`);
       await host.sendHold;
       if (host.sendError) return host.sendError;
       // The thread's summaries, by work-format's real rule: what the agent was given of each annotation.
@@ -178,6 +180,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
         text,
         ...(sent.length ? { attachments: sent } : {}),
         ...(summaries.length ? { annotations: summaries } : {}),
+        ...(comments.length ? { comments: [...comments] } : {}),
       });
       return null;
     },

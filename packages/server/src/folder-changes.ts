@@ -217,8 +217,11 @@ export function createFolderChanges({
       };
       const readAgain = async (err: unknown) => {
         const dir = chats.dirOf(id) ?? "";
-        if (signal.aborted || !storyChatOf(chats.list(dir), id)) throw err;
+        /** Whether the file is still a story's: once its chat or project is closed, there is nothing more to read. */
+        const open = () => !signal.aborted && isOpen(dir) && storyChatOf(chats.list(dir), id) !== null;
+        if (!open()) throw err;
         await watches.fresh(dir);
+        if (!open()) throw err;
         return read();
       };
       return during(read().catch(readAgain));

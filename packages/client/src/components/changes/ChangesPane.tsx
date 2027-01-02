@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FOLDER_CHANGES_COPY, type FolderChanges } from "@featra/work-format/folder-changes";
 import { shownCode } from "@featra/work-format/hidden-characters";
 import type { ChangesBridge } from "../../changes-bridge.ts";
@@ -6,6 +6,7 @@ import { DockedAside } from "../work/DockedAside.tsx";
 import { ChangedFiles, LineCounts } from "./ChangedFiles.tsx";
 import { FileChanges } from "./FileChanges.tsx";
 import { useChanges } from "./useChanges.ts";
+import { useLineNotes } from "./useLineNotes.ts";
 
 export interface ChangesPaneProps {
   bridge: ChangesBridge;
@@ -16,6 +17,8 @@ export interface ChangesPaneProps {
   width: number;
   focusOnOpen: boolean;
   onClose: () => void;
+  /** Why the chat takes no message, and so no comment on a line (STORY-101); null when it does. */
+  refusal: string | null;
 }
 
 /** How much changed, and what it is compared with. */
@@ -37,11 +40,21 @@ function Summary({ changes }: { changes: Extract<FolderChanges, { state: "files"
 /**
  * The Changes pane (STORY-26, ADR 0078): the files a chat's folder changed, and the chosen one's changes line by line.
  * It follows the folder while it is open. The chosen file stays chosen while the list changes, and when it is no longer
- * in it: a file can come back with the agent's next edit.
+ * in it: a file can come back with the agent's next edit. Its lines' numbers comment on them, for the chat's next
+ * message (STORY-101).
  */
-export function ChangesPane({ bridge, id, paneId, width, focusOnOpen, onClose }: ChangesPaneProps) {
+export function ChangesPane({ bridge, id, paneId, width, focusOnOpen, onClose, refusal }: ChangesPaneProps) {
   const { changes, error } = useChanges(bridge, id);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const { note } = useLineNotes(id);
+  // A comment left unfinished shows again where it was (STORY-101).
+  const [chosen, setChosen] = useState<string | null>(note?.comment.trim() ? note.path : null);
+  const wanted = useRef(false);
+  const wantFocus = useCallback((now: boolean) => void (wanted.current = now), []);
+  const takeFocus = useCallback(() => {
+    const was = wanted.current;
+    wanted.current = false;
+    return was;
+  }, []);
   const copy = FOLDER_CHANGES_COPY;
   let body;
   if (!changes) {
@@ -89,6 +102,7 @@ export function ChangesPane({ bridge, id, paneId, width, focusOnOpen, onClose }:
             file={files.find((f) => f.path === chosen)}
             complete={total.files === files.length}
             base={base}
+            commenting={{ chat: id, refusal, wantFocus, takeFocus, onShow: setChosen }}
           />
         )}
         {chosen === null && files.length > 0 && <p className="changes-hint">{copy.choose}</p>}

@@ -4,6 +4,7 @@
  * Stop keeps the story's stage, and Resume clears the mark; neither touches the worktree.
  */
 import { appendHistory, isMerged } from "./history.ts";
+import { SESSION_ENDED } from "./session-ended.ts";
 import type { Card } from "./types.ts";
 import type { Tone } from "./work-list-types.ts";
 
@@ -39,7 +40,7 @@ export const STOP_MESSAGES = {
   /** What Merge, Resume and a message are told between the end of its turn and the mark. */
   stopping: (id: string) => `${id} is being stopped. Try again in a moment.`,
   queued: (id: string) => `${id} is waiting for a slot.`,
-  merged: (id: string) => `${id} is merged. Its session is history now.`,
+  merged: SESSION_ENDED.merged,
 } as const;
 
 /** What a session's story-agent row says of it, for the rules on Stop and Resume. */

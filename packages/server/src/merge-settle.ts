@@ -47,6 +47,8 @@ export interface MergeSettleDeps {
 export interface MergeResult {
   remains: string[];
   agent?: string[];
+  /** The branch it merged into couldn't be fetched from GitHub: it is to be looked at again soon (BUG-160). */
+  unread?: true;
 }
 
 /** What a merge left behind, as an agent is told it: never the command that has git forget a folder (BUG-125). */
