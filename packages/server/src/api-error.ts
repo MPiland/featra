@@ -22,6 +22,9 @@ export class ProjectUnread extends ApiError {
   }
 }
 
+/** One card's file can't be read, as while it is broken or being saved (BUG-24), so nothing is decided on it. */
+export class CardUnread extends ApiError {}
+
 /** `work`, which reads the project again once an action has `done` something: refused there, it says so first. */
 export async function havingDone<T>(done: string | null, work: () => Promise<T>): Promise<T> {
   try {

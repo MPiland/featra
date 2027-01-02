@@ -4,22 +4,37 @@
  */
 import {
   atUat,
+  evidenceState,
   isUatStuck,
   needsTester,
   uatOf,
   TESTER_ROLE,
+  UAT_MESSAGES,
   uatStatusOf,
   type Card,
   type ChatSummary,
   type ProjectConfig,
   type ReadyItem,
 } from "@featra/work-format";
+import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import { locationKey } from "./collect.ts";
+import { countedCards, unreadUnder } from "./counted-cards.ts";
+import { waitFor } from "./owned-card.ts";
 import type { Scan } from "./work-scan.ts";
 
 /** A rule on whether feature `card` may get a Tester now, as work-format's `needsTester` is. */
 export type MayStart = (card: Card, cards: readonly Card[], config: ProjectConfig) => boolean;
+
+/**
+ * Why feature `id` in `scan` isn't at UAT, to refuse with: its folder is missing, or that of a story it still waits for
+ * (BUG-157); else `said` of it.
+ */
+export function notAtUat(scan: Scan | null, id: string, said = UAT_MESSAGES.notWaiting): ApiError {
+  const card = ownedIn(scan, id)?.owned.card;
+  const open = card?.status === "active" && !evidenceState(card).accepted;
+  return waitFor(scan, id) ?? (open ? unreadUnder(scan, id) : null) ?? new ApiError(said(id));
+}
 
 /** When feature `card`'s card last recorded a Tester's start, while it says one is `writing`; else null. */
 export const writingSince = (card: Pick<Card, "history">): string | null =>
@@ -68,7 +83,7 @@ export interface UatSeen {
 export function seenOf(dir: string, scan: Scan | null): UatSeen {
   if (!scan) return { start: [], ready: [], retryable: [] };
   const config = scan.collected.config;
-  const cards = scan.resolution.cards.map((c) => c.card);
+  const cards = countedCards(scan);
   const features = cards.filter((c) => c.type === "feature");
   const mayStart = startable(() => false);
   return {

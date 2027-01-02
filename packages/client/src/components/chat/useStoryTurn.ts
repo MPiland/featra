@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { canResume } from "@featra/work-format";
+import { rowResumable } from "../../row-resumable.ts";
 import { storyRows, type WorkBridge } from "../../work-list.ts";
 import { useWorkList } from "../work/useWorkList.ts";
 import type { ChatViewProps } from "./ChatView.tsx";
@@ -21,11 +21,9 @@ export function useStoryTurn(work: WorkBridge, { chats, chat, dir }: Pick<ChatVi
   const update = useWorkList(work, story === null ? null : dir);
   const row = update ? storyRows(update.list).find((s) => s.id === story) : undefined;
   if (story === null) return undefined;
-  const stopped = row?.stopped === true;
   return {
-    stopped,
-    // A merged story's session is history: nothing resumes it (STORY-12).
-    resumable: row !== undefined && !row.merged && canResume(stopped, summary.stalled, row.tone),
+    stopped: row?.stopped === true,
+    resumable: row !== undefined && rowResumable(row, summary.stalled),
     queued: summary.queued,
     awaiting: row?.awaiting === true,
     reviewFirst: row?.review === true,

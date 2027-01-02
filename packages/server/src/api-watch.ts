@@ -15,7 +15,8 @@ import {
 } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import type { Connection } from "./api.ts";
-import { cardViewIn, ownedIn } from "./card-actions.ts";
+import { cardViewIn } from "./card-actions.ts";
+import { countedCards } from "./counted-cards.ts";
 import type { DesignReviews } from "./design-reviews.ts";
 import type { FeatureEnd } from "./feature-end.ts";
 import type { MarkDone } from "./mark-done.ts";
@@ -66,18 +67,23 @@ export function createWatchApi({
       checks.checksFor(dir, id) ?? features?.checksFor(dir, id),
       prs.prState(dir, id) ?? features?.prState(dir, id),
     );
+    if (!built) return built;
     // A feature accepted at UAT: its merge as last read, as its Work row says it (STORY-94).
-    const view = built && uatWithRead(built, features?.uatRead(dir, id));
+    const view = uatWithRead(built, features?.uatRead(dir, id));
     const shown = proof ? proof.decorate(dir, scan, view) : view;
     const reviewed = design ? design.decorate(dir, scan, shown) : shown;
-    return markDone ? markDone.decorate(dir, scan, reviewed) : reviewed;
+    // All it adds is an offer, and a card only shown has none (BUG-157).
+    return markDone && !built.unread ? markDone.decorate(dir, scan, reviewed) : reviewed;
   };
 
-  /** Feature `id`'s review screen, with where its approval stands; null when `id` isn't a feature with a Work row. */
+  /**
+   * Feature `id`'s review screen, with where its approval stands, which one only shown doesn't have (BUG-157); null when
+   * `id` isn't a feature with a Work row.
+   */
   function reviewIn(dir: string, scan: Scan | null, list: WorkList, id: string): FeatureReview | null {
     const view = viewIn(dir, scan);
     const feature = view(id);
-    const owned = ownedIn(scan, id)?.owned.card;
+    const owned = scan?.shown.cards.find((c) => c.card.id === id)?.card;
     const row = featureRowOf(prs.decorate(dir, list), id);
     if (!scan || !feature || feature.type !== "feature" || !owned || !row) return null;
     return buildFeatureReview({
@@ -89,12 +95,9 @@ export function createWatchApi({
       changes: changesOf(owned),
       repo: diffs?.repo(dir) ?? null,
       base: scan.collected.git.baseBranch,
-      approval: featureApprovalOf(
-        owned,
-        scan.resolution.cards.map((c) => c.card),
-        scan.collected.config,
-        features?.mergeState(dir, id),
-      ),
+      approval: feature.unread
+        ? null
+        : featureApprovalOf(owned, countedCards(scan), scan.collected.config, features?.mergeState(dir, id)),
     });
   }
 

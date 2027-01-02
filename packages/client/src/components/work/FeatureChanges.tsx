@@ -42,7 +42,8 @@ export function ChangesAsked({
   onDismiss,
 }: {
   changes: Changes | null;
-  onDismiss: () => Promise<ReviewResult>;
+  /** Left out while the feature is only shown (BUG-157): then there is no Dismiss. */
+  onDismiss?: () => Promise<ReviewResult>;
 }) {
   const action = useAction();
   if (!changes) return null;
@@ -62,9 +63,11 @@ export function ChangesAsked({
         <span className="rv-asked-badge" role="status">
           {CHANGES_COPY.asked}
         </span>
-        <Button size="sm" disabled={action.busy} onClick={() => void action.run(onDismiss)}>
-          {CHANGES_COPY.dismiss}
-        </Button>
+        {onDismiss && (
+          <Button size="sm" disabled={action.busy} onClick={() => void action.run(onDismiss)}>
+            {CHANGES_COPY.dismiss}
+          </Button>
+        )}
       </h3>
       <ul className="rv-asked-list">
         {noteKeys(changes.asked).map(({ note, key }) => (

@@ -3,10 +3,9 @@
  * the folder is missing (BUG-126), or it was emptied (BUG-142). The feature is then as its branch has it, and a story
  * that would merge into it on its own waits.
  */
-import { resolve } from "node:path";
 import { CARDS_DIR, idFromFileName, parseCard, type Card } from "@featra/work-format";
 import { locationKey } from "./collect.ts";
-import { FolderMissing, isMissing } from "./folder-missing.ts";
+import { filesMissing, FolderMissing, isMissing } from "./folder-missing.ts";
 import { FolderWait } from "./merge-route.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -55,12 +54,7 @@ export const stillBuilt = (scan: Scan, { id, card }: WithoutCard): boolean =>
 
 /** What a story's own merge into the feature of `found` waits for. The words an agent gets ask the user. */
 export function featureFolderWait({ folder, repo, id, path, card }: WithoutCard): FolderWait {
-  const at = resolve(folder);
-  const lost = `The folder ${at} is missing files from its last commit`;
-  const files = `${lost}, such as ${path}.`;
-  const wait = isMissing(folder)
-    ? new FolderMissing(folder, repo)
-    : new FolderWait(`${files} Put them back.`, `${files} Ask the user to put them back.`, `${lost}. Trying again.`);
+  const wait = isMissing(folder) ? new FolderMissing(folder, repo) : filesMissing(folder, path);
   if (card) return wait;
   const broken = `${id}'s card in it, ${path}, can't be read either`;
   const { message, forAgent, retrying } = wait;

@@ -1,5 +1,6 @@
 import { runProgress, UAT_COPY, uatLabel, type FeatureUat } from "@featra/work-format/uat";
 import type { WorkList } from "@featra/work-format/work-list";
+import { UNREAD_COPY } from "../../work-list.ts";
 import { Button } from "../controls/Button.tsx";
 import { ViewIcon } from "../icons.tsx";
 import { Page, PageEmpty, PageHeader } from "../Page.tsx";
@@ -41,7 +42,8 @@ function Feature({ feature, onRun }: { feature: UatFeature; onRun: (feature: str
         <span className="uat-title">{feature.title}</span>
       </div>
       <p className="meta uat-status">{statusLine(feature.uat)}</p>
-      <UatStuck id={feature.id} status={status} />
+      {feature.unread && <p className="meta">{UNREAD_COPY.why[feature.unread]}</p>}
+      <UatStuck id={feature.id} status={status} closed={feature.unread !== undefined} />
       <div className="uat-actions">
         <Button onClick={() => onRun(feature.id)}>{UAT_COPY.openRun}</Button>
         {nav && <Button onClick={() => nav.openCard(feature.id)}>{UAT_COPY.openCard}</Button>}

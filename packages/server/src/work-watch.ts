@@ -2,21 +2,22 @@
  * Keeps each watched project's Work list current (ADR 0016). File-system watches on every working tree's `.featra`
  * and on git's refs and worktree list trigger a rescan, debounced and one at a time; listeners hear only lists that
  * changed. A rescan reuses what git said last time unless a git target fired, so a card edit runs no git. Featra's own
- * moves in the repository (own-commits.ts, BUG-61) count as a git target firing, as a watcher can hear them late. Watches are shared per folder and end when the last listener
- * stops. A scan that fails, or reads a card a writer has just emptied, is tried once more when that settles; one that
- * fails again keeps the last good list, with the problem (BUG-24, BUG-25). One that failed on a broken worktree
- * registration has waited for it already, so it isn't tried again at once (BUG-111).
+ * moves in the repository (own-commits.ts, BUG-61) count as a git target firing, as a watcher can hear them late.
+ * Watches are shared per folder and end when the last listener stops. What a scan catches mid-change is looked at again
+ * before anyone hears it (work-watch-settled.ts); one that keeps failing leaves the last good list, with the problem
+ * (BUG-25).
  */
 import { watch } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
-import { copyKey, EMPTY_WORK_LIST, errorMessage, type WorkList } from "@featra/work-format";
+import { EMPTY_WORK_LIST, errorMessage, type WorkList } from "@featra/work-format";
 import { ProjectUnread } from "./api-error.ts";
 import { brokenRegistration } from "./git-run.ts";
 import { onOwnCommit } from "./own-commits.ts";
 import { plainError } from "./plain-error.ts";
 import { timed } from "./slow-log.ts";
 import type { Scan, Scanner } from "./work-scan.ts";
+import { newlyAbsent, settled, type Look } from "./work-watch-settled.ts";
 import { RECURSIVE, targetsOf, watchTargets, type WatchFolder, type WatchSet } from "./work-watch-targets.ts";
 
 export type WorkListener = (list: WorkList) => void;
@@ -72,29 +73,9 @@ export const scanName = (withGit: boolean) => `Work scan ${withGit ? "with" : "w
 type ScanListener = (scan: Scan | null, list: WorkList) => void;
 
 /** What one scan of a watch gave: on a failure, the last good scan and its list with the problem. */
-interface Outcome {
-  scan: Scan | null;
+interface Outcome extends Look {
   list: WorkList;
-  /** What the scan failed with; null when it didn't. */
-  failed: { err: unknown } | null;
 }
-
-/** The working-tree cards `scan` couldn't read or parse, each with what it read. */
-const unreadable = (scan: Scan | null) =>
-  new Set(
-    scan?.collected.copies
-      .filter((c) => c.workingTree && !c.card)
-      .map((c) => `${copyKey(c.location, c.path)}\0${c.text}`),
-  );
-
-/**
- * Whether `scan` read a working-tree card it couldn't read or parse that `before` read fine, as when a writer has
- * emptied it to write the new text (BUG-24). A card broken the same way as before is settled: it is a problem.
- */
-const unsettled = (scan: Scan | null, before: Scan | null) => {
-  const was = unreadable(before);
-  return [...unreadable(scan)].some((c) => !was.has(c));
-};
 
 interface Entry extends WatchSet {
   dir: string;
@@ -104,7 +85,7 @@ interface Entry extends WatchSet {
   pending: Promise<Outcome> | null;
   timer: ReturnType<typeof setTimeout> | undefined;
   closed: boolean;
-  /** The last scan, whose git state the next rescan reuses unless `gitChanged`. */
+  /** The last settled scan, whose git state the next rescan reuses unless `gitChanged`. */
   last: Scan | null;
   /** The repository's shared git folder, as soon as a scan finds it: what Featra's own moves name it by. */
   common: string | null;
@@ -136,10 +117,10 @@ export function createWorkWatches(
     }
   });
 
-  /** One scan. One that fails keeps the last good scan and list, with the problem added (BUG-25). */
-  const attempt = async (e: Entry): Promise<Outcome> => {
+  /** One scan, by git as `known` has it. One that fails gives the last good scan and list, with the problem (BUG-25). */
+  const attempt = async (e: Entry, known: Scan | null): Promise<Outcome> => {
     // Taken before the scan: a git event while it runs marks the next one.
-    const reuse = e.gitChanged ? undefined : e.last?.collected.git;
+    const reuse = e.gitChanged ? undefined : known?.collected.git;
     e.gitChanged = false;
     try {
       const scan = await timed(log, scanName(reuse === undefined), () =>
@@ -148,7 +129,6 @@ export function createWorkWatches(
           return watchGit(e, paths.common, reuse !== undefined);
         }),
       );
-      e.last = scan;
       return { scan, list: scan?.list ?? EMPTY_WORK_LIST, failed: null };
     } catch (err) {
       e.gitChanged = true;
@@ -165,15 +145,25 @@ export function createWorkWatches(
     // A scan queued before the watch ended would start after the scanner closed and reopen its index (BUG-6).
     if (e.closed) return { scan: e.last, list: e.last?.list ?? EMPTY_WORK_LIST, failed: null };
     const before = e.last;
-    let out = await attempt(e);
-    // A scan that failed, or read a card a writer outside Featra had emptied, is likely caught mid-change (a merge
-    // rewriting git's config, an editor saving): it is looked at once more when that settles, before anyone hears it.
-    const again = out.failed ? !brokenRegistration(out.failed.err) : unsettled(out.scan, before);
-    if (again && !e.closed) {
-      await pause(SETTLE_MS);
-      if (!e.closed) out = await attempt(e);
-    }
+    const out = await settled<Outcome>(before, {
+      look: (known) => attempt(e, known),
+      askGit: () => {
+        e.gitChanged = true;
+      },
+      wait: async () => {
+        if (!e.closed) await pause(SETTLE_MS);
+        return !e.closed;
+      },
+      // One that failed on a broken worktree registration has waited for it already (BUG-111).
+      passing: (err) => !brokenRegistration(err),
+    });
+    // Ended meanwhile: what it read may not have settled, so nothing is kept or said of it.
     if (e.closed) return out;
+    if (!out.failed) {
+      e.last = out.scan;
+      for (const folder of newlyAbsent(out.scan, before))
+        log(`The worktree folder ${folder} is missing, though git lists it: its cards are shown from its last commit.`);
+    }
     // An edit between the scan's read and a new watcher starting was heard by nobody: look once more (BUG-12).
     if (await rewatch(e, targetsOf(e.dir, e.last))) trigger(e);
     if (e.closed) return out;

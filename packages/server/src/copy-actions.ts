@@ -94,8 +94,9 @@ export function createCopyActions(deps: CopyActionDeps) {
     const ownerCopy = scan.resolution.cards.find(
       (c) => c.card.id === stale.cardId && sameLocation(c.shownFrom, stale.owner),
     );
-    // An owner file that can't be read may be mid-write (BUG-24): writing over it would lose that write.
-    if (scan.resolution.cards.some((c) => c.card.id === stale.cardId && c.ownerUnread)) return UNREAD;
+    // An owner file that can't be read may be mid-write (BUG-24): writing over it would lose that write. One whose
+    // worktree has lost its cards would be written into a folder on its way out (BUG-157).
+    if (scan.shown.cards.some((c) => c.card.id === stale.cardId && c.ownerUnread)) return UNREAD;
     let base: Card | null = null;
     const committed = scan.collected.headTexts.get(key);
     try {

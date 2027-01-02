@@ -202,7 +202,7 @@ export function CardPane({
             <p className="meta">{MERGE_COPY.nextStep(view.mergedNext, view.evidence.accepted)}</p>
           )}
           {/* Where the feature stands at UAT, and its run (STORY-93). */}
-          {view.uat && <CardUat id={id} uat={view.uat} />}
+          {view.uat && <CardUat id={id} uat={view.uat} closed={view.unread} />}
           <p className="meta">{view.readOnly ?? CARD_COPY.owner(view.owner)}</p>
           <CardStageActions
             work={work}
@@ -263,7 +263,8 @@ export function CardPane({
           <StoryChecks
             checks={view.checks}
             // A feature's checks and a bug's run on its branch wherever it is (STORY-100), so a read-only card offers them.
-            readOnly={readOnly && !feature && view.type !== "bug"}
+            // Not one only shown, whose folder is missing (BUG-157).
+            readOnly={view.unread === true || (readOnly && !feature && view.type !== "bug")}
             onRerun={() => (feature ? work.rerunFeatureChecks(dir, id) : work.rerunChecks(dir, id))}
             action={gapRun.checks}
             offer={!offers.has("run-checks")}

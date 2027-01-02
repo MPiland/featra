@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react";
-import { canResume, isStartable } from "@featra/work-format";
+import { isStartable } from "@featra/work-format";
 import type { StoryRow } from "@featra/work-format/work-list";
 import type { AcceptActions, StartStoryResult } from "../../card-pane.ts";
+import { rowResumable } from "../../row-resumable.ts";
 import { WORK_COPY } from "../../work-list.ts";
 import type { HoldAction } from "./HoldStory.tsx";
 import type { MergeAction } from "./MergeStory.tsx";
@@ -61,20 +62,20 @@ export function StoryAgent({ id, part }: { id: string; part?: "start" | "agent" 
   if (!row) return null;
   const { story, featureActive } = row;
 
+  // Stop stays on a card only shown (BUG-157): it ends the agent, which needs nothing of the folder that is missing.
   const stop = (
     <StoryStop
       id={id}
       state={{
         stopped: story.stopped,
-        // A merged story's session is history: nothing resumes it (STORY-12).
-        resumable: !story.merged && canResume(story.stopped, agents.stalled(id), story.tone),
+        resumable: rowResumable(story, agents.stalled(id)),
         active: agents.working(id),
       }}
       actions={agents.stops}
     />
   );
   const queued = agents.queued(id);
-  const starts = !queued && featureActive && isStartable(story.stage);
+  const starts = !queued && featureActive && !story.unread && isStartable(story.stage);
   if (part === (starts ? "agent" : "start")) return null;
   if (queued) {
     return (
@@ -102,7 +103,8 @@ export function StoryAgent({ id, part }: { id: string; part?: "start" | "agent" 
       </span>
     );
   }
-  if (!story.agent) return null;
+  // One whose folder went before it was committed names no agent, and can be at work all the same.
+  if (!story.agent) return agents.working(id) ? <span className="story-agent meta">{stop}</span> : null;
   return (
     <span className="story-agent meta">
       {/* Only the name gives way when the row runs short; its Session and Stop stay whole and clickable. */}

@@ -169,7 +169,55 @@ six scans in a row, two of them with git, and missed the e2e tests' 5 s: 5.2–8
   had not delivered yet. A commit that lands as a scan starts a new worktree's `.featra` watcher lost its `refs/heads`
   event that way, and the list kept the old commit, so a proven story never merged on its own. There, a scan that
   starts a recursive watcher marks git as changed, and the rescan after it asks git. Windows and Linux keep the
-  disk-only rescan.
+  disk-only rescan. Every watcher there is on that stream, also one that isn't recursive, and ending one restarts it
+  too. So there a scan that starts or ends any watcher is followed by one that asks git (amended 2027-01-01, BUG-157).
+  A scan that finds the same folders starts and ends none, so that ends by itself.
+
+**A worktree without its folder (added 2027-01-01, BUG-157).** Another program can remove a worktree between a scan's
+read of git and its read of the folder, and the system can lose the report of it. Git also deletes the files first and
+forgets the worktree last, seconds later in a large one. The scan then took the folder's cards as deleted by their owner
+and hid every copy, and a rescan went by git's old answer, so a feature stayed away until the next change in git. Now:
+
+- A look that misses a worktree's folder, or a card that the folder's last commit has, is followed by another after 50
+  ms, with git asked again, before anyone hears it (`work-watch-settled.ts`). That goes on until a look misses nothing
+  that no look before it missed: each folder and card is new once, so it ends, and git was always asked after the last
+  one went. What the last settled scan missed too isn't new, so a folder that stays missing, as on a drive that isn't
+  connected, has git asked once. There is no time limit: 12 worktrees removed one after another held the list for 7 s,
+  while the older list stayed on screen. A look that fails is tried once more; if that fails too, the last settled list
+  stays, with the problem.
+- A worktree whose folder has none of the cards its last commit has is on its way out, or its folder is missing: its
+  owner didn't delete them all (`Collected.lost`). The user sees those cards from that commit (`Scan.shown`) until git
+  forgets the worktree or the files are back. One card missing among others was deleted, and goes at once, as does one
+  deleted in a commit. The project's own folder doesn't count, as it is open.
+- Those cards aren't in `Scan.resolution`, so nothing that writes cards takes them for the owner's. What acts still
+  knows that they have an owner whose copy can't be read: it refuses with that folder's message and never acts on an
+  older copy, such as the plan's.
+- They are `ownerUnread`, as a card whose file can't be read (BUG-24). Such a card keeps all it says, and only its
+  offers go: its UAT, checks, PR, design review, proof notes and diffs stay, in the lists, the UAT view, an open run and
+  an open review screen, which say why nothing can be done. `buildCardView` and `buildWorkList` leave the offers out in
+  one place.
+- A story or bug that is only shown still counts for its feature: as unfinished, whatever its last commit says, since
+  the folder can have had more. Approve, the merge to main, settling a PR merged on GitHub and the Tester's start all
+  wait for it, and name the folder. The cards to ask whether a feature is finished come from one place, `countedCards`.
+  It is not counted as unfinished only when git is certain that it ended: its last commit says Cancelled; or the copy on
+  the branch it merges into (its feature's, or the base) is Done, has all the history of that last commit, and is merged
+  or was Done there too. So a merged story whose folder is away holds nothing up, and one whose card was changed by a
+  commit after the merge does.
+- Limit: that goes by the card alone. When the last commit of its card says In Progress, the feature has the story
+  merged, and a later commit has only code, Approve goes on, where with the folder there it is refused. The branch's
+  last commit isn't compared, as after a squash merge it is never in the feature and would hold up every such story.
+- The card names the folder and the two ways on, or, when the folder is there without its files, says to put them back.
+  The feature's row says "Folder missing" or "Files missing".
+- Stop is no such offer: an agent that still runs can be stopped while its folder is missing or its card is broken. The
+  card can't be marked Stopped then, and the answer says so. Resume and Start wait for the folder.
+- The log names a worktree's folder that is missing once that has settled, once.
+- **Limits.** A scan keeps no memory of files it saw before. So when a card was deleted from the folder without a
+  commit, and the whole folder then goes missing, that card is shown again, as last committed. Edits not committed
+  aren't shown then either. And when every card of a branch is deleted without a commit, as the only one it has, they
+  stay, only shown, until that is committed. The same goes for renaming every card in a worktree at once: until that is
+  committed, the row says "Files missing".
+- **Limit.** The stream on macOS is shared by every open project, and only the project whose watchers changed asks git
+  again. Having all of them ask would read git in every project each time one opens.
 
 So a first answer at start waits for the scan running and one more, which reuses git, when no git target fires during
 the first scan. A git event then, or a scan that fails or reads a card mid-write and is tried again when that settles
@@ -188,7 +236,8 @@ A **push** is `{ event, watch, data }`, with no `id`, so it can't be mistaken fo
 `work.list`, whose `data` is the new `WorkList`. Pushes stop on `work.unwatch` or when the socket closes, and are held
 back while the folder is not in the open-project list. A `work.unwatch` that comes before the watch's answer ends the
 watch as it answers (amended 2026-11-25, BUG-44); it used to find nothing, and the watch was kept. One for a request
-not in flight is ignored, and one for a watch that fails is forgotten when it answers. A stale copy's `key` is `<location>|<path>`, built by `copyKey`.
+not in flight is ignored, and one for a watch that fails is forgotten when it answers. A stale copy's
+`key` is `<location>|<path>`, built by `copyKey`.
 
 **Client.** `ServerClient.watch` registers the watch id before sending, so a push that beats the answer is routed. When
 the socket drops, the listener keeps the last list with the reason, and the watch starts again on a new connection

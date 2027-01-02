@@ -50,12 +50,15 @@ import type { BugFiling } from "./bug-filing.ts";
 import { ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { countedCards } from "./counted-cards.ts";
 import { leadOf, mustLead } from "./feature-lead.ts";
 import { commitFeature, lookAt, type FeatureLook } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
+import { waitFor } from "./owned-card.ts";
 import { sendThenRecord, type SendBackResult } from "./send-then-record.ts";
 import { NO_SHOTS, type UatAnnotations } from "./uat-annotations.ts";
 import { feedbackRouted, writeFeedbackChange } from "./uat-feedback-route.ts";
+import { notAtUat } from "./uat-seen.ts";
 import type { Scan } from "./work-scan.ts";
 
 export interface UatBackDeps {
@@ -88,8 +91,9 @@ export function createUatBack(deps: UatBackDeps) {
 
   /** Feature `id` in progress with its UAT begun, read fresh; refused otherwise. */
   async function look(dir: string, id: string): Promise<FeatureLook> {
-    const found = await lookAt(git, await read(dir), id);
-    if (!found || !uatStatusOf(found.card)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
+    const scan = await read(dir);
+    const found = await lookAt(git, scan, id);
+    if (!found || !uatStatusOf(found.card)) throw notAtUat(scan, id);
     return found;
   }
 
@@ -124,7 +128,8 @@ export function createUatBack(deps: UatBackDeps) {
       const owned = ownedIn(found.scan, story);
       const card = owned?.owned.card;
       const refused = reopenRefusal(card, story, id);
-      if (refused || !owned || !card) throw new ApiError(refused ?? UAT_MESSAGES.notStory(story, id));
+      if (refused || !owned || !card)
+        throw waitFor(found.scan, story) ?? new ApiError(refused ?? UAT_MESSAGES.notStory(story, id));
       const owner = owned.owned.owner;
       if (owner.kind !== "feature" || owner.branch !== found.branch)
         throw new ApiError(UAT_BACK_MESSAGES.inWork(story));
@@ -149,11 +154,10 @@ export function createUatBack(deps: UatBackDeps) {
     if (!bugs) throw new ApiError(UAT_BACK_MESSAGES.noBugs);
     const report = failureBug(failure, input.title);
     // A route that filed the bug and failed before recording it is tried again: it finds that bug, not a second one.
-    const before = found.scan.resolution.cards.find(
-      ({ card: c }) =>
-        c.type === "bug" && c.parent === id && c.title === report.title && c.description === report.description,
+    const before = countedCards(found.scan).find(
+      (c) => c.type === "bug" && c.parent === id && c.title === report.title && c.description === report.description,
     );
-    const bug = before?.card.id ?? (await bugs.file(dir, report, `feature:${id}`, draftAuthor(lead))).id;
+    const bug = before?.id ?? (await bugs.file(dir, report, `feature:${id}`, draftAuthor(lead))).id;
     await change(dir, id, (f) => withFailureRouted(f.card, scenario, bug), `UAT failure sent to ${bug}`);
     return bug;
   }
@@ -280,8 +284,7 @@ export function createUatBack(deps: UatBackDeps) {
         dir,
         id,
         (found) => {
-          const cards = found.scan.resolution.cards.map((c) => c.card);
-          if (!atUat(found.card, cards, found.config)) return UAT_MESSAGES.notWaiting(id);
+          if (!atUat(found.card, countedCards(found.scan), found.config)) throw notAtUat(found.scan, id);
           const tester = chats.list(dir).find((c) => c.id === chat);
           if (tester?.role.id !== TESTER_ROLE || tester.card !== id) return UAT_MESSAGES.notTester;
           const next = withFollowUp(found.card, input.scenarios, draftAuthor(chat), at());

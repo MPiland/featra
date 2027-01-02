@@ -20,7 +20,7 @@ import {
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { writeAtomic } from "./card-actions.ts";
-import { createCardLane, createExclusive, isCollision, type CardLane } from "./card-lane.ts";
+import { createCardLane, createExclusive, isCollision, takenIds, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
 import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
@@ -107,7 +107,7 @@ export function createDraftWriter(deps: DraftWriterDeps): DraftWriter {
     const main = scan.collected.roots.get(locationKey(MAIN));
     if (!main) throw new ApiError(DRAFT_MESSAGES.noMain);
     const cards = scan.resolution.cards;
-    const taken: string[] = [];
+    const taken = takenIds(scan.collected);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const plan = planDraft(input, {
         cards: cards.map((c) => c.card),

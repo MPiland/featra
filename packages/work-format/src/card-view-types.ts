@@ -163,6 +163,8 @@ export interface CardView {
   uat?: FeatureUat;
   /** Why the card can't be edited here, or null when it can. */
   readOnly: string | null;
+  /** True when the copy shown isn't its owner's as it is now (BUG-157): it offers nothing. Absent otherwise. */
+  unread?: true;
 }
 
 /** How an epic's or feature's status reads. */
@@ -278,6 +280,7 @@ export function normalizeCardView(raw: unknown): CardView | null {
     ...(raw.acceptOnBranch === true ? { acceptOnBranch: true as const } : {}),
     ...(raw.moveOnBranch === true ? { moveOnBranch: true as const } : {}),
     ...mergedNextOf(raw.mergedNext),
+    ...(raw.unread === true ? { unread: true as const } : {}),
     ...(raw.startable === true ? { startable: true as const } : {}),
     ...(raw.mergeable === true ? { mergeable: true as const } : {}),
     ...(raw.abandonable === true ? { abandonable: true as const } : {}),

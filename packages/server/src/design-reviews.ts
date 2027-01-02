@@ -105,7 +105,8 @@ export function createDesignReviews({
 
     /** Adds where story `view`'s design review stands to its card, and whether its Dev Lead chat is gone. */
     decorate(dir: string, scanned: Scan | null, view: CardView | null): CardView | null {
-      const card = view?.type === "story" ? ownedIn(scanned, view.id)?.owned.card : undefined;
+      const shown = view?.type === "story" ? scanned?.shown.cards.find((c) => c.card.id === view.id) : undefined;
+      const card = shown?.card;
       const state = card && scanned ? designReviewState(card, scanned.collected.config) : null;
       if (!view || !state) return view;
       const gone = state.status !== "cleared" && leadGone(dir, view.id);

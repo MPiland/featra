@@ -76,6 +76,9 @@ export const WORK_COPY = {
   review: "Review",
   reviewDraft: "Review draft",
   reviewDraftOf: (id: string) => `Review draft ${id}`,
+  /** On a feature whose worktree's folder, or the files in it, is missing (BUG-157); its card says which, and what to do. */
+  folderMissing: "Folder missing",
+  filesMissing: "Files missing",
   openFeature: "Open",
   openFeatureOf: (id: string) => `Open ${id}`,
   start: "Start",
@@ -92,6 +95,16 @@ export const WORK_COPY = {
   epic: "epic",
   bug: "Bug",
   showStories: (title: string) => `Show stories of ${title}`,
+} as const;
+
+/** Why a feature is only shown, as its own card can't be read (BUG-157), where that card isn't in view. */
+export const UNREAD_COPY = {
+  why: {
+    folder: "Its folder is missing.",
+    files: "Its folder is missing its cards.",
+    card: "Its card can't be read.",
+  },
+  next: "Open the card to see what to do.",
 } as const;
 
 /** The feature progress pane's words (STORY-24). */

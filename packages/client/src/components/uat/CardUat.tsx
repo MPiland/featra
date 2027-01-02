@@ -4,9 +4,9 @@ import { UatStuck } from "./UatStuck.tsx";
 
 /**
  * A feature card's UAT line (STORY-93): where it stands, or once every scenario passed how its merge does (STORY-94),
- * and the link to its run; and why no Tester is writing.
+ * and the link to its run; and why no Tester is writing, with no way to retry on a card only shown (`closed`, BUG-157).
  */
-export function CardUat({ id, uat }: { id: string; uat: FeatureUat }) {
+export function CardUat({ id, uat, closed }: { id: string; uat: FeatureUat; closed?: boolean }) {
   const nav = useUatNav();
   return (
     <>
@@ -18,7 +18,7 @@ export function CardUat({ id, uat }: { id: string; uat: FeatureUat }) {
           </button>
         )}
       </p>
-      <UatStuck id={id} status={uat.status} />
+      <UatStuck id={id} status={uat.status} closed={closed} />
     </>
   );
 }

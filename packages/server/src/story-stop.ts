@@ -4,10 +4,10 @@
  * never started, just leaves the queue. Resume checks everything first, clears the mark, then sends the session's next
  * turn in the same provider session; it also goes on in an In Progress session whose last turn did not finish. The card
  * is written first and the lane is not held across the interrupt, so a failure never leaves a running agent with no
- * Resume. But the user doesn't wait for a slow card: when it isn't marked within a second, or the project can't be read,
- * Stop ends the turn first, and says so when the card then can't be marked (BUG-115). Without the mark there is no
- * Resume, so such a session goes on with a message. The user's own action, with no confirmation, so it works from any
- * client.
+ * Resume. But the user doesn't wait for a slow card: when it isn't marked within a second, or the project, the story's
+ * folder or its card can't be read, Stop ends the turn first, and says so when the card then can't be marked (BUG-115).
+ * Without the mark there is no Resume, so such a session goes on with a message. The user's own action, with no
+ * confirmation, so it works from any client.
  */
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -25,10 +25,11 @@ import {
   type Card,
   type StoryTurn,
 } from "@featra/work-format";
-import { ApiError, ProjectUnread } from "./api-error.ts";
+import { ApiError, CardUnread, ProjectUnread } from "./api-error.ts";
 import { writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { FolderWait } from "./merge-route.ts";
 import { plainError } from "./plain-error.ts";
 import { storyCardIn } from "./story-card.ts";
 import type { Scan } from "./work-scan.ts";
@@ -97,8 +98,8 @@ export function createStoryStop({
    */
   const mark = (dir: string, id: string, change: (card: Card) => Card, { writing, written }: Partial<Marking> = {}) =>
     lane.exclusive(async () => {
-      const { card, file } = await cardOf(dir, id);
-      if (!card || !file) throw new ApiError(STOP_MESSAGES.gone);
+      const { card, file, wait } = await cardOf(dir, id);
+      if (!card || !file) throw wait ?? new ApiError(STOP_MESSAGES.gone);
       await mkdir(dirname(file), { recursive: true });
       writing?.();
       await writeAtomic(file, serializeCard(change(card)));
@@ -137,7 +138,8 @@ export function createStoryStop({
 
   /** Marks the card for this Stop, on what the card says now: Stopped, or that the story left the queue. */
   async function markStopped(dir: string, id: string, turn: ReturnType<typeof turnEnd>, marking: Marking) {
-    const { card, file, tone } = await cardOf(dir, id);
+    const { card, file, tone, wait } = await cardOf(dir, id);
+    if (wait) throw wait;
     const chat = chats.storySession(dir, id);
     const at = turnOf(dir, chat);
     // A story still waiting for a slot has no agent: it leaves the queue, and its card keeps its stage, unmarked.
@@ -213,8 +215,8 @@ export function createStoryStop({
       await turn.now()?.done;
       return null;
     } catch (err) {
-      // The project can't be read, so there is no card to mark: the turn is ended all the same.
-      if (err instanceof ProjectUnread) endUnmarked();
+      // The project, the story's folder or its card can't be read, so none can be marked: the turn is ended all the same.
+      if ([ProjectUnread, FolderWait, CardUnread].some((unread) => err instanceof unread)) endUnmarked();
       const ended = turn.now();
       if (ended === null) throw err;
       await ended.done;

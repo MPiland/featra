@@ -61,7 +61,7 @@ const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
 /** Whether `view` has something the pane can serve: a story's own unmerged worktree, or a feature in progress. */
 export function servable(dir: string, scanned: Scan | null, view: CardView): boolean {
   const found = ownedIn(scanned, view.id);
-  if (!found) return false;
+  if (!found || view.unread) return false;
   if (view.type === "story") return Boolean(found.root && !samePath(found.root, dir) && !view.merged);
   return view.type === "feature" && found.owned.owner.kind === "feature";
 }

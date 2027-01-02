@@ -92,7 +92,7 @@ export async function aheadNote(
 }
 
 /** The branch story `card` merges into: its feature's, while that isn't merged itself; null when there is none. */
-export function featureBranchOf(scan: Scan | null, card: Card | undefined): string | null {
+export function featureBranchOf(scan: Pick<Scan, "collected"> | null, card: Card | undefined): string | null {
   const feature = card?.parent ? scan?.collected.state.features[card.parent] : undefined;
   return feature && !feature.merged ? feature.branch : null;
 }

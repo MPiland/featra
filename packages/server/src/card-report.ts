@@ -29,6 +29,7 @@ import { ApiError } from "./api-error.ts";
 import { cardViewIn, fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { evidenceOnDisk } from "./evidence-disk.ts";
+import { waitFor } from "./owned-card.ts";
 import { plainError } from "./plain-error.ts";
 import { samePath } from "./same-path.ts";
 import type { DesignReviews } from "./design-reviews.ts";
@@ -93,9 +94,11 @@ export async function reportCard(
     scan?.resolution.cards.map((c) => c.card) ?? [],
   );
   // The card mostly isn't shown while its own copy is away, so whose it is can't be told: this is said then too (BUG-107).
-  const away = scan?.away.get(id);
-  if (away !== undefined && (denied === null || denied === REPORT_MESSAGES.gone))
-    throw new ApiError(REPORT_MESSAGES.folderMissing(id, away));
+  const wait = waitFor(scan, id);
+  if (wait && (denied === null || denied === REPORT_MESSAGES.gone)) {
+    const away = scan?.away.get(id);
+    throw new ApiError(away === undefined ? wait.forAgent : REPORT_MESSAGES.folderMissing(id, away));
+  }
   if (denied !== null) throw new ApiError(denied);
   const found = ownedIn(scan, id);
   if (!scan || !found) throw new ApiError(REPORT_MESSAGES.gone);

@@ -6,6 +6,7 @@
 import { draftedBy, notLeadOf } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { countedCards } from "./counted-cards.ts";
 import type { FeatureLook } from "./feature-look.ts";
 
 export function leadOf(
@@ -16,7 +17,9 @@ export function leadOf(
   const drafted = draftedBy(look.card);
   if (drafted) return drafted;
   const stories = new Set(
-    look.scan.resolution.cards.filter(({ card }) => card.parent === look.card.id).map(({ card }) => card.id),
+    countedCards(look.scan)
+      .filter((c) => c.parent === look.card.id)
+      .map((c) => c.id),
   );
   return chats.list(dir).find((c) => c.story && stories.has(c.story.id) && c.story.parent)?.story?.parent ?? null;
 }

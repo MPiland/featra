@@ -4,6 +4,7 @@
  */
 import { acceptedFeature, finishedFeature, type FeatureMergeFacts } from "@featra/work-format";
 import { locationKey } from "./collect.ts";
+import { countedCards } from "./counted-cards.ts";
 import { acceptRefusal } from "./feature-accept.ts";
 import type { ByHand } from "./feature-by-hand.ts";
 import type { Landing } from "./feature-landing.ts";
@@ -22,7 +23,7 @@ export interface Seen {
 export function seenOf(scan: Scan | null): { minutes: number; base: string | null; features: Seen[] } {
   if (!scan) return { minutes: 2, base: null, features: [] };
   const { heads, state, config } = scan.collected;
-  const cards = scan.resolution.cards.map((c) => c.card);
+  const cards = countedCards(scan);
   const features = cards.flatMap((card) => {
     const branch = state.features[card.id]?.branch;
     if (!branch || !finishedFeature(card, cards, config)) return [];

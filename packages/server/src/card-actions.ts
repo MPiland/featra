@@ -24,7 +24,7 @@ import { writeAtomic } from "./atomic-write.ts";
 import { createCardLane, type CardLane } from "./card-lane.ts";
 import { ApiError } from "./api-error.ts";
 import { createMergedMove, type MergedMoveDeps } from "./merged-move.ts";
-import { awayFor, fileIn, ownedIn, type Found } from "./owned-card.ts";
+import { awayFor, fileIn, ownedIn, rootOf, type Found } from "./owned-card.ts";
 import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -50,15 +50,22 @@ export interface CardActionDeps extends Omit<MergedMoveDeps, "now"> {
   prState?: (dir: string, id: string) => CardPr | undefined;
 }
 
-const contextOf = (scan: Scan): CardEditContext => ({
+const contextOf = (scan: Scan, { cards } = scan.resolution): CardEditContext => ({
   config: scan.collected.config,
-  cards: scan.resolution.cards.map((c) => c.card),
+  cards: cards.map((c) => c.card),
 });
 
-/** The pane's view of card `id` in `scan`, or null when there is no such card. */
+/**
+ * The pane's view of card `id` in `scan`, or null when there is no such card. That of a worktree that has lost its cards
+ * is only shown, and says so: it names the folder and what to do about it (BUG-157).
+ */
 export function cardViewIn(scan: Scan | null, id: string, checks?: CardChecks, prState?: CardPr): CardView | null {
-  const found = ownedIn(scan, id);
-  return scan && found ? buildCardView(found.owned, found.root !== null, contextOf(scan), checks, prState) : null;
+  const owned = scan?.shown.cards.find((c) => c.card.id === id);
+  if (!scan || !owned) return null;
+  // What a card offers goes by the cards Featra acts on; what an unread one only says, by those the user sees.
+  const context = contextOf(scan, owned.ownerUnread ? scan.shown : scan.resolution);
+  const view = buildCardView(owned, rootOf(scan, owned) !== null, context, checks, prState);
+  return owned.lost ? { ...view, readOnly: awayFor(scan, id) ?? view.readOnly } : view;
 }
 
 /**

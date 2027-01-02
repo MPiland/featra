@@ -54,9 +54,15 @@ export function holdRefusal(
   return null;
 }
 
-/** Whether story `owned` is held, when Hold applies to it (the toggle shows, pressed or not); undefined when it doesn't. */
+/**
+ * Whether story `owned` is held, when Hold applies to it (the toggle shows, pressed or not); undefined when it doesn't.
+ * A card only shown has no toggle, and still says that it is held (BUG-157).
+ */
 export function holdOf(owned: OwnedCard, config: ProjectConfig, writable: boolean): boolean | undefined {
-  return holdRefusal(owned, owned.card.id, config, writable) === null ? isHeld(owned.card) : undefined;
+  const { ownerUnread, ...read } = owned;
+  const held = isHeld(owned.card);
+  if (holdRefusal(read, owned.card.id, config, ownerUnread || writable) !== null) return undefined;
+  return ownerUnread && !held ? undefined : held;
 }
 
 /** The card held (`held`) or let go, with the history event; unchanged when it already is. */

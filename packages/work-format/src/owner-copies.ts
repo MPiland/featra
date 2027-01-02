@@ -20,7 +20,14 @@ export interface CardCopy {
   workingTree: boolean;
   /** True when the working-tree file differs from the worktree's HEAD, or HEAD has no such file. */
   edited: boolean;
+  /**
+   * From the last commit of a worktree that has lost its cards (BUG-157): its `folder` is missing, or only the `files`
+   * are, as git deletes those first when a worktree is removed.
+   */
+  lost?: LostAs;
 }
+
+export type LostAs = "folder" | "files";
 
 /** A card as shown: from its owner, or, when the owner has no copy, from the copy that has it. */
 export interface OwnedCard {
@@ -30,10 +37,13 @@ export interface OwnedCard {
   shownFrom: OwnerLocation;
   path: string;
   /**
-   * The owner has a file of this card that can't be read, likely mid-write (BUG-24): the copy shown is for display only.
-   * Nothing writes it, and observers keep the card's last real state.
+   * The owner has a file of this card that can't be read, likely mid-write (BUG-24), or its worktree has lost its cards,
+   * so its last commit's are shown (BUG-157): the copy is for display only. Nothing writes it, no action is offered on
+   * it, and observers keep the card's last real state.
    */
   ownerUnread?: true;
+  /** With `ownerUnread`: because the worktree has lost its cards, and whether its folder is there. */
+  lost?: LostAs;
 }
 
 /** An uncommitted edit to a copy that isn't the owner's: flagged, never merged on its own. */
@@ -102,13 +112,13 @@ export function resolveCopies(
   const problems: string[] = [];
   const byId = new Map<string, Parsed[]>();
   /** The copies that can't be read, by the card ID their file name gives. */
-  const unread = new Map<string, OwnerLocation[]>();
+  const unread = new Map<string, CardCopy[]>();
   const ordered = copies.toSorted((a, b) => rank(a.location) - rank(b.location) || a.path.localeCompare(b.path));
   for (const c of ordered) {
     const fileId = idFromFileName(c.path.split("/").at(-1) ?? "");
     if (!c.card) {
       if (c.workingTree) problems.push(`Can't read ${c.path} in ${locationLabel(c.location)}: ${c.error ?? ""}`);
-      if (fileId) unread.set(fileId, [...(unread.get(fileId) ?? []), c.location]);
+      if (fileId) unread.set(fileId, [...(unread.get(fileId) ?? []), c]);
       continue;
     }
     if (fileId && fileId !== c.card.id && c.workingTree) {
@@ -137,7 +147,9 @@ export function resolveCopies(
     const shown = own ?? group[0];
     if (!shown) continue;
     // An owner whose file can't be read is likely mid-write (BUG-24): the card shows from the copy nearest the work.
-    const ownerUnread = !own && (unread.get(id)?.some((l) => sameLocation(l, owner)) ?? false);
+    const broken = own ? undefined : unread.get(id)?.find((c) => sameLocation(c.location, owner));
+    const lost = (own ?? broken)?.lost;
+    const ownerUnread = lost !== undefined || broken !== undefined;
     if (!own) {
       const why = ownerUnread ? "can't be read in" : "isn't in";
       problems.push(`${id} ${why} its owner (${locationLabel(owner)}); showing ${locationLabel(shown.location)}.`);
@@ -148,6 +160,7 @@ export function resolveCopies(
       shownFrom: shown.location,
       path: shown.path,
       ...(ownerUnread ? { ownerUnread: true as const } : {}),
+      ...(lost ? { lost } : {}),
     });
     for (const c of group) {
       if (c === own || !c.workingTree || !c.edited) continue;

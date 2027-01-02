@@ -27,13 +27,19 @@ import {
 } from "@featra/work-format";
 import type { CardIndex } from "./card-index.ts";
 import type { FeatureReverts } from "./feature-reverted.ts";
+import { isMissing } from "./folder-missing.ts";
 import { besideRemovals, type KeptCards } from "./kept-cards.ts";
 import type { BranchInfo, RepoGit, RepoPaths, WorktreeInfo } from "./repo-git.ts";
+import { samePath } from "./same-path.ts";
 
 export interface Collected {
   paths: RepoPaths;
   config: ProjectConfig;
   copies: CardCopy[];
+  /**
+   * Which branch and worktree each card has. It goes by the cards that `lacking` names too, as a story may have only its
+   * card to say which worktree is its own: that owner then has no copy, and no older one is taken for it (BUG-157).
+   */
   state: BranchState;
   /** The working-tree folder of each checked-out location, by `copyKey(location, "")`. */
   roots: Map<string, string>;
@@ -45,6 +51,16 @@ export interface Collected {
   /** What HEAD has for each working-tree copy, by `copyKey(location, path)`; null when HEAD has no such file. */
   headTexts: Map<string, string | null>;
   problems: string[];
+  /** The cards, by `copyKey`, that each checked-out location's HEAD has and its folder doesn't. */
+  lacking: string[];
+  /**
+   * The worktrees, by `locationKey`, whose folder has none of the cards its HEAD has (BUG-157). Git deletes a removed
+   * worktree's files first and forgets it last, so it is on its way out, or its folder is `missing`: its owner didn't
+   * delete them all. One card missing among others was deleted.
+   */
+  lost: Map<string, { folder: string; missing: boolean }>;
+  /** `copies` with the cards of `lost` as those HEADs have them, which are only shown. */
+  shown: CardCopy[];
   /** What git said, for the next rescan to reuse. */
   git: GitState;
 }
@@ -200,6 +216,10 @@ async function collectBeside(
 
   const roots = new Map<string, string>();
   const headTexts = new Map<string, string | null>();
+  const lacking: string[] = [];
+  const lost: Collected["lost"] = new Map();
+  const absentCopies: CardCopy[] = [];
+  const lostCopies: CardCopy[] = [];
 
   const fromDisk = async (location: OwnerLocation, tree: WorktreeInfo, inHead: Map<string, string>) => {
     roots.set(locationKey(location), tree.path);
@@ -244,6 +264,18 @@ async function collectBeside(
       const path = `${CARDS_DIR}/${name}`;
       if (!out.some((c) => c.path === path)) out.push(fromTree(path, text));
     }
+    const absent = [...inHead].filter(([path]) => !out.some((c) => c.path === path));
+    lacking.push(...absent.map(([path]) => copyKey(location, path)));
+    // The project's own folder is open here, so it isn't on its way out.
+    const all = absent.length > 0 && absent.length === inHead.size && !samePath(tree.path, paths.top);
+    const missingFolder = all && isMissing(tree.path);
+    if (all) lost.set(locationKey(location), { folder: tree.path, missing: missingFolder });
+    for (const [path, text] of absent) {
+      const copy = parsed(location, path, text, false, false);
+      if (out.some((c) => c.card && c.card.id === copy.card?.id)) continue;
+      absentCopies.push(copy);
+      if (all) lostCopies.push({ ...copy, lost: missingFolder ? "folder" : "files" });
+    }
     return out;
   };
 
@@ -261,7 +293,8 @@ async function collectBeside(
     baseBranch: config.baseBranch,
     worktrees: git.trees.map((t) => ({ path: t.path, branch: t.branch })),
     branches: git.branches,
-    cardBranches: cardBranchesOf(copies),
+    cardBranches: cardBranchesOf([...copies, ...absentCopies]),
   });
-  return { paths, config, copies, state, roots, heads, headTexts, problems, git };
+  const shown = [...copies, ...lostCopies];
+  return { paths, config, copies, state, roots, heads, headTexts, problems, lacking, lost, shown, git };
 }

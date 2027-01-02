@@ -17,16 +17,24 @@ import { appendHistory, recordAcceptance, setPr, setStatus } from "./history.ts"
 import { GITHUB_NEEDS, type GithubNeed } from "./merge-route.ts";
 import { CANCELLED, type Card, type ProjectConfig } from "./types.ts";
 
+/**
+ * A card as it counts for its feature's end. `waits`: it can't be read now, so whatever it says it counts as unfinished,
+ * and why is told first (BUG-157).
+ */
+export type CountedCard = Card & { waits?: string };
+
 /** The stories and bugs under feature `id`. */
-const itemsOf = (id: string, cards: readonly Card[]) =>
+const itemsOf = (id: string, cards: readonly CountedCard[]) =>
   cards.filter((c) => (c.type === "story" || c.type === "bug") && c.parent === id);
 
 /**
  * Why feature `id` isn't finished: a story or bug under it isn't Done or Cancelled, or none is Done. Null once it is.
  * Approve and Merge to main both wait for it, first (ADR 0037).
  */
-export function featureItemsRefusal(id: string, cards: readonly Card[], config: ProjectConfig): string | null {
+export function featureItemsRefusal(id: string, cards: readonly CountedCard[], config: ProjectConfig): string | null {
   const items = itemsOf(id, cards);
+  const unread = items.find((c) => c.waits !== undefined);
+  if (unread) return unread.waits ?? null;
   const done = items.filter((c) => stageCategory(c.status, config) === "done");
   const open = items.filter((c) => c.status !== CANCELLED && stageCategory(c.status, config) !== "done");
   if (open.length > 0) return FEATURE_END_MESSAGES.unfinished(id, open.length);

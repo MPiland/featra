@@ -12,6 +12,7 @@ import {
 } from "@featra/work-format/uat";
 import type { FailNote, UatAnswer } from "../../uat.ts";
 import { scenarioKey } from "../../uat-annotations.ts";
+import { UNREAD_COPY } from "../../work-list.ts";
 import { Button } from "../controls/Button.tsx";
 import { CheckIcon, CircleIcon, CloseIcon, WarningIcon } from "../icons.tsx";
 import { Page, PageHeader } from "../Page.tsx";
@@ -72,6 +73,8 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
   const { feature, dir, preview, onBack } = props;
   const nav = useUatNav();
   const { status, scenarios, merge } = feature.uat;
+  // Only shown: the run stays as it is, and takes nothing (BUG-157).
+  const unread = feature.unread !== undefined;
   // The run going on: each scenario with its place among all of them, which the server names it by.
   const run = inRun(scenarios);
   const list = run.map(({ scenario }) => scenario);
@@ -137,9 +140,14 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
           </>
         }
       />
+      {feature.unread && (
+        <p className="meta" role="status">
+          {UNREAD_COPY.why[feature.unread]} {UNREAD_COPY.next}
+        </p>
+      )}
       {merge && <MergeNote merge={merge} />}
       {isUatStuck(status) ? (
-        <UatStuck id={feature.id} status={status} />
+        <UatStuck id={feature.id} status={status} closed={unread} />
       ) : !shown ? (
         <p className="meta">{UAT_COPY.noScenarios}</p>
       ) : (
@@ -170,12 +178,13 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
                 {error}
               </p>
             )}
-            <UatFailures id={feature.id} uat={feature.uat} answer={answer} />
+            <UatFailures id={feature.id} uat={feature.uat} answer={answer} closed={unread} />
             <UatCurrent
               key={`${shown.index}:${shown.scenario.title}`}
               scenario={shown.scenario}
               closed={merge !== undefined || status !== "ready"}
-              busy={busy}
+              // Not `closed`, which would drop what is typed: a folder can be missing for a moment.
+              busy={busy || unread}
               onPass={() => void record("passed")}
               onFail={(note, stop) => record("failed", { note, stop })}
               held={held.fail}
@@ -183,7 +192,7 @@ export function UatRun(props: { feature: UatFeature; dir: string | null; preview
             <UatFeedback
               id={feature.id}
               uat={feature.uat}
-              closed={merge !== undefined}
+              closed={merge !== undefined || unread}
               attaching={attaching}
               held={held.feedback}
             />

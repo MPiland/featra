@@ -76,6 +76,12 @@ function ReviewBody({ review, dir, work }: { review: FeatureReview; dir: string;
           />
         )}
       </div>
+      {feature.unread && (
+        // Only shown (BUG-157): what is on the screen stays, with why nothing can be done here.
+        <p className="meta" role="status">
+          {feature.readOnly}
+        </p>
+      )}
       <FeatureEnd
         id={id}
         approval={review.approval}
@@ -85,7 +91,10 @@ function ReviewBody({ review, dir, work }: { review: FeatureReview; dir: string;
       </FeatureEnd>
       {review.approval?.step !== "merged" && (
         // A merged feature takes no changes: its history keeps the round, the screen stops asking.
-        <ChangesAsked changes={review.changes} onDismiss={() => work.dismissChanges(dir, id)} />
+        <ChangesAsked
+          changes={review.changes}
+          onDismiss={feature.unread ? undefined : () => work.dismissChanges(dir, id)}
+        />
       )}
       {summary && (
         // Only when the Dev Lead wrote one: no heading stands empty.
@@ -98,7 +107,11 @@ function ReviewBody({ review, dir, work }: { review: FeatureReview; dir: string;
         </section>
       )}
       {feature.checks ? (
-        <StoryChecks checks={feature.checks} readOnly={false} onRerun={() => work.rerunFeatureChecks(dir, id)} />
+        <StoryChecks
+          checks={feature.checks}
+          readOnly={feature.unread === true}
+          onRerun={() => work.rerunFeatureChecks(dir, id)}
+        />
       ) : (
         // With a PR, its checks are the feature's checks, on the PR line: no empty Checks section contradicts them.
         !feature.pr && (

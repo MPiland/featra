@@ -5,6 +5,7 @@
  */
 import { link, rm, writeFile } from "node:fs/promises";
 import { tempFor } from "./atomic-write.ts";
+import type { Collected } from "./collect.ts";
 
 export interface CardLane {
   /** Runs `job` once every job before it has finished, whether those succeeded or not. */
@@ -21,6 +22,10 @@ export function createCardLane(): CardLane {
     },
   };
 }
+
+/** The IDs a new card can't get: every copy's, also of a card whose worktree's folder is missing (BUG-157). */
+export const takenIds = ({ shown }: Pick<Collected, "shown">): string[] =>
+  shown.flatMap((c) => (c.card ? [c.card.id] : []));
 
 /** Whether `err` says the file was already there. */
 export const isCollision = (err: unknown): boolean =>

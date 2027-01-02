@@ -121,7 +121,7 @@ export function CardStageActions(props: CardStageActionsProps) {
         )}
         {view.browser && <BrowserButton id={id} />}
         {/* A feature is approved and merged on its review screen (STORY-70): its card links there. */}
-        {view.type === "feature" && <ReviewButton id={id} status={view.status} />}
+        {view.type === "feature" && <ReviewButton id={id} status={view.unread ? null : view.status} />}
         {more.length > 0 && (
           <span ref={moreRef} className="card-more">
             <MenuButton

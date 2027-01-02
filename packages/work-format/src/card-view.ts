@@ -90,6 +90,41 @@ function prBeside(card: Card, prState: CardPr | undefined, base: string): CardPr
 }
 
 /**
+ * `view` of a card whose owner's copy can't be read (`ownerUnread`): only what it says, its checks, PR and UAT included.
+ * Whatever it offered would write that copy, or act on what the copy shown may have wrong, so this is the one place that
+ * leaves every offer out: it names what stays, so an offer added later isn't among it (BUG-157).
+ */
+const unreadView = (view: CardView): CardView => ({
+  id: view.id,
+  type: view.type,
+  title: view.title,
+  status: view.status,
+  statusOptions: view.statusOptions.filter((o) => o.value === view.status),
+  parent: view.parent,
+  parentOptions: [],
+  description: view.description,
+  evidence: view.evidence,
+  ladder: view.ladder,
+  gaps: view.gaps.map((g) => ({ ...g, action: null })),
+  acs: view.acs,
+  tasks: view.tasks,
+  notes: view.notes,
+  pr: view.pr,
+  stories: view.stories,
+  owner: view.owner,
+  readOnly: view.readOnly,
+  unread: true,
+  ...(view.merged ? { merged: true as const } : {}),
+  ...(view.mergedInto === undefined ? {} : { mergedInto: view.mergedInto }),
+  ...(view.notMerged === undefined ? {} : { notMerged: view.notMerged }),
+  ...(view.checks ? { checks: view.checks } : {}),
+  ...(view.prState ? { prState: { ...view.prState, create: false } } : {}),
+  ...(view.held === undefined ? {} : { held: view.held }),
+  ...(view.uat ? { uat: view.uat } : {}),
+  ...(view.inboxWaits === undefined ? {} : { inboxWaits: view.inboxWaits }),
+});
+
+/**
  * The pane's view of `owned`; `checkedOut` says whether the owner's location has a working tree. `checks` is what the
  * server knows of the story's checks on this computer (STORY-56), which the card itself doesn't keep; `prState` what it
  * knows of the story's PR (STORY-11), or the feature's.
@@ -137,7 +172,7 @@ export function buildCardView(
   const uat = uatOf(card, ctx.cards, ctx.config);
   const knowledge = awaiting ? acceptKnowledge(card) : null;
   const review = awaiting ? acceptReview(card) : null;
-  return {
+  const view: CardView = {
     id: card.id,
     type: card.type,
     title: card.title,
@@ -186,4 +221,5 @@ export function buildCardView(
       ? {}
       : { draftChat, draftStories: ctx.cards.filter((c) => c.type === "story" && c.parent === card.id).length }),
   };
+  return owned.ownerUnread ? unreadView(view) : view;
 }

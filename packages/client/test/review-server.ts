@@ -64,7 +64,9 @@ export function fakeReviewServer(cards: ReviewSource, options: ReviewFakeOptions
       changes: changesOf(card),
       repo: REVIEW_REPO,
       base: "main",
-      approval: featureApprovalOf(card, cards.cardsIn(dir), DEFAULT_CONFIG, cards.mergeOf(dir, id)),
+      approval: feature.unread
+        ? null
+        : featureApprovalOf(card, cards.cardsIn(dir), DEFAULT_CONFIG, cards.mergeOf(dir, id)),
     });
   };
   return {

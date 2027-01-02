@@ -30,6 +30,7 @@ import {
 } from "@featra/work-format";
 import { ApiError, ProjectUnread } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
+import { countedCards, unreadUnder } from "./counted-cards.ts";
 import { baseInTheWay } from "./feature-base.ts";
 import type { ByHand } from "./feature-by-hand.ts";
 import type { Judged } from "./feature-facts.ts";
@@ -87,7 +88,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
   async function ready(dir: string, id: string, approve: boolean): Promise<FeatureLook> {
     const look = await needLanded(git, await read(dir), id);
     if (!approve && !acceptedFeature(look.card)) throw new ApiError(FEATURE_END_MESSAGES.notAccepted(id));
-    const cards = look.scan.resolution.cards.map((c) => c.card);
+    const cards = countedCards(look.scan);
     const why = approve
       ? featureAcceptRefusal(look.card, id, cards, look.config)
       : featureItemsRefusal(id, cards, look.config);
@@ -172,9 +173,9 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
     const there = await cardOn(git, look.top, look.base, look.path);
     if (there?.status === "done" && there.history.some((e) => e.field === "merged")) return { remains: [] };
     // An accepted feature can have got a new story since: it is Done only once that is too (ADR 0037).
-    const cards = look.scan.resolution.cards.map((c) => c.card);
-    const open = featureItemsRefusal(id, cards, look.config);
-    if (open !== null) return { remains: [open] };
+    const open = featureItemsRefusal(id, countedCards(look.scan), look.config);
+    const unread = unreadUnder(look.scan, id);
+    if (open !== null) return { remains: [open], ...(unread ? { agent: [unread.forAgent] } : {}) };
     /** The branch moved meanwhile. */
     const moved = () => {
       if (click && pr === null) throw new ApiError(m.moved(look.branch));

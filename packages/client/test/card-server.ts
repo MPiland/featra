@@ -58,6 +58,12 @@ export type { CardProof };
 /** The time the fake server stamps on a card edit. */
 export const EDIT_AT = "2026-11-05T12:00:00Z";
 
+/** What a card says on the server whose worktree's folder, or the files in it, is missing (BUG-157). */
+export const LOST_WORDS = {
+  folder: "The folder D:\\work\\5 is missing. Bring it back.",
+  files: "The folder D:\\work\\5 is missing files from its last commit. Put them back.",
+} as const;
+
 const replace = (cards: Card[], card: Card) => cards.map((c) => (c.id === card.id ? card : c));
 
 /**
@@ -98,14 +104,28 @@ export function fakeCardServer(
   } = {},
   /** The cards on their feature's branch that no checkout has (STORY-98): read-only here. */
   away: (dir: string, id: string) => boolean = () => false,
+  /** The cards whose worktree's folder, or the files in it, is missing (BUG-157): only shown. */
+  lost: (dir: string, id: string) => OwnedCard["lost"] = () => undefined,
 ) {
   const cardSets = new Map(Object.entries(given));
-  const ownedIn = (dir: string) => (card: Card) => owned(card, away(dir, card.id));
+  /** What each folder's cards say in their last commit: what they said at first, or at the test's last `commit`. */
+  const committed = new Map(cardSets);
+  /** The folder's cards as the server has them: one that is lost is as its last commit has it. */
+  const cardsOf = (dir: string) => {
+    const was = new Map(committed.get(dir)?.map((c) => [c.id, c]));
+    return cardSets.get(dir)?.map((c) => (lost(dir, c.id) ? (was.get(c.id) ?? c) : c));
+  };
+  const ownedIn =
+    (dir: string) =>
+    (card: Card): OwnedCard => ({
+      ...owned(card, away(dir, card.id)),
+      ...(lost(dir, card.id) ? { ownerUnread: true as const, lost: lost(dir, card.id) } : {}),
+    });
   const watchers = new Map<string, Set<(u: CardUpdate) => void>>();
   /** Who else hears a folder's cards change: the review screen's fake (STORY-69). */
   const changes = new Set<(dir: string) => void>();
   const viewOf = (dir: string, id: string): CardView | null => {
-    const cards = cardSets.get(dir) ?? [];
+    const cards = cardsOf(dir) ?? [];
     const card = cards.find((c) => c.id === id);
     if (!card) return null;
     const home = !away(dir, id);
@@ -116,13 +136,16 @@ export function fakeCardServer(
       checksOf(dir, id),
       prOf(dir, id),
     );
-    const offered = withMarkDone(view, card, prOf(dir, id));
-    return withProof(uatWithRead(offered, uat.readOf?.(dir, id)), proofOf(dir, id));
+    const read = (v: CardView) => uatWithRead(v, uat.readOf?.(dir, id));
+    // As the server: a card only shown keeps what is known of it, and gets no action added (BUG-157).
+    const gone = lost(dir, id);
+    if (view.unread) return read(gone ? { ...view, readOnly: LOST_WORDS[gone] } : view);
+    return withProof(read(withMarkDone(view, card, prOf(dir, id))), proofOf(dir, id));
   };
   const listOf = (dir: string): WorkList | null => {
-    const cards = cardSets.get(dir);
+    const cards = cardsOf(dir);
     if (!cards) return null;
-    const canEdit = (o: OwnedCard) => !away(dir, o.card.id);
+    const canEdit = (o: OwnedCard) => !away(dir, o.card.id) && !lost(dir, o.card.id);
     const list = buildWorkList({ cards: cards.map(ownedIn(dir)), stale: [], problems: [] }, configOf(dir), canEdit);
     const withPrs = withPrStatus(list, (id) => {
       const pr = prOf(dir, id);
@@ -283,6 +306,8 @@ export function fakeCardServer(
     listOf,
     /** A card changes outside the pane (an agent, an editor). */
     changed,
+    /** The folder's cards are committed as they are now, as an agent does. */
+    commit: (dir: string) => void committed.set(dir, cardSets.get(dir) ?? []),
     /** Cards the server no longer finds. */
     removed,
     /** The folder's cards as the server holds them now. */

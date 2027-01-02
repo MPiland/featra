@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseCard, type Card, type DraftInput } from "@featra/work-format";
@@ -102,6 +102,15 @@ describe("AC1: the first call writes a Draft feature with its stories to main, u
     await repo.write(tree, card("STORY-30", "story", "FEAT-7", "In Progress"));
     const result = await writer.draft(repo.main, "chat-1", draft(2));
     expect(result.feature).toBe("FEAT-8");
+    expect(result.stories).toEqual(["STORY-31", "STORY-32"]);
+  });
+
+  it("gives no story the ID of one whose worktree's folder is missing (BUG-157)", async () => {
+    const tree = repo.worktree("story-30", "story-30");
+    await repo.write(tree, card("STORY-30", "story", "FEAT-1", "In Progress"));
+    repo.commit(tree, "STORY-30");
+    await rm(tree, { recursive: true, force: true });
+    const result = await writer.draft(repo.main, "chat-1", draft(2));
     expect(result.stories).toEqual(["STORY-31", "STORY-32"]);
   });
 

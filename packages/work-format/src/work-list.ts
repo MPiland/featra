@@ -11,10 +11,10 @@ import { notMergedOf } from "./auto-merge.ts";
 import { draftedBy, needsReview } from "./card-draft-guard.ts";
 import { evidenceState } from "./evidence.ts";
 import { evidenceLadder, type AcProof } from "./evidence-ladder.ts";
-import { acceptedFeature, featureFinishRefusal } from "./feature-end.ts";
+import { acceptedFeature, featureFinishRefusal, type CountedCard } from "./feature-end.ts";
 import { parseId } from "./ids.ts";
 import { locationLabel, type OwnerLocation } from "./ownership.ts";
-import type { OwnedCard, Resolution } from "./owner-copies.ts";
+import type { LostAs, OwnedCard, Resolution } from "./owner-copies.ts";
 import { burnUp, epicProgress, featureProgress, itemsOf, progressLabel, scopeSummary } from "./rollup.ts";
 import { holdOf } from "./story-hold.ts";
 import { stoppedIn } from "./story-stop.ts";
@@ -54,10 +54,16 @@ function byOrder(a: Card, b: Card): number {
 
 const labelled = ({ done, total, label }: ProgressCount): ProgressCount => ({ done, total, label });
 
-/** What a row offers from its owner copy: Merge (STORY-12), and Hold with whether it is held (STORY-61). */
+/**
+ * What a row offers from its owner copy: Merge (STORY-12), and Hold with whether it is held (STORY-61). A card whose
+ * owner's copy can't be read is in `unread`: it offers nothing, and keeps all it says (BUG-157).
+ */
 interface RowMarks {
+  /** The features whose end applies (`ending`). */
+  ending: ReadonlySet<string>;
   mergeable: ReadonlySet<string>;
   holds: ReadonlyMap<string, boolean>;
+  unread: ReadonlyMap<string, LostAs | "card">;
 }
 
 const ticked = (items: readonly { done: boolean }[]) => ({
@@ -101,11 +107,12 @@ function storyRow(
     merged: isMerged(card),
     ...(held === undefined ? {} : { held }),
     ...(notMerged ? { notMerged: notMerged.reason } : {}),
+    ...(marks.unread.has(card.id) ? { unread: true as const } : {}),
   };
 }
 
 /** Whether the feature's end applies: Accept is open to it, or it is accepted and Merge to main waits (STORY-14). */
-const ending = (feature: Card, cards: readonly Card[], config: ProjectConfig) =>
+const ending = (feature: Card, cards: readonly CountedCard[], config: ProjectConfig) =>
   acceptedFeature(feature) || featureFinishRefusal(feature, feature.id, cards, config) === null;
 
 function featureRow(
@@ -118,7 +125,9 @@ function featureRow(
   branch: string | null = null,
 ): FeatureRow {
   const scope = feature ? scopeSummary(feature.id, cards, config) : null;
+  const unread = feature ? marks.unread.get(feature.id) : undefined;
   const uat = feature ? uatOf(feature, cards, config) : undefined;
+  const review = feature !== null && needsReview(feature);
   const added = new Set(scope?.added.map((a) => a.id));
   const rows = stories.toSorted(byOrder).map((s) => storyRow(s, added, config, editable, marks));
   const counted = feature ? itemsOf(feature.id, cards) : stories.filter((s) => s.status !== CANCELLED);
@@ -134,10 +143,10 @@ function featureRow(
     title: feature?.title ?? "",
     status: feature?.status ?? null,
     draftedBy: (feature && draftedBy(feature)) || undefined,
-    review: feature && needsReview(feature) ? true : undefined,
-    ...(feature && ending(feature, cards, config) ? { ending: true as const } : {}),
+    review: review ? true : undefined,
+    ...(feature && !unread && marks.ending.has(feature.id) ? { ending: true as const } : {}),
     tone: feature ? featureTone(feature.status) : "idle",
-    filters: featureFilters(feature?.status ?? null, tones, feature ? needsReview(feature) : false),
+    filters: featureFilters(feature?.status ?? null, tones, review),
     progress: feature
       ? labelled(featureProgress(feature.id, cards, config))
       : { done, total: tones.length, label: progressLabel(done, tones.length, "stories") },
@@ -161,6 +170,7 @@ function featureRow(
         }
       : {}),
     ...(uat ? { uat } : {}),
+    ...(unread ? { unread } : {}),
     stories: rows,
   };
 }
@@ -184,18 +194,27 @@ export function buildWorkList(
   config: ProjectConfig,
   /** Whether the card can be edited where it is: Accept and Send back show only then, as in the card pane. */
   canEdit: (owned: OwnedCard) => boolean = () => true,
+  /** The cards that say whether a feature is finished, when `resolution` has some that Featra can't read (BUG-157). */
+  counted: readonly CountedCard[] = resolution.cards.map((c) => c.card),
 ): WorkList {
   // Where Accept is offered: a copy that can be edited, or a bug accepted onto its feature's branch (STORY-98).
-  const editable = new Set(resolution.cards.filter((o) => canEdit(o) || acceptsOnBranch(o)).map((o) => o.card.id));
+  const readable = resolution.cards.filter((o) => !o.ownerUnread);
+  const editable = new Set(readable.filter((o) => canEdit(o) || acceptsOnBranch(o)).map((o) => o.card.id));
   const marks: RowMarks = {
+    ending: new Set(
+      resolution.cards.flatMap(({ card: c }) => (c.type === "feature" && ending(c, counted, config) ? [c.id] : [])),
+    ),
     mergeable: new Set(
-      resolution.cards.filter((o) => mergeRefusal(o, o.card.id, config, canEdit(o)) === null).map((o) => o.card.id),
+      readable.filter((o) => mergeRefusal(o, o.card.id, config, canEdit(o)) === null).map((o) => o.card.id),
     ),
     holds: new Map(
       resolution.cards.flatMap((o) => {
         const held = holdOf(o, config, canEdit(o));
         return held === undefined ? [] : [[o.card.id, held] as const];
       }),
+    ),
+    unread: new Map(
+      resolution.cards.flatMap((o) => (o.ownerUnread ? [[o.card.id, o.lost ?? ("card" as const)] as const] : [])),
     ),
   };
   const cards = resolution.cards.map((c) => c.card);
@@ -241,15 +260,15 @@ export function buildWorkList(
     .map((b) => storyRow(b, new Set(), config, editable, marks));
   if (orphans.length) loose.push(featureRow(null, orphans, cards, config, editable, marks));
   if (loose.length) {
-    const counted = loose.filter((f) => f.id !== null && f.status !== "cancelled");
-    const tones = counted.map((f) => f.tone);
+    const rated = loose.filter((f) => f.id !== null && f.status !== "cancelled");
+    const tones = rated.map((f) => f.tone);
     const done = tones.filter((t) => t === "done").length;
     rows.push({
       id: null,
       title: "",
       progress: { done, total: tones.length, label: progressLabel(done, tones.length, "features") },
       bar: segments(tones),
-      breakdown: statusBreakdown(counted.map((f) => ({ status: f.status ?? "" }))),
+      breakdown: statusBreakdown(rated.map((f) => ({ status: f.status ?? "" }))),
       features: loose,
     });
   }
@@ -260,6 +279,7 @@ export function buildWorkList(
     where: locationLabel(s.location),
     owner: locationLabel(s.owner),
     path: s.path,
+    ...(marks.unread.has(s.cardId) ? { unread: true as const } : {}),
   }));
   // The stage board's columns (STORY-17): the project's stages, in its order.
   const stages = config.stages.map((s) => ({ name: s.name, tone: stageTone(s.name, config) }));

@@ -18,6 +18,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { awayFor, ownedIn } from "./card-actions.ts";
 import type { CardLane } from "./card-lane.ts";
+import { countedCards } from "./counted-cards.ts";
 import { commitFeature, needLook, type WriteRefused } from "./feature-look.ts";
 import type { FeatureMerge } from "./feature-merge.ts";
 import { AcceptOnly, ChecksStillRunning } from "./feature-merge-notes.ts";
@@ -45,8 +46,7 @@ export function acceptRefusal(scan: Scan | null, id: string): string | null {
   if (!scan) return FEATURE_END_MESSAGES.gone;
   const away = awayFor(scan, id);
   if (away !== null) return away;
-  const cards = scan.resolution.cards.map((c) => c.card);
-  return featureAcceptRefusal(ownedIn(scan, id)?.owned.card, id, cards, scan.collected.config);
+  return featureAcceptRefusal(ownedIn(scan, id)?.owned.card, id, countedCards(scan), scan.collected.config);
 }
 
 export function createFeatureAccept(deps: FeatureAcceptDeps) {
