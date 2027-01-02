@@ -25,7 +25,7 @@ import { createDraftActions } from "./draft-actions.ts";
 import { createDraftReview } from "./draft-review.ts";
 import { createFeatureStart } from "./feature-start.ts";
 import { createFeatureChanges } from "./feature-changes.ts";
-import { createReviewDiffs } from "./review-diffs.ts";
+import { createServiceReads } from "./services-reads.ts";
 import { createStorySpawn } from "./story-spawn.ts";
 import { createStoryAcceptance } from "./story-acceptance.ts";
 import { createProofServices } from "./proof-services.ts";
@@ -133,8 +133,6 @@ export function createServices({
   const prs = createStoryPrs({ ...watched, timers: prTimers, ...gh, ending, onMerged });
   const { roles, roleWatches, knowledge, chatRoles } = createServiceRoles({ roleFs, log, roleWatchFolder, dataDir });
   const store = chatStore ?? (dataDir ? fileChatStore(dataDir) : memoryChatStore());
-  // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
-  const attachments = readableAttachments(dataDir, log);
   // The bridge needs the chats and the chats need the bridge to give each agent the MCP, so the manager reaches it late.
   const chats = createChatManager({
     providers: [createClaudeProvider(claude)],
@@ -143,7 +141,8 @@ export function createServices({
     store,
     storyLimit: readMaxStoryAgents(dataDir),
     mcp: { attach: (chat) => agents.attach(chat), release: (chat) => agents.release(chat) },
-    readable: [attachments],
+    // Every agent reads the attachments folder (STORY-84), so it is there before any agent starts with it.
+    readable: [readableAttachments(dataDir, log)],
   });
   // The project's proof: its dev servers, the screenshots a move to review attaches, the proof question (STORY-25).
   const proof = createProofServices({
@@ -253,8 +252,8 @@ export function createServices({
   // What every open project needs from the user, for the project switcher (STORY-66) and the taskbar and Dock badge
   // (STORY-67); started by the first watch.
   const needs = createProjectNeeds({ allowed, watches, chats, log });
-  // What each story of a feature changed, read from git for its review screen; a read re-pushes it (STORY-69).
-  const diffs = createReviewDiffs({ changed: (dir) => watches.repush(dir), log, gitCommand });
+  // What git says changed: a feature's stories for its review screen, and a chat's folder for the Changes pane.
+  const reads = createServiceReads({ watches, allowed, chats, timers: prTimers, log, gitCommand });
   const api = createApi({
     git: createGit(gitCommand),
     allowed,
@@ -289,7 +288,7 @@ export function createServices({
     images: (paths, takes) => readAttachments(dataDir, paths, takes),
     image: (path) => readImage(dataDir, path),
     files: (paths, rules, takes) => readFiles(dataDir, paths, rules, takes),
-    diffs,
+    ...reads,
     evidence: createEvidenceFiles({ scan: watches.shown, gitCommand, dataDir, log }),
     proof: { settings: proof.settings, capture: proof.capture, design, browser: proof.browser },
   });
@@ -317,7 +316,8 @@ export function createServices({
         proof,
         checks,
         markDone,
-        followers: [prs, features, uat, knowledgeInbox, outside, autoMerges, diffs],
+        prs,
+        followers: [merges, features, uat, knowledgeInbox, outside, autoMerges, reads.diffs, reads.folders],
         needs,
         settingsChanges,
         chats,

@@ -6,14 +6,16 @@
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { EVIDENCE_WORDS, GAP_COPY, LADDER_LABELS } from "@featra/work-format/evidence-ladder";
+import { EVIDENCE_WORDS, GAP_COPY, LADDER_LABELS, LADDER_STEPS } from "@featra/work-format/evidence-ladder";
 import { PR_STAGE_COPY } from "@featra/work-format/pr-stage";
 import {
   ABANDON_COPY,
   mergedStory,
   provenEvent,
+  recordAcceptance,
   recordEvidence,
   setStatus,
+  VERIFIED,
   type Card,
   type CardChecks,
   type CardPr,
@@ -48,8 +50,11 @@ const NOT_RUN: CardChecks = { running: false, idle: null, last: null, failedAcs:
 
 /** Moved to review by its session: an agent's word on the card. */
 const reported = (c: Card) => setStatus(c, "In Review", "session:a1", "2026-11-03T00:00:00Z");
-/** AC 1 proven by a passing linked test. */
-const proven = (c: Card) => recordEvidence(c, provenEvent(1), "system", "2026-11-03T00:00:00Z");
+/** AC 1, or `ac`, proven by a passing linked test. */
+const proven = (c: Card, ac = 1) => recordEvidence(c, provenEvent(ac), "system", "2026-11-03T00:00:00Z");
+/** Verified, and accepted by the user. */
+const accepted = (c: Card) =>
+  recordAcceptance(recordEvidence(c, VERIFIED, "system", "2026-11-03T00:00:00Z"), true, "user", "2026-11-04T00:00:00Z");
 /** Merged into its feature by Featra, with its PR recorded. */
 const merged = (c: Card) => ({ ...mergedStory(c, "feature/2", "system", "2026-11-03T00:00:00Z"), pr: URL });
 
@@ -95,6 +100,34 @@ describe("AC1: the ladder leads the card's header and the story's Work row", () 
     expect(pips.textContent).toBe(EVIDENCE_COPY.rowHeld([], 0, 2));
     expect(pips.getAttribute("data-tip")).toBe(EVIDENCE_COPY.rowTip(null, 0, 2));
   });
+
+  it.each([
+    ["Acceptance", "one of its criteria isn't proven", (c: Card) => accepted(proven(c)), 1, "no"],
+    ["Done", "one of its criteria isn't proven", (c: Card) => accepted(proven(c)), 1, "no"],
+    ["Acceptance", "every criterion is proven", (c: Card) => accepted(proven(proven(c), 2)), 2, "yes"],
+  ])(
+    "draws Proven on an accepted story in %s as its count says: %s (BUG-154)",
+    async (status, _, change, done, says) => {
+      const { pane } = await openPane(status, {}, change);
+      const steps = within(within(pane).getByRole("list", { name: EVIDENCE_COPY.ladder })).getAllByRole("listitem");
+      expect(steps.map((s) => s.textContent)).toEqual([
+        "Reported: yes",
+        "Verified: yes",
+        `Proven: ${says}`,
+        "Accepted: yes",
+      ]);
+      expect(within(pane).getByRole("region", { name: "Acceptance criteria" }).textContent).toContain(
+        EVIDENCE_COPY.proven(done, 2),
+      );
+      const pips = rowOf().querySelector<HTMLElement>(".ladder-pips") as HTMLElement;
+      const held = LADDER_STEPS.filter((step) => step !== "proven" || says === "yes");
+      expect(pips.textContent).toBe(EVIDENCE_COPY.rowHeld(held, done, 2));
+      expect([...pips.querySelectorAll("i")].map((i) => !i.classList.contains("tone-idle"))).toEqual(
+        LADDER_STEPS.map((step) => held.includes(step)),
+      );
+      expect(pips.dataset.tip).toBe(EVIDENCE_COPY.rowTip("accepted", done, 2));
+    },
+  );
 });
 
 describe("AC2: a criterion ticked without a passing linked test is Reported", () => {

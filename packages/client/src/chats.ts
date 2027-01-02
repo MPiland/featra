@@ -31,6 +31,7 @@ import { normalizeRoles, type Role } from "@featra/work-format/roles";
 import type { ServerClient } from "./server-client.ts";
 import { serverBrowserTools, type BrowserToolsResult } from "./chat-browser-tools.ts";
 import type { AttachmentsBridge } from "./attachments-bridge.ts";
+import { noChanges, serverChanges, type ChangesBridge } from "./changes-bridge.ts";
 import { CHAT_COPY } from "./chat-copy.ts";
 
 export type { BrowserToolsResult, ChatList, ChatRoleRef, ChatState, Role };
@@ -102,6 +103,8 @@ export interface ChatBridge {
    * list's rule (STORY-91); null while the server can't say (its connection dropped). Returns the stop.
    */
   working: (listener: (count: number | null) => void) => () => void;
+  /** What the chat's folder changed, for the Changes pane (STORY-26). */
+  changes: ChangesBridge;
   /** Saves the files the composer attaches (STORY-84), where the host can; none in a browser tab. */
   attach?: AttachmentsBridge;
 }
@@ -227,6 +230,7 @@ export function serverChats(server: ServerClient): ChatBridge {
     controls: (id) => server.call("chat.controls", { id }).then(controlsResult, controlsFailed),
     configure: (id, change) => server.call("chat.configure", { id, change }).then(controlsResult, controlsFailed),
     browserTools: serverBrowserTools(server),
+    changes: serverChanges(server),
     list(dir, listener) {
       let list = EMPTY_CHAT_LIST;
       return server.watch(
@@ -268,6 +272,7 @@ export function noChats(error: string): ChatBridge {
     undoLog: async () => error,
     controls: async () => ({ ok: false, error }),
     configure: async () => ({ ok: false, error }),
+    changes: noChanges(error),
     // No chats is the whole truth here, not an out-of-date list.
     list(_dir, listener) {
       listener({ list: EMPTY_CHAT_LIST, error: null });

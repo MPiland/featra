@@ -5904,3 +5904,29 @@ The reviewer's round-6 pass on 80a9df9b raised one medium item and some nits; th
 - **Find looks in the folded details of tool calls too**, and unfolds the match.
 - **Eight stories instead of five:** line comments, background tasks and servers, and context, connected tools and skills
   became their own. Plugins in the Environment pane moved to FEAT-17.
+
+## 2026-12-31 — BUG-154: Proven on an accepted card (user decision)
+
+- **Proven is empty until every criterion has a passing test, also once the user accepted the card.** Until then an accepted
+  story showed a tick at Proven, right above "Not proven: 2 not run yet". How it works: ADR 0054.
+
+## 2026-12-31 — STORY-26 Changes pane (developer)
+
+- **View > Changes is left out while no chat is open**, and its shortcut then does nothing. The menu greys only Back and
+  Forward, by the user's decision, and leaves out what doesn't apply. Settings lists the shortcut all the same.
+- **No file is chosen at first.** Opening one by itself would move under the user while the agent works.
+- **A chosen file stays chosen when it no longer has changes.** The pane says so, and shows it again when it has.
+- **A draft doesn't take the place of an open Changes pane.** Review draft in the header opens it.
+- **A story's own card is in its list**, as the story changes it like any other file.
+- **A story merged in more than one round shows each round's lines apart**, as the code between them isn't its own.
+- **The feature review's link to GitHub's diff stays.** This pane is a chat's; the review screen has none (2026-11-23 said
+  "until the FEAT-14 Changes pane").
+- **A story's folder in a rebase is still the story's.** One on a bare commit is when the story's chat works in it
+  and the commit is its branch's work, not the feature's or another branch's. Otherwise the pane says that no folder is on
+  the story's branch.
+- **Commands that agents ask the user to run follow the pane's stricter list of hidden characters.** One list serves both,
+  and it is never looser than before. The cost: a command with a direction mark, a soft hyphen, a combining grapheme joiner,
+  a rare variation selector, or the flag of England, Scotland or Wales is refused, and the agent is told why. Those cases
+  are rare. Titles and texts may still have them, and ordinary emoji still work in commands.
+- **A file that can't be read is marked, and the others are listed.** Repositories inside the folder are named, not listed.
+- How it follows the folder, what it costs and what it never does: ADR 0078.

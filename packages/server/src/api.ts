@@ -8,8 +8,9 @@ import {
   starter,
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
-import { apiGuards } from "./api-guards.ts";
+import { apiGuards, chatGuard } from "./api-guards.ts";
 import type { Api, ApiDeps } from "./api-types.ts";
+import { createChangesApi } from "./api-changes.ts";
 import { createChatApi } from "./api-chat.ts";
 import { knowledgeCall } from "./api-inbox.ts";
 import { createBugApi } from "./api-bugs.ts";
@@ -56,6 +57,7 @@ export function createApi({
   uat,
   knowledge,
   diffs,
+  folders,
   evidence,
   proof,
   images,
@@ -84,6 +86,7 @@ export function createApi({
     design: proof?.design,
     markDone,
   });
+  const changesApi = createChangesApi({ folders, allowed, chat: chatGuard(chats, allow) });
   const chatApi = createChatApi({
     chats,
     roles,
@@ -117,6 +120,9 @@ export function createApi({
       case "card.watch":
       case "review.watch":
         return watchApi(method, params, id, connection);
+      case "changes.watch":
+      case "changes.file":
+        return changesApi(method, params, id, connection);
 
       case "card.update": {
         const p = cardUpdateParams(params);

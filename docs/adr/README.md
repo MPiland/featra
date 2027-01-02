@@ -109,3 +109,4 @@ What becomes easier or harder, and what we must now do.
 | [0075](0075-a-card-is-committed-as-featra-wrote-it.md)             | In a checkout, a card is committed as Featra wrote it, never as the disk has it                          | proposed |
 | [0076](0076-a-merged-story-can-be-marked-done-unverified.md)       | The user can mark a merged story done though it isn't verified                                           | proposed |
 | [0077](0077-terminals-run-on-node-pty-in-the-server.md)            | Terminals run on node-pty in the server process, and end with everything they started                    | proposed |
+| [0078](0078-the-changes-pane-reads-the-folder-while-open.md)       | The Changes pane reads a chat's folder again and again while it is open, and only reads                  | proposed |

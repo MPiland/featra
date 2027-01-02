@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type AppInfo,
   type AppSettings,
@@ -11,6 +11,7 @@ import { CHAT_COPY, type ChatRoleRef } from "./chats.ts";
 import { ChatList, useChats } from "./components/chat/ChatList.tsx";
 import { ChatPane } from "./components/chat/ChatPane.tsx";
 import { NewChatDialog } from "./components/chat/NewChatDialog.tsx";
+import { useAppMenu, useChatPanes } from "./components/chat/useChatPanes.ts";
 import { usePendingQuestions } from "./components/chat/usePendingQuestions.ts";
 import { InboxView } from "./components/inbox/InboxView.tsx";
 import { useInboxApp } from "./components/inbox/useInboxApp.ts";
@@ -34,7 +35,6 @@ import { WorkView } from "./components/WorkView.tsx";
 import { HostProviders } from "./components/HostProviders.tsx";
 import { useBrowserHostValue } from "./components/browser/browser-context.tsx";
 import { sameDevicesByProject } from "./browser-devices.ts";
-import { buildAppMenu, listShortcuts } from "./menu.ts";
 import { canGoBack, canGoForward, currentView, entryChat, entryView, initialNav, leaveChats } from "./navigation.ts";
 import { useAppNav } from "./use-app-nav.ts";
 import { firstSettingsPage, type SettingsPage } from "./settings-pages.ts";
@@ -141,30 +141,28 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
   const showAppSettings = useCallback((app: AppSettings) => setSettings((s) => ({ ...s, app })), []);
   const appSaves = useAppSaves(bridge, showAppSettings);
 
+  const { chatPane, toggleChatPane, onPanes } = useChatPanes();
   const actions = useMenuActions(bridge, {
     projectActions,
     hasProject,
     open,
     showKeyboardShortcuts,
     toggleSidebar,
+    toggleChatPane,
     setZoom,
     back,
     forward,
     setDialog,
   });
-  const menu = useMemo(
-    () =>
-      buildAppMenu({
-        platform: bridge.platform,
-        sidebarShown: !collapsed,
-        fullScreen: windowState.fullScreen,
-        canGoBack: canGoBack(nav),
-        canGoForward: canGoForward(nav),
-        actions,
-      }),
-    [bridge.platform, collapsed, windowState.fullScreen, nav, actions],
-  );
-  const shortcuts = useMemo(() => listShortcuts(menu), [menu]);
+  const { menu, shortcuts } = useAppMenu({
+    platform: bridge.platform,
+    sidebarShown: !collapsed,
+    fullScreen: windowState.fullScreen,
+    canGoBack: canGoBack(nav),
+    canGoForward: canGoForward(nav),
+    chatPane,
+    actions,
+  });
 
   useEffect(() => {
     if (sameUiState(saved.current, ui)) return;
@@ -245,6 +243,8 @@ export function App({ bridge, initialUiState, initialSettings, initialProjects }
                   onStarted={startedChat}
                   chatList={chatList.chats}
                   onOpenChat={openChat}
+                  platform={bridge.platform}
+                  onPanes={onPanes}
                 />
               ) : view.id === "settings" ? (
                 <SettingsView

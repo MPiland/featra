@@ -13,6 +13,7 @@ export interface MenuWiring {
   open: MenuActions["open"];
   showKeyboardShortcuts: () => void;
   toggleSidebar: () => void;
+  toggleChatPane: MenuActions["toggleChatPane"];
   setZoom: (f: (z: number) => number) => void;
   back: () => void;
   forward: () => void;
@@ -21,8 +22,18 @@ export interface MenuWiring {
 
 /** The app menu's and the shortcuts' actions, kept stable while what they use is. */
 export function useMenuActions(bridge: FeatraBridge, wiring: MenuWiring): MenuActions {
-  const { projectActions, hasProject, open, showKeyboardShortcuts, toggleSidebar, setZoom, back, forward, setDialog } =
-    wiring;
+  const {
+    projectActions,
+    hasProject,
+    open,
+    showKeyboardShortcuts,
+    toggleSidebar,
+    toggleChatPane,
+    setZoom,
+    back,
+    forward,
+    setDialog,
+  } = wiring;
   return useMemo(
     () => ({
       ...projectActions,
@@ -34,6 +45,7 @@ export function useMenuActions(bridge: FeatraBridge, wiring: MenuWiring): MenuAc
       quit: () => bridge.app.quit(),
       edit: (command) => bridge.edit(command),
       toggleSidebar,
+      toggleChatPane,
       zoomReset: () => setZoom(() => DEFAULT_ZOOM),
       zoomIn: () => setZoom(zoomIn),
       zoomOut: () => setZoom(zoomOut),
@@ -49,6 +61,18 @@ export function useMenuActions(bridge: FeatraBridge, wiring: MenuWiring): MenuAc
       showAbout: () => setDialog("about"),
       checkForUpdates: () => setDialog("checkForUpdates"),
     }),
-    [bridge, projectActions, hasProject, open, showKeyboardShortcuts, toggleSidebar, setZoom, back, forward, setDialog],
+    [
+      bridge,
+      projectActions,
+      hasProject,
+      open,
+      showKeyboardShortcuts,
+      toggleSidebar,
+      toggleChatPane,
+      setZoom,
+      back,
+      forward,
+      setDialog,
+    ],
   );
 }

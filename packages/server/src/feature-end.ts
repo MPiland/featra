@@ -36,6 +36,7 @@ import { seenOf, unfinished } from "./feature-seen.ts";
 import type { GithubPrDeps } from "./github-prs.ts";
 import type { Timers } from "./inbox.ts";
 import { createMergeGit } from "./merge-git.ts";
+import { createLocally } from "./merge-settle.ts";
 import type { OutsideMerges } from "./outside-merges.ts";
 import { mergeRoutes, unusableRefusal } from "./merge-route.ts";
 import { createPrPoller } from "./pr-poller.ts";
@@ -96,12 +97,15 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     },
   });
   // A PR being opened as Featra closes isn't asked for any more (BUG-137).
-  const prs = createFeaturePrs({ ...deps, git, ended: () => closed || deps.ended?.() === true });
+  const ended = () => closed || deps.ended?.() === true;
+  const prs = createFeaturePrs({ ...deps, git, ended });
+  const { locally, idle } = createLocally(ended);
   const read = createFeatureFacts({ ...deps, git, checks, prs });
   const merges = createFeatureMerge({
     ...deps,
     git,
     prs,
+    locally,
     check: async (dir, look) => read.factsOf(dir, look, await mergeRoutes(settings, dir)),
   });
   const rejoin = createFeatureRejoin({ ...deps, read: deps.read ?? scanDir, git, prs, facts: read });
@@ -284,8 +288,9 @@ export function createFeatureEnd(deps: FeatureEndDeps) {
     /** Reads `dir`'s finished features now; resolves once read. */
     refresh: (dir: string) => poller.now(dir),
 
-    /** Waits for the watches, reads and check runs in flight. */
+    /** Waits for the watches, reads, check runs and what merges do on this computer. */
     async idle() {
+      await idle();
       await projects.ready();
       await poller.idle();
       await checks.idle();

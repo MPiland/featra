@@ -29,6 +29,12 @@ export const SidebarIcon = () => (
     <path d="M9 5v14" />
   </Icon>
 );
+/** A chat's changed files (STORY-26). */
+export const ChangesIcon = () => (
+  <Icon>
+    <path d="M6 3v18M18 3v18M3 8h6M15 16h6M18 13v6" />
+  </Icon>
+);
 export const PlusIcon = () => (
   <Icon>
     <path d="M12 5v14M5 12h14" />

@@ -88,11 +88,17 @@ async function committed({ folder, story }: Kept, git: Pick<MergeGit, "uncommitt
   );
 }
 
+/** Whether git here lists no remote branch `branch` any more: a fetch that prunes forgets one that GitHub deleted. */
+async function unlisted(top: string, branch: string, { git }: Pick<MergeGit, "git">): Promise<boolean> {
+  const listed = await git(top, ["for-each-ref", "--count=1", `refs/remotes/*/${branch}`]);
+  return listed.code === 0 && listed.stdout.trim() === "";
+}
+
 /** `item` with what is still so of it, in a repository that has these; null when nothing is. */
 export async function stillSo(
   item: Kept,
   { top, branches, trees, stories }: NonNullable<ReturnType<typeof seenOf>>,
-  git: Pick<MergeGit, "uncommitted">,
+  git: Pick<MergeGit, "uncommitted" | "git">,
 ): Promise<Kept | null> {
   const card = stories[item.story];
   if (item.waits && card?.cancelled) return null;
@@ -109,8 +115,11 @@ export async function stillSo(
     if (why === MERGE_MESSAGES.folderUnread(item.story)) return item;
     return why === null ? null : { ...item, notes: waitingNotes(why) };
   }
+  const unasked = REMOVE_NOTES.unasked(item.branch);
+  const done = item.notes.includes(unasked) && (await unlisted(top, item.branch, git));
   const notes = item.notes.filter(
     (note) =>
+      !(done && note === unasked) &&
       !(gone && note.includes(item.folder)) &&
       (note !== REMOVE_NOTES.branch(item.branch) || branches.includes(item.branch)),
   );

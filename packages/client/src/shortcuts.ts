@@ -12,6 +12,7 @@ export const APP_SHORTCUTS = [
   "keyboardShortcuts",
   "closeWindow",
   "toggleSidebar",
+  "toggleChanges",
   "zoomReset",
   "zoomIn",
   "zoomOut",
@@ -63,6 +64,7 @@ export function matchShortcut(e: KeyInput, platform: string): AppShortcut | null
   // By the physical key too: Shift turns "," into "<" on most layouts.
   if (e.shiftKey && (e.code === "Comma" || e.key === "," || e.key === "<")) return "projectSettings";
   if (e.shiftKey && letter(e, "n")) return "newProject";
+  if (e.shiftKey && letter(e, "d")) return "toggleChanges";
   if (e.shiftKey) return null;
   if (letter(e, "n")) return "newChat";
   if (letter(e, "o")) return "openFolder";
@@ -85,6 +87,7 @@ const LABELS: Record<Exclude<ShortcutId, "quit">, [pc: string, mac: string]> = {
   keyboardShortcuts: ["Ctrl+/", "⌘/"],
   closeWindow: ["Ctrl+Shift+W", "⌘W"],
   toggleSidebar: ["Ctrl+B", "⌘B"],
+  toggleChanges: ["Ctrl+Shift+D", "⇧⌘D"],
   zoomReset: ["Ctrl+0", "⌘0"],
   zoomIn: ["Ctrl+=", "⌘="],
   zoomOut: ["Ctrl+-", "⌘-"],
