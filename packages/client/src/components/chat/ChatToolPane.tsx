@@ -46,7 +46,8 @@ const ChangesTool = ({ chats, ...pane }: ToolProps) => <ChangesPane bridge={chat
 
 const PANES: Record<ChatPaneId, ComponentType<ToolProps>> = { changes: ChangesTool };
 
-interface ChatToolPaneProps extends Pick<SidePaneProps, "layout" | "paneId" | "onClose"> {
+interface ChatToolPaneProps
+  extends Pick<SidePaneProps, "layout" | "paneId" | "onClose">, Pick<ChangesPaneProps, "refusal"> {
   pane: ChatPaneId;
   focus: boolean;
   chats: ChatBridge;
@@ -55,7 +56,8 @@ interface ChatToolPaneProps extends Pick<SidePaneProps, "layout" | "paneId" | "o
 }
 
 /** A pane about the chat's own work, in the slot and at the width the card pane has beside a chat (FEAT-14). */
-export function ChatToolPane({ pane, focus, chats, chat, layout, paneId, onClose }: ChatToolPaneProps) {
+export function ChatToolPane(props: ChatToolPaneProps) {
+  const { pane, focus, chats, chat, refusal, layout, paneId, onClose } = props;
   const Pane = PANES[pane];
   return (
     <>
@@ -68,7 +70,15 @@ export function ChatToolPane({ pane, focus, chats, chat, layout, paneId, onClose
         onClose={onClose}
         label={RESIZE[pane]}
       />
-      <Pane chats={chats} id={chat} paneId={paneId} width={layout.width} focusOnOpen={focus} onClose={onClose} />
+      <Pane
+        chats={chats}
+        id={chat}
+        paneId={paneId}
+        width={layout.width}
+        focusOnOpen={focus}
+        onClose={onClose}
+        refusal={refusal}
+      />
     </>
   );
 }

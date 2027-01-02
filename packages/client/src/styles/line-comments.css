@@ -1,0 +1,101 @@
+/*
+ * Comments on changed lines (STORY-101): each under its lines, as wide as what shows of them, so it stays in view while
+ * long lines are scrolled sideways. Its row is the message box's (.annotation-chip-row).
+ */
+.diff-note {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 100cqi;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-block: 1px solid var(--line);
+  background: var(--menu);
+  color: var(--tx);
+  font-family: var(--font-ui);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  list-style: none;
+}
+
+.diff-note + .diff-note {
+  border-top: 0;
+}
+
+.diff-away .diff-note {
+  width: auto;
+}
+
+/* Those whose lines are gone share the pane with the lines: they scroll past 40% of it. */
+.diff-away {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+}
+
+.diff-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-2-5);
+}
+
+.diff-editor-name {
+  color: var(--tx2);
+  font-size: var(--text-sm);
+}
+
+.diff-editor textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.diff-editor-actions,
+.diff-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.diff-ask,
+.changes-file > .diff-said:not(:empty) {
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.diff-ask > [role="alert"] {
+  /* A line of its own, so its two answers stay side by side. */
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A refusal has the pane's error colour, from .changes-error. */
+.changes-file > .diff-said:not(.changes-error) {
+  color: var(--tx2);
+}
+
+.changes-file > .diff-hint {
+  padding-bottom: var(--space-2);
+}
+
+/* The code a comment is on, in its row: its first lines, and the rest by scrolling. */
+.annotation-chip-code {
+  margin: 0;
+  max-height: 8lh;
+  overflow: auto;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--row);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  unicode-bidi: isolate;
+}
+
+.annotation-chip-said {
+  color: var(--tx2);
+  font-size: var(--text-sm);
+}

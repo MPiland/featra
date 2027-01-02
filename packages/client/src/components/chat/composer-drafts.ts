@@ -1,12 +1,14 @@
 /**
  * The window's unsent drafts (STORY-76, ADR 0049), one a chat: what its composer holds, kept here rather than in the
  * composer so it outlives it. The user can go to another chat and come back to it, until it is sent or discarded. Send
- * adds its annotations after those the chat's draft holds and opens the chat; nothing is sent until the user
- * sends it from the composer. One store for the window, so the Browser pane of one view reaches the composer of another.
+ * adds its annotations after those the chat's draft holds and opens the chat; nothing is sent until the user sends it
+ * from the composer. Comments on changed lines (STORY-101) collect in the same draft. One store for the window, so the
+ * Browser pane of one view reaches the composer of another.
  */
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
 import { draftAnnotations, nextNumber, type ComposerDraft } from "../../annotation-draft.ts";
 import type { TakenAnnotations } from "../../annotations.ts";
+import type { CommentNote } from "../../line-comment-draft.ts";
 
 export interface ComposerDrafts {
   /** The chat's unsent draft: `EMPTY_DRAFT` when it has none. */
@@ -19,25 +21,34 @@ export interface ComposerDrafts {
   landed: (chat: string) => boolean;
   /** The chat's composer has shown what landed. */
   seen: (chat: string) => void;
-  /** Calls back when the chat's draft changes; returns the unsubscribe. */
+  /** The comment on changed lines the user is still writing in the chat (STORY-101), apart from its draft. */
+  note: (chat: string) => CommentNote | null;
+  setNote: (chat: string, note: CommentNote | null) => void;
+  /** Calls back when the chat's draft or note changes; returns the unsubscribe. */
   watch: (chat: string, listener: () => void) => () => void;
 }
 
 export const EMPTY_DRAFT: ComposerDraft = { text: "", annotations: [] };
 
 // A draft that only remembers the numbers it gave is kept: the next Send numbers on past them.
-const isEmpty = (d: ComposerDraft) => !d.text && d.annotations.length === 0 && !d.highest && !d.files?.length;
+const isEmpty = (d: ComposerDraft) => !holdsAnything(d) && !d.highest;
+
+/** Whether the draft has anything to send or to lose. */
+export const holdsAnything = (d: ComposerDraft) =>
+  Boolean(d.text || d.annotations.length || d.files?.length || d.comments?.length);
 
 /**
- * Two drafts as one: their texts a paragraph apart, their annotations and files in order, and the higher of their
- * numbers.
+ * Two drafts as one: their texts a paragraph apart, their annotations, files and comments in order, and the higher of
+ * their numbers.
  */
 export function joinDrafts(a: ComposerDraft, b: ComposerDraft): ComposerDraft {
   const files = [...(a.files ?? []), ...(b.files ?? [])];
+  const comments = [...(a.comments ?? []), ...(b.comments ?? [])];
   const joined: ComposerDraft = {
     text: [a.text, b.text].filter((t) => t.trim()).join("\n\n"),
     annotations: [...a.annotations, ...b.annotations],
     ...(files.length ? { files } : {}),
+    ...(comments.length ? { comments } : {}),
   };
   const highest = Math.max(a.highest ?? 0, b.highest ?? 0);
   return highest ? { ...joined, highest } : joined;
@@ -45,6 +56,7 @@ export function joinDrafts(a: ComposerDraft, b: ComposerDraft): ComposerDraft {
 
 export function createComposerDrafts(): ComposerDrafts {
   const drafts = new Map<string, ComposerDraft>();
+  const notes = new Map<string, CommentNote>();
   const landed = new Set<string>();
   const listeners = new Map<string, Set<() => void>>();
   const tell = (chat: string) => {
@@ -64,6 +76,12 @@ export function createComposerDrafts(): ComposerDrafts {
     landed: (chat) => landed.has(chat),
     seen(chat) {
       if (landed.delete(chat)) tell(chat);
+    },
+    note: (chat) => notes.get(chat) ?? null,
+    setNote(chat, note) {
+      if (note) notes.set(chat, note);
+      else notes.delete(chat);
+      tell(chat);
     },
     watch(chat, listener) {
       const set = listeners.get(chat) ?? new Set();

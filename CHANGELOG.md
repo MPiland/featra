@@ -7,13 +7,16 @@ What changed in each release, in plain words. New changes go under Unreleased un
 ### Added
 
 - **See what an agent changed without leaving its chat.** Changes, at the top of every chat, lists the files with the lines added and removed, and shows a file's changes line by line. It keeps up while the agent works. You can also open it from the View menu, or with Ctrl+Shift+D (⇧⌘D on a Mac).
+- **Comment on the lines an agent changed.** In Changes, select a line number, or several, and write what you think. Your comments collect in the chat's message box, also while the agent works, and go to it together when you send. If the code changes before that, the comment keeps the code you wrote it on and says so.
 
 ### Changed
 
+- With a pane open beside a chat, the buttons at the top of the chat are now icons, so the model and mode are no longer cut off. Point at one to see its name.
 - When an agent asks you to run a command, Featra now refuses more invisible characters in it, as they could hide what the command does. The agent is told to remove them and ask again.
 
 ### Fixed
 
+- If GitHub stopped answering just as it merged a feature, or main couldn't be fetched right after, the feature could stay in progress for minutes after GitHub was back. Featra now looks again within seconds.
 - When a story or bug in review had proof for every criterion but its checks had failed, were still running or weren't known yet, its card and its row in Work showed Verified as reached, though the card said "Not verified". Verified now stays empty until the checks pass; Proven keeps its tick.
 - When main only seemed to have reverted a feature, the review screen said so twice. It now says it once, under Approve. If the feature's branch changes or gets local changes while you approve, Featra now asks you to approve again, not to merge.
 - When a story was waiting for missing files in its folder and you pressed Stop, Featra forgot that it was waiting. A file that was only half back at the next try then ended automatic merging for that story. Featra now keeps waiting and merges the story once its files are whole.

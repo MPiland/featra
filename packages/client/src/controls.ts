@@ -26,6 +26,7 @@ export const CONTROL_KINDS = [
   "link",
   "thumb", // a screenshot
   "chip", // a filter or a stage
+  "line", // a changed line's number, which comments on it
   "inline-text", // text that edits in place
   "menuitem",
   "menu", // MenuButton's trigger

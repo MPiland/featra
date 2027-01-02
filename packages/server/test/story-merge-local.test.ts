@@ -75,6 +75,46 @@ describe("a turn that runs mid-merge (review fix)", () => {
     expect(m.sent).toEqual([]);
   });
 
+  it("can't start: a merge that begins while the user's message is checked refuses it", async () => {
+    await local();
+    await m.verified();
+    let merging: Promise<unknown> | undefined;
+    const during = { begun: () => {}, done: () => {} };
+    const begun = new Promise<void>((resolve) => (during.begun = resolve));
+    const merged = new Promise<void>((resolve) => (during.done = resolve));
+    m.onRetire = () => {
+      during.begun();
+      return merged;
+    };
+    const chat = createChatApi({
+      chats: {
+        ...m.chats,
+        info: () => ({ storyId: "STORY-1" }),
+        dirOf: () => w.repo.main,
+        imageLimits: () => null,
+        attachmentRules: () => ({}),
+      } as never,
+      roles: {} as never,
+      allowed: {} as never,
+      agents: {} as never,
+      allow: (dir: string) => dir,
+      project: () => w.repo.main,
+      busy: m.merges.busy,
+      // The story is still unmerged when its card is read, and the merge starts before that answer is in.
+      ended: async () => {
+        merging = merge();
+        await begun;
+        return null;
+      },
+    });
+    await expect(chat("chat.send", { id: SESSION, text: "One more thing." }, 1, {} as never)).rejects.toThrow(
+      MERGE_MESSAGES.busy("STORY-1"),
+    );
+    during.done();
+    await merging;
+    expect(m.sent).toEqual([]);
+  });
+
   it("left uncommitted work: the worktree and its branch stay, files intact, and the user is told", async () => {
     await local();
     await m.verified();

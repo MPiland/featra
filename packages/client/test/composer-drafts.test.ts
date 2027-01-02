@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screenshotName } from "@featra/work-format/attachments";
 import { withoutAllAnnotations, withoutAnnotation } from "../src/annotation-draft.ts";
 import type { Annotation, TakenAnnotations } from "../src/annotations.ts";
+import { addComment } from "../src/line-comment-draft.ts";
 import { EMPTY_DRAFT, createComposerDrafts, draftSend } from "../src/components/chat/composer-drafts.ts";
 
 const annotation = (id: string): Annotation => ({
@@ -105,6 +106,17 @@ describe("a chat's unsent draft", () => {
     expect(drafts.landed("chat")).toBe(true);
     drafts.seen("chat");
     expect(drafts.landed("chat")).toBe(false);
+  });
+
+  it("keeps its comments on changed lines when a Send lands", async () => {
+    const drafts = createComposerDrafts();
+    const lines = [{ kind: "added" as const, text: "2", old: null, new: 2 }];
+    const near = { parts: [["+2"]], part: 0, at: 0 };
+    drafts.set("chat", addComment(EMPTY_DRAFT, { path: "a.ts", lines, near, comment: "Why?" }));
+    const { comments } = drafts.get("chat");
+    await draftSend(drafts, "chat", take("one", "a1"));
+    expect(drafts.get("chat").comments).toEqual(comments);
+    expect(numbers(drafts)).toEqual([1]);
   });
 
   it("tells the chat's watchers of each change, and stops when they unsubscribe", async () => {

@@ -188,6 +188,8 @@ export function featureWorld({ watchFolder }: { watchFolder?: WatchFolder } = {}
     await w.outside.idle();
   };
   w.poll = async () => {
+    // A look still running has set no timer yet, so the clock would pass it by (BUG-160).
+    await w.features.idle();
     w.clock.advance(3 * MINUTE);
     await w.settle();
   };

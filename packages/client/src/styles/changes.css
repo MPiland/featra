@@ -202,6 +202,7 @@
   overflow: auto;
   position: relative;
   overflow-anchor: none;
+  container-type: inline-size;
   background: var(--bg);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -245,6 +246,30 @@
 
 .diff-line[data-kind="same"] .diff-number {
   color: var(--tx3);
+}
+
+/* A line's number comments on it (STORY-101). */
+button.diff-number {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button.diff-number:hover,
+.diff-line[data-picked="true"] .diff-number {
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  color: var(--tx);
+}
+
+button.diff-number:focus-visible {
+  outline-offset: var(--focus-inset);
+}
+
+.diff-line[data-picked="true"] {
+  box-shadow: inset 3px 0 var(--acc);
 }
 
 .diff-sign {

@@ -7,6 +7,7 @@ import { ACTION_COPY, REQUEST_ACTION_TOOL } from "@featra/work-format/action-req
 import { toolLabel } from "@featra/work-format/tool-label";
 import type { SentAnnotation } from "@featra/work-format/annotations";
 import type { ApprovalAnswer } from "@featra/work-format/approvals";
+import type { LineComment } from "@featra/work-format/line-comments";
 import type { Answers } from "@featra/work-format/questions";
 import {
   foldChat,
@@ -67,13 +68,15 @@ export interface ChatBridge {
   watch: (id: string, listener: (update: ChatUpdate) => void) => () => void;
   /**
    * Sends a message, with the annotations going with it (STORY-76): each one's comment, screenshot path and page; and
-   * the paths of the files attached to it (STORY-84). Resolves with why it wasn't sent, or null.
+   * the paths of the files attached to it (STORY-84); and its comments on changed lines (STORY-101). Resolves with why
+   * it wasn't sent, or null.
    */
   send: (
     id: string,
     text: string,
     annotations?: readonly SentAnnotation[],
     attachments?: readonly string[],
+    comments?: readonly LineComment[],
   ) => Promise<string | null>;
   /**
    * An image Featra saved, as a picture to show (STORY-76, STORY-84): a sent screenshot, or an attached image in the
@@ -208,13 +211,14 @@ export function serverChats(server: ServerClient): ChatBridge {
         },
       );
     },
-    send: (id, text, annotations = [], attachments = []) =>
+    send: (id, text, annotations = [], attachments = [], comments = []) =>
       server
         .call("chat.send", {
           id,
           text,
           ...(annotations.length ? { annotations: [...annotations] } : {}),
           ...(attachments.length ? { attachments: [...attachments] } : {}),
+          ...(comments.length ? { comments: [...comments] } : {}),
         })
         .then(() => null, errorMessage),
     image: (path) =>

@@ -49,6 +49,11 @@ export const waitingIn = (scan: Scan) =>
       .map((f) => f.id),
   );
 
+/**
+ * Whether what the review screen shows changed; `unread` when it did, and GitHub is to be read again soon (BUG-160).
+ */
+type Changed = boolean | "unread";
+
 /** How a feature's work got to its base: `also` as in `cardOnBranch`, or `byHand`, without a PR. */
 type Arrived = { also?: string; byHand?: ByHand };
 
@@ -88,11 +93,14 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   const { scan: scanDir, git, settings, log, merges, prs, read, approvals, facts, notes, usable, closed, push } = deps;
   const { outside, reverts } = deps;
 
-  /** Settles feature `look`, merged outside Featra; its Dev Lead is told once what stays to do. */
+  /**
+   * Settles feature `look`, merged outside Featra; its Dev Lead is told once what stays to do. Whether that is so as
+   * GitHub couldn't be read.
+   */
   async function settleOutside(dir: string, look: FeatureLook, url: string | null, approve: boolean, how: Arrived) {
     const result = await merges.merged(dir, look, url, approve, how);
-    const { remains } = result;
-    if (remains.length === 0) return;
+    const { remains, unread = false } = result;
+    if (remains.length === 0) return unread;
     const { id } = look.card;
     read.sayOnce(
       dir,
@@ -101,6 +109,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       remains.map((note) => `${id} merged ${how.byHand ? "by hand" : "on GitHub"}: ${note}`),
     );
     read.tellOnce(dir, look, { outcome: "merged", summary: forAgent(toldAgent(result).join(" ")) });
+    return unread;
   }
 
   /**
@@ -175,17 +184,23 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
    * was made on that, however it was accepted: nothing tells for sure that its work is still there (BUG-139). Whether
    * what the review screen shows changed.
    */
-  async function arrived(dir: string, look: FeatureLook, url: string | null, accepted: boolean, how: Arrived) {
+  async function arrived(
+    dir: string,
+    look: FeatureLook,
+    url: string | null,
+    accepted: boolean,
+    how: Arrived,
+  ): Promise<Changed> {
     const key = keyOf(dir, look.card.id);
     // What the Inbox said of another branch isn't so any more.
     if (facts.get(key)?.pr !== "landed") await outside?.drop(dir, look.scan, look.card.id);
     const next = how.byHand ? byHandFacts(look, how.byHand) : landingFacts(look, { pr: "landed" });
     const settles = accepted && !how.byHand;
     if (mergeStateOf(next).mergeable && (settles || (await approvals.has(dir, look.scan, look.card.id)))) {
-      await settleOutside(dir, look, url, !accepted, how);
+      const unread = await settleOutside(dir, look, url, !accepted, how);
       facts.delete(key);
       await mergedNote(dir, look);
-      return true;
+      return unread ? "unread" : true;
     }
     return keep(key, next);
   }
@@ -201,7 +216,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
     url: string,
     at: Extract<Landing, { pr: "landed" | "merged" | "elsewhere" }>,
     accepted: boolean,
-  ) {
+  ): Promise<Changed> {
     const key = keyOf(dir, look.card.id);
     if (at.pr === "elsewhere") {
       const why = PR_STAGE_COPY.featureElsewhere(at.into, look.base);
@@ -234,7 +249,7 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
   /**
    * Reads `dir`'s finished features again; a PR merged outside Featra settles once the user accepted or approved it.
    * `unread` when a feature waits on a PR or checks that couldn't be read (BUG-88), or on GitHub, which gave no clear
-   * answer (BUG-92): they are read again soon.
+   * answer (BUG-92), or told of a merge that this look couldn't settle (BUG-160): they are read again soon.
    */
   return async function refresh(dir: string): Promise<void | "unread"> {
     const routes = await mergeRoutes(settings, dir);
@@ -261,7 +276,9 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       const at = pr ? await read.landing(dir, found, pr) : null;
       if (closed()) return;
       if (pr && (at?.pr === "landed" || at?.pr === "merged" || at?.pr === "elsewhere")) {
-        changed = (await landed(dir, found, pr.url, at, accepted)) || changed;
+        const now = await landed(dir, found, pr.url, at, accepted);
+        changed = now !== false || changed;
+        unread ||= now === "unread";
         continue;
       }
       const back = at?.pr === "reverted" ? at : await read.reverted(dir, found, use);
@@ -273,9 +290,10 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       const byHand = await read.byHand(dir, found, routes);
       if (closed()) return;
       if (byHand) {
-        changed = (await arrived(dir, found, null, accepted, { byHand })) || changed;
+        const now = await arrived(dir, found, null, accepted, { byHand });
+        changed = now !== false || changed;
         const { github } = byHand.waits;
-        unread ||= github !== undefined && needPasses(github);
+        unread ||= now === "unread" || (github !== undefined && needPasses(github));
         continue;
       }
       // Merged already, with its branch still checked out: its cards stay there until it isn't (merge's note). Only a
@@ -311,7 +329,9 @@ export function createFeatureRefresh(deps: FeatureRefreshDeps) {
       const waits = next.github !== undefined && needPasses(next.github);
       // Its merge just went into another branch: read again soon, so the Inbox says so too.
       const went = outcome === "failed" && prs.elsewhereOf(dir, id, look.card.pr) !== undefined;
-      unread ||= checksUnknown(next.checks) || waits || went || outcome === "unread";
+      // GitHub came back in the middle of this look (BUG-160): the next one settles it.
+      const missed = next.pr === "landed";
+      unread ||= missed || checksUnknown(next.checks) || waits || went || outcome === "unread";
       changed = keep(key, next) || JSON.stringify(note ?? null) !== before || changed;
     }
     if (changed) await push(dir);

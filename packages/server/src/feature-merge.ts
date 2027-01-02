@@ -206,7 +206,7 @@ export function createFeatureMerge(deps: FeatureMergeDeps) {
       const to = [look.tip, ...(made.commit ? [made.commit] : [])];
       const busy = local !== null && (await baseInTheWay(git, look, local, to)).length > 0;
       const inTheWay = click ? m.baseBusy(look.base) : m.settleBusy(look.base);
-      return { remains: [busy ? inTheWay : later] };
+      return { remains: [busy ? inTheWay : later], ...(remote && !theirs ? { unread: true } : {}) };
     }
     await scanDir(dir);
     const ahead = made.ahead === null ? [] : [SETTLE_NOTES.ahead(look.base, made.ahead)];

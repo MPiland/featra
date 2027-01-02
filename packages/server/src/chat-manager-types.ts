@@ -10,6 +10,7 @@ import type {
   ChatSummary,
   Inbox,
   InboxItem,
+  LineComment,
   ModeInfo,
   Notice,
   ProviderInfo,
@@ -132,6 +133,7 @@ export interface ChatManager {
     images?: readonly ImageAttachment[],
     annotations?: readonly SentAnnotation[],
     files?: readonly SentFile[],
+    comments?: readonly LineComment[],
   ) => void;
   /** Interrupts the running turn, if any. */
   stop: (id: string) => Promise<void>;

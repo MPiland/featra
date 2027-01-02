@@ -51,58 +51,6 @@
   flex-direction: column;
 }
 
-.chat-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2-5);
-  padding: var(--space-2-5) var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-
-/* One row (STORY-40): nothing in the header wraps; only the model and mode give way, cut short with an ellipsis. */
-.chat-head > * {
-  flex: none;
-  white-space: nowrap;
-}
-.chat-head > .chat-meta {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.chat-role {
-  font-weight: var(--weight-semibold);
-}
-
-.chat-meta {
-  color: var(--tx3);
-  font-size: var(--text-sm);
-}
-
-.chat-note {
-  margin: 0;
-  padding: var(--space-1-5) var(--space-4);
-  color: var(--tx2);
-  font-size: var(--text-sm);
-}
-
-.chat-warning {
-  flex-basis: 100%;
-  order: -1;
-  margin: 0;
-  color: var(--tone);
-  font-size: var(--text-sm);
-}
-
-.chat-mode {
-  padding: var(--space-px) var(--space-2);
-  border-radius: var(--radius-xl);
-  background: var(--row);
-  color: var(--tx2);
-  font-size: var(--text-sm);
-}
-
 /* The transcript scrolls at the window's width; its column sits centred in it (STORY-77). The gutter is kept on both
    sides and the scrollbar is --scrollbar-w on every OS, so the column lines up with the composer's whether or not the
    log scrolls. */

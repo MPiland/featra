@@ -53,17 +53,26 @@ async function seen() {
   await watches.shown(repo.main);
 }
 
-/** The lines of made.txt in the chat of story `id`, which works in `cwd`. */
-async function made(id = "STORY-1", cwd = tree) {
+/** What goes while the project is scanned again for a file: the chat, or the whole project. */
+type Goes = "chat" | "project";
+
+/** The lines of made.txt in the chat of story `id`, which works in `cwd`; `goes` once the project is scanned again. */
+async function made(id = "STORY-1", cwd = tree, goes?: Goes) {
+  let gone: Goes | undefined;
+  const fresh: WorkWatches["fresh"] = async (dir) => {
+    const scan = await watches.fresh(dir);
+    gone = goes;
+    return scan;
+  };
   const service = createFolderChanges({
-    watches,
+    watches: { ...watches, fresh },
     chats: {
       dirOf: () => repo.main,
-      list: () => [{ id: "c", story: { id } }] as unknown as ChatSummary[],
+      list: () => (gone === "chat" ? [] : [{ id: "c", story: { id } }]) as unknown as ChatSummary[],
       info: () => ({ cwd }) as never,
     },
     timers: heldTimers().timers,
-    isOpen: () => true,
+    isOpen: () => gone !== "project",
     log: () => {},
   });
   return lines(await service.file("c", "made.txt"));
@@ -89,6 +98,18 @@ it("shows them when the story's folder was made again since the last scan", asyn
   repo.git(repo.main, "worktree", "add", "-q", tree, STORY);
   expect(await made()).toEqual([["+1 one"]]);
 });
+
+it.each(["chat", "project"] as const)(
+  "reads nothing more once the %s closed meanwhile, and says why it couldn't",
+  async (goes) => {
+    repo.git(repo.main, "worktree", "remove", "--force", tree);
+    await seen();
+    repo.git(repo.main, "worktree", "add", "-q", tree, STORY);
+    // A chat without a story reads the project's own folder, which has a file of that name too.
+    await writeFile(join(repo.main, "made.txt"), "of the project\n");
+    await expect(made("STORY-1", tree, goes)).rejects.toThrow(FOLDER_CHANGES_MESSAGES.folderGone);
+  },
+);
 
 it("says why there are no lines to read, and not that the file has no changes", async () => {
   await seen();

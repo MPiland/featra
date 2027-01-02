@@ -6,6 +6,7 @@
 import type { AttachedFile } from "@featra/work-format/attachment-files";
 import type { AnnotationPage, SentAnnotation } from "@featra/work-format/annotations";
 import type { Annotation, TakenAnnotations } from "./annotations.ts";
+import type { DraftComment } from "./line-comment-draft.ts";
 
 /** An annotation in a draft: numbered as marked on its screenshot, the saved file and its picture, and its page. */
 export interface DraftAnnotation {
@@ -16,7 +17,7 @@ export interface DraftAnnotation {
   page: AnnotationPage;
 }
 
-/** A message drafted in a chat's composer: the text the user writes, and the annotations going with it. */
+/** A message drafted in a chat's composer: the text the user writes, and what goes with it. */
 export interface ComposerDraft {
   text: string;
   annotations: DraftAnnotation[];
@@ -27,6 +28,8 @@ export interface ComposerDraft {
   highest?: number;
   /** The files attached to it (STORY-84), each saved in the app's attachments; none when absent. */
   files?: DraftFile[];
+  /** The comments on changed lines going with it (STORY-101); none when absent. */
+  comments?: DraftComment[];
 }
 
 /** A file attached in the composer: one the host saved, so it has a path. */

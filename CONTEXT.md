@@ -69,6 +69,8 @@ Terms used across the code, cards and docs. Keep definitions short; link ADRs fo
   server, or any web address, as a device of the user's choice. Closing it stops the dev server it started.
 - **Changes pane** — a pane beside a chat with the files its folder changed and a chosen file's lines: a story's since it
   left its feature's branch, or as merged; for any other chat, what isn't committed in the project folder (ADR 0078).
+- **Line comment** — the user's comment on one or more lines in the Changes pane, kept with the code it was made on.
+  Line comments collect in the chat's composer as one "Comments · N" chip and go with the user's message (ADR 0079).
 - **Annotation** — a comment on an element, several elements or a region of the Browser pane's page, with what Annotate
   captured there: a screenshot, the viewport, the address, selectors, DOM snippets, styles, console errors and a source-file
   hint. Numbered on the page by a marker. Unsent ones last until the pane closes (ADR 0048).

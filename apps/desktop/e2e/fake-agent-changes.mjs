@@ -21,6 +21,10 @@ const FROM_LEAD = "Message from the Dev Lead:\n\n";
 export const writeFileAsked = (text) =>
   text.startsWith(`${FROM_LEAD}write_file `) ? text.slice(FROM_LEAD.length) : null;
 
+/** How many comments on changed lines the message has (STORY-101), from the block the server writes them in. */
+export const commentCount = (text) =>
+  /^Comments the user made on lines/m.test(text) ? (text.match(/^\s+"lines": "/gm) ?? []).length : 0;
+
 const numbered = (word, n) => Array.from({ length: Number(n) }, (_, i) => `${word} ${i + 1}\n`).join("");
 
 export function* writeFileTurn(h, options, asked) {
