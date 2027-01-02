@@ -4,6 +4,7 @@ import type { ChatEvent } from "./chat-events.ts";
 import type { ChatList, WorkingAgents } from "./chat-list.ts";
 import type { Inbox, InboxItem } from "./inbox.ts";
 import type { NeedsList } from "./project-needs.ts";
+import type { FolderChanges } from "./folder-changes.ts";
 import type { FeatureReview } from "./review-types.ts";
 import type { RoleList } from "./role-edit.ts";
 import type { WorkList } from "./work-list-types.ts";
@@ -16,6 +17,8 @@ export interface ServerPushes {
   "card.view": CardView | null;
   /** The watched feature's review screen changed: the whole new review, or null when the feature is gone. */
   "review.view": FeatureReview | null;
+  /** What the watched chat's folder changed is different now: the whole new list (STORY-26). */
+  "changes.view": FolderChanges;
   /** A watched chat has a new event. */
   "chat.event": ChatEvent;
   /** A role file or a provider's agent file or settings changed: the whole new list. */

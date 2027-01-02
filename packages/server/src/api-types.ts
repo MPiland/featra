@@ -23,6 +23,7 @@ import type { StoryAcceptance } from "./story-acceptance.ts";
 import type { StoryMerge } from "./story-merge.ts";
 import type { StoryAbandon } from "./story-abandon.ts";
 import type { StoryHold } from "./story-hold.ts";
+import type { ChangesApiDeps } from "./api-changes.ts";
 import type { CheckSettings } from "./check-settings.ts";
 import type { WorkChecks } from "./work-checks.ts";
 import type { StoryPrs } from "./story-prs.ts";
@@ -82,6 +83,8 @@ export interface ApiDeps {
   files?: ChatApiDeps["files"];
   /** What each story of a feature changed, for its review screen (STORY-69). */
   diffs?: WatchApiDeps["diffs"];
+  /** What a chat's folder changed, for the Changes pane (STORY-26). Without it `changes.*` is refused. */
+  folders?: ChangesApiDeps["folders"];
   /** Evidence files read back to show next to their criteria (STORY-72). */
   evidence?: EvidenceApiDeps["evidence"];
   /** The project's proof (STORY-25): its settings, Preview, and the notes and Preview a card shows. */

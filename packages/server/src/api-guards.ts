@@ -1,7 +1,19 @@
 /** The checks every request about a project goes through: it names an open project, and a card's request its card. */
-import { cardParams, dirParams } from "@featra/work-format";
+import { cardParams, CHAT_MESSAGES, chatParams, dirParams } from "@featra/work-format";
 import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
+import type { ChatManager } from "./chat-manager-types.ts";
+
+/** The chat a request's `{ id }` names, and its project's folder: refused unless that is an open project (`allow`). */
+export function chatGuard(chats: Pick<ChatManager, "dirOf">, allow: (dir: string) => string) {
+  return (params: unknown): { id: string; dir: string } => {
+    const p = chatParams(params);
+    if (!p) throw new ApiError("Expected { id }.");
+    const dir = chats.dirOf(p.id);
+    if (dir === null) throw new ApiError(CHAT_MESSAGES.noChat);
+    return { id: p.id, dir: allow(dir) };
+  };
+}
 
 export function apiGuards(allowed: AllowedProjects) {
   /** Throws unless `dir` is an open project. */

@@ -1,0 +1,285 @@
+/*
+ * The Changes pane (STORY-26, ADR 0078), after docs/mockups/app.html (.dfiles, .diff): what is compared, the changed
+ * files, then the chosen file's lines. The files and the lines each scroll on their own, so reading one keeps the other.
+ */
+.chat-pane-toggle {
+  align-self: center;
+}
+
+.changes-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.changes-body p {
+  margin: 0;
+}
+
+.changes-summary {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.changes-total {
+  font-weight: var(--weight-medium);
+}
+
+.changes-scope {
+  min-width: 0;
+  color: var(--tx2);
+  overflow-wrap: anywhere;
+}
+
+.changes-shared {
+  flex: 1 0 100%;
+  color: var(--tx3);
+}
+
+/* One line in place of the files: none, not yet, or why not. */
+.changes-said {
+  padding: var(--space-4);
+  color: var(--tx2);
+}
+
+.changes-hint,
+.changes-more {
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--tx3);
+}
+
+.changes-hint {
+  border-top: 1px solid var(--line);
+}
+
+.changes-error {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--bad);
+}
+
+/* All the room there is, until a file is chosen; then what its rows need, up to 40%. */
+.changes-files {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  border-top: 1px solid var(--line);
+}
+
+.changes-files[data-split="true"] {
+  flex: none;
+  max-height: 40%;
+}
+
+.changes-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) 0;
+}
+
+.changes-row {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  background: none;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.changes-row:hover {
+  background: var(--row);
+}
+
+.changes-row[aria-current="true"] {
+  background: var(--row);
+}
+
+.changes-row[aria-current="true"] .changes-name {
+  font-weight: var(--weight-semibold);
+}
+
+.changes-row:focus-visible {
+  outline-offset: var(--focus-inset);
+}
+
+.changes-status {
+  flex: none;
+  width: 1ch;
+  color: var(--tx2);
+}
+
+.changes-status[data-status="added"],
+.changes-added {
+  color: var(--add-tx);
+}
+
+.changes-status[data-status="deleted"],
+.changes-removed {
+  color: var(--del-tx);
+}
+
+.changes-path {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  white-space: pre;
+}
+
+.changes-folder {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--tx2);
+}
+
+.changes-name {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.changes-counts {
+  flex: none;
+  white-space: nowrap;
+}
+
+.changes-row .meta {
+  flex: none;
+  font-family: var(--font-ui);
+}
+
+/* The chosen file. */
+.changes-file {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.changes-file-name {
+  flex: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.changes-file > .meta {
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+/* The browser's own anchoring is off: the reader's place is kept by its line (useKeptPlace.ts). */
+.diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  overflow-anchor: none;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.diff:focus-visible {
+  outline-offset: var(--focus-inset);
+}
+
+/* As wide as the longest line, so a line's colour goes all the way across when it is scrolled. */
+.diff-lines {
+  width: max-content;
+  min-width: 100%;
+  padding-bottom: var(--space-4);
+}
+
+.diff-line {
+  position: relative;
+  padding-right: var(--space-4);
+  white-space: pre;
+}
+
+.diff-line[data-kind="added"] {
+  background: var(--add-bg);
+  color: var(--add-tx);
+}
+
+.diff-line[data-kind="removed"] {
+  background: var(--del-bg);
+  color: var(--del-tx);
+}
+
+.diff-number {
+  display: inline-block;
+  width: 6ch;
+  padding-right: 1ch;
+  text-align: right;
+  user-select: none;
+}
+
+.diff-line[data-kind="same"] .diff-number {
+  color: var(--tx3);
+}
+
+.diff-sign {
+  display: inline-block;
+  width: 2ch;
+  user-select: none;
+}
+
+.diff-line .sr-only,
+.diff-no-end {
+  user-select: none;
+}
+
+/* A line that mixes writing directions stays inside its own row. */
+.diff-code {
+  unicode-bidi: isolate;
+}
+
+.diff-no-end {
+  margin-left: 2ch;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+}
+
+.diff-hunk,
+.diff-round {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  padding: var(--space-1-5) var(--space-4);
+  color: var(--tx3);
+}
+
+.diff-round {
+  font-family: var(--font-ui);
+  font-weight: var(--weight-medium);
+  color: var(--tx2);
+}

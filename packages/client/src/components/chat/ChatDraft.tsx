@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { CHAT_PANE_IDS, type ChatPaneControls, type ChatPaneId } from "../../chat-panes.ts";
 import type { ChatSummary } from "@featra/work-format/chat-list";
 import { featuresLedBy } from "@featra/work-format/feature-progress";
 import { PROGRESS_COPY, WORK_COPY, type WorkBridge } from "../../work-list.ts";
@@ -9,6 +10,7 @@ import type { ChosenWidth } from "../work/PaneHandle.tsx";
 import { SidePane, type Docked } from "../work/SidePane.tsx";
 import { useDockedPane } from "../work/useDockedPane.ts";
 import { useWorkList } from "../work/useWorkList.ts";
+import { ChatPaneToggle, ChatToolPane } from "./ChatToolPane.tsx";
 import { ChatView, type ChatViewProps } from "./ChatView.tsx";
 import { useStoryTurn } from "./useStoryTurn.ts";
 import { chatDraft } from "./chat-draft.ts";
@@ -23,7 +25,13 @@ export interface ChatDraftProps extends ChatViewProps {
   chatList: readonly ChatSummary[];
   /** Opens a chat: a story's session, from the feature progress pane (STORY-24). */
   onOpenChat: (chat: string) => void;
+  platform: string;
+  /** Hears which of the chat's own panes shows and how to toggle them, for View and the shortcuts; null on leaving. */
+  onPanes: (panes: ChatPaneControls | null) => void;
 }
+
+/** What the right slot shows: a card or a feature's progress, or one of the chat's own panes (FEAT-14). */
+type Shown = Docked | { kind: "tool"; pane: ChatPaneId; focus: boolean };
 
 /**
  * A chat with its draft (STORY-49): the feature the chat drafted opens as a card pane docked beside it, full height,
@@ -31,17 +39,19 @@ export interface ChatDraftProps extends ChatViewProps {
  * draft while it is open, leaving focus in the composer; Review draft in the header (or in Work) opens it otherwise.
  * A chat that leads a feature has Feature progress in its header, which opens that feature's progress in the same
  * place (STORY-24). A story's chat, and a chat that leads a feature, have Browser while that card can be served,
- * which docks the running app beside the chat (STORY-74).
+ * which docks the running app beside the chat (STORY-74). Every chat has Changes in its header, which takes the same
+ * place too (STORY-26).
  */
-export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...view }: ChatDraftProps) {
+export function ChatDraft(props: ChatDraftProps) {
+  const { work, paneWidth, review, chatList, onOpenChat, platform, onPanes, ...view } = props;
   const list = useWorkList(work, view.dir)?.list;
   const draft = chatDraft(list, view.chat.id);
   const led = list ? featuresLedBy(view.chat.id, list, chatList)[0]?.id : undefined;
-  const [shown, setShown] = useState<Docked | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
   // What the draft was at the last render: it opening while the chat is open opens the pane (without focus).
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
   // After the pane closes, focus goes to the button that brings it back.
-  const refocus = useRef<"review" | "progress" | null>(null);
+  const refocus = useRef<"review" | "progress" | ChatPaneId | null>(null);
   const paneId = useId();
   const reopen = useRef<HTMLButtonElement>(null);
   const progressButton = useRef<HTMLButtonElement>(null);
@@ -52,7 +62,8 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
   if (draft !== seen) {
     setSeen(draft);
     if (draft && review) setShown({ kind: "card", id: draft, focus: true });
-    else if (draft && seen === null) setShown({ kind: "card", id: draft, focus: false });
+    // It doesn't take the place of a pane the user opened; Review draft in the header has it.
+    else if (draft && seen === null && shown?.kind !== "tool") setShown({ kind: "card", id: draft, focus: false });
   }
   // Once the draft is shown (or there is none), the request is used up; coming back to the chat won't open it again.
   useEffect(() => {
@@ -60,17 +71,28 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
   }, [review, shown, draft]);
   useEffect(() => {
     if (!refocus.current) return;
-    const to = refocus.current === "progress" ? progressButton.current : reopen.current;
+    const to = refocus.current;
     refocus.current = null;
-    to?.focus();
+    if (to === "progress") progressButton.current?.focus();
+    else if (to === "review") reopen.current?.focus();
+    else splitRef.current?.querySelector<HTMLElement>(`.chat-head [data-pane="${to}"]`)?.focus();
   });
 
   const openCard = (id: string | undefined) => id && setShown({ kind: "card", id, focus: true });
   const close = () => {
     const fromProgress = shown?.kind === "progress" || (shown?.kind === "card" && shown.progress !== undefined);
-    refocus.current = fromProgress ? "progress" : "review";
+    refocus.current = shown?.kind === "tool" ? shown.pane : fromProgress ? "progress" : "review";
     setShown(null);
   };
+  const tool = shown?.kind === "tool" ? shown.pane : null;
+  const toggle = (pane: ChatPaneId) => (tool === pane ? close() : setShown({ kind: "tool", pane, focus: true }));
+  // The app calls the toggle of the last render, and hears only of a pane opening or closing.
+  const latest = useRef(toggle);
+  useEffect(() => {
+    latest.current = toggle;
+  });
+  useEffect(() => onPanes({ shown: tool, toggle: (pane) => latest.current(pane) }), [onPanes, tool]);
+  useEffect(() => () => onPanes(null), [onPanes]);
   const progressShown = shown?.kind === "progress";
   const reviewButton =
     draft && shown?.kind !== "card" ? (
@@ -89,19 +111,28 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
       {PROGRESS_COPY.open}
     </Button>
   ) : null;
+  const layout = { split: cardSplit, width, onMove, choose };
   return (
     <OpenBrowserContext.Provider value={browser.opener}>
       <div ref={splitRef} className="work-split">
         <ChatView
           {...view}
           headerExtra={
-            reviewButton || progress || browsable ? (
-              <>
-                {reviewButton}
-                {progress}
-                {browsable && <CardBrowserButton work={work} dir={view.dir} id={browsable} />}
-              </>
-            ) : null
+            <>
+              {reviewButton}
+              {progress}
+              {browsable && <CardBrowserButton work={work} dir={view.dir} id={browsable} />}
+              {CHAT_PANE_IDS.map((pane) => (
+                <ChatPaneToggle
+                  key={pane}
+                  pane={pane}
+                  shown={tool === pane}
+                  paneId={paneId}
+                  platform={platform}
+                  onToggle={() => toggle(pane)}
+                />
+              ))}
+            </>
           }
           story={
             storyTurn && {
@@ -119,14 +150,25 @@ export function ChatDraft({ work, paneWidth, review, chatList, onOpenChat, ...vi
             }
           }
         />
-        {shown && (
+        {shown?.kind === "tool" && (
+          <ChatToolPane
+            pane={shown.pane}
+            focus={shown.focus}
+            chats={view.chats}
+            chat={view.chat.id}
+            layout={layout}
+            paneId={paneId}
+            onClose={close}
+          />
+        )}
+        {shown && shown.kind !== "tool" && (
           <SidePane
             docked={shown}
             onDock={setShown}
             onClose={close}
             work={work}
             dir={view.dir}
-            layout={{ split: cardSplit, width, onMove, choose }}
+            layout={layout}
             paneId={paneId}
             list={list}
             chats={chatList}

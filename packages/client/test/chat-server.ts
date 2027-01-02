@@ -25,6 +25,8 @@ import type { ChatBridge, ChatListUpdate, ChatUpdate } from "../src/chats.ts";
 import { fakeBrowserTools, type BrowserToolsHost } from "./chat-browser-tools-fake.ts";
 import { fakeChatControls } from "./chat-controls-fake.ts";
 import { fakeAttach, type AttachHost } from "./attach-fake.ts";
+import { fakeChanges } from "./changes-fake.ts";
+import { gate } from "./gate.ts";
 import { firstUpdate } from "./first-update.ts";
 import { fakeInboxServer } from "./inbox-server.ts";
 
@@ -83,13 +85,6 @@ export interface ChatHost extends BrowserToolsHost {
   now?: () => string;
 }
 
-/** A promise the test opens by hand. */
-function gate() {
-  let open!: () => void;
-  const opened = new Promise<void>((resolve) => (open = resolve));
-  return { opened, open };
-}
-
 export function fakeChatServer(calls: string[], host: ChatHost = {}) {
   const logs = new Map<string, ChatEvent[]>();
   const watchers = new Map<string, Set<(u: ChatUpdate) => void>>();
@@ -101,6 +96,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
   const inbox = fakeInboxServer();
   const startGate = gate();
   const attach = host.attach ? fakeAttach(calls, host.attach) : null;
+  const changes = fakeChanges(calls);
   let listsSent = 0;
   const listOf = (dir: string): ChatListUpdate => ({
     list: { providers, chats: [...rows.values()].filter((r) => r.dir === dir).map((r) => r.summary) },
@@ -222,6 +218,7 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
     // Each chat's settings, as the server keeps them, and its browser tools (STORY-40).
     ...fakeChatControls(calls, host, (id) => rows.get(id)?.summary.role),
     browserTools: fakeBrowserTools(calls, host),
+    changes: changes.bridge,
     ...(attach ? { attach: attach.bridge } : {}),
     list: (dir, listener) => {
       const watcher = { dir, listener };
@@ -243,6 +240,8 @@ export function fakeChatServer(calls: string[], host: ChatHost = {}) {
   };
   return {
     bridge,
+    /** What each chat's folder changed, for the Changes pane (STORY-26). */
+    changes,
     /** Lets a slow `chat.start` answer. */
     releaseStart: () => act(async () => startGate.open()),
     /** The Inbox side: the clock the test moves, and what is watching. */

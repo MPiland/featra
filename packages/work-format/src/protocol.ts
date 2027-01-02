@@ -9,6 +9,7 @@ import type { ApprovalChoice } from "./approvals.ts";
 import type { BugPlacements } from "./bug-copy.ts";
 import type { Answers } from "./questions.ts";
 import type { SettingsMethods } from "./protocol-settings.ts";
+import type { ChangesMethods } from "./protocol-changes.ts";
 import type { KnowledgeInboxMethods, ReviewedChange } from "./protocol-knowledge.ts";
 import type { EvidenceFile } from "./evidence-link.ts";
 import type { ChatControlState, SettingsChange } from "./chat-controls.ts";
@@ -35,7 +36,7 @@ export const SERVER_PATH = "/v1";
 export type CopyActionResult = { ok: true } | { ok: false; error: string; applied?: true };
 
 /** Every method, its params and its result (settings ones in protocol-settings.ts). A new method is added here first. */
-export interface ServerMethods extends SettingsMethods, KnowledgeInboxMethods {
+export interface ServerMethods extends SettingsMethods, KnowledgeInboxMethods, ChangesMethods {
   /** Whether the project folder is a git repository and holds `.featra/`. */
   "project.setupStatus": { params: { dir: string }; result: ProjectSetup };
   /** Runs `git init` in a folder that is not yet in a repository; answers with the new status. */

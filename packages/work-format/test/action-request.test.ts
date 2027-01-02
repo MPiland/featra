@@ -81,6 +81,26 @@ describe("parseActionRequest (AC1)", () => {
       expect(parseActionRequest({ title: "T", why: `It ${ch}needs it.`, steps: [step] })).toEqual(hiddenIn("Why"));
     });
 
+    // Direction marks, soft hyphens, fillers, line separators, tags and variation selectors: nobody sees them in code.
+    const onlyInText = [0x00ad, 0x034f, 0x061c, 0x200e, 0x2028, 0x3164, 0xe0041, 0xe0100, 0xe01ef].map(
+      (c) => [c.toString(16).toUpperCase().padStart(4, "0"), String.fromCodePoint(c)] as const,
+    );
+    it.each(onlyInText)(
+      "refuses U+%s in a command, but keeps it in text, where a language may need it",
+      (_code, ch) => {
+        expect(parseActionRequest({ title: "T", steps: [{ text: "x", command: `rm -rf ${ch}/tmp/x` }] })).toEqual(
+          hiddenIn("Step 1's command"),
+        );
+        const text = { title: `Sign ${ch}in`, why: `It ${ch}needs it.`, steps: [{ text: `Run ${ch}it.` }] };
+        expect(parseActionRequest(text).ok).toBe(true);
+      },
+    );
+
+    it("keeps an emoji's own look in a command", () => {
+      const command = "echo \u2764\ufe0f";
+      expect(parseActionRequest({ title: "T", steps: [{ text: "x", command }] }).ok).toBe(true);
+    });
+
     it("refuses a joiner in a command, where nothing needs one, but keeps it in text, where emoji and scripts do", () => {
       expect(parseActionRequest({ title: "T", steps: [{ text: "x", command: "gh\u200d auth login" }] })).toEqual(
         hiddenIn("Step 1's command"),

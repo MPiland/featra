@@ -12,6 +12,7 @@ const WEB_KEEPS: ReadonlySet<AppShortcut> = new Set([
   "newChat",
   "newProject",
   "openFolder",
+  "toggleChanges",
 ]);
 
 /** Every shortcut the menu shows also works from the keyboard: one keydown listener runs the menu's own actions. */
@@ -26,6 +27,7 @@ export function useShortcuts(platform: string, actions: MenuActions) {
       projectSettings: actions.projectSettings,
       closeWindow: actions.closeWindow,
       toggleSidebar: actions.toggleSidebar,
+      toggleChanges: () => actions.toggleChatPane("changes"),
       zoomReset: actions.zoomReset,
       zoomIn: actions.zoomIn,
       zoomOut: actions.zoomOut,

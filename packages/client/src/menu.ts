@@ -1,4 +1,5 @@
 import type { EditCommand } from "./bridge.ts";
+import { CHAT_PANE_IDS, CHAT_PANES, type ChatPaneId } from "./chat-panes.ts";
 import { CHAT_COPY } from "./chats.ts";
 import { CHECK_COPY } from "./updates.ts";
 import { PROJECT_LABELS } from "./projects.ts";
@@ -70,6 +71,8 @@ export interface MenuActions {
   quit: () => void;
   edit: (command: EditCommand) => void;
   toggleSidebar: () => void;
+  /** Opens or closes a pane of the open chat (STORY-26); nothing while no chat is open. */
+  toggleChatPane: (pane: ChatPaneId) => void;
   zoomReset: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
@@ -95,6 +98,8 @@ export interface MenuContext {
   fullScreen: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  /** The pane the open chat shows (null: none of them). Left out while no chat is open: so are the panes' items. */
+  chatPane?: ChatPaneId | null;
   actions: MenuActions;
 }
 
@@ -108,7 +113,8 @@ const fileManager = (platform: string) =>
 
 /**
  * The title bar's Menu, modelled on Claude's desktop app: File, Edit, View, Go, Help, in Title Case. Items that
- * aren't built yet are left out, not greyed; later stories add theirs (pane toggles, Find, Previous/Next Chat). Only Back and Forward grey out, when there's nowhere to go.
+ * aren't built yet are left out, not greyed; later stories add theirs (Find, Previous/Next Chat). So are the panes of a
+ * chat while none is open (STORY-26). Only Back and Forward grey out, when there's nowhere to go.
  */
 export function buildAppMenu({
   platform,
@@ -116,6 +122,7 @@ export function buildAppMenu({
   fullScreen,
   canGoBack,
   canGoForward,
+  chatPane,
   actions: a,
 }: MenuContext): MenuNode[] {
   const key = (id: ShortcutId) => shortcutLabel(id, platform);
@@ -159,6 +166,18 @@ export function buildAppMenu({
       checked: sidebarShown,
       onSelect: a.toggleSidebar,
     },
+    ...(chatPane === undefined ? [] : CHAT_PANE_IDS).map((id): MenuNode => {
+      const { title, shortcut } = CHAT_PANES[id];
+      const checked = chatPane === id;
+      return {
+        kind: "check",
+        id: `view.${id}`,
+        label: title,
+        shortcut: key(shortcut),
+        checked,
+        onSelect: () => a.toggleChatPane(id),
+      };
+    }),
     sep("view.sep1"),
     item("view.actualSize", "Actual Size", a.zoomReset, "zoomReset"),
     item("view.zoomIn", "Zoom In", a.zoomIn, "zoomIn"),

@@ -9,7 +9,7 @@ import { callMcpTool } from "./fake-mcp-client.mjs";
 import { draftCriteria } from "./fake-agent-evidence.mjs";
 
 /** Calls the Featra MCP's `tool` with `input` as an agent does, and says what it answered. */
-async function* callTool(h, spec, tool, input) {
+export async function* callTool(h, spec, tool, input) {
   const { assistant, toolResult, say, success, next } = h;
   const id = `toolu_mcp_${next()}`;
   yield assistant(`msg_${next()}`, [{ type: "tool_use", id, name: `mcp__featra__${tool}`, input }]);
