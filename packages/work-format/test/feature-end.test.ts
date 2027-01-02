@@ -59,6 +59,15 @@ describe("Accept on a feature (AC1)", () => {
     expect(featureAcceptRefusal(cards[0], ID, cards, config)).toBeNull();
   });
 
+  it("waits for one that can't be read, whatever it says, and says why before it counts the others", () => {
+    const waits = "STORY-2 can't be read.";
+    const cards = [feature(ID), done("STORY-1"), { ...done("STORY-2"), waits }, story("STORY-3", ID)];
+    expect(featureAcceptRefusal(cards[0], ID, cards, config)).toBe(waits);
+    expect(
+      featureAcceptRefusal(cards[0], ID, [...cards.slice(0, 2), { ...story("STORY-9", "FEAT-2"), waits }], config),
+    ).toBeNull();
+  });
+
   it("counts a bug under the feature like a story", () => {
     const bug = story("BUG-1", ID, { type: "bug", status: "In Progress" });
     const cards = [feature(ID), done("STORY-1"), bug];

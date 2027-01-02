@@ -121,7 +121,7 @@ export function WorkList(props: {
     const rows = new Map<string, { story: StoryRow; featureActive: boolean }>();
     for (const epic of update?.list.epics ?? [])
       for (const f of epic.features)
-        for (const story of f.stories) rows.set(story.id, { story, featureActive: f.status === "active" });
+        for (const story of f.stories) rows.set(story.id, { story, featureActive: f.status === "active" && !f.unread });
     for (const bug of update?.list.bugs ?? []) rows.set(bug.id, { story: bug, featureActive: false });
     return {
       row: (id) => rows.get(id) ?? null,

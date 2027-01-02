@@ -16,6 +16,8 @@ interface FailuresProps {
   uat: FeatureUat;
   /** What the run's last click said of its send (ADR 0064): why it didn't go, or that the card didn't record it. */
   answer?: UatAnswer | null;
+  /** The feature is only shown (BUG-157): nothing can be sent. */
+  closed?: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ interface FailuresProps {
  * that send didn't go, why and a way to send them. Once sent, the ones not put anywhere can be sent again, for a Dev
  * Lead whose turn ended without saying where they went.
  */
-export function UatFailures({ id, uat, answer = null }: FailuresProps) {
+export function UatFailures({ id, uat, answer = null, closed = false }: FailuresProps) {
   const nav = useUatNav();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +73,7 @@ export function UatFailures({ id, uat, answer = null }: FailuresProps) {
           {error}
         </p>
       )}
-      {nav && (!sent || again) && (
+      {nav && !closed && (!sent || again) && (
         <div className="uat-verdict" data-actions="uat-send">
           <Button variant={sent ? "secondary" : "primary"} disabled={busy} onClick={() => void send()}>
             {sent ? UAT_COPY.sendAgain : UAT_COPY.send}
@@ -85,9 +87,9 @@ export function UatFailures({ id, uat, answer = null }: FailuresProps) {
 
 /**
  * Feedback during a run that isn't a failure (STORY-95): it goes to the Dev Lead, who makes it a draft card or a roadmap
- * entry and says which. It doesn't hold the feature back. Once the feature merged (`closed`) no more is given, and the
- * list still says where each went. With the run's preview, what was annotated in it goes with it (`attaching`, STORY-96),
- * and what a try took and couldn't send is counted (`held`) until the next goes.
+ * entry and says which. It doesn't hold the feature back. Once the feature merged, or while it is only shown (`closed`),
+ * no more is given, and the list still says where each went. With the run's preview, what was annotated in it goes with it
+ * (`attaching`, STORY-96), and what a try took and couldn't send is counted (`held`) until the next goes.
  */
 export function UatFeedback(props: {
   id: string;

@@ -47,7 +47,7 @@ function planOf(scan: Scan, id: string): Plan | null {
   const branch = state.features[id]?.branch;
   if (!branch || !safeBranch(branch) || !safeBranch(git.baseBranch)) return null;
   const tip = (loc: Parameters<typeof locationKey>[0]) => heads.get(locationKey(loc)) ?? "";
-  const items = scan.resolution.cards
+  const items = scan.shown.cards
     .map((c) => c.card)
     .filter((c) => c.parent === id && (c.type === "story" || c.type === "bug"))
     .map((card): Item => {

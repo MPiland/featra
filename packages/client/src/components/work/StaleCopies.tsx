@@ -48,9 +48,11 @@ export function StaleCopies({ stale, onApply, onDiscard }: StaleCopiesProps) {
             {WORK_COPY.staleDetail(s.where, s.owner)}
           </p>
           <span className="placeholder-actions">
-            <Button disabled={busy !== null} onClick={() => void run(s, onApply)}>
-              {WORK_COPY.apply}
-            </Button>
+            {!s.unread && (
+              <Button disabled={busy !== null} onClick={() => void run(s, onApply)}>
+                {WORK_COPY.apply}
+              </Button>
+            )}
             <Button variant="danger" disabled={busy !== null} onClick={() => void run(s, onDiscard)}>
               {WORK_COPY.discard}
             </Button>

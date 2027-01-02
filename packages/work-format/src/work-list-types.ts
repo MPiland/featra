@@ -66,6 +66,8 @@ export interface StoryRow {
   held?: boolean;
   /** Why it didn't merge on its own, while that stands (STORY-60): its session says so. Left out otherwise. */
   notMerged?: string;
+  /** The copy shown isn't its owner's as it is now (BUG-157): the row offers nothing. Left out otherwise. */
+  unread?: true;
 }
 
 export interface FeatureRow {
@@ -101,6 +103,11 @@ export interface FeatureRow {
   burnUp?: BurnUp;
   /** Where it stands at UAT (STORY-93): left out unless it waits at UAT and its Tester has started. */
   uat?: FeatureUat;
+  /**
+   * The copy shown isn't its owner's as it is now (BUG-157), as its worktree's `folder` is missing or lost its `files`, or
+   * its `card` can't be read: the row offers nothing, and keeps what it says. Left out otherwise.
+   */
+  unread?: "folder" | "files" | "card";
   stories: StoryRow[];
 }
 
@@ -125,6 +132,8 @@ export interface StaleRow {
   where: string;
   owner: string;
   path: string;
+  /** The owner's copy can't be read (BUG-157), so the edit can't be applied to it now. Left out otherwise. */
+  unread?: true;
 }
 
 export interface WorkList {
@@ -190,6 +199,7 @@ const story = (r: Record<string, unknown>): StoryRow => ({
   merged: r.merged === true,
   ...(typeof r.held === "boolean" ? { held: r.held } : {}),
   ...(typeof r.notMerged === "string" && r.notMerged ? { notMerged: r.notMerged } : {}),
+  ...(r.unread === true ? { unread: true as const } : {}),
 });
 
 const isTime = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
@@ -228,6 +238,7 @@ const feature = (r: Record<string, unknown>): FeatureRow => {
     ...(typeof r.branch === "string" && r.branch ? { branch: r.branch } : {}),
     ...burnUpOf(r.burnUp),
     ...uatField(r.uat),
+    ...(r.unread === "folder" || r.unread === "files" || r.unread === "card" ? { unread: r.unread } : {}),
     stories: list(r.stories, story),
   };
 };
@@ -247,6 +258,7 @@ const staleRow = (r: Record<string, unknown>): StaleRow => ({
   where: text(r.where),
   owner: text(r.owner),
   path: text(r.path),
+  ...(r.unread === true ? { unread: true as const } : {}),
 });
 
 export function normalizeWorkList(raw: unknown): WorkList {

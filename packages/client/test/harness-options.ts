@@ -127,6 +127,10 @@ export interface HostOptions extends ChatHost, RolesHost {
   uatLead?: UatLead;
   /** Cards on their feature's branch that no checkout has (STORY-98): read-only, a bug's Accept commits there. */
   away?: string[];
+  /** Cards whose worktree's folder is missing (BUG-157): only shown, from its last commit. Mutable, as `uatReads`. */
+  lost?: string[];
+  /** What is missing of theirs: the folder itself (the default), or the files in it. */
+  lostAs?: "folder" | "files";
   /** The project's design review of screenshots, on or off (BUG-136). Default: as its proof has it, off. */
   designReview?: boolean;
   /** The project has a dev server Featra can start (STORY-96): a UAT run shows its preview. Default: none. */

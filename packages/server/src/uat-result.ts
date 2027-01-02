@@ -22,10 +22,12 @@ import {
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
+import { countedCards } from "./counted-cards.ts";
 import { commitFeature, lookAt } from "./feature-look.ts";
 import type { MergeGit } from "./merge-git.ts";
 import type { UatAnnotations } from "./uat-annotations.ts";
 import type { UatBack } from "./uat-back.ts";
+import { notAtUat } from "./uat-seen.ts";
 import type { Scan } from "./work-scan.ts";
 
 const RESULT = "UAT result";
@@ -72,9 +74,9 @@ export function createUatResult({ scan, read = scan, lane, now, git, back, shots
     if (tooLong) throw new ApiError(tooLong);
     const annotations = p.annotations ?? [];
     const over = await lane.exclusive(async () => {
-      const look = await lookAt(git, await read(dir), id);
-      const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
-      if (!look || !atUat(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notWaiting(id));
+      const fresh = await read(dir);
+      const look = await lookAt(git, fresh, id);
+      if (!look || !atUat(look.card, countedCards(fresh), look.config)) throw notAtUat(fresh, id);
       const why = resultRefusal(look.card);
       if (why) throw new ApiError(why);
       const numbers = annotations.map((a) => a.number);

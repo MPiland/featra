@@ -30,10 +30,12 @@ import {
 } from "@featra/work-format";
 import { ApiError } from "./api-error.ts";
 import { fileIn, ownedIn, writeAtomic } from "./card-actions.ts";
-import { createCardLane, createExclusive, isCollision, type CardLane } from "./card-lane.ts";
+import { createCardLane, createExclusive, isCollision, takenIds, type CardLane } from "./card-lane.ts";
 import { locationKey } from "./collect.ts";
+import { countedCards } from "./counted-cards.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
+import { waitFor } from "./owned-card.ts";
 import type { Scan } from "./work-scan.ts";
 
 export const BUG_MESSAGES = {
@@ -74,7 +76,7 @@ export function createBugFiling(deps: BugFilingDeps) {
     if (!scan) throw new ApiError(BUG_MESSAGES.notProject);
     const cards = scan.resolution.cards.map((c) => c.card);
     if (cause !== null && !cards.some((c) => c.id === cause))
-      throw new ApiError(REPORT_BUG_MESSAGES.unknownCause(cause));
+      throw waitFor(scan, cause) ?? new ApiError(REPORT_BUG_MESSAGES.unknownCause(cause));
     return { scan, cards, config: scan.collected.config };
   }
 
@@ -120,10 +122,11 @@ export function createBugFiling(deps: BugFilingDeps) {
     const refusal = placementRefusal(placement, cards, config, scan.collected.state);
     if (refusal !== null) throw new ApiError(refusal);
     // Every copy's IDs, so a bug never takes an ID a card on another branch has.
-    const ids = scan.collected.copies.flatMap((c) => (c.card ? [c.card.id] : []));
+    const ids = takenIds(scan.collected);
     const at = toIso(now());
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const filed = fileBug(report, placement, { cards, config, id: nextId("bug", ids), by, at });
+      // A story whose folder is missing has its place in the order too (BUG-157).
+      const filed = fileBug(report, placement, { cards: countedCards(scan), config, id: nextId("bug", ids), by, at });
       const { card } = filed;
       const text = serializeCard(card);
       const message = bugCommitMessage(filed);

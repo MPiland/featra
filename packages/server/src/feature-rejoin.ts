@@ -21,6 +21,7 @@ import {
 import { ApiError } from "./api-error.ts";
 import { commitWithCard } from "./card-commit.ts";
 import type { CardLane } from "./card-lane.ts";
+import { countedCards } from "./counted-cards.ts";
 import type { createFeatureFacts } from "./feature-facts.ts";
 import { REVERTED_TRAILER } from "./feature-landing.ts";
 import { needLanded, type FeatureLook } from "./feature-look.ts";
@@ -76,10 +77,7 @@ export function createFeatureRejoin(deps: FeatureRejoinDeps) {
 
   /** What turns the card files of `tree` into the base's, but for those of feature `look` and its stories. */
   async function cardChanges({ top, tip, card, scan }: FeatureLook, main: string, tree: string) {
-    const own = new Set([
-      card.id,
-      ...scan.resolution.cards.flatMap((c) => (c.card.parent === card.id ? c.card.id : [])),
-    ]);
+    const own = new Set([card.id, ...countedCards(scan).flatMap((c) => (c.parent === card.id ? c.id : []))]);
     const [merged, theirs, ours] = [await cardsIn(top, tree), await cardsIn(top, main), await cardsIn(top, tip)];
     const mine = [...ours].filter(([path]) => own.has(idOf(path)));
     const has = new Set(mine.map(([path]) => idOf(path)));

@@ -40,6 +40,7 @@ import type { AllowedProjects } from "./allowed-projects.ts";
 import { ApiError } from "./api-error.ts";
 import type { CardLane } from "./card-lane.ts";
 import type { ChatManager } from "./chat-manager.ts";
+import { countedCards } from "./counted-cards.ts";
 import { commitFeature, lookAt, type FeatureLook } from "./feature-look.ts";
 import type { runGit } from "./git-run.ts";
 import { createMergeGit } from "./merge-git.ts";
@@ -47,7 +48,16 @@ import { watchProjects } from "./project-watch.ts";
 import { createUatAnnotations, type UatAnnotations } from "./uat-annotations.ts";
 import { createUatBack, type UatBackDeps } from "./uat-back.ts";
 import { createUatResult } from "./uat-result.ts";
-import { checkoutAt, seenOf, startable, testerSince, writingSince, type MayStart, type UatSeen } from "./uat-seen.ts";
+import {
+  checkoutAt,
+  notAtUat,
+  seenOf,
+  startable,
+  testerSince,
+  writingSince,
+  type MayStart,
+  type UatSeen,
+} from "./uat-seen.ts";
 import { createUatStalled } from "./uat-stalled.ts";
 import type { WorkWatches } from "./work-watch.ts";
 
@@ -123,7 +133,7 @@ export function createUat(deps: UatDeps) {
   async function record(dir: string, id: string, may: MayStart): Promise<string | null> {
     return lane.exclusive(async () => {
       const look = await lookAt(git, await scanDir(dir), id);
-      const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
+      const cards = countedCards(look?.scan);
       if (!look || !may(look.card, cards, look.config)) return null;
       const on = await tools(dir);
       if (!on && uatStatusOf(look.card) === "no-tools") return null;
@@ -211,11 +221,10 @@ export function createUat(deps: UatDeps) {
     async save(dir: string, input: ScenariosInput, chat: string): Promise<{ feature: string; message: string }> {
       const id = input.feature;
       await lane.exclusive(async () => {
-        const look = await lookAt(git, await read(dir), id);
-        const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
-        if (!look || !atUat(look.card, cards, look.config) || !uatStatusOf(look.card)) {
-          throw new ApiError(UAT_MESSAGES.notWaiting(id));
-        }
+        const scan = await read(dir);
+        const look = await lookAt(git, scan, id);
+        const cards = countedCards(scan);
+        if (!look || !atUat(look.card, cards, look.config) || !uatStatusOf(look.card)) throw notAtUat(scan, id);
         const tester = chats.list(dir).find((c) => c.id === chat);
         if (tester?.role.id !== TESTER_ROLE || tester.card !== id) throw new ApiError(UAT_MESSAGES.notTester);
         if (hasRun(scenariosOf(look.card))) throw new ApiError(UAT_BACK_MESSAGES.noResave(id));
@@ -240,11 +249,11 @@ export function createUat(deps: UatDeps) {
      * Tester, or `writing` with no Tester chat on it (`startable`).
      */
     async retry(dir: string, id: string): Promise<null> {
-      const look = await lookAt(git, await read(dir), id);
-      const cards = look?.scan.resolution.cards.map((c) => c.card) ?? [];
+      const scan = await read(dir);
+      const look = await lookAt(git, scan, id);
       const free = mayStartIn(dir);
       const may: MayStart = (...a) => canRetryTester(...a) || free(...a);
-      if (!look || !may(look.card, cards, look.config)) throw new ApiError(UAT_MESSAGES.notStuck(id));
+      if (!look || !may(look.card, countedCards(scan), look.config)) throw notAtUat(scan, id, UAT_MESSAGES.notStuck);
       const job = once(dir, id, () => startTester(dir, id, may));
       if (!job) throw new ApiError(UAT_MESSAGES.notStuck(id));
       await job;

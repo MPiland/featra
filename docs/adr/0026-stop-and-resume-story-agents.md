@@ -50,7 +50,8 @@ are the user's own action, from any client, with no confirmation (remote use ove
   With no turn left to end when the second is over, it gives up on such a card at once: the next turn is the user's own.
 - **Stop doesn't need the card** (BUG-115). When the read is refused as the project can't be read, there is no card to mark.
   Stop then ends the turn at once and says that the card isn't marked, and why. Without the mark there is no Resume: a
-  message goes on in that session. A story that never started has no session, so it is to be started again.
+  message goes on in that session. A story that never started has no session, so it is to be started again. The same holds
+  while the story's worktree folder is missing or has lost its files, or its card's file is broken (BUG-157).
 - **Stopped does not outlive the session.** The Work row's `stopped` is true only in a non-terminal stage (`stoppedIn`),
   and `startedStory` clears a stale mark with the clearing event.
 - **Resume is also offered on an idle In Progress session that ended without finishing** (a failed turn, a question, or a

@@ -151,6 +151,25 @@ describe("STORY-61 AC4: a held story is easy to spot on its row", () => {
   });
 });
 
+describe("a held story only shown, as its folder is missing (BUG-157)", () => {
+  it("still says Held on its row and its card, and can't be let go from either", async () => {
+    const lost: string[] = [];
+    const app = await shown({ lost });
+    await app.user.click(hold(rowOf()) as HTMLElement);
+    await within(rowOf()).findByText(`· ${MERGE_COPY.held}`, { exact: false });
+    app.commitCards(PROJECT.dir);
+    lost.push("STORY-5");
+    app.pushCard(PROJECT.dir, story(app));
+    expect(within(rowOf()).getByText(`· ${MERGE_COPY.held}`, { exact: false })).toBeTruthy();
+    expect(hold(rowOf())).toBeNull();
+    const pane = await openPane(app);
+    expect(within(pane).getByText(MERGE_COPY.held, { selector: ".card-held" })).toBeTruthy();
+    const more = within(pane).queryByRole("button", { name: EVIDENCE_COPY.moreOf("STORY-5") });
+    if (more) await app.user.click(more);
+    expect(within(pane).queryByRole("menuitemcheckbox", { name: MERGE_COPY.hold })).toBeNull();
+  });
+});
+
 // Spec change (review of STORY-79): with Hold moved into More, the card pane's header says Held beside the stage, so a
 // held story is easy to spot there too. FEAT-8's design review had kept the mark to the row while Hold was a button.
 describe("STORY-79 review: Held shows beside the stage in the card pane", () => {

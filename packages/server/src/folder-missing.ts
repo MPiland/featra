@@ -59,6 +59,16 @@ export function isMissing(folder: string): boolean {
   }
 }
 
+/**
+ * The wait for `folder`, which is there but lacks files its last commit has, as an emptied one or a sparse checkout does
+ * (BUG-142, BUG-157); `path` is one of them.
+ */
+export function filesMissing(folder: string, path: string): FolderWait {
+  const lost = `The folder ${resolve(folder)} is missing files from its last commit`;
+  const files = `${lost}, such as ${path}.`;
+  return new FolderWait(`${files} Put them back.`, `${files} Ask the user to put them back.`, `${lost}. Trying again.`);
+}
+
 /** A write or merge that needs that folder: it waits for it. */
 export class FolderMissing extends FolderWait {
   /** `folder` is a worktree of the repository that `repo` is a checkout of. */

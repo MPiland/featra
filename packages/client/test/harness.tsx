@@ -99,6 +99,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     configOf,
     { readOf: (_dir, id) => host.uatReads?.[id], answer: host.uatResult, lead: () => host.uatLead },
     (_dir, id) => host.away?.includes(id) === true,
+    (_dir, id) => (host.lost?.includes(id) ? (host.lostAs ?? "folder") : undefined),
   );
   const chats: ReturnType<typeof fakeChatServer> = fakeChatServer(calls, host);
   const roles = fakeRolesServer(calls, host);
@@ -228,6 +229,7 @@ export function fakeBridge(platform = "win32", host: HostOptions = {}) {
     needs,
     browser,
     cardsIn: cards.cardsIn,
+    commitCards: cards.commit,
     watchingCards: cards.watching,
     /** How many watches are open on `dir`. */
     watching: (dir: string) => watchers.get(dir)?.size ?? 0,

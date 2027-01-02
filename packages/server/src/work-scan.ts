@@ -10,22 +10,30 @@ import {
   orphans,
   readOnlyReason,
   resolveCopies,
+  type CardCopy,
   type OwnedCard,
   type Resolution,
   type WorkList,
 } from "@featra/work-format";
 import { indexFile, openCardIndex, type CardIndex } from "./card-index.ts";
 import { collect, locationKey, type CollectDeps, type Collected, type GitState } from "./collect.ts";
+import { countedCards } from "./counted-cards.ts";
 import { isMissing } from "./folder-missing.ts";
 import type { RepoGit, RepoPaths } from "./repo-git.ts";
 
 export interface Scan {
   collected: Collected;
+  /** The cards that Featra reads and acts on. */
   resolution: Resolution;
+  /**
+   * The cards the user sees: those, and the ones of a worktree that has lost its cards (`Collected.lost`), from its last
+   * commit, marked `ownerUnread` (BUG-157). Nothing may act on these.
+   */
+  shown: Resolution;
   list: WorkList;
   /** The cards whose owner is a worktree git lists but whose folder isn't there, by ID, with that folder (BUG-102). */
   away: ReadonlyMap<string, string>;
-  /** The cards whose owner's folder has lost them, though its HEAD has them: they aren't shown. */
+  /** The cards whose owner's folder doesn't have them, though its HEAD does: `resolution` leaves them out. */
   lost: ReadonlySet<string>;
 }
 
@@ -85,19 +93,17 @@ export interface ScannerOptions {
 
 export function createScanner(git: RepoGit, { appAutoMerge, log, reverts }: ScannerOptions = {}): Scanner {
   const deletions = new WeakMap<GitState, Map<string, Deleted>>();
-  /** The copies resolved, leaving out the cards their owner deleted, and the cards whose owner's folder is missing. */
-  const resolve = async (collected: Collected): Promise<Pick<Scan, "resolution" | "away" | "lost">> => {
-    const first = resolveCopies(collected.copies, collected.state);
-    const away = new Map<string, string>();
+  /** `copies` resolved, leaving out the cards their owner deleted, with what it found of them. */
+  const resolve = async (
+    copies: readonly CardCopy[],
+    collected: Collected,
+  ): Promise<Pick<Scan, "resolution" | "lost"> & { orphaned: OwnedCard[] }> => {
+    const { state } = collected;
+    const first = resolveCopies(copies, state);
     // An owner whose file can't be read is mid-write or broken, never deleted: the card stays shown (BUG-24).
     const orphaned = orphans(first).filter((o) => !o.ownerUnread);
     const gone = new Set<string>();
     const lost = new Set<string>();
-    if (!orphaned.length) return { resolution: first, away, lost };
-    for (const owned of orphaned) {
-      const folder = collected.roots.get(locationKey(owned.owner));
-      if (folder !== undefined && isMissing(folder)) away.set(owned.card.id, folder);
-    }
     const seen = deletions.get(collected.git) ?? new Map<string, Deleted>();
     deletions.set(collected.git, seen);
     for (const owned of orphaned) {
@@ -105,8 +111,18 @@ export function createScanner(git: RepoGit, { appAutoMerge, log, reverts }: Scan
       if (where !== null) gone.add(owned.card.id);
       if (where === "folder") lost.add(owned.card.id);
     }
-    const resolution = gone.size ? resolveCopies(collected.copies, collected.state, gone) : first;
-    return { resolution, away, lost };
+    return { resolution: gone.size ? resolveCopies(copies, state, gone) : first, lost, orphaned };
+  };
+  /** The cards Featra acts on and those the user sees, and the ones whose owner's folder is missing. */
+  const resolveBoth = async (collected: Collected): Promise<Pick<Scan, "resolution" | "shown" | "away" | "lost">> => {
+    const { resolution, lost, orphaned } = await resolve(collected.copies, collected);
+    const shown = collected.lost.size ? (await resolve(collected.shown, collected)).resolution : resolution;
+    const away = new Map<string, string>();
+    for (const owned of [...orphaned, ...shown.cards.filter((c) => c.lost === "folder")]) {
+      const folder = collected.roots.get(locationKey(owned.owner));
+      if (folder !== undefined && isMissing(folder)) away.set(owned.card.id, folder);
+    }
+    return { resolution, shown, away, lost };
   };
   const indexes = new Map<string, CardIndex>();
   const indexOf = ({ common }: { common: string }) => {
@@ -128,12 +144,13 @@ export function createScanner(git: RepoGit, { appAutoMerge, log, reverts }: Scan
     const defaults = fallback === undefined ? DEFAULT_CONFIG : { ...DEFAULT_CONFIG, autoMerge: fallback };
     const collected = await collect(dir, { git, index: indexOf, defaults, onPaths, reverts }, reuse);
     if (!collected) return null;
-    const { resolution, away, lost } = await resolve(collected);
+    const { resolution, shown, away, lost } = await resolveBoth(collected);
     const { config } = collected;
     const list = buildWorkList(
-      resolution,
+      shown,
       config,
       (owned) => readOnlyReason(owned, collected.roots.has(locationKey(owned.owner)), config.baseBranch) === null,
+      countedCards({ collected, resolution, shown, away }),
     );
     list.problems.unshift(...collected.problems);
     indexOf(collected.paths).setOwners(
@@ -146,7 +163,7 @@ export function createScanner(git: RepoGit, { appAutoMerge, log, reverts }: Scan
         path: c.path,
       })),
     );
-    return { collected, resolution, list, away, lost };
+    return { collected, resolution, shown, list, away, lost };
   };
   const scan: Scanner["scan"] = (dir, reuse, onPaths) => {
     const running = scanNow(dir, reuse, onPaths);

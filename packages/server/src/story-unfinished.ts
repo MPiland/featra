@@ -8,9 +8,9 @@ import { branchStateOf, mergeRefusal, MERGE_MESSAGES } from "@featra/work-format
 import { ApiError } from "./api-error.ts";
 import { ownedIn } from "./card-actions.ts";
 import { cardBranchesOf } from "./collect.ts";
-import { FolderMissing } from "./folder-missing.ts";
 import { gitDirOf } from "./git-dirs.ts";
 import { FolderWait } from "./merge-route.ts";
+import { waitFor } from "./owned-card.ts";
 import { branchIn, REBASED, SEARCHED, searchingIn, unfinishedIn } from "./unfinished.ts";
 import type { Scan } from "./work-scan.ts";
 
@@ -46,12 +46,12 @@ export async function folderOffBranch(scan: Scan, id: string): Promise<{ path: s
 }
 
 /**
- * Why story `id` can't be merged, as `scan` has it; a merge that waits (`FolderWait`) when its folder is missing, or only
- * off its branch for now.
+ * Why story `id` can't be merged, as `scan` has it; a merge that waits (`FolderWait`) when its folder is missing, has
+ * lost its files, or is only off its branch for now.
  */
 export async function storyMergeRefusal(scan: Scan, id: string): Promise<ApiError | null> {
-  const away = scan.away.get(id);
-  if (away !== undefined) return new FolderMissing(away, scan.collected.paths.top);
+  const wait = waitFor(scan, id);
+  if (wait) return wait;
   const found = ownedIn(scan, id);
   const refusal = mergeRefusal(found?.owned, id, scan.collected.config, found?.root != null);
   if (refusal === null) return null;

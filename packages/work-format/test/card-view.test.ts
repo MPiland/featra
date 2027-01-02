@@ -128,6 +128,8 @@ describe("card params", () => {
     const bug = withHandIn({ ...card, id: "BUG-4", type: "bug" }, inbox);
     const view = buildCardView({ ...owned, card: bug }, true, ctx);
     expect(view.inboxWaits).toBe(2);
+    // So does one whose own copy can't be read (BUG-157).
+    expect(buildCardView({ ...owned, card: bug, ownerUnread: true }, true, ctx).inboxWaits).toBe(2);
     expect(normalizeCardView(JSON.parse(JSON.stringify(view)))?.inboxWaits).toBe(2);
     expect(buildCardView({ ...owned, card: withHandIn(card, inbox) }, true, ctx).inboxWaits).toBeUndefined();
     expect(buildCardView(owned, true, ctx).inboxWaits).toBeUndefined();

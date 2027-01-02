@@ -105,6 +105,8 @@ export const FEATURE_END_MESSAGES = {
   notActive: (id: string) => `${id} isn't in progress.`,
   accepted: (id: string) => `${id} is already accepted.`,
   unfinished: (id: string, n: number) => `${id} has ${n} unfinished ${n === 1 ? "item" : "items"}.`,
+  /** A story or bug whose folder is missing; before which, and what to do (BUG-157). */
+  cantRead: (id: string, why: string) => `${id} can't be read. ${why}`,
   empty: (id: string) => `${id} has nothing done yet.`,
   noBranch: (id: string) => `${id} has no branch.`,
   uat: "Waiting for UAT.",

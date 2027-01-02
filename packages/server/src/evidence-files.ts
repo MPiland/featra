@@ -47,14 +47,15 @@ export function createEvidenceFiles({ scan: scanDir, gitCommand = "git", dataDir
   /** The bytes of `path`, linked by a criterion of card `id`, from the copy the card is shown from. */
   async function bytesOf(dir: string, id: string, path: string): Promise<Bytes> {
     const scan = await scanDir(dir);
-    const owned = scan?.resolution.cards.find((c) => c.card.id === id);
+    const owned = scan?.shown.cards.find((c) => c.card.id === id);
     if (!scan || !owned) throw new ApiError("That card is gone.");
     const { card } = owned;
     if (!card.acs.some((a) => a.evidence === path) || evidenceLinkError(card, path) !== null) {
       return problem("unreadable");
     }
     const key = locationKey(owned.shownFrom);
-    const root = scan.collected.roots.get(key);
+    // A worktree that has lost its cards is shown from its last commit, and so is their evidence (BUG-157).
+    const root = scan.collected.lost.has(key) ? undefined : scan.collected.roots.get(key);
     if (root !== undefined) {
       const disk = await evidenceOnDisk(root, path);
       if (!disk.ok) return problem(disk.problem === "missing" ? "missing" : "unreadable");

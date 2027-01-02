@@ -7,6 +7,7 @@ import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, planDraft, type Card } from "@featra/work-format";
 import { PROJECT, findWorkList, renderApp, findCard, findChat, findUatEntry } from "../harness.tsx";
+import { LOST_WORDS } from "../card-server.ts";
 import { cardOf } from "../work-fixtures.ts";
 
 afterEach(cleanup);
@@ -30,8 +31,8 @@ function drafted(chat: string, title = "Shaping"): Card[] {
 }
 
 /** Starts a Dev Lead chat from the UI, with the project's cards (and any draft) already there. */
-async function startChat(cards: Card[] = BUILT, uat = false) {
-  const app = renderApp({ cards: { [PROJECT.dir]: cards }, uat });
+async function startChat(cards: Card[] = BUILT, uat = false, host: Parameters<typeof renderApp>[0] = {}) {
+  const app = renderApp({ cards: { [PROJECT.dir]: cards }, uat, ...host });
   await app.user.click(screen.getByRole("button", { name: "New chat" }));
   const dialog = await screen.findByRole("dialog", { name: "New chat" });
   await app.user.click(await within(dialog).findByRole("button", { name: /^Dev Lead/ }));
@@ -103,6 +104,25 @@ describe("AC1: the draft opens as a full-height card pane in the chat that draft
     await startChat([...BUILT, ...drafted("chat-1")]);
     await screen.findByRole("button", { name: "Review draft" });
     expect(screen.queryByRole("complementary")).toBeNull();
+  });
+});
+
+describe("a draft whose folder goes missing while it is open (BUG-157)", () => {
+  it("stays open in its chat, to read, with nothing to approve", async () => {
+    const lost: string[] = [];
+    const app = await startChat(BUILT, false, { lost });
+    draftNow(app);
+    const found = await findCard(`${FEATURE} card`);
+    const approve = () => within(found).queryByRole("button", { name: /^Approve/ });
+    expect(approve()).toBeTruthy();
+    lost.push(FEATURE);
+    app.pushCard(PROJECT.dir, app.cardsIn(PROJECT.dir).find((c) => c.id === FEATURE) as Card);
+    expect(pane(FEATURE)).toBe(found);
+    expect(within(found).getByText(LOST_WORDS.folder)).toBeTruthy();
+    expect(approve()).toBeNull();
+    await app.user.click(within(found).getByRole("button", { name: "Close card" }));
+    await app.user.click(screen.getByRole("button", { name: "Review draft" }));
+    expect(await findCard(`${FEATURE} card`)).toBeTruthy();
   });
 });
 

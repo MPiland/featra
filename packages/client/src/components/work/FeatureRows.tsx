@@ -107,7 +107,7 @@ export function Story({ story }: { story: StoryRow }) {
           merge={agents.merge}
           besideAccept={story.awaiting}
         />
-        <HoldStory id={story.id} held={story.held} hold={agents.hold} />
+        <HoldStory id={story.id} held={story.unread ? undefined : story.held} hold={agents.hold} />
         {story.held && <EvidenceWord word={MERGE_COPY.held} before="· " className="meta" />}
         {story.merged && <EvidenceWord word={MERGE_COPY.merged} before="· " className="meta" />}
         {prInMeta && pr}
@@ -170,7 +170,7 @@ export function Feature({ feature }: { feature: FeatureRow }) {
               {WORK_COPY.review}
             </span>
           )}
-          {feature.review && feature.draftedBy && (
+          {feature.review && feature.draftedBy && !feature.unread && (
             <Button
               size="sm"
               label={WORK_COPY.reviewDraftOf(feature.id ?? "")}
@@ -179,14 +179,19 @@ export function Feature({ feature }: { feature: FeatureRow }) {
               {WORK_COPY.reviewDraft}
             </Button>
           )}
-          {(feature.status === "approved" || feature.ending) && feature.id && (
+          {(feature.unread === "folder" || feature.unread === "files") && (
+            <span className="meta">
+              {feature.unread === "folder" ? WORK_COPY.folderMissing : WORK_COPY.filesMissing}
+            </span>
+          )}
+          {(feature.status === "approved" || feature.ending) && feature.id && !feature.unread && (
             // A feature has no story to open it from: this opens its card, where Start is (STORY-52), or Accept and
             // Merge to main once its end applies (STORY-14).
             <Button size="sm" label={WORK_COPY.openFeatureOf(feature.id)} onClick={() => openCard(feature.id ?? "")}>
               {WORK_COPY.openFeature}
             </Button>
           )}
-          <ReviewButton id={feature.id} status={feature.status} icon />
+          <ReviewButton id={feature.id} status={feature.unread ? null : feature.status} icon />
           {feature.id && openProgress && (
             // Its progress pane (STORY-24): counts, scope, branch and each story, docked like the card pane. An icon,
             // so the name cell still reads as the feature's title.

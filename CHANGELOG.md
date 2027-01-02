@@ -35,6 +35,11 @@ What changed in each release, in plain words. New changes go under Unreleased un
 - An accepted story or bug showed Proven as reached even when some of its criteria had no passing test, right above "Not proven". Proven now stays empty until every criterion's test has passed.
 - Closing Featra while it waited for GitHub could be cut off after a few seconds, and on macOS and Linux an agent could then keep running in the background. Featra now stops its agents first and no longer waits for GitHub's answer.
 - Clear review now lines up with the text above it on a story's card.
+- When another program removed a feature's worktree at the wrong moment, the feature and its stories could disappear from Work and UAT until the next commit or a restart. They now stay. While a worktree's folder is missing, for example because its drive isn't connected, its cards are shown as last committed and can't be changed, and a UAT run or review that is open stays open. Each card says which folder is missing and what to do. An agent that is still working can be stopped.
+- A feature could be merged to main, or go to UAT, while the folder of one of its unfinished stories was missing. It now waits for that story and says which folder is missing. A story that was already merged doesn't hold it up.
+- While the folder of a story or bug was missing, a new one could get its number, and filing a bug could fail. New ones now always get a number of their own.
+- Stop did nothing for an agent whose card file was broken. It now ends the agent and says that the card couldn't be marked.
+- A card that couldn't be read, as when its file is broken, still offered actions such as Start, Abandon and Run checks. It now offers none until it can be read again.
 
 ## [0.2.0-alpha.2] - 2026-12-30
 

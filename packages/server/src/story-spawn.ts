@@ -30,12 +30,13 @@ import { createCardLane, type CardLane } from "./card-lane.ts";
 import { fileIn, writeAtomic } from "./card-actions.ts";
 import type { ChatManager } from "./chat-manager.ts";
 import type { StoryPrep } from "./chat-stories.ts";
-import { FolderMissing, inAgentWords, needFolder } from "./folder-missing.ts";
+import { inAgentWords, needFolder } from "./folder-missing.ts";
 import { checkoutOf } from "./git-checkout.ts";
 import { failed, runGit, type GitOptions, type Run } from "./git-run.ts";
 import { excludeInGit, excludeTempFiles } from "./info-exclude.ts";
 import { REMOVE_NOTES } from "./merge-git.ts";
 import { moveRefs, mustMove } from "./own-commits.ts";
+import { waitFor } from "./owned-card.ts";
 import { plainError } from "./plain-error.ts";
 import type { Scan } from "./work-scan.ts";
 import { removeWorktree } from "./worktree-remove.ts";
@@ -84,18 +85,15 @@ function situation(scan: Scan | null, id: string) {
   const owned = scan?.resolution.cards.find((c) => c.card.id === id);
   const feature = scan?.resolution.cards.find((c) => c.card.id === owned?.card.parent)?.card;
   const featureBranch = feature ? (scan?.collected.state.features[feature.id]?.branch ?? null) : null;
-  return { top, owned, feature, featureBranch, away: owned ? undefined : scan?.away.get(id) };
+  return { top, owned, feature, featureBranch, wait: owned ? null : waitFor(scan, id) };
 }
 
 /**
  * Why the story can't start: a stale copy shown while the owner's can't be read never makes it look startable (BUG-24).
- * Throws `FolderMissing` when its own copy's folder isn't there.
+ * Throws what it waits for when its own copy's folder isn't there, or has lost its files.
  */
-function refusalOf(
-  { top, owned, feature, featureBranch, away }: ReturnType<typeof situation>,
-  id: string,
-): string | null {
-  if (away !== undefined && top) throw new FolderMissing(away, top);
+function refusalOf({ owned, feature, featureBranch, wait }: ReturnType<typeof situation>, id: string): string | null {
+  if (wait) throw wait;
   return owned?.ownerUnread ? ownerUnreadReason(id) : notSpawnableReason(owned?.card, feature, featureBranch, id);
 }
 
