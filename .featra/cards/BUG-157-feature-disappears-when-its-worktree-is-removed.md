@@ -2,7 +2,7 @@
 id: BUG-157
 type: bug
 title: A feature can disappear when another program removes its worktree
-status: New
+status: Done
 parent: null
 order: 0
 origin: bug
@@ -20,6 +20,16 @@ history:
     from: null
     to: New
     by: dev-lead
+  - at: 2027-01-02T10:43:40Z
+    field: accepted
+    from: null
+    to: accepted
+    by: user
+  - at: 2027-01-02T10:43:40Z
+    field: status
+    from: New
+    to: Done
+    by: user
 ---
 
 ## Description
